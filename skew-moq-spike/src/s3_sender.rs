@@ -1923,7 +1923,7 @@ mod accept_loop_quic_tests {
     }
 
     fn session_config() -> SessionConfig {
-        SessionConfig { max_request_id: 100, data_priority_mapping: DataPriorityMapping::MoqtV2 }
+        SessionConfig { max_request_id: 100, data_priority_mapping: DataPriorityMapping::MoqtV2, ..SessionConfig::default() }
     }
 
     /// Wire-visible groups of a subscription, read in order: (group_id,

@@ -617,52 +617,99 @@ impl ObjectForwarder {
         };
 
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
-        let mut send_stream = match first_deadline {
-            Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
-                Ok(result) => result?,
-                Err(_) => {
-                    Self::record_delivery_timeout(
-                        &state,
-                        &mlog,
-                        &header,
-                        &first_object,
-                        delivery_timeout.expect("deadline implies timeout"),
-                        false,
-                    );
-                    return Ok(());
-                }
-            },
-            None => publisher.open_uni().await?,
+        let mut permit = match Self::handoff_gate(
+            publisher.handoff_limiter.as_ref(), &header, &subgroup_reader, &first_object,
+            &state, &mlog, delivery_timeout,
+        ).await {
+            Ok(permit) => permit,
+            Err(()) => return Ok(()),
         };
-        tracing::trace!("[PUBLISHER] serve_subgroup: opened unidirectional stream");
+        let result = async {
+            let mut send_stream = match first_deadline {
+                Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
+                    Ok(result) => result?,
+                    Err(_) => {
+                        Self::record_delivery_timeout(
+                            &state,
+                            &mlog,
+                            &header,
+                            &first_object,
+                            delivery_timeout.expect("deadline implies timeout"),
+                            false,
+                        );
+                        return Ok(());
+                    }
+                },
+                None => publisher.open_uni().await?,
+            };
+            tracing::trace!("[PUBLISHER] serve_subgroup: opened unidirectional stream");
 
-        state
-            .lock_mut()
-            .ok_or_else(|| forwarder_state_vanished(&state))?
-            .record_stream_opened();
+            state
+                .lock_mut()
+                .ok_or_else(|| forwarder_state_vanished(&state))?
+                .record_stream_opened();
 
-        let mapping = publisher.data_priority_mapping();
-        let quinn_priority = mapping.to_quinn(subgroup_reader.priority);
-        tracing::trace!(
-            publisher_priority = subgroup_reader.priority,
-            quinn_priority,
-            data_priority_mapping = mapping.as_str(),
-            "mapped MoQT publisher priority to quinn send-stream priority"
-        );
-        send_stream.set_priority(quinn_priority);
+            let mapping = publisher.data_priority_mapping();
+            let quinn_priority = mapping.to_quinn(subgroup_reader.priority);
+            tracing::trace!(
+                publisher_priority = subgroup_reader.priority,
+                quinn_priority,
+                data_priority_mapping = mapping.as_str(),
+                "mapped MoQT publisher priority to quinn send-stream priority"
+            );
+            send_stream.set_priority(quinn_priority);
 
-        let mut output = SubgroupOutput::Stream(Writer::new(send_stream));
-        Self::serve_subgroup_objects(
-            header,
-            subgroup_reader,
-            first_object,
-            &mut output,
-            state,
-            mlog,
-            delivery_filter,
-            delivery_timeout,
-        )
-        .await
+            let mut output = SubgroupOutput::Stream(Writer::new(send_stream));
+            Self::serve_subgroup_objects(
+                header,
+                subgroup_reader,
+                first_object,
+                &mut output,
+                state,
+                mlog,
+                delivery_filter,
+                delivery_timeout,
+                &mut permit,
+            )
+            .await?;
+            if let Some(held) = permit.as_mut() {
+                match &mut output {
+                    SubgroupOutput::Stream(writer) => held.release(writer.finish_closed().await),
+                    #[cfg(test)]
+                    SubgroupOutput::Buffer(_) => unreachable!(),
+                }
+            }
+            Ok(())
+        }.await;
+        if let Some(held) = permit.as_mut() { held.release("error"); }
+        result
+    }
+
+    /// The gate precedes every stream-side effect. Err means an already
+    /// recorded delivery timeout, not a session error.
+    async fn handoff_gate(
+        limiter: Option<&Arc<super::handoff::Limiter>>,
+        header: &data::SubgroupHeader,
+        subgroup: &serve::SubgroupReader,
+        first: &serve::SubgroupObjectReader,
+        state: &State<ObjectForwarderState>,
+        mlog: &Option<Arc<Mutex<mlog::MlogWriter>>>,
+        timeout: Option<std::time::Duration>,
+    ) -> Result<Option<super::handoff::Permit>, ()> {
+        let (Some(limiter), Some(timeout)) = (limiter, timeout) else { return Ok(None); };
+        let event = crate::handoff_trace::HandoffEvent {
+            track_name: subgroup.name.to_string_lossy().into_owned(),
+            track_alias: header.track_alias, group_id: subgroup.group_id,
+            subgroup_id: subgroup.subgroup_id, event: "admit", need: first.size as u64,
+            charged: 0, outcome: "", outstanding_bytes: 0, outstanding_subgroups: 0, waiters: 0,
+        };
+        match limiter.acquire(event, first.received_at + timeout).await {
+            Some(permit) => Ok(Some(permit)),
+            None => {
+                Self::record_delivery_timeout(state, mlog, header, first, timeout, false);
+                Err(())
+            }
+        }
     }
 
     /// Next object the delivery filter allows, or `Ok(None)` at ordinary
@@ -751,6 +798,7 @@ impl ObjectForwarder {
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
         delivery_filter: DeliveryFilter,
         delivery_timeout: Option<std::time::Duration>,
+        permit: &mut Option<super::handoff::Permit>,
     ) -> Result<(), SessionError> {
         let mut object_count = 0;
         let mut next_object = Some(first_object);
@@ -795,6 +843,9 @@ impl ObjectForwarder {
             );
             let deadline =
                 delivery_timeout.map(|timeout| subgroup_object_reader.received_at + timeout);
+            if object_count > 0 {
+                if let Some(held) = permit.as_mut() { held.charge(subgroup_object_reader.size as u64); }
+            }
             let send_object = async {
                 crate::object_trace::emit(
                     crate::object_trace::Boundary::ForwardStart,
@@ -873,6 +924,7 @@ impl ObjectForwarder {
                         Ok(result) => result?,
                         Err(_) => {
                             let reset = output.reset(DELIVERY_TIMEOUT_RESET_CODE);
+                            if let Some(mut held) = permit.take() { held.release("reset"); }
                             Self::record_delivery_timeout(
                                 &state,
                                 &mlog,
@@ -977,6 +1029,7 @@ impl ObjectForwarder {
             None,
             delivery_filter,
             delivery_timeout,
+            &mut None,
         )
         .await?;
 
@@ -1954,5 +2007,191 @@ mod tests {
             .await.expect("stored Cancel must end forwarding");
         assert!(matches!(res, Err(SessionError::Serve(ServeError::Cancel))), "{res:?}");
         drop(object);
+    }
+    // Exercise the production gate + object writer + parent scheduler. Only
+    // the QUIC sink/ack signal is substituted, allowing deterministic pressure.
+    async fn gated_buffer_child(
+        mut subgroup: serve::SubgroupReader, state: State<ObjectForwarderState>,
+        limiter: Arc<super::super::handoff::Limiter>, timeout: Option<std::time::Duration>,
+        admitted: tokio::sync::mpsc::UnboundedSender<(u64, tokio::sync::oneshot::Sender<()>)>,
+    ) -> Result<(), SessionError> {
+        let header = data::SubgroupHeader { header_type: data::StreamHeaderType::SubgroupIdExt,
+            track_alias: 42, group_id: subgroup.group_id, subgroup_id: Some(subgroup.subgroup_id),
+            publisher_priority: subgroup.priority };
+        let filter = DeliveryFilter { forward: true, start_location: None, end_group_id: None };
+        let first = ObjectForwarder::next_allowed_object(&mut subgroup, filter).await?.unwrap();
+        let mut permit = match ObjectForwarder::handoff_gate(Some(&limiter), &header, &subgroup,
+            &first, &state, &None, timeout).await { Ok(p) => p, Err(()) => return Ok(()) };
+        state.lock_mut().unwrap().record_stream_opened();
+        let group_id = subgroup.group_id;
+        let mut output = SubgroupOutput::Buffer(bytes::BytesMut::new());
+        ObjectForwarder::serve_subgroup_objects(header, subgroup, first, &mut output,
+            state, None, filter, timeout, &mut permit).await?;
+        let (tx,rx) = tokio::sync::oneshot::channel();
+        admitted.send((group_id,tx)).unwrap();
+        if let Some(mut held) = permit { let _ = rx.await; held.release("acked"); }
+        Ok(())
+    }
+    async fn three_object_track() -> serve::SubgroupsReader {
+        let (writer, reader) = serve::Track::new(crate::coding::TrackNamespace::from_utf8_path("test"), "pc").produce();
+        let mut groups = writer.subgroups().unwrap();
+        for _ in 0..3 { let mut group = groups.append(1).unwrap(); group.write(bytes::Bytes::from_static(b"hello")).unwrap(); }
+        drop(groups);
+        let TrackReaderMode::Subgroups(reader) = reader.mode().await.unwrap() else { panic!() }; reader
+    }
+    #[tokio::test(start_paused = true)]
+    async fn handoff_forwarder_serializes_three_subgroups_both_orders() {
+        use super::super::{handoff::Limiter,HandoffLimit,HandoffOrder};
+        for order in [HandoffOrder::Fifo,HandoffOrder::NewestFirst] {
+            let limiter = Limiter::new(HandoffLimit { max_outstanding_bytes: 5, order });
+            let state = State::<ObjectForwarderState>::default();
+            let (tx,mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let forward = ObjectForwarder::forward_subgroups(three_object_track().await, std::future::pending(),
+                |subgroup| gated_buffer_child(subgroup,state.clone(),limiter.clone(),Some(std::time::Duration::from_secs(1)),tx.clone()));
+            tokio::pin!(forward);
+            let expected = if order == HandoffOrder::Fifo { [0,1,2] } else { [0,2,1] };
+            for (index, group) in expected.into_iter().enumerate() {
+                assert!(futures::poll!(&mut forward).is_pending());
+                let (id,ack) = rx.try_recv().unwrap(); assert_eq!(id,group);
+                assert!(rx.try_recv().is_err()); assert_eq!(state.lock().stream_count,index as u64+1);
+                ack.send(()).unwrap();
+            }
+            forward.await.unwrap();
+        }
+    }
+    #[tokio::test(start_paused = true)]
+    async fn handoff_forwarder_expiry_records_without_reset_or_open() {
+        use super::super::{handoff::Limiter,HandoffLimit,HandoffOrder};
+        let limiter = Limiter::new(HandoffLimit { max_outstanding_bytes: 5, order:HandoffOrder::Fifo });
+        let state = State::<ObjectForwarderState>::default();
+        let (tx,mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let forward = ObjectForwarder::forward_subgroups(three_object_track().await, std::future::pending(),
+            |subgroup| gated_buffer_child(subgroup,state.clone(),limiter.clone(),Some(std::time::Duration::from_millis(10)),tx.clone()));
+        tokio::pin!(forward); assert!(futures::poll!(&mut forward).is_pending());
+        let (_,ack) = rx.try_recv().unwrap();
+        tokio::time::advance(std::time::Duration::from_millis(11)).await;
+        assert!(futures::poll!(&mut forward).is_pending());
+        assert_eq!(state.lock().delivery_timeouts,2); assert_eq!(state.lock().delivery_timeout_resets,0);
+        assert_eq!(state.lock().stream_count,1); assert!(rx.try_recv().is_err());
+        ack.send(()).unwrap(); forward.await.unwrap();
+    }
+    #[tokio::test(start_paused = true)]
+    async fn handoff_forwarder_without_timeout_ignores_limit() {
+        use super::super::{handoff::Limiter,HandoffLimit,HandoffOrder};
+        let limiter = Limiter::new(HandoffLimit { max_outstanding_bytes: 1, order:HandoffOrder::NewestFirst });
+        let state = State::<ObjectForwarderState>::default();
+        let (tx,mut rx) = tokio::sync::mpsc::unbounded_channel();
+        ObjectForwarder::forward_subgroups(three_object_track().await,std::future::pending(),
+            |subgroup| gated_buffer_child(subgroup,state.clone(),limiter.clone(),None,tx.clone())).await.unwrap();
+        for _ in 0..3 { assert!(rx.try_recv().is_ok()); }
+        assert_eq!(state.lock().stream_count,3); assert_eq!(state.lock().delivery_timeouts,0);
+    }
+
+
+    // Drive real production children explicitly so registration and release order
+    // is deterministic, while Quinn runs on localhost and acknowledges real FINs.
+    #[tokio::test]
+    async fn handoff_production_quic_serializes_acks_and_expires() {
+        use super::super::{handoff::Limiter, HandoffLimit, HandoffOrder, RequestId,
+            pending_requests::PendingRequests, DataPriorityMapping};
+        use moq_native_ietf::{quic, tls};
+        use std::time::Duration;
+        tokio::time::timeout(Duration::from_secs(15), async {
+            for order in [HandoffOrder::Fifo, HandoffOrder::NewestFirst] {
+                let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../moq-relay-ietf/tests/fixtures");
+                let server_tls = tls::Args { disable_verify: true,
+                    cert: vec![fixture.join("localhost-test-only.crt")],
+                    key: vec![fixture.join("localhost-test-only.key")], ..Default::default() }.load().unwrap();
+                let client_tls = tls::Args { disable_verify: true, ..Default::default() }.load().unwrap();
+                let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+                let addr = socket.local_addr().unwrap();
+                let mut endpoint = quic::Endpoint::new(quic::Config::with_socket(socket, None, server_tls)).unwrap();
+                let mut server = endpoint.server.take().unwrap();
+                let accept = tokio::spawn(async move { server.accept().await.unwrap() });
+                let client_endpoint = quic::Endpoint::new(quic::Config::new("127.0.0.1:0".parse().unwrap(), None, client_tls).unwrap()).unwrap();
+                let (client, _, _) = client_endpoint.client.connect(&url::Url::parse(&format!("moqt://{addr}")).unwrap(), None).await.unwrap();
+                let (peer, _, _) = accept.await.unwrap();
+                let peer_keepalive = peer.clone();
+                let receive = tokio::spawn(async move {
+                    let mut groups = Vec::new();
+                    for _ in 0..3 {
+                        let mut stream = peer.accept_uni().await.unwrap();
+                        let mut bytes = Vec::new();
+                        while let Some(chunk) = stream.read(65536).await.unwrap() { bytes.extend_from_slice(&chunk); }
+                        use crate::coding::Decode;
+                        let mut cursor = std::io::Cursor::new(&bytes);
+                        let kind = data::StreamHeaderType::decode(&mut cursor).unwrap();
+                        let header = data::SubgroupHeader::decode(kind, &mut cursor).unwrap();
+                        groups.push(header.group_id);
+                        assert!(bytes.ends_with(b"hello"));
+                    }
+                    groups
+                });
+                let mut publisher = Publisher::new(Default::default(), client, None,
+                    RequestId::new(0,100,100,1), PendingRequests::default(), DataPriorityMapping::default());
+                publisher.handoff_limiter = Some(Limiter::new(HandoffLimit { max_outstanding_bytes: 5, order }));
+                let state = State::<ObjectForwarderState>::default();
+                let name = format!("production-handoff-{}", order.as_str());
+                let track = Arc::new(serve::Track::new(crate::coding::TrackNamespace::from_utf8_path("test"), name.clone()));
+                let make = |group_id, age| {
+                    let (mut writer, reader) = serve::SubgroupInfo { track: track.clone(), group_id, subgroup_id: 0, priority: 1 }.produce();
+                    let object = writer.create_at(5, None, tokio::time::Instant::now() - age).unwrap();
+                    drop(writer);
+                    let header = data::SubgroupHeader { header_type: data::StreamHeaderType::SubgroupIdExt,
+                        track_alias: 42, group_id, subgroup_id: Some(0), publisher_priority: 1 };
+                    let forward = ObjectForwarder::serve_subgroup(header, reader, publisher.clone(), state.clone(), None,
+                        DeliveryFilter { forward: true, start_location: None, end_group_id: None }, Some(Duration::from_secs(5)));
+                    (object, Box::pin(forward))
+                };
+                let (mut first_object, mut first) = make(0, Duration::ZERO);
+                assert!(futures::poll!(&mut first).is_pending());
+                assert_eq!(state.lock().stream_count,1);
+                let (mut a_object, mut a) = make(1, Duration::ZERO);
+                a_object.write(bytes::Bytes::from_static(b"hello")).unwrap(); drop(a_object);
+                let (mut b_object, mut b) = make(2, Duration::ZERO);
+                b_object.write(bytes::Bytes::from_static(b"hello")).unwrap(); drop(b_object);
+                assert!(futures::poll!(&mut a).is_pending());
+                assert!(futures::poll!(&mut b).is_pending());
+                let (mut old_object, mut expired) = make(3, Duration::from_millis(4980));
+                old_object.write(bytes::Bytes::from_static(b"hello")).unwrap(); drop(old_object);
+                // The object has 20 ms left. A scheduler stall can use that up before this first poll, in which
+                // case registration-time expiry completes the future at once; both ways no stream may open.
+                let first_poll = futures::poll!(&mut expired);
+                assert_eq!(state.lock().stream_count,1, "production gate must prevent waiting streams from opening");
+                match first_poll {
+                    std::task::Poll::Ready(result) => result.unwrap(),
+                    std::task::Poll::Pending => {
+                        tokio::time::sleep(Duration::from_millis(30)).await;
+                        expired.await.unwrap();
+                    }
+                }
+                { let snapshot = state.lock(); assert_eq!((snapshot.delivery_timeouts, snapshot.delivery_timeout_resets),(1,0)); }
+                assert_eq!(state.lock().stream_count,1, "expired waiter must open no stream");
+                first_object.write(bytes::Bytes::from_static(b"hello")).unwrap(); drop(first_object);
+                first.await.unwrap(); // Production Writer::finish_closed must release via real ACK.
+                let (selected, other) = if order == HandoffOrder::Fifo { (&mut a, &mut b) } else { (&mut b, &mut a) };
+                assert!(futures::poll!(&mut *other).is_pending());
+                assert_eq!(state.lock().stream_count,1);
+                selected.await.unwrap();
+                assert_eq!(state.lock().stream_count,2);
+                other.await.unwrap();
+                assert_eq!(state.lock().stream_count,3);
+                let expected = if order == HandoffOrder::Fifo { vec![0,1,2] } else { vec![0,2,1] };
+                assert_eq!(receive.await.unwrap(), expected);
+                assert!(tokio::time::timeout(Duration::from_millis(20), peer_keepalive.accept_uni()).await.is_err(), "no fourth stream on wire");
+                let rows: Vec<_> = crate::handoff_trace::TEST_EVENTS.lock().unwrap().iter()
+                    .filter(|e| e.track_name == name).cloned().collect();
+                let admits: Vec<_> = rows.iter().filter(|e|e.event=="admit").map(|e|e.group_id).collect();
+                assert_eq!(admits,expected);
+                let closed: Vec<_> = rows.iter().filter(|e|e.event=="closed").collect();
+                assert_eq!(closed.len(),3);
+                assert!(closed.iter().all(|e|e.outcome=="acked" && e.outstanding_bytes==0 && e.outstanding_subgroups==0));
+                assert!(rows.iter().filter(|e|e.event=="admit").all(|e|e.outstanding_bytes==5 && e.outstanding_subgroups==1));
+                let expired: Vec<_> = rows.iter().filter(|e|e.event=="wait_expired").collect();
+                assert_eq!(expired.len(),1);
+                assert_eq!((expired[0].group_id,expired[0].outstanding_bytes,expired[0].waiters),(3,5,2));
+            }
+        }).await.expect("production loopback finishes within test budget");
     }
 }

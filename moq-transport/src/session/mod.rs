@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 mod error;
+mod handoff;
+pub use handoff::{HandoffLimit, HandoffOrder};
 mod pending_requests;
 mod publish_namespace;
 mod publish_received;
@@ -149,6 +151,7 @@ pub struct SessionConfig {
     ///
     /// This does not change the publisher-priority byte on the wire.
     pub data_priority_mapping: DataPriorityMapping,
+    pub handoff_limit: Option<HandoffLimit>,
 }
 
 impl Default for SessionConfig {
@@ -156,6 +159,7 @@ impl Default for SessionConfig {
         Self {
             max_request_id: DEFAULT_MAX_REQUEST_ID,
             data_priority_mapping: DataPriorityMapping::LegacyV1,
+            handoff_limit: None,
         }
     }
 }
@@ -542,6 +546,7 @@ impl Session {
         connection_path: Option<String>,
         request_id: RequestId,
         data_priority_mapping: DataPriorityMapping,
+        handoff_limit: Option<HandoffLimit>,
     ) -> (Self, Option<Publisher>, Option<Subscriber>) {
         tracing::info!(
             data_priority_mapping = data_priority_mapping.as_str(),
@@ -565,6 +570,7 @@ impl Session {
             pending_requests.clone(),
             data_priority_mapping,
         );
+        publisher.handoff_limiter = handoff_limit.map(handoff::Limiter::new);
         publisher.set_trace_session(trace_session);
         let mut subscriber = Subscriber::new(
             outgoing.0,
@@ -704,6 +710,7 @@ impl Session {
             path,
             request_id,
             config.data_priority_mapping,
+            config.handoff_limit,
         );
         let publisher = session.1.ok_or(SessionError::Internal)?;
         let subscriber = session.2.ok_or(SessionError::Internal)?;
@@ -815,6 +822,7 @@ impl Session {
             connection_path,
             request_id,
             config.data_priority_mapping,
+            config.handoff_limit,
         ))
     }
 

@@ -1046,6 +1046,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn loopback_finished_stream_closed_means_acked() {
+        tokio::time::timeout(time::Duration::from_secs(10), async {
+            let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+            let addr = socket.local_addr().unwrap();
+            let mut server_endpoint = Endpoint::new(Config::with_socket(socket, None, test_tls(true))).unwrap();
+            let mut server = server_endpoint.server.take().unwrap();
+            let accept = tokio::spawn(async move { server.accept().await.unwrap() });
+            let client_endpoint = Endpoint::new(Config::new("127.0.0.1:0".parse().unwrap(), None, test_tls(false)).unwrap()).unwrap();
+            let (client, _, _) = client_endpoint.client.connect(&Url::parse(&format!("moqt://{addr}")).unwrap(),None).await.unwrap();
+            let (server, _, _) = accept.await.unwrap();
+            let receive = tokio::spawn(async move {
+                let mut stream = server.accept_uni().await.unwrap();
+                let mut received = Vec::new();
+                while let Some(chunk) = stream.read(65536).await.unwrap() { received.extend_from_slice(&chunk); }
+                assert_eq!(received, vec![42; 100000]);
+                server
+            });
+            let mut stream = client.open_uni().await.unwrap();
+            let payload = vec![42; 100000];
+            let mut remaining = payload.as_slice();
+            while !remaining.is_empty() { stream.write_buf(&mut remaining).await.unwrap(); }
+            stream.finish().unwrap();
+            assert_eq!(stream.closed().await.unwrap(), None);
+            let _keep_peer_alive = receive.await.unwrap();
+        }).await.expect("FIN and all bytes acknowledged on real loopback");
+    }
+
+    #[tokio::test]
     async fn loopback_qlog_bbr_default_server_only() {
         loopback_qlog(CongestionChoice::Bbr, false).await;
     }

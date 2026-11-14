@@ -229,6 +229,7 @@ async fn main() -> anyhow::Result<()> {
         session: SessionConfig {
             max_request_id: cli.max_request_id,
             data_priority_mapping: cli.data_priority_mapping,
+            handoff_limit: None,
         },
     })?;
 

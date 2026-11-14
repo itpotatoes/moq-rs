@@ -90,6 +90,15 @@ impl Writer {
         Ok(())
     }
 
+    pub(super) async fn finish_closed(&mut self) -> &'static str {
+        if self.stream.finish().is_err() { return "error"; }
+        match self.stream.closed().await {
+            Ok(None) => "acked",
+            Ok(Some(_)) => "stopped",
+            Err(_) => "error",
+        }
+    }
+
     /// Abruptly reset the underlying WebTransport/QUIC stream.
     pub fn reset(&mut self, code: u32) {
         self.stream.reset(code);

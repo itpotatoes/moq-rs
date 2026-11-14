@@ -990,6 +990,45 @@ impl JsonlLogger {
         // historical v4 metadata; Some emits the v5 Hz/schema/mode contract.
         v5: Option<V5Meta>,
     ) -> anyhow::Result<Self> {
+        Self::new_with_handoff(path, run_id, stack, side, c_mbps, rtt_ms, jitter_ms, loss_pct, s_bytes, fps, haptic_hz, seed, duration_s, haptic_src, tracks, term_protocol, playout, phase4_transport, v5, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_handoff(
+        path: &Path,
+        run_id: &str,
+        stack: &str,
+        side: &str,
+        c_mbps: Option<f64>,
+        rtt_ms: f64,
+        jitter_ms: f64,
+        loss_pct: f64,
+        s_bytes: u64,
+        fps: u64,
+        haptic_hz: u64,
+        seed: u64,
+        duration_s: Option<f64>,
+        haptic_src: Option<&str>,
+        // C3: which tracks this side handles ("both" | "pc" | "haptic").
+        // The receiver now also records this (the runner passes --tracks),
+        // so a C3 rx log stays classifiable even if the tx log is lost.
+        tracks: Option<&str>,
+        // 종료 프로토콜 세대 마커. meta는 1행이라 후방 절단에도 생존하며,
+        // 분석기는 이 값이 있으면 TX/RX shutdown 정확히 1개를 무조건 요구한다.
+        // 휴리스틱(tx meta의 tracks 존재)은 tx 로그까지 잃으면 우회되므로
+        // rx meta 자체에 명시해야 한다(Codex 7차 P0).
+        term_protocol: Option<u32>,
+        // Phase 4 S1 only. None preserves existing B1 metadata; Some appends
+        // every parameter that can affect a scheduler release/drop decision.
+        playout: Option<playout::PlayoutConfig>,
+        // M1/S2/S3 transport intervention. None preserves historical B1/S1
+        // fields; Some records mapping, priorities, and timeout.
+        phase4_transport: Option<Phase4TransportMeta>,
+        // Phase-1 reviewer-feedback generation. None preserves byte-identical
+        // historical v4 metadata; Some emits the v5 Hz/schema/mode contract.
+        v5: Option<V5Meta>,
+        handoff: Option<moq_transport::session::HandoffLimit>,
+    ) -> anyhow::Result<Self> {
         let f = File::create(path)?;
         let mut w = BufWriter::new(f);
         let cmb = match c_mbps {
@@ -1010,6 +1049,10 @@ impl JsonlLogger {
         let extra = match haptic_src {
             Some(h) => format!(",\"haptic_src\":\"{}\"", esc(h)),
             None => String::new(),
+        };
+        let extra = match handoff {
+            Some(limit) => format!("{extra},\"pc_handoff_limit_bytes\":{},\"pc_handoff_order\":\"{}\"", limit.max_outstanding_bytes, limit.order.as_str()),
+            None => extra,
         };
         let tracks = match tracks {
             Some(t) => format!(",\"tracks\":\"{}\"", esc(t)),
@@ -1090,6 +1133,18 @@ impl JsonlLogger {
         }
         w.flush()?;
         Ok(Self { w })
+    }
+
+    /// Written by the handoff drain task, never from a forwarding callback.
+    pub fn try_log_handoff(&mut self, ev: &moq_transport::handoff_trace::HandoffEvent, t_us: u64) -> std::io::Result<()> {
+        let mut row = serde_json::json!({"role":"handoff", "event":ev.event,
+            "track":ev.track_name, "group_id":ev.group_id, "subgroup_id":ev.subgroup_id,
+            "t_us":t_us, "outstanding_bytes":ev.outstanding_bytes,
+            "outstanding_subgroups":ev.outstanding_subgroups, "waiters":ev.waiters});
+        if ev.event == "closed" { row["charged"] = ev.charged.into(); row["outcome"] = ev.outcome.into(); }
+        else { row["need"] = ev.need.into(); }
+        writeln!(self.w, "{row}")?;
+        self.w.flush()
     }
 
     /// tx record. `obj` is the MoQ object identity `(group_id, subgroup_id,
@@ -1493,6 +1548,35 @@ mod phase4_jsonl_tests {
             std::process::id(),
             now_us()
         ))
+    }
+
+    #[test]
+    fn handoff_meta_is_opt_in_and_handoff_rows_have_exact_keys() {
+        use moq_transport::session::{HandoffLimit, HandoffOrder};
+        let base = path("handoff-base");
+        let off = path("handoff-off");
+        let on = path("handoff-on");
+        JsonlLogger::new(&base,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None).unwrap();
+        JsonlLogger::new_with_handoff(&off,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None,None).unwrap();
+        let baseline = std::fs::read_to_string(&base).unwrap();
+        assert_eq!(baseline,std::fs::read_to_string(&off).unwrap());
+        let mut logger = JsonlLogger::new_with_handoff(&on,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None,
+            Some(HandoffLimit { max_outstanding_bytes:10,order:HandoffOrder::NewestFirst })).unwrap();
+        let mut ev = moq_transport::handoff_trace::HandoffEvent { track_name:"pc".into(),track_alias:7,group_id:1,subgroup_id:2,
+            event:"admit",need:10,charged:0,outcome:"",outstanding_bytes:10,outstanding_subgroups:1,waiters:0 };
+        logger.try_log_handoff(&ev,123).unwrap();
+        ev.event="wait_expired"; logger.try_log_handoff(&ev,124).unwrap();
+        ev.event="closed";ev.charged=10;ev.outcome="acked";ev.outstanding_bytes=0;ev.outstanding_subgroups=0;
+        logger.try_log_handoff(&ev,125).unwrap(); drop(logger);
+        let rows: Vec<serde_json::Value> = std::fs::read_to_string(&on).unwrap().lines().map(|s|serde_json::from_str(s).unwrap()).collect();
+        let mut meta=rows[0].clone();
+        assert_eq!(meta.as_object_mut().unwrap().remove("pc_handoff_limit_bytes"),Some(10.into()));
+        assert_eq!(meta.as_object_mut().unwrap().remove("pc_handoff_order"),Some("newest-first".into()));
+        assert_eq!(meta,serde_json::from_str::<serde_json::Value>(&baseline).unwrap());
+        assert_eq!(rows[1],serde_json::json!({"role":"handoff","event":"admit","track":"pc","group_id":1,"subgroup_id":2,"t_us":123,"need":10,"outstanding_bytes":10,"outstanding_subgroups":1,"waiters":0}));
+        assert_eq!(rows[2]["event"],"wait_expired");assert!(rows[2].get("charged").is_none());
+        assert_eq!(rows[3],serde_json::json!({"role":"handoff","event":"closed","track":"pc","group_id":1,"subgroup_id":2,"t_us":125,"charged":10,"outcome":"acked","outstanding_bytes":0,"outstanding_subgroups":0,"waiters":0}));
+        for p in [base,off,on] { std::fs::remove_file(p).unwrap(); }
     }
 
     #[test]

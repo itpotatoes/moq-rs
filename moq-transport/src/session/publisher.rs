@@ -131,6 +131,7 @@ pub struct Publisher {
 
     /// Local mapping from MoQT publisher priority to quinn stream priority.
     data_priority_mapping: DataPriorityMapping,
+    pub(super) handoff_limiter: Option<Arc<super::handoff::Limiter>>,
 
     /// The owning session's `object_trace` ordinal (0 outside a `Session`);
     /// observation identity only, never sent on the wire.
@@ -161,6 +162,7 @@ impl Publisher {
             mlog,
             data_priority_mapping,
             trace_session: 0,
+            handoff_limiter: None,
         }
     }
 

@@ -1,3 +1,5 @@
+#[path = "../handoff_sender.rs"]
+mod handoff_sender;
 // moq_sender — Phase-4 MoQ publisher.
 //
 // One QUIC connection to a relay carries TWO tracks (pc, haptic) as independent
@@ -25,7 +27,7 @@ use moq_native_ietf::{quic, tls};
 use moq_transport::{
     coding::TrackNamespace,
     serve::Tracks,
-    session::{DataPriorityMapping, Session, SessionConfig},
+    session::{DataPriorityMapping, HandoffLimit, Session, SessionConfig},
 };
 use tokio::signal::unix::{signal, SignalKind};
 use url::Url;
@@ -647,6 +649,15 @@ struct Args {
     /// The receiver places the actual parameter on the PC SUBSCRIBE.
     #[arg(long)]
     pc_delivery_timeout_ms: Option<u64>,
+
+    /// Diagnostic cap on bytes handed to QUIC by timeout-bearing subgroups.
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..), requires = "pc_delivery_timeout_ms")]
+    pc_handoff_limit_bytes: Option<u64>,
+
+    /// Diagnostic admission order (fifo by default when the limit is given).
+    #[arg(long, value_parser = ["fifo", "newest-first"], requires = "pc_handoff_limit_bytes")]
+    pc_handoff_order: Option<String>,
+
     /// S3 Recovery/d7 frame directory. Required only by --arm s3.
     #[arg(long)]
     s3_recovery_frames_dir: Option<String>,
@@ -1851,6 +1862,13 @@ async fn main() -> Result<()> {
         )
         .init();
     let args = Args::parse();
+    let handoff_limit = args.pc_handoff_limit_bytes.map(|max_outstanding_bytes| HandoffLimit {
+        max_outstanding_bytes,
+        order: args.pc_handoff_order.as_deref().unwrap_or("fifo").parse().expect("clap validated order"),
+    });
+    if let Some(limit) = handoff_limit {
+        eprintln!("[tx] pc handoff limit: {} bytes, order {}", limit.max_outstanding_bytes, limit.order.as_str());
+    }
     eprintln!("{}", quic_probe_line(args.quic_cc, args.qlog_dir.as_deref()));
     let ratio = validate_v5_rates(args.pc_rate_hz, args.haptic_rate_hz)?;
     anyhow::ensure!(args.chunk_bytes > 0, "--chunk-bytes must be positive");
@@ -1974,7 +1992,7 @@ async fn main() -> Result<()> {
         pf.application_object_mbps, pf.pc_objects_per_s >= 50_000.0
     );
 
-    let logger = Arc::new(Mutex::new(JsonlLogger::new(
+    let logger = Arc::new(Mutex::new(JsonlLogger::new_with_handoff(
         &args.out,
         &args.run_id,
         "moq",
@@ -2026,6 +2044,7 @@ async fn main() -> Result<()> {
                 release: None,
             }),
         }),
+        handoff_limit,
     )?));
     logger.lock().unwrap().log_info(&preflight_info(pf));
     // Experiment 2 (contract v4 §9): sender-hop delivery-timeout counter. The
@@ -2058,6 +2077,10 @@ async fn main() -> Result<()> {
         println!("[tx] preflight-only complete -> {}", args.out.display());
         return Ok(());
     }
+
+    let handoff_trace = if handoff_limit.is_some() {
+        Some(handoff_sender::Trace::install(args.accept_trace_capacity, logger.clone())?)
+    } else { None };
 
     // ---- A2 transport-accept tap ----
     // Installed before the session exists so no object can be forwarded before
@@ -2133,6 +2156,7 @@ async fn main() -> Result<()> {
             .context("connect relay")?;
         let config = SessionConfig {
             data_priority_mapping: args.data_priority_mapping,
+            handoff_limit,
             ..SessionConfig::default()
         };
         let (session, mut publisher, _sub) = Session::connect_with_config(sess, None, tp, config)
@@ -3089,6 +3113,13 @@ async fn main() -> Result<()> {
         }
     }
 
+    if let Some(trace) = handoff_trace {
+        if let Err(error) = trace.shutdown().await {
+            ending = Ending::Error;
+            outcome = Err(error);
+        }
+    }
+
     // 2. Accept instrumentation. The join outcomes gate `accept_intact`.
     let snap = match &accept_trace {
         Some(at) => at.shutdown(ACCEPT_DRAIN_BUDGET, joins).await,
@@ -3516,6 +3547,8 @@ mod tests {
             queue_policy: QueuePolicy::Separate,
             publisher_priority_profile: None,
             pc_delivery_timeout_ms: None,
+            pc_handoff_limit_bytes: None,
+            pc_handoff_order: None,
             s3_recovery_frames_dir: None,
             s3_critical_frames_dir: None,
             s3_producer_shutdown_timeout_ms: None,
@@ -3535,6 +3568,27 @@ mod tests {
         "--payload-mode", "frame", "--representation", "bin", "--topology", "relay",
         "--chunk-bytes", "178",
     ];
+
+    #[test]
+    fn handoff_cli_defaults_orders_and_refusals() {
+        use clap::Parser;
+        let base = Args::try_parse_from(REQUIRED_ARGV).unwrap();
+        assert!(base.pc_handoff_limit_bytes.is_none()); assert!(base.pc_handoff_order.is_none());
+        for order in [None, Some("fifo"), Some("newest-first")] {
+            let mut args = REQUIRED_ARGV.to_vec();
+            args.extend(["--pc-handoff-limit-bytes","1400000","--pc-delivery-timeout-ms","359"]);
+            if let Some(order) = order { args.extend(["--pc-handoff-order", order]); }
+            let parsed = Args::try_parse_from(args).unwrap();
+            assert_eq!(parsed.pc_handoff_limit_bytes,Some(1400000));
+            assert_eq!(parsed.pc_handoff_order.as_deref().unwrap_or("fifo"),order.unwrap_or("fifo"));
+        }
+        for flags in [vec!["--pc-handoff-limit-bytes","0","--pc-delivery-timeout-ms","359"],
+            vec!["--pc-handoff-order","fifo"], vec!["--pc-handoff-limit-bytes","10"],
+            vec!["--pc-handoff-limit-bytes","10","--pc-delivery-timeout-ms","359","--pc-handoff-order","random"]] {
+            let mut args = REQUIRED_ARGV.to_vec(); args.extend(flags);
+            assert!(Args::try_parse_from(args).is_err());
+        }
+    }
 
     /// Probe flags: absent = BBR (every earlier run) and no qlog; `--quic-cc
     /// cubic` and `--qlog-dir` parse; an unknown controller is refused.

@@ -9,6 +9,7 @@
 //! The specification is a work in progress and will change.
 //! See the [specification](https://datatracker.ietf.org/doc/draft-ietf-moq-transport/) and [github](https://github.com/moq-wg/moq-transport) for any updates.
 pub mod accept_trace;
+pub mod handoff_trace;
 pub mod coding;
 pub mod data;
 pub mod error;

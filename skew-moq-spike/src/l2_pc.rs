@@ -1418,7 +1418,8 @@ mod tests {
     /// The repository's real tiers meta (read only).
     #[test]
     fn the_s3_tiers_meta_of_the_datasets_parses() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../datasets/tiers_s3/tiers_meta.json");
+        let path = std::env::var_os("SKEW_TIERS_META_TEST_PATH").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../datasets/tiers_s3/tiers_meta.json"));
         let scales = TierScales::load(&path).unwrap();
         assert_eq!(scales.scales.get(&2), Some(&("d8".to_string(), 4)));
         assert_eq!(scales.scales.get(&3), Some(&("d7".to_string(), 8)));
