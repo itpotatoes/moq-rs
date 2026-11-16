@@ -138,6 +138,7 @@ pub fn start_relay() -> RelayHandle {
                     max_request_id: 100,
                     data_priority_mapping: DataPriorityMapping::MoqtV2,
                     handoff_limit: None,
+                    ..SessionConfig::default()
                 },
             })?;
             tokio::select! {
@@ -172,6 +173,7 @@ pub async fn connect(url: &url::Url) -> Client {
         max_request_id: 100,
         data_priority_mapping: DataPriorityMapping::MoqtV2,
         handoff_limit: None,
+        ..SessionConfig::default()
     };
     let (session, publisher, subscriber) =
         tokio::time::timeout(STEP, Session::connect_with_config(session, None, transport, config))

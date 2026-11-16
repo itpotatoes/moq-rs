@@ -116,7 +116,7 @@ impl Relay {
         let remotes = RemoteManager::new_with_session_config(
             config.coordinator.clone(),
             remote_clients,
-            config.session,
+            config.session.clone(),
         );
 
         Ok(Self {
@@ -165,7 +165,7 @@ impl Relay {
                     session,
                     None,
                     transport,
-                    session_config,
+                    session_config.clone(),
                 )
                 .await
                 .context("failed to establish forward session")?;
@@ -263,6 +263,7 @@ impl Relay {
                         let forward = forward_producer.clone();
                         let coordinator = coordinator.clone();
 
+                        let session_config = session_config.clone();
                         // Spawn a new task to handle the connection
                         tasks.push(async move {
                             // Track active connections - decrements when task completes

@@ -141,8 +141,8 @@ impl FromStr for DataPriorityMapping {
     }
 }
 
-/// Session-level protocol limits advertised during setup.
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+/// Session-level setup limits and local publisher policies.
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct SessionConfig {
     /// Maximum request ID plus one that we advertise to the peer.
     pub max_request_id: u64,
@@ -152,6 +152,8 @@ pub struct SessionConfig {
     /// This does not change the publisher-priority byte on the wire.
     pub data_priority_mapping: DataPriorityMapping,
     pub handoff_limit: Option<HandoffLimit>,
+    /// Local diagnostic policy only; not signalled on the wire. Exact track names.
+    pub publisher_delivery_timeouts: Vec<(String, std::num::NonZeroU64)>,
 }
 
 impl Default for SessionConfig {
@@ -160,6 +162,7 @@ impl Default for SessionConfig {
             max_request_id: DEFAULT_MAX_REQUEST_ID,
             data_priority_mapping: DataPriorityMapping::LegacyV1,
             handoff_limit: None,
+            publisher_delivery_timeouts: Vec::new(),
         }
     }
 }
@@ -547,6 +550,7 @@ impl Session {
         request_id: RequestId,
         data_priority_mapping: DataPriorityMapping,
         handoff_limit: Option<HandoffLimit>,
+        publisher_delivery_timeouts: Vec<(String, std::num::NonZeroU64)>,
     ) -> (Self, Option<Publisher>, Option<Subscriber>) {
         tracing::info!(
             data_priority_mapping = data_priority_mapping.as_str(),
@@ -570,6 +574,7 @@ impl Session {
             pending_requests.clone(),
             data_priority_mapping,
         );
+        publisher.publisher_delivery_timeouts = publisher_delivery_timeouts;
         publisher.handoff_limiter = handoff_limit.map(handoff::Limiter::new);
         publisher.set_trace_session(trace_session);
         let mut subscriber = Subscriber::new(
@@ -711,6 +716,7 @@ impl Session {
             request_id,
             config.data_priority_mapping,
             config.handoff_limit,
+            config.publisher_delivery_timeouts,
         );
         let publisher = session.1.ok_or(SessionError::Internal)?;
         let subscriber = session.2.ok_or(SessionError::Internal)?;
@@ -823,6 +829,7 @@ impl Session {
             request_id,
             config.data_priority_mapping,
             config.handoff_limit,
+            config.publisher_delivery_timeouts,
         ))
     }
 

@@ -650,6 +650,10 @@ struct Args {
     #[arg(long)]
     pc_delivery_timeout_ms: Option<u64>,
 
+    /// Local PC publisher deadline in milliseconds (diagnostic; not signalled).
+    #[arg(long)]
+    pc_publisher_delivery_timeout_ms: Option<std::num::NonZeroU64>,
+
     /// Diagnostic cap on bytes handed to QUIC by timeout-bearing subgroups.
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..), requires = "pc_delivery_timeout_ms")]
     pc_handoff_limit_bytes: Option<u64>,
@@ -1862,6 +1866,9 @@ async fn main() -> Result<()> {
         )
         .init();
     let args = Args::parse();
+    if let Some(ms) = args.pc_publisher_delivery_timeout_ms {
+        eprintln!("[tx] pc publisher delivery timeout: {ms} ms");
+    }
     let handoff_limit = args.pc_handoff_limit_bytes.map(|max_outstanding_bytes| HandoffLimit {
         max_outstanding_bytes,
         order: args.pc_handoff_order.as_deref().unwrap_or("fifo").parse().expect("clap validated order"),
@@ -1992,7 +1999,7 @@ async fn main() -> Result<()> {
         pf.application_object_mbps, pf.pc_objects_per_s >= 50_000.0
     );
 
-    let logger = Arc::new(Mutex::new(JsonlLogger::new_with_handoff(
+    let logger = Arc::new(Mutex::new(JsonlLogger::new_with_publisher_timeout(
         &args.out,
         &args.run_id,
         "moq",
@@ -2045,6 +2052,7 @@ async fn main() -> Result<()> {
             }),
         }),
         handoff_limit,
+        args.pc_publisher_delivery_timeout_ms,
     )?));
     logger.lock().unwrap().log_info(&preflight_info(pf));
     // Experiment 2 (contract v4 §9): sender-hop delivery-timeout counter. The
@@ -2157,6 +2165,8 @@ async fn main() -> Result<()> {
         let config = SessionConfig {
             data_priority_mapping: args.data_priority_mapping,
             handoff_limit,
+            publisher_delivery_timeouts: args.pc_publisher_delivery_timeout_ms
+                .map(|ms| vec![("pc".to_string(), ms)]).unwrap_or_default(),
             ..SessionConfig::default()
         };
         let (session, mut publisher, _sub) = Session::connect_with_config(sess, None, tp, config)
@@ -3548,6 +3558,7 @@ mod tests {
             publisher_priority_profile: None,
             pc_delivery_timeout_ms: None,
             pc_handoff_limit_bytes: None,
+            pc_publisher_delivery_timeout_ms: None,
             pc_handoff_order: None,
             s3_recovery_frames_dir: None,
             s3_critical_frames_dir: None,
@@ -3568,6 +3579,17 @@ mod tests {
         "--payload-mode", "frame", "--representation", "bin", "--topology", "relay",
         "--chunk-bytes", "178",
     ];
+
+    #[test]
+    fn publisher_timeout_cli_default_value_zero() {
+        use clap::Parser;
+        assert!(Args::try_parse_from(REQUIRED_ARGV).unwrap().pc_publisher_delivery_timeout_ms.is_none());
+        let mut argv = REQUIRED_ARGV.to_vec();
+        argv.extend(["--pc-publisher-delivery-timeout-ms", "359"]);
+        assert_eq!(Args::try_parse_from(&argv).unwrap().pc_publisher_delivery_timeout_ms.unwrap().get(),359);
+        argv.pop(); argv.push("0");
+        assert!(Args::try_parse_from(argv).is_err());
+    }
 
     #[test]
     fn handoff_cli_defaults_orders_and_refusals() {

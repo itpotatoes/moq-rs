@@ -1029,6 +1029,46 @@ impl JsonlLogger {
         v5: Option<V5Meta>,
         handoff: Option<moq_transport::session::HandoffLimit>,
     ) -> anyhow::Result<Self> {
+        Self::new_with_publisher_timeout(path, run_id, stack, side, c_mbps, rtt_ms, jitter_ms, loss_pct, s_bytes, fps, haptic_hz, seed, duration_s, haptic_src, tracks, term_protocol, playout, phase4_transport, v5, handoff, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_publisher_timeout(
+        path: &Path,
+        run_id: &str,
+        stack: &str,
+        side: &str,
+        c_mbps: Option<f64>,
+        rtt_ms: f64,
+        jitter_ms: f64,
+        loss_pct: f64,
+        s_bytes: u64,
+        fps: u64,
+        haptic_hz: u64,
+        seed: u64,
+        duration_s: Option<f64>,
+        haptic_src: Option<&str>,
+        // C3: which tracks this side handles ("both" | "pc" | "haptic").
+        // The receiver now also records this (the runner passes --tracks),
+        // so a C3 rx log stays classifiable even if the tx log is lost.
+        tracks: Option<&str>,
+        // 종료 프로토콜 세대 마커. meta는 1행이라 후방 절단에도 생존하며,
+        // 분석기는 이 값이 있으면 TX/RX shutdown 정확히 1개를 무조건 요구한다.
+        // 휴리스틱(tx meta의 tracks 존재)은 tx 로그까지 잃으면 우회되므로
+        // rx meta 자체에 명시해야 한다(Codex 7차 P0).
+        term_protocol: Option<u32>,
+        // Phase 4 S1 only. None preserves existing B1 metadata; Some appends
+        // every parameter that can affect a scheduler release/drop decision.
+        playout: Option<playout::PlayoutConfig>,
+        // M1/S2/S3 transport intervention. None preserves historical B1/S1
+        // fields; Some records mapping, priorities, and timeout.
+        phase4_transport: Option<Phase4TransportMeta>,
+        // Phase-1 reviewer-feedback generation. None preserves byte-identical
+        // historical v4 metadata; Some emits the v5 Hz/schema/mode contract.
+        v5: Option<V5Meta>,
+        handoff: Option<moq_transport::session::HandoffLimit>,
+        publisher_timeout: Option<std::num::NonZeroU64>,
+    ) -> anyhow::Result<Self> {
         let f = File::create(path)?;
         let mut w = BufWriter::new(f);
         let cmb = match c_mbps {
@@ -1052,6 +1092,10 @@ impl JsonlLogger {
         };
         let extra = match handoff {
             Some(limit) => format!("{extra},\"pc_handoff_limit_bytes\":{},\"pc_handoff_order\":\"{}\"", limit.max_outstanding_bytes, limit.order.as_str()),
+            None => extra,
+        };
+        let extra = match publisher_timeout {
+            Some(ms) => format!("{extra},\"pc_publisher_delivery_timeout_ms\":{ms}"),
             None => extra,
         };
         let tracks = match tracks {
@@ -1548,6 +1592,23 @@ mod phase4_jsonl_tests {
             std::process::id(),
             now_us()
         ))
+    }
+
+    #[test]
+    fn publisher_timeout_meta_is_opt_in_and_default_byte_identical() {
+        let base = path("pubto-base"); let off = path("pubto-off"); let on = path("pubto-on");
+        JsonlLogger::new_with_handoff(&base,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None,None).unwrap();
+        JsonlLogger::new_with_publisher_timeout(&off,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None,None,None).unwrap();
+        JsonlLogger::new_with_publisher_timeout(&on,"run","moq","tx",None,0.0,0.0,0.0,10,30,90,1,None,None,None,None,None,None,None,None,std::num::NonZeroU64::new(359)).unwrap();
+        let baseline = std::fs::read_to_string(&base).unwrap();
+        // Frozen row of the base commit (2c527e7) for these arguments: an independent oracle, so a
+        // key added to the shared serializer cannot pass by changing both sides of the comparison.
+        assert_eq!(baseline, "{\"role\":\"meta\",\"run_id\":\"run\",\"stack\":\"moq\",\"side\":\"tx\",\"cond\":{\"C_mbps\":null,\"rtt_ms\":0,\"jitter_ms\":0,\"loss_pct\":0},\"S_bytes\":10,\"fps\":30,\"haptic_hz\":90,\"seed\":1,\"clock\":\"monotonic_ns/1000\"}\n");
+        assert_eq!(baseline,std::fs::read_to_string(&off).unwrap());
+        let mut enabled: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&on).unwrap()).unwrap();
+        assert_eq!(enabled.as_object_mut().unwrap().remove("pc_publisher_delivery_timeout_ms"),Some(359.into()));
+        assert_eq!(enabled,serde_json::from_str::<serde_json::Value>(&baseline).unwrap());
+        for file in [base,off,on] { std::fs::remove_file(file).unwrap(); }
     }
 
     #[test]

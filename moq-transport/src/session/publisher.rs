@@ -131,11 +131,28 @@ pub struct Publisher {
 
     /// Local mapping from MoQT publisher priority to quinn stream priority.
     data_priority_mapping: DataPriorityMapping,
+    pub(super) publisher_delivery_timeouts: Vec<(String, std::num::NonZeroU64)>,
     pub(super) handoff_limiter: Option<Arc<super::handoff::Limiter>>,
 
     /// The owning session's `object_trace` ordinal (0 outside a `Session`);
     /// observation identity only, never sent on the wire.
     trace_session: u64,
+}
+
+pub(super) fn effective_delivery_timeout(
+    configured: &[(String, std::num::NonZeroU64)],
+    track_name: impl AsRef<[u8]>,
+    subscriber: Option<std::time::Duration>,
+) -> Option<std::time::Duration> {
+    // Empty/default policy leaves the subscriber's original timeout untouched.
+    let publisher = configured.iter()
+        .filter(|(name, _)| name.as_bytes() == track_name.as_ref())
+        .map(|(_, ms)| std::time::Duration::from_millis(ms.get()))
+        .min();
+    match (subscriber, publisher) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
 
 impl Publisher {
@@ -163,6 +180,7 @@ impl Publisher {
             data_priority_mapping,
             trace_session: 0,
             handoff_limiter: None,
+            publisher_delivery_timeouts: Vec::new(),
         }
     }
 

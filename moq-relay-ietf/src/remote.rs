@@ -85,7 +85,7 @@ mod tests {
             ..SessionConfig::default()
         };
         let manager =
-            RemoteManager::new_with_session_config(Arc::new(NoopCoordinator), vec![], config);
+            RemoteManager::new_with_session_config(Arc::new(NoopCoordinator), vec![], config.clone());
 
         assert_eq!(manager.session_config, config);
     }
@@ -215,7 +215,7 @@ impl RemoteManager {
                 cache_key.0.clone(),
                 cache_key.1,
                 client,
-                self.session_config,
+                self.session_config.clone(),
                 Arc::downgrade(&self.remotes),
                 cache_key.clone(),
                 Arc::downgrade(&slot),

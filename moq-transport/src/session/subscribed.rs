@@ -616,6 +616,8 @@ impl ObjectForwarder {
             return Ok(());
         };
 
+        let delivery_timeout = super::publisher::effective_delivery_timeout(
+            &publisher.publisher_delivery_timeouts, &subgroup_reader.track.name, delivery_timeout);
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
         let mut permit = match Self::handoff_gate(
             publisher.handoff_limiter.as_ref(), &header, &subgroup_reader, &first_object,
@@ -2092,6 +2094,15 @@ mod tests {
     // is deterministic, while Quinn runs on localhost and acknowledges real FINs.
     #[tokio::test]
     async fn handoff_production_quic_serializes_acks_and_expires() {
+        production_quic_timeout(false).await;
+    }
+
+    #[tokio::test]
+    async fn publisher_timeout_production_quic_no_subscriber_timeout() {
+        production_quic_timeout(true).await;
+    }
+
+    async fn production_quic_timeout(publisher_timeout: bool) {
         use super::super::{handoff::Limiter, HandoffLimit, HandoffOrder, RequestId,
             pending_requests::PendingRequests, DataPriorityMapping};
         use moq_native_ietf::{quic, tls};
@@ -2132,7 +2143,10 @@ mod tests {
                     RequestId::new(0,100,100,1), PendingRequests::default(), DataPriorityMapping::default());
                 publisher.handoff_limiter = Some(Limiter::new(HandoffLimit { max_outstanding_bytes: 5, order }));
                 let state = State::<ObjectForwarderState>::default();
-                let name = format!("production-handoff-{}", order.as_str());
+                let name = format!("production-handoff-{}-{publisher_timeout}", order.as_str());
+                if publisher_timeout {
+                    publisher.publisher_delivery_timeouts = vec![(name.clone(), std::num::NonZeroU64::new(5000).unwrap())];
+                }
                 let track = Arc::new(serve::Track::new(crate::coding::TrackNamespace::from_utf8_path("test"), name.clone()));
                 let make = |group_id, age| {
                     let (mut writer, reader) = serve::SubgroupInfo { track: track.clone(), group_id, subgroup_id: 0, priority: 1 }.produce();
@@ -2141,7 +2155,7 @@ mod tests {
                     let header = data::SubgroupHeader { header_type: data::StreamHeaderType::SubgroupIdExt,
                         track_alias: 42, group_id, subgroup_id: Some(0), publisher_priority: 1 };
                     let forward = ObjectForwarder::serve_subgroup(header, reader, publisher.clone(), state.clone(), None,
-                        DeliveryFilter { forward: true, start_location: None, end_group_id: None }, Some(Duration::from_secs(5)));
+                        DeliveryFilter { forward: true, start_location: None, end_group_id: None }, if publisher_timeout { None } else { Some(Duration::from_secs(5)) });
                     (object, Box::pin(forward))
                 };
                 let (mut first_object, mut first) = make(0, Duration::ZERO);
@@ -2194,4 +2208,124 @@ mod tests {
             }
         }).await.expect("production loopback finishes within test budget");
     }
+    #[tokio::test]
+    async fn publisher_timeout_production_write_reset_min_and_haptic_bypass() {
+        use super::super::{RequestId, pending_requests::PendingRequests, DataPriorityMapping};
+        use moq_native_ietf::{quic, tls};
+        use std::time::Duration;
+        tokio::time::timeout(Duration::from_secs(15), async {
+                let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../moq-relay-ietf/tests/fixtures");
+                let server_tls = tls::Args { disable_verify: true,
+                    cert: vec![fixture.join("localhost-test-only.crt")],
+                    key: vec![fixture.join("localhost-test-only.key")], ..Default::default() }.load().unwrap();
+                let client_tls = tls::Args { disable_verify: true, ..Default::default() }.load().unwrap();
+                let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+                let addr = socket.local_addr().unwrap();
+                let mut endpoint = quic::Endpoint::new(quic::Config::with_socket(socket, None, server_tls)).unwrap();
+                let mut server = endpoint.server.take().unwrap();
+                let accept = tokio::spawn(async move { server.accept().await.unwrap() });
+                let client_endpoint = quic::Endpoint::new(quic::Config::new("127.0.0.1:0".parse().unwrap(), None, client_tls).unwrap()).unwrap();
+                let (client, _, _) = client_endpoint.client.connect(&url::Url::parse(&format!("moqt://{addr}")).unwrap(), None).await.unwrap();
+                let (peer, _, _) = accept.await.unwrap();
+
+            let mut publisher = Publisher::new(Default::default(), client, None,
+                RequestId::new(0,100,100,1), PendingRequests::default(), DataPriorityMapping::default());
+            // Subscriber-only reference, publisher-only, both min directions, and unconfigured track.
+            for (index, (track_name, sub_ms, pub_ms, expires)) in [
+                ("pc",Some(60),None,true), ("pc",None,Some(60),true),
+                ("pc",Some(60),Some(120),true), ("pc",Some(120),Some(60),true),
+                ("haptic",None,Some(60),false),
+            ].into_iter().enumerate() {
+                publisher.publisher_delivery_timeouts = pub_ms.map(|ms| vec![("pc".into(),std::num::NonZeroU64::new(ms).unwrap())]).unwrap_or_default();
+                let track = Arc::new(serve::Track::new(crate::coding::TrackNamespace::from_utf8_path("test"),track_name));
+                let (mut writer, reader) = serve::SubgroupInfo {track,group_id:index as u64,subgroup_id:0,priority:1}.produce();
+                let mut object = writer.create(5,None).unwrap(); drop(writer);
+                let state = State::<ObjectForwarderState>::default();
+                let forward = ObjectForwarder::serve_subgroup(data::SubgroupHeader {
+                    header_type:data::StreamHeaderType::SubgroupIdExt,track_alias:42,group_id:index as u64,
+                    subgroup_id:Some(0),publisher_priority:1}, reader,publisher.clone(),state.clone(),None,
+                    DeliveryFilter {forward:true,start_location:None,end_group_id:None},sub_ms.map(Duration::from_millis));
+                tokio::pin!(forward);
+                if expires {
+                    // An ordinary scheduling delay may let the 60 ms deadline pass before the
+                    // first poll, so no intermediate Pending state is asserted and the expiry is
+                    // awaited with a bound. Which of the two values applies (the smaller one) is
+                    // checked exactly by the effective-rule test, not by a wall-clock window here.
+                    let done = tokio::time::timeout(Duration::from_secs(5), &mut forward).await
+                        .expect("the delivery timeout must complete the forwarder");
+                    assert!(matches!(done, Ok(())));
+                    { let snapshot = state.lock(); assert_eq!((snapshot.delivery_timeouts,snapshot.delivery_timeout_resets),(1,1)); }
+                    let mut stream = peer.accept_uni().await.unwrap();
+                    let err = loop { match stream.read(65536).await { Ok(Some(_)) => {}, Ok(None) => panic!("expected reset"), Err(err) => break err } };
+                    assert_eq!(format!("{err:?}"), "Read(Reset(2))");
+                } else {
+                    // No deadline exists for this track, so the forwarder must still be waiting
+                    // for the payload however long the test task was delayed.
+                    tokio::time::sleep(Duration::from_millis(90)).await;
+                    assert!(futures::poll!(&mut forward).is_pending());
+                    object.write(bytes::Bytes::from_static(b"hello")).unwrap(); drop(object);
+                    forward.await.unwrap();
+                    { let snapshot = state.lock(); assert_eq!((snapshot.delivery_timeouts,snapshot.delivery_timeout_resets),(0,0)); }
+                    let mut stream = peer.accept_uni().await.unwrap();
+                    while stream.read(65536).await.unwrap().is_some() {}
+                }
+            }
+        }).await.expect("write reset loopback within budget");
+    }
+
+    #[test]
+    fn publisher_timeout_effective_rule_and_zero_rejection() {
+        use super::super::publisher::effective_delivery_timeout as effective;
+        use std::{num::NonZeroU64, time::Duration};
+        let ms = |n| Some(Duration::from_millis(n));
+        let configured = vec![("pc".into(), NonZeroU64::new(20).unwrap())];
+        assert_eq!(effective(&[], "pc", None), None);
+        assert_eq!(effective(&[], "pc", ms(10)), ms(10));
+        assert_eq!(effective(&configured, "pc", None), ms(20));
+        assert_eq!(effective(&configured, "pc", ms(10)), ms(10));
+        assert_eq!(effective(&configured, "pc", ms(30)), ms(20));
+        assert_eq!(effective(&configured, "PC", None), None);
+        assert!(NonZeroU64::new(0).is_none());
+        assert!("0".parse::<NonZeroU64>().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn publisher_timeout_forwarder_min_expiry_and_unconfigured_bypass() {
+        use super::super::{publisher::effective_delivery_timeout, handoff::Limiter, HandoffLimit, HandoffOrder};
+        use std::{num::NonZeroU64, time::Duration};
+        let configured = vec![("pc".into(), NonZeroU64::new(20).unwrap())];
+        for (subscriber, expected) in [(None,20),(Some(10),10),(Some(30),20)] {
+            let timeout = effective_delivery_timeout(&configured,"pc",subscriber.map(Duration::from_millis));
+            let limiter = Limiter::new(HandoffLimit {max_outstanding_bytes:5,order:HandoffOrder::Fifo});
+            let state = State::<ObjectForwarderState>::default();
+            let (tx,mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let forward = ObjectForwarder::forward_subgroups(three_object_track().await,std::future::pending(),
+                |subgroup| gated_buffer_child(subgroup,state.clone(),limiter.clone(),timeout,tx.clone()));
+            tokio::pin!(forward);
+            assert!(futures::poll!(&mut forward).is_pending());
+            let (_, ack) = rx.try_recv().unwrap();
+            tokio::time::advance(Duration::from_millis(expected-1)).await;
+            assert!(futures::poll!(&mut forward).is_pending());
+            assert_eq!(state.lock().delivery_timeouts,0);
+            tokio::time::advance(Duration::from_millis(2)).await;
+            assert!(futures::poll!(&mut forward).is_pending());
+            assert_eq!(state.lock().delivery_timeouts,2);
+            assert_eq!(state.lock().delivery_timeout_resets,0);
+            assert_eq!(state.lock().stream_count,1);
+            ack.send(()).unwrap(); forward.await.unwrap();
+        }
+        let timeout = effective_delivery_timeout(&configured,"haptic",None);
+        let limiter = Limiter::new(HandoffLimit {max_outstanding_bytes:1,order:HandoffOrder::Fifo});
+        let state = State::<ObjectForwarderState>::default();
+        let (tx,mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let groups = three_object_track().await;
+        tokio::time::advance(Duration::from_secs(100)).await;
+        ObjectForwarder::forward_subgroups(groups,std::future::pending(),
+            |subgroup| gated_buffer_child(subgroup,state.clone(),limiter.clone(),timeout,tx.clone())).await.unwrap();
+        assert_eq!(state.lock().delivery_timeouts,0);
+        assert_eq!(state.lock().stream_count,3);
+        for _ in 0..3 { assert!(rx.try_recv().is_ok()); }
+    }
+
 }
