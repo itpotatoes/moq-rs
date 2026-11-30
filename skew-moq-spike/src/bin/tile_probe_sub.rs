@@ -26,10 +26,11 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, timeout_arg, EndCause, Hooks, PhaseSource, SessionWatch,
-    SubConfig, Topology,
-    EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
+    close_and_summarise, establish_or_stop, run_subscriber, stop_on_signals, timeout_arg, Hooks, PhaseSource, SessionWatch,
+    SubConfig, Topology, EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
+
+const BINARY: &str = "tile_probe_sub";
 
 #[derive(Parser, Debug)]
 #[command(name = "tile_probe_sub", about = "Tile probe (P-T) subscriber; non-evidence probe binary")]
@@ -239,19 +240,26 @@ async fn run() -> Result<i32> {
         args.flush_ms,
         args.log_capacity,
         std::process::id(),
-        serde_json::to_string(&argv)?,
+        serde_json::to_string(&argv).unwrap_or_else(|_| "[]".to_string()),
         env!("CARGO_PKG_VERSION"),
     ));
     if let Err(error) = &ledger {
-        eprintln!("[tile-sub] ledger refused: {error:#}");
-        end_row(&sink, "ledger_mismatch", &format!("{error:#}"), EXIT_LEDGER);
-        sink.close();
-        return Ok(EXIT_LEDGER);
+        let detail = format!("{error:#}");
+        eprintln!("[tile-sub] ledger refused: {detail}");
+        end_row(&sink, "ledger_mismatch", &detail, EXIT_LEDGER);
+        return Ok(close_and_summarise(BINARY, &sink, "ledger_mismatch", EXIT_LEDGER, &detail, "null"));
     }
 
     let trace = ProbeTrace::new(Role::Subscriber, sink.clone());
-    trace.install()?;
-    let stop = stop_on_signals()?;
+    let stop = match trace.install().and_then(|()| stop_on_signals()) {
+        Ok(stop) => stop,
+        Err(error) => {
+            let detail = format!("{error:#}");
+            eprintln!("[tile-sub] {detail}");
+            end_row(&sink, "internal_error", &detail, EXIT_INTERNAL);
+            return Ok(close_and_summarise(BINARY, &sink, "internal_error", EXIT_INTERNAL, &detail, "null"));
+        }
+    };
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
 
     // The session, bounded, and ended at once by a stop signal. In `direct`
@@ -282,8 +290,7 @@ async fn run() -> Result<i32> {
         Err((cause, detail)) => {
             eprintln!("[tile-sub] {detail}");
             end_row(&sink, cause.as_str(), &detail, cause.exit_code());
-            sink.close();
-            return Ok(cause.exit_code());
+            return Ok(close_and_summarise(BINARY, &sink, cause.as_str(), cause.exit_code(), &detail, "null"));
         }
     };
     sink.row(format!(
@@ -304,26 +311,8 @@ async fn run() -> Result<i32> {
         hooks: Hooks::default(),
     };
     let report = run_subscriber(cfg, subscriber, watch, stop, sink.clone(), Some(trace)).await;
-    // The drop counts and the exit status come from the close itself.
-    let summary = sink.close();
-    println!(
-        "[tile-sub] {} ({}): requests {} acknowledged {} errors {} tile objects {} vibration objects {} warm-up objects {}",
-        report.cause.as_str(),
-        report.detail,
-        report.requests,
-        report.acknowledged,
-        report.request_errors,
-        report.rx_tile_run,
-        report.rx_haptic_run,
-        report.rx_warmup
-    );
-    if let Some(problem) = log_incomplete(&summary) {
-        eprintln!("[tile-sub] log incomplete: {problem}");
-        if report.cause == EndCause::Completed {
-            return Ok(EXIT_LOG);
-        }
-    }
-    Ok(report.cause.exit_code())
+    // Exit status and summary line come from the close of the log itself.
+    Ok(close_and_summarise(BINARY, &sink, report.cause.as_str(), report.cause.exit_code(), &report.detail, &report.json()))
 }
 
 #[tokio::main]
@@ -388,7 +377,7 @@ mod tests {
         assert!(!waiting.is_finished(), "no peer: the accept is still waiting");
         stop_tx.send(true).unwrap();
         let ended = tokio::time::timeout(Duration::from_secs(5), waiting).await.expect("ended by the stop").unwrap();
-        assert_eq!(ended.err().map(|(cause, _)| cause), Some(EndCause::Stopped));
+        assert_eq!(ended.err().map(|(cause, _)| cause), Some(tile_probe::EndCause::Stopped));
     }
 
     #[test]

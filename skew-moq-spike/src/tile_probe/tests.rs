@@ -156,6 +156,51 @@ fn the_eligibility_rule_and_the_recorded_sets_agree_at_equal_microseconds() {
     }
 }
 
+/// N02: the exit status and the summary line of a process, for every cause
+/// and every way a log can be incomplete. A failure or stop cause keeps its
+/// code and the line still says that the log is incomplete; only a run that
+/// otherwise completed turns into exit 14.
+#[test]
+fn the_exit_status_and_the_summary_line_follow_the_cause_and_the_close_of_the_log() {
+    use self::log::LogSummary;
+    let clean = LogSummary { rows: 10, dropped: 0, io_errors: 0, after_close: 0, closed: true };
+    let incomplete = [
+        LogSummary { dropped: 1, ..clean },
+        LogSummary { io_errors: 1, ..clean },
+        LogSummary { after_close: 1, ..clean },
+        LogSummary { closed: false, ..clean },
+    ];
+    let causes = [
+        ("completed", EXIT_OK),
+        ("ledger_mismatch", EXIT_LEDGER),
+        ("setup_failed", EXIT_SETUP),
+        ("phase_failed", EXIT_PHASE),
+        ("session_ended", EXIT_SESSION_ENDED),
+        ("stopped", EXIT_SIGNAL),
+        ("internal_error", EXIT_INTERNAL),
+    ];
+    for (cause, code) in causes {
+        let end = process_end("tile_probe_sub", cause, code, "why \"it\" ended", &clean, "{\"requests\":3}");
+        let line: Value = serde_json::from_str(&end.line).unwrap_or_else(|e| panic!("the line is one JSON object: {e}: {}", end.line));
+        assert_eq!(end.exit_code, code, "{cause}: a complete log changes no exit status");
+        assert_eq!((line["k"].as_str(), line["binary"].as_str(), line["cause"].as_str()), (Some("summary"), Some("tile_probe_sub"), Some(cause)));
+        assert_eq!((line["cause_code"].as_i64(), line["exit_code"].as_i64(), line["log_complete"].as_bool()), (Some(code as i64), Some(code as i64), Some(true)));
+        assert_eq!((line["detail"].as_str(), num(&line["run"], "requests")), (Some("why \"it\" ended"), 3));
+        assert_eq!(line["log"], serde_json::json!({"rows": 10, "dropped": 0, "io_errors": 0, "after_close": 0, "closed": true}));
+        assert!(!end.line.contains('\n'), "one line");
+        for summary in incomplete {
+            let end = process_end("tile_probe_pub", cause, code, "", &summary, "null");
+            let line: Value = serde_json::from_str(&end.line).unwrap();
+            let expected = if code == EXIT_OK { EXIT_LOG } else { code };
+            assert_eq!(end.exit_code, expected, "{cause} with {summary:?}");
+            assert_eq!(line["log_complete"].as_bool(), Some(false), "{cause}: the line flags the log on every path");
+            assert_eq!((line["cause_code"].as_i64(), line["exit_code"].as_i64()), (Some(code as i64), Some(expected as i64)));
+            assert!(line["run"].is_null());
+            assert_eq!(num(&line["log"], "dropped") + num(&line["log"], "io_errors") + num(&line["log"], "after_close") > 0, summary.closed);
+        }
+    }
+}
+
 /// F08: what a time-out flag may be.
 #[test]
 fn a_time_out_is_a_finite_positive_duration_of_at_most_one_day() {

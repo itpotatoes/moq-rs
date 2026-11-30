@@ -248,13 +248,65 @@ pub fn timeout_arg(name: &str, seconds: f64) -> Result<Duration> {
 /// What is wrong with a closed log, if anything. The exit status of a
 /// completed run comes from this final summary, not from an earlier count.
 pub fn log_incomplete(summary: &LogSummary) -> Option<String> {
-    if summary.dropped == 0 && summary.io_errors == 0 && summary.after_close == 0 {
+    if summary.complete() {
         return None;
     }
     Some(format!(
-        "{} rows refused by a full queue, {} I/O errors, {} rows offered after the close",
-        summary.dropped, summary.io_errors, summary.after_close
+        "{} rows refused by a full queue, {} I/O errors, {} rows offered after the close, closing row {}",
+        summary.dropped,
+        summary.io_errors,
+        summary.after_close,
+        if summary.closed { "written" } else { "NOT written" }
     ))
+}
+
+/// How a process that has created its log ends (amendment 4, point 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessEnd {
+    /// The exit status of the process.
+    pub exit_code: i32,
+    /// The summary line for stdout: one JSON object, without the newline.
+    pub line: String,
+}
+
+/// The exit status and the summary line of a process from its cause and
+/// from the summary of the close of its log. A failure or stop cause keeps
+/// its own code and the line additionally says that the log is incomplete;
+/// a run that otherwise completed (code 0) exits 14 with an incomplete log.
+/// `run`: the engine's counters as a JSON object, `null` when no engine ran.
+pub fn process_end(binary: &str, cause: &str, cause_code: i32, detail: &str, summary: &LogSummary, run: &str) -> ProcessEnd {
+    let log_complete = summary.complete();
+    let exit_code = if cause_code == EXIT_OK && !log_complete { EXIT_LOG } else { cause_code };
+    let line = format!(
+        "{{\"k\":\"summary\",\"binary\":{},\"cause\":{},\"detail\":{},\"cause_code\":{cause_code},\"exit_code\":{exit_code},\"log_complete\":{log_complete},\"log\":{{\"rows\":{},\"dropped\":{},\"io_errors\":{},\"after_close\":{},\"closed\":{}}},\"run\":{run}}}",
+        js(binary),
+        js(cause),
+        js(detail),
+        summary.rows,
+        summary.dropped,
+        summary.io_errors,
+        summary.after_close,
+        summary.closed
+    );
+    ProcessEnd { exit_code, line }
+}
+
+/// The one way out of a binary once its log exists: close the log, write
+/// the summary line to stdout and return the exit status. Neither write can
+/// panic (a closed stdout or stderr must not turn the end into exit 101).
+pub fn close_and_summarise(binary: &str, sink: &LogSink, cause: &str, cause_code: i32, detail: &str, run: &str) -> i32 {
+    use std::io::Write;
+    let summary = sink.close();
+    let end = process_end(binary, cause, cause_code, detail, &summary, run);
+    {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{}", end.line);
+        let _ = out.flush();
+    }
+    if let Some(problem) = log_incomplete(&summary) {
+        let _ = writeln!(std::io::stderr(), "[{binary}] log incomplete: {problem}");
+    }
+    end.exit_code
 }
 
 pub async fn sleep_until_us(target_us: u64) {
@@ -403,6 +455,16 @@ pub struct PubReport {
     pub subscribes_seen: u64,
     pub tile_objects: u64,
     pub haptic_objects: u64,
+}
+
+impl PubReport {
+    /// The counters of the summary line.
+    pub fn json(&self) -> String {
+        format!(
+            "{{\"frames_done\":{},\"ticks_done\":{},\"subscribes_seen\":{},\"tile_objects\":{},\"haptic_objects\":{}}}",
+            self.frames_done, self.ticks_done, self.subscribes_seen, self.tile_objects, self.haptic_objects
+        )
+    }
 }
 
 #[derive(Default)]
@@ -1268,6 +1330,27 @@ pub struct SubReport {
     pub rx_after_horizon: u64,
     /// Reads still in flight when reading ended.
     pub rx_cut: u64,
+}
+
+impl SubReport {
+    /// The counters of the summary line.
+    pub fn json(&self) -> String {
+        format!(
+            "{{\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_after_horizon\":{},\"rx_cut\":{}}}",
+            self.requests,
+            self.acknowledged,
+            self.request_errors,
+            self.refused_local,
+            self.pending_at_departure,
+            self.rx_tile_run,
+            self.rx_haptic_run,
+            self.rx_warmup,
+            self.rx_errors,
+            self.bad_objects,
+            self.rx_after_horizon,
+            self.rx_cut
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

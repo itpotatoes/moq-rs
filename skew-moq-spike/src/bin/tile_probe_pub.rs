@@ -27,10 +27,11 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_publisher, stop_on_signals, timeout_arg, EndCause, Hooks, PhaseSource, PubConfig,
-    SessionWatch, Topology,
-    EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, EXIT_USAGE, PUB_SCHEMA,
+    close_and_summarise, establish_or_stop, run_publisher, stop_on_signals, timeout_arg, Hooks, PhaseSource, PubConfig,
+    SessionWatch, Topology, EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, EXIT_USAGE, PUB_SCHEMA,
 };
+
+const BINARY: &str = "tile_probe_pub";
 
 #[derive(Parser, Debug)]
 #[command(name = "tile_probe_pub", about = "Tile probe (P-T) publisher; non-evidence probe binary")]
@@ -196,28 +197,35 @@ async fn run() -> Result<i32> {
         args.flush_ms,
         args.log_capacity,
         std::process::id(),
-        serde_json::to_string(&argv)?,
+        serde_json::to_string(&argv).unwrap_or_else(|_| "[]".to_string()),
         env!("CARGO_PKG_VERSION"),
     ));
     if let Err(error) = &ledger {
-        eprintln!("[tile-pub] ledger refused: {error:#}");
-        end_row(&sink, "ledger_mismatch", &format!("{error:#}"), EXIT_LEDGER);
-        sink.close();
-        return Ok(EXIT_LEDGER);
+        let detail = format!("{error:#}");
+        eprintln!("[tile-pub] ledger refused: {detail}");
+        end_row(&sink, "ledger_mismatch", &detail, EXIT_LEDGER);
+        return Ok(close_and_summarise(BINARY, &sink, "ledger_mismatch", EXIT_LEDGER, &detail, "null"));
     }
     let pcm = match skew_moq::load_haptic_pcm(&wav_path.display().to_string()) {
         Ok(pcm) => Arc::new(pcm),
         Err(error) => {
-            eprintln!("[tile-pub] waveform refused: {error:#}");
-            end_row(&sink, "setup_failed", &format!("waveform: {error:#}"), EXIT_SETUP);
-            sink.close();
-            return Ok(EXIT_SETUP);
+            let detail = format!("waveform: {error:#}");
+            eprintln!("[tile-pub] {detail}");
+            end_row(&sink, "setup_failed", &detail, EXIT_SETUP);
+            return Ok(close_and_summarise(BINARY, &sink, "setup_failed", EXIT_SETUP, &detail, "null"));
         }
     };
 
     let trace = ProbeTrace::new(Role::Publisher, sink.clone());
-    trace.install()?;
-    let stop = stop_on_signals()?;
+    let stop = match trace.install().and_then(|()| stop_on_signals()) {
+        Ok(stop) => stop,
+        Err(error) => {
+            let detail = format!("{error:#}");
+            eprintln!("[tile-pub] {detail}");
+            end_row(&sink, "internal_error", &detail, EXIT_INTERNAL);
+            return Ok(close_and_summarise(BINARY, &sink, "internal_error", EXIT_INTERNAL, &detail, "null"));
+        }
+    };
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
 
     // Connection and SETUP, bounded, and ended at once by a stop signal.
@@ -234,8 +242,7 @@ async fn run() -> Result<i32> {
         Err((cause, detail)) => {
             eprintln!("[tile-pub] {detail}");
             end_row(&sink, cause.as_str(), &detail, cause.exit_code());
-            sink.close();
-            return Ok(cause.exit_code());
+            return Ok(close_and_summarise(BINARY, &sink, cause.as_str(), cause.exit_code(), &detail, "null"));
         }
     };
     sink.row(format!("{{\"k\":\"session\",\"t\":{},\"role\":\"client\"}}", now_us()));
@@ -254,25 +261,8 @@ async fn run() -> Result<i32> {
         hooks: Hooks::default(),
     };
     let report = run_publisher(cfg, publisher, watch, stop, sink.clone(), Some(trace)).await;
-    // The drop counts and the exit status come from the close itself.
-    let summary = sink.close();
-    println!(
-        "[tile-pub] {} ({}): frames {} ticks {} subscribes {} tile objects {} vibration objects {}",
-        report.cause.as_str(),
-        report.detail,
-        report.frames_done,
-        report.ticks_done,
-        report.subscribes_seen,
-        report.tile_objects,
-        report.haptic_objects
-    );
-    if let Some(problem) = log_incomplete(&summary) {
-        eprintln!("[tile-pub] log incomplete: {problem}");
-        if report.cause == EndCause::Completed {
-            return Ok(EXIT_LOG);
-        }
-    }
-    Ok(report.cause.exit_code())
+    // Exit status and summary line come from the close of the log itself.
+    Ok(close_and_summarise(BINARY, &sink, report.cause.as_str(), report.cause.exit_code(), &report.detail, &report.json()))
 }
 
 #[tokio::main]
