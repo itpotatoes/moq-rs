@@ -321,6 +321,68 @@ async fn the_publisher_joins_its_incarnation_tasks_before_its_final_rows() {
     assert!(u(&rows[forward], "t") <= u(closed, "t_observed"));
 }
 
+/// F02 / F05: a read that was completed and stamped is logged although the
+/// controller ends reading meanwhile, and the engine's final rows wait for
+/// that reader. One reader is held between its stamp and its row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn the_subscriber_joins_its_readers_before_its_final_rows() {
+    let plan = small_plan(2, 2, 0, 300, 64);
+    let mut hooks = HookSet::default();
+    let mut gate = hooks.gate(|point| matches!(point, HookPoint::ReadStamped { ti: Some(0), seq: 5 }));
+    let pair = pair(4_096, 4_096).await;
+    let phase = PhaseSource::Fixed(phase_in(&plan, 400));
+    let (pub_path, sub_path) = (temp_log("readers-pub"), temp_log("readers-sub"));
+    let pub_sink = LogSink::create(&pub_path, 1 << 16, Duration::from_millis(10)).unwrap();
+    let sub_sink = LogSink::create(&sub_path, 1 << 16, Duration::from_millis(10)).unwrap();
+    let (stop, stop_rx) = watch::channel(false);
+    let publisher = tokio::spawn(run_publisher(
+        pub_config("readers", &plan, phase.clone()),
+        pair.publisher.clone(),
+        pair.pub_session.clone(),
+        stop_rx.clone(),
+        pub_sink.clone(),
+        None,
+    ));
+    let subscriber = tokio::spawn(run_subscriber(
+        SubConfig { hooks: hooks.build(), ..sub_config("readers", &plan, phase) },
+        pair.subscriber.clone(),
+        pair.sub_session.clone(),
+        stop_rx,
+        sub_sink.clone(),
+        None,
+    ));
+
+    gate.reached().await; // (tile 0, run frame 5) is read and stamped; its row is not written yet
+    stop.send(true).unwrap(); // the controller moves on: reading ends
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!subscriber.is_finished(), "the engine ended while a reader still held a stamped read");
+    assert!(kind(&rows(&sub_path), "end").is_empty(), "an end row before the reader was joined");
+    gate.release();
+
+    let sub_report = tokio::time::timeout(STEP, subscriber).await.expect("the subscriber engine ends").unwrap();
+    tokio::time::timeout(STEP, publisher).await.expect("the publisher engine ends").unwrap();
+    pub_sink.close();
+    let summary = sub_sink.close();
+    assert_eq!((summary.io_errors, summary.dropped, summary.after_close), (0, 0, 0));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(sub_sink.after_close(), 0, "a row was offered after the engine had returned");
+    let rows = rows(&sub_path);
+    let _ = std::fs::remove_file(&pub_path);
+    let _ = std::fs::remove_file(&sub_path);
+    assert_eq!(sub_report.cause, EndCause::Stopped);
+    assert_end_is_last(&rows);
+    // The stamped read was not lost, and it stands before the final row.
+    let held = rows
+        .iter()
+        .position(|row| row["k"] == "rx" && row["ti"] == 0 && row["phase"] == "run" && row["seq"] == 5)
+        .expect("the stamped read was logged");
+    assert!(held < rows.iter().position(|row| row["k"] == "end").unwrap());
+    // Its stamp precedes the end of reading, which the `drop` rows mark.
+    let first_drop = kind(&rows, "drop").iter().filter(|row| row["cause"] == "stop").map(|row| u(row, "t")).min().expect("stop drops");
+    assert!(u(&rows[held], "t_recv") <= first_drop);
+    assert_eq!(kind(&rows, "track_end").len(), kind(&rows, "req").len(), "every reader reported its end");
+}
+
 /// F09: a stop signal during the publisher's final wait is honoured and
 /// reported, although the plan had run to its end.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
