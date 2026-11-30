@@ -26,8 +26,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    run_subscriber, stop_on_signals, EndCause, PhaseSource, SessionWatch, SubConfig, Topology, EXIT_INTERNAL,
-    EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, SUB_SCHEMA,
+    establish_or_stop, run_subscriber, stop_on_signals, EndCause, PhaseSource, SessionWatch, SubConfig, Topology,
+    EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
 
 #[derive(Parser, Debug)]
@@ -91,18 +91,23 @@ struct Args {
     print_ledger: bool,
 }
 
-/// `direct`: bind, accept exactly one session, answer its SETUP.
-async fn accept_direct(
+/// `direct`, step 1: bind the listener (the socket exists when this returns).
+fn bind_direct(
     listen: SocketAddr,
     cert: PathBuf,
     key: PathBuf,
     quic_cc: quic::CongestionChoice,
     qlog_dir: Option<PathBuf>,
-    config: SessionConfig,
-) -> Result<(quic::Endpoint, Session, Subscriber)> {
+) -> Result<(quic::Endpoint, SocketAddr)> {
     let tls = tls::Args { cert: vec![cert], key: vec![key], disable_verify: true, ..Default::default() }.load()?;
     anyhow::ensure!(tls.server.is_some(), "--listen needs a usable certificate and key");
-    let mut endpoint = quic::Endpoint::new(quic::Config::new(listen, qlog_dir, tls)?.with_congestion(quic_cc))?;
+    let endpoint = quic::Endpoint::new(quic::Config::new(listen, qlog_dir, tls)?.with_congestion(quic_cc))?;
+    let bound = endpoint.server.as_ref().context("the endpoint has no server side")?.local_addr()?;
+    Ok((endpoint, bound))
+}
+
+/// `direct`, step 2: accept exactly one session and answer its SETUP.
+async fn accept_one(mut endpoint: quic::Endpoint, config: SessionConfig) -> Result<(quic::Endpoint, Session, Subscriber)> {
     let server = endpoint.server.as_mut().context("the endpoint has no server side")?;
     let (session, _cid, transport): (web_transport::Session, String, Transport) =
         server.accept().await.context("no inbound session")?;
@@ -139,8 +144,33 @@ fn end_row(sink: &LogSink, cause: &str, detail: &str, code: i32) {
 
 async fn run() -> Result<i32> {
     let args = Args::parse();
-    anyhow::ensure!(safe_id(&args.run_id) && safe_id(&args.batch_id), "run and batch identifiers must be safe ids");
-    let plan = Plan::frozen(args.arm, args.frames)?;
+    // Arguments the binary itself refuses are usage errors (exit 2, no log).
+    let checked = (|| -> Result<Plan> {
+        anyhow::ensure!(
+            safe_id(&args.run_id) && safe_id(&args.batch_id),
+            "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
+        );
+        if !args.print_ledger {
+            match args.topology {
+                Topology::Direct => anyhow::ensure!(
+                    args.listen.is_some() && args.relay.is_none(),
+                    "--topology direct needs --listen with --tls-cert and --tls-key (and no --relay)"
+                ),
+                Topology::Relay => anyhow::ensure!(
+                    args.relay.is_some() && args.listen.is_none(),
+                    "--topology relay needs --relay (and no --listen)"
+                ),
+            }
+        }
+        Plan::frozen(args.arm, args.frames)
+    })();
+    let plan = match checked {
+        Ok(plan) => plan,
+        Err(error) => {
+            eprintln!("[tile-sub] usage: {error:#}");
+            return Ok(EXIT_USAGE);
+        }
+    };
     let ident = RunIdent {
         batch_id: args.batch_id.clone(),
         run_id: args.run_id.clone(),
@@ -150,16 +180,6 @@ async fn run() -> Result<i32> {
     if args.print_ledger {
         println!("{}", serde_json::to_string(&ledger_value(&plan, &ident))?);
         return Ok(EXIT_OK);
-    }
-    match args.topology {
-        Topology::Direct => anyhow::ensure!(
-            args.listen.is_some() && args.relay.is_none(),
-            "--topology direct needs --listen with --tls-cert and --tls-key (and no --relay)"
-        ),
-        Topology::Relay => anyhow::ensure!(
-            args.relay.is_some() && args.listen.is_none(),
-            "--topology relay needs --relay (and no --listen)"
-        ),
     }
     let out = args.out.clone().context("--out is required")?;
     let ledger_path = args.ledger.clone().context("--ledger is required")?;
@@ -220,30 +240,36 @@ async fn run() -> Result<i32> {
     let setup = Duration::from_secs_f64(args.setup_timeout_s);
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
 
-    let established = match args.topology {
-        Topology::Direct => {
-            let listen = args.listen.context("--listen is required")?;
-            let cert = args.tls_cert.clone().context("--tls-cert is required")?;
-            let key = args.tls_key.clone().context("--tls-key is required")?;
-            sink.row_flush(format!("{{\"k\":\"listening\",\"t\":{},\"addr\":{}}}", now_us(), js(&listen.to_string())));
-            tokio::time::timeout(setup, accept_direct(listen, cert, key, args.quic_cc, args.qlog_dir.clone(), config)).await
-        }
-        Topology::Relay => {
-            let relay = args.relay.clone().context("--relay is required")?;
-            tokio::time::timeout(setup, connect_relay(relay, args.quic_cc, args.qlog_dir.clone(), config)).await
+    // The session, bounded, and ended at once by a stop signal. In `direct`
+    // the `listening` row is written only after the socket was bound.
+    let establish = async {
+        match args.topology {
+            Topology::Direct => {
+                let listen = args.listen.context("--listen is required")?;
+                let cert = args.tls_cert.clone().context("--tls-cert is required")?;
+                let key = args.tls_key.clone().context("--tls-key is required")?;
+                let (endpoint, bound) =
+                    bind_direct(listen, cert, key, args.quic_cc, args.qlog_dir.clone()).context("bind the listener")?;
+                sink.row_flush(format!(
+                    "{{\"k\":\"listening\",\"t\":{},\"addr\":{}}}",
+                    now_us(),
+                    js(&bound.to_string())
+                ));
+                accept_one(endpoint, config).await.context("accept the session")
+            }
+            Topology::Relay => {
+                let relay = args.relay.clone().context("--relay is required")?;
+                connect_relay(relay, args.quic_cc, args.qlog_dir.clone(), config).await.context("connect to the relay")
+            }
         }
     };
-    let (_endpoint, session, subscriber) = match established {
-        Ok(Ok(parts)) => parts,
-        other => {
-            let detail = match other {
-                Ok(Err(error)) => format!("session: {error:#}"),
-                _ => "session: not established in time".to_string(),
-            };
+    let (_endpoint, session, subscriber) = match establish_or_stop(&stop, setup, establish).await {
+        Ok(parts) => parts,
+        Err((cause, detail)) => {
             eprintln!("[tile-sub] {detail}");
-            end_row(&sink, EndCause::SetupFailed.as_str(), &detail, EXIT_SETUP);
+            end_row(&sink, cause.as_str(), &detail, cause.exit_code());
             sink.close();
-            return Ok(EXIT_SETUP);
+            return Ok(cause.exit_code());
         }
     };
     sink.row(format!(
@@ -308,6 +334,47 @@ async fn main() {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+
+    fn fixture(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../moq-relay-ietf/tests/fixtures").join(name)
+    }
+
+    /// `direct`: the socket is bound before the `listening` row can be
+    /// written, and a stop during the wait for the publisher ends that wait
+    /// at once (no peer ever connects here).
+    #[tokio::test]
+    async fn the_listener_is_bound_before_the_accept_and_a_stop_ends_the_wait() {
+        let (endpoint, bound) = bind_direct(
+            "127.0.0.1:0".parse().unwrap(),
+            fixture("localhost-test-only.crt"),
+            fixture("localhost-test-only.key"),
+            quic::CongestionChoice::Bbr,
+            None,
+        )
+        .expect("bind");
+        assert_ne!(bound.port(), 0, "the row carries the real port");
+        assert!(std::net::UdpSocket::bind(bound).is_err(), "the address is taken: the socket exists");
+        // An address that is taken is a set-up failure, not a `listening` row.
+        let taken = bind_direct(
+            bound,
+            fixture("localhost-test-only.crt"),
+            fixture("localhost-test-only.key"),
+            quic::CongestionChoice::Bbr,
+            None,
+        );
+        assert!(taken.is_err(), "a second listener on the same address is refused");
+
+        let (stop_tx, stop) = tokio::sync::watch::channel(false);
+        let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
+        let waiting = tokio::spawn(async move {
+            establish_or_stop(&stop, Duration::from_secs(20), accept_one(endpoint, config)).await.map(|_| ())
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished(), "no peer: the accept is still waiting");
+        stop_tx.send(true).unwrap();
+        let ended = tokio::time::timeout(Duration::from_secs(5), waiting).await.expect("ended by the stop").unwrap();
+        assert_eq!(ended.err().map(|(cause, _)| cause), Some(EndCause::Stopped));
+    }
 
     #[test]
     fn cli_is_consistent_for_both_topologies() {

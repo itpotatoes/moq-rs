@@ -4,7 +4,8 @@
 //!   both sides and no new production after the publisher observed the
 //!   cancellation. It is NOT asserted that no complete object arrives
 //!   afterwards: bytes already handed to QUIC still go out (B1, B9).
-//! * Stop: both engines end within a bound and close their logs.
+//! * Stop: both engines end within a bound and close their logs; session
+//!   set-up (before the engines exist) ends at once on a stop as well.
 mod tile_probe_common;
 
 use std::time::Duration;
@@ -184,4 +185,37 @@ async fn a_stop_ends_both_engines_within_a_bound_and_closes_the_logs() {
     assert!(drops.iter().all(|row| row["cause"] == "stop" || row["cause"] == "scheduled"));
     // The publisher stopped its clocks before the planned end.
     assert!(out.pub_report.frames_done < 1_200 + 6);
+}
+
+/// Both binaries wrap connect/accept and SETUP in `establish_or_stop`: its
+/// outcomes decide the `end` row and the exit code before any engine runs.
+#[tokio::test]
+async fn session_set_up_ends_on_a_stop_on_its_bound_and_on_an_error() {
+    use tile_probe_common::tile_probe::establish_or_stop;
+    let never = || std::future::pending::<anyhow::Result<u8>>();
+    let (stop_tx, stop) = watch::channel(false);
+
+    assert_eq!(establish_or_stop(&stop, STEP, async { Ok(7u8) }).await.ok(), Some(7));
+    let refused = establish_or_stop(&stop, STEP, async { Err::<u8, _>(anyhow::anyhow!("refused").context("connect")) })
+        .await
+        .err()
+        .expect("an error is a set-up failure");
+    assert_eq!((refused.0, refused.1.as_str()), (EndCause::SetupFailed, "connect: refused"));
+    let late = establish_or_stop(&stop, Duration::from_millis(50), never()).await.err().expect("the bound holds");
+    assert_eq!((late.0, late.1.as_str()), (EndCause::SetupFailed, "no session in time"));
+    assert_eq!((late.0.as_str(), late.0.exit_code()), ("setup_failed", 11));
+
+    // A stop while the set-up is waiting ends it without waiting for the bound.
+    let waiting = tokio::spawn({
+        let stop = stop.clone();
+        async move { establish_or_stop(&stop, STEP, never()).await }
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!waiting.is_finished());
+    stop_tx.send(true).unwrap();
+    let stopped = tokio::time::timeout(STEP, waiting).await.expect("ended by the stop").unwrap().err().expect("stopped");
+    assert_eq!((stopped.0, stopped.0.as_str(), stopped.0.exit_code()), (EndCause::Stopped, "stopped", 15));
+    // A stop that is already set wins even against a result that is ready.
+    let already = establish_or_stop(&stop, STEP, async { Ok(1u8) }).await.err().expect("stop first");
+    assert_eq!(already.0, EndCause::Stopped);
 }

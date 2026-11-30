@@ -27,8 +27,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    run_publisher, stop_on_signals, EndCause, PhaseSource, PubConfig, SessionWatch, Topology, EXIT_INTERNAL,
-    EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, PUB_SCHEMA,
+    establish_or_stop, run_publisher, stop_on_signals, EndCause, PhaseSource, PubConfig, SessionWatch, Topology,
+    EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, EXIT_USAGE, PUB_SCHEMA,
 };
 
 #[derive(Parser, Debug)]
@@ -109,8 +109,21 @@ fn end_row(sink: &LogSink, cause: &str, detail: &str, code: i32) {
 
 async fn run() -> Result<i32> {
     let args = Args::parse();
-    anyhow::ensure!(safe_id(&args.run_id) && safe_id(&args.batch_id), "run and batch identifiers must be safe ids");
-    let plan = Plan::frozen(args.arm, args.frames)?;
+    // Arguments the binary itself refuses are usage errors (exit 2, no log).
+    let checked = (|| -> Result<Plan> {
+        anyhow::ensure!(
+            safe_id(&args.run_id) && safe_id(&args.batch_id),
+            "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
+        );
+        Plan::frozen(args.arm, args.frames)
+    })();
+    let plan = match checked {
+        Ok(plan) => plan,
+        Err(error) => {
+            eprintln!("[tile-pub] usage: {error:#}");
+            return Ok(EXIT_USAGE);
+        }
+    };
     let ident = RunIdent {
         batch_id: args.batch_id.clone(),
         run_id: args.run_id.clone(),
@@ -192,34 +205,24 @@ async fn run() -> Result<i32> {
     trace.install()?;
     let stop = stop_on_signals()?;
     let setup = Duration::from_secs_f64(args.setup_timeout_s);
-
-    let connected = tokio::time::timeout(setup, connect(&relay, args.quic_cc, args.qlog_dir.clone())).await;
-    let (_endpoint, transport_session, transport) = match connected {
-        Ok(Ok(parts)) => parts,
-        other => {
-            let detail = match other {
-                Ok(Err(error)) => format!("connect: {error:#}"),
-                _ => "connect: no connection in time".to_string(),
-            };
-            eprintln!("[tile-pub] {detail}");
-            end_row(&sink, EndCause::SetupFailed.as_str(), &detail, EXIT_SETUP);
-            sink.close();
-            return Ok(EXIT_SETUP);
-        }
-    };
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
-    let handshake = tokio::time::timeout(setup, Session::connect_with_config(transport_session, None, transport, config)).await;
-    let (session, publisher) = match handshake {
-        Ok(Ok((session, publisher, _subscriber))) => (session, publisher),
-        other => {
-            let detail = match other {
-                Ok(Err(error)) => format!("SETUP: {error}"),
-                _ => "SETUP: no answer in time".to_string(),
-            };
+
+    // Connection and SETUP, bounded, and ended at once by a stop signal.
+    let establish = async {
+        let (endpoint, transport_session, transport) = connect(&relay, args.quic_cc, args.qlog_dir.clone())
+            .await
+            .context("connect")?;
+        let (session, publisher, _subscriber) =
+            Session::connect_with_config(transport_session, None, transport, config).await.context("SETUP")?;
+        Ok::<_, anyhow::Error>((endpoint, session, publisher))
+    };
+    let (_endpoint, session, publisher) = match establish_or_stop(&stop, setup, establish).await {
+        Ok(parts) => parts,
+        Err((cause, detail)) => {
             eprintln!("[tile-pub] {detail}");
-            end_row(&sink, EndCause::SetupFailed.as_str(), &detail, EXIT_SETUP);
+            end_row(&sink, cause.as_str(), &detail, cause.exit_code());
             sink.close();
-            return Ok(EXIT_SETUP);
+            return Ok(cause.exit_code());
         }
     };
     sink.row(format!("{{\"k\":\"session\",\"t\":{},\"role\":\"client\"}}", now_us()));

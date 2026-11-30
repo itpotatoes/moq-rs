@@ -57,8 +57,10 @@ use self::trace::ProbeTrace;
 pub const PUB_SCHEMA: &str = "tile-probe-pub-v1";
 pub const SUB_SCHEMA: &str = "tile-probe-sub-v1";
 
-/// Exit codes of both binaries (2 is clap's usage error).
+/// Exit codes of both binaries. 2 = usage: clap's own code, also returned
+/// for arguments the binary itself refuses (before any log exists).
 pub const EXIT_OK: i32 = 0;
+pub const EXIT_USAGE: i32 = 2;
 pub const EXIT_LEDGER: i32 = 10;
 pub const EXIT_SETUP: i32 = 11;
 pub const EXIT_PHASE: i32 = 12;
@@ -198,6 +200,26 @@ pub async fn stopped(stop: &mut watch::Receiver<bool>) {
         if stop.changed().await.is_err() {
             std::future::pending::<()>().await;
         }
+    }
+}
+
+/// Session set-up (connect or accept, then SETUP): bounded by `limit` and
+/// ended at once by a stop signal, which wins even against a ready result.
+/// The error carries the cause and the detail of the `end` row.
+pub async fn establish_or_stop<T>(
+    stop: &watch::Receiver<bool>,
+    limit: Duration,
+    establish: impl Future<Output = Result<T>>,
+) -> std::result::Result<T, (EndCause, String)> {
+    let mut stop = stop.clone();
+    tokio::select! {
+        biased;
+        _ = stopped(&mut stop) => Err((EndCause::Stopped, "stop during session set-up".to_string())),
+        result = tokio::time::timeout(limit, establish) => match result {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err((EndCause::SetupFailed, format!("{error:#}"))),
+            Err(_) => Err((EndCause::SetupFailed, "no session in time".to_string())),
+        },
     }
 }
 
