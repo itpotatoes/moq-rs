@@ -213,11 +213,14 @@ async fn acknowledgements_of_one_batch_are_stamped_at_their_return() {
     for pair in oks.windows(2) {
         // `q` is the enqueue stamp of the row: the recordings are slowed down.
         assert!(u(pair[1], "q") - u(pair[0], "q") >= SLOW.as_micros() as u64 - 1_000, "{} {}", pair[0], pair[1]);
-        if u(pair[1], "t_ok").abs_diff(u(pair[0], "t_ok")) < 5_000 {
+        // Members of one batch: the later answer was stamped BEFORE the
+        // earlier one was even recorded. No threshold is involved: a stamp
+        // taken at the recording could never precede an earlier row.
+        if u(pair[1], "t_ok") < u(pair[0], "q") {
             batched += 1;
         }
     }
-    assert!(batched >= 1, "no two answers were stamped together although they were handled as a batch");
+    assert!(batched >= 1, "no answer was stamped before the previous one was recorded: they were not stamped at their return");
     for row in &oks {
         assert!(u(row, "t_req") <= u(row, "t_ok") && u(row, "t_ok") <= u(row, "q"), "{row}");
     }

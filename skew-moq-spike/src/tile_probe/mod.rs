@@ -319,6 +319,29 @@ pub async fn sleep_until_us(target_us: u64) {
     }
 }
 
+/// The clock of the subscriber's horizon decisions. Exactly three places
+/// read it: the stamp that ends a read, the timer that ends reading, and the
+/// controller's horizon step. In the binaries it is the monotonic clock
+/// (`now_us`, at the same code points as before); a test can hold it at an
+/// instant.
+pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+pub fn monotonic_clock() -> Clock {
+    Arc::new(now_us)
+}
+
+/// Resolves once `clock` has PASSED `instant` (it reads a later value);
+/// never while it still reads `instant` itself.
+pub async fn wait_past(clock: &Clock, instant: u64) {
+    loop {
+        let now = clock();
+        if now > instant {
+            return;
+        }
+        tokio::time::sleep(Duration::from_micros((instant - now).saturating_add(1))).await;
+    }
+}
+
 /// Places at which a test can hold an engine (to force an interleaving that
 /// scheduling alone only produces by chance).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -338,6 +361,10 @@ pub enum HookPoint {
     Settle,
     /// Subscriber: a read was completed and stamped; its row is not written yet.
     ReadStamped { ti: Option<u16>, seq: u32 },
+    /// Subscriber: an acquired read has ended (completed, failed, or
+    /// overtaken by the end of reading) and its one terminal stamp is taken;
+    /// it is not classified yet.
+    ReadEnded { ti: Option<u16>, object: u64 },
 }
 
 /// Test hooks of an engine. Outside test builds this type is empty and
@@ -1309,6 +1336,8 @@ pub struct SubConfig {
     /// After the final drops: time for the UNSUBSCRIBEs to leave before the
     /// session task is stopped and joined.
     pub linger: Duration,
+    /// The clock of the horizon decisions (`monotonic_clock()` in a binary).
+    pub clock: Clock,
     pub hooks: Hooks,
 }
 
@@ -1326,9 +1355,18 @@ pub struct SubReport {
     pub rx_warmup: u64,
     pub rx_errors: u64,
     pub bad_objects: u64,
-    /// Reads completed after the read horizon (not admitted).
+    /// Every read that was acquired (an object taken from a stream). Each
+    /// ends in exactly one of the four classes below, from one terminal
+    /// stamp: `rx_acquired = rx_logged + rx_failed + rx_after_horizon + rx_cut`.
+    pub rx_acquired: u64,
+    /// Logged as a receive row (`rx`, or `rx_bad` for an invalid header).
+    pub rx_logged: u64,
+    /// Logged as an error row (`rx_err` with its object).
+    pub rx_failed: u64,
+    /// Completed after the read horizon: counted, no row.
     pub rx_after_horizon: u64,
-    /// Reads still in flight when reading ended.
+    /// Overtaken by the end of reading (still in flight, or failed when
+    /// reading had ended or the horizon was passed): counted, no row.
     pub rx_cut: u64,
 }
 
@@ -1336,7 +1374,7 @@ impl SubReport {
     /// The counters of the summary line.
     pub fn json(&self) -> String {
         format!(
-            "{{\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_after_horizon\":{},\"rx_cut\":{}}}",
+            "{{\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_acquired\":{},\"rx_logged\":{},\"rx_failed\":{},\"rx_after_horizon\":{},\"rx_cut\":{}}}",
             self.requests,
             self.acknowledged,
             self.request_errors,
@@ -1347,6 +1385,9 @@ impl SubReport {
             self.rx_warmup,
             self.rx_errors,
             self.bad_objects,
+            self.rx_acquired,
+            self.rx_logged,
+            self.rx_failed,
             self.rx_after_horizon,
             self.rx_cut
         )
@@ -1369,9 +1410,13 @@ struct SubCounters {
     header_bytes: AtomicU64,
     rx_errors: AtomicU64,
     bad_objects: AtomicU64,
-    /// Reads that were completed and stamped after the read horizon: not admitted.
+    /// The census of acquired reads (amendment 4, point 4): every acquired
+    /// read is counted in `acquired` and then in exactly one of `logged`,
+    /// `failed`, `after_horizon`, `cut`.
+    acquired: AtomicU64,
+    logged: AtomicU64,
+    failed: AtomicU64,
     after_horizon: AtomicU64,
-    /// Reads that were still in flight when reading ended.
     cut: AtomicU64,
 }
 
@@ -1386,6 +1431,9 @@ impl SubCounters {
             header_bytes: AtomicU64::new(0),
             rx_errors: AtomicU64::new(0),
             bad_objects: AtomicU64::new(0),
+            acquired: AtomicU64::new(0),
+            logged: AtomicU64::new(0),
+            failed: AtomicU64::new(0),
             after_horizon: AtomicU64::new(0),
             cut: AtomicU64::new(0),
         }
@@ -1397,6 +1445,8 @@ struct DrainEnv {
     sink: LogSink,
     counters: Arc<SubCounters>,
     hooks: Hooks,
+    /// The clock of the terminal stamp of a read.
+    clock: Clock,
     /// The absolute read horizon (`u64::MAX` until the phase is known). A
     /// read whose stamp is at or before it is logged whatever the controller
     /// does meanwhile; a read stamped after it is never admitted (B4).
@@ -1435,30 +1485,39 @@ async fn known_id(id: &mut watch::Receiver<IdState>) -> (Option<u64>, Option<u64
 }
 
 /// Read one subgroup stream to its end. A tile subgroup holds one object; the
-/// vibration subgroup is read in order. `t_recv` is read immediately after
-/// the completion of that object's own read, independent of any other
-/// stream. Every wait before that stamp ends when reading ends; nothing
-/// after the stamp can be interrupted.
+/// vibration subgroup is read in order.
+///
+/// Every read that is acquired (an object taken from the stream) ends in
+/// exactly one class (amendment 4, point 4), decided from ONE terminal stamp
+/// `t_end`, read immediately after the read returned or was overtaken, and
+/// from one look at the end of reading taken right after it:
+/// * completed, `t_end` at or before the horizon: a receive row (`rx`, or
+///   `rx_bad` for an invalid header) with `t_recv = t_end`, written whatever
+///   the controller does meanwhile;
+/// * completed, `t_end` after the horizon: counted (`after_horizon`);
+/// * failed while reading went on and the horizon was not passed: an error
+///   row (`rx_err`) with `t = t_end`;
+/// * overtaken by the end of reading (still in flight, or failed when
+///   reading had ended or the horizon was passed): counted (`cut`).
+/// Every wait before the stamp ends when reading ends; nothing after the
+/// stamp can be interrupted.
 async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
     let (group, sub_id) = (subgroup.group_id, subgroup.subgroup_id);
     let mut id = env.id.clone();
     let mut halt = env.halt.clone();
-    let error_row = |object: Option<u64>, error: &ServeError| {
+    let error_row = |object: Option<u64>, t: u64, error: &ServeError| {
         let (req, sess) = id_now(&env.id);
         format!(
-            "{{\"k\":\"rx_err\",\"track\":{},\"ti\":{},\"inc\":{},\"req\":{},\"sess\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{},\"t\":{},\"error\":{}}}",
+            "{{\"k\":\"rx_err\",\"track\":{},\"ti\":{},\"inc\":{},\"req\":{},\"sess\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{},\"t\":{t},\"error\":{}}}",
             js(&env.track),
             opt(env.ti.map(u64::from)),
             opt(env.inc),
             opt(req),
             opt(sess),
             opt(object),
-            now_us(),
             js(&error.to_string())
         )
     };
-    // An error is evidence only while reading goes on and the horizon is not passed.
-    let reading = |halt: &watch::Receiver<bool>| !*halt.borrow() && now_us() <= env.horizon_us.load(Ordering::SeqCst);
     loop {
         let next = tokio::select! {
             biased;
@@ -1469,39 +1528,52 @@ async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
             Ok(Some(object)) => object,
             Ok(None) => return,
             Err(error) => {
-                if reading(&halt) {
+                // The stream failed before a further object was acquired: no
+                // read, so nothing of the census; a row while reading goes on.
+                let t = (env.clock)();
+                if !*halt.borrow() && t <= env.horizon_us.load(Ordering::SeqCst) {
                     env.counters.rx_errors.fetch_add(1, Ordering::Relaxed);
-                    env.sink.row(error_row(None, &error));
+                    env.sink.row(error_row(None, t, &error));
                 }
                 return;
             }
         };
         let object_id = object.object_id;
+        env.counters.acquired.fetch_add(1, Ordering::Relaxed);
         let read = tokio::select! {
             biased;
-            _ = stopped(&mut halt) => {
+            _ = stopped(&mut halt) => None,
+            read = object.read_all() => Some(read),
+        };
+        let t_end = (env.clock)();
+        env.hooks.fire(HookPoint::ReadEnded { ti: env.ti, object: object_id });
+        let reading_ended = *halt.borrow();
+        let past_horizon = t_end > env.horizon_us.load(Ordering::SeqCst);
+        let bytes = match read {
+            None => {
                 env.counters.cut.fetch_add(1, Ordering::Relaxed);
                 return;
             }
-            read = object.read_all() => read,
-        };
-        let bytes = match read {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                if reading(&halt) {
+            Some(Err(error)) => {
+                if reading_ended || past_horizon {
+                    env.counters.cut.fetch_add(1, Ordering::Relaxed);
+                } else {
+                    env.counters.failed.fetch_add(1, Ordering::Relaxed);
                     env.counters.rx_errors.fetch_add(1, Ordering::Relaxed);
-                    env.sink.row(error_row(Some(object_id), &error));
+                    env.sink.row(error_row(Some(object_id), t_end, &error));
                 }
                 return;
             }
+            Some(Ok(_)) if past_horizon => {
+                // B4: completed after the read horizon. Not admitted, whatever
+                // the controller's scheduling; nothing later on this stream is.
+                env.counters.after_horizon.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            Some(Ok(bytes)) => bytes,
         };
-        let t_recv = now_us();
-        if t_recv > env.horizon_us.load(Ordering::SeqCst) {
-            // B4: completed after the read horizon. Not admitted, whatever
-            // the controller's scheduling; nothing later on this stream is.
-            env.counters.after_horizon.fetch_add(1, Ordering::Relaxed);
-            return;
-        }
+        let t_recv = t_end;
+        env.counters.logged.fetch_add(1, Ordering::Relaxed);
         let header = unpack_header(&bytes).filter(|header| {
             header.version == VERSION
                 && bytes.len() == HDR + header.payload_len as usize
@@ -1698,6 +1770,7 @@ pub struct SubController {
     sink: LogSink,
     trace: Option<Arc<ProbeTrace>>,
     hooks: Hooks,
+    clock: Clock,
     registry: HashMap<String, Entry>,
     pending: Vec<(String, SubFuture)>,
     drains: Vec<JoinHandle<()>>,
@@ -1729,6 +1802,7 @@ impl SubController {
             sink,
             trace,
             hooks: Hooks::default(),
+            clock: monotonic_clock(),
             registry: HashMap::new(),
             pending: Vec::new(),
             drains: Vec::new(),
@@ -1751,20 +1825,33 @@ impl SubController {
         self
     }
 
+    pub fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
+    }
+
     /// Fix the absolute read horizon (B4). The readers compare the stamp of
     /// every completed read with it themselves; a timer ends reading once
-    /// the horizon is passed, so that no reader waits on for the controller.
-    /// Reading is never ended AT the horizon: a read stamped exactly at it is
-    /// still admitted.
+    /// the clock has passed the horizon, so that no reader waits on for the
+    /// controller. Reading is never ended AT the horizon, neither by this
+    /// timer nor by the controller's horizon step (`past_horizon`): a read
+    /// stamped exactly at it is still admitted (amendment 4, point 3).
     pub fn set_horizon(&mut self, horizon_us: u64) {
         self.horizon_us.store(horizon_us, Ordering::SeqCst);
-        let halt = self.halt.clone();
+        let (halt, clock) = (self.halt.clone(), self.clock.clone());
         if let Some(timer) = self.horizon_timer.replace(tokio::spawn(async move {
-            sleep_until_us(horizon_us.saturating_add(1)).await;
+            wait_past(&clock, horizon_us).await;
             let _ = halt.send(true);
         })) {
             timer.abort();
         }
+    }
+
+    /// The controller's own wait at the end of a complete plan: until the
+    /// clock has passed the horizon. An early stop does not come here.
+    pub fn past_horizon(&self) -> impl Future<Output = ()> + Send + 'static {
+        let (clock, horizon_us) = (self.clock.clone(), self.horizon_us.load(Ordering::SeqCst));
+        async move { wait_past(&clock, horizon_us).await }
     }
 
     pub fn is_live(&self, name: &str) -> bool {
@@ -1824,6 +1911,7 @@ impl SubController {
             sink: self.sink.clone(),
             counters: self.counters.clone(),
             hooks: self.hooks.clone(),
+            clock: self.clock.clone(),
             horizon_us: self.horizon_us.clone(),
             halt: self.halt_rx.clone(),
             filler: self.filler.clone(),
@@ -2073,6 +2161,9 @@ impl SubController {
             rx_warmup: sum(&self.counters.tile_warmup) + self.counters.haptic_warmup.load(Ordering::Relaxed),
             rx_errors: self.counters.rx_errors.load(Ordering::Relaxed),
             bad_objects: self.counters.bad_objects.load(Ordering::Relaxed),
+            rx_acquired: self.counters.acquired.load(Ordering::Relaxed),
+            rx_logged: self.counters.logged.load(Ordering::Relaxed),
+            rx_failed: self.counters.failed.load(Ordering::Relaxed),
             rx_after_horizon: self.counters.after_horizon.load(Ordering::Relaxed),
             rx_cut: self.counters.cut.load(Ordering::Relaxed),
         }
@@ -2119,7 +2210,7 @@ pub async fn run_subscriber(
     let plan = cfg.plan.clone();
     let end_row = |report: &SubReport, sink: &LogSink, trace: &Option<Arc<ProbeTrace>>, counters: Option<&SubCounters>| {
         sink.row_flush(format!(
-            "{{\"k\":\"end\",\"t\":{},\"cause\":\"{}\",\"detail\":{},\"exit_code\":{},\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_after_horizon\":{},\"rx_cut\":{},\"payload_bytes\":{},\"header_bytes\":{},\"trace_counts\":{},\"rows_dropped\":{},\"rusage\":{}}}",
+            "{{\"k\":\"end\",\"t\":{},\"cause\":\"{}\",\"detail\":{},\"exit_code\":{},\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_acquired\":{},\"rx_logged\":{},\"rx_failed\":{},\"rx_after_horizon\":{},\"rx_cut\":{},\"payload_bytes\":{},\"header_bytes\":{},\"trace_counts\":{},\"rows_dropped\":{},\"rusage\":{}}}",
             now_us(),
             report.cause.as_str(),
             js(&report.detail),
@@ -2134,6 +2225,9 @@ pub async fn run_subscriber(
             report.rx_warmup,
             report.rx_errors,
             report.bad_objects,
+            report.rx_acquired,
+            report.rx_logged,
+            report.rx_failed,
             report.rx_after_horizon,
             report.rx_cut,
             counters.map(|c| c.payload_bytes.load(Ordering::Relaxed)).unwrap_or(0),
@@ -2170,7 +2264,8 @@ pub async fn run_subscriber(
     };
 
     let mut control = SubController::new(plan.clone(), cfg.namespace.clone(), subscriber, sink.clone(), trace.clone())
-        .with_hooks(cfg.hooks.clone());
+        .with_hooks(cfg.hooks.clone())
+        .with_clock(cfg.clock.clone());
     let incarnations = plan.incarnations();
     let by_enter: HashMap<(u64, u16), u64> = incarnations
         .iter()
@@ -2251,12 +2346,27 @@ pub async fn run_subscriber(
         }
         steps.push((phase.t0_us + plan.read_horizon_offset_us(), Step::Horizon));
         'steps: for (at, step) in steps {
+            // The horizon step is the normal end of reading: the controller
+            // waits until the clock has PASSED the horizon, so that a read
+            // which completes at exactly that instant is still admitted
+            // (amendment 4, point 3). A stop or a session end stays immediate.
+            let at_horizon = matches!(step, Step::Horizon);
             loop {
+                let reached = {
+                    let past = control.past_horizon();
+                    async move {
+                        if at_horizon {
+                            past.await
+                        } else {
+                            sleep_until_us(at).await
+                        }
+                    }
+                };
                 tokio::select! {
                     biased;
                     _ = stopped(&mut stop) => { early = Some((EndCause::Stopped, "stop during the run".to_string())); break 'steps; }
                     text = session.ended() => { early = Some((EndCause::SessionEnded, format!("session ended before the read horizon: {text}"))); break 'steps; }
-                    _ = sleep_until_us(at) => break,
+                    _ = reached => break,
                     done = poll_pending(&mut control.pending) => control.on_answers(done),
                 }
             }

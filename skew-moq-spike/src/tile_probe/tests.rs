@@ -216,29 +216,38 @@ fn a_time_out_is_a_finite_positive_duration_of_at_most_one_day() {
 
 // ------------------------------------------------------------ subscriber
 
-/// One downstream incarnation of tile 0 read from a local track: the test
-/// is the producer and the "controller".
+/// One downstream incarnation of tile 0 read from a local track. The test is
+/// the producer, the "controller" (it ends reading) and the clock: the
+/// horizon decisions read `now`, which only the test moves.
 struct Reading {
     env: Arc<DrainEnv>,
     path: PathBuf,
     subgroups: SubgroupsWriter,
-    halt: watch::Sender<bool>,
+    halt: Arc<watch::Sender<bool>>,
+    now: Arc<AtomicU64>,
     id: watch::Sender<IdState>,
     drain: JoinHandle<()>,
     plan: Plan,
 }
 
-fn reading(name: &str, id: IdState, hooks: Hooks) -> Reading {
+const HORIZON: u64 = 2_000;
+
+/// `hooks` gets what a hook may act on: the end of reading and the clock.
+fn reading(name: &str, id: IdState, hooks: impl FnOnce(Arc<watch::Sender<bool>>, Arc<AtomicU64>) -> Hooks) -> Reading {
     let plan = plan(1, 4_096);
     let path = temp(name);
     let sink = LogSink::create(&path, 1 << 12, Duration::from_millis(10)).unwrap();
     let (halt, halt_rx) = watch::channel(false);
+    let halt = Arc::new(halt);
+    let now = Arc::new(AtomicU64::new(1_000));
     let (id, id_rx) = watch::channel(id);
+    let clock = now.clone();
     let env = Arc::new(DrainEnv {
         sink,
         counters: Arc::new(SubCounters::new(plan.universe)),
-        hooks,
-        horizon_us: Arc::new(AtomicU64::new(u64::MAX)),
+        hooks: hooks(halt.clone(), now.clone()),
+        clock: Arc::new(move || clock.load(Ordering::SeqCst)),
+        horizon_us: Arc::new(AtomicU64::new(HORIZON)),
         halt: halt_rx,
         filler: filler_body(plan.tile_bytes),
         subscribed: plan.subscribed,
@@ -250,14 +259,25 @@ fn reading(name: &str, id: IdState, hooks: Hooks) -> Reading {
     let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc-t000").produce();
     let subgroups = writer.subgroups().unwrap();
     let drain = tokio::spawn(drain_incarnation(env.clone(), reader));
-    Reading { env, path, subgroups, halt, id, drain, plan }
+    Reading { env, path, subgroups, halt, now, id, drain, plan }
+}
+
+fn no_hooks(_halt: Arc<watch::Sender<bool>>, _now: Arc<AtomicU64>) -> Hooks {
+    Hooks::default()
+}
+
+/// The classes of the census as they stand: acquired, then the four ends.
+fn census(env: &DrainEnv) -> (u64, [u64; 4]) {
+    let load = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+    let counters = &env.counters;
+    (load(&counters.acquired), [load(&counters.logged), load(&counters.failed), load(&counters.after_horizon), load(&counters.cut)])
 }
 
 impl Reading {
     /// Begin frame `seq` as its own group: the head chunk is written, the
     /// last chunk is returned together with the writers that keep it open.
     fn begin(&mut self, seq: u32) -> (SubgroupWriter, moq_transport::serve::SubgroupObjectWriter, Bytes) {
-        let header = pack_header(TRACK_PC, PC_TIER, seq, 0, seq + 1, now_us(), self.plan.tile_bytes);
+        let header = pack_header(TRACK_PC, PC_TIER, seq, 0, seq + 1, 500, self.plan.tile_bytes);
         let mut head = Vec::with_capacity(HDR + TAG_BYTES);
         head.extend_from_slice(&header);
         head.extend_from_slice(&tile_tag(0, self.plan.subscribed, seq));
@@ -268,9 +288,25 @@ impl Reading {
         (subgroup, object, filler)
     }
 
+    /// A whole object, written and ended as the publisher does.
     fn whole(&mut self, seq: u32) {
         let (_subgroup, mut object, filler) = self.begin(seq);
         object.write(filler).unwrap();
+    }
+
+    /// Wait (bounded) until the census reads `acquired` and `classes`; a
+    /// handshake on the readers' own counters, no sleep of a fixed length.
+    async fn census_is(&self, acquired: u64, classes: [u64; 4]) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+        while census(&self.env) != (acquired, classes) {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the census is {:?}, expected {:?}",
+                census(&self.env),
+                (acquired, classes)
+            );
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
     }
 
     async fn rows_after_join(self) -> (Vec<Value>, Arc<DrainEnv>) {
@@ -282,44 +318,68 @@ impl Reading {
     }
 }
 
+/// N04: whatever happened, every acquired read is in exactly one class.
+fn assert_census(env: &DrainEnv, rows: &[Value]) {
+    let (acquired, classes) = census(env);
+    assert_eq!(acquired, classes.iter().sum::<u64>(), "acquired reads against their classes {classes:?}");
+    let logged = kind(rows, "rx").len() + kind(rows, "rx_bad").len();
+    let failed = kind(rows, "rx_err").iter().filter(|row| row["object"].is_u64()).count();
+    assert_eq!((logged as u64, failed as u64), (classes[0], classes[1]), "the rows are the logged and the failed classes");
+}
+
 async fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     while !done() {
         assert!(tokio::time::Instant::now() < deadline, "not in time: {what}");
-        tokio::time::sleep(Duration::from_millis(2)).await;
+        tokio::time::sleep(Duration::from_millis(1)).await;
     }
 }
 
-/// F02: the read horizon is an absolute instant. The controller is late on
-/// purpose (it ends reading 300 ms after the horizon); an object whose read
-/// completes in between is not admitted, one that completed before is.
+/// F02: the read horizon is an absolute instant. Nobody has ended reading
+/// (the controller is late); a read that completes after the horizon is not
+/// admitted, one that completed before is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_read_completed_after_the_horizon_is_not_admitted_while_the_controller_is_late() {
-    let mut reading = reading("horizon-late", IdState::Known { req: 7, sess: Some(1) }, Hooks::default());
-    let horizon = now_us() + 300_000;
-    reading.env.horizon_us.store(horizon, Ordering::SeqCst);
+    let mut reading = reading("horizon-late", IdState::Known { req: 7, sess: Some(1) }, no_hooks);
     reading.whole(0);
+    reading.census_is(1, [1, 0, 0, 0]).await;
     let (subgroup, mut late, rest) = reading.begin(1);
-    let counters = reading.env.counters.clone();
-    wait_until("frame 0 is read", || counters.tile_run[0].load(Ordering::Relaxed) == 1).await;
-    sleep_until_us(horizon + 20_000).await;
+    reading.census_is(2, [1, 0, 0, 0]).await; // the reader is inside the second object
+    reading.now.store(HORIZON + 1, Ordering::SeqCst);
     // The object is completed after the horizon (its writers end, as in the
     // publisher); nobody has ended reading yet.
     late.write(rest).unwrap();
     drop((late, subgroup));
-    wait_until("the late read is refused", || counters.after_horizon.load(Ordering::Relaxed) == 1).await;
-    tokio::time::sleep(Duration::from_millis(300)).await; // the late controller
-    reading.halt.send(true).unwrap();
+    reading.census_is(2, [1, 0, 1, 0]).await;
+    reading.halt.send(true).unwrap(); // the late controller
     let (rows, env) = reading.rows_after_join().await;
     let received = kind(&rows, "rx");
     assert_eq!(received.len(), 1, "{rows:?}");
     assert_eq!((num(received[0], "seq"), num(received[0], "req"), received[0]["ok"].as_bool()), (0, 7, Some(true)));
-    assert!(num(received[0], "t_recv") <= horizon);
-    assert!(rows.iter().all(|row| row["t_recv"].as_u64().is_none_or(|t_recv| t_recv <= horizon)), "no row beyond the horizon");
-    assert_eq!(env.counters.after_horizon.load(Ordering::Relaxed), 1, "the late read is counted, not logged");
+    assert_eq!(num(received[0], "t_recv"), 1_000);
+    assert!(rows.iter().all(|row| row["t_recv"].as_u64().is_none_or(|t_recv| t_recv <= HORIZON)), "no row beyond the horizon");
+    assert_census(&env, &rows);
     assert_eq!(env.counters.rx_errors.load(Ordering::Relaxed), 0);
     let end = kind(&rows, "track_end");
     assert_eq!((end.len(), end[0]["end"].as_str(), num(end[0], "req")), (1, Some("reading_ended"), 7));
+}
+
+/// N03, the reader's side: a read that completes at exactly the horizon
+/// instant is admitted; one microsecond later it is not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_read_completed_at_exactly_the_horizon_is_admitted() {
+    let mut reading = reading("horizon-equal", IdState::Known { req: 7, sess: Some(1) }, no_hooks);
+    reading.now.store(HORIZON, Ordering::SeqCst);
+    reading.whole(0);
+    reading.census_is(1, [1, 0, 0, 0]).await;
+    reading.now.store(HORIZON + 1, Ordering::SeqCst);
+    reading.whole(1);
+    reading.census_is(2, [1, 0, 1, 0]).await;
+    reading.halt.send(true).unwrap();
+    let (rows, env) = reading.rows_after_join().await;
+    let received = kind(&rows, "rx");
+    assert_eq!(received.iter().map(|row| (num(row, "seq"), num(row, "t_recv"))).collect::<Vec<_>>(), vec![(0, HORIZON)]);
+    assert_census(&env, &rows);
 }
 
 /// F02, the other side: a read that was completed and stamped before the
@@ -329,60 +389,124 @@ async fn a_read_completed_after_the_horizon_is_not_admitted_while_the_controller
 async fn a_read_stamped_before_the_horizon_is_logged_after_the_controller_moved_on() {
     let stamped = Arc::new(AtomicU64::new(0));
     let seen = stamped.clone();
-    let hooks = Hooks {
+    let mut reading = reading("horizon-early", IdState::Unknown, move |_, _| Hooks {
         on: Some(Arc::new(move |point| {
             if matches!(point, HookPoint::ReadStamped { .. }) {
                 seen.fetch_add(1, Ordering::SeqCst);
             }
         })),
-    };
-    let mut reading = reading("horizon-early", IdState::Unknown, hooks);
-    let horizon = now_us() + 10_000_000;
-    reading.env.horizon_us.store(horizon, Ordering::SeqCst);
+    });
     reading.whole(0);
     wait_until("the read is stamped", || stamped.load(Ordering::SeqCst) == 1).await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(!reading.drain.is_finished(), "the reader waits for its request identifier");
-    // The controller moves on: reading ends, and the departure releases the wait.
+    // The controller moves on: reading ends, and the departure releases the
+    // reader's wait for an identifier that never came.
     reading.halt.send(true).unwrap();
     reading.id.send(IdState::Never).unwrap();
-    let (rows, _env) = reading.rows_after_join().await;
+    let (rows, env) = reading.rows_after_join().await;
     let received = kind(&rows, "rx");
     assert_eq!(received.len(), 1, "the completed read was not lost: {rows:?}");
-    assert_eq!(num(received[0], "seq"), 0);
+    assert_eq!((num(received[0], "seq"), num(received[0], "t_recv")), (0, 1_000));
     assert!(received[0]["req"].is_null() && received[0]["sess"].is_null(), "explicit nulls: the identifier never came");
-    assert!(num(received[0], "t_recv") <= horizon);
+    assert_census(&env, &rows);
 }
 
 /// F02 / F05: a read that is in flight when reading ends leaves at once and
 /// is counted; its reader is joined, not left behind.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_read_in_flight_when_reading_ends_is_cut_and_its_reader_is_joined() {
-    let mut reading = reading("cut", IdState::Known { req: 9, sess: None }, Hooks::default());
+    let mut reading = reading("cut", IdState::Known { req: 9, sess: None }, no_hooks);
     reading.whole(0);
     let (_subgroup, _held, _rest) = reading.begin(1); // never completed
-    let counters = reading.env.counters.clone();
-    wait_until("frame 0 is read", || counters.tile_run[0].load(Ordering::Relaxed) == 1).await;
-    tokio::time::sleep(Duration::from_millis(30)).await;
+    reading.census_is(2, [1, 0, 0, 0]).await; // the reader is inside the held object
     reading.halt.send(true).unwrap();
     let (rows, env) = reading.rows_after_join().await;
     assert_eq!(kind(&rows, "rx").len(), 1);
-    assert_eq!(env.counters.cut.load(Ordering::Relaxed), 1);
+    assert_eq!(census(&env), (2, [1, 0, 0, 1]));
     assert!(kind(&rows, "rx_err").is_empty(), "an end of reading is not an error of the object");
+    assert_census(&env, &rows);
     assert_eq!(rows.last().unwrap()["k"], "log_end");
+}
+
+/// N04: a read fails, and reading ends between the return of that error and
+/// its classification (forced by a hook). The read is counted as cut; it is
+/// neither an error row nor absent from every class.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_error_that_meets_the_end_of_reading_is_counted_as_cut_and_not_lost() {
+    let ended = AtomicU64::new(0);
+    let mut reading = reading("error-halt", IdState::Known { req: 5, sess: Some(2) }, move |halt, _| Hooks {
+        on: Some(Arc::new(move |point| {
+            // The second read to end is the truncated one: its error has
+            // returned and is stamped, and reading ends right now.
+            if matches!(point, HookPoint::ReadEnded { .. }) && ended.fetch_add(1, Ordering::SeqCst) == 1 {
+                let _ = halt.send(true);
+            }
+        })),
+    });
+    reading.whole(0);
+    reading.census_is(1, [1, 0, 0, 0]).await;
+    drop(reading.begin(1)); // truncated: its read returns an error
+    reading.census_is(2, [1, 0, 0, 1]).await;
+    assert!(*reading.halt.borrow(), "the hook ended reading between the error and its classification");
+    let (rows, env) = reading.rows_after_join().await;
+    assert!(kind(&rows, "rx_err").is_empty(), "an error overtaken by the end of reading is no error row: {rows:?}");
+    assert_census(&env, &rows);
+    assert_eq!(env.counters.rx_errors.load(Ordering::Relaxed), 0);
+}
+
+/// N04: the error row carries the terminal stamp, and that one stamp decides
+/// its class. The clock passes the horizon right after the stamp was taken:
+/// the read failed before the horizon and is an error row with that stamp.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_error_row_is_decided_and_stamped_by_its_one_terminal_stamp() {
+    let mut reading = reading("error-stamp", IdState::Known { req: 5, sess: Some(2) }, |_, now| Hooks {
+        on: Some(Arc::new(move |point| {
+            if matches!(point, HookPoint::ReadEnded { .. }) {
+                now.store(HORIZON + 500, Ordering::SeqCst); // later than the stamp, and past the horizon
+            }
+        })),
+    });
+    reading.now.store(1_500, Ordering::SeqCst);
+    drop(reading.begin(0)); // truncated
+    reading.census_is(1, [0, 1, 0, 0]).await;
+    reading.halt.send(true).unwrap();
+    let (rows, env) = reading.rows_after_join().await;
+    let errors = kind(&rows, "rx_err");
+    assert_eq!(errors.len(), 1, "{rows:?}");
+    assert_eq!(num(errors[0], "t"), 1_500, "the row's instant is the terminal stamp, not a later reading of the clock");
+    assert_census(&env, &rows);
+}
+
+/// N04: all four ends in one incarnation, each object in exactly one class.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn every_acquired_read_ends_in_exactly_one_class() {
+    let mut reading = reading("census", IdState::Known { req: 3, sess: Some(1) }, no_hooks);
+    reading.whole(0); // logged
+    reading.census_is(1, [1, 0, 0, 0]).await;
+    drop(reading.begin(1)); // failed while reading goes on
+    reading.census_is(2, [1, 1, 0, 0]).await;
+    let (_subgroup, _held, _rest) = reading.begin(2); // in flight until reading ends
+    reading.census_is(3, [1, 1, 0, 0]).await;
+    reading.now.store(HORIZON + 1, Ordering::SeqCst);
+    reading.whole(3); // completed after the horizon
+    reading.census_is(4, [1, 1, 1, 0]).await;
+    reading.halt.send(true).unwrap();
+    let (rows, env) = reading.rows_after_join().await;
+    assert_eq!(census(&env), (4, [1, 1, 1, 1]));
+    assert_census(&env, &rows);
+    assert_eq!(kind(&rows, "rx").iter().map(|row| num(row, "seq")).collect::<Vec<_>>(), vec![0]);
+    assert_eq!(kind(&rows, "rx_err").iter().map(|row| (num(row, "group"), num(row, "t"))).collect::<Vec<_>>(), vec![(1, 1_000)]);
 }
 
 /// F11: an object that ends incomplete is an `rx_err` row that names its
 /// request and session itself (no join needed), and the track's end row too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_truncated_object_is_an_error_row_with_its_own_identity() {
-    let mut reading = reading("truncated", IdState::Known { req: 11, sess: Some(3) }, Hooks::default());
+    let mut reading = reading("truncated", IdState::Known { req: 11, sess: Some(3) }, no_hooks);
     reading.whole(0);
     drop(reading.begin(1)); // the producer gives up after the head chunk
-    let counters = reading.env.counters.clone();
-    wait_until("the truncated object is reported", || counters.rx_errors.load(Ordering::Relaxed) == 1).await;
+    reading.census_is(2, [1, 1, 0, 0]).await;
     reading.halt.send(true).unwrap();
-    let (rows, _env) = reading.rows_after_join().await;
+    let (rows, env) = reading.rows_after_join().await;
     let errors = kind(&rows, "rx_err");
     assert_eq!(errors.len(), 1, "{rows:?}");
     let error = errors[0];
@@ -392,6 +516,7 @@ async fn a_truncated_object_is_an_error_row_with_its_own_identity() {
     let end = kind(&rows, "track_end")[0];
     assert_eq!((num(end, "req"), num(end, "sess"), num(end, "ti"), num(end, "inc")), (11, 3, 0, 0));
     assert_eq!(kind(&rows, "rx").len(), 1, "the complete object before it is a receive row");
+    assert_census(&env, &rows);
 }
 
 /// F07: an answer is stamped when its future returns it to the poll; the

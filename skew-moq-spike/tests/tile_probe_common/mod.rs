@@ -198,6 +198,7 @@ pub fn sub_config(arm: &str, plan: &Plan, phase: PhaseSource) -> SubConfig {
         answer_namespace: true,
         setup_timeout: STEP,
         linger: Duration::from_millis(100),
+        clock: tile_probe::monotonic_clock(),
         hooks: Hooks::default(),
     }
 }
@@ -268,6 +269,9 @@ pub async fn run_pair_with(
     out
 }
 
+/// How long a hold waits between two nudges of the runtime.
+const HOLD_SLICE: Duration = Duration::from_millis(2);
+
 /// Test hooks of one engine: gates, watches and pauses at hook points.
 ///
 /// A hook runs on a runtime worker inside an engine task. A gate or a pause
@@ -276,6 +280,13 @@ pub async fn run_pair_with(
 /// it wrote) stays parked in that worker's private slot until the thread
 /// returns, and nothing of the track is forwarded meanwhile. Tests that use
 /// gates or pauses therefore need the multi-thread runtime.
+///
+/// While an engine thread is held under the engine's lock, a second engine
+/// task can block on that lock and take its worker thread with it. If that
+/// was the last worker awake, nothing drives the runtime's timers and sockets
+/// until the hold ends (the other workers sleep and nothing wakes them). The
+/// hold therefore nudges the runtime every two milliseconds with an empty
+/// task, which wakes a sleeping worker; that worker then waits on the driver.
 #[derive(Default)]
 pub struct HookSet {
     actions: Vec<Box<dyn Fn(HookPoint) + Send + Sync>>,
@@ -286,6 +297,10 @@ pub struct HookSet {
 pub struct Gate {
     reached: tokio::sync::mpsc::UnboundedReceiver<HookPoint>,
     released: Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+    /// The engine thread gave up waiting: the interleaving the test wanted
+    /// was not held. Recorded by the hook (which must not panic: it runs
+    /// under the engine's lock) and asserted by the test task in `release`.
+    timed_out: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Gate {
@@ -293,15 +308,24 @@ impl Gate {
         tokio::time::timeout(STEP, self.reached.recv()).await.expect("the gate is reached in time").expect("the hook is alive")
     }
 
-    pub fn release(&self) {
+    fn open(&self) {
         *self.released.0.lock().unwrap() = true;
         self.released.1.notify_all();
+    }
+
+    /// Let the engine go on. Fails the test if the gate had already given up.
+    pub fn release(&self) {
+        self.open();
+        assert!(
+            !self.timed_out.load(std::sync::atomic::Ordering::SeqCst),
+            "the gate timed out before it was released: the engine was not held for the whole interleaving"
+        );
     }
 }
 
 impl Drop for Gate {
     fn drop(&mut self) {
-        self.release(); // a failing test must not hold an engine thread
+        self.open(); // a failing test must not hold an engine thread
     }
 }
 
@@ -312,17 +336,28 @@ impl HookSet {
         let released = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
         let armed = std::sync::atomic::AtomicBool::new(true);
         let state = released.clone();
+        let timed_out = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let gave_up = timed_out.clone();
         self.actions.push(Box::new(move |point| {
             if matches(&point) && armed.swap(false, std::sync::atomic::Ordering::SeqCst) {
                 let _ = tx.send(point);
+                let runtime = tokio::runtime::Handle::current();
                 tokio::task::block_in_place(|| {
-                    let guard = state.0.lock().unwrap();
                     // Bounded: a test that forgets the release fails, it does not hang.
-                    let _ = state.1.wait_timeout_while(guard, Duration::from_secs(15), |released| !*released).unwrap();
+                    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+                    let mut released = state.0.lock().unwrap();
+                    while !*released {
+                        if std::time::Instant::now() >= deadline {
+                            gave_up.store(true, std::sync::atomic::Ordering::SeqCst);
+                            break;
+                        }
+                        released = state.1.wait_timeout(released, HOLD_SLICE).unwrap().0;
+                        drop(runtime.spawn(async {})); // keep the runtime's driver attended
+                    }
                 });
             }
         }));
-        Gate { reached: rx, released }
+        Gate { reached: rx, released, timed_out }
     }
 
     /// Report every point that matches; the engine is not held.
@@ -343,7 +378,14 @@ impl HookSet {
     pub fn pause(&mut self, matches: impl Fn(&HookPoint) -> bool + Send + Sync + 'static, pause: Duration) {
         self.actions.push(Box::new(move |point| {
             if matches(&point) {
-                tokio::task::block_in_place(|| std::thread::sleep(pause));
+                let runtime = tokio::runtime::Handle::current();
+                tokio::task::block_in_place(|| {
+                    let end = std::time::Instant::now() + pause;
+                    while std::time::Instant::now() < end {
+                        std::thread::sleep(HOLD_SLICE.min(end.saturating_duration_since(std::time::Instant::now())));
+                        drop(runtime.spawn(async {})); // keep the runtime's driver attended
+                    }
+                });
             }
         }));
     }
@@ -363,6 +405,20 @@ impl HookSet {
 /// The next point a `watch` reports, bounded.
 pub async fn watched(rx: &mut tokio::sync::mpsc::UnboundedReceiver<HookPoint>, what: &str) -> HookPoint {
     tokio::time::timeout(STEP, rx.recv()).await.unwrap_or_else(|_| panic!("no hook point in time: {what}")).expect("the hook is alive")
+}
+
+/// N04: the subscriber's `end` row accounts for every acquired read once,
+/// and the logged class is the receive rows of the log.
+pub fn assert_receive_census(rows: &[Value]) {
+    let end = kind(rows, "end")[0];
+    assert_eq!(
+        u(end, "rx_acquired"),
+        u(end, "rx_logged") + u(end, "rx_failed") + u(end, "rx_after_horizon") + u(end, "rx_cut"),
+        "an acquired read is in no class, or in two: {end}"
+    );
+    assert_eq!(u(end, "rx_logged"), (kind(rows, "rx").len() + kind(rows, "rx_bad").len()) as u64);
+    let failed = kind(rows, "rx_err").iter().filter(|row| row["object"].is_u64()).count();
+    assert_eq!(u(end, "rx_failed"), failed as u64);
 }
 
 /// F05: the `end` row of an engine is its last row; only `log_end` follows.

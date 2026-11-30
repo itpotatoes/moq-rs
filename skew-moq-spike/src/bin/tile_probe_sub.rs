@@ -26,7 +26,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    close_and_summarise, establish_or_stop, run_subscriber, stop_on_signals, timeout_arg, Hooks, PhaseSource, SessionWatch,
+    close_and_summarise, establish_or_stop, monotonic_clock, run_subscriber, stop_on_signals, timeout_arg, Hooks, PhaseSource,
+    SessionWatch,
     SubConfig, Topology, EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
 
@@ -308,6 +309,7 @@ async fn run() -> Result<i32> {
         answer_namespace: args.topology == Topology::Direct,
         setup_timeout: setup,
         linger: Duration::from_millis(300),
+        clock: monotonic_clock(),
         hooks: Hooks::default(),
     };
     let report = run_subscriber(cfg, subscriber, watch, stop, sink.clone(), Some(trace)).await;

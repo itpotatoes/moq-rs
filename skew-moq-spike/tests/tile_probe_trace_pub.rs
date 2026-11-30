@@ -8,9 +8,10 @@
 //!
 //! Causality of the write time (B4): `t_write` is read before the object
 //! becomes visible to the forwarder, so no forwarding start and no reception
-//! of that object can precede it. Two objects are paused after their write
-//! (test hook), which puts forwarding and reception before the stamp that
-//! follows the write (`t_written`, the former meaning of `t_write`).
+//! of that object can precede it. Two objects are held after their write
+//! (test gate) until the subscriber has logged their reception, which puts
+//! forwarding and reception before the stamp that follows the write
+//! (`t_written`, the former meaning of `t_write`) without any fixed pause.
 mod tile_probe_common;
 
 use std::collections::{BTreeSet, HashMap};
@@ -20,17 +21,19 @@ use tile_probe_common::tile_probe::trace::{ProbeTrace, Role};
 use tile_probe_common::*;
 use tokio::sync::watch;
 
-const PAUSED: [u64; 2] = [3, 7];
-const PAUSE: Duration = Duration::from_millis(40);
+const HELD: [u64; 2] = [3, 7];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     let plan = small_plan(2, 2, 0, 15, 64);
     let mut hooks = HookSet::default();
-    hooks.pause(
-        |point| matches!(point, HookPoint::TileWritten { ti: 0, warmup: false, idx, .. } if PAUSED.contains(idx)),
-        PAUSE,
-    );
+    let mut gates: Vec<Gate> = HELD
+        .iter()
+        .map(|held| {
+            let held = *held;
+            hooks.gate(move |point| matches!(point, HookPoint::TileWritten { ti: 0, warmup: false, idx, .. } if *idx == held))
+        })
+        .collect();
     let pair = pair(4_096, 4_096).await;
     let phase = PhaseSource::Fixed(phase_in(&plan, 500));
     let (pub_path, sub_path) = (temp_log("trace-pub"), temp_log("trace-pub-sub"));
@@ -55,6 +58,16 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
         sub_sink.clone(),
         None,
     ));
+    // Each held object is released only when its reception is in the
+    // subscriber's log: a handshake, not a pause that might be too short.
+    for (gate, held) in gates.iter_mut().zip(HELD) {
+        gate.reached().await;
+        wait_row(&sub_path, "reception of the held object", |row| {
+            row["k"] == "rx" && row["ti"] == 0 && row["phase"] == "run" && row["seq"] == held
+        })
+        .await;
+        gate.release();
+    }
     let sub_report = tokio::time::timeout(STEP, subscriber).await.expect("subscriber ends").unwrap();
     let pub_report = tokio::time::timeout(STEP, publisher).await.expect("publisher ends").unwrap();
     assert_eq!((pub_report.cause, sub_report.cause), (EndCause::Completed, EndCause::Completed));
@@ -126,15 +139,14 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
         assert!(t_gen <= t_write && t_write <= t_written, "{row}");
         assert!(t_write <= t_start, "forwarding started before the write time: {row}");
         assert!(t_write <= t_recv, "received before the write time: {row}");
-        if row["track"] == "pc-t000" && row["phase"] == "run" && PAUSED.contains(&u(row, "idx")) {
+        if row["track"] == "pc-t000" && row["phase"] == "run" && HELD.contains(&u(row, "idx")) {
             paused += 1;
             // The stamp after the write is no bound: forwarding and
-            // reception both happened during the pause that precedes it.
-            assert!(t_written - t_write >= PAUSE.as_micros() as u64, "{row}");
-            assert!(t_start < t_written && t_recv < t_written, "the pause was not long enough to show the order: {row}");
+            // reception both happened while the producer was held before it.
+            assert!(t_start < t_written && t_recv < t_written, "{row}");
         }
     }
-    assert_eq!(paused, PAUSED.len());
+    assert_eq!(paused, HELD.len());
     // F11: a boundary row has no phase and no frame identity of its own; it
     // joins to exactly one object row by (alias = request identifier, track,
     // group, subgroup, object), which carries them.

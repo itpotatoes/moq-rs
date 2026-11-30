@@ -93,7 +93,8 @@ async fn both_endpoints_are_ready_first_and_then_follow_the_phase_file() {
     let ready = wait_row(&both.sub_path, "subscriber ready", |row| row["k"] == "ready").await;
     assert_eq!((ready["complete"].as_bool(), u(&ready, "acknowledged"), u(&ready, "expected")), (Some(true), 3, 3));
     let created = skew_moq::now_us();
-    let warmup_start = created + 300_000;
+    // One second of lead: the file must be observed before its warm-up start.
+    let warmup_start = created + 1_000_000;
     publish_phase(&path, "phaseok", &plan, created, warmup_start);
 
     let (pub_report, sub_report, pub_rows, sub_rows) = both.finish().await;
@@ -126,14 +127,25 @@ async fn a_phase_file_observed_after_its_warm_up_start_ends_the_attempt() {
     publish_phase(&path, "phaselate", &plan, now - 1_000_000, now - 500_000);
     let (pub_report, sub_report, pub_rows, sub_rows) = both.finish().await;
     let _ = std::fs::remove_file(&path);
-    assert_eq!((pub_report.cause, sub_report.cause), (EndCause::PhaseFailed, EndCause::PhaseFailed));
-    for rows in [&pub_rows, &sub_rows] {
+    assert_phase_failure(&pub_report, &sub_report);
+    for (rows, cause) in [(&pub_rows, pub_report.cause), (&sub_rows, sub_report.cause)] {
         let end = kind(rows, "end");
-        assert_eq!((s(end[0], "cause"), u(end[0], "exit_code")), ("phase_failed", 12));
+        let expected = if cause == EndCause::PhaseFailed { ("phase_failed", 12) } else { ("session_ended", 13) };
+        assert_eq!((s(end[0], "cause"), u(end[0], "exit_code")), expected);
         assert!(kind(rows, "phase").is_empty() && kind(rows, "obj").is_empty() && kind(rows, "rx").is_empty());
         assert_eq!(rows.last().unwrap()["k"], "log_end");
     }
-    assert!(kind(&sub_rows, "drop").iter().all(|row| row["cause"] == "abort"));
+    assert!(kind(&sub_rows, "drop").iter().all(|row| row["cause"] == "abort" || row["cause"] == "session_end"));
+}
+
+/// The contract of a failed phase: the side that reads the file ends with
+/// `phase_failed` (12). Its peer normally does the same on its own reading;
+/// if the first side's session is gone before that, the peer ends with
+/// `session_ended` (13) instead. At least one side reports the phase.
+fn assert_phase_failure(pub_report: &PubReport, sub_report: &SubReport) {
+    let causes = [pub_report.cause, sub_report.cause];
+    assert!(causes.contains(&EndCause::PhaseFailed), "{causes:?}");
+    assert!(causes.iter().all(|cause| matches!(cause, EndCause::PhaseFailed | EndCause::SessionEnded)), "{causes:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -142,7 +154,9 @@ async fn no_phase_file_within_the_bound_ends_the_attempt() {
     let path = phase_path("phase-absent");
     let both = start("phaseabsent", &plan, &path, Duration::from_millis(400)).await;
     let (pub_report, sub_report, _, _) = both.finish().await;
-    assert_eq!((pub_report.cause, sub_report.cause), (EndCause::PhaseFailed, EndCause::PhaseFailed));
+    assert_phase_failure(&pub_report, &sub_report);
+    // The publisher began to wait first, so its own bound expires first.
+    assert_eq!(pub_report.cause, EndCause::PhaseFailed);
     assert!(pub_report.detail.contains("no phase file"), "{}", pub_report.detail);
 }
 

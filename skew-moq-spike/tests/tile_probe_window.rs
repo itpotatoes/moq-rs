@@ -83,6 +83,13 @@ fn assert_closed_cleanly(out: &RunOut) {
     assert_eq!(kind(&out.sub_rows, "track_end").len(), kind(&out.sub_rows, "req").len());
     let end = &kind(&out.sub_rows, "end")[0];
     assert_eq!((u(end, "rx_after_horizon"), u(end, "rx_cut")), (0, 0), "nothing was in flight at the horizon here");
+    assert_receive_census(&out.sub_rows);
+    // The controller's horizon step ran after the clock had passed the horizon.
+    let horizon = kind(&out.sub_rows, "horizon")[0];
+    assert!(u(horizon, "t") > u(horizon, "nominal_us"), "{horizon}");
+    for beat in kind(&out.sub_rows, "hb") {
+        assert_eq!((beat["valid"].as_bool(), u(beat, "io_errors")), (Some(true), 0));
+    }
 }
 
 /// F11, the join that gives a receive row its upstream incarnation in the

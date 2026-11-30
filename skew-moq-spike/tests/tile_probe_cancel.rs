@@ -12,11 +12,13 @@
 //!   set-up (before the engines exist) ends at once on a stop as well.
 mod tile_probe_common;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use moq_transport::coding::KeyValuePairs;
 use moq_transport::serve::{Track, TrackReaderMode};
-use tile_probe_common::tile_probe::answer_namespace;
+use tile_probe_common::tile_probe::{answer_namespace, Clock};
 use tile_probe_common::*;
 use tokio::sync::watch;
 
@@ -304,6 +306,13 @@ async fn the_publisher_joins_its_incarnation_tasks_before_its_final_rows() {
     let HookPoint::ForwardReturned { up } = gate.reached().await else { panic!("a forwarder return") };
 
     setup.stop.send(true).unwrap();
+    // Handshake: the stop was processed up to the close of the registry (the
+    // engine itself excluded the held incarnation); what follows is the join.
+    wait_row(&setup.path, "the engine closed the held incarnation", |row| {
+        row["k"] == "inc_end" && row["up"] == up && row["cause"] == "closed_at_end"
+    })
+    .await;
+    // A margin for an engine that would NOT wait (it would write its end row now).
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!setup.engine.is_finished(), "the engine ended while one of its incarnation tasks was still running");
     assert!(std::fs::read_to_string(&setup.path).unwrap().lines().all(|line| !line.contains("\"k\":\"end\"")), "an end row before the task was joined");
@@ -354,6 +363,9 @@ async fn the_subscriber_joins_its_readers_before_its_final_rows() {
 
     gate.reached().await; // (tile 0, run frame 5) is read and stamped; its row is not written yet
     stop.send(true).unwrap(); // the controller moves on: reading ends
+    // Handshake: the stop was processed up to the drops; what follows is the join.
+    wait_row(&sub_path, "the drops of the stop", |row| row["k"] == "drop" && row["cause"] == "stop").await;
+    // A margin for an engine that would NOT wait (it would write its end row now).
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!subscriber.is_finished(), "the engine ended while a reader still held a stamped read");
     assert!(kind(&rows(&sub_path), "end").is_empty(), "an end row before the reader was joined");
@@ -381,6 +393,102 @@ async fn the_subscriber_joins_its_readers_before_its_final_rows() {
     let first_drop = kind(&rows, "drop").iter().filter(|row| row["cause"] == "stop").map(|row| u(row, "t")).min().expect("stop drops");
     assert!(u(&rows[held], "t_recv") <= first_drop);
     assert_eq!(kind(&rows, "track_end").len(), kind(&rows, "req").len(), "every reader reported its end");
+}
+
+/// N03: at a complete plan the controller ends reading only once the clock
+/// has passed the horizon. The subscriber's clock is held at exactly the
+/// horizon while the publisher, on a longer plan, keeps sending: reads keep
+/// completing at that very instant and are admitted, and reading does not
+/// end. Only when the clock moves on does the controller end it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn at_a_complete_plan_reading_ends_only_after_the_clock_has_passed_the_horizon() {
+    let sub_plan = small_plan(1, 1, 0, 30, 64);
+    let pub_plan = small_plan(1, 1, 0, 300, 64);
+    let pair = pair(4_096, 4_096).await;
+    let phase = phase_in(&sub_plan, 400);
+    let horizon = phase.t0_us + sub_plan.read_horizon_offset_us();
+    // The monotonic clock, except that it stays AT the horizon while held.
+    let hold = Arc::new(AtomicBool::new(true));
+    let clock: Clock = {
+        let hold = hold.clone();
+        Arc::new(move || {
+            let now = skew_moq::now_us();
+            if hold.load(Ordering::SeqCst) && now >= horizon {
+                horizon
+            } else {
+                now
+            }
+        })
+    };
+    let (pub_path, sub_path) = (temp_log("equal-pub"), temp_log("equal-sub"));
+    let pub_sink = LogSink::create(&pub_path, 1 << 16, Duration::from_millis(10)).unwrap();
+    let sub_sink = LogSink::create(&sub_path, 1 << 16, Duration::from_millis(10)).unwrap();
+    let (stop, stop_rx) = watch::channel(false);
+    let publisher = tokio::spawn(run_publisher(
+        pub_config("equal", &pub_plan, PhaseSource::Fixed(phase)),
+        pair.publisher.clone(),
+        pair.pub_session.clone(),
+        stop_rx.clone(),
+        pub_sink.clone(),
+        None,
+    ));
+    let subscriber = tokio::spawn(run_subscriber(
+        SubConfig { clock, ..sub_config("equal", &sub_plan, PhaseSource::Fixed(phase)) },
+        pair.subscriber.clone(),
+        pair.sub_session.clone(),
+        stop_rx,
+        sub_sink.clone(),
+        None,
+    ));
+
+    // Positive evidence, no sleep of a fixed length: receive rows stamped at
+    // exactly the horizon keep appearing (they can only complete once the
+    // real clock has reached the horizon, where the clock is held), and no
+    // row of the end of reading exists.
+    let at_horizon = |rows: &[serde_json::Value]| rows.iter().filter(|row| row["k"] == "rx" && row["t_recv"] == horizon).count();
+    let wait_for = |wanted: usize| {
+        let sub_path = sub_path.clone();
+        async move {
+            let deadline = tokio::time::Instant::now() + STEP;
+            loop {
+                let seen = rows(&sub_path);
+                if at_horizon(&seen) >= wanted {
+                    return seen;
+                }
+                assert!(
+                    kind(&seen, "horizon").is_empty() && kind(&seen, "drop").is_empty(),
+                    "reading ended while the clock still read the horizon ({} receive rows at the horizon)",
+                    at_horizon(&seen)
+                );
+                assert!(tokio::time::Instant::now() < deadline, "no receive rows at the horizon in time");
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    };
+    let first = wait_for(20).await;
+    let more = wait_for(at_horizon(&first) + 20).await;
+    assert!(kind(&more, "horizon").is_empty() && kind(&more, "drop").is_empty(), "reading ended at the horizon instant");
+    assert!(!subscriber.is_finished());
+
+    hold.store(false, Ordering::SeqCst); // the clock passes the horizon
+    let sub_report = tokio::time::timeout(STEP, subscriber).await.expect("the subscriber engine ends").unwrap();
+    let _ = stop.send(true); // the publisher has seen the session end; the flag only bounds the test
+    tokio::time::timeout(STEP, publisher).await.expect("the publisher engine ends").unwrap();
+    pub_sink.close();
+    assert!(sub_sink.close().complete());
+    let rows = rows(&sub_path);
+    let _ = std::fs::remove_file(&pub_path);
+    let _ = std::fs::remove_file(&sub_path);
+
+    assert_eq!((sub_report.cause, sub_report.detail.as_str()), (EndCause::Completed, "read horizon reached"));
+    let step = kind(&rows, "horizon");
+    assert_eq!((step.len(), u(step[0], "nominal_us")), (1, horizon));
+    assert!(u(step[0], "t") > horizon, "the controller's step ran after the horizon had passed");
+    assert!(at_horizon(&rows) >= 40);
+    assert!(rows.iter().all(|row| row["t_recv"].as_u64().is_none_or(|t_recv| t_recv <= horizon)), "no receive row beyond the horizon");
+    assert!(kind(&rows, "drop").iter().all(|row| row["cause"] == "horizon"));
+    assert_receive_census(&rows);
+    assert_end_is_last(&rows);
 }
 
 /// F09: a stop signal during the publisher's final wait is honoured and
