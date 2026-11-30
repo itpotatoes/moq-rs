@@ -327,6 +327,28 @@ async fn a_read_in_flight_when_reading_ends_is_cut_and_its_reader_is_joined() {
     assert_eq!(rows.last().unwrap()["k"], "log_end");
 }
 
+/// F11: an object that ends incomplete is an `rx_err` row that names its
+/// request and session itself (no join needed), and the track's end row too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_truncated_object_is_an_error_row_with_its_own_identity() {
+    let mut reading = reading("truncated", IdState::Known { req: 11, sess: Some(3) }, Hooks::default());
+    reading.whole(0);
+    drop(reading.begin(1)); // the producer gives up after the head chunk
+    let counters = reading.env.counters.clone();
+    wait_until("the truncated object is reported", || counters.rx_errors.load(Ordering::Relaxed) == 1).await;
+    reading.halt.send(true).unwrap();
+    let (rows, _env) = reading.rows_after_join().await;
+    let errors = kind(&rows, "rx_err");
+    assert_eq!(errors.len(), 1, "{rows:?}");
+    let error = errors[0];
+    assert_eq!((num(error, "req"), num(error, "sess"), num(error, "ti"), num(error, "inc")), (11, 3, 0, 0));
+    assert_eq!((error["track"].as_str(), num(error, "group"), num(error, "subgroup"), num(error, "object")), (Some("pc-t000"), 1, 0, 0));
+    assert!(error["error"].is_string() && error["t"].is_u64());
+    let end = kind(&rows, "track_end")[0];
+    assert_eq!((num(end, "req"), num(end, "sess"), num(end, "ti"), num(end, "inc")), (11, 3, 0, 0));
+    assert_eq!(kind(&rows, "rx").len(), 1, "the complete object before it is a receive row");
+}
+
 /// F07: an answer is stamped when its future returns it to the poll; the
 /// stamps of one batch do not depend on how long the batch is handled.
 #[tokio::test]

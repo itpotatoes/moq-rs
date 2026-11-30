@@ -1,8 +1,10 @@
 //! Tile probe (P-T): the probe-local transport observer in the PUBLISHER
 //! role. One test only: the observer is process-global.
 //!
-//! A forwarding start is the per-object event after the stream was opened
-//! and its header admitted (B5); it is not a count of streams.
+//! A forwarding start is the per-object event of the transport hook: for the
+//! first object of a stream it lies after the stream was opened and its
+//! WebTransport header written, and before the MoQ subgroup and object
+//! headers (B5). It is not a count of streams.
 //!
 //! Causality of the write time (B4): `t_write` is read before the object
 //! becomes visible to the forwarder, so no forwarding start and no reception
@@ -92,6 +94,10 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     assert_eq!(written.len(), kind(&rows, "obj").len(), "one incarnation per track: identities are unique");
     assert_eq!(boundary("forward_start"), written);
     assert_eq!(boundary("forward_accepted"), written);
+    // One row of each boundary per object, not merely the same set.
+    for name in ["forward_start", "forward_accepted"] {
+        assert_eq!(kind(&rows, "trc").iter().filter(|row| row["b"] == name).count(), written.len(), "{name}");
+    }
     // The vibration track: many forwarding starts on ONE group (one stream);
     // tile tracks: one group per object.
     let haptic_groups: BTreeSet<u64> =
