@@ -26,8 +26,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, EndCause, Hooks, PhaseSource, SessionWatch, SubConfig,
-    Topology,
+    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, timeout_arg, EndCause, Hooks, PhaseSource, SessionWatch,
+    SubConfig, Topology,
     EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
 
@@ -143,30 +143,44 @@ fn end_row(sink: &LogSink, cause: &str, detail: &str, code: i32) {
     ));
 }
 
+/// What the binary itself refuses of its arguments, before any log exists:
+/// identifiers, the topology against the address flags, the frame count and
+/// the two time-outs.
+struct Checked {
+    plan: Plan,
+    setup: Duration,
+    phase: Duration,
+}
+
+fn checked(args: &Args) -> Result<Checked> {
+    anyhow::ensure!(
+        safe_id(&args.run_id) && safe_id(&args.batch_id),
+        "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
+    );
+    if !args.print_ledger {
+        match args.topology {
+            Topology::Direct => anyhow::ensure!(
+                args.listen.is_some() && args.relay.is_none(),
+                "--topology direct needs --listen with --tls-cert and --tls-key (and no --relay)"
+            ),
+            Topology::Relay => anyhow::ensure!(
+                args.relay.is_some() && args.listen.is_none(),
+                "--topology relay needs --relay (and no --listen)"
+            ),
+        }
+    }
+    Ok(Checked {
+        plan: Plan::frozen(args.arm, args.frames)?,
+        setup: timeout_arg("--setup-timeout-s", args.setup_timeout_s)?,
+        phase: timeout_arg("--phase-timeout-s", args.phase_timeout_s)?,
+    })
+}
+
 async fn run() -> Result<i32> {
     let args = Args::parse();
     // Arguments the binary itself refuses are usage errors (exit 2, no log).
-    let checked = (|| -> Result<Plan> {
-        anyhow::ensure!(
-            safe_id(&args.run_id) && safe_id(&args.batch_id),
-            "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
-        );
-        if !args.print_ledger {
-            match args.topology {
-                Topology::Direct => anyhow::ensure!(
-                    args.listen.is_some() && args.relay.is_none(),
-                    "--topology direct needs --listen with --tls-cert and --tls-key (and no --relay)"
-                ),
-                Topology::Relay => anyhow::ensure!(
-                    args.relay.is_some() && args.listen.is_none(),
-                    "--topology relay needs --relay (and no --listen)"
-                ),
-            }
-        }
-        Plan::frozen(args.arm, args.frames)
-    })();
-    let plan = match checked {
-        Ok(plan) => plan,
+    let Checked { plan, setup, phase: phase_timeout } = match checked(&args) {
+        Ok(checked) => checked,
         Err(error) => {
             eprintln!("[tile-sub] usage: {error:#}");
             return Ok(EXIT_USAGE);
@@ -238,7 +252,6 @@ async fn run() -> Result<i32> {
     let trace = ProbeTrace::new(Role::Subscriber, sink.clone());
     trace.install()?;
     let stop = stop_on_signals()?;
-    let setup = Duration::from_secs_f64(args.setup_timeout_s);
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
 
     // The session, bounded, and ended at once by a stop signal. In `direct`
@@ -284,7 +297,7 @@ async fn run() -> Result<i32> {
         ident,
         plan: plan.clone(),
         namespace: TrackNamespace::from_utf8_path(&args.run_id),
-        phase: PhaseSource::File { path: phase_path, timeout: Duration::from_secs_f64(args.phase_timeout_s) },
+        phase: PhaseSource::File { path: phase_path, timeout: phase_timeout },
         answer_namespace: args.topology == Topology::Direct,
         setup_timeout: setup,
         linger: Duration::from_millis(300),
@@ -394,6 +407,29 @@ mod tests {
         ])
         .unwrap();
         assert!(relay.listen.is_none() && relay.relay.is_some());
+        assert!(checked(&relay).is_ok() && checked(&direct).is_ok());
+        // F08: a time-out that is no usable duration is a usage error of the
+        // binary (exit 2 before the log exists), not a panic afterwards.
+        for flag in ["--setup-timeout-s", "--phase-timeout-s"] {
+            for value in ["NaN", "inf", "-1", "0", "1e300", "86401"] {
+                // `--flag=value`: the form in which clap also takes a negative number.
+                let pair = format!("{flag}={value}");
+                let args = Args::try_parse_from([
+                    "tile_probe_sub", "--relay", "https://10.203.2.1:4443", "--topology", "relay", "--run-id", "r",
+                    "--batch-id", "b", "--arm", "s16", "--ledger", "l", "--phase-control", "p", "--out", "o", pair.as_str(),
+                ])
+                .expect("clap takes the value");
+                let error = checked(&args).err().unwrap_or_else(|| panic!("{flag} {value} must be refused"));
+                assert!(format!("{error:#}").contains(flag), "{error:#}");
+            }
+        }
+        // A topology that disagrees with the address flags is refused the same way.
+        let crossed = Args::try_parse_from([
+            "tile_probe_sub", "--relay", "https://10.203.2.1:4443", "--topology", "direct", "--run-id", "r", "--batch-id",
+            "b", "--arm", "s16", "--ledger", "l", "--phase-control", "p", "--out", "o",
+        ])
+        .unwrap();
+        assert!(checked(&crossed).is_err());
         // A listener without its certificate, and both a listener and a relay, are refused.
         assert!(Args::try_parse_from([
             "tile_probe_sub", "--listen", "10.203.2.2:4443", "--topology", "direct", "--run-id", "r", "--batch-id", "b",

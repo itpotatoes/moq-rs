@@ -233,6 +233,18 @@ pub async fn establish_or_stop<T>(
     }
 }
 
+/// A time-out flag as a duration: a finite number of seconds above zero and
+/// at most one day, so that it is representable and adding it to an instant
+/// cannot overflow (F08). The binaries check it before the log is created;
+/// a refused value is a usage error.
+pub fn timeout_arg(name: &str, seconds: f64) -> Result<Duration> {
+    ensure!(seconds.is_finite() && seconds > 0.0, "{name} takes a finite number of seconds above zero, not {seconds}");
+    let duration = Duration::try_from_secs_f64(seconds).map_err(|error| anyhow::anyhow!("{name}: {error}"))?;
+    ensure!(!duration.is_zero(), "{name} is below one nanosecond");
+    ensure!(duration <= Duration::from_secs(86_400), "{name} must not exceed 86400 s");
+    Ok(duration)
+}
+
 /// What is wrong with a closed log, if anything. The exit status of a
 /// completed run comes from this final summary, not from an earlier count.
 pub fn log_incomplete(summary: &LogSummary) -> Option<String> {

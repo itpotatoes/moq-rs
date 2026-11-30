@@ -27,8 +27,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_publisher, stop_on_signals, EndCause, Hooks, PhaseSource, PubConfig, SessionWatch,
-    Topology,
+    establish_or_stop, log_incomplete, run_publisher, stop_on_signals, timeout_arg, EndCause, Hooks, PhaseSource, PubConfig,
+    SessionWatch, Topology,
     EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, EXIT_USAGE, PUB_SCHEMA,
 };
 
@@ -108,18 +108,31 @@ fn end_row(sink: &LogSink, cause: &str, detail: &str, code: i32) {
     ));
 }
 
+/// What the binary itself refuses of its arguments, before any log exists:
+/// identifiers, the frame count and the two time-outs.
+struct Checked {
+    plan: Plan,
+    setup: Duration,
+    phase: Duration,
+}
+
+fn checked(args: &Args) -> Result<Checked> {
+    anyhow::ensure!(
+        safe_id(&args.run_id) && safe_id(&args.batch_id),
+        "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
+    );
+    Ok(Checked {
+        plan: Plan::frozen(args.arm, args.frames)?,
+        setup: timeout_arg("--setup-timeout-s", args.setup_timeout_s)?,
+        phase: timeout_arg("--phase-timeout-s", args.phase_timeout_s)?,
+    })
+}
+
 async fn run() -> Result<i32> {
     let args = Args::parse();
     // Arguments the binary itself refuses are usage errors (exit 2, no log).
-    let checked = (|| -> Result<Plan> {
-        anyhow::ensure!(
-            safe_id(&args.run_id) && safe_id(&args.batch_id),
-            "--run-id and --batch-id take letters, digits, '_', '.', '-' (at most 128)"
-        );
-        Plan::frozen(args.arm, args.frames)
-    })();
-    let plan = match checked {
-        Ok(plan) => plan,
+    let Checked { plan, setup, phase: phase_timeout } = match checked(&args) {
+        Ok(checked) => checked,
         Err(error) => {
             eprintln!("[tile-pub] usage: {error:#}");
             return Ok(EXIT_USAGE);
@@ -205,7 +218,6 @@ async fn run() -> Result<i32> {
     let trace = ProbeTrace::new(Role::Publisher, sink.clone());
     trace.install()?;
     let stop = stop_on_signals()?;
-    let setup = Duration::from_secs_f64(args.setup_timeout_s);
     let config = SessionConfig { max_request_id: MAX_REQUEST_ID, data_priority_mapping: DataPriorityMapping::MoqtV2 };
 
     // Connection and SETUP, bounded, and ended at once by a stop signal.
@@ -234,7 +246,7 @@ async fn run() -> Result<i32> {
         plan: plan.clone(),
         namespace: TrackNamespace::from_utf8_path(&args.run_id),
         haptic_pcm: pcm,
-        phase: PhaseSource::File { path: phase_path, timeout: Duration::from_secs_f64(args.phase_timeout_s) },
+        phase: PhaseSource::File { path: phase_path, timeout: phase_timeout },
         setup_timeout: setup,
         // Close what is still live 5 s after the end of the content (t0 + 45 s).
         end_grace_us: 5_000_000,
@@ -287,6 +299,34 @@ mod tests {
     use super::*;
     use clap::CommandFactory;
 
+    /// F08: clap accepts any `f64`; a value that is no usable duration is
+    /// refused by the binary before the log is created (exit 2), not by a
+    /// panic afterwards.
+    #[test]
+    fn time_out_flags_that_are_no_duration_are_usage_errors() {
+        // `--flag=value`: the form in which clap also takes a negative number.
+        let with = |flag: &str, value: &str| {
+            let pair = format!("{flag}={value}");
+            Args::try_parse_from([
+                "tile_probe_pub", "--relay", "https://10.203.2.2:4443", "--topology", "direct", "--run-id", "r", "--batch-id",
+                "b", "--arm", "w16", "--haptic-wav", "h.wav", "--ledger", "l", "--phase-control", "p", "--out", "o",
+                pair.as_str(),
+            ])
+            .expect("clap takes the value")
+        };
+        for flag in ["--setup-timeout-s", "--phase-timeout-s"] {
+            for value in ["NaN", "inf", "-inf", "-1", "0", "1e-12", "1e300", "86400.5"] {
+                let error = checked(&with(flag, value)).err().unwrap_or_else(|| panic!("{flag} {value} must be refused"));
+                assert!(format!("{error:#}").contains(flag), "{error:#}");
+            }
+            for value in ["0.5", "30", "86400"] {
+                assert!(checked(&with(flag, value)).is_ok(), "{flag} {value}");
+            }
+        }
+        let good = checked(&with("--setup-timeout-s", "2.5")).unwrap();
+        assert_eq!((good.setup, good.phase), (Duration::from_millis(2_500), Duration::from_secs(60)));
+    }
+
     #[test]
     fn cli_is_consistent_and_run_id_is_a_literal_argument() {
         Args::command().debug_assert();
@@ -305,6 +345,7 @@ mod tests {
         ])
         .unwrap();
         assert!(print.print_ledger && print.relay.is_none());
+        assert!(checked(&print).is_ok());
         assert!(Args::try_parse_from([
             "tile_probe_pub", "--topology", "relay", "--run-id", "r", "--batch-id", "b", "--arm", "s3", "--print-ledger",
         ])

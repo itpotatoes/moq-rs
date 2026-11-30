@@ -156,6 +156,19 @@ fn the_eligibility_rule_and_the_recorded_sets_agree_at_equal_microseconds() {
     }
 }
 
+/// F08: what a time-out flag may be.
+#[test]
+fn a_time_out_is_a_finite_positive_duration_of_at_most_one_day() {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0, -0.0, 0.0, 1e-12, 86_400.001, 1e300, f64::MAX] {
+        assert!(timeout_arg("--x", bad).is_err(), "{bad} must be refused");
+    }
+    assert_eq!(timeout_arg("--x", 0.25).unwrap(), Duration::from_millis(250));
+    assert_eq!(timeout_arg("--x", 86_400.0).unwrap(), Duration::from_secs(86_400));
+    // What is accepted can be added to an instant, as the engines do.
+    let _ = tokio::time::Instant::now() + timeout_arg("--x", 86_400.0).unwrap();
+    let _ = std::time::Instant::now() + timeout_arg("--x", 86_400.0).unwrap();
+}
+
 // ------------------------------------------------------------ subscriber
 
 /// One downstream incarnation of tile 0 read from a local track: the test
