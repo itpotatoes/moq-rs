@@ -148,8 +148,8 @@ async fn a_moving_window_delivers_only_objects_of_each_new_incarnation() {
 
     // Publisher: every planned frame has its row, none skipped; what was
     // written is a subset of what was eligible; a cancelled incarnation is
-    // never written after its removal (no new production after the observed
-    // cancellation).
+    // never written after the observation of its end (no new production
+    // after the observed cancellation).
     let frames = kind(&out.pub_rows, "frame");
     let run_idx: Vec<u64> = frames.iter().filter(|row| row["phase"] == "run").map(|row| u(row, "idx")).collect();
     assert_eq!(run_idx, (0..60).collect::<Vec<_>>());
@@ -161,9 +161,12 @@ async fn a_moving_window_delivers_only_objects_of_each_new_incarnation() {
     }
     let mut cancelled = 0;
     for (up, end) in &publisher.end_of_up {
-        let removed = u(end, "t_removed");
+        // One boundary: the observation of the end is the exclusion.
+        let observed = u(end, "t_observed");
+        assert_eq!(u(end, "t_removed"), observed);
         for row in kind(&out.pub_rows, "obj").iter().filter(|row| row["up"] == *up) {
-            assert!(u(row, "t_write") <= removed, "object written after the incarnation was removed");
+            assert!(u(row, "t_write") <= u(row, "t_written"));
+            assert!(u(row, "t_written") <= observed, "object written after the observed end of its incarnation");
         }
         if end["cause"] == "cancel_observed" {
             cancelled += 1;

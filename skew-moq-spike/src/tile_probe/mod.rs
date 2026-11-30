@@ -22,6 +22,9 @@ pub mod log;
 pub mod schedule;
 pub mod trace;
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::path::PathBuf;
@@ -245,6 +248,45 @@ pub async fn sleep_until_us(target_us: u64) {
     }
 }
 
+/// Places at which a test can hold an engine (to force an interleaving that
+/// scheduling alone only produces by chance).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookPoint {
+    /// Publisher, under the production lock: the head chunk of a tile object
+    /// was written and its last chunk was not (the object is in mid-flight).
+    TileHead { ti: u16, up: u64, warmup: bool, idx: u64 },
+    /// Publisher, under the production lock: a tile object was written in
+    /// full; the stamp after the write is not taken yet.
+    TileWritten { ti: u16, up: u64, warmup: bool, idx: u64 },
+    /// Publisher, under the production lock: a tick step begins.
+    TickLocked { warmup: bool, idx: u64 },
+    /// Publisher: the forwarder of an upstream incarnation returned; the
+    /// incarnation is not removed yet.
+    ForwardReturned { up: u64 },
+    /// Subscriber: a ready request is about to be recorded.
+    Settle,
+    /// Subscriber: a read was completed and stamped; its row is not written yet.
+    ReadStamped { ti: Option<u16>, seq: u32 },
+}
+
+/// Test hooks of an engine. Outside test builds this type is empty and
+/// `fire` does nothing: the binaries carry no hook.
+#[derive(Clone, Default)]
+pub struct Hooks {
+    #[cfg(test)]
+    pub on: Option<Arc<dyn Fn(HookPoint) + Send + Sync>>,
+}
+
+impl Hooks {
+    #[inline]
+    fn fire(&self, _point: HookPoint) {
+        #[cfg(test)]
+        if let Some(on) = &self.on {
+            on(_point);
+        }
+    }
+}
+
 /// Where `t0` comes from: the runner's phase file, or a fixed value (tests).
 #[derive(Debug, Clone)]
 pub enum PhaseSource {
@@ -327,6 +369,7 @@ pub struct PubConfig {
     /// content (the subscriber reads for `read_tail_us`); then the publisher
     /// closes them itself. Must stay below `exit_tail_us`.
     pub end_grace_us: u64,
+    pub hooks: Hooks,
 }
 
 #[derive(Debug, Clone)]
@@ -368,6 +411,7 @@ struct Inc {
     track: String,
     ti: Option<u16>,
     req: u64,
+    sess: u64,
     t_act: u64,
     subgroups: SubgroupsWriter,
     /// The vibration track's one long-lived subgroup.
@@ -394,6 +438,9 @@ struct PubCtx {
     namespace: TrackNamespace,
     sink: LogSink,
     trace: Option<Arc<ProbeTrace>>,
+    hooks: Hooks,
+    /// The production lock: every write, every activation and every removal
+    /// of an incarnation happens under it.
     registry: Mutex<Registry>,
     next_up: AtomicU64,
     live: AtomicU64,
@@ -403,13 +450,19 @@ struct PubCtx {
     haptic_objects: AtomicU64,
 }
 
-fn inc_end_row(inc: &Inc, cause: &str, detail: &str, t_observed: u64, t_removed: u64) -> String {
+/// The end of an upstream incarnation. `t_observed` is read under the
+/// production lock in the step that removes the incarnation, so it is the
+/// observation of the end and the exclusion from production at once
+/// (`t_removed` repeats it): no object of this incarnation has a write time
+/// after it.
+fn inc_end_row(inc: &Inc, cause: &str, detail: &str, t_observed: u64) -> String {
     format!(
-        "{{\"k\":\"inc_end\",\"up\":{},\"track\":{},\"ti\":{},\"req\":{},\"cause\":\"{cause}\",\"detail\":{},\"t_observed\":{t_observed},\"t_removed\":{t_removed},\"first_idx_warmup\":{},\"first_write_warmup\":{},\"first_seq_run\":{},\"first_write_run\":{},\"objects_warmup\":{},\"objects_run\":{},\"payload_bytes\":{},\"header_bytes\":{},\"write_failed\":{}}}",
+        "{{\"k\":\"inc_end\",\"up\":{},\"track\":{},\"ti\":{},\"req\":{},\"sess\":{},\"cause\":\"{cause}\",\"detail\":{},\"t_observed\":{t_observed},\"t_removed\":{t_observed},\"first_idx_warmup\":{},\"first_write_warmup\":{},\"first_seq_run\":{},\"first_write_run\":{},\"objects_warmup\":{},\"objects_run\":{},\"payload_bytes\":{},\"header_bytes\":{},\"write_failed\":{}}}",
         inc.up,
         js(&inc.track),
         opt(inc.ti.map(u64::from)),
         inc.req,
+        inc.sess,
         js(detail),
         opt(inc.stats.first[0]),
         opt(inc.stats.first_write_us[0]),
@@ -431,21 +484,31 @@ fn inc_end_row(inc: &Inc, cause: &str, detail: &str, t_observed: u64, t_removed:
 /// header value, which carries the high bit in warm-up).
 fn first_row(inc: &Inc, phase: &str, seq: u32, index: u64, t_write: u64) -> String {
     format!(
-        "{{\"k\":\"first\",\"up\":{},\"track\":{},\"req\":{},\"phase\":\"{phase}\",\"seq\":{seq},\"idx\":{index},\"t_write\":{t_write}}}",
+        "{{\"k\":\"first\",\"up\":{},\"track\":{},\"ti\":{},\"req\":{},\"sess\":{},\"phase\":\"{phase}\",\"seq\":{seq},\"idx\":{index},\"t_write\":{t_write}}}",
         inc.up,
         js(&inc.track),
-        inc.req
+        opt(inc.ti.map(u64::from)),
+        inc.req,
+        inc.sess
     )
 }
 
-/// One tile object: its own group (subgroup 0) and so its own stream.
-fn write_tile(subgroups: &mut SubgroupsWriter, head: Vec<u8>, filler: Bytes) -> Result<(u64, u64, u64), ServeError> {
+/// One tile object: its own group (subgroup 0) and so its own stream. The
+/// object becomes visible to the forwarder with the `append`; `mid` runs
+/// between the head chunk and the last chunk (test hook).
+fn write_tile(
+    subgroups: &mut SubgroupsWriter,
+    head: Vec<u8>,
+    filler: Bytes,
+    mid: impl FnOnce(),
+) -> Result<(u64, u64, u64), ServeError> {
     let total = head.len() + filler.len();
     let mut subgroup = subgroups.append(PC_PRIORITY)?;
     let ids = (subgroup.group_id, subgroup.subgroup_id);
     let mut object = subgroup.create(total, None)?;
     let object_id = object.object_id;
     object.write(Bytes::from(head))?;
+    mid();
     if !filler.is_empty() {
         object.write(filler)?;
     }
@@ -493,26 +556,37 @@ fn write_frame(ctx: &PubCtx, filler: &Bytes, warmup: bool, index: u64, nominal: 
             let mut head = Vec::with_capacity(HDR + TAG_BYTES);
             head.extend_from_slice(&header);
             head.extend_from_slice(&tile_tag(*ti, plan.subscribed, seq));
-            match write_tile(&mut inc.subgroups, head, filler.clone()) {
+            // B4: the write time is read immediately BEFORE the object
+            // becomes visible to the forwarder (the append of its group), so
+            // neither a forwarding start nor a reception can precede it.
+            let t_write = now_us();
+            let (ti_now, up_now) = (*ti, *up);
+            let mid = || ctx.hooks.fire(HookPoint::TileHead { ti: ti_now, up: up_now, warmup, idx: index });
+            match write_tile(&mut inc.subgroups, head, filler.clone(), mid) {
                 Ok((group, subgroup, object)) => {
-                    let t_write = now_us();
+                    ctx.hooks.fire(HookPoint::TileWritten { ti: *ti, up: *up, warmup, idx: index });
+                    // After the last chunk was handed over (no bound of the write time).
+                    let t_written = now_us();
                     written.push(*up);
                     inc.stats.note(warmup, index, t_write, plan.tile_bytes as u64);
                     if inc.stats.objects[if warmup { 0 } else { 1 }] == 1 {
                         rows.push(first_row(inc, phase, seq, index, t_write));
                     }
                     rows.push(format!(
-                        "{{\"k\":\"obj\",\"phase\":\"{phase}\",\"track\":{},\"ti\":{ti},\"up\":{up},\"req\":{},\"seq\":{seq},\"idx\":{index},\"pts_us\":{pts},\"event_id\":{event_id},\"group\":{group},\"subgroup\":{subgroup},\"object\":{object},\"size\":{},\"t_gen\":{t_gen},\"t_write\":{t_write}}}",
+                        "{{\"k\":\"obj\",\"phase\":\"{phase}\",\"track\":{},\"ti\":{ti},\"up\":{up},\"req\":{},\"sess\":{},\"seq\":{seq},\"idx\":{index},\"pts_us\":{pts},\"event_id\":{event_id},\"group\":{group},\"subgroup\":{subgroup},\"object\":{object},\"size\":{},\"t_gen\":{t_gen},\"t_write\":{t_write},\"t_written\":{t_written}}}",
                         js(&inc.track),
                         inc.req,
+                        inc.sess,
                         plan.tile_bytes,
                     ));
                 }
                 Err(error) => {
                     inc.failed = Some(error.to_string());
                     rows.push(format!(
-                        "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":{},\"up\":{up},\"idx\":{index},\"t\":{},\"error\":{}}}",
+                        "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":{},\"ti\":{ti},\"up\":{up},\"req\":{},\"sess\":{},\"seq\":{seq},\"idx\":{index},\"t\":{},\"error\":{}}}",
                         js(&inc.track),
+                        inc.req,
+                        inc.sess,
                         now_us(),
                         js(&error.to_string())
                     ));
@@ -549,7 +623,7 @@ fn write_tick(ctx: &PubCtx, pcm: &[u8], warmup: bool, index: u64, nominal: u64) 
         Ok(payload) => payload,
         Err(error) => {
             ctx.sink.row(format!(
-                "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"up\":null,\"idx\":{index},\"t\":{},\"error\":{}}}",
+                "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"ti\":null,\"up\":null,\"req\":null,\"sess\":null,\"seq\":{seq},\"idx\":{index},\"t\":{},\"error\":{}}}",
                 now_us(),
                 js(&format!("{error:#}"))
             ));
@@ -561,6 +635,7 @@ fn write_tick(ctx: &PubCtx, pcm: &[u8], warmup: bool, index: u64, nominal: u64) 
     let t_start;
     {
         let mut registry = ctx.registry.lock().unwrap();
+        ctx.hooks.fire(HookPoint::TickLocked { warmup, idx: index });
         t_start = now_us();
         registry.last_tick = Some((nominal, warmup, index));
         for (up, inc) in registry.haptic.iter_mut() {
@@ -577,24 +652,29 @@ fn write_tick(ctx: &PubCtx, pcm: &[u8], warmup: bool, index: u64, nominal: u64) 
             let mut bytes = Vec::with_capacity(HDR + payload.len());
             bytes.extend_from_slice(&header);
             bytes.extend_from_slice(&payload);
+            // B4: read immediately before the object becomes visible to the forwarder.
+            let t_write = now_us();
             match write_tick_object(inc, bytes) {
                 Ok((group, subgroup, object)) => {
-                    let t_write = now_us();
+                    let t_written = now_us();
                     written.push(*up);
                     inc.stats.note(warmup, index, t_write, payload.len() as u64);
                     if inc.stats.objects[if warmup { 0 } else { 1 }] == 1 {
                         rows.push(first_row(inc, phase, seq, index, t_write));
                     }
                     rows.push(format!(
-                        "{{\"k\":\"obj\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"ti\":null,\"up\":{up},\"req\":{},\"seq\":{seq},\"idx\":{index},\"pts_us\":{pts},\"event_id\":{event_id},\"group\":{group},\"subgroup\":{subgroup},\"object\":{object},\"size\":{},\"t_gen\":{t_gen},\"t_write\":{t_write}}}",
+                        "{{\"k\":\"obj\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"ti\":null,\"up\":{up},\"req\":{},\"sess\":{},\"seq\":{seq},\"idx\":{index},\"pts_us\":{pts},\"event_id\":{event_id},\"group\":{group},\"subgroup\":{subgroup},\"object\":{object},\"size\":{},\"t_gen\":{t_gen},\"t_write\":{t_write},\"t_written\":{t_written}}}",
                         inc.req,
+                        inc.sess,
                         payload.len(),
                     ));
                 }
                 Err(error) => {
                     inc.failed = Some(error.to_string());
                     rows.push(format!(
-                        "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"up\":{up},\"idx\":{index},\"t\":{},\"error\":{}}}",
+                        "{{\"k\":\"write_err\",\"phase\":\"{phase}\",\"track\":\"haptic\",\"ti\":null,\"up\":{up},\"req\":{},\"sess\":{},\"seq\":{seq},\"idx\":{index},\"t\":{},\"error\":{}}}",
+                        inc.req,
+                        inc.sess,
                         now_us(),
                         js(&error.to_string())
                     ));
@@ -684,14 +764,18 @@ async fn serve_incarnation(ctx: Arc<PubCtx>, mut subscribed: Subscribed, kind: T
         opt(subscribed.info.delivery_timeout_ms),
         subscribed.info.filter.is_some(),
     ));
+    let accept_err = |error: String| {
+        format!(
+            "{{\"k\":\"accept_err\",\"up\":{up},\"track\":{},\"ti\":{},\"req\":{req},\"sess\":{sess},\"t\":{},\"error\":{}}}",
+            js(&name),
+            opt(ti.map(u64::from)),
+            now_us(),
+            js(&error)
+        )
+    };
     let (writer, reader) = Track::new(ctx.namespace.clone(), name.as_str()).produce();
     if let Err(error) = subscribed.accept(&reader).await {
-        ctx.sink.row(format!(
-            "{{\"k\":\"accept_err\",\"up\":{up},\"track\":{},\"req\":{req},\"t\":{},\"error\":{}}}",
-            js(&name),
-            now_us(),
-            js(&error.to_string())
-        ));
+        ctx.sink.row(accept_err(error.to_string()));
         return;
     }
     let t_accept_done = now_us();
@@ -701,94 +785,103 @@ async fn serve_incarnation(ctx: Arc<PubCtx>, mut subscribed: Subscribed, kind: T
     let subgroups = match writer.subgroups() {
         Ok(subgroups) => subgroups,
         Err(error) => {
-            ctx.sink.row(format!(
-                "{{\"k\":\"accept_err\",\"up\":{up},\"track\":{},\"req\":{req},\"t\":{},\"error\":{}}}",
-                js(&name),
-                now_us(),
-                js(&error.to_string())
-            ));
+            ctx.sink.row(accept_err(error.to_string()));
             return;
         }
     };
-    let mut missed = None;
-    let (t_act, registered) = {
-        let mut registry = ctx.registry.lock().unwrap();
-        let t_act = now_us();
-        if registry.closed {
-            (t_act, false)
-        } else {
-            let inc = Inc {
-                up,
-                track: name.clone(),
-                ti,
-                req,
-                t_act,
-                subgroups,
-                long: None,
-                stats: IncStats::default(),
-                failed: None,
-            };
-            // An activation that is not after a nominal instant whose clock
-            // step already ran is eligible by rule but was not written: say so.
-            let last = match ti {
-                Some(_) => registry.last_frame,
-                None => registry.last_tick,
-            };
-            if let Some((nominal, warmup, index)) = last {
-                if t_act <= nominal {
-                    missed = Some((warmup, index, nominal));
-                }
-            }
-            match ti {
-                Some(index) => registry.tiles.insert((index, up), inc),
-                None => registry.haptic.insert(up, inc),
-            };
-            (t_act, true)
-        }
+    let inc = Inc {
+        up,
+        track: name.clone(),
+        ti,
+        req,
+        sess,
+        t_act: 0,
+        subgroups,
+        long: None,
+        stats: IncStats::default(),
+        failed: None,
     };
+    let (t_act, registered) = activate(&ctx, inc, now_us);
     ctx.sink.row_flush(format!(
         "{{\"k\":\"act\",\"up\":{up},\"track\":{},\"ti\":{},\"req\":{req},\"sess\":{sess},\"t_accept_done\":{t_accept_done},\"t_act\":{t_act},\"registered\":{registered}}}",
         js(&name),
         opt(ti.map(u64::from)),
     ));
-    if let Some((warmup, index, nominal)) = missed {
-        ctx.sink.row(format!(
-            "{{\"k\":\"eligible_missed\",\"up\":{up},\"track\":{},\"phase\":\"{}\",\"idx\":{index},\"nominal_us\":{nominal},\"t_act\":{t_act}}}",
-            js(&name),
-            phase_name(warmup)
-        ));
-    }
     if registered {
         ctx.live.fetch_add(1, Ordering::SeqCst);
     }
     // Forwarding runs until the peer's UNSUBSCRIBE is observed (track-level
     // Cancel), the track ends, or the session fails.
     let result = subscribed.serve_accepted(reader).await;
-    let t_observed = now_us();
+    let t_returned = now_us();
+    ctx.hooks.fire(HookPoint::ForwardReturned { up });
     let (cause, detail) = match &result {
         Ok(()) | Err(SessionError::Serve(ServeError::Done)) => ("track_done", String::new()),
         Err(SessionError::Serve(ServeError::Cancel)) => ("cancel_observed", String::new()),
         Err(error) => ("forward_error", error.to_string()),
     };
-    // Production stops here: the incarnation leaves the registry under the
-    // clocks' lock, so no later frame can be written into it.
+    // B2: the observation of the end and the exclusion from production are
+    // ONE boundary. The stamp is read under the production lock in the step
+    // that removes the incarnation: a clock that holds the lock finishes its
+    // write first (its write time is then not after this stamp), and no
+    // write into this incarnation can follow. Tile and vibration alike.
     let removed = {
         let mut registry = ctx.registry.lock().unwrap();
+        let t_observed = now_us();
         let inc = match ti {
             Some(index) => registry.tiles.remove(&(index, up)),
             None => registry.haptic.remove(&up),
         };
-        inc.map(|inc| (inc, now_us()))
+        inc.map(|inc| (inc, t_observed))
     };
-    if let Some((inc, t_removed)) = removed {
+    if let Some((inc, t_observed)) = removed {
         ctx.live.fetch_sub(1, Ordering::SeqCst);
-        ctx.sink.row(inc_end_row(&inc, cause, &detail, t_observed, t_removed));
+        ctx.sink.row(inc_end_row(&inc, cause, &detail, t_observed));
     }
+    // `t` is the return of the forwarder, read before the lock was taken.
     ctx.sink.row(format!(
-        "{{\"k\":\"fwd_end\",\"up\":{up},\"track\":{},\"req\":{req},\"t\":{t_observed},\"result\":\"{cause}\",\"detail\":{}}}",
+        "{{\"k\":\"fwd_end\",\"up\":{up},\"track\":{},\"ti\":{},\"req\":{req},\"sess\":{sess},\"t\":{t_returned},\"result\":\"{cause}\",\"detail\":{}}}",
         js(&name),
+        opt(ti.map(u64::from)),
         js(&detail)
     ));
+}
+
+/// The activation stamp of an incarnation, read under the production lock.
+/// The eligibility rule is "activation not after the nominal instant". A
+/// clock step that already ran has fixed its eligible and written sets
+/// without this incarnation, so the stamp must lie after that step's nominal
+/// instant: the clock is read again until it does (at most the rest of one
+/// microsecond, because a step only runs once its nominal instant is
+/// reached). No stamp is adjusted; rule and recorded sets always agree.
+fn activation_stamp(last_step_nominal: Option<u64>, mut clock: impl FnMut() -> u64) -> u64 {
+    loop {
+        let stamp = clock();
+        match last_step_nominal {
+            Some(nominal) if stamp <= nominal => std::hint::spin_loop(),
+            _ => return stamp,
+        }
+    }
+}
+
+/// Register an incarnation for production; returns its activation stamp and
+/// whether it was registered (not after the registry was closed).
+fn activate(ctx: &PubCtx, mut inc: Inc, clock: impl FnMut() -> u64) -> (u64, bool) {
+    let mut registry = ctx.registry.lock().unwrap();
+    let last = match inc.ti {
+        Some(_) => registry.last_frame,
+        None => registry.last_tick,
+    };
+    let t_act = activation_stamp(last.map(|(nominal, _, _)| nominal), clock);
+    if registry.closed {
+        return (t_act, false);
+    }
+    inc.t_act = t_act;
+    match inc.ti {
+        Some(index) => registry.tiles.insert((index, inc.up), inc),
+        None => registry.haptic.insert(inc.up, inc),
+    };
+    (t_act, true)
 }
 
 /// Answer every SUBSCRIBE of the namespace; owns the namespace handle and
@@ -837,9 +930,10 @@ async fn accept_loop(ctx: Arc<PubCtx>, publish: PublishNamespace) {
                     }
                     None => {
                         ctx.sink.row(format!(
-                            "{{\"k\":\"refuse\",\"track\":{},\"req\":{},\"t\":{t_seen},\"reason\":\"unknown_track\"}}",
+                            "{{\"k\":\"refuse\",\"track\":{},\"req\":{},\"sess\":{},\"t\":{t_seen},\"reason\":\"unknown_track\"}}",
                             js(&name),
-                            subscribed.info.id
+                            subscribed.info.id,
+                            subscribed.trace_session()
                         ));
                         let _ = subscribed.close(ServeError::not_found_ctx(format!(
                             "tile probe publishes haptic and pc-t000..pc-t{:03} only",
@@ -930,6 +1024,7 @@ pub async fn run_publisher(
         namespace: cfg.namespace.clone(),
         sink: sink.clone(),
         trace,
+        hooks: cfg.hooks.clone(),
         registry: Mutex::new(Registry::default()),
         next_up: AtomicU64::new(0),
         live: AtomicU64::new(0),
@@ -1043,17 +1138,17 @@ pub async fn run_publisher(
 
     // 6. Close: nothing is registered any more; the remaining incarnations
     // end here (their writers drop, the forwarders finish what was written).
-    let remaining: Vec<Inc> = {
+    let (remaining, t_close): (Vec<Inc>, u64) = {
         let mut registry = ctx.registry.lock().unwrap();
         registry.closed = true;
         let mut all: Vec<Inc> = std::mem::take(&mut registry.tiles).into_values().collect();
         all.extend(std::mem::take(&mut registry.haptic).into_values());
-        all
+        // Read under the production lock, like every other exclusion.
+        (all, now_us())
     };
-    let t_close = now_us();
     for inc in &remaining {
         ctx.live.fetch_sub(1, Ordering::SeqCst);
-        sink.row(inc_end_row(inc, "closed_at_end", "", t_close, t_close));
+        sink.row(inc_end_row(inc, "closed_at_end", "", t_close));
     }
     drop(remaining);
     // Bounded: let the incarnation tasks record their forwarder ends.

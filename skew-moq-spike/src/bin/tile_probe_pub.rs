@@ -27,7 +27,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_publisher, stop_on_signals, EndCause, PhaseSource, PubConfig, SessionWatch, Topology,
+    establish_or_stop, log_incomplete, run_publisher, stop_on_signals, EndCause, Hooks, PhaseSource, PubConfig, SessionWatch,
+    Topology,
     EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_SETUP, EXIT_USAGE, PUB_SCHEMA,
 };
 
@@ -237,6 +238,7 @@ async fn run() -> Result<i32> {
         setup_timeout: setup,
         // Close what is still live 5 s after the end of the content (t0 + 45 s).
         end_grace_us: 5_000_000,
+        hooks: Hooks::default(),
     };
     let report = run_publisher(cfg, publisher, watch, stop, sink.clone(), Some(trace)).await;
     // The drop counts and the exit status come from the close itself.

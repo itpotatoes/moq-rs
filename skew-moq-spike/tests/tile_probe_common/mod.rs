@@ -25,7 +25,8 @@ use tokio::sync::watch;
 pub use tile_probe::log::LogSink;
 pub use tile_probe::schedule::{Phase, Plan, RunIdent};
 pub use tile_probe::{
-    run_publisher, run_subscriber, EndCause, PhaseSource, PubConfig, PubReport, SessionWatch, SubConfig, SubReport,
+    run_publisher, run_subscriber, EndCause, HookPoint, Hooks, PhaseSource, PubConfig, PubReport, SessionWatch, SubConfig,
+    SubReport,
 };
 
 /// Liveness bound of a test step; never a measurement.
@@ -183,6 +184,7 @@ pub fn pub_config(arm: &str, plan: &Plan, phase: PhaseSource) -> PubConfig {
         phase,
         setup_timeout: STEP,
         end_grace_us: 2_000_000,
+        hooks: Hooks::default(),
     }
 }
 
@@ -245,6 +247,103 @@ pub async fn run_pair(arm: &str, plan: Plan, lead_ms: u64, stop_after: Option<Du
     drop(stop_tx);
     drop(pair);
     out
+}
+
+/// Test hooks of one engine: gates, watches and pauses at hook points.
+///
+/// A hook runs on a runtime worker inside an engine task. A gate or a pause
+/// blocks that thread, so it tells the runtime first (`block_in_place`):
+/// otherwise the task the engine has just woken (the forwarder of the object
+/// it wrote) stays parked in that worker's private slot until the thread
+/// returns, and nothing of the track is forwarded meanwhile. Tests that use
+/// gates or pauses therefore need the multi-thread runtime.
+#[derive(Default)]
+pub struct HookSet {
+    actions: Vec<Box<dyn Fn(HookPoint) + Send + Sync>>,
+}
+
+/// The engine thread that reaches the gated point reports it and then waits
+/// (bounded) until the test releases it. One shot: the first match only.
+pub struct Gate {
+    reached: tokio::sync::mpsc::UnboundedReceiver<HookPoint>,
+    released: Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+}
+
+impl Gate {
+    pub async fn reached(&mut self) -> HookPoint {
+        tokio::time::timeout(STEP, self.reached.recv()).await.expect("the gate is reached in time").expect("the hook is alive")
+    }
+
+    pub fn release(&self) {
+        *self.released.0.lock().unwrap() = true;
+        self.released.1.notify_all();
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        self.release(); // a failing test must not hold an engine thread
+    }
+}
+
+impl HookSet {
+    /// Hold the engine at the first point that matches until the gate is released.
+    pub fn gate(&mut self, matches: impl Fn(&HookPoint) -> bool + Send + Sync + 'static) -> Gate {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let released = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+        let armed = std::sync::atomic::AtomicBool::new(true);
+        let state = released.clone();
+        self.actions.push(Box::new(move |point| {
+            if matches(&point) && armed.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                let _ = tx.send(point);
+                tokio::task::block_in_place(|| {
+                    let guard = state.0.lock().unwrap();
+                    // Bounded: a test that forgets the release fails, it does not hang.
+                    let _ = state.1.wait_timeout_while(guard, Duration::from_secs(15), |released| !*released).unwrap();
+                });
+            }
+        }));
+        Gate { reached: rx, released }
+    }
+
+    /// Report every point that matches; the engine is not held.
+    pub fn watch(
+        &mut self,
+        matches: impl Fn(&HookPoint) -> bool + Send + Sync + 'static,
+    ) -> tokio::sync::mpsc::UnboundedReceiver<HookPoint> {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        self.actions.push(Box::new(move |point| {
+            if matches(&point) {
+                let _ = tx.send(point);
+            }
+        }));
+        rx
+    }
+
+    /// Sleep at every point that matches.
+    pub fn pause(&mut self, matches: impl Fn(&HookPoint) -> bool + Send + Sync + 'static, pause: Duration) {
+        self.actions.push(Box::new(move |point| {
+            if matches(&point) {
+                tokio::task::block_in_place(|| std::thread::sleep(pause));
+            }
+        }));
+    }
+
+    pub fn build(self) -> Hooks {
+        let actions = self.actions;
+        Hooks {
+            on: Some(Arc::new(move |point| {
+                for action in &actions {
+                    action(point);
+                }
+            })),
+        }
+    }
+}
+
+/// The next point a `watch` reports, bounded.
+pub async fn watched(rx: &mut tokio::sync::mpsc::UnboundedReceiver<HookPoint>, what: &str) -> HookPoint {
+    tokio::time::timeout(STEP, rx.recv()).await.unwrap_or_else(|_| panic!("no hook point in time: {what}")).expect("the hook is alive")
 }
 
 pub fn u(row: &Value, key: &str) -> u64 {

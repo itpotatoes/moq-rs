@@ -3,18 +3,32 @@
 //!
 //! A forwarding start is the per-object event after the stream was opened
 //! and its header admitted (B5); it is not a count of streams.
+//!
+//! Causality of the write time (B4): `t_write` is read before the object
+//! becomes visible to the forwarder, so no forwarding start and no reception
+//! of that object can precede it. Two objects are paused after their write
+//! (test hook), which puts forwarding and reception before the stamp that
+//! follows the write (`t_written`, the former meaning of `t_write`).
 mod tile_probe_common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
 use tile_probe_common::tile_probe::trace::{ProbeTrace, Role};
 use tile_probe_common::*;
 use tokio::sync::watch;
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+const PAUSED: [u64; 2] = [3, 7];
+const PAUSE: Duration = Duration::from_millis(40);
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     let plan = small_plan(2, 2, 0, 15, 64);
+    let mut hooks = HookSet::default();
+    hooks.pause(
+        |point| matches!(point, HookPoint::TileWritten { ti: 0, warmup: false, idx, .. } if PAUSED.contains(idx)),
+        PAUSE,
+    );
     let pair = pair(4_096, 4_096).await;
     let phase = PhaseSource::Fixed(phase_in(&plan, 500));
     let (pub_path, sub_path) = (temp_log("trace-pub"), temp_log("trace-pub-sub"));
@@ -24,7 +38,7 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     trace.install().expect("the only observer of this process");
     let (_stop_tx, stop_rx) = watch::channel(false);
     let publisher = tokio::spawn(run_publisher(
-        pub_config("tracepub", &plan, phase.clone()),
+        PubConfig { hooks: hooks.build(), ..pub_config("tracepub", &plan, phase.clone()) },
         pair.publisher.clone(),
         pair.pub_session.clone(),
         stop_rx.clone(),
@@ -44,6 +58,7 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     assert_eq!((pub_report.cause, sub_report.cause), (EndCause::Completed, EndCause::Completed));
     pub_sink.close();
     sub_sink.close();
+    let sub_rows = rows(&sub_path);
     let rows = rows(&pub_path);
     let _ = std::fs::remove_file(&pub_path);
     let _ = std::fs::remove_file(&sub_path);
@@ -89,4 +104,37 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
     }
     let end = &kind(&rows, "end")[0];
     assert_eq!(u(&end["trace_counts"], "forward_start"), written.len() as u64);
+
+    // Causality (B4). One session and one incarnation per track here, so
+    // (track, group, subgroup, object) names an object in all three sources.
+    let key = |row: &serde_json::Value| (s(row, "track").to_string(), u(row, "group"), u(row, "subgroup"), u(row, "object"));
+    let instant = |source: &[&serde_json::Value], field: &str| -> HashMap<(String, u64, u64, u64), u64> {
+        source.iter().map(|row| (key(row), u(row, field))).collect()
+    };
+    let starts: Vec<&serde_json::Value> = kind(&rows, "trc").into_iter().filter(|row| row["b"] == "forward_start").collect();
+    let (start, received) = (instant(&starts, "t"), instant(&kind(&sub_rows, "rx"), "t_recv"));
+    let mut paused = 0;
+    for row in kind(&rows, "obj") {
+        let (t_gen, t_write, t_written) = (u(row, "t_gen"), u(row, "t_write"), u(row, "t_written"));
+        let (t_start, t_recv) = (start[&key(row)], received[&key(row)]);
+        assert!(t_gen <= t_write && t_write <= t_written, "{row}");
+        assert!(t_write <= t_start, "forwarding started before the write time: {row}");
+        assert!(t_write <= t_recv, "received before the write time: {row}");
+        if row["track"] == "pc-t000" && row["phase"] == "run" && PAUSED.contains(&u(row, "idx")) {
+            paused += 1;
+            // The stamp after the write is no bound: forwarding and
+            // reception both happened during the pause that precedes it.
+            assert!(t_written - t_write >= PAUSE.as_micros() as u64, "{row}");
+            assert!(t_start < t_written && t_recv < t_written, "the pause was not long enough to show the order: {row}");
+        }
+    }
+    assert_eq!(paused, PAUSED.len());
+    // The first-write fields carry the same stamp as the object row.
+    for first in kind(&rows, "first") {
+        let object = kind(&rows, "obj")
+            .into_iter()
+            .find(|row| row["up"] == first["up"] && row["phase"] == first["phase"] && row["idx"] == first["idx"])
+            .expect("the first object of the phase");
+        assert_eq!(u(first, "t_write"), u(object, "t_write"));
+    }
 }

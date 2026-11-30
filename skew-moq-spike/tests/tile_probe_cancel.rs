@@ -4,6 +4,10 @@
 //!   both sides and no new production after the publisher observed the
 //!   cancellation. It is NOT asserted that no complete object arrives
 //!   afterwards: bytes already handed to QUIC still go out (B1, B9).
+//! * The observation of a cancellation and the exclusion from production are
+//!   one boundary (`t_observed`, read under the production lock): a
+//!   cancellation that arrives while a clock holds that lock is forced with a
+//!   gate, for a tile object in mid-flight and for a vibration tick.
 //! * Stop: both engines end within a bound and close their logs; session
 //!   set-up (before the engines exist) ends at once on a stop as well.
 mod tile_probe_common;
@@ -27,12 +31,16 @@ struct PubOnly {
 
 /// The publisher engine alone; the test plays the subscriber by hand.
 async fn publisher_only(arm: &str, plan: &Plan, phase: Phase) -> PubOnly {
+    publisher_only_with(arm, plan, phase, Hooks::default()).await
+}
+
+async fn publisher_only_with(arm: &str, plan: &Plan, phase: Phase, hooks: Hooks) -> PubOnly {
     let mut pair = pair(4_096, 4_096).await;
     let path = temp_log(&format!("{arm}-pub"));
     let sink = LogSink::create(&path, 1 << 16, Duration::from_millis(10)).unwrap();
     let (stop, stop_rx) = watch::channel(false);
     let engine = tokio::spawn(run_publisher(
-        pub_config(arm, plan, PhaseSource::Fixed(phase)),
+        PubConfig { hooks, ..pub_config(arm, plan, PhaseSource::Fixed(phase)) },
         pair.publisher.clone(),
         pair.pub_session.clone(),
         stop_rx,
@@ -97,12 +105,37 @@ async fn unsubscribe_before_the_first_object_is_noticed_and_the_name_is_reusable
     assert_eq!(kind(&rows, "act").len(), 2);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+/// Every object row of one upstream incarnation, and its two end rows.
+fn incarnation_rows(rows: &[serde_json::Value], up: u64) -> (Vec<&serde_json::Value>, &serde_json::Value, &serde_json::Value) {
+    let objects = kind(rows, "obj").into_iter().filter(|row| row["up"] == up).collect();
+    let end = kind(rows, "inc_end").into_iter().find(|row| row["up"] == up).expect("inc_end");
+    let forward = kind(rows, "fwd_end").into_iter().find(|row| row["up"] == up).expect("fwd_end");
+    (objects, end, forward)
+}
+
+/// B2 at one boundary: nothing of the incarnation was written after
+/// `t_observed`, which is also the removal; the forwarder had returned before.
+fn assert_one_boundary(objects: &[&serde_json::Value], end: &serde_json::Value, forward: &serde_json::Value) {
+    let observed = u(end, "t_observed");
+    assert_eq!(u(end, "t_removed"), observed, "observation and exclusion are one stamp");
+    assert!(u(forward, "t") <= observed, "the forwarder returned before the boundary");
+    for row in objects {
+        assert!(u(row, "t_write") <= u(row, "t_written"));
+        assert!(u(row, "t_written") <= observed, "an object was still written after the observed cancellation: {row}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn unsubscribe_in_mid_object_ends_cleanly_and_stops_production() {
-    // One tile of 2 MB per frame: an object is still in transfer when its
-    // first bytes are read.
+    // One tile of 2 MB per frame. The producer is held between the head
+    // chunk and the last chunk of run frame 2, so that object is in
+    // mid-flight for certain: its last bytes do not exist yet, whatever the
+    // transport has buffered.
     let plan = small_plan(1, 1, 0, 300, 2 * 1024 * 1024);
-    let mut setup = publisher_only("mid", &plan, phase_in(&plan, 500)).await;
+    let mut hooks = HookSet::default();
+    let mut gate = hooks.gate(|point| matches!(point, HookPoint::TileHead { warmup: false, idx: 2, .. }));
+    let mut returned = hooks.watch(|point| matches!(point, HookPoint::ForwardReturned { .. }));
+    let mut setup = publisher_only_with("mid", &plan, phase_in(&plan, 500), hooks.build()).await;
     let ns = namespace("mid");
 
     let (writer, reader) = Track::new(ns.clone(), "pc-t000").produce();
@@ -111,23 +144,56 @@ async fn unsubscribe_in_mid_object_ends_cleanly_and_stops_production() {
         .expect("answer in time")
         .expect("SUBSCRIBE_OK");
     let first_id = handle.id;
+    let HookPoint::TileHead { up, .. } = gate.reached().await else { panic!("the gate is the tile head") };
     let TrackReaderMode::Subgroups(mut subgroups) = tokio::time::timeout(STEP, reader.mode()).await.expect("a stream in time").unwrap()
     else {
         panic!("subgroup track expected");
     };
-    let mut subgroup = tokio::time::timeout(STEP, subgroups.next()).await.expect("subgroup in time").unwrap().expect("a subgroup");
-    let mut object = tokio::time::timeout(STEP, subgroup.next()).await.expect("object in time").unwrap().expect("an object");
-    let chunk = tokio::time::timeout(STEP, object.read()).await.expect("bytes in time").unwrap().expect("a first chunk");
-    assert!(!chunk.is_empty() && chunk.len() < object.size, "the object is not complete yet");
-    drop(handle); // UNSUBSCRIBE in mid-object
-    drop((object, subgroup, subgroups, reader));
+    // Read every object up to the gated one; that one delivers its head and
+    // nothing more (the header inside the head names it).
+    let size = skew_moq::HDR + plan.tile_bytes as usize;
+    let (mut gated, held) = loop {
+        let mut subgroup = tokio::time::timeout(STEP, subgroups.next()).await.expect("subgroup in time").unwrap().expect("a subgroup");
+        let mut object = tokio::time::timeout(STEP, subgroup.next()).await.expect("object in time").unwrap().expect("an object");
+        assert_eq!(object.size, size);
+        let mut bytes = Vec::new();
+        while bytes.len() < skew_moq::HDR {
+            let chunk = tokio::time::timeout(STEP, object.read()).await.expect("bytes in time").unwrap().expect("a chunk");
+            bytes.extend_from_slice(&chunk);
+        }
+        let header = skew_moq::unpack_header(&bytes).expect("header");
+        if header.seq == 2 {
+            break (object, bytes.len());
+        }
+        while bytes.len() < size {
+            let chunk = tokio::time::timeout(STEP, object.read()).await.expect("bytes in time").unwrap().expect("a chunk");
+            bytes.extend_from_slice(&chunk);
+        }
+    };
+    // Tag included, the head is 40 bytes; the 2 MB that follow were not written.
+    assert!(held <= skew_moq::HDR + 8 && held < size, "only the head exists: {held} of {size} bytes");
+
+    drop(handle); // UNSUBSCRIBE in mid-object, while the producer is held
+    // Subscriber side: the object reader ends within a bound, incomplete.
+    let mut received = held;
+    let terminal = loop {
+        match tokio::time::timeout(STEP, gated.read()).await.expect("the object reader ends in time") {
+            Ok(Some(chunk)) => received += chunk.len(),
+            other => break other,
+        }
+    };
+    assert!(received < size, "the object was never completed ({received} of {size} bytes): {terminal:?}");
+    // Publisher side: the forwarder returns while the clock still holds the
+    // production lock inside the object; only then the producer goes on.
+    assert_eq!(watched(&mut returned, "forwarder of the cancelled incarnation").await, HookPoint::ForwardReturned { up });
+    gate.release();
 
     let end = wait_row(&setup.path, "inc_end of the cancelled incarnation", |row| {
         row["k"] == "inc_end" && row["req"] == first_id
     })
     .await;
-    assert_eq!(end["cause"], "cancel_observed");
-    let (up, removed) = (u(&end, "up"), u(&end, "t_removed"));
+    assert_eq!((end["cause"].as_str(), u(&end, "up")), (Some("cancel_observed"), up));
+    let observed = u(&end, "t_observed");
 
     // Clean on both sides: sessions alive; a new subscription of the same
     // name is a new incarnation that starts at a later frame.
@@ -149,11 +215,15 @@ async fn unsubscribe_in_mid_object_ends_cleanly_and_stops_production() {
 
     let (report, rows) = setup.finish().await;
     assert_eq!(report.cause, EndCause::Stopped);
-    // No new production after the observed cancellation: nothing was written
-    // into the cancelled incarnation after it left the registry.
-    let old: Vec<_> = kind(&rows, "obj").into_iter().filter(|row| row["up"] == up).collect();
-    assert!(!old.is_empty());
-    assert!(old.iter().all(|row| u(row, "t_write") <= removed));
+    // No new production after the observed cancellation, at one boundary.
+    let (objects, end, forward) = incarnation_rows(&rows, up);
+    assert_one_boundary(&objects, end, forward);
+    // The race was real: the held object was finished after the forwarder
+    // had returned, which is the instant that used to be called "observed".
+    let last = objects.iter().find(|row| row["phase"] == "run" && row["idx"] == 2).expect("the held object was written");
+    assert!(u(last, "t_written") > u(forward, "t"), "the held object ended after the forwarder's return");
+    assert!(u(last, "t_write") < u(forward, "t"), "and it was begun before");
+    assert!(objects.iter().all(|row| row["phase"] == "warmup" || u(row, "idx") <= 2), "nothing later was produced");
     // The return is a new upstream incarnation whose first object is the one received first.
     let second = kind(&rows, "inc_end").into_iter().find(|row| row["req"] == second_id).expect("second incarnation ended");
     assert_ne!(u(second, "up"), up);
@@ -163,7 +233,44 @@ async fn unsubscribe_in_mid_object_ends_cleanly_and_stops_production() {
         second["first_seq_run"].as_u64()
     };
     assert_eq!(first_of_second, Some(header.seq as u64), "the first object of the return is its incarnation's first");
-    assert!(header.gen_ts_us >= removed, "generated after the first incarnation was removed");
+    assert!(header.gen_ts_us >= observed, "generated after the first incarnation was excluded");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_cancellation_that_races_a_vibration_tick_is_excluded_at_the_same_boundary() {
+    // The tick clock is held under the production lock at the start of run
+    // tick 6; the vibration subscription is dropped meanwhile.
+    let plan = small_plan(1, 1, 0, 300, 64);
+    let mut hooks = HookSet::default();
+    let mut gate = hooks.gate(|point| matches!(point, HookPoint::TickLocked { warmup: false, idx: 6 }));
+    let mut returned = hooks.watch(|point| matches!(point, HookPoint::ForwardReturned { .. }));
+    let mut setup = publisher_only_with("hrace", &plan, phase_in(&plan, 500), hooks.build()).await;
+
+    let (writer, _reader) = Track::new(namespace("hrace"), "haptic").produce();
+    let handle = tokio::time::timeout(STEP, setup.pair.subscriber.subscribe_open_with_params(writer, KeyValuePairs::default()))
+        .await
+        .expect("answer in time")
+        .expect("SUBSCRIBE_OK");
+    let id = handle.id;
+    gate.reached().await;
+    drop(handle); // UNSUBSCRIBE while the clock owns the production lock
+    let HookPoint::ForwardReturned { up } = watched(&mut returned, "forwarder of the vibration incarnation").await else {
+        panic!("a forwarder return")
+    };
+    gate.release();
+    let end = wait_row(&setup.path, "inc_end of the vibration incarnation", |row| row["k"] == "inc_end" && row["req"] == id).await;
+    assert_eq!((end["cause"].as_str(), u(&end, "up")), (Some("cancel_observed"), up));
+
+    let (_, rows) = setup.finish().await;
+    let (objects, end, forward) = incarnation_rows(&rows, up);
+    assert!(objects.iter().all(|row| row["track"] == "haptic"));
+    assert_one_boundary(&objects, end, forward);
+    // The race was real: tick 6 was written after the forwarder had returned
+    // (the transport does not refuse a vibration object of a cancelled
+    // track), and still not after the boundary. Nothing follows it.
+    let raced = objects.iter().find(|row| row["phase"] == "run" && row["idx"] == 6).expect("tick 6 was written");
+    assert!(u(raced, "t_write") > u(forward, "t"), "tick 6 was written after the forwarder's return");
+    assert!(objects.iter().all(|row| row["phase"] == "warmup" || u(row, "idx") <= 6), "no tick after the boundary");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
