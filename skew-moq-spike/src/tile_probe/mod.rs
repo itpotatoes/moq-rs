@@ -47,7 +47,7 @@ use skew_moq::{
 use tokio::sync::watch;
 use tokio::task::{JoinHandle, JoinSet};
 
-use self::log::{arr, js, opt, LogSink};
+use self::log::{arr, js, opt, LogSink, LogSummary};
 use self::schedule::{
     filler_body, parse_phase, parse_track, tile_payload_ok, tile_tag, track_name, Phase, Plan, RunIdent,
     GATE_LEAD_US, HAPTIC_PRIORITY, HAPTIC_TRACK, PC_PRIORITY, PC_TIER, TAG_BYTES,
@@ -221,6 +221,18 @@ pub async fn establish_or_stop<T>(
             Err(_) => Err((EndCause::SetupFailed, "no session in time".to_string())),
         },
     }
+}
+
+/// What is wrong with a closed log, if anything. The exit status of a
+/// completed run comes from this final summary, not from an earlier count.
+pub fn log_incomplete(summary: &LogSummary) -> Option<String> {
+    if summary.dropped == 0 && summary.io_errors == 0 && summary.after_close == 0 {
+        return None;
+    }
+    Some(format!(
+        "{} rows refused by a full queue, {} I/O errors, {} rows offered after the close",
+        summary.dropped, summary.io_errors, summary.after_close
+    ))
 }
 
 pub async fn sleep_until_us(target_us: u64) {

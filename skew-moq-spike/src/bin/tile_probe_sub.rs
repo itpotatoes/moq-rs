@@ -26,7 +26,7 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, run_subscriber, stop_on_signals, EndCause, PhaseSource, SessionWatch, SubConfig, Topology,
+    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, EndCause, PhaseSource, SessionWatch, SubConfig, Topology,
     EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
 
@@ -289,7 +289,7 @@ async fn run() -> Result<i32> {
         linger: Duration::from_millis(300),
     };
     let report = run_subscriber(cfg, subscriber, watch, stop, sink.clone(), Some(trace)).await;
-    let dropped = sink.dropped();
+    // The drop counts and the exit status come from the close itself.
     let summary = sink.close();
     println!(
         "[tile-sub] {} ({}): requests {} acknowledged {} errors {} tile objects {} vibration objects {} warm-up objects {}",
@@ -302,8 +302,8 @@ async fn run() -> Result<i32> {
         report.rx_haptic_run,
         report.rx_warmup
     );
-    if summary.io_errors > 0 || dropped > 0 {
-        eprintln!("[tile-sub] log incomplete: {} rows dropped, {} I/O errors", dropped, summary.io_errors);
+    if let Some(problem) = log_incomplete(&summary) {
+        eprintln!("[tile-sub] log incomplete: {problem}");
         if report.cause == EndCause::Completed {
             return Ok(EXIT_LOG);
         }
