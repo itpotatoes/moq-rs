@@ -26,7 +26,8 @@ use tile_probe::schedule::{
 };
 use tile_probe::trace::{ProbeTrace, Role};
 use tile_probe::{
-    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, EndCause, PhaseSource, SessionWatch, SubConfig, Topology,
+    establish_or_stop, log_incomplete, run_subscriber, stop_on_signals, EndCause, Hooks, PhaseSource, SessionWatch, SubConfig,
+    Topology,
     EXIT_INTERNAL, EXIT_LEDGER, EXIT_LOG, EXIT_OK, EXIT_USAGE, SUB_SCHEMA,
 };
 
@@ -287,6 +288,7 @@ async fn run() -> Result<i32> {
         answer_namespace: args.topology == Topology::Direct,
         setup_timeout: setup,
         linger: Duration::from_millis(300),
+        hooks: Hooks::default(),
     };
     let report = run_subscriber(cfg, subscriber, watch, stop, sink.clone(), Some(trace)).await;
     // The drop counts and the exit status come from the close itself.

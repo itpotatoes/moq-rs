@@ -193,3 +193,32 @@ async fn raw_transport_duplicate_then_another_request_ends_the_session_at_the_pe
     setup.sink.close();
     let _ = std::fs::remove_file(&setup.path);
 }
+
+/// F07: the acknowledgements of one burst are stamped when their futures
+/// return, not one after the other while the batch is handled. Every
+/// recording of an answer is slowed down here (test hook), so that answers
+/// pile up into a batch: the rows of a batch are then 30 ms apart, their
+/// `t_ok` are not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn acknowledgements_of_one_batch_are_stamped_at_their_return() {
+    const SLOW: Duration = Duration::from_millis(30);
+    let plan = small_plan(8, 8, 0, 15, 64);
+    let mut hooks = HookSet::default();
+    hooks.pause(|point| matches!(point, HookPoint::Settle), SLOW);
+    let out = run_pair_with("tok", plan, 1_500, None, Hooks::default(), hooks.build()).await;
+    assert_eq!((out.pub_report.cause, out.sub_report.cause), (EndCause::Completed, EndCause::Completed));
+    let oks = kind(&out.sub_rows, "ok");
+    assert_eq!(oks.len(), 1 + 8);
+    let mut batched = 0;
+    for pair in oks.windows(2) {
+        // `q` is the enqueue stamp of the row: the recordings are slowed down.
+        assert!(u(pair[1], "q") - u(pair[0], "q") >= SLOW.as_micros() as u64 - 1_000, "{} {}", pair[0], pair[1]);
+        if u(pair[1], "t_ok").abs_diff(u(pair[0], "t_ok")) < 5_000 {
+            batched += 1;
+        }
+    }
+    assert!(batched >= 1, "no two answers were stamped together although they were handled as a batch");
+    for row in &oks {
+        assert!(u(row, "t_req") <= u(row, "t_ok") && u(row, "t_ok") <= u(row, "q"), "{row}");
+    }
+}

@@ -129,6 +129,17 @@ async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
         }
     }
     assert_eq!(paused, PAUSED.len());
+    // F11: a boundary row has no phase and no frame identity of its own; it
+    // joins to exactly one object row by (alias = request identifier, track,
+    // group, subgroup, object), which carries them.
+    let objects: HashMap<(String, u64, u64, u64), &serde_json::Value> = kind(&rows, "obj").into_iter().map(|row| (key(row), row)).collect();
+    assert_eq!(objects.len(), kind(&rows, "obj").len());
+    for row in kind(&rows, "trc") {
+        let object = objects.get(&key(row)).unwrap_or_else(|| panic!("a boundary row without its object row: {row}"));
+        assert_eq!(u(row, "alias"), u(object, "req"), "{row}");
+        assert_eq!(u(row, "size") as usize, skew_moq::HDR + u(object, "size") as usize);
+    }
+    assert_end_is_last(&rows);
     // The first-write fields carry the same stamp as the object row.
     for first in kind(&rows, "first") {
         let object = kind(&rows, "obj")

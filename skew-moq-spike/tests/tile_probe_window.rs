@@ -30,10 +30,43 @@ fn pub_view(rows: &[Value]) -> PubView {
     PubView { up_of_req, end_of_up, written }
 }
 
+/// F11: the identity keys every row kind carries (present on every row of
+/// the kind; `null` where the row has no such identity).
+const KEYS: &[(&str, &[&str])] = &[
+    ("sub", &["up", "track", "ti", "req", "sess"]),
+    ("act", &["up", "track", "ti", "req", "sess"]),
+    ("first", &["up", "track", "ti", "req", "sess", "phase", "seq", "idx"]),
+    ("obj", &["up", "track", "ti", "req", "sess", "phase", "seq", "idx", "pts_us", "event_id", "group", "subgroup", "object"]),
+    ("inc_end", &["up", "track", "ti", "req", "sess"]),
+    ("fwd_end", &["up", "track", "ti", "req", "sess"]),
+    ("req", &["track", "ti", "inc", "req", "sess", "switch"]),
+    ("ok", &["track", "ti", "inc", "req", "sess"]),
+    ("drop", &["track", "ti", "inc", "req", "sess", "switch"]),
+    ("rx", &["track", "ti", "inc", "req", "sess", "phase", "seq", "pts_us", "event_id", "group", "subgroup", "object"]),
+    ("track_end", &["track", "ti", "inc", "req", "sess"]),
+];
+
+fn assert_identity_keys(rows: &[Value]) {
+    for (k, keys) in KEYS {
+        for row in kind(rows, k) {
+            let object = row.as_object().unwrap();
+            for key in *keys {
+                assert!(object.contains_key(*key), "row kind '{k}' lacks the key '{key}': {row}");
+            }
+        }
+    }
+    // Every queued row carries its enqueue stamp; the writer's own rows do not.
+    for row in rows {
+        assert_eq!(row["q"].is_u64(), row["k"] != "hb" && row["k"] != "log_end", "{row}");
+    }
+}
+
 fn assert_closed_cleanly(out: &RunOut) {
     assert_eq!(out.pub_report.cause, EndCause::Completed, "{}", out.pub_report.detail);
     assert_eq!(out.sub_report.cause, EndCause::Completed, "{}", out.sub_report.detail);
     for rows in [&out.pub_rows, &out.sub_rows] {
+        assert_end_is_last(rows);
+        assert_identity_keys(rows);
         let last = rows.last().unwrap();
         assert_eq!(last["k"], "log_end");
         assert_eq!((u(last, "dropped"), u(last, "io_errors")), (0, 0));
@@ -41,7 +74,34 @@ fn assert_closed_cleanly(out: &RunOut) {
         assert_eq!(end.len(), 1);
         assert_eq!((s(end[0], "cause"), u(end[0], "exit_code")), ("completed", 0));
         assert!(end[0]["rusage"]["maxrss_kb"].as_u64().is_some());
-        assert!(kind(rows, "hb").iter().all(|row| row["t"].is_u64()), "heartbeats carry their instant");
+        for beat in kind(rows, "hb") {
+            assert!(beat["t"].is_u64() && beat["committed_us"].is_u64() && beat["backlog"].is_u64(), "{beat}");
+        }
+    }
+    // Every downstream incarnation has its end row: the readers were joined,
+    // none was cut off before it could report (F05).
+    assert_eq!(kind(&out.sub_rows, "track_end").len(), kind(&out.sub_rows, "req").len());
+    let end = &kind(&out.sub_rows, "end")[0];
+    assert_eq!((u(end, "rx_after_horizon"), u(end, "rx_cut")), (0, 0), "nothing was in flight at the horizon here");
+}
+
+/// F11, the join that gives a receive row its upstream incarnation in the
+/// `direct` topology: one session, so the request identifier is common, and
+/// (request, group, subgroup, object) names one object the publisher wrote.
+fn assert_rx_joins_to_obj(out: &RunOut) {
+    let mut written: HashMap<(u64, u64, u64, u64), &Value> = HashMap::new();
+    for row in kind(&out.pub_rows, "obj") {
+        let key = (u(row, "req"), u(row, "group"), u(row, "subgroup"), u(row, "object"));
+        assert!(written.insert(key, row).is_none(), "the join key is not unique: {row}");
+    }
+    let up_of_req: HashMap<u64, u64> = kind(&out.pub_rows, "sub").iter().map(|row| (u(row, "req"), u(row, "up"))).collect();
+    for row in kind(&out.sub_rows, "rx") {
+        let object = written
+            .get(&(u(row, "req"), u(row, "group"), u(row, "subgroup"), u(row, "object")))
+            .unwrap_or_else(|| panic!("a receive row without its object row: {row}"));
+        assert_eq!((object["track"].as_str(), u(object, "seq"), u(object, "t_gen")), (row["track"].as_str(), u(row, "seq"), u(row, "t_gen")));
+        assert_eq!(u(object, "up"), up_of_req[&u(row, "req")], "the upstream incarnation of the request");
+        assert!(u(object, "t_write") <= u(row, "t_recv"), "received before it was written: {row}");
     }
 }
 
@@ -72,6 +132,7 @@ async fn a_moving_window_delivers_only_objects_of_each_new_incarnation() {
     assert_eq!(plan.switches(), 3);
     let out = run_pair("window", plan.clone(), 600, None).await;
     assert_closed_cleanly(&out);
+    assert_rx_joins_to_obj(&out);
     let publisher = pub_view(&out.pub_rows);
 
     // Requests: the vibration track, the initial window, two per switch; no error.
@@ -236,6 +297,7 @@ async fn a_static_window_receives_every_frame_of_every_tile() {
     let plan = small_plan(4, 4, 0, 30, 2_048);
     let out = run_pair("static", plan.clone(), 600, None).await;
     assert_closed_cleanly(&out);
+    assert_rx_joins_to_obj(&out);
     let mut got: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
     for row in kind(&out.sub_rows, "rx").iter().filter(|row| row["track"] != "haptic" && row["phase"] == "run") {
         assert!(got.entry(u(row, "ti")).or_default().insert(u(row, "seq")));

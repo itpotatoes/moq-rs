@@ -238,6 +238,7 @@ async fn run() -> Result<i32> {
         setup_timeout: setup,
         // Close what is still live 5 s after the end of the content (t0 + 45 s).
         end_grace_us: 5_000_000,
+        linger: Duration::from_millis(300),
         hooks: Hooks::default(),
     };
     let report = run_publisher(cfg, publisher, watch, stop, sink.clone(), Some(trace)).await;

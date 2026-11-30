@@ -35,12 +35,16 @@ async fn publisher_only(arm: &str, plan: &Plan, phase: Phase) -> PubOnly {
 }
 
 async fn publisher_only_with(arm: &str, plan: &Plan, phase: Phase, hooks: Hooks) -> PubOnly {
+    publisher_only_cfg(PubConfig { hooks, ..pub_config(arm, plan, PhaseSource::Fixed(phase)) }, arm).await
+}
+
+async fn publisher_only_cfg(config: PubConfig, arm: &str) -> PubOnly {
     let mut pair = pair(4_096, 4_096).await;
     let path = temp_log(&format!("{arm}-pub"));
     let sink = LogSink::create(&path, 1 << 16, Duration::from_millis(10)).unwrap();
     let (stop, stop_rx) = watch::channel(false);
     let engine = tokio::spawn(run_publisher(
-        PubConfig { hooks, ..pub_config(arm, plan, PhaseSource::Fixed(phase)) },
+        config,
         pair.publisher.clone(),
         pair.pub_session.clone(),
         stop_rx,
@@ -55,9 +59,15 @@ impl PubOnly {
     async fn finish(self) -> (PubReport, Vec<serde_json::Value>) {
         self.stop.send(true).unwrap();
         let report = tokio::time::timeout(STEP, self.engine).await.expect("publisher engine ends").unwrap();
-        self.sink.close();
+        // The engine is quiescent when it returns (F05): the close loses
+        // nothing, nothing is offered afterwards, and `end` is the last row.
+        let summary = self.sink.close();
+        assert_eq!((summary.io_errors, summary.dropped, summary.after_close), (0, 0, 0));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(self.sink.after_close(), 0, "a row was offered after the engine had returned");
         let rows = rows(&self.path);
         let _ = std::fs::remove_file(&self.path);
+        assert_end_is_last(&rows);
         (report, rows)
     }
 }
@@ -271,6 +281,64 @@ async fn a_cancellation_that_races_a_vibration_tick_is_excluded_at_the_same_boun
     let raced = objects.iter().find(|row| row["phase"] == "run" && row["idx"] == 6).expect("tick 6 was written");
     assert!(u(raced, "t_write") > u(forward, "t"), "tick 6 was written after the forwarder's return");
     assert!(objects.iter().all(|row| row["phase"] == "warmup" || u(row, "idx") <= 6), "no tick after the boundary");
+}
+
+/// F05: the publisher's final rows wait for every incarnation task. One
+/// task is held right after its forwarder returned; the engine is stopped
+/// meanwhile and does not end before that task is done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn the_publisher_joins_its_incarnation_tasks_before_its_final_rows() {
+    let plan = small_plan(1, 1, 0, 300, 64);
+    let mut hooks = HookSet::default();
+    let mut gate = hooks.gate(|point| matches!(point, HookPoint::ForwardReturned { .. }));
+    let mut setup = publisher_only_with("join", &plan, phase_in(&plan, 300), hooks.build()).await;
+
+    let (writer, _reader) = Track::new(namespace("join"), "pc-t000").produce();
+    let handle = tokio::time::timeout(STEP, setup.pair.subscriber.subscribe_open_with_params(writer, KeyValuePairs::default()))
+        .await
+        .expect("answer in time")
+        .expect("SUBSCRIBE_OK");
+    let id = handle.id;
+    wait_row(&setup.path, "activation", |row| row["k"] == "act" && row["req"] == id).await;
+    drop(handle);
+    let HookPoint::ForwardReturned { up } = gate.reached().await else { panic!("a forwarder return") };
+
+    setup.stop.send(true).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!setup.engine.is_finished(), "the engine ended while one of its incarnation tasks was still running");
+    assert!(std::fs::read_to_string(&setup.path).unwrap().lines().all(|line| !line.contains("\"k\":\"end\"")), "an end row before the task was joined");
+    gate.release();
+
+    let (report, rows) = setup.finish().await;
+    assert_eq!(report.cause, EndCause::Stopped);
+    // The held task wrote its row before the engine's final row.
+    let forward = rows.iter().position(|row| row["k"] == "fwd_end" && row["up"] == up).expect("the held task reported its forwarder");
+    let end = rows.iter().position(|row| row["k"] == "end").unwrap();
+    assert!(forward < end);
+    // The engine itself had excluded the incarnation when it closed.
+    let closed = kind(&rows, "inc_end").into_iter().find(|row| row["up"] == up).expect("inc_end");
+    assert_eq!(closed["cause"], "closed_at_end");
+    assert!(u(&rows[forward], "t") <= u(closed, "t_observed"));
+}
+
+/// F09: a stop signal during the publisher's final wait is honoured and
+/// reported, although the plan had run to its end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_during_the_publishers_final_wait_is_reported() {
+    let plan = small_plan(1, 1, 0, 15, 64);
+    let config = PubConfig { linger: Duration::from_secs(10), ..pub_config("late", &plan, PhaseSource::Fixed(phase_in(&plan, 200))) };
+    let setup = publisher_only_cfg(config, "late").await;
+    // Nobody subscribes: after the last frame nothing is live and the engine
+    // is in its final wait (ten seconds here).
+    let done = wait_row(&setup.path, "end of generation", |row| row["k"] == "gen_end").await;
+    assert_eq!((u(&done, "frames_done"), u(&done, "live")), (15 + plan.warmup_frames, 0));
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert!(!setup.engine.is_finished());
+    let (report, rows) = setup.finish().await; // sets the stop flag
+    assert_eq!((report.cause, report.detail.as_str()), (EndCause::Stopped, "stop during the final wait"));
+    let end = kind(&rows, "end");
+    assert_eq!((s(end[0], "cause"), u(end[0], "exit_code")), ("stopped", 15));
+    assert_eq!(report.frames_done, 15 + plan.warmup_frames, "the plan itself was complete");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

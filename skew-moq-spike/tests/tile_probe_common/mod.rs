@@ -184,6 +184,7 @@ pub fn pub_config(arm: &str, plan: &Plan, phase: PhaseSource) -> PubConfig {
         phase,
         setup_timeout: STEP,
         end_grace_us: 2_000_000,
+        linger: Duration::from_millis(100),
         hooks: Hooks::default(),
     }
 }
@@ -197,6 +198,7 @@ pub fn sub_config(arm: &str, plan: &Plan, phase: PhaseSource) -> SubConfig {
         answer_namespace: true,
         setup_timeout: STEP,
         linger: Duration::from_millis(100),
+        hooks: Hooks::default(),
     }
 }
 
@@ -210,6 +212,17 @@ pub struct RunOut {
 /// Both engines over one pair, to their own ends; `stop_after` sets the stop
 /// flag of both after that long (the bounded-stop test).
 pub async fn run_pair(arm: &str, plan: Plan, lead_ms: u64, stop_after: Option<Duration>) -> RunOut {
+    run_pair_with(arm, plan, lead_ms, stop_after, Hooks::default(), Hooks::default()).await
+}
+
+pub async fn run_pair_with(
+    arm: &str,
+    plan: Plan,
+    lead_ms: u64,
+    stop_after: Option<Duration>,
+    pub_hooks: Hooks,
+    sub_hooks: Hooks,
+) -> RunOut {
     let pair = pair(4_096, 4_096).await;
     let phase = PhaseSource::Fixed(phase_in(&plan, lead_ms));
     let (pub_path, sub_path) = (temp_log(&format!("{arm}-pub")), temp_log(&format!("{arm}-sub")));
@@ -217,7 +230,7 @@ pub async fn run_pair(arm: &str, plan: Plan, lead_ms: u64, stop_after: Option<Du
     let sub_sink = LogSink::create(&sub_path, 1 << 16, Duration::from_millis(20)).unwrap();
     let (stop_tx, stop_rx) = watch::channel(false);
     let publisher = tokio::spawn(run_publisher(
-        pub_config(arm, &plan, phase.clone()),
+        PubConfig { hooks: pub_hooks, ..pub_config(arm, &plan, phase.clone()) },
         pair.publisher.clone(),
         pair.pub_session.clone(),
         stop_rx.clone(),
@@ -225,7 +238,7 @@ pub async fn run_pair(arm: &str, plan: Plan, lead_ms: u64, stop_after: Option<Du
         None,
     ));
     let subscriber = tokio::spawn(run_subscriber(
-        sub_config(arm, &plan, phase),
+        SubConfig { hooks: sub_hooks, ..sub_config(arm, &plan, phase) },
         pair.subscriber.clone(),
         pair.sub_session.clone(),
         stop_rx,
@@ -239,8 +252,14 @@ pub async fn run_pair(arm: &str, plan: Plan, lead_ms: u64, stop_after: Option<Du
     let bound = Duration::from_micros(plan.warmup_us() + plan.exit_offset_us()) + STEP;
     let sub_report = tokio::time::timeout(bound, subscriber).await.expect("subscriber engine ends").unwrap();
     let pub_report = tokio::time::timeout(bound, publisher).await.expect("publisher engine ends").unwrap();
-    assert_eq!(pub_sink.close().io_errors, 0);
-    assert_eq!(sub_sink.close().io_errors, 0);
+    // The engines are quiescent when they return: the close finds nothing
+    // lost, and nothing is offered to a closed log afterwards (F05).
+    for sink in [&pub_sink, &sub_sink] {
+        let summary = sink.close();
+        assert_eq!((summary.io_errors, summary.dropped, summary.after_close), (0, 0, 0));
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!((pub_sink.after_close(), sub_sink.after_close()), (0, 0), "a row was offered after an engine had returned");
     let out = RunOut { pub_report, sub_report, pub_rows: rows(&pub_path), sub_rows: rows(&sub_path) };
     let _ = std::fs::remove_file(pub_path);
     let _ = std::fs::remove_file(sub_path);
@@ -344,6 +363,17 @@ impl HookSet {
 /// The next point a `watch` reports, bounded.
 pub async fn watched(rx: &mut tokio::sync::mpsc::UnboundedReceiver<HookPoint>, what: &str) -> HookPoint {
     tokio::time::timeout(STEP, rx.recv()).await.unwrap_or_else(|_| panic!("no hook point in time: {what}")).expect("the hook is alive")
+}
+
+/// F05: the `end` row of an engine is its last row; only `log_end` follows.
+pub fn assert_end_is_last(rows: &[Value]) {
+    let position = rows.iter().position(|row| row["k"] == "end").expect("an end row");
+    let after: Vec<&Value> = rows[position + 1..].iter().filter(|row| row["k"] != "hb").collect();
+    assert_eq!(after.len(), 1, "rows after the end row: {after:?}");
+    assert_eq!(after[0]["k"], "log_end");
+    // File order is enqueue order.
+    let stamps: Vec<u64> = rows.iter().filter_map(|row| row["q"].as_u64()).collect();
+    assert!(stamps.windows(2).all(|pair| pair[0] <= pair[1]), "q decreases along the file");
 }
 
 pub fn u(row: &Value, key: &str) -> u64 {

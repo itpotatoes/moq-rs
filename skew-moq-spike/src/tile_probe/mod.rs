@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use std::time::Duration;
@@ -145,52 +145,59 @@ pub fn stop_on_signals() -> Result<watch::Receiver<bool>> {
     Ok(rx)
 }
 
-/// End of the MoQ session, observed on the task that runs it (clones of the
-/// publisher or subscriber keep the connection objects alive, so their state
-/// is no evidence of the end).
+/// The task that runs the MoQ session: its end is observed on that task
+/// (clones of the publisher or subscriber keep the connection objects alive,
+/// so their state is no evidence of the end), and an engine stops and joins
+/// it before its final rows (`shutdown`).
 #[derive(Clone)]
-pub struct SessionWatch(watch::Receiver<Option<String>>);
+pub struct SessionWatch {
+    ended: watch::Receiver<Option<String>>,
+    task: tokio::task::AbortHandle,
+}
 
 impl SessionWatch {
     pub fn spawn(session: Session) -> Self {
-        let (tx, rx) = watch::channel(None);
-        tokio::spawn(async move {
-            let text = match session.run().await {
-                Ok(()) => "session run returned".to_string(),
-                Err(error) => error.to_string(),
-            };
-            let _ = tx.send(Some(text));
-        });
-        Self(rx)
+        Self::of_task(tokio::spawn(session.run())).0
     }
 
     /// Watch a session task somebody else spawned (tests keep its error).
     pub fn of_task(task: JoinHandle<Result<(), SessionError>>) -> (Self, watch::Receiver<Option<String>>) {
         let (tx, rx) = watch::channel(None);
+        let abort = task.abort_handle();
         tokio::spawn(async move {
+            // Published only when the session task is gone, however it ended.
             let text = match task.await {
                 Ok(Ok(())) => "session run returned".to_string(),
                 Ok(Err(error)) => error.to_string(),
+                Err(error) if error.is_cancelled() => "session stopped by its owner".to_string(),
                 Err(error) => format!("session task failed: {error}"),
             };
             let _ = tx.send(Some(text));
         });
-        (Self(rx.clone()), rx)
+        (Self { ended: rx.clone(), task: abort }, rx)
     }
 
     pub fn ended_now(&self) -> Option<String> {
-        self.0.borrow().clone()
+        self.ended.borrow().clone()
     }
 
     pub async fn ended(&mut self) -> String {
         loop {
-            if let Some(text) = self.0.borrow_and_update().clone() {
+            if let Some(text) = self.ended.borrow_and_update().clone() {
                 return text;
             }
-            if self.0.changed().await.is_err() {
+            if self.ended.changed().await.is_err() {
                 return "session task vanished".to_string();
             }
         }
+    }
+
+    /// Stop the session task and wait until it is gone. The session runs as
+    /// one task without detached children, so no transport callback of this
+    /// session runs after this returned: the engine's final rows are final.
+    pub async fn shutdown(&mut self) -> String {
+        self.task.abort();
+        self.ended().await
     }
 }
 
@@ -369,6 +376,9 @@ pub struct PubConfig {
     /// content (the subscriber reads for `read_tail_us`); then the publisher
     /// closes them itself. Must stay below `exit_tail_us`.
     pub end_grace_us: u64,
+    /// After the final close: time for the last control messages to leave
+    /// before the session task is stopped and joined.
+    pub linger: Duration,
     pub hooks: Hooks,
 }
 
@@ -885,12 +895,20 @@ fn activate(ctx: &PubCtx, mut inc: Inc, clock: impl FnMut() -> u64) -> (u64, boo
 }
 
 /// Answer every SUBSCRIBE of the namespace; owns the namespace handle and
-/// every incarnation task (dropping this future aborts them). Never returns.
-async fn accept_loop(ctx: Arc<PubCtx>, publish: PublishNamespace) {
+/// every incarnation task. Returns only when `end` is set, and then only
+/// after every incarnation task is gone: what still ran is aborted and
+/// JOINED, so the last rows of the forwarders are written before the
+/// engine's final rows (F05).
+async fn accept_loop(ctx: Arc<PubCtx>, publish: PublishNamespace, mut end: watch::Receiver<bool>) {
     let mut tasks: JoinSet<()> = JoinSet::new();
     let mut open = true;
     loop {
         tokio::select! {
+            biased;
+            _ = stopped(&mut end) => {
+                tasks.shutdown().await;
+                return;
+            }
             next = publish.subscribed(), if open => {
                 let subscribed = match next {
                     Ok(Some(subscribed)) => subscribed,
@@ -998,7 +1016,10 @@ pub async fn run_publisher(
     // 1. Namespace.
     let publish = match publisher.publish_namespace_open(cfg.namespace.clone()) {
         Ok(publish) => publish,
-        Err(error) => return fail(report, EndCause::SetupFailed, format!("PUBLISH_NAMESPACE: {error}"), &sink),
+        Err(error) => {
+            session.shutdown().await;
+            return fail(report, EndCause::SetupFailed, format!("PUBLISH_NAMESPACE: {error}"), &sink);
+        }
     };
     let answered = tokio::select! {
         biased;
@@ -1011,6 +1032,8 @@ pub async fn run_publisher(
         },
     };
     if let Err((cause, detail)) = answered {
+        drop(publish);
+        session.shutdown().await;
         return fail(report, cause, detail, &sink);
     }
     sink.row_flush(format!(
@@ -1033,7 +1056,8 @@ pub async fn run_publisher(
         tile_objects: AtomicU64::new(0),
         haptic_objects: AtomicU64::new(0),
     });
-    let accept = tokio::spawn(accept_loop(ctx.clone(), publish));
+    let (accept_end, accept_end_rx) = watch::channel(false);
+    let accept = tokio::spawn(accept_loop(ctx.clone(), publish, accept_end_rx));
     let mut early: Option<(EndCause, String)> = None;
 
     // 3. Phase.
@@ -1151,13 +1175,38 @@ pub async fn run_publisher(
         sink.row(inc_end_row(inc, "closed_at_end", "", t_close));
     }
     drop(remaining);
-    // Bounded: let the incarnation tasks record their forwarder ends.
+    // Bounded: let the forwarders finish what was written and the incarnation
+    // tasks record their ends. A first stop signal ends every final wait (F09).
+    let mut stop_late = false;
     let settle = tokio::time::Instant::now() + Duration::from_millis(300);
     while ctx.tasks.load(Ordering::SeqCst) > 0 && tokio::time::Instant::now() < settle && session.ended_now().is_none() {
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        tokio::select! {
+            biased;
+            _ = stopped(&mut stop) => {
+                stop_late = true;
+                break;
+            }
+            _ = tokio::time::sleep(Duration::from_millis(10)) => {}
+        }
     }
-    accept.abort();
+    // F05, quiescence before the final rows: the accept loop aborts what is
+    // left and joins every incarnation task (their forwarders report their
+    // last boundaries while they are dropped); the last control messages get
+    // `linger` to leave; then the session task is stopped and joined. After
+    // that nothing in this process produces a row of this engine.
+    let _ = accept_end.send(true);
     let _ = accept.await;
+    if !stop_late && session.ended_now().is_none() {
+        tokio::select! {
+            biased;
+            _ = stopped(&mut stop) => stop_late = true,
+            _ = tokio::time::sleep(cfg.linger) => {}
+        }
+    }
+    session.shutdown().await;
+    if early.is_none() && (stop_late || *stop.borrow()) {
+        early = Some((EndCause::Stopped, "stop during the final wait".to_string()));
+    }
 
     if let Some((cause, detail)) = early {
         report.cause = cause;
@@ -1183,8 +1232,10 @@ pub struct SubConfig {
     /// Bound for the namespace announce and for the acknowledgement of the
     /// initial subscriptions before the `ready` row is written.
     pub setup_timeout: Duration,
-    /// After the final drops: time for the UNSUBSCRIBEs to leave.
+    /// After the final drops: time for the UNSUBSCRIBEs to leave before the
+    /// session task is stopped and joined.
     pub linger: Duration,
+    pub hooks: Hooks,
 }
 
 #[derive(Debug, Clone)]
@@ -1201,6 +1252,10 @@ pub struct SubReport {
     pub rx_warmup: u64,
     pub rx_errors: u64,
     pub bad_objects: u64,
+    /// Reads completed after the read horizon (not admitted).
+    pub rx_after_horizon: u64,
+    /// Reads still in flight when reading ended.
+    pub rx_cut: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1219,19 +1274,56 @@ struct SubCounters {
     header_bytes: AtomicU64,
     rx_errors: AtomicU64,
     bad_objects: AtomicU64,
+    /// Reads that were completed and stamped after the read horizon: not admitted.
+    after_horizon: AtomicU64,
+    /// Reads that were still in flight when reading ended.
+    cut: AtomicU64,
+}
+
+impl SubCounters {
+    fn new(universe: u16) -> Self {
+        Self {
+            tile_warmup: (0..universe).map(|_| AtomicU64::new(0)).collect(),
+            tile_run: (0..universe).map(|_| AtomicU64::new(0)).collect(),
+            haptic_warmup: AtomicU64::new(0),
+            haptic_run: AtomicU64::new(0),
+            payload_bytes: AtomicU64::new(0),
+            header_bytes: AtomicU64::new(0),
+            rx_errors: AtomicU64::new(0),
+            bad_objects: AtomicU64::new(0),
+            after_horizon: AtomicU64::new(0),
+            cut: AtomicU64::new(0),
+        }
+    }
 }
 
 /// What the readers of one downstream incarnation share.
 struct DrainEnv {
     sink: LogSink,
     counters: Arc<SubCounters>,
-    stop_reading: Arc<AtomicBool>,
+    hooks: Hooks,
+    /// The absolute read horizon (`u64::MAX` until the phase is known). A
+    /// read whose stamp is at or before it is logged whatever the controller
+    /// does meanwhile; a read stamped after it is never admitted (B4).
+    horizon_us: Arc<AtomicU64>,
+    /// Set when reading ends. Readers leave at their next wait and are then
+    /// joined; they are never aborted, so nothing is lost between a stamp
+    /// and its row.
+    halt: watch::Receiver<bool>,
     filler: Bytes,
     subscribed: u16,
     inc: Option<u64>,
     track: String,
     ti: Option<u16>,
     id: watch::Receiver<IdState>,
+}
+
+/// Request identifier and session of the incarnation as known now.
+fn id_now(id: &watch::Receiver<IdState>) -> (Option<u64>, Option<u64>) {
+    match *id.borrow() {
+        IdState::Known { req, sess } => (Some(req), sess),
+        IdState::Unknown | IdState::Never => (None, None),
+    }
 }
 
 async fn known_id(id: &mut watch::Receiver<IdState>) -> (Option<u64>, Option<u64>) {
@@ -1248,27 +1340,41 @@ async fn known_id(id: &mut watch::Receiver<IdState>) -> (Option<u64>, Option<u64
 }
 
 /// Read one subgroup stream to its end. A tile subgroup holds one object; the
-/// vibration subgroup is read in order. `t_recv` is the completion of that
-/// object's own read, independent of any other stream.
+/// vibration subgroup is read in order. `t_recv` is read immediately after
+/// the completion of that object's own read, independent of any other
+/// stream. Every wait before that stamp ends when reading ends; nothing
+/// after the stamp can be interrupted.
 async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
     let (group, sub_id) = (subgroup.group_id, subgroup.subgroup_id);
     let mut id = env.id.clone();
+    let mut halt = env.halt.clone();
     let error_row = |object: Option<u64>, error: &ServeError| {
+        let (req, sess) = id_now(&env.id);
         format!(
-            "{{\"k\":\"rx_err\",\"track\":{},\"inc\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{},\"t\":{},\"error\":{}}}",
+            "{{\"k\":\"rx_err\",\"track\":{},\"ti\":{},\"inc\":{},\"req\":{},\"sess\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{},\"t\":{},\"error\":{}}}",
             js(&env.track),
+            opt(env.ti.map(u64::from)),
             opt(env.inc),
+            opt(req),
+            opt(sess),
             opt(object),
             now_us(),
             js(&error.to_string())
         )
     };
+    // An error is evidence only while reading goes on and the horizon is not passed.
+    let reading = |halt: &watch::Receiver<bool>| !*halt.borrow() && now_us() <= env.horizon_us.load(Ordering::SeqCst);
     loop {
-        let mut object = match subgroup.next().await {
+        let next = tokio::select! {
+            biased;
+            _ = stopped(&mut halt) => return,
+            next = subgroup.next() => next,
+        };
+        let mut object = match next {
             Ok(Some(object)) => object,
             Ok(None) => return,
             Err(error) => {
-                if !env.stop_reading.load(Ordering::SeqCst) {
+                if reading(&halt) {
                     env.counters.rx_errors.fetch_add(1, Ordering::Relaxed);
                     env.sink.row(error_row(None, &error));
                 }
@@ -1276,10 +1382,18 @@ async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
             }
         };
         let object_id = object.object_id;
-        let bytes = match object.read_all().await {
+        let read = tokio::select! {
+            biased;
+            _ = stopped(&mut halt) => {
+                env.counters.cut.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            read = object.read_all() => read,
+        };
+        let bytes = match read {
             Ok(bytes) => bytes,
             Err(error) => {
-                if !env.stop_reading.load(Ordering::SeqCst) {
+                if reading(&halt) {
                     env.counters.rx_errors.fetch_add(1, Ordering::Relaxed);
                     env.sink.row(error_row(Some(object_id), &error));
                 }
@@ -1287,22 +1401,32 @@ async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
             }
         };
         let t_recv = now_us();
-        if env.stop_reading.load(Ordering::SeqCst) {
+        if t_recv > env.horizon_us.load(Ordering::SeqCst) {
+            // B4: completed after the read horizon. Not admitted, whatever
+            // the controller's scheduling; nothing later on this stream is.
+            env.counters.after_horizon.fetch_add(1, Ordering::Relaxed);
             return;
         }
-        let (req, sess) = known_id(&mut id).await;
         let header = unpack_header(&bytes).filter(|header| {
             header.version == VERSION
                 && bytes.len() == HDR + header.payload_len as usize
                 && header.track_id == if env.ti.is_some() { TRACK_PC } else { TRACK_HAPTIC }
         });
+        env.hooks.fire(HookPoint::ReadStamped { ti: env.ti, seq: header.as_ref().map(|header| header.seq).unwrap_or(u32::MAX) });
+        // From here to the row nothing depends on the controller: the read is
+        // logged even if reading has ended meanwhile. The identifier is
+        // waited for (it is known at once when the observer is installed);
+        // the controller releases this wait when it drops the subscription.
+        let (req, sess) = known_id(&mut id).await;
         let Some(header) = header else {
             env.counters.bad_objects.fetch_add(1, Ordering::Relaxed);
             env.sink.row(format!(
-                "{{\"k\":\"rx_bad\",\"track\":{},\"inc\":{},\"req\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{object_id},\"bytes\":{},\"t_recv\":{t_recv},\"reason\":\"header\"}}",
+                "{{\"k\":\"rx_bad\",\"track\":{},\"ti\":{},\"inc\":{},\"req\":{},\"sess\":{},\"group\":{group},\"subgroup\":{sub_id},\"object\":{object_id},\"bytes\":{},\"t_recv\":{t_recv},\"reason\":\"header\"}}",
                 js(&env.track),
+                opt(env.ti.map(u64::from)),
                 opt(env.inc),
                 opt(req),
+                opt(sess),
                 bytes.len()
             ));
             continue;
@@ -1343,18 +1467,33 @@ async fn read_subgroup(env: Arc<DrainEnv>, mut subgroup: SubgroupReader) {
     }
 }
 
-/// Everything one downstream incarnation receives, until its track ends.
+/// Everything one downstream incarnation receives, until its track ends or
+/// reading ends. Its readers are its children and are joined before it
+/// returns: no reader outlives this task.
 async fn drain_incarnation(env: Arc<DrainEnv>, reader: TrackReader) {
+    let mut halt = env.halt.clone();
     let end_row = |end: &str, detail: &str| {
+        let (req, sess) = id_now(&env.id);
         format!(
-            "{{\"k\":\"track_end\",\"track\":{},\"inc\":{},\"t\":{},\"end\":\"{end}\",\"detail\":{}}}",
+            "{{\"k\":\"track_end\",\"track\":{},\"ti\":{},\"inc\":{},\"req\":{},\"sess\":{},\"t\":{},\"end\":\"{end}\",\"detail\":{}}}",
             js(&env.track),
+            opt(env.ti.map(u64::from)),
             opt(env.inc),
+            opt(req),
+            opt(sess),
             now_us(),
             js(detail)
         )
     };
-    let mut subgroups = match reader.mode().await {
+    let mode = tokio::select! {
+        biased;
+        _ = stopped(&mut halt) => {
+            env.sink.row(end_row("reading_ended", "no stream before reading ended"));
+            return;
+        }
+        mode = reader.mode() => mode,
+    };
+    let mut subgroups = match mode {
         Ok(TrackReaderMode::Subgroups(subgroups)) => subgroups,
         Ok(_) => {
             env.sink.row(end_row("error", "not a subgroup track"));
@@ -1370,6 +1509,8 @@ async fn drain_incarnation(env: Arc<DrainEnv>, reader: TrackReader) {
     let mut readers: JoinSet<()> = JoinSet::new();
     let (end, detail) = loop {
         tokio::select! {
+            biased;
+            _ = stopped(&mut halt) => break ("reading_ended", String::new()),
             next = subgroups.next() => match next {
                 Ok(Some(subgroup)) => {
                     readers.spawn(read_subgroup(env.clone(), subgroup));
@@ -1382,33 +1523,40 @@ async fn drain_incarnation(env: Arc<DrainEnv>, reader: TrackReader) {
             Some(_) = readers.join_next(), if !readers.is_empty() => {}
         }
     };
-    // Streams already bound to this incarnation still complete or fail on their own.
+    // Streams already bound to this incarnation complete, fail or leave when
+    // reading ends, each on its own; all of them are joined here.
     while readers.join_next().await.is_some() {}
     env.sink.row(end_row(end, &detail));
 }
 
-type SubFuture = Pin<Box<dyn Future<Output = Result<Subscribe, ServeError>> + Send>>;
+type SubFuture = Pending<Result<Subscribe, ServeError>>;
+
+type Pending<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// Poll once with the caller's waker; the SUBSCRIBE is queued inside this
 /// first poll, so calling it in ascending track index fixes the wire order.
-async fn poll_once(future: &mut SubFuture) -> Option<Result<Subscribe, ServeError>> {
+/// A result comes with the instant at which the poll returned it.
+async fn poll_once<T>(future: &mut Pending<T>) -> Option<(T, u64)> {
     std::future::poll_fn(|cx| match future.as_mut().poll(cx) {
-        Poll::Ready(value) => Poll::Ready(Some(value)),
+        Poll::Ready(value) => Poll::Ready(Some((value, now_us()))),
         Poll::Pending => Poll::Ready(None),
     })
     .await
 }
 
-/// Completed requests, in the order of the pending list.
-async fn poll_pending(pending: &mut Vec<(String, SubFuture)>) -> Vec<(String, Result<Subscribe, ServeError>)> {
+/// Completed requests, in the order of the pending list, each with the
+/// instant at which its future returned `Ready` (F07: the stamp of the
+/// answer belongs to the poll, not to the later handling of the batch).
+async fn poll_pending<T>(pending: &mut Vec<(String, Pending<T>)>) -> Vec<(String, T, u64)> {
     std::future::poll_fn(|cx| {
         let mut done = Vec::new();
         let mut index = 0;
         while index < pending.len() {
             match pending[index].1.as_mut().poll(cx) {
                 Poll::Ready(result) => {
+                    let t_ready = now_us();
                     let (name, _) = pending.remove(index);
-                    done.push((name, result));
+                    done.push((name, result, t_ready));
                 }
                 Poll::Pending => index += 1,
             }
@@ -1429,6 +1577,7 @@ struct Entry {
     enter: u64,
     t_req: u64,
     req: Option<u64>,
+    sess: Option<u64>,
     id_tx: watch::Sender<IdState>,
     /// `Some` = acknowledged; `None` = the request is still in `pending`.
     handle: Option<Subscribe>,
@@ -1453,11 +1602,18 @@ pub struct SubController {
     subscriber: Subscriber,
     sink: LogSink,
     trace: Option<Arc<ProbeTrace>>,
+    hooks: Hooks,
     registry: HashMap<String, Entry>,
     pending: Vec<(String, SubFuture)>,
     drains: Vec<JoinHandle<()>>,
     counters: Arc<SubCounters>,
-    stop_reading: Arc<AtomicBool>,
+    /// The absolute read horizon the readers compare their own stamp with.
+    horizon_us: Arc<AtomicU64>,
+    /// Reading ended: set by the horizon timer once the horizon is passed,
+    /// or by `finish`.
+    halt: Arc<watch::Sender<bool>>,
+    halt_rx: watch::Receiver<bool>,
+    horizon_timer: Option<JoinHandle<()>>,
     filler: Bytes,
     requests: u64,
     acknowledged: u64,
@@ -1468,34 +1624,51 @@ pub struct SubController {
 
 impl SubController {
     pub fn new(plan: Plan, namespace: TrackNamespace, subscriber: Subscriber, sink: LogSink, trace: Option<Arc<ProbeTrace>>) -> Self {
-        let counters = Arc::new(SubCounters {
-            tile_warmup: (0..plan.universe).map(|_| AtomicU64::new(0)).collect(),
-            tile_run: (0..plan.universe).map(|_| AtomicU64::new(0)).collect(),
-            haptic_warmup: AtomicU64::new(0),
-            haptic_run: AtomicU64::new(0),
-            payload_bytes: AtomicU64::new(0),
-            header_bytes: AtomicU64::new(0),
-            rx_errors: AtomicU64::new(0),
-            bad_objects: AtomicU64::new(0),
-        });
+        let counters = Arc::new(SubCounters::new(plan.universe));
         let filler = filler_body(plan.tile_bytes);
+        let (halt, halt_rx) = watch::channel(false);
         Self {
             plan,
             namespace,
             subscriber,
             sink,
             trace,
+            hooks: Hooks::default(),
             registry: HashMap::new(),
             pending: Vec::new(),
             drains: Vec::new(),
             counters,
-            stop_reading: Arc::new(AtomicBool::new(false)),
+            horizon_us: Arc::new(AtomicU64::new(u64::MAX)),
+            halt: Arc::new(halt),
+            halt_rx,
+            horizon_timer: None,
             filler,
             requests: 0,
             acknowledged: 0,
             request_errors: 0,
             refused_local: 0,
             pending_at_departure: 0,
+        }
+    }
+
+    pub fn with_hooks(mut self, hooks: Hooks) -> Self {
+        self.hooks = hooks;
+        self
+    }
+
+    /// Fix the absolute read horizon (B4). The readers compare the stamp of
+    /// every completed read with it themselves; a timer ends reading once
+    /// the horizon is passed, so that no reader waits on for the controller.
+    /// Reading is never ended AT the horizon: a read stamped exactly at it is
+    /// still admitted.
+    pub fn set_horizon(&mut self, horizon_us: u64) {
+        self.horizon_us.store(horizon_us, Ordering::SeqCst);
+        let halt = self.halt.clone();
+        if let Some(timer) = self.horizon_timer.replace(tokio::spawn(async move {
+            sleep_until_us(horizon_us.saturating_add(1)).await;
+            let _ = halt.send(true);
+        })) {
+            timer.abort();
         }
     }
 
@@ -1518,8 +1691,9 @@ impl SubController {
         if let Some(entry) = self.registry.get(name) {
             self.refused_local += 1;
             self.sink.row(format!(
-                "{{\"k\":\"err\",\"track\":{},\"inc\":{},\"switch\":{switch},\"t\":{},\"kind\":\"refused_local\",\"error\":\"name is {}\",\"code\":null,\"req\":null}}",
+                "{{\"k\":\"err\",\"track\":{},\"ti\":{},\"inc\":{},\"switch\":{switch},\"t\":{},\"kind\":\"refused_local\",\"error\":\"name is {}\",\"code\":null,\"req\":null,\"sess\":null}}",
                 js(name),
+                opt(ti.map(u64::from)),
                 opt(inc),
                 now_us(),
                 if entry.handle.is_some() { "live" } else { "pending" }
@@ -1554,7 +1728,9 @@ impl SubController {
         let env = Arc::new(DrainEnv {
             sink: self.sink.clone(),
             counters: self.counters.clone(),
-            stop_reading: self.stop_reading.clone(),
+            hooks: self.hooks.clone(),
+            horizon_us: self.horizon_us.clone(),
+            halt: self.halt_rx.clone(),
             filler: self.filler.clone(),
             subscribed: self.plan.subscribed,
             inc,
@@ -1563,16 +1739,16 @@ impl SubController {
             id: id_rx,
         });
         self.drains.push(tokio::spawn(drain_incarnation(env, reader)));
-        let entry = Entry { inc, ti, enter: switch, t_req, req, id_tx, handle: None };
+        let entry = Entry { inc, ti, enter: switch, t_req, req, sess: link.map(|(sess, _)| sess), id_tx, handle: None };
         match first {
             None => {
                 self.registry.insert(name.to_string(), entry);
                 self.pending.push((name.to_string(), future));
                 Issued::Requested
             }
-            Some(result) => {
+            Some((result, t_ready)) => {
                 self.registry.insert(name.to_string(), entry);
-                if self.settle(name.to_string(), result, true) {
+                if self.settle(name.to_string(), result, true, t_ready) {
                     Issued::Requested
                 } else {
                     Issued::Failed
@@ -1585,7 +1761,9 @@ impl SubController {
     /// the transport refused inside the first poll, before anything was sent
     /// (an exhausted request-identifier budget shows up this way, as a
     /// generic internal error; its reason text is in the tracing log only).
-    fn settle(&mut self, name: String, result: Result<Subscribe, ServeError>, immediate: bool) -> bool {
+    /// `t_ready` is the instant at which the request's future returned its
+    /// result to the poll (F07); it is the `t_ok` of an acknowledgement.
+    fn settle(&mut self, name: String, result: Result<Subscribe, ServeError>, immediate: bool, t_ready: u64) -> bool {
         let Some(entry) = self.registry.get_mut(&name) else {
             // The request left the registry meanwhile; a handle that still
             // arrives is dropped (UNSUBSCRIBE).
@@ -1593,7 +1771,7 @@ impl SubController {
         };
         match result {
             Ok(handle) => {
-                let t_ok = now_us();
+                let t_ok = t_ready;
                 let id = handle.id;
                 let matches_link = entry.req.is_none_or(|req| req == id);
                 if entry.req.is_none() {
@@ -1602,10 +1780,12 @@ impl SubController {
                 entry.req = Some(id);
                 self.acknowledged += 1;
                 self.sink.row(format!(
-                    "{{\"k\":\"ok\",\"track\":{},\"inc\":{},\"t_ok\":{t_ok},\"t_req\":{},\"req\":{id},\"id_matches_request\":{matches_link}}}",
+                    "{{\"k\":\"ok\",\"track\":{},\"ti\":{},\"inc\":{},\"t_ok\":{t_ok},\"t_req\":{},\"req\":{id},\"sess\":{},\"id_matches_request\":{matches_link}}}",
                     js(&name),
+                    opt(entry.ti.map(u64::from)),
                     opt(entry.inc),
-                    entry.t_req
+                    entry.t_req,
+                    opt(entry.sess)
                 ));
                 entry.handle = Some(handle);
                 true
@@ -1617,15 +1797,16 @@ impl SubController {
                 };
                 self.request_errors += 1;
                 self.sink.row(format!(
-                    "{{\"k\":\"err\",\"track\":{},\"inc\":{},\"switch\":{},\"t\":{},\"kind\":\"{}\",\"error\":{},\"code\":{},\"req\":{}}}",
+                    "{{\"k\":\"err\",\"track\":{},\"ti\":{},\"inc\":{},\"switch\":{},\"t\":{t_ready},\"kind\":\"{}\",\"error\":{},\"code\":{},\"req\":{},\"sess\":{}}}",
                     js(&name),
+                    opt(entry.ti.map(u64::from)),
                     opt(entry.inc),
                     entry.enter,
-                    now_us(),
                     if immediate { "request_failed_immediate" } else { "request_failed" },
                     js(&error.to_string()),
                     opt(code),
-                    opt(entry.req)
+                    opt(entry.req),
+                    opt(entry.sess)
                 ));
                 if entry.req.is_none() {
                     let _ = entry.id_tx.send(IdState::Never);
@@ -1637,9 +1818,10 @@ impl SubController {
         }
     }
 
-    pub fn on_answers(&mut self, done: Vec<(String, Result<Subscribe, ServeError>)>) {
-        for (name, result) in done {
-            self.settle(name, result, false);
+    pub fn on_answers(&mut self, done: Vec<(String, Result<Subscribe, ServeError>, u64)>) {
+        for (name, result, t_ready) in done {
+            self.hooks.fire(HookPoint::Settle);
+            self.settle(name, result, false, t_ready);
         }
     }
 
@@ -1674,8 +1856,9 @@ impl SubController {
     pub fn depart(&mut self, name: &str, switch: Option<u64>, cause: &str) -> &'static str {
         let Some(entry) = self.registry.remove(name) else {
             self.sink.row(format!(
-                "{{\"k\":\"drop\",\"track\":{},\"inc\":null,\"switch\":{},\"t\":{},\"state\":\"absent\",\"cause\":\"{cause}\",\"req\":null}}",
+                "{{\"k\":\"drop\",\"track\":{},\"ti\":{},\"inc\":null,\"switch\":{},\"t\":{},\"state\":\"absent\",\"cause\":\"{cause}\",\"req\":null,\"sess\":null}}",
                 js(name),
+                opt(parse_track(name).map(u64::from)),
                 opt(switch),
                 now_us()
             ));
@@ -1689,12 +1872,14 @@ impl SubController {
             cause
         };
         self.sink.row(format!(
-            "{{\"k\":\"drop\",\"track\":{},\"inc\":{},\"switch\":{},\"t\":{},\"state\":\"{state}\",\"cause\":\"{cause}\",\"req\":{}}}",
+            "{{\"k\":\"drop\",\"track\":{},\"ti\":{},\"inc\":{},\"switch\":{},\"t\":{},\"state\":\"{state}\",\"cause\":\"{cause}\",\"req\":{},\"sess\":{}}}",
             js(name),
+            opt(entry.ti.map(u64::from)),
             opt(entry.inc),
             opt(switch),
             now_us(),
-            opt(entry.req)
+            opt(entry.req),
+            opt(entry.sess)
         ));
         if entry.handle.is_none() {
             // Dropping the future drops the transport handle inside it: the
@@ -1756,9 +1941,13 @@ impl SubController {
         ));
     }
 
-    /// Stop reading and drop everything that is live or pending.
+    /// End reading, drop everything that is live or pending, and JOIN every
+    /// reader (F02, F05). Readers are told to leave and leave at their next
+    /// wait; a read that was already stamped is logged first. The departures
+    /// release every reader that waits for its request identifier. No reader
+    /// is aborted, and none is left when this returns.
     async fn finish(&mut self, cause: &str) {
-        self.stop_reading.store(true, Ordering::SeqCst);
+        let _ = self.halt.send(true);
         let mut names: Vec<String> = self.registry.keys().cloned().collect();
         names.sort();
         for name in names {
@@ -1766,8 +1955,11 @@ impl SubController {
         }
         self.pending.clear();
         for drain in self.drains.drain(..) {
-            drain.abort();
             let _ = drain.await;
+        }
+        if let Some(timer) = self.horizon_timer.take() {
+            timer.abort();
+            let _ = timer.await;
         }
     }
 
@@ -1786,6 +1978,8 @@ impl SubController {
             rx_warmup: sum(&self.counters.tile_warmup) + self.counters.haptic_warmup.load(Ordering::Relaxed),
             rx_errors: self.counters.rx_errors.load(Ordering::Relaxed),
             bad_objects: self.counters.bad_objects.load(Ordering::Relaxed),
+            rx_after_horizon: self.counters.after_horizon.load(Ordering::Relaxed),
+            rx_cut: self.counters.cut.load(Ordering::Relaxed),
         }
     }
 }
@@ -1830,7 +2024,7 @@ pub async fn run_subscriber(
     let plan = cfg.plan.clone();
     let end_row = |report: &SubReport, sink: &LogSink, trace: &Option<Arc<ProbeTrace>>, counters: Option<&SubCounters>| {
         sink.row_flush(format!(
-            "{{\"k\":\"end\",\"t\":{},\"cause\":\"{}\",\"detail\":{},\"exit_code\":{},\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"payload_bytes\":{},\"header_bytes\":{},\"trace_counts\":{},\"rows_dropped\":{},\"rusage\":{}}}",
+            "{{\"k\":\"end\",\"t\":{},\"cause\":\"{}\",\"detail\":{},\"exit_code\":{},\"requests\":{},\"acknowledged\":{},\"request_errors\":{},\"refused_local\":{},\"pending_at_departure\":{},\"rx_tile_run\":{},\"rx_haptic_run\":{},\"rx_warmup\":{},\"rx_errors\":{},\"bad_objects\":{},\"rx_after_horizon\":{},\"rx_cut\":{},\"payload_bytes\":{},\"header_bytes\":{},\"trace_counts\":{},\"rows_dropped\":{},\"rusage\":{}}}",
             now_us(),
             report.cause.as_str(),
             js(&report.detail),
@@ -1845,6 +2039,8 @@ pub async fn run_subscriber(
             report.rx_warmup,
             report.rx_errors,
             report.bad_objects,
+            report.rx_after_horizon,
+            report.rx_cut,
             counters.map(|c| c.payload_bytes.load(Ordering::Relaxed)).unwrap_or(0),
             counters.map(|c| c.header_bytes.load(Ordering::Relaxed)).unwrap_or(0),
             trace.as_ref().map(|trace| trace.counts_json()).unwrap_or_else(|| "null".to_string()),
@@ -1867,6 +2063,7 @@ pub async fn run_subscriber(
                 Some(handle)
             }
             Err((cause, detail)) => {
+                session.shutdown().await;
                 let report = SubController::new(plan, cfg.namespace.clone(), subscriber, sink.clone(), trace.clone())
                     .report(cause, detail);
                 end_row(&report, &sink, &trace, None);
@@ -1877,7 +2074,8 @@ pub async fn run_subscriber(
         None
     };
 
-    let mut control = SubController::new(plan.clone(), cfg.namespace.clone(), subscriber, sink.clone(), trace.clone());
+    let mut control = SubController::new(plan.clone(), cfg.namespace.clone(), subscriber, sink.clone(), trace.clone())
+        .with_hooks(cfg.hooks.clone());
     let incarnations = plan.incarnations();
     let by_enter: HashMap<(u64, u16), u64> = incarnations
         .iter()
@@ -1950,6 +2148,8 @@ pub async fn run_subscriber(
             phase.t0_us + plan.read_horizon_offset_us(),
             phase.t0_us + plan.exit_offset_us(),
         ));
+        // B4: the read horizon is an absolute instant, known to every reader from now on.
+        control.set_horizon(phase.t0_us + plan.read_horizon_offset_us());
         let mut steps: Vec<(u64, Step)> = vec![(phase.t0_us.saturating_sub(GATE_LEAD_US), Step::Gate)];
         for switch in 1..=plan.switches() {
             steps.push((phase.t0_us + plan.switch_offset_us(switch), Step::Switch(switch)));
@@ -1982,9 +2182,25 @@ pub async fn run_subscriber(
         EndCause::SetupFailed | EndCause::PhaseFailed => "abort",
     };
     control.finish(drop_cause).await;
+    // Time for the UNSUBSCRIBEs to leave. A first stop signal ends this wait
+    // and is reported (F09).
+    let mut stop_late = false;
     if session.ended_now().is_none() {
-        tokio::time::sleep(cfg.linger).await;
+        tokio::select! {
+            biased;
+            _ = stopped(&mut stop) => stop_late = true,
+            _ = tokio::time::sleep(cfg.linger) => {}
+        }
     }
+    // F05, quiescence before the final rows: the readers were joined by
+    // `finish`; now the session task is stopped and joined. After that
+    // nothing in this process produces a row of this engine.
+    session.shutdown().await;
+    let (cause, detail) = if cause == EndCause::Completed && (stop_late || *stop.borrow()) {
+        (EndCause::Stopped, "stop during the final wait".to_string())
+    } else {
+        (cause, detail)
+    };
     let report = control.report(cause, detail);
     end_row(&report, &sink, &trace, Some(&control.counters));
     report
