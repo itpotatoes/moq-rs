@@ -253,3 +253,35 @@ async fn a_static_window_receives_every_frame_of_every_tile() {
     let objects = kind(&out.sub_rows, "rx").len() as u64;
     assert_eq!(u(end, "header_bytes"), 32 * objects);
 }
+
+/// Full-rate smoke check of the largest static arm (64 tiles of 7,146 bytes
+/// at 30 Hz, about 110 Mbit/s of application payload) for three seconds on
+/// the loopback. Opt-in (`--ignored`): it loads the machine and proves
+/// nothing about the shaped testbed; it only shows that the engines and the
+/// log queue keep up at the planned object rate.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+#[ignore = "full-rate smoke check; run on request with --ignored"]
+async fn full_rate_s64_smoke() {
+    let plan = small_plan(64, 64, 0, 90, 7_146);
+    let out = run_pair("s64rate", plan.clone(), 1_500, None).await;
+    assert_closed_cleanly(&out);
+    let frames: Vec<&Value> = kind(&out.pub_rows, "frame").into_iter().filter(|row| row["phase"] == "run").collect();
+    assert_eq!(frames.len(), 90);
+    assert!(frames.iter().all(|row| row["written"].as_array().unwrap().len() == 64));
+    let late: Vec<u64> = frames.iter().map(|row| u(row, "late_us")).collect();
+    let received = kind(&out.sub_rows, "rx").iter().filter(|row| row["phase"] == "run" && row["track"] != "haptic").count();
+    let delays: Vec<u64> = kind(&out.sub_rows, "rx")
+        .iter()
+        .filter(|row| row["phase"] == "run" && row["track"] != "haptic")
+        .map(|row| u(row, "t_recv") - u(row, "t_gen"))
+        .collect();
+    println!(
+        "s64 smoke: frames 90, tile objects received {received} of {}, frame lateness max {} us, tile delay max {} us, rusage pub {} sub {}",
+        64 * 90,
+        late.iter().max().unwrap(),
+        delays.iter().max().unwrap_or(&0),
+        kind(&out.pub_rows, "end")[0]["rusage"],
+        kind(&out.sub_rows, "end")[0]["rusage"],
+    );
+    assert_eq!(received, 64 * 90, "unstressed loopback: every tile object arrives");
+}
