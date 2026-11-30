@@ -1,0 +1,92 @@
+//! Tile probe (P-T): the probe-local transport observer in the PUBLISHER
+//! role. One test only: the observer is process-global.
+//!
+//! A forwarding start is the per-object event after the stream was opened
+//! and its header admitted (B5); it is not a count of streams.
+mod tile_probe_common;
+
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+use tile_probe_common::tile_probe::trace::{ProbeTrace, Role};
+use tile_probe_common::*;
+use tokio::sync::watch;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_publisher_log_carries_forwarding_boundaries_and_subscribe_times() {
+    let plan = small_plan(2, 2, 0, 15, 64);
+    let pair = pair(4_096, 4_096).await;
+    let phase = PhaseSource::Fixed(phase_in(&plan, 500));
+    let (pub_path, sub_path) = (temp_log("trace-pub"), temp_log("trace-pub-sub"));
+    let pub_sink = LogSink::create(&pub_path, 1 << 16, Duration::from_millis(20)).unwrap();
+    let sub_sink = LogSink::create(&sub_path, 1 << 16, Duration::from_millis(20)).unwrap();
+    let trace = ProbeTrace::new(Role::Publisher, pub_sink.clone());
+    trace.install().expect("the only observer of this process");
+    let (_stop_tx, stop_rx) = watch::channel(false);
+    let publisher = tokio::spawn(run_publisher(
+        pub_config("tracepub", &plan, phase.clone()),
+        pair.publisher.clone(),
+        pair.pub_session.clone(),
+        stop_rx.clone(),
+        pub_sink.clone(),
+        Some(trace),
+    ));
+    let subscriber = tokio::spawn(run_subscriber(
+        sub_config("tracepub", &plan, phase),
+        pair.subscriber.clone(),
+        pair.sub_session.clone(),
+        stop_rx,
+        sub_sink.clone(),
+        None,
+    ));
+    let sub_report = tokio::time::timeout(STEP, subscriber).await.expect("subscriber ends").unwrap();
+    let pub_report = tokio::time::timeout(STEP, publisher).await.expect("publisher ends").unwrap();
+    assert_eq!((pub_report.cause, sub_report.cause), (EndCause::Completed, EndCause::Completed));
+    pub_sink.close();
+    sub_sink.close();
+    let rows = rows(&pub_path);
+    let _ = std::fs::remove_file(&pub_path);
+    let _ = std::fs::remove_file(&sub_path);
+
+    // SUBSCRIBE received: the transport's decode instant is the `t_learnt`
+    // of the `sub` row and precedes the application's own sight of it.
+    let subs = kind(&rows, "sub");
+    assert_eq!(subs.len(), 3);
+    for row in &subs {
+        assert!(u(row, "t_learnt") <= u(row, "t_seen"));
+        assert!(row["sess"].is_u64());
+    }
+    let received: BTreeSet<u64> =
+        kind(&rows, "ctl").iter().filter(|row| row["msg"] == "subscribe_received").map(|row| u(row, "req")).collect();
+    assert_eq!(received, subs.iter().map(|row| u(row, "req")).collect::<BTreeSet<_>>());
+    assert!(kind(&rows, "ctl").iter().any(|row| row["msg"] == "subscribe_ok_sent" && row["t_begin"].is_u64()));
+
+    // Every object the publisher wrote has one forwarding start and one
+    // "accepted by QUIC" row with its group / subgroup / object identity.
+    let boundary = |name: &str| -> BTreeSet<(String, u64, u64, u64)> {
+        kind(&rows, "trc")
+            .iter()
+            .filter(|row| row["b"] == name)
+            .map(|row| (s(row, "track").to_string(), u(row, "group"), u(row, "subgroup"), u(row, "object")))
+            .collect()
+    };
+    let written: BTreeSet<(String, u64, u64, u64)> = kind(&rows, "obj")
+        .iter()
+        .map(|row| (s(row, "track").to_string(), u(row, "group"), u(row, "subgroup"), u(row, "object")))
+        .collect();
+    assert_eq!(written.len(), kind(&rows, "obj").len(), "one incarnation per track: identities are unique");
+    assert_eq!(boundary("forward_start"), written);
+    assert_eq!(boundary("forward_accepted"), written);
+    // The vibration track: many forwarding starts on ONE group (one stream);
+    // tile tracks: one group per object.
+    let haptic_groups: BTreeSet<u64> =
+        written.iter().filter(|(track, ..)| track == "haptic").map(|(_, group, ..)| *group).collect();
+    assert_eq!(haptic_groups.len(), 1);
+    let tile_groups = written.iter().filter(|(track, ..)| track == "pc-t000").count();
+    assert_eq!(tile_groups, kind(&rows, "obj").iter().filter(|row| row["track"] == "pc-t000").count());
+    for row in kind(&rows, "trc") {
+        assert!(row["t"].is_u64() && row["alias"].is_u64() && row["size"].is_u64());
+    }
+    let end = &kind(&rows, "end")[0];
+    assert_eq!(u(&end["trace_counts"], "forward_start"), written.len() as u64);
+}
