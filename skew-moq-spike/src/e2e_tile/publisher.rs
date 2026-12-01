@@ -41,6 +41,8 @@ pub struct PublisherConfig {
     pub session:String,pub batch:String,pub arm:Arm,pub phase_path:PathBuf,
     pub source_commit:String,pub pose_sha256:String,pub host_clock_id:String,
     pub withhold:Vec<Withhold>,pub setup_timeout:Duration,
+    /// Enabled only by the endpoint binary; in-process fixtures own their exit.
+    pub process_watchdog:bool,
 }
 struct Entry { fact:ActivationFact,sender:Option<PublicationSender>,ctl_next:[u64;2] }
 struct Registry {
@@ -51,10 +53,12 @@ struct Registry {
     phase:Option<PhaseFile>,
     next_frames:[u64;2],next_ticks:[u64;2],
     order:u64,last_event_us:u64,closed:bool,
+    #[cfg(test)] on_stamp:Option<Arc<dyn Fn()+Send+Sync>>,
 }
 impl Default for Registry {
     fn default()->Self { Self { incarnations:Default::default(),entries:Default::default(),pending_control:Vec::new(),
-        pending_removed:Default::default(),phase:None,next_frames:[0;2],next_ticks:[0;2],order:0,last_event_us:0,closed:false } }
+        pending_removed:Default::default(),phase:None,next_frames:[0;2],next_ticks:[0;2],order:0,last_event_us:0,closed:false,
+        #[cfg(test)] on_stamp:None } }
 }
 fn pi(phase:Phase)->usize { if phase==Phase::Warmup {0}else{1} }
 fn offset(index:u64,haptic:bool)->u64 { index*1_000_000/if haptic {90}else{30} }
@@ -82,10 +86,12 @@ impl Registry {
     /// Hence a newly observed activation/unsubscribe cannot acquire the same
     /// timestamp as an already processed production event. Within production,
     /// entries are visited in bytewise track/incarnation order.
-    fn stamp(&mut self)->(u64,u64) {
+    fn stamp(&mut self)->u64 {
         let mut now=crate::now_us();
         while now<=self.last_event_us { std::hint::spin_loop();now=crate::now_us(); }
-        self.last_event_us=now;self.order+=1;(now,self.order)
+        self.last_event_us=now;
+        #[cfg(test)] if let Some(hook)=self.on_stamp.take(){hook();}
+        now
     }
     fn reserve(&self,track:&Track,at:u64)->Option<(Phase,u64)> {
         if self.closed {return None;}
@@ -123,9 +129,25 @@ impl Registry {
         Ok(control)
     }
 }
+fn next_order(order:&mut u64)->u64 {*order+=1;*order}
 
+#[cfg(not(test))]
+type ProductionMutex=Mutex<Registry>;
+#[cfg(test)]
+struct ProductionMutex {inner:Mutex<Registry>,acquisitions:Arc<std::sync::atomic::AtomicU64>}
+#[cfg(test)]
+impl ProductionMutex {
+    fn new(value:Registry)->Self {Self{inner:Mutex::new(value),acquisitions:Arc::new(0.into())}}
+    fn lock(&self)->std::sync::LockResult<std::sync::MutexGuard<'_,Registry>> {
+        let guard=self.inner.lock();
+        if guard.is_ok(){self.acquisitions.fetch_add(1,std::sync::atomic::Ordering::SeqCst);}
+        guard
+    }
+}
 pub struct PublisherEngine {
-    config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>,registry:Mutex<Registry>,changed:Notify,
+    config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>,registry:ProductionMutex,changed:Notify,
+    completion:Mutex<Option<super::finalization::Finalization>>,
+    #[cfg(test)] boundary:Mutex<Option<Arc<dyn Fn(&str)+Send+Sync>>>,
 }
 fn record_forwarder_join(log:&PublisherLog,tasks:&mut HashMap<tokio::task::Id,u64>,
     result:std::result::Result<(tokio::task::Id,std::result::Result<(),SessionError>),tokio::task::JoinError>) {
@@ -142,8 +164,11 @@ fn record_forwarder_join(log:&PublisherLog,tasks:&mut HashMap<tokio::task::Id,u6
 }
 impl PublisherEngine {
     pub fn new(config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>)->Arc<Self> {
-        Arc::new(Self{config,content,log,registry:Mutex::new(Registry::default()),changed:Notify::new()})
+        Arc::new(Self{config,content,log,registry:ProductionMutex::new(Registry::default()),changed:Notify::new(),completion:Mutex::new(None),
+            #[cfg(test)] boundary:Mutex::new(None)})
     }
+    #[cfg(test)]
+    fn boundary(&self,point:&str){if let Some(hook)=self.boundary.lock().unwrap().clone(){hook(point);}}
     fn initial_identities(&self)->Option<Vec<SubscriptionKey>> {
         let r=self.registry.lock().unwrap();
         let mut identities=Vec::new();
@@ -154,28 +179,31 @@ impl PublisherEngine {
         Some(identities)
     }
     fn removed(&self,track:Track,incarnation:u64,request:u64) {
-        let mut r=self.registry.lock().unwrap();let (at,order)=r.stamp();
+        #[cfg(test)] self.boundary("unsubscribe_attempt");
+        let mut r=self.registry.lock().unwrap();let at=r.stamp();
         if let Some(entry)=r.entries.get_mut(&(track.clone(),incarnation)) {
             if entry.fact.removed_us.is_none() {
                 entry.fact.removed_us=Some(at);entry.sender.take();
-                self.log.emit(at,Row::UnsubscribeObserved{subscription:sub(&entry.fact.control),removed_us:at,production_lock_order:order});
+                let subscription=sub(&entry.fact.control);
+                self.log.emit(at,Row::UnsubscribeObserved{subscription,removed_us:at,production_lock_order:next_order(&mut r.order)});
             }
         } else if r.pending_removed.insert((track.clone(),incarnation),at).is_none() {
-            self.log.emit(at,Row::UnsubscribeObserved{subscription:SubscriptionKey{track,incarnation,request:Some(request)},removed_us:at,production_lock_order:order});
+            self.log.emit(at,Row::UnsubscribeObserved{subscription:SubscriptionKey{track,incarnation,request:Some(request)},removed_us:at,production_lock_order:next_order(&mut r.order)});
         }
         self.changed.notify_one();
     }
-    fn drain_control(&self,r:&mut Registry,at:u64,order:u64)->Result<()> {
+    fn drain_control(&self,r:&mut Registry,at:u64)->Result<()> {
         if !r.entries.values().any(|e|e.fact.control.track.as_str()=="ctl" && e.sender.is_some()) {return Ok(());}
         let records=std::mem::take(&mut r.pending_control);
         for (record,registered_us) in records {
-            for entry in r.entries.values_mut().filter(|e|e.fact.control.track.as_str()=="ctl" && e.sender.is_some()) {
-                let phase=if r.phase.as_ref().is_some_and(|p|at>=p.t0_us){Phase::Run}else{Phase::Warmup};
+            let phase=if r.phase.as_ref().is_some_and(|p|at>=p.t0_us){Phase::Run}else{Phase::Warmup};
+            let Registry{entries,order,..}=r;
+            for entry in entries.values_mut().filter(|e|e.fact.control.track.as_str()=="ctl" && e.sender.is_some()) {
                 let frame=entry.ctl_next[pi(phase)];entry.ctl_next[pi(phase)]+=1;
                 let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame};
                 let generated=crate::now_us();let bytes=encode_control(&record,phase,frame,generated)?;
                 self.log.emit(generated,Row::Production{object:object.clone(),reference_us:registered_us,expiry_us:None,
-                    production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:order});
+                    production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
                 entry.sender.as_mut().unwrap().send(metadata(&object,registered_us),Bytes::from(bytes),PublicationHold::None)?;
             }
         }
@@ -195,11 +223,12 @@ impl PublisherEngine {
         let callback=Arc::new(move|| {if let Some(engine)=weak.upgrade(){engine.removed(removed_track.clone(),incarnation,request);}});
         let (sender,receiver)=subscribed.accept_publication(class(&track),incarnation,self.log.clone(),callback).await?;
         {
-            let mut r=self.registry.lock().unwrap();let(at,order)=r.stamp();
+            let mut r=self.registry.lock().unwrap();let at=r.stamp();
             if !r.pending_removed.contains_key(&(track.clone(),incarnation)) {
             let record=r.activate(&self.config.session,subscribed.info.id,incarnation,track,at,Some(sender))?;
-            self.log.emit(at,Row::ActivationRegistered{control:record.clone(),registered_us:at,production_lock_order:order});
-            self.drain_control(&mut r,at,order)?;
+            self.log.emit(at,Row::ActivationRegistered{control:record.clone(),registered_us:at,production_lock_order:next_order(&mut r.order)});
+            self.drain_control(&mut r,at)?;
+            #[cfg(test)] self.boundary("activated");
             r.last_event_us=crate::now_us();
             }
         }
@@ -207,7 +236,8 @@ impl PublisherEngine {
         Ok(async move{subscribed.serve_publication(receiver).await})
     }
     fn produce(&self,phase:Phase,index:u64,haptic:bool)->Result<()> {
-        let mut r=self.registry.lock().unwrap();let(start,order)=r.stamp();
+        #[cfg(test)] self.boundary("production_attempt");
+        let mut r=self.registry.lock().unwrap();let start=r.stamp();
         let timing=r.phase.as_ref().context("no phase")?;
         let at=reference(timing,phase,index,haptic);
         if haptic {ensure!(r.next_ticks[pi(phase)]==index,"tick skipped");r.next_ticks[pi(phase)]+=1;}
@@ -220,15 +250,16 @@ impl PublisherEngine {
                 let own_index=if c.track.as_str()=="haptic" {index*3}else{index};
                 Self::entry_eligible(e,phase,own_index,at)
             }).map(|e|e.fact.clone()).collect();
-            self.log.emit(start,Row::PublisherSnapshot{phase,frame:index,reference_us:at,eligible,complete:true,production_lock_order:order});
+            self.log.emit(start,Row::PublisherSnapshot{phase,frame:index,reference_us:at,eligible,complete:true,production_lock_order:next_order(&mut r.order)});
         }
-        for entry in r.entries.values_mut() {
+        let Registry{entries,order,..}=&mut *r;
+        for entry in entries.values_mut() {
             let track=&entry.fact.control.track;
             if (track.as_str()=="haptic")!=haptic || track.as_str()=="ctl" || !Self::entry_eligible(entry,phase,index,at) {continue;}
             let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame:index};
             let expiry_us=track.class().absolute_expiry_us(at)?;
             if entry.sender.is_none() {
-                self.log.emit(start,Row::Production{object,reference_us:at,expiry_us,production:Production::Absent{reason:"subscription removed before delayed production".into()},production_lock_order:order});
+                self.log.emit(crate::now_us(),Row::Production{object,reference_us:at,expiry_us,production:Production::Absent{reason:"subscription removed before delayed production".into()},production_lock_order:next_order(order)});
                 continue;
             }
             let payload=self.content.payload(track,index)?;
@@ -236,7 +267,7 @@ impl PublisherEngine {
             let hold=self.config.withhold.iter().find(|w|w.track==*track && w.phase==phase && w.frame==index)
                 .map_or(PublicationHold::None,|w|PublicationHold::At(w.stage));
             self.log.emit(generated,Row::Production{object:object.clone(),reference_us:at,expiry_us,
-                production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:order});
+                production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
             entry.sender.as_mut().unwrap().send(metadata(&object,at),Bytes::from(bytes),hold)?;
         }
         r.last_event_us=crate::now_us();
@@ -311,6 +342,10 @@ impl PublisherEngine {
                     tokio::time::sleep(Duration::from_millis(10)).await;
                 }
             }).await.context("no phase file")??;
+            if self.config.process_watchdog {
+                *self.completion.lock().unwrap()=Some(super::finalization::Finalization::arm(
+                    &self.config.session,timing.t0_us+FINAL_OFFSET_US));
+            }
             self.log.open(Row::Opening{source_commit:self.config.source_commit.clone(),catalogue_sha256:self.content.catalogue_sha256.clone(),
                 pose_sha256:self.config.pose_sha256.clone(),t0_us:timing.t0_us,arm:self.config.arm,host_clock_id:self.config.host_clock_id.clone(),
                 clock:"CLOCK_MONOTONIC".into(),max_request_id:MAX_REQUEST_ID,policies:EnginePolicies::clarification4()})?;
@@ -352,7 +387,13 @@ impl PublisherEngine {
         result
     }
     pub fn final_deadline_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+FINAL_OFFSET_US)}
+    pub fn finish_process(&self,clean:bool,errors:u64)->! {
+        if let Some(completion)=self.completion.lock().unwrap().as_ref(){completion.finish_and_exit(clean,errors);}
+        super::finalization::Finalization::failed_before_phase(&self.config.session,errors)
+    }
 }
+#[cfg(test)]
+mod concurrency_tests;
 pub async fn sleep_until(target:u64) {
     loop {let now=crate::now_us();if now>=target{return;}tokio::time::sleep(Duration::from_micros(target-now)).await;}
 }

@@ -84,6 +84,36 @@ fn fresh(arm:Arm)->PathBuf {
     std::fs::create_dir(&path).unwrap();path
 }
 async fn full(arm:Arm,starved:bool)->Result<()> {
+    publication(arm,starved,false).await
+}
+fn analyzer_audit(path:&Path)->Result<()> {
+    // Import the supplied analyzer read-only, with bytecode writes disabled.
+    // The receiver envelope is deliberately empty: this isolates publisher
+    // lock order and is not an integrated receiver/scoring acceptance claim.
+    let script=r#"
+import hashlib, json, sys
+sys.path.insert(0, '/home/yjlee/바탕화면/Skew/scripts')
+import e2e_tile_analyze as a
+p = a.read_log(sys.argv[1])
+e = a.Evidence(p, [dict(p[0], endpoint='receiver')], p[-1]['t_us'])
+orders = [r['row']['production_lock_order'] for r in p if 'production_lock_order' in r['row']]
+result = dict(rows=len(p), ordinal_rows=len(orders), duplicates=len(orders)-len(set(orders)), reasons=e.cover['publisher'].reasons,
+              analyzer_sha256=hashlib.sha256(open(a.__file__, 'rb').read()).hexdigest())
+print(json.dumps(result))
+assert result['duplicates'] == 0, result
+assert all(x < y for x,y in zip(orders, orders[1:])), result
+assert 'production_lock_order' not in result['reasons'], result
+assert 'publisher_lock_event_order' not in result['reasons'], result
+assert 'same_time_event_order' not in result['reasons'], result
+"#;
+    let result=std::process::Command::new("/home/yjlee/바탕화면/Skew/.venv/bin/python")
+        .args(["-I","-B","-c",script]).arg(path).output()?;
+    std::fs::write(path.with_extension("analyzer-audit.json"),&result.stdout)?;
+    ensure!(result.status.success(),"analyzer rejected actual publisher log: {} {}",
+        String::from_utf8_lossy(&result.stdout),String::from_utf8_lossy(&result.stderr));
+    Ok(())
+}
+async fn publication(arm:Arm,starved:bool,short:bool)->Result<()> {
     let scratch=fresh(arm);let session=format!("full-{arm:?}-{}",skew_moq::now_us());
     let content=Arc::new(Content::load(Path::new(CONTENT_ROOT),CATALOGUE_HASH,Path::new(WAVEFORM),arm)?);
     let phase_path=scratch.join("phase.json");let log_path=scratch.join("publisher.jsonl");
@@ -125,6 +155,11 @@ async fn full(arm:Arm,starved:bool)->Result<()> {
     let phase=serde_json::json!({"schema":"tile-probe-phase-v1","batch_id":"scripted-loopback","run_id":session,"topology":"direct",
         "arm":format!("{arm:?}"),"frames":1200,"created_us":created,"warmup_start_us":warmup,"t0_us":t0});
     let temp=phase_path.with_extension("pending");std::fs::write(&temp,serde_json::to_vec(&phase)?)?;std::fs::rename(temp,&phase_path)?;
+    if short {
+        skew_moq::e2e_tile::publisher::sleep_until(t0+120_000).await;
+        // A genuine early stop of the binary: no invented frame/log fixture.
+        unsafe {libc::kill(publication.id().unwrap() as i32,libc::SIGTERM);}
+    }
     if starved {
         // Unsubscribe only after the receiver observes the actual partial
         // application header of this exact frame; no guessed sleep interval.
@@ -133,10 +168,19 @@ async fn full(arm:Arm,starved:bool)->Result<()> {
     }
     let output=tokio::time::timeout(Duration::from_secs(49),publication.wait_with_output()).await??;
     std::fs::write(scratch.join("publisher.stdout"),&output.stdout)?;
+    if short {
+        ensure!(output.status.code()==Some(1),"early stop is incomplete");
+        readers.abort_all();while readers.join_next().await.is_some(){}
+        session_task.abort();let _=session_task.await;
+        analyzer_audit(&log_path)?;
+        return Ok(());
+    }
     ensure!(output.status.success(),"publisher binary exit {}: {}",output.status,scratch.display());
     let stdout=String::from_utf8(output.stdout)?;
     let summary:serde_json::Value=serde_json::from_str(stdout.lines().last().context("process summary")?)?;
     ensure!(summary["log_complete"]==true && summary["within_exit_deadline"]==true,"incomplete process receipt");
+    ensure!(summary["schema"]=="e2e-finalisation-1" && summary["status"]=="completed" && summary["exit_code"]==0
+        && summary["deadline_us"]==t0+42_366_666 && summary["finished_us"].as_u64().is_some_and(|t|t<t0+42_366_666),"external completion binding");
     while let Some(result)=tokio::time::timeout(Duration::from_secs(2),readers.join_next()).await? {
         if let Err(error)=result?{received.lock().unwrap().errors.push(error.to_string());}
     }
@@ -214,9 +258,12 @@ async fn full(arm:Arm,starved:bool)->Result<()> {
         "admitted_bytes":admitted_bytes,"released_bytes":released_bytes,"late_over_5ms":late_over_5ms,"max_lateness_us":max_lateness_us,
         "source_commit":source,"rows":rows.len(),"final_charge":0,"publisher_log":log_path});
     std::fs::write(scratch.join("reconciliation.json"),serde_json::to_vec_pretty(&receipt)?)?;
+    analyzer_audit(&log_path)?;
     println!("reconciliation: {receipt}");drop(handles);drop(namespace);Ok(())
 }
 use anyhow::Context;
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn short_actual_publication_passes_analyzer_lock_audit()->Result<()>{publication(Arm::W,false,true).await}
 #[tokio::test(flavor="multi_thread",worker_threads=4)]
 #[ignore="real hash-bound content; full 40-second publication plus 3-second warmup"]
 async fn full_length_real_content_t()->Result<()>{full(Arm::T,false).await}

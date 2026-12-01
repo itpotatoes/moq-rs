@@ -7,3 +7,4 @@ pub mod wire;
 pub mod content;
 pub mod publisher_log;
 pub mod publisher;
+pub mod finalization;

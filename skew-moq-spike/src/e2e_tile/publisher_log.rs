@@ -6,11 +6,14 @@ use moq_transport::session::{PublicationEvent as E, PublicationMetadata, Publica
 use super::{contract::Phase,log::{Endpoint,LogRecord,Row,Stage,ObjectKey,SubscriptionKey,WaitOutcome,LOG_SCHEMA}};
 
 const CAPACITY: usize=65_536;
+/// A file in production; injectable blocking I/O in the subprocess tests.
+pub trait LogOutput: Write + Send { fn sync_all(&mut self)->std::io::Result<()>; }
+impl LogOutput for File {fn sync_all(&mut self)->std::io::Result<()>{File::sync_all(self)}}
 enum Message { Row(LogRecord), Finish(LogRecord) }
 struct State {
     rows: Vec<LogRecord>, opened:bool, sequence:u64, ordinal:u64,
     dropped:u64, errors:u64, after_close:u64, closed:bool,
-    file:Option<File>,
+    file:Option<Box<dyn LogOutput>>,
     tx:Option<mpsc::SyncSender<Message>>,
     writer:Option<std::thread::JoinHandle<Result<bool>>>,
 }
@@ -19,6 +22,11 @@ impl PublisherLog {
     pub fn create(path:&Path,session:&str)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
         let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        Self::with_output(Box::new(file),session)
+    }
+    #[doc(hidden)]
+    pub fn with_output(file:Box<dyn LogOutput>,session:&str)->Result<Arc<Self>> {
+        ensure!(!session.is_empty(),"empty session");
         Ok(Arc::new(Self { session:session.into(),created_us:crate::now_us(),state:Mutex::new(State {
             rows:Vec::new(),opened:false,sequence:1,ordinal:1,dropped:0,errors:0,after_close:0,closed:false,file:Some(file),tx:None,writer:None }) }))
     }
@@ -37,9 +45,9 @@ impl PublisherLog {
                 match rx.recv_timeout(Duration::from_millis(100)) {
                     Ok(Message::Row(r))=>writer.write_all(r.to_json_line()?.as_bytes())?,
                     Ok(Message::Finish(r))=>{
-                        writer.flush()?;writer.get_ref().sync_all()?;
+                        writer.flush()?;writer.get_mut().sync_all()?;
                         let clean=matches!(&r.row,Row::Closing{clean:true,..});
-                        writer.write_all(r.to_json_line()?.as_bytes())?;writer.flush()?;writer.get_ref().sync_all()?;
+                        writer.write_all(r.to_json_line()?.as_bytes())?;writer.flush()?;writer.get_mut().sync_all()?;
                         return Ok(clean);
                     },
                     Err(mpsc::RecvTimeoutError::Timeout)=>writer.flush()?,

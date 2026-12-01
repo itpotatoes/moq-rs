@@ -69,7 +69,7 @@ async fn run()->Result<i32> {
     let session_stop=stop.clone();
     let mut session_task=tokio::spawn(async move{let result=session.run().await;let _=session_stop.send(true);result});
     let engine=PublisherEngine::new(PublisherConfig{session:args.run_id.clone(),batch:args.batch_id,arm,phase_path:args.phase_control,
-        source_commit:args.source_commit,pose_sha256:args.pose_sha256,host_clock_id,withhold,setup_timeout:timeout},content,log.clone());
+        source_commit:args.source_commit,pose_sha256:args.pose_sha256,host_clock_id,withhold,setup_timeout:timeout,process_watchdog:true},content,log.clone());
     let result=engine.run(publisher,stopped).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=(&mut session_task).await;
@@ -90,11 +90,9 @@ async fn run()->Result<i32> {
     let closed=log.close(through,true);
     let clean=matches!(closed,Ok(true));
     let within_exit_deadline=engine.final_deadline_us().is_some_and(|t|skew_moq::now_us()<=t);
-    println!("{}",serde_json::json!({"event":"publisher_end","session":args.run_id,"log_complete":clean,
-        "within_exit_deadline":within_exit_deadline,"measurement_errors":log.measurement_errors(),"result":if result.is_ok()&&clean&&within_exit_deadline{"succeeded"}else{"failed"}}));
-    if let Err(error)=result{eprintln!("publisher: {error:#}");}
+    if let Err(error)=&result{eprintln!("publisher: {error:#}");}
     if let Err(error)=closed{eprintln!("publisher log: {error:#}");}
-    Ok(if clean&&within_exit_deadline{0}else{1})
+    engine.finish_process(result.is_ok()&&clean&&within_exit_deadline,log.measurement_errors())
 }
 #[tokio::main]
 async fn main(){match run().await{Ok(code)=>std::process::exit(code),Err(error)=>{eprintln!("e2e_tile_pub: {error:#}");std::process::exit(1);}}}

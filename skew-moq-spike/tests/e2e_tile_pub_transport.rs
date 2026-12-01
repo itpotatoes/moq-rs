@@ -32,7 +32,7 @@ async fn real_stream_expiry_and_observed_unsubscribe_balance_every_stage() {
             let namespace=TrackNamespace::from_utf8_path("e2e-stage");
             let ns=pair.publisher.publish_namespace_open(namespace.clone()).unwrap();
             let mut remote=pair.subscriber.published_namespace().await.unwrap();remote.ok().unwrap();ns.ok().await.unwrap();
-            let (writer,mut reader)=Track::new(namespace,track).produce();
+            let (writer,reader)=Track::new(namespace,track).produce();
             let mut subscriber=pair.subscriber.clone();
             let request=tokio::spawn(async move{subscriber.subscribe_open(writer).await.unwrap()});
             let mut incoming=ns.subscribed().await.unwrap().unwrap();
@@ -46,20 +46,26 @@ async fn real_stream_expiry_and_observed_unsubscribe_balance_every_stage() {
             let forward=tokio::spawn(incoming.serve_publication(rx));
             // Read concurrently so a writing fixture sends a real partial object,
             // and the ACK-wait fixture is not accidentally flow-control limited.
+            let partial=Arc::new(tokio::sync::Notify::new());let peer_partial=partial.clone();
             let mut read=tokio::spawn(async move{
-                let Ok(moq_transport::serve::TrackReaderMode::Subgroups(mut groups))=reader.mode().await else {return None;};
-                let Ok(Some(mut group))=groups.next().await else{return None;};
-                let Ok(Some(mut object))=group.next().await else{return None;};
+                let Ok(moq_transport::serve::TrackReaderMode::Subgroups(mut groups))=reader.mode().await else {return Err(None);};
+                let Ok(Some(mut group))=groups.next().await else{return Err(None);};
+                let Ok(Some(mut object))=group.next().await else{return Err(None);};
                 let mut received=Vec::new();
-                loop {match object.read().await {Ok(Some(bytes))=>received.extend_from_slice(&bytes),Ok(None)=>return Some(received),Err(_)=>return None}}
+                loop {match object.read().await {
+                    Ok(Some(bytes))=>{received.extend_from_slice(&bytes);peer_partial.notify_one();},
+                    Ok(None)=>return Ok(received),Err(e)=>return Err(Some(e))}}
             });
             let now=skew_moq::now_us();
             sender.send(PublicationMetadata{class,frame:12,warmup:false,reference_us:now,
                 expiry_us:Some(now+class.expiry_delay_us().unwrap()),track:track.into(),incarnation:1,request:req},Bytes::from(vec![7;4096]),PublicationHold::At(stage)).unwrap();
             trace.reached(stage).await;
+            if stage==PublicationStage::Writing {
+                tokio::time::timeout(Duration::from_secs(5),partial.notified()).await.expect("peer observed partial object before cancellation");
+            }
             if stage==PublicationStage::AckWaiting {
                 let received=tokio::time::timeout(Duration::from_secs(5),&mut read).await.unwrap().unwrap();
-                assert!(received.as_ref().is_some_and(|bytes|bytes.len()==4096 && bytes.iter().all(|b|*b==7)),"complete object before ACK-wait cancellation");
+                assert!(received.as_ref().is_ok_and(|bytes|bytes.len()==4096 && bytes.iter().all(|b|*b==7)),"complete object before ACK-wait cancellation");
             }
             // Completed hand-off ends expiry even if ACK/release is withheld.
             if !cancel || stage==PublicationStage::AckWaiting {tokio::time::sleep(Duration::from_millis(90)).await;}
@@ -70,7 +76,11 @@ async fn real_stream_expiry_and_observed_unsubscribe_balance_every_stage() {
             drop(sender);
             if stage!=PublicationStage::AckWaiting {
                 let received=tokio::time::timeout(Duration::from_secs(5),read).await.unwrap().unwrap();
-                assert!(received.is_none());
+                assert!(received.is_err());
+                if stage==PublicationStage::Writing {
+                    assert_eq!(received.unwrap_err(),Some(moq_transport::serve::ServeError::Closed(0x2)),
+                        "the peer must observe DELIVERY_TIMEOUT reset 0x2, not merely an incomplete object");
+                }
             }
             let balance=pair.publisher.publication_session().balance();
             assert_eq!((balance.outstanding_bytes,balance.waiters,balance.streams),(0,0,0),"{stage:?}/{cancel}");
