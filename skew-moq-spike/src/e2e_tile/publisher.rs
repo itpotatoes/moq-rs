@@ -1,0 +1,409 @@
+//! Publisher only: phase clock, atomic activation, nominal production and drain.
+use anyhow::{ensure,Context,Result};
+use bytes::Bytes;
+use moq_transport::{coding::TrackNamespace,serve::ServeError,session::{Publisher,Subscribed,
+    PublicationMetadata,PublicationSender,PublicationHold,PublicationStage,ObjectClass,SessionError}};
+use serde::Deserialize;
+use std::{collections::{BTreeMap,HashMap},path::{Path,PathBuf},sync::{Arc,Mutex},time::Duration};
+use tokio::{sync::{watch,Notify},task::JoinSet};
+use super::{contract::{Arm,Class,ControlRecord,Phase,Track,CONTROL_VERSION,MAX_REQUEST_ID},
+    content::{Content,tracks},wire::{IncarnationRegistry,encode_control,encode_media},publisher_log::PublisherLog,
+    log::{Row,EnginePolicies,SubscriptionKey,ObjectKey,ActivationFact,Production,LifecyclePoint,Direction,JoinOutcome}};
+
+pub const SCORED_FRAMES:u64=1200;
+pub const WARMUP_FRAMES:u64=90;
+pub const HORIZON_OFFSET_US:u64=40_366_666;
+pub const RELEASE_OFFSET_US:u64=40_500_000;
+pub const FINAL_OFFSET_US:u64=42_366_666;
+
+#[derive(Debug,Clone,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PhaseFile {
+    pub schema:String,pub batch_id:String,pub run_id:String,pub topology:String,pub arm:String,
+    pub frames:u64,pub created_us:u64,pub warmup_start_us:u64,pub t0_us:u64,
+}
+impl PhaseFile {
+    pub fn read(path:&Path,config:&PublisherConfig)->Result<Self> {
+        let phase:Self=serde_json::from_slice(&std::fs::read(path)?)?;
+        ensure!(phase.schema=="tile-probe-phase-v1" && phase.batch_id==config.batch && phase.run_id==config.session
+            && phase.topology=="direct" && phase.arm==format!("{:?}",config.arm) && phase.frames==SCORED_FRAMES,
+            "phase identity mismatch");
+        ensure!(phase.t0_us.checked_sub(phase.warmup_start_us)==Some(3_000_000)
+            && phase.warmup_start_us.checked_sub(phase.created_us).is_some_and(|v|v>=250_000),"invalid phase lead/warmup");
+        ensure!(crate::now_us()<=phase.warmup_start_us,"phase observed after warmup start");
+        ensure!(phase.t0_us.checked_add(FINAL_OFFSET_US).is_some(),"phase horizon overflows clock");
+        Ok(phase)
+    }
+}
+#[derive(Clone)]
+pub struct Withhold { pub track:Track,pub phase:Phase,pub frame:u64,pub stage:PublicationStage }
+pub struct PublisherConfig {
+    pub session:String,pub batch:String,pub arm:Arm,pub phase_path:PathBuf,
+    pub source_commit:String,pub pose_sha256:String,pub host_clock_id:String,
+    pub withhold:Vec<Withhold>,pub setup_timeout:Duration,
+}
+struct Entry { fact:ActivationFact,sender:Option<PublicationSender>,ctl_next:[u64;2] }
+struct Registry {
+    incarnations:IncarnationRegistry,
+    entries:BTreeMap<(Track,u64),Entry>,
+    pending_control:Vec<(ControlRecord,u64)>,
+    pending_removed:BTreeMap<(Track,u64),u64>,
+    phase:Option<PhaseFile>,
+    next_frames:[u64;2],next_ticks:[u64;2],
+    order:u64,last_event_us:u64,closed:bool,
+}
+impl Default for Registry {
+    fn default()->Self { Self { incarnations:Default::default(),entries:Default::default(),pending_control:Vec::new(),
+        pending_removed:Default::default(),phase:None,next_frames:[0;2],next_ticks:[0;2],order:0,last_event_us:0,closed:false } }
+}
+fn pi(phase:Phase)->usize { if phase==Phase::Warmup {0}else{1} }
+fn offset(index:u64,haptic:bool)->u64 { index*1_000_000/if haptic {90}else{30} }
+fn reference(timing:&PhaseFile,phase:Phase,index:u64,haptic:bool)->u64 {
+    (if phase==Phase::Warmup {timing.warmup_start_us}else{timing.t0_us})+offset(index,haptic)
+}
+fn class(track:&Track)->ObjectClass {
+    match track.class() {Class::Haptic=>ObjectClass::Haptic,Class::Control=>ObjectClass::Control,
+        Class::Base=>ObjectClass::Base,Class::Enhancement=>ObjectClass::Enhancement}
+}
+fn sub(control:&ControlRecord)->SubscriptionKey {
+    SubscriptionKey{track:control.track.clone(),incarnation:control.incarnation,request:Some(control.request)}
+}
+fn metadata(key:&ObjectKey,reference_us:u64)->PublicationMetadata {
+    let c=key.subscription.track.class();
+    PublicationMetadata{class:class(&key.subscription.track),frame:key.frame,warmup:key.phase==Phase::Warmup,
+        reference_us,expiry_us:c.absolute_expiry_us(reference_us).expect("validated monotonic horizon"),
+        track:key.subscription.track.to_string(),incarnation:key.subscription.incarnation,request:key.subscription.request.unwrap()}
+}
+
+impl Registry {
+    /// Every production-lock event reads the real clock, never a fabricated
+    /// timestamp. If two serialized observations land in one microsecond, wait
+    /// for the next reading (as the inherited activation boundary does).
+    /// Hence a newly observed activation/unsubscribe cannot acquire the same
+    /// timestamp as an already processed production event. Within production,
+    /// entries are visited in bytewise track/incarnation order.
+    fn stamp(&mut self)->(u64,u64) {
+        let mut now=crate::now_us();
+        while now<=self.last_event_us { std::hint::spin_loop();now=crate::now_us(); }
+        self.last_event_us=now;self.order+=1;(now,self.order)
+    }
+    fn reserve(&self,track:&Track,at:u64)->Option<(Phase,u64)> {
+        if self.closed {return None;}
+        if track.as_str()=="ctl" {
+            return Some((if self.phase.as_ref().is_some_and(|p|at>=p.t0_us){Phase::Run}else{Phase::Warmup},0));
+        }
+        let haptic=track.as_str()=="haptic";
+        let next=if haptic {self.next_ticks}else{self.next_frames};
+        if let Some(timing)=&self.phase {
+            for (phase,count) in [(Phase::Warmup,WARMUP_FRAMES),(Phase::Run,SCORED_FRAMES)] {
+                if phase==Phase::Warmup && track.class()==Class::Enhancement {continue;}
+                let count=if haptic {count*3}else{count};
+                for index in next[pi(phase)]..count {
+                    if reference(timing,phase,index,haptic)>=at { return Some((phase,index)); }
+                }
+            }
+            None
+        } else {
+            Some((if track.class()==Class::Enhancement {Phase::Run}else{Phase::Warmup},0))
+        }
+    }
+    fn eligible(entry:&Entry,phase:Phase,index:u64,at:u64)->bool {
+        let c=&entry.fact.control;
+        entry.fact.registered_us<=at && entry.fact.removed_us.is_none_or(|removed|removed>at)
+            && (pi(phase)>pi(c.phase) || phase==c.phase && index>=c.first_frame)
+    }
+    fn activate(&mut self,session:&str,request:u64,incarnation:u64,track:Track,at:u64,
+        sender:Option<PublicationSender>)->Result<ControlRecord> {
+        let(phase,first_frame)=self.reserve(&track,at).context("no eligible future slot")?;
+        let control=ControlRecord{version:CONTROL_VERSION.into(),session:session.into(),request,
+            incarnation,track:track.clone(),first_frame,phase};
+        self.entries.insert((track,incarnation),Entry{fact:ActivationFact{control:control.clone(),registered_us:at,
+            removed_us:None},sender,ctl_next:[0;2]});
+        self.pending_control.push((control.clone(),at));
+        Ok(control)
+    }
+}
+
+pub struct PublisherEngine {
+    config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>,registry:Mutex<Registry>,changed:Notify,
+}
+fn record_forwarder_join(log:&PublisherLog,tasks:&mut HashMap<tokio::task::Id,u64>,
+    result:std::result::Result<(tokio::task::Id,std::result::Result<(),SessionError>),tokio::task::JoinError>) {
+    let (id,forced,outcome)=match result {
+        Ok((id,result))=>{
+            if !matches!(result,Ok(())|Err(SessionError::Serve(ServeError::Cancel|ServeError::Done))){log.error();}
+            (id,false,JoinOutcome::Completed)
+        },
+        Err(error) if error.is_cancelled()=>(error.id(),true,JoinOutcome::CancelledAndJoined),
+        Err(error)=>{log.error();(error.id(),false,JoinOutcome::Panicked)},
+    };
+    let request=tasks.remove(&id).expect("tracked publication task");
+    log.emit(crate::now_us(),Row::TaskJoin{task:format!("publication request {request}"),forced,outcome});
+}
+impl PublisherEngine {
+    pub fn new(config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>)->Arc<Self> {
+        Arc::new(Self{config,content,log,registry:Mutex::new(Registry::default()),changed:Notify::new()})
+    }
+    fn initial_identities(&self)->Option<Vec<SubscriptionKey>> {
+        let r=self.registry.lock().unwrap();
+        let mut identities=Vec::new();
+        for name in ["haptic","ctl","base"] {
+            let entry=r.entries.values().find(|e|e.fact.control.track.as_str()==name && e.sender.is_some())?;
+            identities.push(sub(&entry.fact.control));
+        }
+        Some(identities)
+    }
+    fn removed(&self,track:Track,incarnation:u64,request:u64) {
+        let mut r=self.registry.lock().unwrap();let (at,order)=r.stamp();
+        if let Some(entry)=r.entries.get_mut(&(track.clone(),incarnation)) {
+            if entry.fact.removed_us.is_none() {
+                entry.fact.removed_us=Some(at);entry.sender.take();
+                self.log.emit(at,Row::UnsubscribeObserved{subscription:sub(&entry.fact.control),removed_us:at,production_lock_order:order});
+            }
+        } else if r.pending_removed.insert((track.clone(),incarnation),at).is_none() {
+            self.log.emit(at,Row::UnsubscribeObserved{subscription:SubscriptionKey{track,incarnation,request:Some(request)},removed_us:at,production_lock_order:order});
+        }
+        self.changed.notify_one();
+    }
+    fn drain_control(&self,r:&mut Registry,at:u64,order:u64)->Result<()> {
+        if !r.entries.values().any(|e|e.fact.control.track.as_str()=="ctl" && e.sender.is_some()) {return Ok(());}
+        let records=std::mem::take(&mut r.pending_control);
+        for (record,registered_us) in records {
+            for entry in r.entries.values_mut().filter(|e|e.fact.control.track.as_str()=="ctl" && e.sender.is_some()) {
+                let phase=if r.phase.as_ref().is_some_and(|p|at>=p.t0_us){Phase::Run}else{Phase::Warmup};
+                let frame=entry.ctl_next[pi(phase)];entry.ctl_next[pi(phase)]+=1;
+                let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame};
+                let generated=crate::now_us();let bytes=encode_control(&record,phase,frame,generated)?;
+                self.log.emit(generated,Row::Production{object:object.clone(),reference_us:registered_us,expiry_us:None,
+                    production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:order});
+                entry.sender.as_mut().unwrap().send(metadata(&object,registered_us),Bytes::from(bytes),PublicationHold::None)?;
+            }
+        }
+        Ok(())
+    }
+    async fn accept(self:&Arc<Self>,mut subscribed:Subscribed)->Result<impl std::future::Future<Output=Result<(),SessionError>>+Send+'static> {
+        let track:Track=subscribed.info.track_name.to_string_lossy().parse()?;
+        ensure!(tracks(self.config.arm).contains(&track),"track outside arm");
+        let incarnation={
+            let mut r=self.registry.lock().unwrap();
+            ensure!(!r.closed,"publisher production ended");
+            r.incarnations.observe(track.clone(),&subscribed.info.params,&self.config.session)?
+        };
+        let key=SubscriptionKey{track:track.clone(),incarnation,request:Some(subscribed.info.id)};
+        self.log.emit(crate::now_us(),Row::SubscriptionObserved{subscription:key});
+        let weak=Arc::downgrade(self);let removed_track=track.clone();let request=subscribed.info.id;
+        let callback=Arc::new(move|| {if let Some(engine)=weak.upgrade(){engine.removed(removed_track.clone(),incarnation,request);}});
+        let (sender,receiver)=subscribed.accept_publication(class(&track),incarnation,self.log.clone(),callback).await?;
+        {
+            let mut r=self.registry.lock().unwrap();let(at,order)=r.stamp();
+            if !r.pending_removed.contains_key(&(track.clone(),incarnation)) {
+            let record=r.activate(&self.config.session,subscribed.info.id,incarnation,track,at,Some(sender))?;
+            self.log.emit(at,Row::ActivationRegistered{control:record.clone(),registered_us:at,production_lock_order:order});
+            self.drain_control(&mut r,at,order)?;
+            r.last_event_us=crate::now_us();
+            }
+        }
+        self.changed.notify_one();
+        Ok(async move{subscribed.serve_publication(receiver).await})
+    }
+    fn produce(&self,phase:Phase,index:u64,haptic:bool)->Result<()> {
+        let mut r=self.registry.lock().unwrap();let(start,order)=r.stamp();
+        let timing=r.phase.as_ref().context("no phase")?;
+        let at=reference(timing,phase,index,haptic);
+        if haptic {ensure!(r.next_ticks[pi(phase)]==index,"tick skipped");r.next_ticks[pi(phase)]+=1;}
+        else {ensure!(r.next_frames[pi(phase)]==index,"frame skipped");r.next_frames[pi(phase)]+=1;}
+        let late=start.saturating_sub(at);
+        self.log.emit(start,Row::FrameClockLateness{phase,frame:index,reference_us:at,production_start_us:start,late_us:late,over_5ms:late>5000,haptic_tick:haptic});
+        if !haptic {
+            let eligible=r.entries.values().filter(|e|{
+                let c=&e.fact.control;
+                let own_index=if c.track.as_str()=="haptic" {index*3}else{index};
+                Self::entry_eligible(e,phase,own_index,at)
+            }).map(|e|e.fact.clone()).collect();
+            self.log.emit(start,Row::PublisherSnapshot{phase,frame:index,reference_us:at,eligible,complete:true,production_lock_order:order});
+        }
+        for entry in r.entries.values_mut() {
+            let track=&entry.fact.control.track;
+            if (track.as_str()=="haptic")!=haptic || track.as_str()=="ctl" || !Self::entry_eligible(entry,phase,index,at) {continue;}
+            let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame:index};
+            let expiry_us=track.class().absolute_expiry_us(at)?;
+            if entry.sender.is_none() {
+                self.log.emit(start,Row::Production{object,reference_us:at,expiry_us,production:Production::Absent{reason:"subscription removed before delayed production".into()},production_lock_order:order});
+                continue;
+            }
+            let payload=self.content.payload(track,index)?;
+            let generated=crate::now_us();let bytes=encode_media(track,phase,index,generated,&payload)?;
+            let hold=self.config.withhold.iter().find(|w|w.track==*track && w.phase==phase && w.frame==index)
+                .map_or(PublicationHold::None,|w|PublicationHold::At(w.stage));
+            self.log.emit(generated,Row::Production{object:object.clone(),reference_us:at,expiry_us,
+                production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:order});
+            entry.sender.as_mut().unwrap().send(metadata(&object,at),Bytes::from(bytes),hold)?;
+        }
+        r.last_event_us=crate::now_us();
+        Ok(())
+    }
+    fn entry_eligible(entry:&Entry,phase:Phase,index:u64,at:u64)->bool { Registry::eligible(entry,phase,index,at) }
+    async fn clock(&self,timing:&PhaseFile)->Result<()> {
+        for (phase,count) in [(Phase::Warmup,WARMUP_FRAMES),(Phase::Run,SCORED_FRAMES)] {
+            let start=if phase==Phase::Warmup{timing.warmup_start_us}else{timing.t0_us};
+            sleep_until(start).await;
+            self.log.emit(crate::now_us(),Row::Lifecycle{point:if phase==Phase::Warmup{LifecyclePoint::Warmup}else{LifecyclePoint::RunStart},effective_us:start,identities:Vec::new()});
+            let(mut frame,mut tick)=(0,0);
+            while frame<count || tick<count*3 {
+                let ft=if frame<count {reference(timing,phase,frame,false)}else{u64::MAX};
+                let ht=if tick<count*3 {reference(timing,phase,tick,true)}else{u64::MAX};
+                sleep_until(ft.min(ht)).await;
+                // Shared anchors: haptic first, then the frame; transport class
+                // priorities remain authoritative once handed to the session.
+                if ht<=ft {self.produce(phase,tick,true)?;tick+=1;} else {self.produce(phase,frame,false)?;frame+=1;}
+            }
+        }
+        Ok(())
+    }
+    pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:watch::Receiver<bool>)->Result<u64> {
+        let log=self.log.clone();
+        publisher.observe_request_allocations(Arc::new(move|o| {
+            if o.exhausted {log.error();}
+            log.emit(crate::now_us(),Row::RequestAllocation{direction:Direction::PublisherToReceiver,request:o.request,
+                uses_including_setup:o.uses,exhausted:o.exhausted,purpose:"session allocator, including namespace and retries".into()});
+        }))?;
+        let namespace=publisher.publish_namespace_open(TrackNamespace::from_utf8_path(&self.config.session))?;
+        let (end,end_rx)=watch::channel(false);let engine=self.clone();
+        let mut accept_task=tokio::spawn(async move{
+            let mut children=JoinSet::new();let mut tasks=HashMap::new();let mut end_rx=end_rx;
+            loop {
+                tokio::select! {
+                    biased;
+                    _=end_rx.changed()=>break,
+                    result=children.join_next_with_id(),if !children.is_empty()=>{
+                        record_forwarder_join(&engine.log,&mut tasks,result.unwrap());
+                    },
+                    subscription=namespace.subscribed()=>match subscription {
+                        Ok(Some(subscription))=>{let request=subscription.info.id;match tokio::select! {
+                            biased;
+                            _=end_rx.changed()=>break,
+                            result=engine.accept(subscription)=>result,
+                        } {
+                            Ok(forward)=>{let handle=children.spawn(forward);tasks.insert(handle.id(),request);},
+                            Err(error)=>{if !matches!(error.downcast_ref::<SessionError>(),Some(SessionError::Serve(ServeError::Cancel))){engine.log.error();}},
+                        }},
+                        Ok(None)=>break,
+                        Err(_)=>{engine.log.error();break;},
+                    },
+                }
+            }
+            children.abort_all();
+            while let Some(result)=children.join_next_with_id().await {
+                record_forwarder_join(&engine.log,&mut tasks,result);
+            }
+            assert!(tasks.is_empty());
+            Ok::<(),anyhow::Error>(())
+        });
+        let work=async {
+            let identities=tokio::time::timeout(self.config.setup_timeout,async {
+                loop {let notified=self.changed.notified();if let Some(ids)=self.initial_identities(){break ids;} notified.await;}
+            }).await.context("initial subscriptions not ready")?;
+            self.log.emit(crate::now_us(),Row::Lifecycle{point:LifecyclePoint::InitialIdentitiesEstablished,effective_us:crate::now_us(),identities});
+            println!("{}",serde_json::json!({"event":"ready","session":self.config.session,"initial_identities":true}));
+            let timing=tokio::time::timeout(self.config.setup_timeout,async {
+                loop {
+                    if self.config.phase_path.exists(){return PhaseFile::read(&self.config.phase_path,&self.config);}
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }).await.context("no phase file")??;
+            self.log.open(Row::Opening{source_commit:self.config.source_commit.clone(),catalogue_sha256:self.content.catalogue_sha256.clone(),
+                pose_sha256:self.config.pose_sha256.clone(),t0_us:timing.t0_us,arm:self.config.arm,host_clock_id:self.config.host_clock_id.clone(),
+                clock:"CLOCK_MONOTONIC".into(),max_request_id:MAX_REQUEST_ID,policies:EnginePolicies::clarification4()})?;
+            self.registry.lock().unwrap().phase=Some(timing.clone());
+            self.clock(&timing).await?;
+            sleep_until(timing.t0_us+40_000_000).await;
+            {let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}
+            self.log.emit(crate::now_us(),Row::Lifecycle{point:LifecyclePoint::DecisionsStopped,effective_us:timing.t0_us+40_000_000,identities:Vec::new()});
+            sleep_until(timing.t0_us+HORIZON_OFFSET_US).await;
+            self.log.emit(crate::now_us(),Row::Lifecycle{point:LifecyclePoint::ScoringFrozen,effective_us:timing.t0_us+HORIZON_OFFSET_US,identities:Vec::new()});
+            sleep_until(timing.t0_us+RELEASE_OFFSET_US).await;
+            self.log.emit(crate::now_us(),Row::Lifecycle{point:LifecyclePoint::TransportReleased,effective_us:timing.t0_us+RELEASE_OFFSET_US,identities:Vec::new()});
+            Ok::<u64,anyhow::Error>(timing.t0_us+HORIZON_OFFSET_US)
+        };
+        let mut accept_joined=false;
+        let result=tokio::select! {
+            biased;
+            _=async {if !*stopped.borrow(){let _=stopped.changed().await;}}=>Err(anyhow::anyhow!("publisher stopped")),
+            result=&mut accept_task=>{
+                accept_joined=true;self.log.error();
+                self.log.emit(crate::now_us(),Row::TaskJoin{task:"subscription acceptor".into(),forced:false,
+                    outcome:if result.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
+                Err(anyhow::anyhow!("accept task ended early: {result:?}"))
+            },
+            result=work=>result,
+        };
+        {let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}
+        let _=end.send(true);
+        if !accept_joined {
+            let joined=accept_task.await;
+            if !matches!(&joined,Ok(Ok(()))){self.log.error();}
+            self.log.emit(crate::now_us(),Row::TaskJoin{task:"subscription acceptor".into(),forced:false,
+                outcome:if joined.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
+        }
+        let balance=publisher.publication_session().balance();
+        if result.is_err() || balance.outstanding_bytes!=0 || balance.waiters!=0 || balance.streams!=0 {self.log.error();}
+        self.log.emit(crate::now_us(),Row::ChargeBalance{admitted_bytes:balance.admitted_bytes,released_bytes:balance.released_bytes,
+            outstanding_bytes:balance.outstanding_bytes,waiters:balance.waiters,streams:balance.streams});
+        result
+    }
+    pub fn final_deadline_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+FINAL_OFFSET_US)}
+}
+pub async fn sleep_until(target:u64) {
+    loop {let now=crate::now_us();if now>=target{return;}tokio::time::sleep(Duration::from_micros(target-now)).await;}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn timeline()->PhaseFile {PhaseFile{schema:"tile-probe-phase-v1".into(),batch_id:"test".into(),run_id:"test".into(),
+        topology:"direct".into(),arm:"T".into(),frames:1200,created_us:0,warmup_start_us:1_000_000,t0_us:4_000_000}}
+    #[test]
+    fn activation_reserves_nominal_eligibility_across_phase_and_late_clock() {
+        let mut r=Registry{phase:Some(timeline()),..Default::default()};
+        let base:Track="base".parse().unwrap();let tile:Track="t0-v8".parse().unwrap();let haptic:Track="haptic".parse().unwrap();
+        assert_eq!(r.reserve(&tile,0),Some((Phase::Run,0))); // base-only warmup
+        assert_eq!(r.reserve(&base,4_000_000),Some((Phase::Run,0)));
+        // Clock still has old work to do: do not announce an ineligible old slot.
+        assert_eq!(r.reserve(&base,4_000_001),Some((Phase::Run,1)));
+        assert_eq!(r.reserve(&haptic,4_033_333),Some((Phase::Run,3)));
+        r.next_frames[1]=10;
+        assert_eq!(r.reserve(&base,4_000_000),Some((Phase::Run,10)));
+        r.next_frames[1]=1200;assert_eq!(r.reserve(&base,44_000_000),None);
+    }
+    #[test]
+    fn activation_and_concurrent_production_share_one_atomic_boundary() {
+        for attempt in 0..128 {
+            let mut registry=Registry{phase:Some(timeline()),..Default::default()};
+            registry.next_frames=[90,10];registry.next_ticks=[270,30];
+            let shared=Arc::new(Mutex::new(registry));let barrier=Arc::new(std::sync::Barrier::new(2));
+            let reference=reference(&timeline(),Phase::Run,10,false);
+            let activation_state=shared.clone();let gate=barrier.clone();
+            let activation_thread=std::thread::spawn(move||{
+                gate.wait();if attempt%2==0{std::thread::yield_now();}
+                let mut r=activation_state.lock().unwrap();
+                // Models the production-boundary clock read: an observation
+                // after the tick is strictly later, never backdated to ref.
+                let observed=reference+u64::from(r.next_frames[1]>10);
+                r.activate("test",2,1,"t0-v8".parse().unwrap(),observed,None).unwrap()
+            });
+            let production_state=shared.clone();
+            let production_thread=std::thread::spawn(move||{
+                barrier.wait();if attempt%2!=0{std::thread::yield_now();}
+                let mut r=production_state.lock().unwrap();
+                let eligible=r.entries.values().any(|e|Registry::eligible(e,Phase::Run,10,reference));
+                r.next_frames[1]=11;eligible
+            });
+            let control=activation_thread.join().unwrap();let produced=production_thread.join().unwrap();
+            assert_eq!(produced,control.first_frame==10);
+            let r=shared.lock().unwrap();
+            assert_eq!(r.pending_control.len(),1);assert_eq!(r.pending_control[0].0,control);
+            assert!(r.entries.values().all(|e|Registry::eligible(e,Phase::Run,11,reference+33_333)));
+            assert!([10,11].contains(&control.first_frame));
+        }
+    }
+}

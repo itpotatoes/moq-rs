@@ -205,6 +205,9 @@ impl SubscriberNameRegistry {
 }
 
 impl Subscriber {
+    pub fn observe_request_allocations(&self, callback: Arc<dyn Fn(super::AllocationObservation) + Send + Sync>) -> Result<(), SessionError> {
+        self.request_id.observe_allocations(callback)
+    }
     pub(super) fn new(
         outgoing: Queue<Message>,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,

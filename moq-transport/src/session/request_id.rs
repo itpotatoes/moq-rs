@@ -29,13 +29,23 @@ pub struct RequestId {
 struct RequestIdInner {
     send: Mutex<SendState>,
     recv: Mutex<RecvState>,
+    observer: Mutex<Option<AllocationHook>>,
 }
+
+#[derive(Clone)]
+struct AllocationHook(Arc<dyn Fn(AllocationObservation) + Send + Sync>);
+impl std::fmt::Debug for AllocationHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("AllocationHook") }
+}
+#[derive(Debug, Clone, Copy)]
+pub struct AllocationObservation { pub request: Option<u64>, pub uses: u64, pub exhausted: bool }
 
 #[derive(Debug)]
 struct SendState {
     next: u64,
     peer_max: u64,
     blocked_sent_for: Option<u64>,
+    uses: u64,
 }
 
 #[derive(Debug)]
@@ -82,11 +92,13 @@ impl RequestId {
                     next: local_first_id,
                     peer_max,
                     blocked_sent_for: None,
+                    uses: 0,
                 }),
                 recv: Mutex::new(RecvState {
                     next_expected: peer_first_id,
                     our_max,
                 }),
+                observer: Mutex::new(None),
             }),
         }
     }
@@ -97,6 +109,8 @@ impl RequestId {
     /// `should_send_requests_blocked=true` once per max value.
     pub fn allocate(&self) -> Result<RequestIdAllocation, SessionError> {
         let mut send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
+        send.uses = send.uses.checked_add(1).ok_or(SessionError::Internal)?;
+        let uses = send.uses;
 
         if send.next >= send.peer_max {
             let should_send_requests_blocked = if send.blocked_sent_for == Some(send.peer_max) {
@@ -106,10 +120,13 @@ impl RequestId {
                 true
             };
 
-            return Ok(RequestIdAllocation::Blocked {
+            let result = RequestIdAllocation::Blocked {
                 max_request_id: send.peer_max,
                 should_send_requests_blocked,
-            });
+            };
+            drop(send);
+            self.observe(AllocationObservation { request: None, uses, exhausted: true });
+            return Ok(result);
         }
 
         let id = send.next;
@@ -118,7 +135,22 @@ impl RequestId {
             .checked_add(2)
             .ok_or(SessionError::TooManyRequests)?;
         send.blocked_sent_for = None;
+        drop(send);
+        self.observe(AllocationObservation { request: Some(id), uses, exhausted: false });
         Ok(RequestIdAllocation::Allocated(id))
+    }
+
+    /// Install before the first allocation, so setup/retry uses cannot be lost.
+    pub fn observe_allocations(&self, callback: Arc<dyn Fn(AllocationObservation) + Send + Sync>) -> Result<(), SessionError> {
+        let send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
+        let mut observer = self.inner.observer.lock().map_err(|_| SessionError::Internal)?;
+        if send.uses != 0 || observer.is_some() { return Err(SessionError::Internal); }
+        *observer = Some(AllocationHook(callback));
+        Ok(())
+    }
+    fn observe(&self, observation: AllocationObservation) {
+        let observer = self.inner.observer.lock().unwrap().clone();
+        if let Some(observer) = observer { (observer.0)(observation); }
     }
 
     /// Apply a peer MAX_REQUEST_ID update to the outbound allocator.
@@ -195,6 +227,24 @@ mod tests {
     fn client_ids(peer_max: u64, our_max: u64) -> RequestId {
         // local client sends even, peer server sends odd
         RequestId::new(0, peer_max, our_max, 1)
+    }
+
+    #[test]
+    fn observation_includes_setup_retry_and_repeated_exhaustion() {
+        let ids=client_ids(2,16_384);
+        let records=Arc::new(Mutex::new(Vec::new()));
+        let output=records.clone();
+        ids.observe_allocations(Arc::new(move |event|output.lock().unwrap().push(event))).unwrap();
+        assert!(ids.observe_allocations(Arc::new(|_|{})).is_err());
+        assert_eq!(ids.allocate().unwrap(),RequestIdAllocation::Allocated(0));
+        for _ in 0..2 {assert!(matches!(ids.allocate().unwrap(),RequestIdAllocation::Blocked{..}));}
+        ids.apply_max_request_id(&MaxRequestId{request_id:16_384}).unwrap();
+        assert_eq!(ids.allocate().unwrap(),RequestIdAllocation::Allocated(2));
+        let observed=records.lock().unwrap();
+        assert_eq!(observed.iter().map(|o|(o.request,o.uses,o.exhausted)).collect::<Vec<_>>(),
+            vec![(Some(0),1,false),(None,2,true),(None,3,true),(Some(2),4,false)]);
+        let late=client_ids(16_384,16_384);late.allocate().unwrap();
+        assert!(late.observe_allocations(Arc::new(|_|{})).is_err());
     }
 
     fn server_ids(peer_max: u64, our_max: u64) -> RequestId {

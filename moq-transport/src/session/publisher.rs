@@ -132,6 +132,9 @@ pub struct Publisher {
     /// Local mapping from MoQT publisher priority to quinn stream priority.
     data_priority_mapping: DataPriorityMapping,
 
+    /// Shared by every Publisher clone and opt-in publication on this session.
+    publication: Arc<super::PublicationSession>,
+
     /// The owning session's `object_trace` ordinal (0 outside a `Session`);
     /// observation identity only, never sent on the wire.
     trace_session: u64,
@@ -160,6 +163,7 @@ impl Publisher {
             pending_requests,
             mlog,
             data_priority_mapping,
+            publication: Arc::new(super::PublicationSession::default()),
             trace_session: 0,
         }
     }
@@ -174,6 +178,14 @@ impl Publisher {
 
     pub(super) fn data_priority_mapping(&self) -> DataPriorityMapping {
         self.data_priority_mapping
+    }
+
+    pub fn publication_session(&self) -> Arc<super::PublicationSession> {
+        self.publication.clone()
+    }
+
+    pub fn observe_request_allocations(&self, callback: Arc<dyn Fn(super::AllocationObservation) + Send + Sync>) -> Result<(), SessionError> {
+        self.request_id.observe_allocations(callback)
     }
 
     pub async fn accept(

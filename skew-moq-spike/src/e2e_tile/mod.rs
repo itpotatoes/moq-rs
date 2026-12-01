@@ -1,5 +1,9 @@
-//! Shared contracts for the exploratory e2e tile pilot. No engines or transport.
+//! Shared contracts and the publisher for the exploratory e2e tile pilot.
 pub mod contract;
 pub mod log;
 pub mod pose;
 pub mod setup;
+pub mod wire;
+pub mod content;
+pub mod publisher_log;
+pub mod publisher;

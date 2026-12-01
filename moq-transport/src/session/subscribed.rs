@@ -17,6 +17,9 @@ use crate::{data, message, serve};
 
 use super::{DeliveryFilter, Publisher, SessionError, SubscribeInfo, Writer};
 
+mod publication;
+pub use publication::*;
+
 // This file defines Publisher handling of inbound Subscriptions
 
 /// Draft-16 §10.4.3 RESET_STREAM code for an object delivery timeout.
@@ -32,6 +35,7 @@ struct ObjectForwarderState {
     /// PUBLISH_DONE or REQUEST_ERROR because the subscriber already terminated.
     unsubscribed: bool,
     closed: Result<(), ServeError>,
+    publication_unsubscribe: Option<publication::UnsubscribeHook>,
 }
 
 impl ObjectForwarderState {
@@ -67,6 +71,7 @@ impl Default for ObjectForwarderState {
             delivery_timeout_resets: 0,
             unsubscribed: false,
             closed: Ok(()),
+            publication_unsubscribe: None,
         }
     }
 }
@@ -1085,8 +1090,14 @@ pub(super) struct ObjectForwarderRecv {
 
 impl ObjectForwarderRecv {
     pub fn recv_unsubscribe(&mut self) -> Result<(), ServeError> {
+        // The application observes/removes the incarnation under its production
+        // lock before transport cancellation can drop any object futures.
         let state = self.state.lock();
         state.closed.clone()?;
+        // Serialize hook installation with the observation; the hook never
+        // calls transport and finishes before cancellation wakes forwarders.
+        let hook = state.publication_unsubscribe.clone();
+        if let Some(hook) = hook { (hook.0)(); }
 
         if let Some(mut state) = state.into_mut() {
             state.unsubscribed = true;
