@@ -622,6 +622,15 @@ impl Subscriber {
         Ok(())
     }
 
+    /// Opt-in drain: release the active name, but keep the old request and alias
+    /// distinct from a subsequent incarnation of that name.
+    pub(super) fn retain_subscribe_route(&mut self, id: u64) {
+        if let Ok(mut subscribes) = self.subscribes.lock() {
+            if let Some(subscribe) = subscribes.get_mut(&id) { subscribe.retained = true; }
+        }
+        if let Ok(mut names) = self.subscriber_names.lock() { names.remove_by_request_id(id); }
+    }
+
     /// Remove a subscribe from our map of active subscribes, the alias map, and subscriber_names.
     pub(super) fn remove_subscribe(&mut self, id: u64) -> Option<SubscribeRecv> {
         let _ = self.pending_requests.remove(id);
@@ -793,6 +802,10 @@ impl Subscriber {
     /// push).  The request id alone does not tell us which map to look in,
     /// so we check both.
     fn recv_publish_done(&mut self, msg: &message::PublishDone) -> Result<(), SessionError> {
+        // A control FIN is not proof that every independently ordered subgroup
+        // has arrived. The explicit drain owner releases this route at its bound.
+        if self.subscribes.lock().map_err(|_| SessionError::Internal)?
+            .get(&msg.id).is_some_and(|s| s.retained) { return Ok(()); }
         // Check SUBSCRIBE-initiated subscriptions first.
         if let Some(subscribe) = self.remove_subscribe(msg.id) {
             let err = if msg.status_code == message::PublishDoneCode::TrackEnded as u64 {

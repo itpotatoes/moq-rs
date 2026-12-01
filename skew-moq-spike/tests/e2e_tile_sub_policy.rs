@@ -231,3 +231,116 @@ fn late_timeout_side_effects_are_observed_now_without_renewing_deadline()->Resul
         matches!(e.row,Row::Timeout {deadline_us,..} if deadline_us==ISSUE+300_000) && e.at==ISSUE+300_017));
     Ok(())
 }
+
+#[test]
+fn c10_activation_after_elapsed_deadline_cannot_defeat_timeout()->Result<()> {
+    let (mut c,mut l)=start()?;
+    c.process_elapsed_timer(800_000,&mut l)?;
+    let inputs=l.issued.iter().map(activation).collect();
+    c.process_observations(800_017,inputs,&mut l)?;
+    assert_eq!(l.cuts.len(),3,"500000 issuance: 800017 activation is after the 800000 deadline");
+    assert!(l.cuts.iter().all(|(at,_)|*at==800_017),"cuts use processing time");
+    assert!(!c.initial_ready());
+    let rows=c.drain_rows();
+    assert_eq!(rows.iter().filter(|e|matches!(e.row,Row::Timeout {deadline_us:800_000,..}) && e.at==800_017).count(),3);
+    assert_eq!(rows.iter().filter(|e|matches!(e.row,Row::ActivationReceived {disposition:ActivationDisposition::IgnoredClosed,..})).count(),3);
+    Ok(())
+}
+
+#[test]
+fn c10_activation_equal_to_elapsed_deadline_still_wins()->Result<()> {
+    let (mut c,mut l)=start()?;
+    c.process_elapsed_timer(800_000,&mut l)?;
+    let inputs=l.issued.iter().map(activation).collect();
+    c.process_observations(800_000,inputs,&mut l)?;
+    assert!(l.cuts.is_empty());assert!(c.initial_ready());
+    assert!(!c.drain_rows().iter().any(|e|matches!(e.row,Row::Timeout {..})));
+    Ok(())
+}
+
+#[test]
+fn c10_late_probe_activation_rolls_back_at_processing_time()->Result<()> {
+    let mut h=Harness::new(false)?;
+    h.advance(T0+200_000)?;h.activation_delay=None;h.advance(T0+300_000)?;
+    let entrants=h.l.issued[3..].to_vec();
+    while h.c.next_timer().is_some_and(|t|t<=T0+600_000) {
+        let at=h.c.next_timer().unwrap();h.c.process_elapsed_timer(at,&mut h.l)?;
+    }
+    h.c.process_observations(T0+600_017,entrants.iter().map(activation).collect(),&mut h.l)?;
+    assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
+    assert_eq!(h.l.cuts.len(),6);
+    assert!(h.l.cuts.iter().all(|(at,_)|*at==T0+600_017));
+    Ok(())
+}
+
+#[test]
+fn c10_missing_base_fails_despite_complete_enhancement_obligations()->Result<()> {
+    let mut h=Harness::new(true)?;h.advance(T0+40_000)?;
+    for events in h.events.values_mut() {
+        events.retain(|e|!matches!(e,Input::Completion(c) if c.object.subscription.track.as_str()=="base" && c.object.frame==1));
+    }
+    h.advance(T0+133_333)?;
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {
+        frame:1,outcome:FrameOutcome::Failure,obligation_bytes,timely_bytes,..} if obligation_bytes>0 && timely_bytes==obligation_bytes)),
+        "a complete enhancement numerator cannot replace the base prerequisite");
+    Ok(())
+}
+
+#[test]
+fn c10_first_completion_after_transaction_deadline_closes_by_deadline()->Result<()> {
+    for late in [0,17] {
+        let mut h=Harness::new(true)?;h.advance(T0)?;h.deliver_enh=false;h.advance(T0+199_999)?;
+        let entrants=h.l.issued[3..].to_vec();
+        h.c.process_elapsed_timer(T0+200_000,&mut h.l)?;
+        h.c.drain_rows();
+        let at=T0+200_000+late;
+        let inputs=entrants.iter().map(|s|Input::Completion(Completion {
+            object:ObjectKey {subscription:s.clone(),phase:Phase::Run,frame:1},bytes:40,
+            first_us:at,last_us:at,completed_us:at,valid:true})).collect();
+        h.c.process_observations(at,inputs,&mut h.l)?;
+        let rows=h.c.drain_rows();
+        let close=rows.iter().position(|e|matches!(e.row,Row::TransactionClose {..})).unwrap();
+        let completion=rows.iter().position(|e|matches!(e.row,Row::ObjectCompletion {..})).unwrap();
+        if late==0 {
+            assert!(matches!(rows[close].row,Row::TransactionClose {outcome:TransactionOutcome::Ready,..}));
+            assert!(completion<close);
+        } else {
+            assert!(matches!(rows[close].row,Row::TransactionClose {outcome:TransactionOutcome::Deadline,..}),
+                "first completion observed 17 us after deadline cannot turn it into ready");
+            assert!(close<completion);assert_eq!(rows[close].at,at);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn c10_ontime_activation_is_accepted_even_when_processing_is_late()->Result<()> {
+    for observed in [799_999,800_000] {
+        let (mut c,mut l)=start()?;c.process_elapsed_timer(800_000,&mut l)?;
+        let inputs=l.issued.iter().map(|s|match activation(s) {
+            Input::Activation(control)=>Input::ActivationObserved {control,completed_us:observed},_=>unreachable!(),
+        }).collect();
+        c.process_observations(800_017,inputs,&mut l)?;
+        assert!(c.initial_ready());assert!(l.cuts.is_empty());
+        assert!(!c.drain_rows().iter().any(|e|matches!(e.row,Row::Timeout {..})));
+    }
+    Ok(())
+}
+
+#[test]
+fn c10_delayed_maturity_uses_actual_completion_stamp()->Result<()> {
+    let mut h=Harness::new(true)?;h.advance(T0+40_000)?;
+    let mut deferred=Vec::new();
+    for events in h.events.values_mut() {
+        let mut keep=Vec::new();
+        for input in std::mem::take(events) {
+            if matches!(&input,Input::Completion(c) if c.object.frame==1){deferred.push(input);}else{keep.push(input);}
+        }
+        *events=keep;
+    }
+    h.advance(T0+133_332)?;
+    h.c.process_elapsed_timer(T0+133_333,&mut h.l)?;
+    h.c.process_observations(T0+133_350,deferred,&mut h.l)?;
+    assert!(h.c.drain_rows().iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {frame:1,outcome:FrameOutcome::Success,..})));
+    Ok(())
+}

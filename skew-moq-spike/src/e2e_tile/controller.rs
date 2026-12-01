@@ -29,12 +29,15 @@ pub struct Completion {
 #[derive(Clone)]
 pub enum Input {
     Activation(ControlRecord), Completion(Completion),
+    /// Runtime control-object completion, distinct from actor processing time.
+    ActivationObserved {control:ControlRecord, completed_us:u64},
     Result { subscription: SubscriptionKey, outcome: RequestOutcome, detail: String },
 }
 impl Input {
     fn order(&self) -> (u8, Id) {
         match self {
             Self::Activation(c) => (0, (c.track.clone(), c.incarnation)),
+            Self::ActivationObserved {control:c,..} => (0, (c.track.clone(), c.incarnation)),
             Self::Completion(c) => (1, id(&c.object.subscription)),
             Self::Result { subscription, .. } => (2, id(subscription)),
         }
@@ -148,7 +151,7 @@ impl Controller {
         let mut times = Vec::new();
         if self.scheduled && self.next_epoch < 400 && !self.pending_epoch { times.push(self.t0+self.next_epoch*EPOCH_US); }
         if self.scheduled && self.next_frame < 1200 { times.push(self.t0+self.next_frame*1_000_000/30); }
-        if let Some(f) = self.frames.iter().find(|f| !f.evaluated) { times.push(f.reference+100_000); }
+        if let Some(f) = self.frames.iter().find(|f| !f.evaluated && self.timer_watermark.is_none_or(|w|f.reference+100_000>w)) { times.push(f.reference+100_000); }
         for s in self.subs.values().filter(|s| s.closed.is_none()) {
             if s.activation.is_none() && self.timer_watermark.is_none_or(|w|s.issued+ACTIVATION_US>w) { times.push(s.issued+ACTIVATION_US); }
             if let Some(t) = s.retirement {if self.timer_watermark.is_none_or(|w|t>w){times.push(t);}}
@@ -176,10 +179,15 @@ impl Controller {
         ensure!(self.next_timer().is_none_or(|t| t >= at), "required timer skipped");
         self.now = at;
         if historical {self.timer_watermark=Some(at);}
+        if !historical {self.overdue(at,&inputs,link)?;}
         inputs.sort_by_key(Input::order);
         for event in inputs {
             match event {
                 Input::Activation(c) => self.activation(at,c)?,
+                Input::ActivationObserved {control,completed_us} => {
+                    ensure!(completed_us<=at,"activation observed in the future");
+                    self.activation_at(at,completed_us,control)?;
+                },
                 Input::Completion(c) => self.completion(at,c)?,
                 Input::Result { subscription, outcome, detail } => self.result(at,subscription,outcome,detail,link)?,
             }
@@ -197,7 +205,9 @@ impl Controller {
             .map(|(k,_)|k.clone()).collect();
         for key in buffers {self.drop_buffer(at,&key);}
         if !historical{self.retire(at,link);}
-        self.mature(at)?;
+        // Reader stamps, not a delayed actor wake, decide timely completion.
+        // Reconstruct references first, then evaluate with the queued evidence.
+        if !historical {self.mature(at)?;}
         for (at,row) in std::mem::take(&mut self.deferred_decisions){self.emit(at,row);}
         if self.scheduled && self.next_epoch<400 && (self.pending_epoch || at == self.t0+self.next_epoch*EPOCH_US) {
             if defer_epoch {self.pending_epoch=true;}
@@ -215,6 +225,9 @@ impl Controller {
         Ok(())
     }
     fn activation(&mut self, at: u64, c: ControlRecord) -> Result<()> {
+        self.activation_at(at,at,c)
+    }
+    fn activation_at(&mut self,at:u64,observed:u64,c:ControlRecord)->Result<()> {
         c.validate()?; ensure!(c.session == self.session, "activation session mismatch");
         let key = (c.track.clone(),c.incarnation);
         let s = self.subs.get(&key).ok_or_else(||anyhow::anyhow!("activation without request"))?;
@@ -224,7 +237,7 @@ impl Controller {
         if disposition == ActivationDisposition::IgnoredClosed { return Ok(()); }
         let s = self.subs.get_mut(&key).unwrap();
         ensure!(s.activation.is_none(), "duplicate activation");
-        s.activation=Some(c); s.activation_received=Some(at);
+        s.activation=Some(c); s.activation_received=Some(observed);
         let mut buffered = std::mem::take(&mut s.buffer);
         while let Some(b) = buffered.pop_front() {
             self.emit(at,Row::PreActivationBuffer { object:b.completion.object.clone(), disposition:BufferDisposition::Applied,
@@ -234,6 +247,38 @@ impl Controller {
             self.apply_completion(b.completion);
         }
         for index in 0..self.frames.len() { self.add_obligation(index,&key,at)?; }
+        Ok(())
+    }
+    fn overdue(&mut self,at:u64,inputs:&[Input],link:&mut impl Link)->Result<()> {
+        let activation_before=|key:&Id,deadline:u64|inputs.iter().find_map(|input|match input {
+            Input::ActivationObserved {control,completed_us} if (control.track.clone(),control.incarnation)==*key && *completed_us<=deadline=>Some(control),
+            Input::Activation(control) if (control.track.clone(),control.incarnation)==*key && at<=deadline=>Some(control),
+            _=>None,
+        });
+        loop {
+            let timeout=self.subs.iter().filter(|(key,s)|s.closed.is_none() && s.activation.is_none()
+                && s.issued+ACTIVATION_US<at && activation_before(key,s.issued+ACTIVATION_US).is_none())
+                .map(|(key,s)|(s.issued+ACTIVATION_US,key.clone())).min();
+            let transaction=self.transaction.as_ref().filter(|t|t.deadline<at && !t.entering.iter().all(|key| {
+                let s=&self.subs[key];
+                s.closed.is_some() || s.ready.is_some() || inputs.iter().any(|input|match input {
+                    Input::Completion(c) if id(&c.object.subscription)==*key && c.valid && c.completed_us<=t.deadline=> {
+                        s.eligible(c.object.phase,c.object.frame) || activation_before(key,t.deadline).is_some_and(|a|
+                            a.phase==Phase::Warmup && c.object.phase==Phase::Run || a.phase==c.object.phase && c.object.frame>=a.first_frame)
+                    },_=>false,
+                })
+            })).map(|t|t.deadline);
+            if let Some((deadline,key))=timeout.as_ref().filter(|(d,_)|transaction.is_none_or(|t|*d<=t)) {
+                let s=self.subs[key].clone();
+                self.emit(at,Row::Timeout {subscription:s.key,transaction:s.transaction,instance:s.instance,
+                    deadline_us:*deadline,reason:"activation_timeout".into()});
+                self.failed(at,key,link)?;
+            } else if transaction.is_some() {
+                let t=self.transaction.take().unwrap();let mut cuts=Vec::new();
+                for key in &t.leaving {if let Some(cut)=self.cut(at,key,"transaction deadline",link){cuts.push(cut);}}
+                self.close_transaction(at,t,TransactionOutcome::Deadline,cuts);
+            } else {break;}
+        }
         Ok(())
     }
     fn completion(&mut self, at: u64, c: Completion) -> Result<()> {

@@ -2,16 +2,17 @@
 use anyhow::{ensure,Context,Result};
 use moq_transport::{coding::TrackNamespace,serve::{Track as MoqTrack,TrackReader,TrackReaderMode,SubgroupReader},
     session::{Subscriber,Subscribe}};
-use std::{collections::{BTreeMap,BTreeSet},path::PathBuf,sync::Arc,time::Duration};
+use std::{collections::{BTreeMap,BTreeSet},path::PathBuf,sync::{Arc,atomic::{AtomicU64,Ordering}},time::Duration};
 use tokio::{sync::{mpsc,watch},task::JoinSet};
 use super::{content::Content,contract::{Arm,Class,Phase,Track,MAX_REQUEST_ID},controller::{Controller,Completion,Input,Link},
     finalization::Finalization,log::*,publisher::{PhaseFile,HORIZON_OFFSET_US,RELEASE_OFFSET_US,FINAL_OFFSET_US,sleep_until},
     publisher_log::PublisherLog,wire::{SubscriptionBinding,decode_control,decode_media}};
 use super::setup::{bind_run,BoundPoseReader};
+use super::retirement::RetainedRoutes;
 
 type Id=(Track,u64);
 enum Received {
-    Object {subscription:SubscriptionKey,bytes:Vec<u8>,first:u64,last:u64},
+    Object {subscription:SubscriptionKey,bytes:Vec<u8>,first:u64,last:u64,completed:u64},
     Result {subscription:SubscriptionKey,outcome:RequestOutcome,detail:String},
     Fault(String),
 }
@@ -21,8 +22,22 @@ pub struct ReceiverConfig {
 }
 pub struct ReceiverLink {
     subscriber:Subscriber, session:String,content:Arc<Content>,tx:mpsc::Sender<Received>,
-    prepared:BTreeMap<Id,(Subscribe,TrackReader)>,live:BTreeMap<Id,watch::Sender<bool>>,
+    prepared:BTreeMap<Id,(Subscribe,TrackReader)>,live:BTreeMap<Id,ReceiveRoute>,
+    retained:RetainedRoutes<Id,ReceiveRoute>,route_error:bool,
+    horizon:Arc<AtomicU64>,
     tasks:JoinSet<(String,Result<()>)>,log:Arc<PublisherLog>,
+}
+struct ReceiveRoute {handle:Arc<Subscribe>,stop:watch::Sender<bool>,until:Arc<AtomicU64>}
+impl ReceiveRoute {
+    fn release(&self){self.handle.release_receive_route();let _=self.stop.send(true);}
+}
+impl Drop for ReceiveRoute {fn drop(&mut self){self.release();}}
+impl ReceiverLink {
+    fn expire_routes(&mut self,at:u64){drop(self.retained.expire(at));}
+    fn stop_receiving(&mut self,at:u64) {
+        self.retained.set_horizon(at);self.expire_routes(at);
+        for route in self.live.values(){route.release();}
+    }
 }
 impl Link for ReceiverLink {
     fn allocate(&mut self,track:&Track,incarnation:u64)->Result<u64> {
@@ -37,7 +52,9 @@ impl Link for ReceiverLink {
         ensure!(key.request==Some(handle.info.id),"prepared request identity mismatch");
         handle.send_request();
         let (cancel,mut cancelled)=watch::channel(false);
-        self.live.insert((key.track.clone(),key.incarnation),cancel);
+        let handle=Arc::new(handle);
+        let until=Arc::new(AtomicU64::new(u64::MAX));let horizon=self.horizon.clone();
+        self.live.insert((key.track.clone(),key.incarnation),ReceiveRoute {handle:handle.clone(),stop:cancel,until:until.clone()});
         let key=key.clone();let tx=self.tx.clone();let content=self.content.clone();let log=self.log.clone();
         self.tasks.spawn(async move {
             let name=format!("subscription {}/{}",key.track,key.incarnation);
@@ -47,30 +64,33 @@ impl Link for ReceiverLink {
                 let detail=accepted.as_ref().err().map(ToString::to_string).unwrap_or_default();
                 tx.send(Received::Result {subscription:key.clone(),outcome,detail}).await.context("receiver event channel closed")?;
                 if accepted.is_err(){return Ok(());}
-                // UNSUBSCRIBE stops future production, but previously handed-off
-                // streams remain valid receipt evidence. Keep reading them to EOF.
-                let mut handle=Some(handle);
-                let mut reading=Box::pin(read_track(reader,key,content,tx.clone(),log));
-                tokio::select! {
-                    result=&mut reading=>result,
-                    _=cancelled.changed()=>{drop(handle.take());reading.await},
-                }
+                read_track(reader,key,content,tx.clone(),log,cancelled,until,horizon).await
             }.await;
             if let Err(error)=&result {let _=tx.send(Received::Fault(format!("{name}: {error:#}"))).await;}
             (name,result)
         });
         Ok(())
     }
-    fn unsubscribe(&mut self,_at:u64,key:&SubscriptionKey) {
-        if let Some(cancel)=self.live.remove(&(key.track.clone(),key.incarnation)){let _=cancel.send(true);}
+    fn unsubscribe(&mut self,at:u64,key:&SubscriptionKey) {
+        self.expire_routes(at);
+        let id=(key.track.clone(),key.incarnation);
+        if let Some(route)=self.live.remove(&id) {
+            route.until.store(at.saturating_add(super::retirement::ROUTE_DRAIN_US),Ordering::SeqCst);
+            route.handle.unsubscribe_retain_route();
+            if self.retained.retain(id,at,route).is_err(){self.log.error();self.route_error=true;}
+            self.expire_routes(at);
+        }
     }
 }
-async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,log:Arc<PublisherLog>)->Result<()> {
-    let mode=match reader.mode().await {Ok(mode)=>mode,Err(_)=>return Ok(())};
+async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,log:Arc<PublisherLog>,mut stopped:watch::Receiver<bool>,until:Arc<AtomicU64>,horizon:Arc<AtomicU64>)->Result<()> {
+    if *stopped.borrow(){return Ok(());}
+    let mode=tokio::select! {mode=reader.mode()=>match mode {Ok(mode)=>mode,Err(_)=>return Ok(())},_=stopped.changed()=>return Ok(())};
     let TrackReaderMode::Subgroups(mut groups)=mode else {anyhow::bail!("unexpected track mode");};
     let mut tasks=JoinSet::new();
+    let mut forced=false;
     loop {
         tokio::select! {
+            _=stopped.changed()=>{forced=true;tasks.abort_all();break;},
             joined=tasks.join_next(),if !tasks.is_empty()=>{group_join(&log,joined.unwrap(),false)?;},
             next=groups.next()=>match next {
                 Ok(Some(group))=>{
@@ -78,14 +98,19 @@ async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,
                     let priority=match key.track.class(){Class::Haptic=>0,Class::Control=>1,Class::Base=>2,Class::Enhancement=>3};
                     ensure!(group.priority==priority,"unexpected object priority");
                     let name=format!("group {}/{}/{}",key.track,key.incarnation,group.group_id);
-                    let key=key.clone();let content=content.clone();let tx=tx.clone();
-                    tasks.spawn(async move{(name,read_group(group,key,content,tx).await)});
+                    let key=key.clone();let content=content.clone();let tx=tx.clone();let until=until.clone();let horizon=horizon.clone();
+                    tasks.spawn(async move{(name,read_group(group,key,content,tx,until,horizon).await)});
                 },
                 Ok(None)|Err(_)=>break,
             }
         }
     }
-    while let Some(joined)=tasks.join_next().await{group_join(&log,joined,false)?;}
+    while !tasks.is_empty() {
+        tokio::select! {
+            _=stopped.changed(),if !forced=>{forced=true;tasks.abort_all();},
+            joined=tasks.join_next()=>{group_join(&log,joined.unwrap(),forced)?;},
+        }
+    }
     Ok(())
 }
 fn group_join(log:&PublisherLog,joined:std::result::Result<(String,Result<()>),tokio::task::JoinError>,forced:bool)->Result<()> {
@@ -95,7 +120,7 @@ fn group_join(log:&PublisherLog,joined:std::result::Result<(String,Result<()>),t
         Err(error)=>{log.error();log.emit(crate::now_us(),Row::TaskJoin {task:format!("group task {}",error.id()),forced,outcome:JoinOutcome::Panicked});Err(error.into())},
     }
 }
-async fn read_group(mut group:SubgroupReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>)->Result<()> {
+async fn read_group(mut group:SubgroupReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,until:Arc<AtomicU64>,horizon:Arc<AtomicU64>)->Result<()> {
     let max=if key.track.as_str()=="ctl"{16_384}else if key.track.as_str()=="haptic"{4096}
         else{(0..300).map(|i|content.catalogue.payload(i,&key.track).unwrap().bytes).max().unwrap()+32} as usize;
     loop {
@@ -115,7 +140,11 @@ async fn read_group(mut group:SubgroupReader,key:SubscriptionKey,content:Arc<Con
             }
         }
         let first=first.context("zero-byte transport object")?;
-        tx.send(Received::Object {subscription:key.clone(),bytes,first,last}).await.context("receiver event channel closed")?;
+        let completed=crate::now_us();
+        // A late actor wake cannot extend either receive bound. The route map
+        // is released on that wake; no bytes completed beyond it become evidence.
+        if completed>until.load(Ordering::SeqCst).min(horizon.load(Ordering::SeqCst)){return Ok(());}
+        tx.send(Received::Object {subscription:key.clone(),bytes,first,last,completed}).await.context("receiver event channel closed")?;
     }
 }
 
@@ -152,11 +181,12 @@ impl ReceiverEngine {
         for event in events {match event {
             Received::Fault(error)=>anyhow::bail!("{error}"),
             Received::Result {subscription,outcome,detail}=>inputs.push(Input::Result {subscription,outcome,detail}),
-            Received::Object {subscription,bytes,first,last}=>{
+            Received::Object {subscription,bytes,first,last,completed}=>{
+                ensure!(completed<=at,"completion observed in the future");
                 let (phase,frame)=if subscription.track.as_str()=="ctl" {
                     let (_,phase,frame,control)=decode_control(&bytes)?;
                     ensure!(control.session==self.config.session,"control session mismatch");
-                    inputs.push(Input::Activation(control));(phase,frame)
+                    inputs.push(Input::ActivationObserved {control,completed_us:completed});(phase,frame)
                 }else{
                     let (_,phase,frame,payload)=decode_media(&subscription.track,&bytes)?;
                     let count=if subscription.track.as_str()=="haptic"{3600}else{1200};
@@ -166,7 +196,7 @@ impl ReceiverEngine {
                 };
                 ensure!(self.seen.insert((subscription.track.clone(),subscription.incarnation,phase==Phase::Run,frame)),"duplicate complete object identity");
                 inputs.push(Input::Completion(Completion {object:ObjectKey {subscription,phase,frame},bytes:bytes.len() as u64,
-                    first_us:first,last_us:last,completed_us:at,valid:true}));
+                    first_us:first,last_us:last,completed_us:completed,valid:true}));
             },
         }}
         Ok(inputs)
@@ -191,7 +221,9 @@ impl ReceiverEngine {
         namespace.ok()?;
         let (tx,mut rx)=mpsc::channel(256);
         let mut link=ReceiverLink {subscriber,session:self.config.session.clone(),content:self.content.clone(),tx,
-            prepared:BTreeMap::new(),live:BTreeMap::new(),tasks:JoinSet::new(),log:self.log.clone()};
+            prepared:BTreeMap::new(),live:BTreeMap::new(),retained:RetainedRoutes::new(u64::MAX),route_error:false,
+            horizon:Arc::new(AtomicU64::new(u64::MAX)),
+            tasks:JoinSet::new(),log:self.log.clone()};
         let mut controller=Controller::new_before_phase(self.config.session.clone(),self.config.arm,self.config.fixed,self.content.catalogue.clone())?;
         controller.warmup(crate::now_us(),&mut link)?;self.flush(&mut controller);
         let setup_end=crate::now_us()+self.config.setup_timeout.as_micros() as u64;
@@ -202,11 +234,16 @@ impl ReceiverEngine {
                 ensure!(!*stopped.borrow(),"receiver stopped before observation horizon");
                 let mut events=Vec::new();while let Ok(event)=rx.try_recv(){events.push(event);}
                 let now=crate::now_us();
+                link.expire_routes(now);
+                ensure!(!link.route_error,"retained receive route limit exceeded");
                 if let Some(p)=&phase {
                     if now>=p.t0_us+HORIZON_OFFSET_US {
+                        link.stop_receiving(p.t0_us+HORIZON_OFFSET_US);
                         while controller.next_timer().is_some_and(|t|t<=p.t0_us+HORIZON_OFFSET_US) {
                             let t=controller.next_timer().unwrap();controller.process_elapsed_timer(t,&mut link)?;self.flush(&mut controller);
                         }
+                        let inputs=self.decode(now,events)?;
+                        controller.process_observations(now,inputs,&mut link)?;self.flush(&mut controller);
                         self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::ScoringFrozen,effective_us:p.t0_us+HORIZON_OFFSET_US,identities:Vec::new()});
                         return Ok(p.t0_us+HORIZON_OFFSET_US);
                     }
@@ -233,6 +270,8 @@ impl ReceiverEngine {
                 }
                 if ready && phase.is_none() && self.config.phase_path.exists() {
                     let p=self.phase()?;controller.schedule_run(p.t0_us)?;
+                    link.retained.set_horizon(p.t0_us+HORIZON_OFFSET_US);
+                    link.horizon.store(p.t0_us+HORIZON_OFFSET_US,Ordering::SeqCst);
                     self.finalization=Some(Finalization::arm_receiver(&self.config.session,p.t0_us+FINAL_OFFSET_US));phase=Some(p);
                 }
                 if let Some(p)=&phase {
@@ -262,6 +301,7 @@ impl ReceiverEngine {
         }.await;
         if result.is_ok() {sleep_until(phase.as_ref().unwrap().t0_us+RELEASE_OFFSET_US).await;}
         let at=crate::now_us();controller.shutdown(at,&mut link);self.flush(&mut controller);
+        link.stop_receiving(at);
         self.log.emit(at,Row::Lifecycle {point:LifecyclePoint::TransportReleased,effective_us:at,identities:Vec::new()});
         let joined=tokio::time::timeout(Duration::from_secs(1),async {
         while let Some(joined)=link.tasks.join_next().await {
@@ -280,7 +320,7 @@ impl ReceiverEngine {
             }
         }
         if controller.max_live()>40 || controller.allocation_uses()>=4096 {self.log.error();}
-        println!("{}",serde_json::json!({"event":"receiver_counts","session":self.config.session,"max_live":controller.max_live(),"requests":controller.allocation_uses()}));
+        println!("{}",serde_json::json!({"event":"receiver_counts","session":self.config.session,"max_live":controller.max_live(),"max_retained_routes":link.retained.peak(),"requests":controller.allocation_uses()}));
         drop(namespace);result
     }
 }

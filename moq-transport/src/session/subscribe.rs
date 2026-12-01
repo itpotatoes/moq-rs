@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2023-2024 Luke Curley and contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::ops;
+use std::{ops, sync::atomic::{AtomicBool, Ordering}};
 
 use crate::{
     coding::{KeyValuePairs, Location, TrackName, TrackNamespace},
@@ -182,6 +182,7 @@ pub struct Subscribe {
     state: State<SubscribeState>,
     subscriber: Subscriber,
     sent: bool,
+    unsubscribed: AtomicBool,
 
     pub info: SubscribeInfo,
 }
@@ -217,12 +218,14 @@ impl Subscribe {
             state: send,
             subscriber,
             sent: false,
+            unsubscribed: AtomicBool::new(false),
             info,
         };
 
         let recv = SubscribeRecv {
             state: recv,
             writer: Some(track.into()),
+            retained: false,
         };
 
         Ok((send, recv))
@@ -238,6 +241,22 @@ impl Subscribe {
             track_name: self.info.track_name.clone(),
             params: self.info.params.clone(),
         });
+    }
+
+    /// Send UNSUBSCRIBE now, but retain the incarnation's receive route until
+    /// `release_receive_route` or drop. The caller MUST enforce a bounded drain.
+    /// This transport cannot certify both publisher end and all-streams end:
+    /// publication forwarding suppresses PUBLISH_DONE after an unsubscribe.
+    pub fn unsubscribe_retain_route(&self) {
+        if !self.sent || self.unsubscribed.swap(true, Ordering::SeqCst) { return; }
+        let mut subscriber = self.subscriber.clone();
+        subscriber.retain_subscribe_route(self.info.id);
+        subscriber.send_message(message::Unsubscribe { id: self.info.id });
+    }
+
+    /// End an explicitly retained route even when another Arc owns this handle.
+    pub fn release_receive_route(&self) {
+        self.subscriber.clone().remove_subscribe(self.info.id);
     }
 
     pub async fn closed(&self) -> Result<(), ServeError> {
@@ -281,7 +300,7 @@ impl Subscribe {
 
 impl Drop for Subscribe {
     fn drop(&mut self) {
-        if self.sent {
+        if self.sent && !self.unsubscribed.load(Ordering::SeqCst) {
             self.subscriber.send_message(message::Unsubscribe { id: self.info.id });
         }
         self.subscriber.remove_subscribe(self.info.id);
@@ -299,6 +318,7 @@ impl ops::Deref for Subscribe {
 pub(super) struct SubscribeRecv {
     state: State<SubscribeState>,
     writer: Option<TrackWriterMode>,
+    pub(super) retained: bool,
 }
 
 impl SubscribeRecv {
