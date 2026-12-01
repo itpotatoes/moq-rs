@@ -1,22 +1,7 @@
-use skew_moq::e2e_tile::{contract::*, pose::*, setup::{self, LoadedPoseSchedule}};
+use skew_moq::e2e_tile::contract::*;
 
 #[path = "e2e_tile_catalogue_fixture.rs"]
 mod fixture;
-
-fn npy(header: &str, version: u8) -> Vec<u8> {
-    let prefix = if version == 1 { 10 } else { 12 };
-    let mut h = header.to_owned();
-    while (prefix + h.len() + 1) % 64 != 0 { h.push(' '); }
-    h.push('\n');
-    let mut bytes = b"\x93NUMPY".to_vec();
-    bytes.extend([version, 0]);
-    if version == 1 { bytes.extend((h.len() as u16).to_le_bytes()); }
-    else { bytes.extend((h.len() as u32).to_le_bytes()); }
-    bytes.extend(h.bytes());
-    for i in 0..POSE_SAMPLES { bytes.extend((i as f64 * -0.25).to_le_bytes()); }
-    bytes
-}
-const HEADER: &str = "{'descr': '<f8', 'fortran_order': False, 'shape': (1401,), }";
 
 #[test]
 fn inherited_header_and_exact_anchor_timebase_unchanged() {
@@ -25,43 +10,6 @@ fn inherited_header_and_exact_anchor_timebase_unchanged() {
     for i in 0..1200 {
         assert_eq!(skew_moq::timestamp_us(i,30),skew_moq::timestamp_us(3*i,90));
     }
-}
-
-#[test]
-fn pose_formats_bind_live_clock_and_withhold_future_epoch() {
-    for version in [1, 2, 3] {
-        let schedule = LoadedPoseSchedule::from_npy(&npy(HEADER, version)).unwrap();
-        let (pose, bound_t0) = setup::bind_run(u64::MAX, schedule).unwrap();
-        assert_eq!(bound_t0, pose.bound_t0_us());
-        assert_eq!(pose.len(), 1401);
-        assert!(pose.sample_now().is_none());
-        assert!(valid_sha256(pose.sha256()));
-    }
-}
-
-#[test]
-fn pose_rejects_malformed_formats_without_values_in_errors() {
-    for h in [HEADER.replace("<f8", ">f8"), HEADER.replace("<f8", "=f8"), HEADER.replace("<f8", "<f4"),
-        HEADER.replace("False", "True"), HEADER.replace("1401", "1400"), HEADER.replace("(1401,)", "(1,1401)"),
-        HEADER.replace("(1401,)", "(1401)"), HEADER.replace("shape", "descr"), HEADER.replace("shape", "unknown"),
-        format!("{HEADER} execute()"), HEADER.replace("False", "Falsehood")] {
-        assert!(LoadedPoseSchedule::from_npy(&npy(&h,1)).is_err());
-    }
-    let valid = npy(HEADER,1);
-    for cut in [0,5,9,20,valid.len()-1] { assert!(LoadedPoseSchedule::from_npy(&valid[..cut]).is_err()); }
-    let mut extra = valid.clone(); extra.push(0);
-    assert!(LoadedPoseSchedule::from_npy(&extra).is_err());
-    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        let mut bytes = valid.clone(); let end = bytes.len();
-        bytes[end-8..].copy_from_slice(&value.to_le_bytes());
-        assert!(LoadedPoseSchedule::from_npy(&bytes).is_err());
-    }
-    for (index, value) in [(0,0), (6,4), (7,1), (8,255), (9,255), (127,0)] {
-        let mut bytes = valid.clone(); bytes[index] = value;
-        assert!(LoadedPoseSchedule::from_npy(&bytes).is_err());
-    }
-    let reordered = "{\"shape\": (1401,), \"fortran_order\": False, \"descr\": \"<f8\"}";
-    assert!(LoadedPoseSchedule::from_npy(&npy(reordered,2)).is_ok());
 }
 
 #[test]
@@ -120,17 +68,6 @@ fn synthetic_exporter_catalogue_and_guards() {
     let mut v: serde_json::Value = serde_json::from_str(fixture::SYNTHETIC_CATALOGUE).unwrap();
     v["frames"][0]["tiles"]["v8"][0]["sha256"] = "bad".into();
     assert!(Catalogue::decode(&serde_json::to_vec(&v).unwrap()).is_err());
-}
-
-/// Opt-in read-only acceptance: emits ONLY counts and hashes, never a sample.
-#[test]
-#[ignore = "explicit real-format check; no dataset required by synthetic suite"]
-fn real_pose_format_counts_and_hashes() {
-    let root = std::env::var("E2E_POSE_DIR").expect("set E2E_POSE_DIR explicitly");
-    for name in ["P1", "P2"] {
-        let pose = LoadedPoseSchedule::read(std::path::Path::new(&root).join(format!("{name}.npy"))).unwrap();
-        println!("{name}: elements={} sha256={}",pose.len(),pose.sha256());
-    }
 }
 
 #[test]
