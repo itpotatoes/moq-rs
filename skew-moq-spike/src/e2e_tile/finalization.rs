@@ -6,6 +6,12 @@ fn now_us()->u64 {
 pub struct Finalization {pub session:String,pub deadline_us:u64}
 impl Finalization {
     pub fn arm(session:&str,deadline_us:u64)->Self {
+        Self::arm_for(session,deadline_us,"publisher_end")
+    }
+    pub fn arm_receiver(session:&str,deadline_us:u64)->Self {
+        Self::arm_for(session,deadline_us,"receiver_end")
+    }
+    fn arm_for(session:&str,deadline_us:u64,event:&'static str)->Self {
         // The watchdog must not wait for Rust stdout's mutex, a full pipe, the
         // async runtime, the log queue, or the log writer's join/flush/fsync.
         unsafe {
@@ -16,25 +22,34 @@ impl Finalization {
         std::thread::Builder::new().name("publisher-finalisation-deadline".into()).spawn(move||{
             loop {
                 let now=now_us();
-                if now>deadline_us {watchdog.receipt_and_exit("finalisation_timeout",124,false,None);}
+                if now>deadline_us {watchdog.receipt_and_exit_for("finalisation_timeout",124,false,None,event);}
                 std::thread::sleep(std::time::Duration::from_micros((deadline_us-now).max(1)));
             }
         }).expect("start process deadline watchdog");
         Self{session:session.into(),deadline_us}
     }
     pub fn finish_and_exit(&self,clean:bool,errors:u64)->! {
-        if now_us()>self.deadline_us {self.receipt_and_exit("finalisation_timeout",124,false,Some(errors));}
-        self.receipt_and_exit(if clean{"completed"}else{"failed"},if clean{0}else{1},clean,Some(errors))
+        self.finish_for(clean,errors,"publisher_end")
+    }
+    pub fn finish_receiver_and_exit(&self,clean:bool,errors:u64)->! {
+        self.finish_for(clean,errors,"receiver_end")
+    }
+    fn finish_for(&self,clean:bool,errors:u64,event:&str)->! {
+        if now_us()>self.deadline_us {self.receipt_and_exit_for("finalisation_timeout",124,false,Some(errors),event);}
+        self.receipt_and_exit_for(if clean{"completed"}else{"failed"},if clean{0}else{1},clean,Some(errors),event)
     }
     pub fn failed_before_phase(session:&str,errors:u64)->! {
-        Self{session:session.into(),deadline_us:0}.receipt_and_exit("failed",1,false,Some(errors))
+        Self{session:session.into(),deadline_us:0}.receipt_and_exit_for("failed",1,false,Some(errors),"publisher_end")
     }
-    fn receipt_and_exit(&self,status:&str,code:i32,clean:bool,errors:Option<u64>)->! {
+    pub fn receiver_failed_before_phase(session:&str,errors:u64)->! {
+        Self{session:session.into(),deadline_us:0}.receipt_and_exit_for("failed",1,false,Some(errors),"receiver_end")
+    }
+    fn receipt_and_exit_for(&self,status:&str,code:i32,clean:bool,errors:Option<u64>,event:&str)->! {
         let now=now_us();
         if status=="completed" && now>self.deadline_us {
-            self.receipt_and_exit("finalisation_timeout",124,false,errors);
+            self.receipt_and_exit_for("finalisation_timeout",124,false,errors,event);
         }
-        let record=serde_json::json!({"schema":"e2e-finalisation-1","event":"publisher_end","session":self.session,
+        let record=serde_json::json!({"schema":"e2e-finalisation-1","event":event,"session":self.session,
             "status":status,"exit_code":code,"deadline_us":if self.deadline_us==0{None}else{Some(self.deadline_us)},
             "finished_us":now,"log_complete":clean,"within_exit_deadline":self.deadline_us!=0 && now<=self.deadline_us,
             "measurement_errors":errors,"result":if status=="completed"{"succeeded"}else{"failed"}});
@@ -45,7 +60,7 @@ impl Finalization {
         unsafe {
             let written=libc::write(libc::STDOUT_FILENO,bytes.as_ptr().cast(),bytes.len());
             if code==0 && now_us()>self.deadline_us {
-                self.receipt_and_exit("finalisation_timeout",124,false,errors);
+                self.receipt_and_exit_for("finalisation_timeout",124,false,errors,event);
             }
             libc::_exit(if code==0 && written!=bytes.len() as isize{1}else{code});
         }

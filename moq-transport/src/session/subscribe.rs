@@ -181,6 +181,7 @@ impl Default for SubscribeState {
 pub struct Subscribe {
     state: State<SubscribeState>,
     subscriber: Subscriber,
+    sent: bool,
 
     pub info: SubscribeInfo,
 }
@@ -215,6 +216,7 @@ impl Subscribe {
         let send = Subscribe {
             state: send,
             subscriber,
+            sent: false,
             info,
         };
 
@@ -226,7 +228,10 @@ impl Subscribe {
         Ok((send, recv))
     }
 
-    pub(super) fn send_request(&mut self) {
+    /// Queue the prepared request exactly once. Repeated calls are harmless.
+    pub fn send_request(&mut self) {
+        if self.sent { return; }
+        self.sent = true;
         self.subscriber.send_message(message::Subscribe {
             id: self.info.id,
             track_namespace: self.info.track_namespace.clone(),
@@ -276,8 +281,9 @@ impl Subscribe {
 
 impl Drop for Subscribe {
     fn drop(&mut self) {
-        self.subscriber
-            .send_message(message::Unsubscribe { id: self.info.id });
+        if self.sent {
+            self.subscriber.send_message(message::Unsubscribe { id: self.info.id });
+        }
         self.subscriber.remove_subscribe(self.info.id);
     }
 }

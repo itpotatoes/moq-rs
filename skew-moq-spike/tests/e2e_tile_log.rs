@@ -21,7 +21,7 @@ pub(crate) fn cases() -> Vec<(Endpoint, Value)> {
         (R,json!({"kind":"obligation_created","object":obj,"instance":2,"reference_us":333333,"deadline_us":433333,"bytes_including_header":32,"target_member":true})),
         (R,json!({"kind":"object_completion","object":obj,"bytes_including_header":32,"first_byte_us":400,"last_byte_us":500,"completed_us":500,"valid":true,"activation_known":true})),
         (R,json!({"kind":"pre_activation_buffer","object":obj,"disposition":"applied","reason":"activation_received","original_completed_us":500,"arrival_ordinal":3,"occupancy_before":1,"occupancy_after":0,"cumulative_overflow":0,"control_accounted":true})),
-        (R,json!({"kind":"mature_frame_evaluation","phase":"run","frame":10,"instance":2,"reference_us":333333,"evaluated_us":500000,"outcome":"success","unresolved_at_reference":[],"window":{"instance":2,"before":[],"after":[{"phase":"run","frame":10}],"included":true}})),
+        (R,json!({"kind":"mature_frame_evaluation","phase":"run","frame":10,"instance":2,"reference_us":333333,"evaluated_us":500000,"outcome":"success","unresolved_at_maturity":[],"obligation_bytes":32,"timely_bytes":32,"window":{"instance":2,"before":[],"after":[{"phase":"run","frame":10}],"included":true}})),
         (R,json!({"kind":"unsubscribe_issued","subscription":sub,"transaction":4,"instance":2,"reason":"retired"})),
         (R,json!({"kind":"timeout","subscription":sub,"transaction":4,"instance":2,"deadline_us":300100,"reason":"activation"})),
         (P,json!({"kind":"subscription_observed","subscription":sub})),
@@ -93,7 +93,7 @@ fn absent_production_null_times_local_error_and_warmup_roundtrip() {
 fn malformed_versions_roles_times_and_false_clean_claims_rejected() {
     let examples = cases();
     let mut row = record(examples[0].0, examples[0].1.clone());
-    row.schema = "e2e-log-3".into();
+    row.schema = "e2e-log-4".into();
     assert!(row.to_json_line().is_err());
     assert!(LogRecord::from_json_line(&serde_json::to_string(&row).unwrap()).is_err());
     let row = record(examples[1].0, examples[1].1.clone());

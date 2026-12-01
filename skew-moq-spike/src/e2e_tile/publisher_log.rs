@@ -17,17 +17,24 @@ struct State {
     tx:Option<mpsc::SyncSender<Message>>,
     writer:Option<std::thread::JoinHandle<Result<bool>>>,
 }
-pub struct PublisherLog { session:String, created_us:u64, state:Mutex<State> }
+pub struct PublisherLog { session:String, endpoint:Endpoint, created_us:u64, state:Mutex<State> }
 impl PublisherLog {
     pub fn create(path:&Path,session:&str)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
         let file=OpenOptions::new().write(true).create_new(true).open(path)?;
         Self::with_output(Box::new(file),session)
     }
+    pub fn create_receiver(path:&Path,session:&str)->Result<Arc<Self>> {
+        let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        Self::with_endpoint(Box::new(file),session,Endpoint::Receiver)
+    }
     #[doc(hidden)]
     pub fn with_output(file:Box<dyn LogOutput>,session:&str)->Result<Arc<Self>> {
+        Self::with_endpoint(file,session,Endpoint::Publisher)
+    }
+    fn with_endpoint(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
-        Ok(Arc::new(Self { session:session.into(),created_us:crate::now_us(),state:Mutex::new(State {
+        Ok(Arc::new(Self { session:session.into(),endpoint,created_us:crate::now_us(),state:Mutex::new(State {
             rows:Vec::new(),opened:false,sequence:1,ordinal:1,dropped:0,errors:0,after_close:0,closed:false,file:Some(file),tx:None,writer:None }) }))
     }
     pub fn open(&self,row:Row)->Result<()> {
@@ -58,18 +65,23 @@ impl PublisherLog {
         s.opened=true;s.tx=Some(tx);Ok(())
     }
     fn record_value(&self,seq:u64,processing_ordinal:u64,t_us:u64,row:Row)->LogRecord {
-        LogRecord { schema:LOG_SCHEMA.into(),session:self.session.clone(),endpoint:Endpoint::Publisher,
+        LogRecord { schema:LOG_SCHEMA.into(),session:self.session.clone(),endpoint:self.endpoint,
             seq,processing_ordinal,t_us,row }
     }
     pub fn emit(&self,t_us:u64,row:Row) {
+        self.emit_observed(t_us,row);
+    }
+    /// Return the independently assigned processing ordinal for buffer joins.
+    pub fn emit_observed(&self,t_us:u64,row:Row)->u64 {
         let mut s=self.state.lock().unwrap();
-        if s.closed { s.after_close+=1; return; }
+        if s.closed { s.after_close+=1; return 0; }
         let (seq,ordinal)=(s.sequence,s.ordinal); s.sequence+=1; s.ordinal+=1;
         let record=self.record_value(seq,ordinal,t_us,row);
-        if record.validate().is_err() { s.errors+=1; s.dropped+=1; return; }
+        if record.validate().is_err() { s.errors+=1; s.dropped+=1; return ordinal; }
         if let Some(tx)=&s.tx {
             if tx.try_send(Message::Row(record)).is_err(){s.dropped+=1;}
         } else if s.rows.len()<CAPACITY {s.rows.push(record);} else {s.dropped+=1;}
+        ordinal
     }
     pub fn error(&self) { self.state.lock().unwrap().errors+=1; }
     pub fn measurement_errors(&self)->u64 { self.state.lock().unwrap().errors }

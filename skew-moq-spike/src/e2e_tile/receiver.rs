@@ -1,0 +1,283 @@
+//! Direct receiver adapter. All policy and subscription decisions live in controller.
+use anyhow::{ensure,Context,Result};
+use moq_transport::{coding::TrackNamespace,serve::{Track as MoqTrack,TrackReader,TrackReaderMode,SubgroupReader},
+    session::{Subscriber,Subscribe}};
+use std::{collections::{BTreeMap,BTreeSet},path::PathBuf,sync::Arc,time::Duration};
+use tokio::{sync::{mpsc,watch},task::JoinSet};
+use super::{content::Content,contract::{Arm,Class,Phase,Track,MAX_REQUEST_ID},controller::{Controller,Completion,Input,Link},
+    finalization::Finalization,log::*,publisher::{PhaseFile,HORIZON_OFFSET_US,RELEASE_OFFSET_US,FINAL_OFFSET_US,sleep_until},
+    publisher_log::PublisherLog,wire::{SubscriptionBinding,decode_control,decode_media}};
+use super::setup::{bind_run,BoundPoseReader};
+
+type Id=(Track,u64);
+enum Received {
+    Object {subscription:SubscriptionKey,bytes:Vec<u8>,first:u64,last:u64},
+    Result {subscription:SubscriptionKey,outcome:RequestOutcome,detail:String},
+    Fault(String),
+}
+pub struct ReceiverConfig {
+    pub session:String,pub batch:String,pub arm:Arm,pub fixed:bool,pub phase_path:PathBuf,pub pose_path:PathBuf,
+    pub pose_sha256:String,pub source_commit:String,pub host_clock_id:String,pub setup_timeout:Duration,
+}
+pub struct ReceiverLink {
+    subscriber:Subscriber, session:String,content:Arc<Content>,tx:mpsc::Sender<Received>,
+    prepared:BTreeMap<Id,(Subscribe,TrackReader)>,live:BTreeMap<Id,watch::Sender<bool>>,
+    tasks:JoinSet<(String,Result<()>)>,log:Arc<PublisherLog>,
+}
+impl Link for ReceiverLink {
+    fn allocate(&mut self,track:&Track,incarnation:u64)->Result<u64> {
+        let (writer,reader)=MoqTrack::new(TrackNamespace::from_utf8_path(&self.session),track.as_str()).produce();
+        let handle=self.subscriber.prepare_subscribe_with_params(writer,SubscriptionBinding::encode(&self.session,incarnation)?)?;
+        let request=handle.info.id;
+        ensure!(self.prepared.insert((track.clone(),incarnation),(handle,reader)).is_none(),"duplicate preparation");
+        Ok(request)
+    }
+    fn subscribe(&mut self,_at:u64,key:&SubscriptionKey)->Result<()> {
+        let (mut handle,reader)=self.prepared.remove(&(key.track.clone(),key.incarnation)).context("missing prepared subscription")?;
+        ensure!(key.request==Some(handle.info.id),"prepared request identity mismatch");
+        handle.send_request();
+        let (cancel,mut cancelled)=watch::channel(false);
+        self.live.insert((key.track.clone(),key.incarnation),cancel);
+        let key=key.clone();let tx=self.tx.clone();let content=self.content.clone();let log=self.log.clone();
+        self.tasks.spawn(async move {
+            let name=format!("subscription {}/{}",key.track,key.incarnation);
+            let result=async {
+                let accepted=tokio::select! {result=handle.ok()=>result,_=cancelled.changed()=>return Ok(())};
+                let outcome=if accepted.is_ok(){RequestOutcome::Accepted}else{RequestOutcome::Refused};
+                let detail=accepted.as_ref().err().map(ToString::to_string).unwrap_or_default();
+                tx.send(Received::Result {subscription:key.clone(),outcome,detail}).await.context("receiver event channel closed")?;
+                if accepted.is_err(){return Ok(());}
+                let result=read_track(reader,key,content,tx.clone(),cancelled,log).await;
+                drop(handle);result
+            }.await;
+            if let Err(error)=&result {let _=tx.send(Received::Fault(format!("{name}: {error:#}"))).await;}
+            (name,result)
+        });
+        Ok(())
+    }
+    fn unsubscribe(&mut self,_at:u64,key:&SubscriptionKey) {
+        if let Some(cancel)=self.live.remove(&(key.track.clone(),key.incarnation)){let _=cancel.send(true);}
+    }
+}
+async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,mut cancelled:watch::Receiver<bool>,log:Arc<PublisherLog>)->Result<()> {
+    let mode=tokio::select! {mode=reader.mode()=>match mode {Ok(mode)=>mode,Err(_)=>return Ok(())},_=cancelled.changed()=>return Ok(())};
+    let TrackReaderMode::Subgroups(mut groups)=mode else {anyhow::bail!("unexpected track mode");};
+    let mut tasks=JoinSet::new();
+    let mut forced=false;
+    loop {
+        tokio::select! {
+            _=cancelled.changed()=>{forced=true;break;},
+            joined=tasks.join_next(),if !tasks.is_empty()=>{group_join(&log,joined.unwrap(),false)?;},
+            next=groups.next()=>match next {
+                Ok(Some(group))=>{
+                    ensure!(tasks.len()<128,"receiver subgroup task bound exceeded");
+                    let priority=match key.track.class(){Class::Haptic=>0,Class::Control=>1,Class::Base=>2,Class::Enhancement=>3};
+                    ensure!(group.priority==priority,"unexpected object priority");
+                    let name=format!("group {}/{}/{}",key.track,key.incarnation,group.group_id);
+                    let key=key.clone();let content=content.clone();let tx=tx.clone();
+                    tasks.spawn(async move{(name,read_group(group,key,content,tx).await)});
+                },
+                Ok(None)|Err(_)=>break,
+            }
+        }
+    }
+    if forced{tasks.abort_all();}
+    while let Some(joined)=tasks.join_next().await{group_join(&log,joined,forced)?;}
+    Ok(())
+}
+fn group_join(log:&PublisherLog,joined:std::result::Result<(String,Result<()>),tokio::task::JoinError>,forced:bool)->Result<()> {
+    match joined {
+        Ok((task,result))=>{log.emit(crate::now_us(),Row::TaskJoin {task,forced:false,outcome:JoinOutcome::Completed});result},
+        Err(error) if error.is_cancelled() && forced=>{log.emit(crate::now_us(),Row::TaskJoin {task:format!("group task {}",error.id()),forced:true,outcome:JoinOutcome::CancelledAndJoined});Ok(())},
+        Err(error)=>{log.error();log.emit(crate::now_us(),Row::TaskJoin {task:format!("group task {}",error.id()),forced,outcome:JoinOutcome::Panicked});Err(error.into())},
+    }
+}
+async fn read_group(mut group:SubgroupReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>)->Result<()> {
+    let max=if key.track.as_str()=="ctl"{16_384}else if key.track.as_str()=="haptic"{4096}
+        else{(0..300).map(|i|content.catalogue.payload(i,&key.track).unwrap().bytes).max().unwrap()+32} as usize;
+    loop {
+        let mut object=match group.next().await {Ok(Some(o))=>o,Ok(None)|Err(_)=>return Ok(())};
+        let mut bytes=Vec::new();let mut first=None;let mut last=0;
+        loop {
+            match object.read().await {
+                Ok(Some(chunk))=>{
+                    let at=crate::now_us();if first.is_none(){first=Some(at);}last=at;
+                    ensure!(bytes.len()+chunk.len()<=max,"object exceeds catalogued receive bound");
+                    bytes.extend_from_slice(&chunk);
+                },
+                Ok(None)=>break,
+                // An expired/cancelled partial stream supplies no completion.
+                // Its terminal evidence belongs to the publisher, not a fabricated loss row.
+                Err(_)=>return Ok(()),
+            }
+        }
+        let first=first.context("zero-byte transport object")?;
+        tx.send(Received::Object {subscription:key.clone(),bytes,first,last}).await.context("receiver event channel closed")?;
+    }
+}
+
+pub struct ReceiverEngine {
+    config:ReceiverConfig,content:Arc<Content>,pub log:Arc<PublisherLog>,
+    pub finalization:Option<Finalization>,ordinals:BTreeMap<u64,u64>,seen:BTreeSet<(Track,u64,bool,u64)>,
+}
+impl ReceiverEngine {
+    pub fn new(config:ReceiverConfig,content:Arc<Content>,log:Arc<PublisherLog>)->Self {
+        Self {config,content,log,finalization:None,ordinals:BTreeMap::new(),seen:BTreeSet::new()}
+    }
+    fn flush(&mut self,controller:&mut Controller) {
+        for mut event in controller.drain_rows() {
+            // The transport observer counts every allocation. The pure module's
+            // parallel fixture counter is not emitted a second time by this adapter.
+            if matches!(event.row,Row::RequestAllocation {..}) {continue;}
+            if let Row::PreActivationBuffer {arrival_ordinal,..}=&mut event.row {
+                *arrival_ordinal=*self.ordinals.get(arrival_ordinal).expect("completion ordinal assigned before buffer row");
+            }
+            // A delayed wake reconstructs reference/deadline facts without
+            // claiming that its CPU work occurred at that nominal instant.
+            let observed=crate::now_us();
+            let at=match &mut event.row {
+                Row::ReceiverSnapshot {..}|Row::ObligationCreated {..}=>observed,
+                Row::MatureFrameEvaluation {evaluated_us,..}=>{*evaluated_us=observed;observed},
+                _=>event.at,
+            };
+            let ordinal=self.log.emit_observed(at,event.row);
+            self.ordinals.insert(event.ordinal,ordinal);
+        }
+    }
+    fn decode(&mut self,at:u64,events:Vec<Received>)->Result<Vec<Input>> {
+        let mut inputs=Vec::new();
+        for event in events {match event {
+            Received::Fault(error)=>anyhow::bail!("{error}"),
+            Received::Result {subscription,outcome,detail}=>inputs.push(Input::Result {subscription,outcome,detail}),
+            Received::Object {subscription,bytes,first,last}=>{
+                let (phase,frame)=if subscription.track.as_str()=="ctl" {
+                    let (_,phase,frame,control)=decode_control(&bytes)?;
+                    ensure!(control.session==self.config.session,"control session mismatch");
+                    inputs.push(Input::Activation(control));(phase,frame)
+                }else{
+                    let (_,phase,frame,payload)=decode_media(&subscription.track,&bytes)?;
+                    let count=if subscription.track.as_str()=="haptic"{3600}else{1200};
+                    ensure!(frame<if phase==Phase::Run{count}else{count*3/40},"media phase index outside ledger");
+                    ensure!(payload==self.content.payload(&subscription.track,frame)?.as_ref(),"payload differs from catalogue/waveform");
+                    (phase,frame)
+                };
+                ensure!(self.seen.insert((subscription.track.clone(),subscription.incarnation,phase==Phase::Run,frame)),"duplicate complete object identity");
+                inputs.push(Input::Completion(Completion {object:ObjectKey {subscription,phase,frame},bytes:bytes.len() as u64,
+                    first_us:first,last_us:last,completed_us:at,valid:true}));
+            },
+        }}
+        Ok(inputs)
+    }
+    fn phase(&self)->Result<PhaseFile> {
+        let p:PhaseFile=serde_json::from_slice(&std::fs::read(&self.config.phase_path)?)?;
+        ensure!(p.schema=="tile-probe-phase-v1" && p.batch_id==self.config.batch && p.run_id==self.config.session
+            && p.topology=="direct" && p.arm==format!("{:?}",self.config.arm) && p.frames==1200,"phase identity mismatch");
+        ensure!(p.t0_us.checked_sub(p.warmup_start_us)==Some(3_000_000)
+            && p.warmup_start_us.checked_sub(p.created_us).is_some_and(|v|v>=250_000)
+            && crate::now_us()<=p.warmup_start_us && p.t0_us.checked_add(FINAL_OFFSET_US).is_some(),"invalid phase timing");
+        Ok(p)
+    }
+    pub async fn run(&mut self,mut subscriber:Subscriber,mut stopped:watch::Receiver<bool>)->Result<u64> {
+        let log=self.log.clone();
+        subscriber.observe_request_allocations(Arc::new(move|a|{
+            log.emit(crate::now_us(),Row::RequestAllocation {direction:Direction::ReceiverToPublisher,request:a.request,
+                uses_including_setup:a.uses,exhausted:a.exhausted,purpose:"session allocator".into()});
+            if a.exhausted || a.uses>=4096{log.error();}
+        }))?;
+        let mut namespace=tokio::time::timeout(self.config.setup_timeout,subscriber.published_namespace()).await?.context("publisher namespace missing")?;
+        namespace.ok()?;
+        let (tx,mut rx)=mpsc::channel(256);
+        let mut link=ReceiverLink {subscriber,session:self.config.session.clone(),content:self.content.clone(),tx,
+            prepared:BTreeMap::new(),live:BTreeMap::new(),tasks:JoinSet::new(),log:self.log.clone()};
+        let mut controller=Controller::new_before_phase(self.config.session.clone(),self.config.arm,self.config.fixed,self.content.catalogue.clone())?;
+        controller.warmup(crate::now_us(),&mut link)?;self.flush(&mut controller);
+        let setup_end=crate::now_us()+self.config.setup_timeout.as_micros() as u64;
+        let mut phase:Option<PhaseFile>=None;let mut pose:Option<BoundPoseReader>=None;
+        let (mut ready,mut run_started,mut decisions_stopped)=(false,false,false);
+        let result:Result<u64>=async {
+            loop {
+                ensure!(!*stopped.borrow(),"receiver stopped before observation horizon");
+                let mut events=Vec::new();while let Ok(event)=rx.try_recv(){events.push(event);}
+                let now=crate::now_us();
+                if let Some(p)=&phase {
+                    if now>=p.t0_us+HORIZON_OFFSET_US {
+                        while controller.next_timer().is_some_and(|t|t<=p.t0_us+HORIZON_OFFSET_US) {
+                            let t=controller.next_timer().unwrap();controller.process_elapsed_timer(t,&mut link)?;self.flush(&mut controller);
+                        }
+                        self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::ScoringFrozen,effective_us:p.t0_us+HORIZON_OFFSET_US,identities:Vec::new()});
+                        return Ok(p.t0_us+HORIZON_OFFSET_US);
+                    }
+                }else{ensure!(now<=setup_end,"phase agreement timeout");}
+                while controller.next_timer().is_some_and(|t|t<now) {
+                    let t=controller.next_timer().unwrap();controller.process_elapsed_timer(t,&mut link)?;self.flush(&mut controller);
+                }
+                // Observation belongs to the single controller actor; byte stamps
+                // retain the reader's own times. No completion is backdated.
+                let inputs=self.decode(now,events)?;
+                controller.process_observations(now,inputs,&mut link)?;self.flush(&mut controller);
+                if controller.epoch_pending() {
+                    let sample=pose.as_ref().context("pose was not bound during warm-up")?.sample_now().context("pose not available at t0")?;
+                    let mut decision_at=crate::now_us();while decision_at<=now{decision_at=crate::now_us();}
+                    while controller.next_timer().is_some_and(|t|t<decision_at) {
+                        let t=controller.next_timer().unwrap();controller.process_elapsed_timer(t,&mut link)?;self.flush(&mut controller);
+                    }
+                    controller.process(decision_at,Vec::new(),Some(sample),&mut link)?;self.flush(&mut controller);
+                }
+                if !ready && controller.initial_ready() {
+                    ready=true;
+                    self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::InitialIdentitiesEstablished,effective_us:now,identities:controller.live_keys()});
+                    println!("{}",serde_json::json!({"event":"ready","session":self.config.session,"initial_identities":true}));
+                }
+                if ready && phase.is_none() && self.config.phase_path.exists() {
+                    let p=self.phase()?;controller.schedule_run(p.t0_us)?;
+                    self.finalization=Some(Finalization::arm_receiver(&self.config.session,p.t0_us+FINAL_OFFSET_US));phase=Some(p);
+                }
+                if let Some(p)=&phase {
+                    if pose.is_none() && now>=p.warmup_start_us {
+                        let (reader,bound)=bind_run(&self.config.pose_path,p.t0_us)?;
+                        ensure!(bound==p.t0_us && reader.bound_t0_us()==bound && reader.sha256()==self.config.pose_sha256,"pose binding/hash mismatch");
+                        self.log.open(Row::Opening {source_commit:self.config.source_commit.clone(),catalogue_sha256:self.content.catalogue_sha256.clone(),
+                            pose_sha256:reader.sha256().into(),t0_us:reader.bound_t0_us(),arm:self.config.arm,host_clock_id:self.config.host_clock_id.clone(),
+                            clock:"CLOCK_MONOTONIC".into(),max_request_id:MAX_REQUEST_ID,policies:EnginePolicies::clarification4()})?;
+                        pose=Some(reader);
+                        self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::Warmup,effective_us:p.warmup_start_us,identities:controller.live_keys()});
+                    }
+                    if !run_started && now>=p.t0_us {run_started=true;
+                        self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::RunStart,effective_us:p.t0_us,identities:controller.live_keys()});}
+                    if !decisions_stopped && now>=p.t0_us+40_000_000 {decisions_stopped=true;
+                        self.log.emit(now,Row::Lifecycle {point:LifecyclePoint::DecisionsStopped,effective_us:p.t0_us+40_000_000,identities:Vec::new()});}
+                }
+                while let Some(joined)=link.tasks.try_join_next() {
+                    let (name,result)=joined?;
+                    self.log.emit(crate::now_us(),Row::TaskJoin {task:name,forced:false,outcome:JoinOutcome::Completed});result?;
+                }
+                let mut wake=now+1000;
+                if let Some(t)=controller.next_timer(){wake=wake.min(t);}
+                if let Some(p)=&phase {for t in [p.warmup_start_us,p.t0_us,p.t0_us+40_000_000,p.t0_us+HORIZON_OFFSET_US]{if t>now{wake=wake.min(t);}}}
+                tokio::select! {_=sleep_until(wake)=>{},_=stopped.changed()=>{}}
+            }
+        }.await;
+        if result.is_ok() {sleep_until(phase.as_ref().unwrap().t0_us+RELEASE_OFFSET_US).await;}
+        let at=crate::now_us();controller.shutdown(at,&mut link);self.flush(&mut controller);
+        self.log.emit(at,Row::Lifecycle {point:LifecyclePoint::TransportReleased,effective_us:at,identities:Vec::new()});
+        let joined=tokio::time::timeout(Duration::from_secs(1),async {
+        while let Some(joined)=link.tasks.join_next().await {
+            match joined {
+                Ok((task,task_result))=>{if task_result.is_err(){self.log.error();}
+                    self.log.emit(crate::now_us(),Row::TaskJoin {task,forced:false,outcome:JoinOutcome::Completed});},
+                Err(error)=>{let outcome=if error.is_cancelled(){JoinOutcome::CancelledAndJoined}else{self.log.error();JoinOutcome::Panicked};
+                    self.log.emit(crate::now_us(),Row::TaskJoin {task:format!("subscription task {}",error.id()),forced:true,outcome});},
+            }
+        }
+        }).await;
+        if joined.is_err(){
+            self.log.error();link.tasks.abort_all();
+            while let Some(joined)=link.tasks.join_next().await {
+                self.log.emit(crate::now_us(),Row::TaskJoin {task:format!("late subscription {joined:?}"),forced:true,outcome:JoinOutcome::TimedOut});
+            }
+        }
+        if controller.max_live()>40 || controller.allocation_uses()>=4096 {self.log.error();}
+        println!("{}",serde_json::json!({"event":"receiver_counts","session":self.config.session,"max_live":controller.max_live(),"requests":controller.allocation_uses()}));
+        drop(namespace);result
+    }
+}

@@ -412,6 +412,25 @@ impl Subscriber {
         track: serve::TrackWriter,
         params: crate::coding::KeyValuePairs,
     ) -> Result<Subscribe, ServeError> {
+        let mut send = self.prepare_subscribe_with_params(track, params)?;
+        send.send_request();
+        send.ok().await?;
+        Ok(send)
+    }
+
+    /// Reserve/register a subscription without sending it. This permits an
+    /// application to persist request identity before wire issuance, and to
+    /// drive acknowledgement/activation deadlines without blocking its policy.
+    /// Call `Subscribe::send_request` once; dropping an unsent handle unregisters
+    /// it without sending an UNSUBSCRIBE for a request the peer never received.
+    /// The wire requires contiguous request IDs: send prepared handles in
+    /// allocation order. After abandoning an unsent ID, end this session;
+    /// that ID is not reusable and a later request would create a wire gap.
+    pub fn prepare_subscribe_with_params(
+        &mut self,
+        track: serve::TrackWriter,
+        params: crate::coding::KeyValuePairs,
+    ) -> Result<Subscribe, ServeError> {
         let request_id = self
             .get_next_request_id()
             .map_err(|e| ServeError::internal_ctx(format!("request ID limit: {}", e)))?;
@@ -450,7 +469,7 @@ impl Subscriber {
         // Bind this request to its track incarnation for an opted-in observer
         // only (no Arc clone otherwise); bound before the SUBSCRIBE is queued.
         let trace_track = crate::object_trace::observing_control().then(|| track.info.clone());
-        let (mut send, recv) =
+        let (send, recv) =
             match Subscribe::new_with_params(self.clone(), request_id, track, params) {
                 Ok(pair) => pair,
                 Err(err) => {
@@ -479,8 +498,6 @@ impl Subscriber {
                 self.trace_session, request_id, track,
             );
         }
-        send.send_request();
-        send.ok().await?;
         Ok(send)
     }
 

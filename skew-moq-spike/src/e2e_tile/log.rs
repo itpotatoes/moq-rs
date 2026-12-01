@@ -1,9 +1,9 @@
-//! e2e-log-2 row vocabulary and JSONL codec, not a logger or an engine.
+//! e2e-log-3 row vocabulary and JSONL codec, not a logger or an engine.
 use super::contract::{valid_sha256, Action, Arm, ControlRecord, Phase, Track, MAX_REQUEST_ID};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
-pub const LOG_SCHEMA: &str = "e2e-log-2";
+pub const LOG_SCHEMA: &str = "e2e-log-3";
 
 /// Exact source-receipt binding for CLARIFICATION_4_engine_policies sections 1–4.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ impl EnginePolicies {
             buffer_limit_objects: 64,
             buffer_apply_order: "original_arrival_order".into(),
             activation_timeout_us: 300_000,
-            skipped_frame_rule: "issued_request_unresolved_at_reference".into(),
+            skipped_frame_rule: "issued_request_unresolved_at_maturity".into(),
             window_counts: "non_skipped_frames_only".into(),
         }
     }
@@ -192,7 +192,8 @@ pub enum Row {
     },
     MatureFrameEvaluation {
         phase: Phase, frame: u64, instance: u64, reference_us: u64, evaluated_us: u64,
-        outcome: FrameOutcome, unresolved_at_reference: Vec<SubscriptionKey>, window: WindowEvidence,
+        outcome: FrameOutcome, unresolved_at_maturity: Vec<SubscriptionKey>,
+        obligation_bytes: u64, timely_bytes: u64, window: WindowEvidence,
     },
     UnsubscribeIssued { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, reason: String },
     Timeout { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, deadline_us: u64, reason: String },
@@ -282,10 +283,11 @@ impl LogRecord {
                         *cumulative_overflow > 0 && !control_accounted, "invalid overflow evidence"),
                 }
             }
-            Row::MatureFrameEvaluation { phase, frame, instance, reference_us, evaluated_us, outcome, unresolved_at_reference, window } => {
+            Row::MatureFrameEvaluation { phase, frame, instance, reference_us, evaluated_us, outcome, unresolved_at_maturity, obligation_bytes, timely_bytes, window } => {
                 ensure!(reference_us.checked_add(100_000).is_some_and(|m| m <= *evaluated_us) && *evaluated_us <= self.t_us,
                     "evaluation before maturity or after row time");
-                ensure!((*outcome == FrameOutcome::Skipped) == !unresolved_at_reference.is_empty(), "skipped-frame rule violated");
+                ensure!((*outcome == FrameOutcome::Skipped) == !unresolved_at_maturity.is_empty(), "skipped-frame rule violated");
+                ensure!(timely_bytes <= obligation_bytes, "timely bytes exceed obligation bytes");
                 for entries in [&window.before, &window.after] {
                     ensure!(entries.len() <= 15 && entries.iter().enumerate().all(|(i, e)| !entries[..i].contains(e)), "invalid window membership");
                 }

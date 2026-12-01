@@ -18,7 +18,7 @@ fn policies() -> Value {
         "first_incarnation":1,"incarnation_scope":"per_track","incarnation_order":"request_issue_order",
         "eligible_incarnation_rule":"latest_activation_then_largest_incarnation",
         "buffer_scope":"per_incarnation","buffer_limit_objects":64,"buffer_apply_order":"original_arrival_order",
-        "activation_timeout_us":300000,"skipped_frame_rule":"issued_request_unresolved_at_reference",
+        "activation_timeout_us":300000,"skipped_frame_rule":"issued_request_unresolved_at_maturity",
         "window_counts":"non_skipped_frames_only"})
 }
 
@@ -55,7 +55,7 @@ fn clarification4_event_families_preserve_buffer_and_window_evidence() {
             "occupancy_before":64,"occupancy_after":64,"cumulative_overflow":1,"control_accounted":false}),
         json!({"kind":"mature_frame_evaluation","phase":"run","frame":0,"instance":1,
             "reference_us":0,"evaluated_us":500000,"outcome":"skipped",
-            "unresolved_at_reference":[sub()],"window":{"instance":1,"before":[],"after":[],"included":false}}),
+            "unresolved_at_maturity":[sub()],"obligation_bytes":0,"timely_bytes":0,"window":{"instance":1,"before":[],"after":[],"included":false}}),
     ];
     for event in events {
         let input = envelope(event);
@@ -82,11 +82,12 @@ fn mature_success_failure_skip_and_previous_instance_are_distinct() {
         let skipped = outcome == "skipped";
         let input = envelope(json!({"kind":"mature_frame_evaluation","phase":"run","frame":0,
             "instance":1,"reference_us":0,"evaluated_us":500000,"outcome":outcome,
-            "unresolved_at_reference":if skipped { json!([sub()]) } else { json!([]) },
+            "unresolved_at_maturity":if skipped { json!([sub()]) } else { json!([]) },
+            "obligation_bytes":32,"timely_bytes":if outcome=="success" {32}else{0},
             "window":{"instance":1,"before":[],"after":if skipped { json!([]) } else { json!([{"phase":"run","frame":0}]) },"included":!skipped}}));
         let row = LogRecord::from_json_line(&input.to_string()).unwrap();
         assert_eq!(serde_json::from_str::<Value>(&row.to_json_line().unwrap()).unwrap(),input);
-        let mut wrong = input.clone(); wrong["row"]["unresolved_at_reference"] = if skipped { json!([]) } else { json!([sub()]) };
+        let mut wrong = input.clone(); wrong["row"]["unresolved_at_maturity"] = if skipped { json!([]) } else { json!([sub()]) };
         assert!(LogRecord::from_json_line(&wrong.to_string()).is_err());
         let mut previous = input.clone(); previous["row"]["window"] = json!({"instance":2,"before":[],"after":[],"included":false});
         assert!(LogRecord::from_json_line(&previous.to_string()).is_ok());
