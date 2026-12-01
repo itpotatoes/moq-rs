@@ -142,6 +142,9 @@ fn failure_rolls_back_immediately_once_and_cancels_other_entrants()->Result<()> 
     h.advance(T0+310_000)?;
     assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
     assert_eq!(h.c.live_count(),3);assert_eq!(h.l.cuts.len(),6);
+    assert!(h.history.iter().any(|e|matches!(&e.row,Row::TransactionClose {
+        outcome:TransactionOutcome::FailedProbe,cuts,..} if cuts.len()==6)),
+        "the refusing entrant and all five cancelled peers each need a terminal cut");
     assert!(h.c.target().iter().all(|t|t.class()!=Class::Enhancement));
     h.advance(T0+700_000)?;assert_eq!(h.c.hold_us(),1_000_000);assert_eq!(h.l.cuts.len(),6);Ok(())
 }
@@ -151,6 +154,21 @@ fn activation_timeout_rolls_back_before_the_same_epoch_without_redoubling()->Res
     assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
     assert_eq!(h.history.iter().filter(|e|matches!(e.row,Row::Timeout {..})).count(),1);
     assert_eq!(h.l.cuts.len(),6);Ok(())
+}
+
+#[test]
+fn observed_request_errors_use_the_same_failed_probe_rollback()->Result<()> {
+    for outcome in [RequestOutcome::Error,RequestOutcome::LocalError] {
+        let mut h=Harness::new(false)?;h.advance(T0+200_000)?;h.activation_delay=None;h.advance(T0+300_000)?;
+        let subscription=h.l.issued[3].clone();
+        h.event(T0+310_000,Input::Result {subscription,outcome,detail:"synthetic request error".into()});
+        h.advance(T0+310_000)?;
+        assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
+        assert_eq!(h.c.live_count(),3);
+        assert!(h.history.iter().any(|e|matches!(&e.row,Row::TransactionClose {
+            outcome:TransactionOutcome::FailedProbe,cuts,..} if cuts.len()==6)));
+    }
+    Ok(())
 }
 #[test]
 fn maturity_counters_retain_cancelled_obligations()->Result<()> {

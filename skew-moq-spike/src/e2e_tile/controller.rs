@@ -14,6 +14,8 @@ fn id(s: &SubscriptionKey) -> Id { (s.track.clone(), s.incarnation) }
 fn object_id(o: &ObjectKey) -> (Id, bool, u64) { (id(&o.subscription), o.phase == Phase::Run, o.frame) }
 
 /// Allocating and sending are separate: request evidence precedes the wire call.
+/// Err reports a fatal adapter fault. Protocol/local request outcomes are
+/// timestamped observations delivered with Input::Result after issuance.
 pub trait Link {
     fn allocate(&mut self, track: &Track, incarnation: u64) -> Result<u64>;
     fn subscribe(&mut self, at: u64, key: &SubscriptionKey) -> Result<()>;
@@ -137,9 +139,7 @@ impl Controller {
             retirement: None, ready: None, transaction, instance: self.instance, probe, buffer: VecDeque::new(), overflows: 0 });
         self.emit(at, Row::RequestIssued { subscription: key.clone(), transaction, instance: self.instance, activation_deadline_us: at+ACTIVATION_US });
         self.max_live = self.max_live.max(self.live_count());
-        if let Err(error) = link.subscribe(at,&key) {
-            self.result(at,key,RequestOutcome::LocalError,error.to_string(),link)?;
-        }
+        link.subscribe(at,&key)?;
         Ok(())
     }
     /// Earliest required timer. Call `process` at every timer (including nominal
@@ -303,7 +303,9 @@ impl Controller {
     }
     fn failed(&mut self,at:u64,key:&Id,link:&mut impl Link)->Result<()> {
         let probe=self.subs[key].probe;
-        self.cut(at,key,"failed request",link);
+        if let Some(cut)=self.cut(at,key,"failed request",link) {
+            if let Some(transaction)=&mut self.transaction {transaction.cuts.push(cut);}
+        }
         if !self.fixed && probe==Some(self.instance) && self.probe_from.is_some() && (!self.scheduled || at<self.t0+40_000_000) {
             if let Some(t)=self.transaction.take() {
                 let mut cuts=Vec::new();
