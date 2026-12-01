@@ -11,6 +11,7 @@ use std::path::Path;
 use anyhow::Context;
 
 pub mod cal_playout;
+pub mod e2e_tile;
 pub mod exp2_fsm;
 pub mod exp2_playout;
 pub mod exp2_recorder;
