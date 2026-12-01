@@ -94,6 +94,20 @@ async fn real_stream_expiry_and_observed_unsubscribe_balance_every_stage() {
             },"{stage:?}/{cancel}: {events:?}");
             assert_eq!(events.iter().filter(|e|matches!(e,PublicationEvent::Reset{..})).count(),usize::from(stage==PublicationStage::Writing));
             assert_eq!(events.iter().filter(|e|matches!(e,PublicationEvent::Handoff{..})).count(),usize::from(stage==PublicationStage::AckWaiting));
+            if stage==PublicationStage::Writing {
+                let reset=events.iter().position(|e|matches!(e,PublicationEvent::Reset{..})).unwrap();
+                let end=events.iter().position(|e|matches!(e,PublicationEvent::Expiry{..}|PublicationEvent::Cancellation{..})).unwrap();
+                assert!(reset<end,"reset request precedes terminal release");
+                assert!(matches!(events[reset],PublicationEvent::Reset{stage:PublicationStage::Writing,released:0,outcome:"requested"}));
+                let released=match events[end] {PublicationEvent::Expiry{released,..}|PublicationEvent::Cancellation{released,..}=>released,_=>unreachable!()};
+                let charge=if class==ObjectClass::Enhancement{4096}else{0};
+                assert_eq!(released,charge,"terminal row owns the whole charge");
+                let total:u64=events.iter().map(|e|match e {
+                    PublicationEvent::Expiry{released,..}|PublicationEvent::Cancellation{released,..}|
+                    PublicationEvent::Reset{released,..}|PublicationEvent::Close{released,..}=>*released,_=>0
+                }).sum();
+                assert_eq!(total,charge,"no second release");
+            }
             drop(events);drop(remote);drop(ns);
             pair.pub_session.shutdown().await;pair.sub_session.shutdown().await;
         }

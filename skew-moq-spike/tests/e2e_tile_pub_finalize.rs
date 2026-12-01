@@ -42,7 +42,7 @@ fn blocked_writer_child(){
 }
 #[test]
 fn process_deadline_overrides_blocked_write_flush_and_both_fsync_positions(){
-    let root=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c/round2");
+    let root=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c/round3");
     let mut failures=Vec::new();
     for mode in ["write","flush","before_sync","after_sync","complete"] {
         let path=root.join(format!("blocked_{mode}_{}_{}.jsonl",std::process::id(),skew_moq::now_us()));
@@ -64,7 +64,7 @@ fn process_deadline_overrides_blocked_write_flush_and_both_fsync_positions(){
         let good=!hung && output.status.code()==Some(expected) && receipt.as_ref().is_some_and(|r|
             r["schema"]=="e2e-finalisation-1" && r["exit_code"]==expected
             && r["status"]==if complete{"completed"}else{"finalisation_timeout"}
-            && r["finished_us"].as_u64().zip(r["deadline_us"].as_u64()).is_some_and(|(t,d)|if complete{t<d}else{t>=d && t-d<200_000}));
+            && r["finished_us"].as_u64().zip(r["deadline_us"].as_u64()).is_some_and(|(t,d)|if complete{t<=d}else{t>d && t-d<200_000}));
         if !good {failures.push(format!("{mode}: hung={hung}, exit={:?}, receipt={receipt:?}",output.status.code()));}
         let file=std::fs::read_to_string(&path).unwrap();
         assert_eq!(file.lines().any(|s|s.contains("\"kind\":\"closing\"")),complete || mode=="after_sync","{mode}");

@@ -240,10 +240,6 @@ impl PublisherEngine {
         let mut r=self.registry.lock().unwrap();let start=r.stamp();
         let timing=r.phase.as_ref().context("no phase")?;
         let at=reference(timing,phase,index,haptic);
-        if haptic {ensure!(r.next_ticks[pi(phase)]==index,"tick skipped");r.next_ticks[pi(phase)]+=1;}
-        else {ensure!(r.next_frames[pi(phase)]==index,"frame skipped");r.next_frames[pi(phase)]+=1;}
-        let late=start.saturating_sub(at);
-        self.log.emit(start,Row::FrameClockLateness{phase,frame:index,reference_us:at,production_start_us:start,late_us:late,over_5ms:late>5000,haptic_tick:haptic});
         if !haptic {
             let eligible=r.entries.values().filter(|e|{
                 let c=&e.fact.control;
@@ -251,8 +247,20 @@ impl PublisherEngine {
                 Self::entry_eligible(e,phase,own_index,at)
             }).map(|e|e.fact.clone()).collect();
             self.log.emit(start,Row::PublisherSnapshot{phase,frame:index,reference_us:at,eligible,complete:true,production_lock_order:next_order(&mut r.order)});
+            // Shared reference: one census, then both anchors under this same
+            // guard. No activation/removal can split the two productions.
+            self.produce_locked(&mut r,phase,index*3,true,start,at)?;
         }
-        let Registry{entries,order,..}=&mut *r;
+        self.produce_locked(&mut r,phase,index,haptic,start,at)?;
+        r.last_event_us=crate::now_us();
+        Ok(())
+    }
+    fn produce_locked(&self,r:&mut Registry,phase:Phase,index:u64,haptic:bool,start:u64,at:u64)->Result<()> {
+        if haptic {ensure!(r.next_ticks[pi(phase)]==index,"tick skipped");r.next_ticks[pi(phase)]+=1;}
+        else {ensure!(r.next_frames[pi(phase)]==index,"frame skipped");r.next_frames[pi(phase)]+=1;}
+        let late=start.saturating_sub(at);
+        self.log.emit(start,Row::FrameClockLateness{phase,frame:index,reference_us:at,production_start_us:start,late_us:late,over_5ms:late>5000,haptic_tick:haptic});
+        let Registry{entries,order,..}=r;
         for entry in entries.values_mut() {
             let track=&entry.fact.control.track;
             if (track.as_str()=="haptic")!=haptic || track.as_str()=="ctl" || !Self::entry_eligible(entry,phase,index,at) {continue;}
@@ -270,7 +278,6 @@ impl PublisherEngine {
                 production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
             entry.sender.as_mut().unwrap().send(metadata(&object,at),Bytes::from(bytes),hold)?;
         }
-        r.last_event_us=crate::now_us();
         Ok(())
     }
     fn entry_eligible(entry:&Entry,phase:Phase,index:u64,at:u64)->bool { Registry::eligible(entry,phase,index,at) }
@@ -284,9 +291,11 @@ impl PublisherEngine {
                 let ft=if frame<count {reference(timing,phase,frame,false)}else{u64::MAX};
                 let ht=if tick<count*3 {reference(timing,phase,tick,true)}else{u64::MAX};
                 sleep_until(ft.min(ht)).await;
-                // Shared anchors: haptic first, then the frame; transport class
-                // priorities remain authoritative once handed to the session.
-                if ht<=ft {self.produce(phase,tick,true)?;tick+=1;} else {self.produce(phase,frame,false)?;frame+=1;}
+                // A visual slot and its haptic anchor share one locked tick;
+                // transport class priorities are unchanged.
+                if ht==ft {self.produce(phase,frame,false)?;frame+=1;tick+=1;}
+                else if ht<ft {self.produce(phase,tick,true)?;tick+=1;}
+                else {anyhow::bail!("visual slot has no shared haptic anchor");}
             }
         }
         Ok(())

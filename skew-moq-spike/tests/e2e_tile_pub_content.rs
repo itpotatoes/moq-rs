@@ -86,28 +86,70 @@ fn fresh(arm:Arm)->PathBuf {
 async fn full(arm:Arm,starved:bool)->Result<()> {
     publication(arm,starved,false).await
 }
-fn analyzer_audit(path:&Path)->Result<()> {
+fn analyzer_audit(path:&Path,exit_code:i32)->Result<()> {
     // Import the supplied analyzer read-only, with bytecode writes disabled.
     // The receiver envelope is deliberately empty: this isolates publisher
     // lock order and is not an integrated receiver/scoring acceptance claim.
     let script=r#"
-import hashlib, json, sys
+import hashlib, json, sys, types
+from pathlib import Path
 sys.path.insert(0, '/home/yjlee/바탕화면/Skew/scripts')
-import e2e_tile_analyze as a
+source_path = Path('/home/yjlee/바탕화면/Skew/scripts/e2e_tile_analyze.py')
+# Read once so parallel analyzer edits cannot change the hash of executed code.
+source = source_path.read_bytes()
+a = types.ModuleType('e2e_tile_analyze')
+a.__file__ = str(source_path)
+sys.modules[a.__name__] = a
+exec(compile(source, str(source_path), 'exec'), a.__dict__)
 p = a.read_log(sys.argv[1])
-e = a.Evidence(p, [dict(p[0], endpoint='receiver')], p[-1]['t_us'])
+snapshots = {(r['row']['phase'], r['row']['frame']): r['row'] for r in p if r['row']['kind'] == 'publisher_snapshot'}
+anchors = {'warmup': 0, 'run': 0}
+reversed_anchors = []
+for r in p:
+    row = r['row']
+    if row['kind'] != 'production': continue
+    obj = row['object']
+    if obj['subscription']['track'] != 'haptic' or obj['frame'] % 3: continue
+    key = (obj['phase'], obj['frame']//3)
+    snapshot = snapshots[key]
+    assert snapshot['reference_us'] == row['reference_us']
+    anchors[obj['phase']] += 1
+    if snapshot['production_lock_order'] >= row['production_lock_order']: reversed_anchors.append(key)
+exit_code = int(sys.argv[2])
+path = Path(sys.argv[1])
+external = [json.loads(line) for line in path.with_suffix('.stdout').read_text().splitlines() if line.startswith('{')]
+external = [r for r in external if r.get('schema') == 'e2e-finalisation-1' and r.get('session') == p[0]['session']]
+assert external, 'missing external receipt'
+timed_out = any(r['status'] == 'finalisation_timeout' for r in external)
+last = external[-1]
+complete = exit_code == 0 and not timed_out and last['status'] == 'completed'
+digest = hashlib.sha256(path.read_bytes()).hexdigest()
+receipt = dict(schema='e2e-receipt-1', attempt=p[0]['session'], endpoint='publisher', log_sha256=digest,
+               status='completed' if complete else 'finalisation_timeout', exit_code=exit_code, finished_us=last['finished_us'])
+path.with_suffix('.receipt.json').write_text(json.dumps(receipt, indent=2)+'\n')
+# Evidence calls the analyzer's audit_order and full consistency_pass; no audit=False bypass.
+e = a.Evidence(p, [dict(p[0], endpoint='receiver')], p[0]['row']['t0_us']+40_366_666,
+               receipts={'publisher': receipt}, log_sha256={'publisher': digest})
 orders = [r['row']['production_lock_order'] for r in p if 'production_lock_order' in r['row']]
 result = dict(rows=len(p), ordinal_rows=len(orders), duplicates=len(orders)-len(set(orders)), reasons=e.cover['publisher'].reasons,
-              analyzer_sha256=hashlib.sha256(open(a.__file__, 'rb').read()).hexdigest())
+              anchors=anchors, reversed_anchors=reversed_anchors, consistency=e.consistency_counts(),
+              has_contradiction=e.has_contradiction, diagnostics=e.diagnostics, publisher_receipt=e.receipts['publisher'],
+              analyzer_sha256=hashlib.sha256(source).hexdigest())
 print(json.dumps(result))
+assert anchors['warmup'] == 90 and anchors['run'] > 0, result
+if exit_code == 0:
+    assert anchors['run'] == 1200, result
+    assert e.receipts['publisher']['decision'] == 'completed', result
+assert not reversed_anchors, result
 assert result['duplicates'] == 0, result
 assert all(x < y for x,y in zip(orders, orders[1:])), result
 assert 'production_lock_order' not in result['reasons'], result
 assert 'publisher_lock_event_order' not in result['reasons'], result
 assert 'same_time_event_order' not in result['reasons'], result
+assert not e.has_contradiction, result
 "#;
     let result=std::process::Command::new("/home/yjlee/바탕화면/Skew/.venv/bin/python")
-        .args(["-I","-B","-c",script]).arg(path).output()?;
+        .args(["-I","-B","-c",script]).arg(path).arg(exit_code.to_string()).output()?;
     std::fs::write(path.with_extension("analyzer-audit.json"),&result.stdout)?;
     ensure!(result.status.success(),"analyzer rejected actual publisher log: {} {}",
         String::from_utf8_lossy(&result.stdout),String::from_utf8_lossy(&result.stderr));
@@ -172,7 +214,7 @@ async fn publication(arm:Arm,starved:bool,short:bool)->Result<()> {
         ensure!(output.status.code()==Some(1),"early stop is incomplete");
         readers.abort_all();while readers.join_next().await.is_some(){}
         session_task.abort();let _=session_task.await;
-        analyzer_audit(&log_path)?;
+        analyzer_audit(&log_path,output.status.code().context("publisher exit code")?)?;
         return Ok(());
     }
     ensure!(output.status.success(),"publisher binary exit {}: {}",output.status,scratch.display());
@@ -180,7 +222,7 @@ async fn publication(arm:Arm,starved:bool,short:bool)->Result<()> {
     let summary:serde_json::Value=serde_json::from_str(stdout.lines().last().context("process summary")?)?;
     ensure!(summary["log_complete"]==true && summary["within_exit_deadline"]==true,"incomplete process receipt");
     ensure!(summary["schema"]=="e2e-finalisation-1" && summary["status"]=="completed" && summary["exit_code"]==0
-        && summary["deadline_us"]==t0+42_366_666 && summary["finished_us"].as_u64().is_some_and(|t|t<t0+42_366_666),"external completion binding");
+        && summary["deadline_us"]==t0+42_366_666 && summary["finished_us"].as_u64().is_some_and(|t|t<=t0+42_366_666),"external completion binding");
     while let Some(result)=tokio::time::timeout(Duration::from_secs(2),readers.join_next()).await? {
         if let Err(error)=result?{received.lock().unwrap().errors.push(error.to_string());}
     }
@@ -258,7 +300,7 @@ async fn publication(arm:Arm,starved:bool,short:bool)->Result<()> {
         "admitted_bytes":admitted_bytes,"released_bytes":released_bytes,"late_over_5ms":late_over_5ms,"max_lateness_us":max_lateness_us,
         "source_commit":source,"rows":rows.len(),"final_charge":0,"publisher_log":log_path});
     std::fs::write(scratch.join("reconciliation.json"),serde_json::to_vec_pretty(&receipt)?)?;
-    analyzer_audit(&log_path)?;
+    analyzer_audit(&log_path,output.status.code().context("publisher exit code")?)?;
     println!("reconciliation: {receipt}");drop(handles);drop(namespace);Ok(())
 }
 use anyhow::Context;
