@@ -47,8 +47,14 @@ impl Link for ReceiverLink {
                 let detail=accepted.as_ref().err().map(ToString::to_string).unwrap_or_default();
                 tx.send(Received::Result {subscription:key.clone(),outcome,detail}).await.context("receiver event channel closed")?;
                 if accepted.is_err(){return Ok(());}
-                let result=read_track(reader,key,content,tx.clone(),cancelled,log).await;
-                drop(handle);result
+                // UNSUBSCRIBE stops future production, but previously handed-off
+                // streams remain valid receipt evidence. Keep reading them to EOF.
+                let mut handle=Some(handle);
+                let mut reading=Box::pin(read_track(reader,key,content,tx.clone(),log));
+                tokio::select! {
+                    result=&mut reading=>result,
+                    _=cancelled.changed()=>{drop(handle.take());reading.await},
+                }
             }.await;
             if let Err(error)=&result {let _=tx.send(Received::Fault(format!("{name}: {error:#}"))).await;}
             (name,result)
@@ -59,14 +65,12 @@ impl Link for ReceiverLink {
         if let Some(cancel)=self.live.remove(&(key.track.clone(),key.incarnation)){let _=cancel.send(true);}
     }
 }
-async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,mut cancelled:watch::Receiver<bool>,log:Arc<PublisherLog>)->Result<()> {
-    let mode=tokio::select! {mode=reader.mode()=>match mode {Ok(mode)=>mode,Err(_)=>return Ok(())},_=cancelled.changed()=>return Ok(())};
+async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,tx:mpsc::Sender<Received>,log:Arc<PublisherLog>)->Result<()> {
+    let mode=match reader.mode().await {Ok(mode)=>mode,Err(_)=>return Ok(())};
     let TrackReaderMode::Subgroups(mut groups)=mode else {anyhow::bail!("unexpected track mode");};
     let mut tasks=JoinSet::new();
-    let mut forced=false;
     loop {
         tokio::select! {
-            _=cancelled.changed()=>{forced=true;break;},
             joined=tasks.join_next(),if !tasks.is_empty()=>{group_join(&log,joined.unwrap(),false)?;},
             next=groups.next()=>match next {
                 Ok(Some(group))=>{
@@ -81,8 +85,7 @@ async fn read_track(reader:TrackReader,key:SubscriptionKey,content:Arc<Content>,
             }
         }
     }
-    if forced{tasks.abort_all();}
-    while let Some(joined)=tasks.join_next().await{group_join(&log,joined,forced)?;}
+    while let Some(joined)=tasks.join_next().await{group_join(&log,joined,false)?;}
     Ok(())
 }
 fn group_join(log:&PublisherLog,joined:std::result::Result<(String,Result<()>),tokio::task::JoinError>,forced:bool)->Result<()> {

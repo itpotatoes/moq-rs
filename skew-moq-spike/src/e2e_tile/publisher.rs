@@ -328,7 +328,13 @@ impl PublisherEngine {
                             Err(error)=>{if !matches!(error.downcast_ref::<SessionError>(),Some(SessionError::Serve(ServeError::Cancel))){engine.log.error();}},
                         }},
                         Ok(None)=>break,
-                        Err(_)=>{engine.log.error();break;},
+                        Err(_)=>{
+                            // The peer may release the namespace at the same
+                            // agreed 40.5 s boundary as this engine's drain.
+                            if !engine.registry.lock().unwrap().phase.as_ref().is_some_and(|p|
+                                crate::now_us()>=p.t0_us+RELEASE_OFFSET_US){engine.log.error();}
+                            break;
+                        },
                     },
                 }
             }
@@ -372,6 +378,9 @@ impl PublisherEngine {
         let mut accept_joined=false;
         let result=tokio::select! {
             biased;
+            // Complete the agreed release before interpreting a simultaneous
+            // peer/session close as an early-stop failure.
+            result=work=>result,
             _=async {if !*stopped.borrow(){let _=stopped.changed().await;}}=>Err(anyhow::anyhow!("publisher stopped")),
             result=&mut accept_task=>{
                 accept_joined=true;self.log.error();
@@ -379,7 +388,6 @@ impl PublisherEngine {
                     outcome:if result.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
                 Err(anyhow::anyhow!("accept task ended early: {result:?}"))
             },
-            result=work=>result,
         };
         {let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}
         let _=end.send(true);
