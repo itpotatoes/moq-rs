@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use skew_moq::e2e_tile::{contract::*, log::*};
 
-fn cases() -> Vec<(Endpoint, Value)> {
+pub(crate) fn cases() -> Vec<(Endpoint, Value)> {
     let sub = json!({"track":"t0-v8","incarnation":2,"request":16});
     let obj = json!({"subscription":sub,"phase":"run","frame":10});
     let ctl = json!({"version":CONTROL_VERSION,"session":"synthetic-session","request":16,"incarnation":2,"track":"t0-v8","first_frame":10,"phase":"run"});
@@ -9,7 +9,7 @@ fn cases() -> Vec<(Endpoint, Value)> {
     let cut = json!({"subscription":sub,"effective_us":200,"retirement_deadline_us":300,"outcome":"retained"});
     use Endpoint::{Publisher as P, Receiver as R};
     vec![
-        (R,json!({"kind":"opening","source_commit":"82395cec06eb37ee59467dcca0ea142956011554","catalogue_sha256":"a".repeat(64),"pose_sha256":"b".repeat(64),"t0_us":0,"arm":"T","host_clock_id":"synthetic-host-boot","clock":"CLOCK_MONOTONIC","max_request_id":16384,"simultaneous_event_order":"synthetic-test-order","incarnation_tie_rule":"synthetic-test-rule","data_before_ctl_limit_bytes":32,"data_before_ctl_limit_objects":1})),
+        (R,json!({"kind":"opening","source_commit":"82395cec06eb37ee59467dcca0ea142956011554","catalogue_sha256":"a".repeat(64),"pose_sha256":"b".repeat(64),"t0_us":0,"arm":"T","host_clock_id":"synthetic-host-boot","clock":"CLOCK_MONOTONIC","max_request_id":16384,"policies":EnginePolicies::clarification4()})),
         (R,json!({"kind":"epoch_decision","epoch":3,"effective_us":300,"rung":"(v8,4)","instance":2,"target":["base","ctl","haptic","t0-v8"],"pose_slot":9,"hold_us":500000,"applied":true,"reason":"synthetic"})),
         (R,json!({"kind":"receiver_snapshot","phase":"run","frame":10,"reference_us":333333,"instance":2,"target":["t0-v8"],"requests":[{"subscription":sub,"issued_us":300000,"closed_us":null}],"target_demand":[{"track":"t0-v8","bytes_including_header":32}],"retiring_surplus":[],"complete":true})),
         (R,json!({"kind":"transaction_open","transaction":4,"instance":2,"decision_us":100,"deadline_us":300,"target":["t0-v8"],"entering":[member],"leaving":[]})),
@@ -20,6 +20,8 @@ fn cases() -> Vec<(Endpoint, Value)> {
         (R,json!({"kind":"activation_received","control":ctl,"disposition":"established"})),
         (R,json!({"kind":"obligation_created","object":obj,"instance":2,"reference_us":333333,"deadline_us":433333,"bytes_including_header":32,"target_member":true})),
         (R,json!({"kind":"object_completion","object":obj,"bytes_including_header":32,"first_byte_us":400,"last_byte_us":500,"completed_us":500,"valid":true,"activation_known":true})),
+        (R,json!({"kind":"pre_activation_buffer","object":obj,"disposition":"applied","reason":"activation_received","original_completed_us":500,"arrival_ordinal":3,"occupancy_before":1,"occupancy_after":0,"cumulative_overflow":0,"control_accounted":true})),
+        (R,json!({"kind":"mature_frame_evaluation","phase":"run","frame":10,"instance":2,"reference_us":333333,"evaluated_us":500000,"outcome":"success","unresolved_at_reference":[],"window":{"instance":2,"before":[],"after":[{"phase":"run","frame":10}],"included":true}})),
         (R,json!({"kind":"unsubscribe_issued","subscription":sub,"transaction":4,"instance":2,"reason":"retired"})),
         (R,json!({"kind":"timeout","subscription":sub,"transaction":4,"instance":2,"deadline_us":300100,"reason":"activation"})),
         (P,json!({"kind":"subscription_observed","subscription":sub})),
@@ -46,24 +48,27 @@ fn cases() -> Vec<(Endpoint, Value)> {
 
 fn record(endpoint: Endpoint, value: Value) -> LogRecord {
     LogRecord { schema: LOG_SCHEMA.into(), session:"synthetic-session".into(), endpoint,
-        seq:0, t_us:50_000_000, row:serde_json::from_value(value).unwrap() }
+        seq:0, processing_ordinal:10, t_us:50_000_000, row:serde_json::from_value(value).unwrap() }
 }
 
 #[test]
 fn every_row_type_roundtrips_without_loss() {
     let examples = cases();
-    assert_eq!(examples.len(),32);
+    assert_eq!(examples.len(),34);
     let mut kinds = std::collections::BTreeSet::new();
     for (endpoint, value) in examples {
         kinds.insert(value["kind"].as_str().unwrap().to_owned());
+        let original = value.clone();
         let row = record(endpoint,value);
         let encoded = row.to_json_line().unwrap();
         assert!(encoded.ends_with('\n'));
         assert_eq!(encoded.bytes().filter(|b| *b == b'\n').count(),1);
         assert_eq!(LogRecord::from_json_line(&encoded).unwrap(),row);
         assert_eq!(LogRecord::from_json_line(encoded.trim_end()).unwrap(),row);
+        let emitted: Value = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(emitted["row"], original, "round trip must preserve original evidence");
     }
-    assert_eq!(kinds.len(),32);
+    assert_eq!(kinds.len(),34);
 }
 
 #[test]
@@ -88,7 +93,7 @@ fn absent_production_null_times_local_error_and_warmup_roundtrip() {
 fn malformed_versions_roles_times_and_false_clean_claims_rejected() {
     let examples = cases();
     let mut row = record(examples[0].0, examples[0].1.clone());
-    row.schema = "e2e-log-2".into();
+    row.schema = "e2e-log-3".into();
     assert!(row.to_json_line().is_err());
     assert!(LogRecord::from_json_line(&serde_json::to_string(&row).unwrap()).is_err());
     let row = record(examples[1].0, examples[1].1.clone());
@@ -125,5 +130,53 @@ fn every_terminal_stage_and_outcome_serializes() {
     }
     for outcome in [JoinOutcome::Completed,JoinOutcome::CancelledAndJoined,JoinOutcome::Panicked,JoinOutcome::TimedOut,JoinOutcome::NotStarted] {
         assert_eq!(serde_json::from_str::<JoinOutcome>(&serde_json::to_string(&outcome).unwrap()).unwrap(),outcome);
+    }
+}
+
+fn object_paths(value: &Value, path: String, paths: &mut Vec<String>) {
+    match value {
+        Value::Object(fields) => {
+            paths.push(path.clone());
+            for (key, child) in fields { object_paths(child, format!("{path}/{key}"), paths); }
+        }
+        Value::Array(children) => {
+            for (i, child) in children.iter().enumerate() { object_paths(child, format!("{path}/{i}"), paths); }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn unknown_fields_in_every_nested_evidence_object_are_rejected() {
+    for (endpoint, original) in cases() {
+        let row = record(endpoint, original);
+        let original = serde_json::to_value(row).unwrap();
+        let mut paths = Vec::new(); object_paths(&original, String::new(), &mut paths);
+        for path in paths {
+            let mut changed = original.clone();
+            changed.pointer_mut(&path).unwrap().as_object_mut().unwrap()
+                .insert("unregistered_evidence".into(), true.into());
+            assert!(LogRecord::from_json_line(&changed.to_string()).is_err(), "discarded field at {path}");
+        }
+    }
+}
+
+#[test]
+fn deleting_any_required_identity_is_rejected() {
+    let required = ["session", "processing_ordinal", "seq", "t_us", "track", "incarnation", "request",
+        "subscription", "object", "phase", "frame", "first_frame", "instance", "replacement"];
+    for (endpoint, original) in cases() {
+        let row = record(endpoint, original);
+        let original = serde_json::to_value(row).unwrap();
+        let mut paths = Vec::new(); object_paths(&original, String::new(), &mut paths);
+        for path in paths {
+            let fields = original.pointer(&path).unwrap().as_object().unwrap();
+            for key in fields.keys().filter(|key| required.contains(&key.as_str()) ||
+                (key.as_str() == "transaction" && fields["transaction"].is_number())) {
+                let mut changed = original.clone();
+                changed.pointer_mut(&path).unwrap().as_object_mut().unwrap().remove(key);
+                assert!(LogRecord::from_json_line(&changed.to_string()).is_err(), "lost identity {path}/{key}");
+            }
+        }
     }
 }

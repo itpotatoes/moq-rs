@@ -1,9 +1,52 @@
-//! e2e-log-1 row vocabulary and JSONL codec, not a logger or an engine.
+//! e2e-log-2 row vocabulary and JSONL codec, not a logger or an engine.
 use super::contract::{valid_sha256, Action, Arm, ControlRecord, Phase, Track, MAX_REQUEST_ID};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
-pub const LOG_SCHEMA: &str = "e2e-log-1";
+pub const LOG_SCHEMA: &str = "e2e-log-2";
+
+/// Exact source-receipt binding for CLARIFICATION_4_engine_policies sections 1–4.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnginePolicies {
+    pub id: String,
+    pub receiver_event_order: Vec<String>,
+    pub publisher_event_order: Vec<String>,
+    pub within_class_order: String,
+    pub epoch_order: Vec<String>,
+    pub first_incarnation: u64,
+    pub incarnation_scope: String,
+    pub incarnation_order: String,
+    pub eligible_incarnation_rule: String,
+    pub buffer_scope: String,
+    pub buffer_limit_objects: u64,
+    pub buffer_apply_order: String,
+    pub activation_timeout_us: u64,
+    pub skipped_frame_rule: String,
+    pub window_counts: String,
+}
+impl EnginePolicies {
+    pub fn clarification4() -> Self {
+        let list = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        Self {
+            id: "e2e-engine-policies-1".into(),
+            receiver_event_order: list(&["activation", "object_completion", "request_result", "activation_timeout", "transaction_deadline", "epoch"]),
+            publisher_event_order: list(&["unsubscribe", "subscribe_activation", "production"]),
+            within_class_order: "track_bytewise_then_incarnation_ascending".into(),
+            epoch_order: list(&["pose_read", "maturity_evaluation", "decision", "requests"]),
+            first_incarnation: 1,
+            incarnation_scope: "per_track".into(),
+            incarnation_order: "request_issue_order".into(),
+            eligible_incarnation_rule: "latest_activation_then_largest_incarnation".into(),
+            buffer_scope: "per_incarnation".into(),
+            buffer_limit_objects: 64,
+            buffer_apply_order: "original_arrival_order".into(),
+            activation_timeout_us: 300_000,
+            skipped_frame_rule: "issued_request_unresolved_at_reference".into(),
+            window_counts: "non_skipped_frames_only".into(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -13,9 +56,14 @@ pub enum Endpoint { Receiver, Publisher }
 #[serde(deny_unknown_fields)]
 pub struct SubscriptionKey {
     pub track: Track,
+    #[serde(deserialize_with = "super::contract::positive_incarnation", serialize_with = "super::contract::serialize_incarnation")]
     pub incarnation: u64,
     /// Null only for a locally attempted request before an allocator ID exists.
+    #[serde(deserialize_with = "required_option")]
     pub request: Option<u64>,
+}
+fn required_option<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    Option::<T>::deserialize(d)
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,24 +88,50 @@ pub enum MemberOutcome { Retained, ReturnedActive, Unsubscribed, CancelledPendin
 #[serde(rename_all = "snake_case")]
 pub enum ActivationDisposition { Established, IgnoredClosed, BufferedUnknown }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TransactionMember {
     pub subscription: SubscriptionKey,
     pub first_retirement_deadline_us: Option<u64>,
     pub ready_object: Option<ObjectKey>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MemberCut {
     pub subscription: SubscriptionKey, pub effective_us: u64,
     pub retirement_deadline_us: Option<u64>, pub outcome: MemberOutcome,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RequestFact {
     pub subscription: SubscriptionKey, pub issued_us: u64, pub closed_us: Option<u64>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ActivationFact { pub control: ControlRecord, pub registered_us: u64, pub removed_us: Option<u64> }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Demand { pub track: Track, pub bytes_including_header: u64 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BufferDisposition { Retained, Applied, Dropped, Overflow }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BufferReason { ActivationUnknown, ActivationReceived, ActivationTimeout, CapacityExceeded }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameOutcome { Success, Failure, Skipped }
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrameIdentity { pub phase: Phase, pub frame: u64 }
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowEvidence {
+    pub instance: u64,
+    pub before: Vec<FrameIdentity>,
+    pub after: Vec<FrameIdentity>,
+    pub included: bool,
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Production { Produced { bytes_including_header: u64 }, Absent { reason: String } }
@@ -78,9 +152,7 @@ pub enum Row {
         source_commit: String, catalogue_sha256: String, pose_sha256: String,
         t0_us: u64, arm: Arm, host_clock_id: String, clock: String,
         max_request_id: u64,
-        /// References to the later packages' frozen policies, not defaults chosen here.
-        simultaneous_event_order: String, incarnation_tie_rule: String,
-        data_before_ctl_limit_bytes: u64, data_before_ctl_limit_objects: u64,
+        policies: EnginePolicies,
     },
     EpochDecision {
         epoch: u64, effective_us: u64, rung: Action, instance: u64, target: Vec<Track>,
@@ -104,16 +176,26 @@ pub enum Row {
         transaction: u64, instance: u64, effective_us: u64, outcome: TransactionOutcome,
         entering: Vec<TransactionMember>, leaving: Vec<TransactionMember>, cuts: Vec<MemberCut>,
     },
-    RequestIssued { subscription: SubscriptionKey, transaction: Option<u64>, instance: u64, activation_deadline_us: u64 },
-    RequestResult { subscription: SubscriptionKey, transaction: Option<u64>, instance: u64, outcome: RequestOutcome, code: Option<u64>, detail: String },
+    RequestIssued { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, activation_deadline_us: u64 },
+    RequestResult { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, outcome: RequestOutcome, code: Option<u64>, detail: String },
     ActivationReceived { control: ControlRecord, disposition: ActivationDisposition },
     ObligationCreated { object: ObjectKey, instance: u64, reference_us: u64, deadline_us: u64, bytes_including_header: u64, target_member: bool },
     ObjectCompletion {
         object: ObjectKey, bytes_including_header: u64, first_byte_us: Option<u64>, last_byte_us: Option<u64>,
         completed_us: u64, valid: bool, activation_known: bool,
     },
-    UnsubscribeIssued { subscription: SubscriptionKey, transaction: Option<u64>, instance: u64, reason: String },
-    Timeout { subscription: SubscriptionKey, transaction: Option<u64>, instance: u64, deadline_us: u64, reason: String },
+    PreActivationBuffer {
+        object: ObjectKey, disposition: BufferDisposition, reason: BufferReason,
+        original_completed_us: u64, arrival_ordinal: u64,
+        occupancy_before: u64, occupancy_after: u64, cumulative_overflow: u64,
+        control_accounted: bool,
+    },
+    MatureFrameEvaluation {
+        phase: Phase, frame: u64, instance: u64, reference_us: u64, evaluated_us: u64,
+        outcome: FrameOutcome, unresolved_at_reference: Vec<SubscriptionKey>, window: WindowEvidence,
+    },
+    UnsubscribeIssued { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, reason: String },
+    Timeout { subscription: SubscriptionKey, #[serde(deserialize_with = "required_option")] transaction: Option<u64>, instance: u64, deadline_us: u64, reason: String },
     SubscriptionObserved { subscription: SubscriptionKey },
     ActivationRegistered { control: ControlRecord, registered_us: u64, production_lock_order: u64 },
     UnsubscribeObserved { subscription: SubscriptionKey, removed_us: u64, production_lock_order: u64 },
@@ -129,7 +211,7 @@ pub enum Row {
     StreamClose { object: ObjectKey, released_charge_bytes: u64, outcome: String },
     ChargeBalance { admitted_bytes: u64, released_bytes: u64, outstanding_bytes: u64, waiters: u64, streams: u64 },
     FrameClockLateness { phase: Phase, frame: u64, reference_us: u64, production_start_us: u64, late_us: u64, over_5ms: bool, haptic_tick: bool },
-    RequestAllocation { direction: Direction, request: Option<u64>, uses_including_setup: u64, exhausted: bool, purpose: String },
+    RequestAllocation { direction: Direction, #[serde(deserialize_with = "required_option")] request: Option<u64>, uses_including_setup: u64, exhausted: bool, purpose: String },
     Lifecycle { point: LifecyclePoint, effective_us: u64, identities: Vec<SubscriptionKey> },
     TaskJoin { task: String, forced: bool, outcome: JoinOutcome },
     LogGap { start_us: u64, end_us: u64, dropped_rows: u64, errors: u64, reason: String },
@@ -147,6 +229,8 @@ pub struct LogRecord {
     pub endpoint: Endpoint,
     /// Strictly increasing within this endpoint's file, starting at zero.
     pub seq: u64,
+    /// Assigned by event processing before async log enqueue, independently of seq.
+    pub processing_ordinal: u64,
     /// Occurrence time, integer CLOCK_MONOTONIC microseconds on the common host.
     pub t_us: u64,
     pub row: Row,
@@ -156,15 +240,16 @@ impl LogRecord {
         ensure!(self.schema == LOG_SCHEMA && !self.session.is_empty(), "unknown log schema or empty session");
         let receiver = matches!(self.row, Row::EpochDecision {..} | Row::ReceiverSnapshot {..} | Row::TransactionOpen {..}
             | Row::TransactionSupersede {..} | Row::TransactionClose {..} | Row::RequestIssued {..} | Row::RequestResult {..}
-            | Row::ActivationReceived {..} | Row::ObligationCreated {..} | Row::ObjectCompletion {..} | Row::UnsubscribeIssued {..} | Row::Timeout {..});
+            | Row::ActivationReceived {..} | Row::ObligationCreated {..} | Row::ObjectCompletion {..} | Row::UnsubscribeIssued {..} | Row::Timeout {..}
+            | Row::PreActivationBuffer {..} | Row::MatureFrameEvaluation {..});
         let both = matches!(self.row, Row::Opening {..} | Row::Closing {..} | Row::RequestAllocation {..} | Row::Lifecycle {..} | Row::TaskJoin {..} | Row::LogGap {..});
         ensure!(both || receiver == (self.endpoint == Endpoint::Receiver), "row belongs to other endpoint");
         match &self.row {
-            Row::Opening { source_commit, catalogue_sha256, pose_sha256, max_request_id, clock, host_clock_id, simultaneous_event_order, incarnation_tie_rule, .. } => {
+            Row::Opening { source_commit, catalogue_sha256, pose_sha256, max_request_id, clock, host_clock_id, policies, .. } => {
                 ensure!(source_commit.len() == 40 && source_commit.bytes().all(|b| b.is_ascii_hexdigit()), "invalid source commit");
                 ensure!(valid_sha256(catalogue_sha256) && valid_sha256(pose_sha256), "invalid content hashes");
                 ensure!(*max_request_id == MAX_REQUEST_ID && clock == "CLOCK_MONOTONIC" && !host_clock_id.is_empty(), "wrong clock/request contract");
-                ensure!(!simultaneous_event_order.is_empty() && !incarnation_tie_rule.is_empty(), "missing frozen policy reference");
+                ensure!(*policies == EnginePolicies::clarification4(), "policy binding differs from clarification 4");
             }
             Row::ActivationReceived { control, .. } | Row::ActivationRegistered { control, .. } => {
                 control.validate()?; ensure!(control.session == self.session, "control session mismatch");
@@ -180,6 +265,36 @@ impl LogRecord {
                 ensure!(*bytes_including_header >= 32 && *completed_us <= self.t_us, "invalid completion");
                 ensure!(first_byte_us.zip(*last_byte_us).is_none_or(|(a,b)| a <= b), "reversed byte times");
                 ensure!(first_byte_us.is_none_or(|a| a <= *completed_us) && last_byte_us.is_none_or(|a| a <= *completed_us), "byte time after completion");
+            }
+            Row::PreActivationBuffer { disposition, reason, original_completed_us, arrival_ordinal,
+                occupancy_before, occupancy_after, cumulative_overflow, control_accounted, .. } => {
+                ensure!(*original_completed_us <= self.t_us && *arrival_ordinal <= self.processing_ordinal,
+                    "buffer event precedes original completion");
+                ensure!(*occupancy_before <= 64 && *occupancy_after <= 64, "buffer bound exceeded");
+                match disposition {
+                    BufferDisposition::Retained => ensure!(*reason == BufferReason::ActivationUnknown &&
+                        occupancy_before.checked_add(1) == Some(*occupancy_after) && !control_accounted, "invalid retention evidence"),
+                    BufferDisposition::Applied => ensure!(*reason == BufferReason::ActivationReceived &&
+                        occupancy_before.checked_sub(1) == Some(*occupancy_after) && *control_accounted, "invalid buffered application evidence"),
+                    BufferDisposition::Dropped => ensure!(matches!(reason, BufferReason::ActivationTimeout | BufferReason::CapacityExceeded) &&
+                        occupancy_before.checked_sub(1) == Some(*occupancy_after) && !control_accounted, "invalid buffer removal evidence"),
+                    BufferDisposition::Overflow => ensure!(*reason == BufferReason::CapacityExceeded &&
+                        *cumulative_overflow > 0 && !control_accounted, "invalid overflow evidence"),
+                }
+            }
+            Row::MatureFrameEvaluation { phase, frame, instance, reference_us, evaluated_us, outcome, unresolved_at_reference, window } => {
+                ensure!(reference_us.checked_add(100_000).is_some_and(|m| m <= *evaluated_us) && *evaluated_us <= self.t_us,
+                    "evaluation before maturity or after row time");
+                ensure!((*outcome == FrameOutcome::Skipped) == !unresolved_at_reference.is_empty(), "skipped-frame rule violated");
+                for entries in [&window.before, &window.after] {
+                    ensure!(entries.len() <= 15 && entries.iter().enumerate().all(|(i, e)| !entries[..i].contains(e)), "invalid window membership");
+                }
+                if *outcome == FrameOutcome::Skipped || *instance != window.instance {
+                    ensure!(!window.included && window.before == window.after, "excluded frame changed window");
+                }
+                if window.included {
+                    ensure!(window.after.contains(&FrameIdentity { phase: *phase, frame: *frame }), "included frame absent from window");
+                }
             }
             Row::FrameClockLateness { reference_us, production_start_us, late_us, over_5ms, .. } => {
                 ensure!(*late_us == production_start_us.saturating_sub(*reference_us) && *over_5ms == (*late_us > 5000), "inconsistent lateness");

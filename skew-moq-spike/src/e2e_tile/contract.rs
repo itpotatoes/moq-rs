@@ -173,6 +173,7 @@ pub struct ControlRecord {
     pub version: String,
     pub session: String,
     pub request: u64,
+    #[serde(deserialize_with = "positive_incarnation", serialize_with = "serialize_incarnation")]
     pub incarnation: u64,
     pub track: Track,
     pub first_frame: u64,
@@ -183,10 +184,21 @@ impl ControlRecord {
         ensure!(self.version == CONTROL_VERSION, "unknown control version");
         ensure!(!self.session.is_empty(), "empty session identity");
         ensure!(self.request <= MAX_REQUEST_ID, "request exceeds frozen credit");
+        ensure!(self.incarnation > 0, "incarnations start at one");
         Ok(())
     }
     pub fn encode(&self) -> Result<Vec<u8>> { self.validate()?; Ok(serde_json::to_vec(self)?) }
     pub fn decode(bytes: &[u8]) -> Result<Self> { let r: Self = serde_json::from_slice(bytes)?; r.validate()?; Ok(r) }
+}
+
+pub(crate) fn positive_incarnation<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+    let value = u64::deserialize(d)?;
+    if value == 0 { return Err(serde::de::Error::custom("incarnations start at one")); }
+    Ok(value)
+}
+pub(crate) fn serialize_incarnation<S: serde::Serializer>(value: &u64, s: S) -> Result<S::Ok, S::Error> {
+    if *value == 0 { return Err(serde::ser::Error::custom("incarnations start at one")); }
+    s.serialize_u64(*value)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -268,6 +280,94 @@ impl Catalogue {
             ensure!(s.per_frame_payload_bytes.len() == 300 && s.mean_payload_bytes.is_finite(), "invalid set rates");
         }
         for row in &self.actions.actions { for id in &row.sets { ensure!(ids.contains(id), "unresolved action set"); } }
+        self.validate_rates()?;
+        Ok(())
+    }
+
+    fn validate_rates(&self) -> Result<()> {
+        // The JSON is a consumer subset: it must not be reserialized as the full
+        // ownership catalogue. All rate fields exposed by this subset are checked.
+        let add = |a: u64, b: u64| a.checked_add(b).ok_or_else(|| anyhow::anyhow!("catalogue byte count overflow"));
+        let close = |actual: f64, expected: f64| -> Result<()> {
+            // Rounding allowance only (eight binary64 ulps at this magnitude),
+            // never a tolerance on integral byte counts or object membership.
+            ensure!(actual.is_finite() && (actual - expected).abs() <=
+                expected.abs().max(1.0) * f64::EPSILON * 8.0, "catalogue mean/rate mismatch");
+            Ok(())
+        };
+        let mut base_bytes = Vec::with_capacity(300);
+        for frame in &self.frames {
+            let input = &frame.inputs["v6"];
+            ensure!(frame.base.bytes == input.bytes && frame.base.sha256 == input.sha256,
+                "base descriptor differs from v6 input");
+            base_bytes.push(add(frame.base.bytes, HEADER_BYTES)?);
+        }
+        let sets: BTreeMap<_, _> = self.actions.subscribed_sets.iter().map(|s| (s.id.as_str(), s)).collect();
+        for quality in ["v7", "v8"] {
+            for width in [4usize, 6, 8, 10] {
+                for start in 0..16u8 {
+                    let id = format!("{quality}_n{width}_start{start}");
+                    let set = sets.get(id.as_str()).ok_or_else(|| anyhow::anyhow!("missing canonical subscribed set"))?;
+                    let mut labels: Vec<u8> = (0..width+2).map(|j| (start + j as u8) % 16).collect();
+                    labels.sort();
+                    ensure!(set.version == quality && set.n == width && set.subscribed_labels == labels
+                        && set.object_count == width as u64 + 3, "set identity/membership mismatch");
+                    let mut total = 0u128;
+                    for (i, frame) in self.frames.iter().enumerate() {
+                        let mut bytes = base_bytes[i];
+                        for label in &labels {
+                            bytes = add(bytes, add(frame.tiles[quality][*label as usize].bytes, HEADER_BYTES)?)?;
+                        }
+                        ensure!(set.per_frame_payload_bytes[i] == bytes, "set byte count differs from payload descriptors");
+                        total += bytes as u128;
+                    }
+                    close(set.mean_payload_bytes, total as f64 / 300.0)?;
+                }
+            }
+        }
+        // Uniform-azimuth action rates must use exactly the exporter's 360 views.
+        let mut weights = BTreeMap::new();
+        for width in [4usize, 6, 8, 10] {
+            let mut counts = [0u64; 16];
+            for azimuth in 0..360 {
+                let labels = arc(azimuth as f64, width)?.subscribed;
+                let start = labels.iter().find(|k| !labels.contains(&((*k + 15) % 16)))
+                    .ok_or_else(|| anyhow::anyhow!("noncontiguous arc"))?;
+                counts[*start as usize] += 1;
+            }
+            weights.insert(width, counts);
+        }
+        for (index, action) in self.actions.actions.iter().enumerate() {
+            let mean = if index == 0 {
+                ensure!(action.sets.is_empty() && action.object_count == 1 &&
+                    action.per_frame_payload_bytes == base_bytes && action.per_frame_uniform_mean_payload_bytes.is_empty(),
+                    "base action byte/object counts mismatch");
+                base_bytes.iter().map(|b| *b as u128).sum::<u128>() as f64 / 300.0
+            } else {
+                let quality = if index <= 4 { "v7" } else { "v8" };
+                let width = [4usize, 6, 8, 10][(index-1)%4];
+                let expected: std::collections::BTreeSet<_> = (0..16).map(|start| format!("{quality}_n{width}_start{start}")).collect();
+                let actual: std::collections::BTreeSet<_> = action.sets.iter().cloned().collect();
+                ensure!(actual.len() == 16 && actual == expected && action.object_count == width as u64 + 3
+                    && action.per_frame_payload_bytes.is_empty(), "action/version/width/set association mismatch");
+                let counts = &weights[&width];
+                let mut total = 0u128;
+                for frame in 0..300 {
+                    let mut weighted = 0u128;
+                    for (start, weight) in counts.iter().enumerate() {
+                        let id = format!("{quality}_n{width}_start{start}");
+                        weighted += sets[id.as_str()].per_frame_payload_bytes[frame] as u128 * *weight as u128;
+                    }
+                    close(action.per_frame_uniform_mean_payload_bytes[frame], weighted as f64 / 360.0)?;
+                    total += weighted;
+                }
+                total as f64 / (300.0 * 360.0)
+            };
+            close(action.mean_payload_bytes, mean)?;
+            close(action.mean_mbit_s, mean * 30.0 * 8.0 / 1e6)?;
+        }
+        ensure!(self.actions.strictly_increasing == self.actions.actions.windows(2)
+            .all(|w| w[0].mean_mbit_s < w[1].mean_mbit_s), "incorrect increasing-rate flag");
         Ok(())
     }
 }
