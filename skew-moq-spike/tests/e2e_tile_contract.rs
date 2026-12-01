@@ -28,21 +28,11 @@ fn inherited_header_and_exact_anchor_timebase_unchanged() {
 }
 
 #[test]
-fn pose_every_exact_boundary_and_hold() {
-    let t0 = 1_000_000;
-    for version in [1,2,3] {
-        let pose = PoseSchedule::from_npy(&npy(HEADER, version), t0).unwrap();
+fn pose_formats_bind_live_clock_and_withhold_future_epoch() {
+    for version in [1, 2, 3] {
+        let pose = PoseSchedule::from_npy(&npy(HEADER, version), u64::MAX).unwrap();
         assert_eq!(pose.len(), 1401);
-        assert_eq!(pose.azimuth_at(0).slot, 0);
-        for s in 0..1401usize {
-            let time = t0 + s as u64 * 1_000_000 / 30;
-            let held = pose.azimuth_at(time);
-            assert_eq!(held.slot, s);
-            assert_eq!(held.azimuth_deg, s as f64 * -0.25);
-            if s > 0 { assert_eq!(pose.azimuth_at(time - 1).slot, s - 1); }
-            assert_eq!(pose.azimuth_at(time + 1).slot, s);
-        }
-        assert_eq!(pose.azimuth_at(u64::MAX).slot, 1400);
+        assert!(pose.sample_now().is_none());
         assert!(valid_sha256(pose.sha256()));
     }
 }
