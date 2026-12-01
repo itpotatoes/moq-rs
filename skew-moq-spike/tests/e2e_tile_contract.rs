@@ -1,4 +1,4 @@
-use skew_moq::e2e_tile::{contract::*, pose::*};
+use skew_moq::e2e_tile::{contract::*, pose::*, setup::{self, LoadedPoseSchedule}};
 
 #[path = "e2e_tile_catalogue_fixture.rs"]
 mod fixture;
@@ -30,7 +30,9 @@ fn inherited_header_and_exact_anchor_timebase_unchanged() {
 #[test]
 fn pose_formats_bind_live_clock_and_withhold_future_epoch() {
     for version in [1, 2, 3] {
-        let pose = PoseSchedule::from_npy(&npy(HEADER, version), u64::MAX).unwrap();
+        let schedule = LoadedPoseSchedule::from_npy(&npy(HEADER, version)).unwrap();
+        let (pose, bound_t0) = setup::bind_run(u64::MAX, schedule).unwrap();
+        assert_eq!(bound_t0, pose.bound_t0_us());
         assert_eq!(pose.len(), 1401);
         assert!(pose.sample_now().is_none());
         assert!(valid_sha256(pose.sha256()));
@@ -43,23 +45,23 @@ fn pose_rejects_malformed_formats_without_values_in_errors() {
         HEADER.replace("False", "True"), HEADER.replace("1401", "1400"), HEADER.replace("(1401,)", "(1,1401)"),
         HEADER.replace("(1401,)", "(1401)"), HEADER.replace("shape", "descr"), HEADER.replace("shape", "unknown"),
         format!("{HEADER} execute()"), HEADER.replace("False", "Falsehood")] {
-        assert!(PoseSchedule::from_npy(&npy(&h,1), 0).is_err());
+        assert!(LoadedPoseSchedule::from_npy(&npy(&h,1)).is_err());
     }
     let valid = npy(HEADER,1);
-    for cut in [0,5,9,20,valid.len()-1] { assert!(PoseSchedule::from_npy(&valid[..cut],0).is_err()); }
+    for cut in [0,5,9,20,valid.len()-1] { assert!(LoadedPoseSchedule::from_npy(&valid[..cut]).is_err()); }
     let mut extra = valid.clone(); extra.push(0);
-    assert!(PoseSchedule::from_npy(&extra,0).is_err());
+    assert!(LoadedPoseSchedule::from_npy(&extra).is_err());
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let mut bytes = valid.clone(); let end = bytes.len();
         bytes[end-8..].copy_from_slice(&value.to_le_bytes());
-        assert!(PoseSchedule::from_npy(&bytes,0).is_err());
+        assert!(LoadedPoseSchedule::from_npy(&bytes).is_err());
     }
     for (index, value) in [(0,0), (6,4), (7,1), (8,255), (9,255), (127,0)] {
         let mut bytes = valid.clone(); bytes[index] = value;
-        assert!(PoseSchedule::from_npy(&bytes,0).is_err());
+        assert!(LoadedPoseSchedule::from_npy(&bytes).is_err());
     }
     let reordered = "{\"shape\": (1401,), \"fortran_order\": False, \"descr\": \"<f8\"}";
-    assert!(PoseSchedule::from_npy(&npy(reordered,2), 0).is_ok());
+    assert!(LoadedPoseSchedule::from_npy(&npy(reordered,2)).is_ok());
 }
 
 #[test]
@@ -126,7 +128,7 @@ fn synthetic_exporter_catalogue_and_guards() {
 fn real_pose_format_counts_and_hashes() {
     let root = std::env::var("E2E_POSE_DIR").expect("set E2E_POSE_DIR explicitly");
     for name in ["P1", "P2"] {
-        let pose = PoseSchedule::read(std::path::Path::new(&root).join(format!("{name}.npy")),0).unwrap();
+        let pose = LoadedPoseSchedule::read(std::path::Path::new(&root).join(format!("{name}.npy"))).unwrap();
         println!("{name}: elements={} sha256={}",pose.len(),pose.sha256());
     }
 }

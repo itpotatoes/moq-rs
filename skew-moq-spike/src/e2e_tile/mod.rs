@@ -2,3 +2,4 @@
 pub mod contract;
 pub mod log;
 pub mod pose;
+pub mod setup;
