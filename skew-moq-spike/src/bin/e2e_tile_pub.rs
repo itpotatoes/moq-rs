@@ -4,7 +4,7 @@ use clap::Parser;
 use moq_native_ietf::{quic,tls};
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping,PublicationStage};
 use skew_moq::e2e_tile::{contract::{Arm,Phase,valid_sha256,MAX_REQUEST_ID},content::Content,
-    publisher::{PublisherConfig,PublisherEngine,Withhold},publisher_log::PublisherLog,log::{Row,JoinOutcome,LifecyclePoint}};
+    publisher::{PublisherConfig,PublisherEngine,Withhold,stop},publisher_log::PublisherLog,log::{Row,JoinOutcome,LifecyclePoint}};
 use std::{path::PathBuf,sync::Arc,time::Duration};
 
 #[derive(Parser)]
@@ -49,12 +49,19 @@ async fn run()->Result<i32> {
     let content=Arc::new(Content::load(&args.content_root,&args.catalogue_sha256,&args.haptic_wav,arm)?);
     let log=PublisherLog::create(&args.out,&args.run_id)?;
     let host_clock_id=std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?.trim().to_owned();
-    let (stop,stopped)=tokio::sync::watch::channel(false);
+    let (stop,stopped)=stop::channel();
     let signal_stop=stop.clone();
     let signal=tokio::spawn(async move{
-        let mut terminate=tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-        tokio::select!{_=tokio::signal::ctrl_c()=>{},_=terminate.recv()=>{}}
-        let _=signal_stop.send(true);Ok::<(),std::io::Error>(())
+        let mut terminate=match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(handler)=>handler,
+            Err(error)=>{let result=Err(error);signal_stop.signal("SIGTERM install",&result);return result;},
+        };
+        let (name,result)=tokio::select! {
+            result=tokio::signal::ctrl_c()=>("SIGINT",result),
+            signal=terminate.recv()=>("SIGTERM",signal.ok_or_else(||std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,"signal stream ended"))),
+        };
+        signal_stop.signal(name,&result);result
     });
     let timeout=Duration::from_secs(args.setup_timeout_s);
     let tls=tls::Args{disable_verify:true,..Default::default()}.load()?;
@@ -67,10 +74,10 @@ async fn run()->Result<i32> {
     };
     let (session,publisher,_)=tokio::time::timeout(timeout,setup).await.context("session setup timeout")??;
     let session_stop=stop.clone();
-    let mut session_task=tokio::spawn(async move{let result=session.run().await;let _=session_stop.send(true);result});
+    let mut session_task=tokio::spawn(async move{let result=session.run().await;session_stop.session_finished(&result);result});
     let engine=PublisherEngine::new(PublisherConfig{session:args.run_id.clone(),batch:args.batch_id,arm,phase_path:args.phase_control,
         source_commit:args.source_commit,pose_sha256:args.pose_sha256,host_clock_id,withhold,setup_timeout:timeout,process_watchdog:true},content,log.clone());
-    let result=engine.run(publisher,stopped).await;
+    let mut result=engine.run(publisher,stopped.clone()).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=(&mut session_task).await;
     let outcome=match joined{Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
@@ -83,6 +90,9 @@ async fn run()->Result<i32> {
         Err(_)=>{log.error();JoinOutcome::Panicked},
     };
     log.emit(skew_moq::now_us(),Row::TaskJoin{task:"signal handler".into(),forced,outcome});
+    // Both producers are joined: preserve any cause captured after engine.run
+    // returned and before the process's final clean/failed classification.
+    if let Err(error)=stopped.borrow().check(engine.release_instant_us()){result=Err(error);}
     log.emit(skew_moq::now_us(),Row::Lifecycle{point:LifecyclePoint::Finalized,effective_us:skew_moq::now_us(),identities:Vec::new()});
     let through=result.as_ref().copied().unwrap_or(0);
     if result.is_err(){log.error();}

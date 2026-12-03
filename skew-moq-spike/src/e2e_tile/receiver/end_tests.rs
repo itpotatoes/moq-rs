@@ -6,7 +6,7 @@ const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s6";
 
 struct Connection {
     publisher:moq_transport::session::Publisher,subscriber:Subscriber,peer:web_transport::Session,
-    ended:watch::Receiver<Option<SessionEnd>>,pub_stopped:watch::Receiver<bool>,keep:Vec<Box<dyn std::any::Any+Send>>,
+    ended:watch::Receiver<Option<SessionEnd>>,pub_stopped:crate::e2e_tile::publisher::stop::StopWatch,keep:Vec<Box<dyn std::any::Any+Send>>,
 }
 async fn connection()->Connection {
     let fixtures=Path::new(env!("CARGO_MANIFEST_DIR")).join("../moq-relay-ietf/tests/fixtures");
@@ -25,8 +25,8 @@ async fn connection()->Connection {
     let (pub_session,publisher,_)=Session::connect_with_config(transport,None,kind,SessionConfig {
         max_request_id:16384,data_priority_mapping:DataPriorityMapping::MoqtV2}).await.unwrap();
     let ((sub_session,_,subscriber),server)=accept.await.unwrap();let subscriber=subscriber.unwrap();
-    let (pub_stop,pub_stopped)=watch::channel(false);
-    let pub_task=tokio::spawn(async move{let result=pub_session.run().await;let _=pub_stop.send(true);result});
+    let (pub_stop,pub_stopped)=crate::e2e_tile::publisher::stop::channel();
+    let pub_task=tokio::spawn(async move{let result=pub_session.run().await;pub_stop.session_finished(&result);result});
     let (sub_task,ended)=spawn_receiver_session(sub_session,subscriber.clone());
     Connection {publisher,subscriber,peer,ended,pub_stopped,
         keep:vec![Box::new(endpoint),Box::new(server),Box::new(pub_task),Box::new(sub_task)]}
@@ -123,7 +123,7 @@ async fn nonlocal_end_at_or_after_h_is_silent_at_actual_adapter() {
     engine.log.close(0,true).unwrap();assert!(results(&path).is_empty());
 }
 
-struct CloseEnhancement(web_transport::Session);
+struct CloseEnhancement {peer:web_transport::Session,ended:watch::Receiver<Option<SessionEnd>>}
 impl moq_transport::object_trace::Observer for CloseEnhancement {
     fn now_us(&self)->u64{crate::now_us()}
     fn record(&self,_:moq_transport::object_trace::Boundary,_:&Arc<moq_transport::serve::SubgroupObject>,_:u64,_:u64){}
@@ -131,7 +131,19 @@ impl moq_transport::object_trace::Observer for CloseEnhancement {
     fn record_control(&self,d:moq_transport::object_trace::ControlDirection,m:moq_transport::object_trace::ControlMessage<'_>,_:u64,_:u64,_:Option<u64>) {
         use moq_transport::object_trace::{ControlDirection,ControlMessage};
         if let (ControlDirection::Received,ControlMessage::Subscribe(s))=(d,m) {
-            if s.track_name.to_string().starts_with('t'){self.0.close(77,"peer end after genuine opening");}
+            if s.track_name.to_string().starts_with('t') {
+                tokio::task::block_in_place(|| {
+                self.peer.close(77,"peer end after genuine opening");
+                // Keep this decoded request unanswered until the receiver has
+                // captured the real close. QUIC close propagation alone does
+                // not prevent this dispatcher from accepting it immediately.
+                let until=std::time::Instant::now()+Duration::from_secs(2);
+                while self.ended.borrow().is_none() && std::time::Instant::now()<until {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                assert!(self.ended.borrow().is_some(),"receiver did not observe the injected peer close");
+                });
+            }
         }
     }
 }
@@ -148,7 +160,7 @@ async fn session_end_child() {
         phase_path:phase.clone(),pose_path:PathBuf::from("/home/yjlee/Skew_offsync/e2e_tiles_20261201/pose/P1.npy"),
         pose_sha256:"b9b82aeb3e32d70200905c3ce837f2c4739ebf93c998e2ac535d20ad19499052".into(),source_commit:"a".repeat(40),
         host_clock_id:"loopback-session-end".into(),setup_timeout:Duration::from_secs(3)},content.clone(),log.clone());
-    engine.observe_session_end(ended);
+    engine.observe_session_end(ended.clone());
     let (_stop,stopped)=watch::channel(false);
     let result=if mode=="before_open" {
         let ns=publisher.publish_namespace_open(TrackNamespace::from_utf8_path(&session)).unwrap();
@@ -165,7 +177,7 @@ async fn session_end_child() {
         std::fs::write(&phase,serde_json::to_vec(&serde_json::json!({"schema":"tile-probe-phase-v1","batch_id":"session-end-test",
             "run_id":session,"topology":"direct","arm":"T","frames":1200,"created_us":created,
             "warmup_start_us":created+1_000_000,"t0_us":t0})).unwrap()).unwrap();
-        assert!(moq_transport::object_trace::install(Arc::new(CloseEnhancement(peer))).is_ok());
+        assert!(moq_transport::object_trace::install(Arc::new(CloseEnhancement {peer,ended})).is_ok());
         let pub_log=PublisherLog::create(&directory.join("publisher.jsonl"),&session).unwrap();
         let pub_engine=PublisherEngine::new(PublisherConfig {session:session.clone(),batch:"session-end-test".into(),arm:Arm::T,
             phase_path:phase,source_commit:"a".repeat(40),pose_sha256:engine.config.pose_sha256.clone(),host_clock_id:"loopback-session-end".into(),

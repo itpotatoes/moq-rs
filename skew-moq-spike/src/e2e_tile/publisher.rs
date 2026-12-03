@@ -10,6 +10,9 @@ use super::{contract::{Arm,Class,ControlRecord,Phase,Track,CONTROL_VERSION,MAX_R
     content::{Content,tracks},wire::{IncarnationRegistry,encode_control,encode_media},publisher_log::PublisherLog,
     log::{Row,EnginePolicies,SubscriptionKey,ObjectKey,ActivationFact,Production,LifecyclePoint,Direction,JoinOutcome}};
 
+pub mod stop;
+use stop::StopWatch;
+
 pub const SCORED_FRAMES:u64=1200;
 pub const WARMUP_FRAMES:u64=90;
 pub const HORIZON_OFFSET_US:u64=40_366_666;
@@ -300,7 +303,7 @@ impl PublisherEngine {
         }
         Ok(())
     }
-    pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:watch::Receiver<bool>)->Result<u64> {
+    pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:StopWatch)->Result<u64> {
         let log=self.log.clone();
         publisher.observe_request_allocations(Arc::new(move|o| {
             if o.exhausted {log.error();}
@@ -379,7 +382,7 @@ impl PublisherEngine {
             Ok::<u64,anyhow::Error>(timing.t0_us+HORIZON_OFFSET_US)
         };
         let result=finish_publisher_work(work,accept_task,&mut stopped,end,&self.log,
-            ||self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+RELEASE_OFFSET_US),
+            ||self.release_instant_us(),
             ||{let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}).await;
         let balance=publisher.publication_session().balance();
         if result.is_err() || balance.outstanding_bytes!=0 || balance.waiters!=0 || balance.streams!=0 {self.log.error();}
@@ -388,6 +391,7 @@ impl PublisherEngine {
         result
     }
     pub fn final_deadline_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+FINAL_OFFSET_US)}
+    pub fn release_instant_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+RELEASE_OFFSET_US)}
     pub fn finish_process(&self,clean:bool,errors:u64)->! {
         if let Some(completion)=self.completion.lock().unwrap().as_ref(){completion.finish_and_exit(clean,errors);}
         super::finalization::Finalization::failed_before_phase(&self.config.session,errors)
@@ -404,27 +408,32 @@ fn record_acceptor_end(log:&PublisherLog,joined:std::result::Result<AcceptorExit
 }
 
 async fn finish_publisher_work(work:impl std::future::Future<Output=Result<u64>>,
-    mut accept_task:tokio::task::JoinHandle<AcceptorExit>,stopped:&mut watch::Receiver<bool>,
+    mut accept_task:tokio::task::JoinHandle<AcceptorExit>,stopped:&mut StopWatch,
     end:watch::Sender<bool>,log:&PublisherLog,release:impl Fn()->Option<u64>,cleanup:impl Fn())->Result<u64> {
     tokio::pin!(work);
     let mut accept_joined=false;
-    let mut result=tokio::select! {
-        biased;
-        result=&mut work=>result,
-        result=&mut accept_task=>{
-            accept_joined=true;
-            match record_acceptor_end(log,result,release()) {
-                Ok(())=>work.await,
-                Err(error)=>Err(error),
-            }
-        },
-        _=async {if !*stopped.borrow(){let _=stopped.changed().await;}}=>Err(anyhow::anyhow!("publisher stopped")),
+    let mut stop_open=true;
+    let mut result=loop {
+        // A ready work/join branch cannot conceal an earlier observed stop.
+        if let Err(error)=stopped.borrow_and_update().check(release()){log.error();break Err(error);}
+        tokio::select! {
+            biased;
+            result=&mut work=>break result,
+            result=&mut accept_task,if !accept_joined=>{
+                accept_joined=true;
+                if let Err(error)=record_acceptor_end(log,result,release()){break Err(error);}
+                // Keep polling both work and stop after a normal acceptor end.
+            },
+            changed=stopped.changed(),if stop_open=>{stop_open=changed.is_ok();},
+        }
     };
     cleanup();let _=end.send(true);
     if !accept_joined {
         let joined=accept_task.await;
         if let Err(error)=record_acceptor_end(log,joined,release()){result=Err(error);}
     }
+    // Includes a stop recorded during the winning work poll or cleanup/join.
+    if let Err(error)=stopped.borrow().check(release()){log.error();result=Err(error);}
     result
 }
 
@@ -449,7 +458,7 @@ mod release_tests {
                 if !work_first {tokio::time::sleep(Duration::from_millis(5)).await;}
                 finished.store(true,Ordering::SeqCst);Ok(900)
             };
-            let (_stop,mut stopped)=watch::channel(false);let (end,_end_rx)=watch::channel(false);
+            let (_stop,mut stopped)=stop::channel();let (end,_end_rx)=watch::channel(false);
             let result=finish_publisher_work(work,accept,&mut stopped,end,&log,||Some(1000),||{}).await;
             let expected=normal && stamp>=1000;
             let clean=log.close(900,true).unwrap();
@@ -516,3 +525,39 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod review_parked_stop {
+    use super::*;
+    use std::{future::Future,sync::Arc,task::{Context,Poll,Wake,Waker}};
+    struct Noop;impl Wake for Noop{fn wake(self:Arc<Self>){}}
+    #[tokio::test]
+    async fn already_running_publisher_loses_early_stop_after_delayed_poll() {
+        let mut failures=Vec::new();
+        for session_end in [false,true] {for work_first in [false,true] {
+            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s7").join(format!("parked-stop-{}.jsonl",crate::now_us()));
+            let log=PublisherLog::create(&path,"parked-stop").unwrap();
+            log.open(Row::Opening{source_commit:"a".repeat(40),catalogue_sha256:"b".repeat(64),pose_sha256:"c".repeat(64),t0_us:1,arm:Arm::T,
+                host_clock_id:"review-clock".into(),clock:"CLOCK_MONOTONIC".into(),max_request_id:16384,policies:EnginePolicies::clarification4()}).unwrap();
+            let release=crate::now_us()+100_000;
+            let work=async {sleep_until(release+if work_first{0}else{30_000}).await;Ok(900)};
+            let accept=tokio::spawn(async move{sleep_until(release+1_000).await;AcceptorExit{finished_us:crate::now_us(),result:Ok(())}});
+            let (stop,mut stopped)=stop::channel();let (end,_rx)=watch::channel(false);
+            let mut running=Box::pin(finish_publisher_work(work,accept,&mut stopped,end,&log,||Some(release),||{}));
+            let waker=Waker::from(Arc::new(Noop));let mut context=Context::from_waker(&waker);
+            assert!(matches!(running.as_mut().poll(&mut context),Poll::Pending));
+            let stop_at=crate::now_us();assert!(stop_at<release);
+            if session_end {stop.session_finished(&Ok(()));}else{stop.signal("SIGTERM",&Ok(()));}
+            // The publisher was already awaiting its release. Delay only its
+            // next poll, while its acceptor and timers continue to run.
+            sleep_until(release+10_000).await;
+            let result=running.await;if result.is_err(){log.error();}
+            let clean=log.close(900,true).unwrap();
+            if result.is_ok() || clean {failures.push(format!("session_end={session_end}, work_first={work_first}, stop_margin={}, result={result:?}, clean={clean}",release-stop_at));}
+        }}
+        assert!(failures.is_empty(),"early session/signal stop lost after a delayed poll: {failures:?}");
+    }
+}
+
+#[cfg(test)]
+mod stop_tests;

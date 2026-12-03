@@ -6,7 +6,7 @@ use skew_moq::e2e_tile::{contract::Arm,content::Content,publisher::{PublisherCon
     receiver::{ReceiverConfig,ReceiverEngine},publisher_log::PublisherLog,log::{Row,LifecyclePoint},wire::SubscriptionBinding};
 
 const ROOT:&str="/home/yjlee/바탕화면/Skew";
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s6";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s7";
 const DATA:&str="/home/yjlee/Skew_offsync/e2e_tiles_20261201";
 const CAT:&str="4fe8de1342d36f1c4a9621f70383c338a901586c49530f2a1b4844cdd81f091f";
 const POSE:&str="b9b82aeb3e32d70200905c3ce837f2c4739ebf93c998e2ac535d20ad19499052";
@@ -74,7 +74,8 @@ async fn delayed_engine_child() {
         phase_path,pose_path:Path::new(DATA).join("pose/P1.npy"),pose_sha256:POSE.into(),source_commit:source,
         host_clock_id:"c11-loopback".into(),setup_timeout:Duration::from_secs(10)},content,rx_log.clone());
     let (_stop,stopped)=tokio::sync::watch::channel(false);
-    let (published,received)=tokio::join!(engine.run(pair.publisher.clone(),stopped.clone()),receiver.run(pair.subscriber.clone(),stopped));
+    let (_pub_stop,pub_stopped)=skew_moq::e2e_tile::publisher::stop::channel();
+    let (published,received)=tokio::join!(engine.run(pair.publisher.clone(),pub_stopped),receiver.run(pair.subscriber.clone(),stopped));
     assert_eq!(published.unwrap(),horizon);assert_eq!(received.unwrap(),horizon);
     pair.pub_session.shutdown().await;pair.sub_session.shutdown().await;
     let mut receipts=Vec::new();
