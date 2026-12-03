@@ -138,10 +138,11 @@ fn fixed_top_starts_at_t0_after_base_only_warmup()->Result<()> {
 fn failure_rolls_back_immediately_once_and_cancels_other_entrants()->Result<()> {
     let mut h=Harness::new(false)?;h.advance(T0+200_000)?;h.activation_delay=None;h.advance(T0+300_000)?;
     assert_eq!(h.c.rung(),1);let entrant=h.l.issued[3].clone();
-    h.event(T0+310_000,Input::Result {subscription:entrant,outcome:RequestOutcome::Refused,detail:"synthetic refusal".into()});
+    h.event(T0+310_000,Input::Result {subscription:entrant,outcome:RequestOutcome::Refused,code:Some(0x42),detail:"synthetic refusal".into()});
     h.advance(T0+310_000)?;
     assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
     assert_eq!(h.c.live_count(),3);assert_eq!(h.l.cuts.len(),6);
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::RequestResult {outcome:RequestOutcome::Refused,code:Some(0x42),..})));
     assert!(h.history.iter().any(|e|matches!(&e.row,Row::TransactionClose {
         outcome:TransactionOutcome::FailedProbe,cuts,..} if cuts.len()==6)),
         "the refusing entrant and all five cancelled peers each need a terminal cut");
@@ -161,7 +162,7 @@ fn observed_request_errors_use_the_same_failed_probe_rollback()->Result<()> {
     for outcome in [RequestOutcome::Error,RequestOutcome::LocalError] {
         let mut h=Harness::new(false)?;h.advance(T0+200_000)?;h.activation_delay=None;h.advance(T0+300_000)?;
         let subscription=h.l.issued[3].clone();
-        h.event(T0+310_000,Input::Result {subscription,outcome,detail:"synthetic request error".into()});
+        h.event(T0+310_000,Input::Result {subscription,outcome,code:None,detail:"synthetic request error".into()});
         h.advance(T0+310_000)?;
         assert_eq!(h.c.rung(),0);assert_eq!(h.c.hold_us(),1_000_000);
         assert_eq!(h.c.live_count(),3);
@@ -342,5 +343,26 @@ fn c10_delayed_maturity_uses_actual_completion_stamp()->Result<()> {
     h.c.process_elapsed_timer(T0+133_333,&mut h.l)?;
     h.c.process_observations(T0+133_350,deferred,&mut h.l)?;
     assert!(h.c.drain_rows().iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {frame:1,outcome:FrameOutcome::Success,..})));
+    Ok(())
+}
+
+#[test]
+fn review_buffered_ontime_completion_and_queued_activation_close_ready()->Result<()> {
+    let mut h=Harness::new(true)?;h.advance(T0)?;h.deliver_enh=false;
+    let entrants=h.l.issued[3..].to_vec();
+    for events in h.events.values_mut(){events.retain(|e|!matches!(e,Input::Activation(c) if entrants.iter().any(|s|s.track==c.track && s.incarnation==c.incarnation)));}
+    for s in &entrants {h.event(T0+50_000,Input::Completion(Completion {
+        object:ObjectKey {subscription:s.clone(),phase:Phase::Run,frame:1},bytes:40,
+        first_us:T0+50_000,last_us:T0+50_000,completed_us:T0+50_000,valid:true}));}
+    h.advance(T0+199_999)?;h.c.process_elapsed_timer(T0+200_000,&mut h.l)?;h.c.drain_rows();
+    let inputs=entrants.iter().map(|s|Input::ActivationObserved {control:ControlRecord {
+        version:CONTROL_VERSION.into(),session:"synthetic-policy".into(),request:s.request.unwrap(),
+        incarnation:s.incarnation,track:s.track.clone(),first_frame:1,phase:Phase::Run},completed_us:T0+199_999}).collect();
+    h.c.process_observations(T0+200_017,inputs,&mut h.l)?;
+    let rows=h.c.drain_rows();
+    let path=format!("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11/buffered_deadline_rows_{}_{}.json",std::process::id(),skew_moq::now_us());
+    std::fs::write(path,serde_json::to_vec_pretty(&rows.iter().map(|e|(e.at,&e.row)).collect::<Vec<_>>())?)?;
+    assert!(rows.iter().any(|e|matches!(e.row,Row::TransactionClose {outcome:TransactionOutcome::Ready,..})),
+        "a queued on-time activation binds an already buffered on-time complete object before the transaction deadline");
     Ok(())
 }

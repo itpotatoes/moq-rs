@@ -13,7 +13,7 @@ use super::retirement::RetainedRoutes;
 type Id=(Track,u64);
 enum Received {
     Object {subscription:SubscriptionKey,bytes:Vec<u8>,first:u64,last:u64,completed:u64},
-    Result {subscription:SubscriptionKey,outcome:RequestOutcome,detail:String},
+    Result {subscription:SubscriptionKey,outcome:RequestOutcome,code:Option<u64>,detail:String},
     Fault(String),
 }
 pub struct ReceiverConfig {
@@ -50,7 +50,9 @@ impl Link for ReceiverLink {
     fn subscribe(&mut self,_at:u64,key:&SubscriptionKey)->Result<()> {
         let (mut handle,reader)=self.prepared.remove(&(key.track.clone(),key.incarnation)).context("missing prepared subscription")?;
         ensure!(key.request==Some(handle.info.id),"prepared request identity mismatch");
-        handle.send_request();
+        // The identity already exists. The checked path retains a known enqueue
+        // failure for the same waiter, which emits local_error with that identity.
+        let _=handle.send_request_checked();
         let (cancel,mut cancelled)=watch::channel(false);
         let handle=Arc::new(handle);
         let until=Arc::new(AtomicU64::new(u64::MAX));let horizon=self.horizon.clone();
@@ -59,11 +61,10 @@ impl Link for ReceiverLink {
         self.tasks.spawn(async move {
             let name=format!("subscription {}/{}",key.track,key.incarnation);
             let result=async {
-                let accepted=tokio::select! {result=handle.ok()=>result,_=cancelled.changed()=>return Ok(())};
-                let outcome=if accepted.is_ok(){RequestOutcome::Accepted}else{RequestOutcome::Refused};
-                let detail=accepted.as_ref().err().map(ToString::to_string).unwrap_or_default();
-                tx.send(Received::Result {subscription:key.clone(),outcome,detail}).await.context("receiver event channel closed")?;
-                if accepted.is_err(){return Ok(());}
+                let Some(answer)=super::request_result::observe(&handle,&mut cancelled,&horizon).await else{return Ok(());};
+                let outcome=answer.outcome;
+                tx.send(Received::Result {subscription:key.clone(),outcome,code:answer.code,detail:answer.detail}).await.context("receiver event channel closed")?;
+                if outcome!=RequestOutcome::Accepted{return Ok(());}
                 read_track(reader,key,content,tx.clone(),log,cancelled,until,horizon).await
             }.await;
             if let Err(error)=&result {let _=tx.send(Received::Fault(format!("{name}: {error:#}"))).await;}
@@ -180,7 +181,7 @@ impl ReceiverEngine {
         let mut inputs=Vec::new();
         for event in events {match event {
             Received::Fault(error)=>anyhow::bail!("{error}"),
-            Received::Result {subscription,outcome,detail}=>inputs.push(Input::Result {subscription,outcome,detail}),
+            Received::Result {subscription,outcome,code,detail}=>inputs.push(Input::Result {subscription,outcome,code,detail}),
             Received::Object {subscription,bytes,first,last,completed}=>{
                 ensure!(completed<=at,"completion observed in the future");
                 let (phase,frame)=if subscription.track.as_str()=="ctl" {

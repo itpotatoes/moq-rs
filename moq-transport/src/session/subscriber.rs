@@ -502,6 +502,10 @@ impl Subscriber {
     }
 
     /// Send a message to the publisher via the control stream.
+    pub(super) fn queue_subscribe(&mut self, msg: message::Subscribe) -> Result<(), ServeError> {
+        self.outgoing.push(message::Subscriber::Subscribe(msg).into()).map_err(|_| ServeError::Done)
+    }
+
     pub(super) fn send_message<M: Into<message::Subscriber>>(&mut self, msg: M) {
         let msg = msg.into();
 
@@ -883,7 +887,7 @@ impl Subscriber {
         // Route to a matching SUBSCRIBE if present.
         if let Some(subscribe) = self.remove_subscribe(msg.id) {
             self.log_request_error_parsed("subscribe", msg);
-            subscribe.error(ServeError::Closed(msg.error_code))?;
+            subscribe.refused(msg.error_code, msg.reason.0.to_string())?;
             tracing::debug!(
                 target: "moq_transport::control",
                 request_id = msg.id,

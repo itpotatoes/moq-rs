@@ -160,10 +160,23 @@ fn next_group_location(largest_location: Option<Location>) -> Location {
     Location::new(location.group_id.saturating_add(1), 0)
 }
 
+/// Cause of an initial SUBSCRIBE resolution. Unlike `ok`, this distinguishes
+/// an actual peer refusal from transport closure and explicit local release.
+#[derive(Clone, Debug)]
+pub enum SubscribeResponse {
+    Accepted,
+    Refused { code: u64, reason: String },
+    Error(ServeError),
+    NotSent(ServeError),
+    LocalEnd,
+}
+
 struct SubscribeState {
     ok: bool,
     track_alias: Option<u64>,
     closed: Result<(), ServeError>,
+    response: Option<SubscribeResponse>,
+    locally_ended: bool,
 }
 
 impl Default for SubscribeState {
@@ -172,6 +185,8 @@ impl Default for SubscribeState {
             ok: Default::default(),
             track_alias: None,
             closed: Ok(()),
+            response: None,
+            locally_ended: false,
         }
     }
 }
@@ -182,6 +197,7 @@ pub struct Subscribe {
     state: State<SubscribeState>,
     subscriber: Subscriber,
     sent: bool,
+    queue_error: Option<ServeError>,
     unsubscribed: AtomicBool,
 
     pub info: SubscribeInfo,
@@ -218,6 +234,7 @@ impl Subscribe {
             state: send,
             subscriber,
             sent: false,
+            queue_error: None,
             unsubscribed: AtomicBool::new(false),
             info,
         };
@@ -243,12 +260,27 @@ impl Subscribe {
         });
     }
 
+    /// Explicit checked enqueue path. An allocated but unqueued request can be
+    /// reported by the application without mistaking it for a peer refusal.
+    pub fn send_request_checked(&mut self) -> Result<(), ServeError> {
+        if let Some(error) = &self.queue_error { return Err(error.clone()); }
+        if self.sent { return Ok(()); }
+        let result = self.subscriber.queue_subscribe(message::Subscribe {
+            id: self.info.id, track_namespace: self.info.track_namespace.clone(),
+            track_name: self.info.track_name.clone(), params: self.info.params.clone(),
+        });
+        if let Err(error) = &result { self.queue_error = Some(error.clone()); }
+        else { self.sent = true; }
+        result
+    }
+
     /// Send UNSUBSCRIBE now, but retain the incarnation's receive route until
     /// `release_receive_route` or drop. The caller MUST enforce a bounded drain.
     /// This transport cannot certify both publisher end and all-streams end:
     /// publication forwarding suppresses PUBLISH_DONE after an unsubscribe.
     pub fn unsubscribe_retain_route(&self) {
         if !self.sent || self.unsubscribed.swap(true, Ordering::SeqCst) { return; }
+        if let Some(mut state) = self.state.lock_mut() { state.locally_ended = true; }
         let mut subscriber = self.subscriber.clone();
         subscriber.retain_subscribe_route(self.info.id);
         subscriber.send_message(message::Unsubscribe { id: self.info.id });
@@ -256,7 +288,41 @@ impl Subscribe {
 
     /// End an explicitly retained route even when another Arc owns this handle.
     pub fn release_receive_route(&self) {
+        if let Some(mut state) = self.state.lock_mut() {
+            state.locally_ended = true;
+            state.response.get_or_insert(SubscribeResponse::LocalEnd);
+        }
         self.subscriber.clone().remove_subscribe(self.info.id);
+    }
+
+    /// Nonblocking initial result, including an answer recorded before a local
+    /// release. A local unsubscribe alone does not resolve a pending waiter:
+    /// an acceptance can still be observed during its bounded route retention.
+    pub fn response_now(&self) -> Option<SubscribeResponse> {
+        if let Some(error) = &self.queue_error { return Some(SubscribeResponse::NotSent(error.clone())); }
+        let state = self.state.lock();
+        if let Some(response) = &state.response { return Some(response.clone()); }
+        let local = state.locally_ended;
+        if state.modified().is_none() {
+            return Some(if local { SubscribeResponse::LocalEnd } else { SubscribeResponse::Error(ServeError::Done) });
+        }
+        None
+    }
+
+    pub async fn response(&self) -> SubscribeResponse {
+        if let Some(error) = &self.queue_error { return SubscribeResponse::NotSent(error.clone()); }
+        loop {
+            let modified = {
+                let state = self.state.lock();
+                if let Some(response) = &state.response { return response.clone(); }
+                let local = state.locally_ended;
+                match state.modified() {
+                    Some(modified) => modified,
+                    None => return if local { SubscribeResponse::LocalEnd } else { SubscribeResponse::Error(ServeError::Done) },
+                }
+            };
+            modified.await;
+        }
     }
 
     pub async fn closed(&self) -> Result<(), ServeError> {
@@ -330,6 +396,7 @@ impl SubscribeRecv {
 
         if let Some(mut state) = state.into_mut() {
             state.ok = true;
+            state.response.get_or_insert(SubscribeResponse::Accepted);
             state.track_alias = Some(alias);
         }
 
@@ -337,6 +404,12 @@ impl SubscribeRecv {
     }
 
     pub fn error(mut self, err: ServeError) -> Result<(), ServeError> {
+        // Record the cause before closing the writer (which can itself fail).
+        if let Some(mut state) = self.state.lock_mut() {
+            let response = if state.locally_ended { SubscribeResponse::LocalEnd }
+                else { SubscribeResponse::Error(err.clone()) };
+            state.response.get_or_insert(response);
+        }
         if let Some(writer) = self.writer.take() {
             writer.close(err.clone())?;
         }
@@ -348,6 +421,13 @@ impl SubscribeRecv {
         state.closed = Err(err);
 
         Ok(())
+    }
+
+    pub fn refused(self, code: u64, reason: String) -> Result<(), ServeError> {
+        if let Some(mut state) = self.state.lock_mut() {
+            state.response.get_or_insert(SubscribeResponse::Refused { code, reason });
+        }
+        self.error(ServeError::Closed(code))
     }
 
     pub fn subgroup(
@@ -420,6 +500,30 @@ impl SubscribeRecv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn initial_response_preserves_peer_cause_across_local_release() {
+        for cause in 0..4 {
+            let subscriber = Subscriber::new(crate::session::Queue::default(), None,
+                crate::session::RequestId::new(0, 100, 100, 0), crate::session::PendingRequests::default());
+            let (writer, _reader) = serve::Track::new(TrackNamespace::from_utf8_path("response"), "track").produce();
+            let (subscribe, mut recv) = Subscribe::new(subscriber, 1, writer);
+            match cause {
+                0 => { recv.ok(1).unwrap(); drop(recv); },
+                1 => { recv.refused(66, "peer refusal".into()).unwrap(); },
+                2 => { recv.error(ServeError::Closed(66)).unwrap(); },
+                _ => { recv.error(ServeError::Done).unwrap(); },
+            }
+            subscribe.release_receive_route();
+            match (cause, subscribe.response().await) {
+                (0, SubscribeResponse::Accepted) => {},
+                (1, SubscribeResponse::Refused { code: 66, reason }) => assert_eq!(reason,"peer refusal"),
+                (2, SubscribeResponse::Error(ServeError::Closed(66))) => {},
+                (3, SubscribeResponse::Error(ServeError::Done)) => {},
+                other => panic!("cause was lost: {other:?}"),
+            }
+        }
+    }
 
     fn subscribe_info_with(params: KeyValuePairs) -> SubscribeInfo {
         SubscribeInfo::new_from_subscribe(&message::Subscribe {

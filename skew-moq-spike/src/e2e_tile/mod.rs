@@ -10,4 +10,5 @@ pub mod publisher;
 pub mod finalization;
 pub mod controller;
 pub mod receiver;
+pub mod request_result;
 pub mod retirement;

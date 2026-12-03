@@ -31,7 +31,7 @@ pub enum Input {
     Activation(ControlRecord), Completion(Completion),
     /// Runtime control-object completion, distinct from actor processing time.
     ActivationObserved {control:ControlRecord, completed_us:u64},
-    Result { subscription: SubscriptionKey, outcome: RequestOutcome, detail: String },
+    Result { subscription: SubscriptionKey, outcome: RequestOutcome, code: Option<u64>, detail: String },
 }
 impl Input {
     fn order(&self) -> (u8, Id) {
@@ -189,7 +189,7 @@ impl Controller {
                     self.activation_at(at,completed_us,control)?;
                 },
                 Input::Completion(c) => self.completion(at,c)?,
-                Input::Result { subscription, outcome, detail } => self.result(at,subscription,outcome,detail,link)?,
+                Input::Result { subscription, outcome, code, detail } => self.result(at,subscription,outcome,code,detail,link)?,
             }
         }
         let due: Vec<_> = self.subs.iter().filter(|(_,s)| !historical && s.closed.is_none() && s.activation.is_none() && s.issued+ACTIVATION_US<=at)
@@ -261,11 +261,11 @@ impl Controller {
                 .map(|(key,s)|(s.issued+ACTIVATION_US,key.clone())).min();
             let transaction=self.transaction.as_ref().filter(|t|t.deadline<at && !t.entering.iter().all(|key| {
                 let s=&self.subs[key];
-                s.closed.is_some() || s.ready.is_some() || inputs.iter().any(|input|match input {
-                    Input::Completion(c) if id(&c.object.subscription)==*key && c.valid && c.completed_us<=t.deadline=> {
+                let timely=|c:&Completion|id(&c.object.subscription)==*key && c.valid && c.completed_us<=t.deadline && (
                         s.eligible(c.object.phase,c.object.frame) || activation_before(key,t.deadline).is_some_and(|a|
-                            a.phase==Phase::Warmup && c.object.phase==Phase::Run || a.phase==c.object.phase && c.object.frame>=a.first_frame)
-                    },_=>false,
+                            a.phase==Phase::Warmup && c.object.phase==Phase::Run || a.phase==c.object.phase && c.object.frame>=a.first_frame));
+                s.closed.is_some() || s.ready.is_some() || s.buffer.iter().any(|b|timely(&b.completion)) || inputs.iter().any(|input|match input {
+                    Input::Completion(c)=>timely(c),_=>false,
                 })
             })).map(|t|t.deadline);
             if let Some((deadline,key))=timeout.as_ref().filter(|(d,_)|transaction.is_none_or(|t|*d<=t)) {
@@ -313,11 +313,11 @@ impl Controller {
         let s=self.subs.get_mut(&id(&c.object.subscription)).unwrap();
         if s.ready.is_none() { s.ready=Some(c.object); }
     }
-    fn result(&mut self,at:u64,key:SubscriptionKey,outcome:RequestOutcome,detail:String,link:&mut impl Link)->Result<()> {
+    fn result(&mut self,at:u64,key:SubscriptionKey,outcome:RequestOutcome,code:Option<u64>,detail:String,link:&mut impl Link)->Result<()> {
         let s=self.subs.get(&id(&key)).ok_or_else(||anyhow::anyhow!("result without request"))?;
         ensure!(s.key==key,"request result identity mismatch");
         let (transaction,instance,closed)=(s.transaction,s.instance,s.closed.is_some());
-        self.emit(at,Row::RequestResult {subscription:key.clone(),transaction,instance,outcome,code:None,detail});
+        self.emit(at,Row::RequestResult {subscription:key.clone(),transaction,instance,outcome,code,detail});
         if outcome!=RequestOutcome::Accepted && !closed { self.failed(at,&id(&key),link)?; }
         Ok(())
     }
