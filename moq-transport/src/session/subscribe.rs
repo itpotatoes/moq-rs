@@ -16,6 +16,10 @@ use crate::watch::State;
 use super::SessionError;
 use super::Subscriber;
 
+#[cfg(test)]
+#[path = "subscribe_response_tests.rs"]
+pub(crate) mod response_tests;
+
 #[derive(Debug, Clone, Copy)]
 pub struct DeliveryFilter {
     pub forward: bool,
@@ -168,6 +172,7 @@ pub enum SubscribeResponse {
     Refused { code: u64, reason: String },
     Error(ServeError),
     NotSent(ServeError),
+    SessionEnded { at_us: u64, cause: String },
     LocalEnd,
 }
 
@@ -288,11 +293,7 @@ impl Subscribe {
 
     /// End an explicitly retained route even when another Arc owns this handle.
     pub fn release_receive_route(&self) {
-        if let Some(mut state) = self.state.lock_mut() {
-            state.locally_ended = true;
-            state.response.get_or_insert(SubscribeResponse::LocalEnd);
-        }
-        self.subscriber.clone().remove_subscribe(self.info.id);
+        self.subscriber.clone().take_subscribe_response(self.info.id,SubscribeResponse::LocalEnd);
     }
 
     /// Nonblocking initial result, including an answer recorded before a local
@@ -388,6 +389,11 @@ pub(super) struct SubscribeRecv {
 }
 
 impl SubscribeRecv {
+    /// Called while the subscriber owns the route map lock. Only the new
+    /// response API observes this state; legacy ok/closed and wire are unchanged.
+    pub(super) fn capture_response(&self, response: SubscribeResponse) {
+        if let Some(mut state)=self.state.lock_mut() {state.response.get_or_insert(response);}
+    }
     pub fn ok(&mut self, alias: u64) -> Result<(), ServeError> {
         let state = self.state.lock();
         if state.ok {

@@ -18,6 +18,7 @@ pub fn classify(response: SubscribeResponse, now: u64, horizon: u64) -> Option<A
         SubscribeResponse::Accepted => (RequestOutcome::Accepted, None, String::new()),
         SubscribeResponse::Refused { code, reason } => (RequestOutcome::Refused, Some(code), reason),
         SubscribeResponse::LocalEnd => return None,
+        SubscribeResponse::SessionEnded {at_us,cause} if at_us < horizon => (RequestOutcome::Error,None,cause),
         SubscribeResponse::Error(error) if now < horizon => (RequestOutcome::Error, None, error.to_string()),
         SubscribeResponse::NotSent(error) if now < horizon => (RequestOutcome::LocalError, None, format!("SUBSCRIBE not queued: {error}")),
         _ => return None,
@@ -35,4 +36,19 @@ pub async fn observe(handle: &Subscribe, stop: &mut watch::Receiver<bool>, horiz
         }
     };
     classify(response, crate::now_us(), horizon.load(Ordering::SeqCst))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn session_end_observation_time_and_post_h_peer_evidence() {
+        let end=|at_us|SubscribeResponse::SessionEnded {at_us,cause:"peer closed".into()};
+        assert_eq!(classify(end(999),1001,1000).unwrap().outcome,RequestOutcome::Error);
+        assert!(classify(end(1000),1001,1000).is_none());
+        assert!(classify(end(1001),1001,1000).is_none());
+        let refused=classify(SubscribeResponse::Refused {code:83,reason:"peer refusal".into()},1001,1000).unwrap();
+        assert_eq!(refused.outcome,RequestOutcome::Refused);assert_eq!(refused.code,Some(83));
+        assert_eq!(classify(SubscribeResponse::Accepted,1001,1000).unwrap().outcome,RequestOutcome::Accepted);
+    }
 }

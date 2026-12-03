@@ -309,7 +309,8 @@ impl PublisherEngine {
         }))?;
         let namespace=publisher.publish_namespace_open(TrackNamespace::from_utf8_path(&self.config.session))?;
         let (end,end_rx)=watch::channel(false);let engine=self.clone();
-        let mut accept_task=tokio::spawn(async move{
+        let accept_task=tokio::spawn(async move{
+            let result=async {
             let mut children=JoinSet::new();let mut tasks=HashMap::new();let mut end_rx=end_rx;
             loop {
                 tokio::select! {
@@ -344,6 +345,8 @@ impl PublisherEngine {
             }
             assert!(tasks.is_empty());
             Ok::<(),anyhow::Error>(())
+            }.await;
+            AcceptorExit {finished_us:crate::now_us(),result}
         });
         let work=async {
             let identities=tokio::time::timeout(self.config.setup_timeout,async {
@@ -375,28 +378,9 @@ impl PublisherEngine {
             self.log.emit(crate::now_us(),Row::Lifecycle{point:LifecyclePoint::TransportReleased,effective_us:timing.t0_us+RELEASE_OFFSET_US,identities:Vec::new()});
             Ok::<u64,anyhow::Error>(timing.t0_us+HORIZON_OFFSET_US)
         };
-        let mut accept_joined=false;
-        let result=tokio::select! {
-            biased;
-            // Complete the agreed release before interpreting a simultaneous
-            // peer/session close as an early-stop failure.
-            result=work=>result,
-            _=async {if !*stopped.borrow(){let _=stopped.changed().await;}}=>Err(anyhow::anyhow!("publisher stopped")),
-            result=&mut accept_task=>{
-                accept_joined=true;self.log.error();
-                self.log.emit(crate::now_us(),Row::TaskJoin{task:"subscription acceptor".into(),forced:false,
-                    outcome:if result.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
-                Err(anyhow::anyhow!("accept task ended early: {result:?}"))
-            },
-        };
-        {let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}
-        let _=end.send(true);
-        if !accept_joined {
-            let joined=accept_task.await;
-            if !matches!(&joined,Ok(Ok(()))){self.log.error();}
-            self.log.emit(crate::now_us(),Row::TaskJoin{task:"subscription acceptor".into(),forced:false,
-                outcome:if joined.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
-        }
+        let result=finish_publisher_work(work,accept_task,&mut stopped,end,&self.log,
+            ||self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+RELEASE_OFFSET_US),
+            ||{let mut r=self.registry.lock().unwrap();r.closed=true;for entry in r.entries.values_mut(){entry.sender.take();}}).await;
         let balance=publisher.publication_session().balance();
         if result.is_err() || balance.outstanding_bytes!=0 || balance.waiters!=0 || balance.streams!=0 {self.log.error();}
         self.log.emit(crate::now_us(),Row::ChargeBalance{admitted_bytes:balance.admitted_bytes,released_bytes:balance.released_bytes,
@@ -407,6 +391,73 @@ impl PublisherEngine {
     pub fn finish_process(&self,clean:bool,errors:u64)->! {
         if let Some(completion)=self.completion.lock().unwrap().as_ref(){completion.finish_and_exit(clean,errors);}
         super::finalization::Finalization::failed_before_phase(&self.config.session,errors)
+    }
+}
+#[derive(Debug)]
+struct AcceptorExit {finished_us:u64,result:Result<()>}
+
+fn record_acceptor_end(log:&PublisherLog,joined:std::result::Result<AcceptorExit,tokio::task::JoinError>,release:Option<u64>)->Result<()> {
+    log.emit(crate::now_us(),Row::TaskJoin {task:"subscription acceptor".into(),forced:false,
+        outcome:if joined.is_ok(){JoinOutcome::Completed}else{JoinOutcome::Panicked}});
+    if matches!(&joined,Ok(exit) if exit.result.is_ok() && release.is_some_and(|r|exit.finished_us>=r)){return Ok(());}
+    log.error();anyhow::bail!("accept task ended early or abnormally: {joined:?}")
+}
+
+async fn finish_publisher_work(work:impl std::future::Future<Output=Result<u64>>,
+    mut accept_task:tokio::task::JoinHandle<AcceptorExit>,stopped:&mut watch::Receiver<bool>,
+    end:watch::Sender<bool>,log:&PublisherLog,release:impl Fn()->Option<u64>,cleanup:impl Fn())->Result<u64> {
+    tokio::pin!(work);
+    let mut accept_joined=false;
+    let mut result=tokio::select! {
+        biased;
+        result=&mut work=>result,
+        result=&mut accept_task=>{
+            accept_joined=true;
+            match record_acceptor_end(log,result,release()) {
+                Ok(())=>work.await,
+                Err(error)=>Err(error),
+            }
+        },
+        _=async {if !*stopped.borrow(){let _=stopped.changed().await;}}=>Err(anyhow::anyhow!("publisher stopped")),
+    };
+    cleanup();let _=end.send(true);
+    if !accept_joined {
+        let joined=accept_task.await;
+        if let Err(error)=record_acceptor_end(log,joined,release()){result=Err(error);}
+    }
+    result
+}
+
+#[cfg(test)]
+mod release_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool,Ordering};
+    #[tokio::test]
+    async fn acceptor_release_uses_its_finish_time_in_both_poll_orders() {
+        let mut failures=Vec::new();
+        for stamp in [999,1000,1001] {for work_first in [false,true] {for normal in [false,true] {
+            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s6")
+                .join(format!("release_{}_{}.jsonl",std::process::id(),crate::now_us()));
+            let log=PublisherLog::create(&path,"release-order").unwrap();
+            log.open(Row::Opening {source_commit:"a".repeat(40),catalogue_sha256:"b".repeat(64),pose_sha256:"c".repeat(64),
+                t0_us:1,arm:Arm::W,host_clock_id:"synthetic".into(),clock:"CLOCK_MONOTONIC".into(),max_request_id:16384,
+                policies:EnginePolicies::clarification4()}).unwrap();
+            let accept=tokio::spawn(async move{AcceptorExit {finished_us:stamp,result:if normal{Ok(())}else{Err(anyhow::anyhow!("abnormal acceptor"))}}});
+            while !accept.is_finished(){tokio::task::yield_now().await;}
+            let finished=AtomicBool::new(false);
+            let work=async {
+                if !work_first {tokio::time::sleep(Duration::from_millis(5)).await;}
+                finished.store(true,Ordering::SeqCst);Ok(900)
+            };
+            let (_stop,mut stopped)=watch::channel(false);let (end,_end_rx)=watch::channel(false);
+            let result=finish_publisher_work(work,accept,&mut stopped,end,&log,||Some(1000),||{}).await;
+            let expected=normal && stamp>=1000;
+            let clean=log.close(900,true).unwrap();
+            if result.is_ok()!=expected || clean!=expected || expected && !finished.load(Ordering::SeqCst) {
+                failures.push(format!("stamp={stamp}, work_first={work_first}, normal={normal}: result={result:?}, clean={clean}"));
+            }
+        }}}
+        assert!(failures.is_empty(),"release classification: {failures:?}");
     }
 }
 #[cfg(test)]

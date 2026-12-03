@@ -24,7 +24,7 @@ use crate::watch::Queue;
 use super::{
     PendingRequest, PendingRequests, PublishReceived, PublishReceivedRecv, PublishedNamespace,
     PublishedNamespaceRecv, Reader, RequestId, RequestIdAllocation, Session, SessionConfig,
-    SessionError, Subscribe, SubscribeRecv,
+    SessionError, Subscribe, SubscribeRecv, SubscribeResponse,
 };
 
 // Default timeout for waiting for subscribe aliases to become available via SUBSCRIBE_OK (1 second)
@@ -648,6 +648,29 @@ impl Subscriber {
         subscribe
     }
 
+    /// Capture the response before relinquishing dispatcher ownership. Explicit
+    /// local retirement uses this same lock, so it cannot resolve a claimed
+    /// response as LocalEnd while its dispatcher continues outside the map.
+    pub(super) fn take_subscribe_response(&mut self,id:u64,response:SubscribeResponse)->Option<SubscribeRecv> {
+        let subscribe=self.subscribes.lock().ok().and_then(|mut routes| {
+            if let Some(route)=routes.get(&id){route.capture_response(response);}
+            routes.remove(&id)
+        });
+        let _=self.pending_requests.remove(id);
+        if let Ok(mut aliases)=self.track_alias_map.lock(){aliases.remove_by_request_id(id);}
+        if let Ok(mut names)=self.subscriber_names.lock(){names.remove_by_request_id(id);}
+        subscribe
+    }
+
+    /// Opt-in application notification of an actual non-local session end.
+    /// Resolves only the new initial-response waiters, without changing legacy
+    /// stream/handle closure or enqueuing any protocol message.
+    pub fn end_pending_responses(&self,at_us:u64,cause:&str) {
+        if let Ok(routes)=self.subscribes.lock() {
+            for route in routes.values(){route.capture_response(SubscribeResponse::SessionEnded {at_us,cause:cause.into()});}
+        }
+    }
+
     /// Handle an inbound PUBLISH from the publisher (draft-16 §9.13).
     ///
     /// This establishes a publisher-initiated subscription.  The endpoint
@@ -806,17 +829,21 @@ impl Subscriber {
     /// push).  The request id alone does not tell us which map to look in,
     /// so we check both.
     fn recv_publish_done(&mut self, msg: &message::PublishDone) -> Result<(), SessionError> {
+        let err = if msg.status_code == message::PublishDoneCode::TrackEnded as u64 {
+            ServeError::Done
+        } else {ServeError::Closed(msg.status_code)};
         // A control FIN is not proof that every independently ordered subgroup
         // has arrived. The explicit drain owner releases this route at its bound.
-        if self.subscribes.lock().map_err(|_| SessionError::Internal)?
-            .get(&msg.id).is_some_and(|s| s.retained) { return Ok(()); }
+        {
+            let routes=self.subscribes.lock().map_err(|_| SessionError::Internal)?;
+            if let Some(route)=routes.get(&msg.id) {
+                route.capture_response(SubscribeResponse::Error(err.clone()));
+                if route.retained {return Ok(());}
+            }
+        }
         // Check SUBSCRIBE-initiated subscriptions first.
-        if let Some(subscribe) = self.remove_subscribe(msg.id) {
-            let err = if msg.status_code == message::PublishDoneCode::TrackEnded as u64 {
-                ServeError::Done
-            } else {
-                ServeError::Closed(msg.status_code)
-            };
+        if let Some(subscribe) = self.take_subscribe_response(msg.id,SubscribeResponse::Error(err.clone())) {
+            #[cfg(test)] super::subscribe::response_tests::claimed();
             subscribe.error(err)?;
             return Ok(());
         }
@@ -885,8 +912,10 @@ impl Subscriber {
         msg: &message::RequestError,
     ) -> Result<(), SessionError> {
         // Route to a matching SUBSCRIBE if present.
-        if let Some(subscribe) = self.remove_subscribe(msg.id) {
+        if let Some(subscribe) = self.take_subscribe_response(msg.id,SubscribeResponse::Refused {
+            code:msg.error_code,reason:msg.reason.0.to_string()}) {
             self.log_request_error_parsed("subscribe", msg);
+            #[cfg(test)] super::subscribe::response_tests::claimed();
             subscribe.refused(msg.error_code, msg.reason.0.to_string())?;
             tracing::debug!(
                 target: "moq_transport::control",

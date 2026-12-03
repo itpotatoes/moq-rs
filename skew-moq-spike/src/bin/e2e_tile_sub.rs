@@ -4,7 +4,7 @@ use clap::Parser;
 use moq_native_ietf::{quic,tls};
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping};
 use skew_moq::e2e_tile::{contract::{Arm,MAX_REQUEST_ID,valid_sha256},content::Content,
-    receiver::{ReceiverConfig,ReceiverEngine},publisher_log::PublisherLog,finalization::Finalization,
+    receiver::{ReceiverConfig,ReceiverEngine,spawn_receiver_session},publisher_log::PublisherLog,finalization::Finalization,
     log::{Row,LifecyclePoint,JoinOutcome}};
 use std::{path::PathBuf,sync::Arc,time::Duration};
 
@@ -36,8 +36,9 @@ async fn run()->Result<()> {
     let timeout=Duration::from_secs(args.setup_timeout_s);
     let (transport,_,kind)=tokio::time::timeout(timeout,server.accept()).await?.context("publisher did not connect")?;
     let (session,_,subscriber)=Session::accept_with_config(transport,None,kind,SessionConfig {max_request_id:MAX_REQUEST_ID,data_priority_mapping:DataPriorityMapping::MoqtV2}).await?;
-    let (stop,stopped)=tokio::sync::watch::channel(false);let session_stop=stop.clone();
-    let session_task=tokio::spawn(async move{let result=session.run().await;let _=session_stop.send(true);result});
+    let subscriber=subscriber.context("session has no subscriber")?;
+    let (stop,stopped)=tokio::sync::watch::channel(false);
+    let (session_task,ended)=spawn_receiver_session(session,subscriber.clone());
     let signal=tokio::spawn(async move {
         let mut terminate=tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
         tokio::select! {_=tokio::signal::ctrl_c()=>{},_=terminate.recv()=>{}}
@@ -46,7 +47,8 @@ async fn run()->Result<()> {
     let mut engine=ReceiverEngine::new(ReceiverConfig {session:args.run_id.clone(),batch:args.batch_id,arm,fixed:args.fixed_rung,
         phase_path:args.phase_control,pose_path:args.pose,pose_sha256:args.pose_sha256,source_commit:args.source_commit,
         host_clock_id:std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?.trim().into(),setup_timeout:timeout},content,log.clone());
-    let result=engine.run(subscriber.context("session has no subscriber")?,stopped).await;
+    engine.observe_session_end(ended);
+    let result=engine.run(subscriber,stopped).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let outcome=match session_task.await {Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin {task:"MoQ session".into(),forced,outcome});

@@ -11,6 +11,22 @@ use super::setup::{bind_run,BoundPoseReader};
 use super::retirement::RetainedRoutes;
 
 type Id=(Track,u64);
+#[derive(Clone,Debug)]
+pub struct SessionEnd {pub at:u64,pub cause:String}
+/// The real session's cause, kept distinct from an application's stop request.
+pub fn spawn_receiver_session(session:moq_transport::session::Session,subscriber:Subscriber)
+    ->(tokio::task::JoinHandle<std::result::Result<(),moq_transport::session::SessionError>>,watch::Receiver<Option<SessionEnd>>) {
+    let (ended,rx)=watch::channel(None);
+    let task=tokio::spawn(async move {
+        let result=session.run().await;
+        let event=SessionEnd {at:crate::now_us(),cause:match &result {Ok(())=>"session ended without a request answer".into(),Err(e)=>e.to_string()}};
+        // Record all unresolved causes before waking the owner into clean-up.
+        // This opt-in path leaves other transport callers' closure unchanged.
+        subscriber.end_pending_responses(event.at,&event.cause);
+        let _=ended.send(Some(event));result
+    });
+    (task,rx)
+}
 enum Received {
     Object {subscription:SubscriptionKey,bytes:Vec<u8>,first:u64,last:u64,completed:u64},
     Result {subscription:SubscriptionKey,outcome:RequestOutcome,code:Option<u64>,detail:String},
@@ -25,9 +41,12 @@ pub struct ReceiverLink {
     prepared:BTreeMap<Id,(Subscribe,TrackReader)>,live:BTreeMap<Id,ReceiveRoute>,
     retained:RetainedRoutes<Id,ReceiveRoute>,route_error:bool,
     horizon:Arc<AtomicU64>,
+    pending_answers:Arc<AtomicU64>,
     tasks:JoinSet<(String,Result<()>)>,log:Arc<PublisherLog>,
 }
 struct ReceiveRoute {handle:Arc<Subscribe>,stop:watch::Sender<bool>,until:Arc<AtomicU64>}
+struct PendingAnswer(Arc<AtomicU64>);
+impl Drop for PendingAnswer {fn drop(&mut self){self.0.fetch_sub(1,Ordering::SeqCst);}}
 impl ReceiveRoute {
     fn release(&self){self.handle.release_receive_route();let _=self.stop.send(true);}
 }
@@ -58,12 +77,15 @@ impl Link for ReceiverLink {
         let until=Arc::new(AtomicU64::new(u64::MAX));let horizon=self.horizon.clone();
         self.live.insert((key.track.clone(),key.incarnation),ReceiveRoute {handle:handle.clone(),stop:cancel,until:until.clone()});
         let key=key.clone();let tx=self.tx.clone();let content=self.content.clone();let log=self.log.clone();
+        self.pending_answers.fetch_add(1,Ordering::SeqCst);
+        let pending=PendingAnswer(self.pending_answers.clone());
         self.tasks.spawn(async move {
             let name=format!("subscription {}/{}",key.track,key.incarnation);
             let result=async {
                 let Some(answer)=super::request_result::observe(&handle,&mut cancelled,&horizon).await else{return Ok(());};
                 let outcome=answer.outcome;
                 tx.send(Received::Result {subscription:key.clone(),outcome,code:answer.code,detail:answer.detail}).await.context("receiver event channel closed")?;
+                drop(pending);
                 if outcome!=RequestOutcome::Accepted{return Ok(());}
                 read_track(reader,key,content,tx.clone(),log,cancelled,until,horizon).await
             }.await;
@@ -152,10 +174,44 @@ async fn read_group(mut group:SubgroupReader,key:SubscriptionKey,content:Arc<Con
 pub struct ReceiverEngine {
     config:ReceiverConfig,content:Arc<Content>,pub log:Arc<PublisherLog>,
     pub finalization:Option<Finalization>,ordinals:BTreeMap<u64,u64>,seen:BTreeSet<(Track,u64,bool,u64)>,
+    session_ended:Option<watch::Receiver<Option<SessionEnd>>>,
 }
 impl ReceiverEngine {
     pub fn new(config:ReceiverConfig,content:Arc<Content>,log:Arc<PublisherLog>)->Self {
-        Self {config,content,log,finalization:None,ordinals:BTreeMap::new(),seen:BTreeSet::new()}
+        Self {config,content,log,finalization:None,ordinals:BTreeMap::new(),seen:BTreeSet::new(),session_ended:None}
+    }
+    pub fn observe_session_end(&mut self,ended:watch::Receiver<Option<SessionEnd>>){self.session_ended=Some(ended);}
+    async fn check_session_end(&mut self,link:&mut ReceiverLink,controller:&mut Controller,rx:&mut mpsc::Receiver<Received>)->Result<()> {
+        if let Some(end)=self.session_ended.as_ref().and_then(|w|w.borrow().clone()) {
+            if end.at>=link.horizon.load(Ordering::SeqCst){return Ok(());}
+            // Every pending response was captured before the notification.
+            // Drain those responses before controller/route shutdown can mark
+            // anything local. Already accepted object readers need not finish.
+            let mut events=Vec::new();
+            tokio::time::timeout(Duration::from_secs(1),async {
+                while link.pending_answers.load(Ordering::SeqCst)>0 {
+                    tokio::select! {
+                        Some(event)=rx.recv()=>events.push(event),
+                        _=tokio::time::sleep(Duration::from_millis(1))=>{},
+                    }
+                }
+            }).await.context("session-end result waiters did not settle")?;
+            while let Ok(event)=rx.try_recv(){events.push(event);}
+            // The attempt is already a transport fault. Preserve every result
+            // input even if unrelated object readers also report that fault.
+            events.retain(|e|matches!(e,Received::Result {..}));
+            self.apply_terminal_results(controller,link,events)?;
+            anyhow::bail!("receiver session ended: {}",end.cause);
+        }
+        Ok(())
+    }
+    fn apply_terminal_results(&mut self,controller:&mut Controller,link:&mut ReceiverLink,events:Vec<Received>)->Result<()> {
+        let at=crate::now_us();
+        while controller.next_timer().is_some_and(|t|t<at) {
+            controller.process_elapsed_timer(controller.next_timer().unwrap(),link)?;self.flush(controller);
+        }
+        let inputs=self.decode(at,events)?;
+        controller.process_observations(at,inputs,link)?;self.flush(controller);Ok(())
     }
     fn flush(&mut self,controller:&mut Controller) {
         for mut event in controller.drain_rows() {
@@ -223,15 +279,16 @@ impl ReceiverEngine {
         let (tx,mut rx)=mpsc::channel(256);
         let mut link=ReceiverLink {subscriber,session:self.config.session.clone(),content:self.content.clone(),tx,
             prepared:BTreeMap::new(),live:BTreeMap::new(),retained:RetainedRoutes::new(u64::MAX),route_error:false,
-            horizon:Arc::new(AtomicU64::new(u64::MAX)),
+            horizon:Arc::new(AtomicU64::new(u64::MAX)),pending_answers:Arc::new(AtomicU64::new(0)),
             tasks:JoinSet::new(),log:self.log.clone()};
         let mut controller=Controller::new_before_phase(self.config.session.clone(),self.config.arm,self.config.fixed,self.content.catalogue.clone())?;
         controller.warmup(crate::now_us(),&mut link)?;self.flush(&mut controller);
         let setup_end=crate::now_us()+self.config.setup_timeout.as_micros() as u64;
         let mut phase:Option<PhaseFile>=None;let mut pose:Option<BoundPoseReader>=None;
         let (mut ready,mut run_started,mut decisions_stopped)=(false,false,false);
-        let result:Result<u64>=async {
+        let mut result:Result<u64>=async {
             loop {
+                self.check_session_end(&mut link,&mut controller,&mut rx).await?;
                 ensure!(!*stopped.borrow(),"receiver stopped before observation horizon");
                 let mut events=Vec::new();while let Ok(event)=rx.try_recv(){events.push(event);}
                 let now=crate::now_us();
@@ -320,8 +377,16 @@ impl ReceiverEngine {
                 self.log.emit(crate::now_us(),Row::TaskJoin {task:format!("late subscription {joined:?}"),forced:true,outcome:JoinOutcome::TimedOut});
             }
         }
+        // A dispatcher may already have taken a real peer answer when H or a
+        // local cut releases its route. Joining its waiter must not discard the
+        // queued evidence, including a contradictory peer refusal after H.
+        let mut answers=Vec::new();while let Ok(event)=rx.try_recv(){if matches!(event,Received::Result {..}){answers.push(event);}}
+        if !answers.is_empty(){if let Err(error)=self.apply_terminal_results(&mut controller,&mut link,answers){self.log.error();result=Err(error);}}
         if controller.max_live()>40 || controller.allocation_uses()>=4096 {self.log.error();}
         println!("{}",serde_json::json!({"event":"receiver_counts","session":self.config.session,"max_live":controller.max_live(),"max_retained_routes":link.retained.peak(),"requests":controller.allocation_uses()}));
         drop(namespace);result
     }
 }
+
+#[cfg(test)]
+mod end_tests;
