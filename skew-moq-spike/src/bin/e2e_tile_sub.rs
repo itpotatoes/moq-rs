@@ -4,7 +4,7 @@ use clap::Parser;
 use moq_native_ietf::{quic,tls};
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping};
 use skew_moq::e2e_tile::{contract::{Arm,MAX_REQUEST_ID,valid_sha256},content::Content,
-    receiver::{ReceiverConfig,ReceiverEngine,spawn_receiver_session},publisher_log::PublisherLog,finalization::Finalization,
+    receiver::{ReceiverConfig,ReceiverEngine,spawn_receiver_session_observed},publisher_log::PublisherLog,finalization::Finalization,
     log::{Row,LifecyclePoint,JoinOutcome}};
 use std::{path::PathBuf,sync::Arc,time::Duration};
 
@@ -44,12 +44,14 @@ async fn run()->Result<()> {
     let (transport,_,kind)=tokio::time::timeout(timeout,server.accept()).await?.context("publisher did not connect")?;
     if let Some(path)=&args.transport_record {
         let handle=telemetry.as_mut().unwrap().recv().await.context("native telemetry unavailable")?;
-        recording=Some(skew_moq::e2e_tile::transport_record::Recording::start(path,&args.run_id,"receiver",&args.source_commit,Vec::new(),handle)?);
+        let active=skew_moq::e2e_tile::transport_record::Recording::start(path,&args.run_id,"receiver",&args.source_commit,Vec::new(),handle)?;
+        log.attach_transport(active.record.clone())?;recording=Some(active);
     }
     let (session,_,subscriber)=Session::accept_with_config(transport,None,kind,SessionConfig {max_request_id:MAX_REQUEST_ID,data_priority_mapping:DataPriorityMapping::MoqtV2}).await?;
     let subscriber=subscriber.context("session has no subscriber")?;
     let (stop,stopped)=tokio::sync::watch::channel(false);
-    let (session_task,ended)=spawn_receiver_session(session,subscriber.clone());
+    let session_observation=Arc::new(skew_moq::e2e_tile::transport_record::SessionTaskObserver::default());
+    let (session_task,ended)=spawn_receiver_session_observed(session,subscriber.clone(),recording.as_ref().map(|_|session_observation.clone()));
     let signal=tokio::spawn(async move {
         let mut terminate=tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
         tokio::select! {_=tokio::signal::ctrl_c()=>{},_=terminate.recv()=>{}}
@@ -62,8 +64,7 @@ async fn run()->Result<()> {
     let result=engine.run(subscriber,stopped).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=session_task.await;
-    let observed_session_task=match &joined {Ok(Ok(()))=>"returned_ok",Ok(Err(_))=>"returned_error",
-        Err(e) if e.is_cancelled()&&result.is_ok()=>"cancelled_at_release",Err(_)=>"returned_error"};
+    let observed_session_task=session_observation.end(joined.as_ref().is_err_and(|e|e.is_cancelled())&&result.is_ok());
     let outcome=match joined {Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin {task:"MoQ session".into(),forced,outcome});
     let forced=!signal.is_finished();if forced{signal.abort();}
@@ -75,7 +76,7 @@ async fn run()->Result<()> {
     if let Err(error)=&result{log.error();eprintln!("receiver: {error:#}");}
     let closed=log.close(result.as_ref().copied().unwrap_or(0),true);
     let mut clean=matches!(closed,Ok(true)) && result.is_ok();
-    if let Some(active)=recording {if let Err(error)=active.record.finish(true,observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
+    if let Some(active)=recording {if let Err(error)=active.record.finish(true,&observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
     if let Err(error)=closed{eprintln!("receiver log: {error:#}");}
     if let Some(finalization)=&engine.finalization{finalization.finish_receiver_and_exit(clean,log.measurement_errors());}
     Finalization::receiver_failed_before_phase(&args.run_id,log.measurement_errors());

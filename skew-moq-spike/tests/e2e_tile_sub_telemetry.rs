@@ -139,7 +139,7 @@ async fn session_fixture(limit:u32,header_block:bool)->Result<()> {
     }
     pub_task.abort();sub_task.abort();let _=pub_task.await;let _=sub_task.await;
     recording.stop(skew_moq::now_us()+2_000_000).await?;
-    log.close(0,true)?;recording.record.finish(true,"cancelled_at_release",recording.connection_close,skew_moq::now_us()+2_000_000).await?;
+    log.close(0,true)?;recording.record.finish(true,&skew_moq::e2e_tile::transport_record::SessionTaskEnd::cancelled_at_release(),recording.connection_close,skew_moq::now_us()+2_000_000).await?;
     let rows:Vec<serde_json::Value>=std::fs::read_to_string(output.join("publisher_transport.jsonl"))?.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
     let base=rows.iter().find(|r|r["row"]["kind"]=="open"&&r["row"]["class"]=="base"&&r["row"]["target"]["object"]["frame"]==0).unwrap();
     if limit==100||header_block {assert!(base["row"]["return_us"].is_null());assert_eq!(base["row"]["end"]["cause"],"expiry");}

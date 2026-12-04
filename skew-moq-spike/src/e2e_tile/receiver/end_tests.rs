@@ -6,6 +6,7 @@ const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 
 struct Connection {
     publisher:moq_transport::session::Publisher,subscriber:Subscriber,peer:web_transport::Session,
+    session_observation:Arc<crate::e2e_tile::transport_record::SessionTaskObserver>,
     ended:watch::Receiver<Option<SessionEnd>>,pub_stopped:crate::e2e_tile::publisher::stop::StopWatch,keep:Vec<Box<dyn std::any::Any+Send>>,
 }
 async fn connection()->Connection {
@@ -27,9 +28,24 @@ async fn connection()->Connection {
     let ((sub_session,_,subscriber),server)=accept.await.unwrap();let subscriber=subscriber.unwrap();
     let (pub_stop,pub_stopped)=crate::e2e_tile::publisher::stop::channel();
     let pub_task=tokio::spawn(async move{let result=pub_session.run().await;pub_stop.session_finished(&result);result});
-    let (sub_task,ended)=spawn_receiver_session(sub_session,subscriber.clone());
-    Connection {publisher,subscriber,peer,ended,pub_stopped,
+    let session_observation=Arc::new(crate::e2e_tile::transport_record::SessionTaskObserver::default());
+    let (sub_task,ended)=spawn_receiver_session_observed(sub_session,subscriber.clone(),Some(session_observation.clone()));
+    Connection {publisher,subscriber,peer,ended,pub_stopped,session_observation,
         keep:vec![Box::new(endpoint),Box::new(server),Box::new(pub_task),Box::new(sub_task)]}
+}
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn amendment_d_real_receiver_records_completion_before_a_delayed_owner_poll() {
+    let mut pair=connection().await;
+    pair.peer.close(77,"observed completion fixture");
+    tokio::time::timeout(Duration::from_secs(2),async {
+        while pair.ended.borrow().is_none(){pair.ended.changed().await.unwrap();}
+    }).await.unwrap();
+    let original=pair.ended.borrow().clone().unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let later=crate::now_us();
+    let observed=serde_json::to_value(pair.session_observation.end(false)).unwrap();
+    assert_eq!(observed["result"],"error");assert_eq!(observed["t_us"],original.at);
+    assert_eq!(observed["detail"],original.cause);assert!(original.at<later);
 }
 fn content()->Arc<Content> {
     Arc::new(Content::load(Path::new("/home/yjlee/Skew_offsync/e2e_tiles_20261201"),
@@ -153,7 +169,7 @@ async fn session_end_child() {
     let Ok(mode)=std::env::var("C11_SESSION_END_MODE") else{return;};
     let directory=PathBuf::from(std::env::var_os("C11_SESSION_END_DIR").unwrap());
     let content=content();
-    let Connection {mut publisher,subscriber,peer,ended,pub_stopped,keep:_keep}=connection().await;
+    let Connection {mut publisher,subscriber,peer,ended,pub_stopped,keep:_keep,..}=connection().await;
     let session=format!("session-end-{}",std::process::id());let phase=directory.join("phase.json");
     let log=PublisherLog::create_receiver(&directory.join("receiver.jsonl"),&session).unwrap();
     let mut engine=ReceiverEngine::new(ReceiverConfig {session:session.clone(),batch:"session-end-test".into(),arm:Arm::T,fixed:false,

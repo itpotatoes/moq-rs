@@ -16,6 +16,13 @@ pub struct SessionEnd {pub at:u64,pub cause:String}
 /// The real session's cause, kept distinct from an application's stop request.
 pub fn spawn_receiver_session(session:moq_transport::session::Session,subscriber:Subscriber)
     ->(tokio::task::JoinHandle<std::result::Result<(),moq_transport::session::SessionError>>,watch::Receiver<Option<SessionEnd>>) {
+    spawn_receiver_session_observed(session,subscriber,None)
+}
+/// Optional passive completion capture; the existing SessionEnd timestamp and
+/// pending-response dispatch remain in the same order and use the same clock.
+pub fn spawn_receiver_session_observed(session:moq_transport::session::Session,subscriber:Subscriber,
+    observation:Option<Arc<super::transport_record::SessionTaskObserver>>)
+    ->(tokio::task::JoinHandle<std::result::Result<(),moq_transport::session::SessionError>>,watch::Receiver<Option<SessionEnd>>) {
     let (ended,rx)=watch::channel(None);
     let task=tokio::spawn(async move {
         let result=session.run().await;
@@ -23,6 +30,7 @@ pub fn spawn_receiver_session(session:moq_transport::session::Session,subscriber
         // Record all unresolved causes before waking the owner into clean-up.
         // This opt-in path leaves other transport callers' closure unchanged.
         subscriber.end_pending_responses(event.at,&event.cause);
+        if let Some(observation)=observation {observation.completed(event.at,&result);}
         let _=ended.send(Some(event));result
     });
     (task,rx)

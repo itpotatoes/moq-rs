@@ -41,7 +41,28 @@ enum Message { Row(u64,Row), End(u64,Value) }
 struct Counts { begun:u64,returned:u64,ended:[u64;4],before:u64,max:[u64;4] }
 struct Pending { class:usize,bytes:u64,produced:u64,stage:PublicationStage,handed:bool,call:Option<OpenRow>,called:bool }
 #[derive(Default)]
-struct State { pending:BTreeMap<Key,Pending>, counts:Counts,handed:[u64;4],in_open:[u64;4] }
+struct State { pending:BTreeMap<Key,Pending>, counts:Counts,handed:[u64;4],in_open:[u64;4],release:Option<u64> }
+/// Observation only: never an input to endpoint release or error policy.
+#[derive(Clone,Debug,Serialize,PartialEq,Eq)]
+pub struct SessionTaskEnd {result:&'static str,t_us:Option<u64>,detail:Option<String>}
+impl SessionTaskEnd {
+    pub fn cancelled_at_release()->Self {Self {result:"cancelled_at_release",t_us:None,detail:None}}
+    pub fn not_observed()->Self {Self {result:"not_observed",t_us:None,detail:None}}
+    pub fn observed<E:std::fmt::Display>(at:u64,result:&std::result::Result<(),E>)->Self {
+        Self {result:if result.is_ok(){"ok"}else{"error"},t_us:Some(at),detail:result.as_ref().err().map(ToString::to_string)}
+    }
+}
+#[derive(Default)]
+pub struct SessionTaskObserver(Mutex<Option<SessionTaskEnd>>);
+impl SessionTaskObserver {
+    pub fn completed<E:std::fmt::Display>(&self,at:u64,result:&std::result::Result<(),E>) {
+        self.0.lock().unwrap().get_or_insert_with(||SessionTaskEnd::observed(at,result));
+    }
+    pub fn end(&self,cancelled_at_release:bool)->SessionTaskEnd {
+        self.0.lock().unwrap().clone().unwrap_or_else(||if cancelled_at_release {
+            SessionTaskEnd::cancelled_at_release()}else{SessionTaskEnd::not_observed()})
+    }
+}
 pub struct TransportRecord {
     tx:mpsc::SyncSender<Message>, dropped:Arc<AtomicU64>, errors:Arc<AtomicU64>,
     state:Mutex<State>, writer:Mutex<Option<std::thread::JoinHandle<Result<()>>>>,
@@ -170,6 +191,7 @@ impl TransportRecord {
         let key=(object.subscription.track.to_string(),object.subscription.incarnation,object.subscription.request.unwrap(),object.phase==Phase::Warmup,object.frame);
         s.pending.insert(key,Pending {class,bytes,produced,stage:PublicationStage::Admitted,handed:false,call:None,called:false});
     }
+    pub fn release(&self,at:u64) {self.state.lock().unwrap().release.get_or_insert(at);}
     pub fn stage(&self,m:&PublicationMetadata,stage:PublicationStage) {
         if let Some(p)=self.state.lock().unwrap().pending.get_mut(&key(m)){p.stage=stage;}
     }
@@ -227,14 +249,14 @@ impl TransportRecord {
             "pending_oldest_age_us":p.2,"handed_bytes":handed[i],"awaiting_local_close":p.4}));}
         json!({"opens":{"begun":begun,"returned":returned,"ended_without_stream":ended,"not_started":before},"by_class":by_class})
     }
-    pub async fn finish(&self,production_stopped:bool,session_task:&str,connection_close:&str,deadline:u64)->Result<()> {
-        let (begun,returned,ended,before,max,quiescent,unresolved)={let mut s=self.state.lock().unwrap();
+    pub async fn finish(&self,production_stopped:bool,session_task:&SessionTaskEnd,connection_close:&str,deadline:u64)->Result<()> {
+        let (begun,returned,ended,before,max,quiescent,unresolved,release)={let mut s=self.state.lock().unwrap();
             let unresolved=s.pending.values_mut().filter_map(|p|p.call.take()).collect::<Vec<_>>();
             (s.counts.begun,s.counts.returned,s.counts.ended,s.counts.before,s.counts.max,
-                production_stopped&&s.pending.values().all(|p|p.handed),unresolved)};
+                production_stopped&&s.pending.values().all(|p|p.handed),unresolved,s.release)};
         let unresolved_count=unresolved.len();for row in unresolved {self.enqueue(Row::Open(row));}
         let mut end=json!({"kind":"end","rows":0,"dropped_rows":0,"io_errors":0,"process":end_process()?,
-            "session_task":session_task,"connection_close":connection_close});
+            "session_task":session_task,"release_t_us":release,"connection_close":connection_close});
         if self.publisher {
             end["opens"]=json!({"begun":begun,"returned":returned,"ended_without_stream":{
                 "expiry":ended[0],"cancellation":ended[1],"error":ended[2],"session_end":ended[3]},

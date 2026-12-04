@@ -12,7 +12,7 @@ impl Memory {fn rows(&self)->Vec<Value>{String::from_utf8(self.0.lock().unwrap()
 fn metadata(frame:u64,warmup:bool)->PublicationMetadata {PublicationMetadata {class:ObjectClass::Base,frame,warmup,reference_us:crate::now_us(),expiry_us:None,track:"base".into(),incarnation:1,request:1}}
 fn identity(m:&PublicationMetadata)->ObjectKey {ObjectKey {subscription:SubscriptionKey {track:m.track.parse().unwrap(),incarnation:m.incarnation,request:Some(m.request)},phase:if m.warmup {Phase::Warmup}else{Phase::Run},frame:m.frame}}
 fn record(memory:Memory,capacity:usize)->Arc<TransportRecord> {TransportRecord::with_output(Box::new(memory),"record-test","publisher",json!({"kind":"config"}),capacity).unwrap()}
-async fn finish(r:&TransportRecord){r.finish(true,"cancelled_at_release","not_observed",crate::now_us()+2_000_000).await.unwrap();}
+async fn finish(r:&TransportRecord){r.finish(true,&SessionTaskEnd::cancelled_at_release(),"not_observed",crate::now_us()+2_000_000).await.unwrap();}
 
 #[tokio::test]
 async fn identities_not_started_and_all_terminal_causes_reconcile() {
@@ -67,7 +67,7 @@ impl LogOutput for Broken {fn sync_all(&mut self)->io::Result<()>{Err(io::Error:
 #[tokio::test]
 async fn broken_writer_is_failure_and_cannot_certify_an_end() {
     let r=TransportRecord::with_output(Box::new(Broken),"broken","receiver",json!({"kind":"config"}),2).unwrap();
-    assert!(r.finish(true,"returned_ok","not_observed",crate::now_us()+1_000_000).await.is_err());
+    assert!(r.finish(true,&SessionTaskEnd::observed(100,&Ok::<_,&str>(())),"not_observed",crate::now_us()+1_000_000).await.is_err());
 }
 
 struct Slow {memory:Memory,gate:Arc<(Mutex<bool>,std::sync::Condvar)>}
@@ -79,7 +79,7 @@ async fn slow_writer_drops_nonblocking_and_finish_is_bounded() {
     let r=TransportRecord::with_output(Box::new(Slow {memory:memory.clone(),gate:gate.clone()}),"slow","publisher",json!({"kind":"config"}),1).unwrap();
     // More rows than the bounded channel and BufWriter can retain.
     for n in 0..2000 {let m=metadata(n,false);r.produced(&identity(&m),64,crate::now_us());r.open_begin(&m);r.open_return(&m);}
-    assert!(r.finish(false,"not_observed","not_observed",crate::now_us()+20_000).await.is_err());
+    assert!(r.finish(false,&SessionTaskEnd::not_observed(),"not_observed",crate::now_us()+20_000).await.is_err());
     *gate.0.lock().unwrap()=true;gate.1.notify_all();drop(r);
     tokio::time::sleep(Duration::from_millis(20)).await;
 }
@@ -90,9 +90,49 @@ async fn full_queue_records_drops_without_gaps_in_written_sequence() {
     let r=TransportRecord::with_output(Box::new(Slow {memory:memory.clone(),gate:gate.clone()}),"overflow","publisher",json!({"kind":"config"}),1).unwrap();
     for n in 0..2000 {let m=metadata(n,false);r.produced(&identity(&m),64,crate::now_us());r.open_begin(&m);r.open_return(&m);r.event(&m,&PublicationEvent::Close {released:0,outcome:"fixture closed"});}
     *gate.0.lock().unwrap()=true;gate.1.notify_all();
-    assert!(r.finish(true,"returned_ok","not_observed",crate::now_us()+2_000_000).await.is_err());
+    assert!(r.finish(true,&SessionTaskEnd::observed(100,&Ok::<_,&str>(())),"not_observed",crate::now_us()+2_000_000).await.is_err());
     let rows=memory.rows();let end=&rows.last().unwrap()["row"];
     assert_eq!(end["kind"],"end");assert!(end["dropped_rows"].as_u64().unwrap()>0);assert_eq!(end["io_errors"],0);
     for (i,row) in rows.iter().enumerate(){assert_eq!(row["seq"],i);}
     assert_eq!(end["rows"],rows.len());
+}
+
+#[test]
+fn amendment_d_preserves_the_observed_result_time_and_error_without_classifying_it() {
+    for at in [99,100,101] {
+        let observation=SessionTaskObserver::default();
+        observation.completed(at,&Err::<(),_>("session closed locally"));
+        observation.completed(200,&Ok::<_,&str>(()));
+        assert_eq!(serde_json::to_value(observation.end(true)).unwrap(),
+            json!({"result":"error","t_us":at,"detail":"session closed locally"}));
+    }
+    let observation=SessionTaskObserver::default();
+    assert_eq!(serde_json::to_value(observation.end(false)).unwrap(),json!({"result":"not_observed","t_us":null,"detail":null}));
+    assert_eq!(serde_json::to_value(observation.end(true)).unwrap(),json!({"result":"cancelled_at_release","t_us":null,"detail":null}));
+    observation.completed(100,&Ok::<_,&str>(()));
+    assert_eq!(serde_json::to_value(observation.end(false)).unwrap(),json!({"result":"ok","t_us":100,"detail":null}));
+}
+
+#[tokio::test]
+async fn amendment_d_copies_the_release_row_without_changing_it_or_the_closing_row() {
+    use super::{publisher_log::PublisherLog,contract::Arm,log::{Row,LifecyclePoint,EnginePolicies}};
+    let transport=Memory::default();let r=record(transport.clone(),64);
+    let mut observed=Vec::new();
+    for on in [false,true] {
+        let memory=Memory::default();let log=PublisherLog::with_output(Box::new(memory.clone()),"release-test").unwrap();
+        if on {log.attach_transport(r.clone()).unwrap();}
+        log.open(Row::Opening {source_commit:"a".repeat(40),catalogue_sha256:"b".repeat(64),pose_sha256:"c".repeat(64),
+            t0_us:4_000_000,arm:Arm::T,host_clock_id:"release-test".into(),clock:"CLOCK_MONOTONIC".into(),
+            max_request_id:16384,policies:EnginePolicies::clarification4()}).unwrap();
+        log.emit(150,Row::Lifecycle {point:LifecyclePoint::TransportReleased,effective_us:100,identities:Vec::new()});
+        assert!(log.close(80,true).unwrap());
+        observed.push(memory.rows().into_iter().map(|r|r["row"].clone()).collect::<Vec<_>>());
+    }
+    assert_eq!(observed[0],observed[1],"transport recording must not change release or closing rows");
+    r.finish(true,&SessionTaskEnd::observed(100,&Err::<(),_>("local release")),"observed_local",crate::now_us()+2_000_000).await.unwrap();
+    let rows=transport.rows();let end=&rows.last().unwrap()["row"];
+    assert_eq!(end["release_t_us"],100,"copy effective_us, not row emission or join time");
+    assert_eq!(end["session_task"],json!({"result":"error","t_us":100,"detail":"local release"}));
+    let no_release=Memory::default();let r=record(no_release.clone(),64);finish(&r).await;
+    assert!(no_release.rows().last().unwrap()["row"]["release_t_us"].is_null());
 }

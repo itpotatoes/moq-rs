@@ -85,14 +85,21 @@ async fn run()->Result<i32> {
     };
     let (session,publisher,_)=tokio::time::timeout(timeout,setup).await.context("session setup timeout")??;
     let session_stop=stop.clone();
-    let mut session_task=tokio::spawn(async move{let result=session.run().await;session_stop.session_finished(&result);result});
+    let session_observation=Arc::new(skew_moq::e2e_tile::transport_record::SessionTaskObserver::default());
+    let observation=recording.as_ref().map(|_|session_observation.clone());
+    let mut session_task=tokio::spawn(async move {
+        let result=session.run().await;
+        let completed_us=skew_moq::now_us();
+        session_stop.session_finished(&result);
+        if let Some(observation)=observation {observation.completed(completed_us,&result);}
+        result
+    });
     let engine=PublisherEngine::new(PublisherConfig{session:args.run_id.clone(),batch:args.batch_id,arm,phase_path:args.phase_control,
         source_commit:args.source_commit,pose_sha256:args.pose_sha256,host_clock_id,withhold,setup_timeout:timeout,process_watchdog:true},content,log.clone());
     let mut result=engine.run(publisher,stopped.clone()).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=(&mut session_task).await;
-    let observed_session_task=match &joined {Ok(Ok(()))=>"returned_ok",Ok(Err(_))=>"returned_error",
-        Err(e) if e.is_cancelled()&&result.is_ok()=>"cancelled_at_release",Err(_)=>"returned_error"};
+    let observed_session_task=session_observation.end(joined.as_ref().is_err_and(|e|e.is_cancelled())&&result.is_ok());
     let outcome=match joined{Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin{task:"MoQ session".into(),forced,outcome});
     let forced=!signal.is_finished();if forced{signal.abort();}
@@ -114,7 +121,7 @@ async fn run()->Result<i32> {
     if engine.final_deadline_us().is_some_and(|t|skew_moq::now_us()>t){log.error();}
     let closed=log.close(through,true);
     let mut clean=matches!(closed,Ok(true));
-    if let Some(active)=recording {if let Err(error)=active.record.finish(true,observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
+    if let Some(active)=recording {if let Err(error)=active.record.finish(true,&observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
     let within_exit_deadline=engine.final_deadline_us().is_some_and(|t|skew_moq::now_us()<=t);
     if let Err(error)=&result{eprintln!("publisher: {error:#}");}
     if let Err(error)=closed{eprintln!("publisher log: {error:#}");}

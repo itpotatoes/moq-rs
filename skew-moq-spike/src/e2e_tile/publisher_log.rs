@@ -78,6 +78,9 @@ impl PublisherLog {
             if let Row::Production {object,production:super::log::Production::Produced {bytes_including_header},..}=&row {
                 record.produced(object,*bytes_including_header,t_us);
             }
+            if let Row::Lifecycle {point:super::log::LifecyclePoint::TransportReleased,effective_us,..}=&row {
+                record.release(*effective_us);
+            }
         }
         let mut s=self.state.lock().unwrap();
         if s.closed { s.after_close+=1; return 0; }
