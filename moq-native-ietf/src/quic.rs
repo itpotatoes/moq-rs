@@ -1,3 +1,4 @@
+pub mod telemetry;
 // SPDX-FileCopyrightText: 2024-2026 Cloudflare Inc., Luke Curley, Mike English and contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
@@ -144,7 +145,7 @@ impl fmt::Display for CongestionChoice {
 ///
 /// This is used both for the base endpoint config and when creating
 /// per-connection configs with qlog enabled.
-fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Option<bool>) -> quinn::TransportConfig {
+fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Option<bool>, max_uni: Option<u32>) -> quinn::TransportConfig {
     let mut transport = quinn::TransportConfig::default();
     transport.max_idle_timeout(Some(time::Duration::from_secs(10).try_into().unwrap()));
     transport.keep_alive_interval(Some(time::Duration::from_secs(4))); // TODO make this smarter
@@ -158,6 +159,7 @@ fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Op
     if let Some(enabled) = segmentation_offload {
         transport.enable_segmentation_offload(enabled);
     }
+    if let Some(limit) = max_uni { transport.max_concurrent_uni_streams(limit.into()); }
     transport
 }
 
@@ -272,6 +274,8 @@ pub struct Config {
     /// Optional source-level override; `None` preserves Quinn's default.
     /// This is deliberately not an argument in [`Args`].
     pub segmentation_offload: Option<bool>,
+    pub max_concurrent_uni_streams: Option<u32>,
+    telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
     /// Also write a qlog for each outgoing (client) connection into
     /// `qlog_dir`. Defaults to `false`: `qlog_dir` alone covers only accepted
     /// (server) connections, as before. See [`Config::with_client_qlog`].
@@ -295,6 +299,8 @@ impl Config {
             socket_wrapper: None,
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
+            max_concurrent_uni_streams: None,
+            telemetry: None,
             client_qlog: false,
         })
     }
@@ -322,6 +328,8 @@ impl Config {
             socket_wrapper: None,
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
+            max_concurrent_uni_streams: None,
+            telemetry: None,
             client_qlog: false,
         }
     }
@@ -356,6 +364,19 @@ impl Config {
     pub fn with_segmentation_offload(mut self, enabled: bool) -> Self {
         self.segmentation_offload = Some(enabled);
         self
+    }
+
+    /// Opt-in initial credit; all other callers retain the library default.
+    pub fn with_max_concurrent_uni_streams(mut self, limit: u32) -> Self {
+        self.max_concurrent_uni_streams = Some(limit);
+        self
+    }
+
+    /// Single-session pilot telemetry, captured before wrapper conversion.
+    pub fn with_telemetry(mut self) -> (Self, tokio::sync::mpsc::Receiver<telemetry::Telemetry>) {
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        self.telemetry = Some(tx);
+        (self, rx)
     }
 
     /// When `enabled` and `qlog_dir` is set, every outgoing connection made
@@ -394,7 +415,7 @@ impl Endpoint {
         }
 
         // Build transport config with our standard settings
-        let transport = Arc::new(build_transport_config(config.congestion, config.segmentation_offload));
+        let transport = Arc::new(build_transport_config(config.congestion, config.segmentation_offload, config.max_concurrent_uni_streams));
 
         let mut server_config = None;
 
@@ -452,6 +473,8 @@ impl Endpoint {
             base_server_config: Arc::new(base_server_config),
             congestion: config.congestion,
             segmentation_offload: config.segmentation_offload,
+            max_concurrent_uni_streams: config.max_concurrent_uni_streams,
+            telemetry: config.telemetry.clone(),
         });
 
         let client = Client {
@@ -462,6 +485,8 @@ impl Endpoint {
             qlog_dir: client_qlog_dir,
             congestion: config.congestion,
             segmentation_offload: config.segmentation_offload,
+            max_concurrent_uni_streams: config.max_concurrent_uni_streams,
+            telemetry: config.telemetry.clone(),
         };
 
         Ok(Self {
@@ -481,6 +506,8 @@ pub struct Server {
     base_server_config: Arc<quinn::ServerConfig>,
     congestion: CongestionChoice,
     segmentation_offload: Option<bool>,
+    max_concurrent_uni_streams: Option<u32>,
+    telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
 }
 
 impl Server {
@@ -493,7 +520,7 @@ impl Server {
                     let base_server_config = self.base_server_config.clone();
                     let congestion = self.congestion;
                     let segmentation_offload = self.segmentation_offload;
-                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion, segmentation_offload).boxed());
+                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion, segmentation_offload, self.max_concurrent_uni_streams, self.telemetry.clone()).boxed());
                 },
                 res = self.accept.next(), if !self.accept.is_empty() => {
                     match res? {
@@ -514,6 +541,8 @@ impl Server {
         base_server_config: Arc<quinn::ServerConfig>,
         congestion: CongestionChoice,
         segmentation_offload: Option<bool>,
+        max_concurrent_uni_streams: Option<u32>,
+        telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
     ) -> anyhow::Result<(web_transport::Session, String, Transport)> {
         // Capture the original destination connection ID BEFORE accepting
         // This is the actual QUIC CID that can be used for qlog/mlog correlation
@@ -526,7 +555,7 @@ impl Server {
             let qlog_path = qlog_dir.join(format!("{}_server.qlog", connection_id_hex));
 
             // Create transport config with our standard settings plus qlog
-            let mut transport = build_transport_config(congestion, segmentation_offload);
+            let mut transport = build_transport_config(congestion, segmentation_offload, max_concurrent_uni_streams);
 
             let file = File::create(&qlog_path).context("failed to create qlog file")?;
             let writer = BufWriter::new(file);
@@ -618,6 +647,11 @@ impl Server {
             anyhow::bail!("unsupported ALPN: {}", alpn)
         };
 
+        if let Some(tx) = telemetry {
+            let handle = telemetry::Telemetry::new((*session).clone(),
+                telemetry::AppliedTransport::capture(congestion, segmentation_offload, max_concurrent_uni_streams));
+            let _ = tx.try_send(handle);
+        }
         Ok((session.into(), connection_id_hex, transport))
     }
 
@@ -638,6 +672,8 @@ pub struct Client {
     qlog_dir: Option<Arc<PathBuf>>,
     congestion: CongestionChoice,
     segmentation_offload: Option<bool>,
+    max_concurrent_uni_streams: Option<u32>,
+    telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
 }
 
 impl Client {
@@ -708,7 +744,7 @@ impl Client {
                         self.congestion, start_mono_us
                     )))
                     .start_time(start);
-                let mut transport = build_transport_config(self.congestion, self.segmentation_offload);
+                let mut transport = build_transport_config(self.congestion, self.segmentation_offload, self.max_concurrent_uni_streams);
                 transport.qlog_stream(qlog.into_stream());
                 config.transport_config(Arc::new(transport));
                 tracing::info!(
@@ -788,6 +824,11 @@ impl Client {
             _ => unreachable!(),
         };
 
+        if let Some(tx) = &self.telemetry {
+            let handle = telemetry::Telemetry::new((*session).clone(),
+                telemetry::AppliedTransport::capture(self.congestion, self.segmentation_offload, self.max_concurrent_uni_streams));
+            let _ = tx.try_send(handle);
+        }
         Ok((session.into(), connection_id_hex, transport))
     }
 

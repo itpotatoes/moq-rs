@@ -19,9 +19,13 @@ struct Args {
     #[arg(long)] pose:PathBuf,#[arg(long)] pose_sha256:String,#[arg(long)] haptic_wav:PathBuf,
     #[arg(long)] phase_control:PathBuf,#[arg(long)] out:PathBuf,#[arg(long)] source_commit:String,
     #[arg(long,default_value_t=30)] setup_timeout_s:u64,
+    #[arg(long)] transport_record:Option<PathBuf>,
+    #[arg(long,default_value_t=65_536,value_parser=clap::value_parser!(u32))] max_concurrent_uni_streams:u32,
+
 }
 async fn run()->Result<()> {
     let args=Args::parse();
+    ensure!(matches!(args.max_concurrent_uni_streams,100|65_536),"pilot stream limit must be 100 or 65536");
     ensure!(args.setup_timeout_s>0 && args.source_commit.len()==40 && args.source_commit.bytes().all(|b|b.is_ascii_hexdigit())
         && valid_sha256(&args.catalogue_sha256) && valid_sha256(&args.pose_sha256),"invalid source/hash/timeout binding");
     for id in [&args.run_id,&args.batch_id] {ensure!(!id.is_empty() && id.len()<=128 && id.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b)),"invalid run identity");}
@@ -30,11 +34,18 @@ async fn run()->Result<()> {
     let log=PublisherLog::create_receiver(&args.out,&args.run_id)?;
     let tls=tls::Args {cert:vec![args.cert],key:vec![args.key],disable_verify:true,..Default::default()}.load()?;
     let socket=std::net::UdpSocket::bind(args.listen)?;let addr=socket.local_addr()?;
-    let mut endpoint=quic::Endpoint::new(skew_moq::e2e_tile::endpoint::receiver(socket,tls))?;
+    let config=skew_moq::e2e_tile::endpoint::receiver(socket,tls).with_max_concurrent_uni_streams(args.max_concurrent_uni_streams);
+    let (config,mut telemetry)=if args.transport_record.is_some(){let (c,t)=config.with_telemetry();(c,Some(t))}else{(config,None)};
+    let mut recording=None;
+    let mut endpoint=quic::Endpoint::new(config)?;
     let mut server=endpoint.server.take().context("TLS listener unavailable")?;
     println!("{}",serde_json::json!({"event":"listening","session":args.run_id,"address":addr.to_string()}));
     let timeout=Duration::from_secs(args.setup_timeout_s);
     let (transport,_,kind)=tokio::time::timeout(timeout,server.accept()).await?.context("publisher did not connect")?;
+    if let Some(path)=&args.transport_record {
+        let handle=telemetry.as_mut().unwrap().recv().await.context("native telemetry unavailable")?;
+        recording=Some(skew_moq::e2e_tile::transport_record::Recording::start(path,&args.run_id,"receiver",&args.source_commit,Vec::new(),handle)?);
+    }
     let (session,_,subscriber)=Session::accept_with_config(transport,None,kind,SessionConfig {max_request_id:MAX_REQUEST_ID,data_priority_mapping:DataPriorityMapping::MoqtV2}).await?;
     let subscriber=subscriber.context("session has no subscriber")?;
     let (stop,stopped)=tokio::sync::watch::channel(false);
@@ -50,15 +61,21 @@ async fn run()->Result<()> {
     engine.observe_session_end(ended);
     let result=engine.run(subscriber,stopped).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
-    let outcome=match session_task.await {Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
+    let joined=session_task.await;
+    let observed_session_task=match &joined {Ok(Ok(()))=>"returned_ok",Ok(Err(_))=>"returned_error",
+        Err(e) if e.is_cancelled()&&result.is_ok()=>"cancelled_at_release",Err(_)=>"returned_error"};
+    let outcome=match joined {Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin {task:"MoQ session".into(),forced,outcome});
     let forced=!signal.is_finished();if forced{signal.abort();}
     let outcome=match signal.await {Ok(Ok(()))=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,_=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin {task:"signal handler".into(),forced,outcome});
+    let transport_deadline=engine.finalization.as_ref().map(|f|f.deadline_us).unwrap_or_else(||skew_moq::now_us()+1_000_000);
+    if let Some(active)=&mut recording {if let Err(error)=active.stop(transport_deadline).await {log.error();eprintln!("transport stop: {error:#}");}}
     log.emit(skew_moq::now_us(),Row::Lifecycle {point:LifecyclePoint::Finalized,effective_us:skew_moq::now_us(),identities:Vec::new()});
     if let Err(error)=&result{log.error();eprintln!("receiver: {error:#}");}
     let closed=log.close(result.as_ref().copied().unwrap_or(0),true);
-    let clean=matches!(closed,Ok(true)) && result.is_ok();
+    let mut clean=matches!(closed,Ok(true)) && result.is_ok();
+    if let Some(active)=recording {if let Err(error)=active.record.finish(true,observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
     if let Err(error)=closed{eprintln!("receiver log: {error:#}");}
     if let Some(finalization)=&engine.finalization{finalization.finish_receiver_and_exit(clean,log.measurement_errors());}
     Finalization::receiver_failed_before_phase(&args.run_id,log.measurement_errors());

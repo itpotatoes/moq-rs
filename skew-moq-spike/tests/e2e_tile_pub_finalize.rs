@@ -42,7 +42,7 @@ fn blocked_writer_child(){
 }
 #[test]
 fn process_deadline_overrides_blocked_write_flush_and_both_fsync_positions(){
-    let root=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c/round3");
+    let root=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13");
     let mut failures=Vec::new();
     for mode in ["write","flush","before_sync","after_sync","complete"] {
         let path=root.join(format!("blocked_{mode}_{}_{}.jsonl",std::process::id(),skew_moq::now_us()));

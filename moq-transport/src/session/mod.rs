@@ -824,10 +824,18 @@ impl Session {
     /// inbound control messages, receiving and processing new inbound uni-directional QUIC streams,
     /// and receiving and processing QUIC datagrams received
     pub async fn run(self) -> Result<(), SessionError> {
+        self.run_with_receive_gate(None).await
+    }
+
+    /// Explicit credit fixture: hold newly accepted application streams unread
+    /// while QUIC, ACKs, WebTransport and MoQ control continue running. No
+    /// production caller supplies a gate; true resumes reads permanently.
+    #[doc(hidden)]
+    pub async fn run_with_receive_gate(self, gate:Option<tokio::sync::watch::Receiver<bool>>) -> Result<(), SessionError> {
         tokio::select! {
             res = Self::run_recv(self.recver, self.publisher.clone(), self.subscriber.clone(), self.mlog.clone(), self.request_id.clone(), self.pending_requests.clone(), self.trace_session) => res,
             res = Self::run_send(self.sender, self.outgoing, self.mlog.clone(), self.trace_session) => res,
-            res = Self::run_streams(self.webtransport.clone(), self.subscriber.clone()) => res,
+            res = Self::run_streams(self.webtransport.clone(), self.subscriber.clone(), gate) => res,
             res = Self::run_datagrams(self.webtransport, self.subscriber.clone()) => res,
             res = Self::run_pending_timeouts(self.publisher, self.subscriber, self.pending_requests) => res,
         }
@@ -1187,6 +1195,7 @@ impl Session {
     async fn run_streams(
         webtransport: web_transport::Session,
         subscriber: Option<Subscriber>,
+        gate:Option<tokio::sync::watch::Receiver<bool>>,
     ) -> Result<(), SessionError> {
         let mut tasks = FuturesUnordered::new();
 
@@ -1195,8 +1204,12 @@ impl Session {
                 res = webtransport.accept_uni() => {
                     let stream = res?;
                     let subscriber = subscriber.clone().ok_or(SessionError::RoleViolation)?;
+                    let mut gate=gate.clone();
 
                     tasks.push(async move {
+                        if let Some(gate)=&mut gate {
+                            while !*gate.borrow_and_update() {if gate.changed().await.is_err(){break;}}
+                        }
                         if let Err(err) = Subscriber::recv_stream(subscriber, stream).await {
                             tracing::warn!("failed to serve stream: {}", err);
                         };

@@ -6,7 +6,7 @@ use skew_moq::e2e_tile::{contract::Arm,content::Content,publisher::{PublisherCon
     receiver::{ReceiverConfig,ReceiverEngine},publisher_log::PublisherLog,log::{Row,LifecyclePoint},wire::SubscriptionBinding};
 
 const ROOT:&str="/home/yjlee/바탕화면/Skew";
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c4_a3";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 const DATA:&str="/home/yjlee/Skew_offsync/e2e_tiles_20261201";
 const CAT:&str="4fe8de1342d36f1c4a9621f70383c338a901586c49530f2a1b4844cdd81f091f";
 const POSE:&str="b9b82aeb3e32d70200905c3ce837f2c4739ebf93c998e2ac535d20ad19499052";
@@ -61,7 +61,8 @@ async fn delayed_engine_child() {
         "run_id":phase.run_id,"topology":phase.topology,"arm":phase.arm,"frames":phase.frames,
         "created_us":created,"warmup_start_us":phase.warmup_start_us,"t0_us":t0})).unwrap()).unwrap();
     let ledger=std::process::Command::new(Path::new(ROOT).join(".venv/bin/python"))
-        .args(["-I","-B"]).arg(Path::new(ROOT).join("analysis_workspace/20261201_e2e_tile_system/pkg_d/run_loopback.py"))
+        .args(["-I","-B","-X"]).arg(format!("pycache_prefix={SCRATCH}/pycache"))
+        .arg(Path::new(ROOT).join("analysis_workspace/20261201_e2e_tile_system/pkg_d/run_loopback.py"))
         .args(["--tool","ledger","--arm","T","--pose","P1","--schedule","LOOPBACK_UNSHAPED","--t0-us",&t0.to_string(),
             "--catalogue-sha256",CAT,"--reference-100-sha256","34dfb75bb50d768ad34a9ae0171334dc3c49900afc2e077f37700854c865a596",
             "--reference-150-sha256","9dba9b01c8e302f44ebd50167bab312c92b3450ee8620186678ea00177c11717","--out"])
@@ -102,7 +103,7 @@ fn delayed_answers_over_real_transport_have_no_false_refusal_histories() {
         .args(["--exact","delayed_engine_child","--nocapture"]).env("C11_DELAY_DIR",&directory).output().unwrap();
     std::fs::write(directory.join("child.stdout"),output.stdout).unwrap();std::fs::write(directory.join("child.stderr"),output.stderr).unwrap();
     assert!(output.status.success(),"child failed: {directory:?}");
-    let analyzed=std::process::Command::new(Path::new(ROOT).join(".venv/bin/python")).args(["-I","-B"])
+    let analyzed=std::process::Command::new(Path::new(ROOT).join(".venv/bin/python")).args(["-I","-B","-X"]).arg(format!("pycache_prefix={SCRATCH}/pycache"))
         .arg(Path::new(ROOT).join("analysis_workspace/20261201_e2e_tile_system/pkg_d/analyze_delayed.py"))
         .arg(&directory).output().unwrap();
     std::fs::write(directory.join("analysis.stdout"),analyzed.stdout).unwrap();std::fs::write(directory.join("analysis.stderr"),analyzed.stderr).unwrap();

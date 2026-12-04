@@ -445,7 +445,7 @@ mod release_tests {
     async fn acceptor_release_uses_its_finish_time_in_both_poll_orders() {
         let mut failures=Vec::new();
         for stamp in [999,1000,1001] {for work_first in [false,true] {for normal in [false,true] {
-            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s6")
+            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13")
                 .join(format!("release_{}_{}.jsonl",std::process::id(),crate::now_us()));
             let log=PublisherLog::create(&path,"release-order").unwrap();
             log.open(Row::Opening {source_commit:"a".repeat(40),catalogue_sha256:"b".repeat(64),pose_sha256:"c".repeat(64),
@@ -535,7 +535,7 @@ mod review_parked_stop {
     async fn already_running_publisher_loses_early_stop_after_delayed_poll() {
         let mut failures=Vec::new();
         for session_end in [false,true] {for work_first in [false,true] {
-            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s7").join(format!("parked-stop-{}.jsonl",crate::now_us()));
+            let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13").join(format!("parked-stop-{}.jsonl",crate::now_us()));
             let log=PublisherLog::create(&path,"parked-stop").unwrap();
             log.open(Row::Opening{source_commit:"a".repeat(40),catalogue_sha256:"b".repeat(64),pose_sha256:"c".repeat(64),t0_us:1,arm:Arm::T,
                 host_clock_id:"review-clock".into(),clock:"CLOCK_MONOTONIC".into(),max_request_id:16384,policies:EnginePolicies::clarification4()}).unwrap();

@@ -13,7 +13,7 @@ const STOP:u64=T0+40_366_666;
 // capacity * integer microseconds is therefore in the same exact units.
 const BIT_UNITS:u128=100_000_000;
 const CATALOGUE:&str="/home/yjlee/Skew_offsync/e2e_tiles_20261201/catalogue/catalogue.json";
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 type Key=(Track,u64);
 fn key(s:&SubscriptionKey)->Key {(s.track.clone(),s.incarnation)}
 

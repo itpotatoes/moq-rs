@@ -170,13 +170,19 @@ async fn send_object(queued:&mut Queued,mut publisher:Publisher,alias:u64,state:
             transfer.stage=PublicationStage::Opening;
             transfer.observer.stage(&transfer.metadata,PublicationStage::Opening);
             held(queued.hold,PublicationStage::Opening).await;
-            let mut stream=publisher.open_uni().await?;
+            transfer.observer.open_begin(&transfer.metadata);
+            let opened=publisher.open_uni().await;
+            if opened.is_ok() { transfer.observer.open_return(&transfer.metadata); }
+            else { transfer.observer.open_error(&transfer.metadata,
+                matches!(&opened,Err(SessionError::WebTransport(web_transport::Error::Session(_))))); }
+            let mut stream=opened?;
             stream.set_priority(transfer.metadata.class.quinn_priority());
             state.lock_mut().ok_or_else(|| forwarder_state_vanished(&state))?.record_stream_opened();
             transfer.session.stream_opened();
             transfer.output=Some(PublicationOutput { writer:Writer::new(stream),session:transfer.session.clone() });
         }
         transfer.stage=PublicationStage::Writing;
+        transfer.observer.write_begin(&transfer.metadata);
         let output=transfer.output.as_mut().unwrap();
         if ordinal==0 {
             output.writer.encode(&data::SubgroupHeader { header_type:data::StreamHeaderType::SubgroupIdExt,

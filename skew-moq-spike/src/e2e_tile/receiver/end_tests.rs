@@ -2,7 +2,7 @@
 use super::*;
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping};
 use std::path::Path;
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s6";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 
 struct Connection {
     publisher:moq_transport::session::Publisher,subscriber:Subscriber,peer:web_transport::Session,

@@ -13,3 +13,5 @@ pub mod receiver;
 pub mod request_result;
 pub mod retirement;
 pub mod endpoint;
+pub mod transport_record;
+#[cfg(test)] mod transport_record_tests;

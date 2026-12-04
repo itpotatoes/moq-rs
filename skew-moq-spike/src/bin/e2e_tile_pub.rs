@@ -24,6 +24,9 @@ struct Args {
     /// Source receipt of the binary, supplied by the build/runner.
     #[arg(long)] source_commit:String,
     #[arg(long,default_value_t=30)] setup_timeout_s:u64,
+    #[arg(long)] transport_record:Option<PathBuf>,
+    #[arg(long,default_value_t=65_536,value_parser=clap::value_parser!(u32))] max_concurrent_uni_streams:u32,
+
     /// Test fixture: track:phase:frame:waiting|admitted|opening|writing. Repeatable.
     #[arg(long)] withhold:Vec<String>,
 }
@@ -41,6 +44,7 @@ fn withhold(spec:&str)->Result<Withhold> {
 }
 async fn run()->Result<i32> {
     let args=Args::parse();
+    ensure!(matches!(args.max_concurrent_uni_streams,100|65_536),"pilot stream limit must be 100 or 65536");
     ensure!(args.setup_timeout_s>0 && args.source_commit.len()==40 && args.source_commit.bytes().all(|b|b.is_ascii_hexdigit())
         && valid_sha256(&args.catalogue_sha256) && valid_sha256(&args.pose_sha256),"invalid source/hash/timeout binding");
     for id in [&args.run_id,&args.batch_id] {ensure!(!id.is_empty() && id.len()<=128 && id.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b)),"invalid run identity");}
@@ -65,10 +69,17 @@ async fn run()->Result<i32> {
     });
     let timeout=Duration::from_secs(args.setup_timeout_s);
     let tls=tls::Args{disable_verify:true,..Default::default()}.load()?;
-    let config=skew_moq::e2e_tile::endpoint::publisher(tls)?;
+    let config=skew_moq::e2e_tile::endpoint::publisher(tls)?.with_max_concurrent_uni_streams(args.max_concurrent_uni_streams);
+    let (config,mut telemetry)=if args.transport_record.is_some(){let (c,t)=config.with_telemetry();(c,Some(t))}else{(config,None)};
+    let mut recording=None;
     let endpoint=quic::Endpoint::new(config)?;
     let setup=async{
         let (transport,_,kind)=endpoint.client.connect(&args.relay,None).await?;
+        if let Some(path)=&args.transport_record {
+            let handle=telemetry.as_mut().unwrap().recv().await.context("native telemetry unavailable")?;
+            let active=skew_moq::e2e_tile::transport_record::Recording::start(path,&args.run_id,"publisher",&args.source_commit,args.withhold.clone(),handle)?;
+            log.attach_transport(active.record.clone())?;recording=Some(active);
+        }
         Ok::<_,anyhow::Error>(Session::connect_with_config(transport,None,kind,SessionConfig{
             max_request_id:MAX_REQUEST_ID,data_priority_mapping:DataPriorityMapping::MoqtV2}).await?)
     };
@@ -80,6 +91,8 @@ async fn run()->Result<i32> {
     let mut result=engine.run(publisher,stopped.clone()).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=(&mut session_task).await;
+    let observed_session_task=match &joined {Ok(Ok(()))=>"returned_ok",Ok(Err(_))=>"returned_error",
+        Err(e) if e.is_cancelled()&&result.is_ok()=>"cancelled_at_release",Err(_)=>"returned_error"};
     let outcome=match joined{Ok(_)=>JoinOutcome::Completed,Err(e) if e.is_cancelled()=>JoinOutcome::CancelledAndJoined,Err(_)=>{log.error();JoinOutcome::Panicked}};
     log.emit(skew_moq::now_us(),Row::TaskJoin{task:"MoQ session".into(),forced,outcome});
     let forced=!signal.is_finished();if forced{signal.abort();}
@@ -93,12 +106,15 @@ async fn run()->Result<i32> {
     // Both producers are joined: preserve any cause captured after engine.run
     // returned and before the process's final clean/failed classification.
     if let Err(error)=stopped.borrow().check(engine.release_instant_us()){result=Err(error);}
+    let transport_deadline=engine.final_deadline_us().unwrap_or_else(||skew_moq::now_us()+1_000_000);
+    if let Some(active)=&mut recording {if let Err(error)=active.stop(transport_deadline).await {log.error();eprintln!("transport stop: {error:#}");}}
     log.emit(skew_moq::now_us(),Row::Lifecycle{point:LifecyclePoint::Finalized,effective_us:skew_moq::now_us(),identities:Vec::new()});
     let through=result.as_ref().copied().unwrap_or(0);
     if result.is_err(){log.error();}
     if engine.final_deadline_us().is_some_and(|t|skew_moq::now_us()>t){log.error();}
     let closed=log.close(through,true);
-    let clean=matches!(closed,Ok(true));
+    let mut clean=matches!(closed,Ok(true));
+    if let Some(active)=recording {if let Err(error)=active.record.finish(true,observed_session_task,active.connection_close,transport_deadline).await {clean=false;log.error();eprintln!("transport record: {error:#}");}}
     let within_exit_deadline=engine.final_deadline_us().is_some_and(|t|skew_moq::now_us()<=t);
     if let Err(error)=&result{eprintln!("publisher: {error:#}");}
     if let Err(error)=closed{eprintln!("publisher log: {error:#}");}

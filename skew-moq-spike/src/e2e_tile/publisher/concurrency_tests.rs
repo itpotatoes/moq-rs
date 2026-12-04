@@ -25,7 +25,7 @@ async fn actual_accept_produce_unsubscribe_keep_the_activation_lock() {
         let (sub_session,_,subscriber)=accept.await.unwrap();let mut subscriber=subscriber.unwrap();
         let pub_task=tokio::spawn(pub_session.run());let sub_task=tokio::spawn(sub_session.run());
         let session=format!("activation-race-{}",crate::now_us());
-        let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c/round2").join(format!("{session}.jsonl"));
+        let path=PathBuf::from("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13").join(format!("{session}.jsonl"));
         let log=PublisherLog::create(&path,&session).unwrap();
         let engine=PublisherEngine::new(PublisherConfig{session:session.clone(),batch:"race".into(),arm:Arm::W,
             phase_path:PathBuf::new(),source_commit:"a".repeat(40),pose_sha256:"b".repeat(64),host_clock_id:"race".into(),
@@ -40,7 +40,8 @@ async fn actual_accept_produce_unsubscribe_keep_the_activation_lock() {
         let namespace=TrackNamespace::from_utf8_path(&session);
         let ns=publisher.publish_namespace_open(namespace.clone()).unwrap();
         let mut remote=subscriber.published_namespace().await.unwrap();remote.ok().unwrap();ns.ok().await.unwrap();
-        let (writer,_reader)=WireTrack::new(namespace,"base").produce();
+        let (writer,_reader)=WireTrack::new(namespace.clone(),"base").produce();
+        let mut next_subscriber=subscriber.clone();
         let params=super::super::wire::SubscriptionBinding::encode(&session,1).unwrap();
         let request=tokio::spawn(async move{subscriber.subscribe_open_with_params(writer,params).await.unwrap()});
         let incoming=ns.subscribed().await.unwrap().unwrap();
@@ -75,6 +76,20 @@ async fn actual_accept_produce_unsubscribe_keep_the_activation_lock() {
         let activated=registry.entries.get(&("base".parse().unwrap(),1))
             .map(|entry|(entry.fact.control.phase,entry.fact.control.first_frame,entry.fact.removed_us.is_some()));
         let produced=registry.next_frames[0];let controls=registry.pending_control.len();drop(registry);
+        // C13's lifetime counting bound requires the synchronous observed
+        // unsubscribe to remove the old producer before another incarnation.
+        assert!(engine.registry.lock().unwrap().entries[&("base".parse().unwrap(),1)].sender.is_none());
+        let (writer2,_reader2)=WireTrack::new(namespace,"base").produce();
+        let params2=super::super::wire::SubscriptionBinding::encode(&session,2).unwrap();
+        let request2=tokio::spawn(async move{next_subscriber.subscribe_open_with_params(writer2,params2).await.unwrap()});
+        let incoming2=ns.subscribed().await.unwrap().unwrap();
+        *engine.boundary.lock().unwrap()=None;
+        let forward2=engine.accept(incoming2).await.unwrap();
+        assert_eq!(engine.registry.lock().unwrap().entries.values().filter(|entry|entry.sender.is_some()).count(),1,
+            "only the new incarnation owns a producing sender");
+        let handle2=request2.await.unwrap();drop(handle2);
+        let _=tokio::time::timeout(Duration::from_secs(5),forward2).await.unwrap();
+        assert!(engine.registry.lock().unwrap().entries.values().all(|entry|entry.sender.is_none()));
         pub_task.abort();sub_task.abort();let _=pub_task.await;let _=sub_task.await;
         log.close(crate::now_us(),true).unwrap();
         assert!(retained.load(Ordering::SeqCst),"activation released/reacquired its real production mutex after the timestamp");

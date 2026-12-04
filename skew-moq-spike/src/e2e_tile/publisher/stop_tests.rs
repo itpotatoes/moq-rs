@@ -3,7 +3,7 @@ use super::*;
 use std::{future::Future,task::{Context as TaskContext,Poll,Wake,Waker}};
 struct Noop;
 impl Wake for Noop {fn wake(self:Arc<Self>){}}
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s7";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 const CAUSES:[&str;7]=["SIGINT","SIGTERM","session success","session graceful","session error","signal install","signal read"];
 fn log(name:&str)->Arc<PublisherLog> {
     let path=PathBuf::from(SCRATCH).join(format!("{name}-{}-{}.jsonl",std::process::id(),crate::now_us()));

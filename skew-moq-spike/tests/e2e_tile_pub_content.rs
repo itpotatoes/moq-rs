@@ -12,7 +12,7 @@ const CATALOGUE_HASH:&str="4fe8de1342d36f1c4a9621f70383c338a901586c49530f2a1b484
 const POSE_HASH:&str="b9b82aeb3e32d70200905c3ce837f2c4739ebf93c998e2ac535d20ad19499052";
 const CONTENT_ROOT:&str="/home/yjlee/Skew_offsync/e2e_tiles_20261201";
 const WAVEFORM:&str="/home/yjlee/바탕화면/Skew/datasets/haptic/kartLeft8k_resynth.wav";
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
 
 #[derive(Default)]
 struct Received {

@@ -69,7 +69,7 @@ async fn first_subgroup_after_cut_before_peer_unsubscribe_is_received_and_logged
         bytes_including_header:bytes.len() as u64,first_byte_us:Some(first),last_byte_us:Some(last),completed_us:completed,valid:true,activation_known:true};
     let record=LogRecord {schema:LOG_SCHEMA.into(),session:"c10-first-after-cut".into(),endpoint:Endpoint::Receiver,
         seq:1,processing_ordinal:1,t_us:completed,row};
-    let path=std::path::Path::new("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c10")
+    let path=std::path::Path::new("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13")
         .join(format!("first-after-cut-{}-{completed}.jsonl",std::process::id()));
     use std::io::Write;
     let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&path).unwrap();

@@ -10,7 +10,11 @@ const ISSUE:u64=500_000;
 struct ManualLink {next:u64,issued:Vec<SubscriptionKey>,issued_at:Vec<u64>,cuts:Vec<(u64,SubscriptionKey)>}
 impl Link for ManualLink {
     fn allocate(&mut self,_:&skew_moq::e2e_tile::contract::Track,_:u64)->Result<u64>{let n=self.next;self.next+=2;Ok(n)}
-    fn subscribe(&mut self,at:u64,s:&SubscriptionKey)->Result<()>{self.issued.push(s.clone());self.issued_at.push(at);Ok(())}
+    fn subscribe(&mut self,at:u64,s:&SubscriptionKey)->Result<()>{
+        anyhow::ensure!(!self.issued.iter().any(|old|old.track==s.track && !self.cuts.iter().any(|(_,cut)|cut==old)),
+            "counting bound requires one live incarnation per track");
+        self.issued.push(s.clone());self.issued_at.push(at);Ok(())
+    }
     fn unsubscribe(&mut self,at:u64,s:&SubscriptionKey){self.cuts.push((at,s.clone()));}
 }
 fn start()->Result<(Controller,ManualLink)> {
@@ -203,6 +207,14 @@ fn c4a3_leaving_last_frame_never_arrives_but_target_is_complete()->Result<()> {
         if obligation_bytes==target_bytes && timely_bytes==target_bytes)),
         "retiring w-v7 is neither demanded nor received in the control ratio; this also fixes starved frame 28");
     Ok(())
+}
+
+#[test]
+fn c13_one_live_incarnation_per_track_during_superseded_moving_arcs()->Result<()> {
+    let mut h=Harness::new(true)?;
+    for epoch in 0..400 {h.azimuth=(epoch%16) as f64*22.5+0.37;h.advance(T0+epoch*100_000)?;}
+    assert!(h.l.issued.iter().any(|s|s.incarnation>2),"exercise repeated retirement and re-subscription");
+    assert!(h.l.issued.len()<4096);Ok(())
 }
 
 #[test]
@@ -438,7 +450,7 @@ fn review_buffered_ontime_completion_and_queued_activation_close_ready()->Result
         incarnation:s.incarnation,track:s.track.clone(),first_frame:1,phase:Phase::Run},completed_us:T0+199_999}).collect();
     h.c.process_observations(T0+200_017,inputs,&mut h.l)?;
     let rows=h.c.drain_rows();
-    let path=format!("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11/buffered_deadline_rows_{}_{}.json",std::process::id(),skew_moq::now_us());
+    let path=format!("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13/buffered_deadline_rows_{}_{}.json",std::process::id(),skew_moq::now_us());
     std::fs::write(path,serde_json::to_vec_pretty(&rows.iter().map(|e|(e.at,&e.row)).collect::<Vec<_>>())?)?;
     assert!(rows.iter().any(|e|matches!(e.row,Row::TransactionClose {outcome:TransactionOutcome::Ready,..})),
         "a queued on-time activation binds an already buffered on-time complete object before the transaction deadline");

@@ -18,16 +18,26 @@ fn only_pilot_paths_override_offload_and_mtu_contract_is_preserved() {
     let receiver = pilot::receiver(net::UdpSocket::bind("127.0.0.1:0").unwrap(), tests::test_tls(true));
     let library = format!("{:?}", quinn::TransportConfig::default());
     assert!(library.contains("enable_segmentation_offload: true"));
+    assert!(library.contains("max_concurrent_uni_streams: 100,"));
     for (config, expected) in [(ordinary_new, None), (ordinary_socket, None), (publisher, Some(false)), (receiver, Some(false))] {
         assert_eq!(config.segmentation_offload, expected);
+        assert_eq!(config.max_concurrent_uni_streams,expected.map(|_|65_536));
         // Quinn has no getters for these fields. Inspect its Debug view of the
         // actual builder output, not a separate description of our intention.
-        let transport = build_transport_config(config.congestion, config.segmentation_offload);
+        let transport = build_transport_config(config.congestion, config.segmentation_offload, config.max_concurrent_uni_streams);
         let view = format!("{transport:?}");
         assert!(view.contains("initial_mtu: 1200,"), "{view}");
         assert!(view.contains("min_mtu: 1200,"), "{view}");
         assert!(view.contains("mtu_discovery_config: None,"), "{view}");
         assert!(view.contains(&format!("enable_segmentation_offload: {}", expected.unwrap_or(true))), "{view}");
+        let applied=telemetry::AppliedTransport::capture(config.congestion,config.segmentation_offload,config.max_concurrent_uni_streams);
+        for field in [format!("max_concurrent_uni_streams: {},",applied.max_concurrent_uni_streams),
+            format!("max_concurrent_bidi_streams: {},",applied.max_concurrent_bidi_streams),
+            format!("stream_receive_window: {},",applied.stream_receive_window),
+            format!("receive_window: {},",applied.receive_window),format!("send_window: {},",applied.send_window),
+            "max_idle_timeout: Some(10000),".into(),"keep_alive_interval: Some(4s),".into()] {
+            assert!(view.contains(&field),"{field}: {view}");
+        }
     }
 }
 

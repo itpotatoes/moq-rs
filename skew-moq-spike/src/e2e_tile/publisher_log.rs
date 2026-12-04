@@ -17,7 +17,8 @@ struct State {
     tx:Option<mpsc::SyncSender<Message>>,
     writer:Option<std::thread::JoinHandle<Result<bool>>>,
 }
-pub struct PublisherLog { session:String, endpoint:Endpoint, created_us:u64, state:Mutex<State> }
+pub struct PublisherLog { session:String, endpoint:Endpoint, created_us:u64, state:Mutex<State>,
+    transport:std::sync::OnceLock<Arc<super::transport_record::TransportRecord>> }
 impl PublisherLog {
     pub fn create(path:&Path,session:&str)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
@@ -34,7 +35,7 @@ impl PublisherLog {
     }
     fn with_endpoint(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
-        Ok(Arc::new(Self { session:session.into(),endpoint,created_us:crate::now_us(),state:Mutex::new(State {
+        Ok(Arc::new(Self { session:session.into(),endpoint,created_us:crate::now_us(),transport:Default::default(),state:Mutex::new(State {
             rows:Vec::new(),opened:false,sequence:1,ordinal:1,dropped:0,errors:0,after_close:0,closed:false,file:Some(file),tx:None,writer:None }) }))
     }
     pub fn open(&self,row:Row)->Result<()> {
@@ -73,6 +74,11 @@ impl PublisherLog {
     }
     /// Return the independently assigned processing ordinal for buffer joins.
     pub fn emit_observed(&self,t_us:u64,row:Row)->u64 {
+        if let Some(record)=self.transport.get() {
+            if let Row::Production {object,production:super::log::Production::Produced {bytes_including_header},..}=&row {
+                record.produced(object,*bytes_including_header,t_us);
+            }
+        }
         let mut s=self.state.lock().unwrap();
         if s.closed { s.after_close+=1; return 0; }
         let (seq,ordinal)=(s.sequence,s.ordinal); s.sequence+=1; s.ordinal+=1;
@@ -84,6 +90,9 @@ impl PublisherLog {
         ordinal
     }
     pub fn error(&self) { self.state.lock().unwrap().errors+=1; }
+    pub fn attach_transport(&self,record:Arc<super::transport_record::TransportRecord>)->Result<()> {
+        self.transport.set(record).map_err(|_|anyhow::anyhow!("transport recorder already attached"))
+    }
     pub fn measurement_errors(&self)->u64 { self.state.lock().unwrap().errors }
     /// Caller has joined every producer, forwarder, and session task. Success
     /// means the closing row itself was flushed and fsynced; report externally.
@@ -115,7 +124,13 @@ fn stage(s:PublicationStage)->Stage {
 }
 impl PublicationObserver for PublisherLog {
     fn now_us(&self)->u64 { crate::now_us() }
+    fn stage(&self,m:&PublicationMetadata,s:PublicationStage) {if let Some(r)=self.transport.get(){r.stage(m,s);}}
+    fn write_begin(&self,m:&PublicationMetadata) {if let Some(r)=self.transport.get(){r.stage(m,PublicationStage::Writing);}}
+    fn open_begin(&self,m:&PublicationMetadata) {if let Some(r)=self.transport.get(){r.open_begin(m);}}
+    fn open_return(&self,m:&PublicationMetadata) {if let Some(r)=self.transport.get(){r.open_return(m);}}
+    fn open_error(&self,m:&PublicationMetadata,end:bool) {if let Some(r)=self.transport.get(){r.open_error(m,end);}}
     fn record(&self,m:&PublicationMetadata,event:E) {
+        if let Some(r)=self.transport.get(){r.event(m,&event);}
         let object=ObjectKey { subscription:SubscriptionKey { track:m.track.parse().expect("validated e2e track"),
             incarnation:m.incarnation,request:Some(m.request) },phase:if m.warmup {Phase::Warmup}else{Phase::Run},frame:m.frame };
         let row=match event {
@@ -145,7 +160,7 @@ mod tests {
     #[test]
     fn closing_counts_persisted_rows_and_declares_every_reserved_gap() {
         for overflow in [false,true] {
-            let path=Path::new("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_c")
+            let path=Path::new("/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13")
                 .join(format!("logger_{}_{}_{}.jsonl",std::process::id(),crate::now_us(),overflow));
             let logger=PublisherLog::create(&path,"logger-test").unwrap();
             let count=if overflow {CAPACITY+3}else{3};

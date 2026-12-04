@@ -62,6 +62,12 @@ pub trait PublicationObserver: Send + Sync + 'static {
     /// Optional deterministic test synchronization; no production log row or
     /// scheduling policy is implied by entering a stage.
     fn stage(&self, _object: &PublicationMetadata, _stage: PublicationStage) {}
+    /// Telemetry only, immediately before/after the wrapper's combined
+    /// allocation-and-header call. Defaults preserve existing observers.
+    fn open_begin(&self, _object: &PublicationMetadata) {}
+    fn open_return(&self, _object: &PublicationMetadata) {}
+    fn open_error(&self, _object: &PublicationMetadata, _session_end: bool) {}
+    fn write_begin(&self, _object: &PublicationMetadata) {}
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
