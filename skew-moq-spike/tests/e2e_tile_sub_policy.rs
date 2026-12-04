@@ -82,8 +82,11 @@ struct Harness {
 }
 impl Harness {
     fn new(fixed:bool)->Result<Self> {
+        Self::for_arm(fixed,Arm::T)
+    }
+    fn for_arm(fixed:bool,arm:Arm)->Result<Self> {
         let cat=Catalogue::decode(e2e_tile_catalogue_fixture::SYNTHETIC_CATALOGUE.as_bytes())?.0;
-        let mut c=Controller::new("synthetic-policy".into(),Arm::T,T0,fixed,cat.clone())?;
+        let mut c=Controller::new("synthetic-policy".into(),arm,T0,fixed,cat.clone())?;
         let mut l=ManualLink::default();c.warmup(ISSUE,&mut l)?;
         let mut h=Self {c,l,cat,events:BTreeMap::new(),history:Vec::new(),known:BTreeMap::new(),handled:0,
             now:ISSUE,activation_delay:Some(25_000),deliver_enh:true,azimuth:0.37};
@@ -179,6 +182,81 @@ fn maturity_counters_retain_cancelled_obligations()->Result<()> {
     assert!(denominator>0);
     h.c.shutdown(T0+60_000,&mut h.l);h.after()?;h.advance(T0+133_333)?;
     assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {frame:1,outcome:FrameOutcome::Failure,obligation_bytes,timely_bytes:0,..} if obligation_bytes==denominator)));
+    Ok(())
+}
+
+#[test]
+fn c4a3_leaving_last_frame_never_arrives_but_target_is_complete()->Result<()> {
+    let mut h=Harness::for_arm(false,Arm::W)?;
+    h.advance(T0+940_000)?;
+    let leaving=h.l.issued.iter().find(|s|s.track.as_str()=="w-v7").unwrap().clone();
+    for inputs in h.events.values_mut() {
+        inputs.retain(|e|!matches!(e,Input::Completion(c) if c.object.subscription==leaving && c.object.frame==28));
+    }
+    h.advance(T0+1_033_333)?;
+    assert!(h.l.cuts.iter().any(|(at,s)|*s==leaving && *at==T0+953_333),"last reference before the cut is frame 28");
+    assert!(h.history.iter().any(|e|matches!(&e.row,Row::ObligationCreated {object,target_member:false,..}
+        if object.frame==28 && object.subscription==leaving)));
+    let target_bytes=h.cat.payload(28,&"w-v8".parse()?)?.bytes+32;
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {
+        frame:28,outcome:FrameOutcome::Success,obligation_bytes,timely_bytes,..}
+        if obligation_bytes==target_bytes && timely_bytes==target_bytes)),
+        "retiring w-v7 is neither demanded nor received in the control ratio; this also fixes starved frame 28");
+    Ok(())
+}
+
+#[test]
+fn c4a3_target_cancelled_at_reference_plus_90ms_still_fails()->Result<()> {
+    let mut h=Harness::for_arm(true,Arm::W)?;h.advance(T0)?;h.deliver_enh=false;
+    let reference=T0+33_333;h.advance(reference+90_000)?;
+    let target=h.l.issued.iter().find(|s|s.track.as_str()=="w-v8").unwrap().clone();
+    h.c.shutdown(reference+90_000,&mut h.l);h.after()?;h.advance(reference+100_000)?;
+    assert!(h.l.cuts.iter().any(|(at,s)|*s==target && *at==reference+90_000));
+    let bytes=h.cat.payload(1,&target.track)?.bytes+32;
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {
+        frame:1,outcome:FrameOutcome::Failure,obligation_bytes,timely_bytes:0,..} if obligation_bytes==bytes)),
+        "F06: cancelling a demanded object cannot remove its frozen bytes");
+    Ok(())
+}
+
+#[test]
+fn c4a3_surplus_only_frames_are_base_only_and_do_not_certify_step_up()->Result<()> {
+    let mut h=Harness::new(false)?;h.advance(T0+2_700_000)?;
+    assert_eq!(h.c.rung(),5);
+    // The v8 target activates promptly but only starts at frame 85. Frames
+    // 81..84 still have active v7 obligations, all of them retiring surplus.
+    for inputs in h.events.values_mut() {for input in inputs {
+        if let Input::Activation(control)=input {
+            if control.track.class()==Class::Enhancement {control.first_frame=85;}
+        }
+    }}
+    h.advance(T0+3_300_000)?;
+    assert!(h.history.iter().any(|e|matches!(&e.row,Row::ObligationCreated {object,target_member:false,..}
+        if object.frame==82 && object.subscription.track.class()==Class::Enhancement)));
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {
+        frame:82,outcome:FrameOutcome::Success,obligation_bytes:0,timely_bytes:0,..})),
+        "even timely surplus contributes zero numerator and denominator");
+    assert_eq!(h.c.rung(),5,"the window still contains base-only frames, not 15 positive successes");
+    h.advance(T0+3_400_000)?;assert_eq!(h.c.rung(),6,"15 target-positive frames now certify step up");
+    Ok(())
+}
+
+#[test]
+fn c4a3_later_target_change_cannot_reclassify_a_frozen_target_miss()->Result<()> {
+    let mut h=Harness::new(true)?;h.advance(T0+340_000)?;
+    let next="(v8,10)".parse::<skew_moq::e2e_tile::contract::Action>()?.subscribed_tracks(Arm::T,180.37)?;
+    for inputs in h.events.values_mut() {
+        inputs.retain(|e|!matches!(e,Input::Completion(c) if c.object.frame==10
+            && c.object.subscription.track.class()==Class::Enhancement && !next.contains(&c.object.subscription.track)));
+    }
+    h.azimuth=180.37;h.advance(T0+433_333)?;
+    assert_eq!(h.c.target(),next);
+    let frozen:u64=h.history.iter().filter_map(|e|match &e.row {
+        Row::ObligationCreated {object,target_member:true,bytes_including_header,..}
+            if object.frame==10 && object.subscription.track.class()==Class::Enhancement=>Some(*bytes_including_header),_=>None}).sum();
+    assert!(h.history.iter().any(|e|matches!(e.row,Row::MatureFrameEvaluation {
+        frame:10,outcome:FrameOutcome::Failure,obligation_bytes,..} if obligation_bytes==frozen)),
+        "membership comes from ref_i, not from the target at maturity");
     Ok(())
 }
 #[test]

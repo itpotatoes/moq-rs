@@ -494,7 +494,11 @@ impl Controller {
                 .any(|o|self.completions.get(&object_id(o)).is_some_and(|t|*t<=f.reference+100_000));
             let base=timely(&"base".parse()?);
             let mut demand=0u64;let mut received=0u64;
-            for o in &f.obligations {if o.subscription.track.class()==Class::Enhancement {
+            // C4 third amendment: keep cancelled target obligations, but exclude
+            // retiring surplus from both sides of the byte-completion ratio.
+            // Membership is frozen at reference, not taken from today's target.
+            for o in &f.obligations {if o.subscription.track.class()==Class::Enhancement
+                && f.target.contains(&o.subscription.track) {
                 let bytes=self.catalogue.payload((f.index%300) as usize,&o.subscription.track)?.bytes+32;
                 demand+=bytes;
                 if self.completions.get(&object_id(o)).is_some_and(|t|*t<=f.reference+100_000){received+=bytes;}
