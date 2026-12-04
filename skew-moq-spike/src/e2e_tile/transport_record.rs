@@ -326,6 +326,6 @@ impl TransportRecord {
 fn cause_index(cause:&str)->usize {match cause {"expiry"=>0,"cancellation"=>1,"error"=>2,"session_end"=>3,_=>unreachable!()}}
 
 #[cfg(test)]
-include!("transport_record_regressions.rs");
+mod c13r2_regressions;
 #[cfg(test)]
-include!("transport_record_gauge_tests.rs");
+mod c13r2_gauges;
