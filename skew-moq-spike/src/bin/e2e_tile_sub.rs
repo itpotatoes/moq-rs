@@ -30,7 +30,7 @@ async fn run()->Result<()> {
     let log=PublisherLog::create_receiver(&args.out,&args.run_id)?;
     let tls=tls::Args {cert:vec![args.cert],key:vec![args.key],disable_verify:true,..Default::default()}.load()?;
     let socket=std::net::UdpSocket::bind(args.listen)?;let addr=socket.local_addr()?;
-    let mut endpoint=quic::Endpoint::new(quic::Config::with_socket(socket,None,tls).with_congestion(quic::CongestionChoice::Cubic))?;
+    let mut endpoint=quic::Endpoint::new(skew_moq::e2e_tile::endpoint::receiver(socket,tls))?;
     let mut server=endpoint.server.take().context("TLS listener unavailable")?;
     println!("{}",serde_json::json!({"event":"listening","session":args.run_id,"address":addr.to_string()}));
     let timeout=Duration::from_secs(args.setup_timeout_s);

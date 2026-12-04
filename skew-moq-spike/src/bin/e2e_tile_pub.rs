@@ -65,7 +65,7 @@ async fn run()->Result<i32> {
     });
     let timeout=Duration::from_secs(args.setup_timeout_s);
     let tls=tls::Args{disable_verify:true,..Default::default()}.load()?;
-    let config=quic::Config::new("[::]:0".parse()?,None,tls)?.with_congestion(quic::CongestionChoice::Cubic);
+    let config=skew_moq::e2e_tile::endpoint::publisher(tls)?;
     let endpoint=quic::Endpoint::new(config)?;
     let setup=async{
         let (transport,_,kind)=endpoint.client.connect(&args.relay,None).await?;

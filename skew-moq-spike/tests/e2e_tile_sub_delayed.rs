@@ -6,7 +6,7 @@ use skew_moq::e2e_tile::{contract::Arm,content::Content,publisher::{PublisherCon
     receiver::{ReceiverConfig,ReceiverEngine},publisher_log::PublisherLog,log::{Row,LifecyclePoint},wire::SubscriptionBinding};
 
 const ROOT:&str="/home/yjlee/바탕화면/Skew";
-const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c11_s7";
+const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d/c12";
 const DATA:&str="/home/yjlee/Skew_offsync/e2e_tiles_20261201";
 const CAT:&str="4fe8de1342d36f1c4a9621f70383c338a901586c49530f2a1b4844cdd81f091f";
 const POSE:&str="b9b82aeb3e32d70200905c3ce837f2c4739ebf93c998e2ac535d20ad19499052";
@@ -50,7 +50,7 @@ async fn delayed_engine_child() {
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).output().unwrap().stdout).unwrap().trim().to_string();
     let session=format!("c11-delay-{}",std::process::id());let batch="c11-delayed-answer";
     let content=Arc::new(Content::load(Path::new(DATA),CAT,&Path::new(ROOT).join("datasets/haptic/kartLeft8k_resynth.wav"),Arm::T).unwrap());
-    let mut pair=tile_probe_common::pair(16384,16384).await;
+    let mut pair=tile_probe_common::pilot_pair(16384,16384).await;
     let delay=Arc::new(Delay {session:session.clone(),subscriptions:Mutex::new(BTreeMap::new()),stage:AtomicUsize::new(0),evidence:Mutex::new(Vec::new())});
     assert!(object_trace::install(delay.clone()).is_ok());
     let created=skew_moq::now_us();let t0=created+5_000_000;let horizon=t0+HORIZON_OFFSET_US;

@@ -144,7 +144,7 @@ impl fmt::Display for CongestionChoice {
 ///
 /// This is used both for the base endpoint config and when creating
 /// per-connection configs with qlog enabled.
-fn build_transport_config(congestion: CongestionChoice) -> quinn::TransportConfig {
+fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Option<bool>) -> quinn::TransportConfig {
     let mut transport = quinn::TransportConfig::default();
     transport.max_idle_timeout(Some(time::Duration::from_secs(10).try_into().unwrap()));
     transport.keep_alive_interval(Some(time::Duration::from_secs(4))); // TODO make this smarter
@@ -155,6 +155,9 @@ fn build_transport_config(congestion: CongestionChoice) -> quinn::TransportConfi
             .congestion_controller_factory(Arc::new(quinn::congestion::CubicConfig::default())),
     };
     transport.mtu_discovery_config(None); // Disable MTU discovery
+    if let Some(enabled) = segmentation_offload {
+        transport.enable_segmentation_offload(enabled);
+    }
     transport
 }
 
@@ -266,6 +269,9 @@ pub struct Config {
     /// Congestion controller for every connection (base and per-connection
     /// qlog transport configs). Defaults to BBR. See [`Config::with_congestion`].
     pub congestion: CongestionChoice,
+    /// Optional source-level override; `None` preserves Quinn's default.
+    /// This is deliberately not an argument in [`Args`].
+    pub segmentation_offload: Option<bool>,
     /// Also write a qlog for each outgoing (client) connection into
     /// `qlog_dir`. Defaults to `false`: `qlog_dir` alone covers only accepted
     /// (server) connections, as before. See [`Config::with_client_qlog`].
@@ -288,6 +294,7 @@ impl Config {
             tags: HashSet::new(),
             socket_wrapper: None,
             congestion: CongestionChoice::default(),
+            segmentation_offload: None,
             client_qlog: false,
         })
     }
@@ -314,6 +321,7 @@ impl Config {
             tags: HashSet::new(),
             socket_wrapper: None,
             congestion: CongestionChoice::default(),
+            segmentation_offload: None,
             client_qlog: false,
         }
     }
@@ -340,6 +348,13 @@ impl Config {
     /// uses [`CongestionChoice::Bbr`], the historical moq-rs setting.
     pub fn with_congestion(mut self, congestion: CongestionChoice) -> Self {
         self.congestion = congestion;
+        self
+    }
+
+    /// Override segmentation offload for this endpoint, including qlog configs.
+    /// Callers that do not opt in retain the library default.
+    pub fn with_segmentation_offload(mut self, enabled: bool) -> Self {
+        self.segmentation_offload = Some(enabled);
         self
     }
 
@@ -379,7 +394,7 @@ impl Endpoint {
         }
 
         // Build transport config with our standard settings
-        let transport = Arc::new(build_transport_config(config.congestion));
+        let transport = Arc::new(build_transport_config(config.congestion, config.segmentation_offload));
 
         let mut server_config = None;
 
@@ -436,6 +451,7 @@ impl Endpoint {
             qlog_dir,
             base_server_config: Arc::new(base_server_config),
             congestion: config.congestion,
+            segmentation_offload: config.segmentation_offload,
         });
 
         let client = Client {
@@ -445,6 +461,7 @@ impl Endpoint {
             is_dual_stack: config.is_dual_stack,
             qlog_dir: client_qlog_dir,
             congestion: config.congestion,
+            segmentation_offload: config.segmentation_offload,
         };
 
         Ok(Self {
@@ -463,6 +480,7 @@ pub struct Server {
     qlog_dir: Option<Arc<PathBuf>>,
     base_server_config: Arc<quinn::ServerConfig>,
     congestion: CongestionChoice,
+    segmentation_offload: Option<bool>,
 }
 
 impl Server {
@@ -474,7 +492,8 @@ impl Server {
                     let qlog_dir = self.qlog_dir.clone();
                     let base_server_config = self.base_server_config.clone();
                     let congestion = self.congestion;
-                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion).boxed());
+                    let segmentation_offload = self.segmentation_offload;
+                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion, segmentation_offload).boxed());
                 },
                 res = self.accept.next(), if !self.accept.is_empty() => {
                     match res? {
@@ -494,6 +513,7 @@ impl Server {
         qlog_dir: Option<Arc<PathBuf>>,
         base_server_config: Arc<quinn::ServerConfig>,
         congestion: CongestionChoice,
+        segmentation_offload: Option<bool>,
     ) -> anyhow::Result<(web_transport::Session, String, Transport)> {
         // Capture the original destination connection ID BEFORE accepting
         // This is the actual QUIC CID that can be used for qlog/mlog correlation
@@ -506,7 +526,7 @@ impl Server {
             let qlog_path = qlog_dir.join(format!("{}_server.qlog", connection_id_hex));
 
             // Create transport config with our standard settings plus qlog
-            let mut transport = build_transport_config(congestion);
+            let mut transport = build_transport_config(congestion, segmentation_offload);
 
             let file = File::create(&qlog_path).context("failed to create qlog file")?;
             let writer = BufWriter::new(file);
@@ -617,6 +637,7 @@ pub struct Client {
     /// Set only by [`Config::with_client_qlog`]: per-connection client qlog.
     qlog_dir: Option<Arc<PathBuf>>,
     congestion: CongestionChoice,
+    segmentation_offload: Option<bool>,
 }
 
 impl Client {
@@ -687,7 +708,7 @@ impl Client {
                         self.congestion, start_mono_us
                     )))
                     .start_time(start);
-                let mut transport = build_transport_config(self.congestion);
+                let mut transport = build_transport_config(self.congestion, self.segmentation_offload);
                 transport.qlog_stream(qlog.into_stream());
                 config.transport_config(Arc::new(transport));
                 tracing::info!(
@@ -866,6 +887,9 @@ fn random_initial_dst_cid() -> quinn::ConnectionId {
 }
 
 #[cfg(test)]
+mod pilot_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -912,7 +936,7 @@ mod tests {
             .join(name)
     }
 
-    fn test_tls(server: bool) -> tls::Config {
+    pub(super) fn test_tls(server: bool) -> tls::Config {
         let mut args = tls::Args {
             disable_verify: true,
             ..Default::default()

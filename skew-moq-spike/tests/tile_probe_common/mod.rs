@@ -64,9 +64,20 @@ pub struct Pair {
 /// `pub_max` is the request maximum the PUBLISHER advertises, i.e. the
 /// budget of the subscriber's requests; `sub_max` the other direction.
 pub async fn pair(pub_max: u64, sub_max: u64) -> Pair {
+    configured_pair(pub_max, sub_max, false).await
+}
+
+/// Only pilot regressions opt into the same endpoint settings as its binaries.
+pub async fn pilot_pair(pub_max: u64, sub_max: u64) -> Pair {
+    configured_pair(pub_max, sub_max, true).await
+}
+
+async fn configured_pair(pub_max: u64, sub_max: u64, pilot: bool) -> Pair {
     let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let addr = socket.local_addr().unwrap();
-    let mut server_endpoint = quic::Endpoint::new(quic::Config::with_socket(socket, None, tls_config(true))).unwrap();
+    let config = if pilot {skew_moq::e2e_tile::endpoint::receiver(socket, tls_config(true))}
+        else {quic::Config::with_socket(socket, None, tls_config(true))};
+    let mut server_endpoint = quic::Endpoint::new(config).unwrap();
     let mut server = server_endpoint.server.take().expect("server side");
     let sub_config = SessionConfig { max_request_id: sub_max, data_priority_mapping: DataPriorityMapping::MoqtV2 };
     let accept = tokio::spawn(async move {
@@ -75,8 +86,9 @@ pub async fn pair(pub_max: u64, sub_max: u64) -> Pair {
             Session::accept_with_config(session, None, transport, sub_config).await.expect("SETUP (accept)");
         (session, subscriber.expect("subscriber role"), server)
     });
-    let client_endpoint =
-        quic::Endpoint::new(quic::Config::new("127.0.0.1:0".parse().unwrap(), None, tls_config(false)).unwrap()).unwrap();
+    let config = if pilot {skew_moq::e2e_tile::endpoint::publisher(tls_config(false)).unwrap()}
+        else {quic::Config::new("127.0.0.1:0".parse().unwrap(), None, tls_config(false)).unwrap()};
+    let client_endpoint = quic::Endpoint::new(config).unwrap();
     let url = url::Url::parse(&format!("https://{addr}")).unwrap();
     let (session, _cid, transport) =
         tokio::time::timeout(STEP, client_endpoint.client.connect(&url, None)).await.expect("connect in time").expect("connect");

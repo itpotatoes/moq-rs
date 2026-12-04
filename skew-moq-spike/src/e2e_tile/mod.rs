@@ -12,3 +12,4 @@ pub mod controller;
 pub mod receiver;
 pub mod request_result;
 pub mod retirement;
+pub mod endpoint;
