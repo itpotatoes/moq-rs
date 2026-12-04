@@ -39,9 +39,33 @@ enum Row { Open(OpenRow), NotStarted(NotStarted), Other(Value) }
 enum Message { Row(u64,Row), End(u64,Value) }
 #[derive(Default)]
 struct Counts { begun:u64,returned:u64,ended:[u64;4],before:u64,max:[u64;4] }
-struct Pending { class:usize,bytes:u64,produced:u64,stage:PublicationStage,handed:bool,call:Option<OpenRow>,called:bool }
+struct Pending { class:usize,bytes:u64,produced:u64,stage:PublicationStage,call:Option<OpenRow>,called:bool }
+#[derive(Clone,Copy,Default)]
+struct Gauges { pending_objects:u64,pending_bytes:u64,writing:u64,awaiting_local_close:u64 }
 #[derive(Default)]
-struct State { pending:BTreeMap<Key,Pending>, counts:Counts,handed:[u64;4],in_open:[u64;4],release:Option<u64> }
+struct State {
+    pending:BTreeMap<Key,Pending>, awaiting_close:BTreeMap<Key,usize>,
+    gauges:[Gauges;4], ages:[BTreeMap<u64,u64>;4],
+    counts:Counts,handed:[u64;4],in_open:[u64;4],release:Option<u64>,
+    #[cfg(test)] sample_age_queries:u64,
+}
+impl State {
+    fn remove_pending(&mut self,k:&Key)->Option<Pending> {
+        let p=self.pending.remove(k)?;
+        let g=&mut self.gauges[p.class];g.pending_objects-=1;g.pending_bytes-=p.bytes;
+        if matches!(p.stage,PublicationStage::Writing){g.writing-=1;}
+        let ages=&mut self.ages[p.class];let count=ages.get_mut(&p.produced).expect("pending age indexed");
+        *count-=1;if *count==0 {ages.remove(&p.produced);}
+        Some(p)
+    }
+    fn resolve(&mut self,k:&Key,cause:Option<&'static str>,at:u64)->Option<OpenRow> {
+        let p=self.pending.get_mut(k)?;let mut row=p.call.take()?;let i=p.class;
+        self.in_open[i]-=1;
+        if let Some(cause)=cause {row.end=Some(EndCause {cause,t_us:at});self.counts.ended[cause_index(cause)]+=1;}
+        else {row.return_us=Some(at);self.counts.returned+=1;}
+        Some(row)
+    }
+}
 /// Observation only: never an input to endpoint release or error policy.
 #[derive(Clone,Debug,Serialize,PartialEq,Eq)]
 pub struct SessionTaskEnd {result:&'static str,t_us:Option<u64>,detail:Option<String>}
@@ -185,63 +209,84 @@ impl TransportRecord {
         if self.tx.try_send(Message::Row(crate::now_us(),row)).is_err(){self.dropped.fetch_add(1,Ordering::Relaxed);}
     }
     pub fn produced(&self,object:&ObjectKey,bytes:u64,produced:u64) {
-        let mut s=self.state.lock().unwrap();
         let class=match object.subscription.track.class(){super::contract::Class::Haptic=>0,
             super::contract::Class::Control=>1,super::contract::Class::Base=>2,super::contract::Class::Enhancement=>3};
         let key=(object.subscription.track.to_string(),object.subscription.incarnation,object.subscription.request.unwrap(),object.phase==Phase::Warmup,object.frame);
-        s.pending.insert(key,Pending {class,bytes,produced,stage:PublicationStage::Admitted,handed:false,call:None,called:false});
+        let mut s=self.state.lock().unwrap();
+        s.remove_pending(&key);
+        s.pending.insert(key,Pending {class,bytes,produced,stage:PublicationStage::Admitted,call:None,called:false});
+        s.gauges[class].pending_objects+=1;s.gauges[class].pending_bytes+=bytes;
+        *s.ages[class].entry(produced).or_default()+=1;
     }
     pub fn release(&self,at:u64) {self.state.lock().unwrap().release.get_or_insert(at);}
     pub fn stage(&self,m:&PublicationMetadata,stage:PublicationStage) {
-        if let Some(p)=self.state.lock().unwrap().pending.get_mut(&key(m)){p.stage=stage;}
+        let k=key(m);let mut s=self.state.lock().unwrap();
+        if let Some(p)=s.pending.get_mut(&k){
+            let i=p.class;let was=matches!(p.stage,PublicationStage::Writing);p.stage=stage;
+            let writing=matches!(stage,PublicationStage::Writing);
+            if was!=writing {if writing {s.gauges[i].writing+=1;}else{s.gauges[i].writing-=1;}}
+        }
     }
     pub fn open_begin(&self,m:&PublicationMetadata) {
-        let at=crate::now_us();let mut s=self.state.lock().unwrap();let i=index(m.class);
+        let k=key(m);let i=index(m.class);
+        let target=if m.class.long_lived(){let o=object(m);Target::Persistent {persistent:Persistent {subscription:o.subscription,first:First {phase:o.phase,frame:o.frame}}}}else{Target::Object {object:object(m)}};
+        let mut s=self.state.lock().unwrap();
         let row=OpenRow {kind:"open",ordinal:s.counts.begun,class:CLASSES[i],
-            target:if m.class.long_lived(){let o=object(m);Target::Persistent {persistent:Persistent {subscription:o.subscription,first:First {phase:o.phase,frame:o.frame}}}}else{Target::Object {object:object(m)}},
-            enter_us:at,return_us:None,end:None};
+            target,enter_us:0,return_us:None,end:None};
         s.counts.begun+=1;s.in_open[i]+=1;s.counts.max[i]=s.counts.max[i].max(s.in_open[i]);
-        if let Some(p)=s.pending.get_mut(&key(m)){p.called=true;p.call=Some(row);}else{self.errors.fetch_add(1,Ordering::Relaxed);}
+        if let Some(p)=s.pending.get_mut(&k){
+            p.called=true;p.call=Some(row);
+            // Last bookkeeping operation: no recorder wait/allocation is
+            // charged to the wrapper call that immediately follows this hook.
+            p.call.as_mut().unwrap().enter_us=crate::now_us();
+        }else{self.errors.fetch_add(1,Ordering::Relaxed);}
     }
     fn resolved(&self,m:&PublicationMetadata,cause:Option<&'static str>) {
-        let at=crate::now_us();let mut s=self.state.lock().unwrap();
-        let row=s.pending.get_mut(&key(m)).and_then(|p|p.call.take());
-        if let Some(mut row)=row {
-            let i=index(m.class);s.in_open[i]-=1;
-            if let Some(cause)=cause {row.end=Some(EndCause {cause,t_us:at});s.counts.ended[cause_index(cause)]+=1;}
-            else {row.return_us=Some(at);s.counts.returned+=1;}
-            drop(s);self.enqueue(Row::Open(row));
-        }
+        let at=crate::now_us();let k=key(m);
+        let row=self.state.lock().unwrap().resolve(&k,cause,at);
+        if let Some(row)=row {self.enqueue(Row::Open(row));}
     }
     pub fn open_return(&self,m:&PublicationMetadata){self.resolved(m,None);}
     pub fn open_error(&self,m:&PublicationMetadata,session_end:bool){self.resolved(m,Some(if session_end {"session_end"}else{"error"}));}
     pub fn event(&self,m:&PublicationMetadata,event:&PublicationEvent) {
+        let at=crate::now_us();let k=key(m);let mut s=self.state.lock().unwrap();let mut not_started=None;
+        let resolved=match event {
+            PublicationEvent::Expiry{..}=>s.resolve(&k,Some("expiry"),at),
+            PublicationEvent::Cancellation{..}=>s.resolve(&k,Some("cancellation"),at),_=>None,
+        };
         match event {
-            PublicationEvent::Expiry{..}=>self.resolved(m,Some("expiry")),
-            PublicationEvent::Cancellation{..}=>self.resolved(m,Some("cancellation")),_=>{}
-        }
-        let mut s=self.state.lock().unwrap();let k=key(m);let mut not_started=None;
-        match event {
-            PublicationEvent::Handoff{bytes}=>{s.handed[index(m.class)]+=bytes;if let Some(p)=s.pending.get_mut(&k){p.handed=true;p.stage=PublicationStage::AckWaiting;}},
+            PublicationEvent::Handoff{bytes}=>{
+                s.handed[index(m.class)]+=bytes;
+                if let Some(p)=s.remove_pending(&k){
+                    s.awaiting_close.insert(k,p.class);s.gauges[p.class].awaiting_local_close+=1;
+                }
+            },
             PublicationEvent::Expiry{stage,..}|PublicationEvent::Cancellation{stage,..}=>{
-                if let Some(p)=s.pending.remove(&k){if *stage==PublicationStage::Opening && !p.called{
+                // Handed identities remain in awaiting_close, even on abort.
+                if let Some(p)=s.remove_pending(&k){if *stage==PublicationStage::Opening && !p.called{
                     s.counts.before+=1;not_started=Some(NotStarted {kind:"open_not_started",class:CLASSES[p.class],
                         target:Target::Object {object:object(m)},end:EndCause {t_us:crate::now_us(),
                             cause:if matches!(event,PublicationEvent::Expiry{..}){"expiry"}else{"cancellation"}}});
                 }}
             },
-            PublicationEvent::Close{..}=>{s.pending.remove(&k);},_=>{}
+            PublicationEvent::Close{..}=>{
+                s.remove_pending(&k);
+                if let Some(i)=s.awaiting_close.remove(&k){s.gauges[i].awaiting_local_close-=1;}
+            },_=>{}
         }
-        drop(s);if let Some(row)=not_started {self.enqueue(Row::NotStarted(row));}
+        drop(s);
+        if let Some(row)=resolved {self.enqueue(Row::Open(row));}
+        if let Some(row)=not_started {self.enqueue(Row::NotStarted(row));}
     }
     pub(super) fn sample_publisher(&self,at:u64)->Value {
         // Copy plain counters while holding only our own telemetry lock.
         let (begun,returned,ended,before,handed,in_open,parts)={
-            let s=self.state.lock().unwrap();let mut parts=[(0u64,0u64,None::<u64>,0u64,0u64);4];
-            for p in s.pending.values(){let v=&mut parts[p.class];if p.handed {v.4+=1;}else{
-                v.0+=1;v.1+=p.bytes;let age=at.saturating_sub(p.produced);v.2=Some(v.2.unwrap_or(0).max(age));
-                if matches!(p.stage,PublicationStage::Writing){v.3+=1;}
-            }}
+            #[allow(unused_mut)] let mut s=self.state.lock().unwrap();
+            let parts=std::array::from_fn::<_,4,_>(|i|{
+                let g=s.gauges[i];let age=s.ages[i].first_key_value().map(|(produced,_)|at.saturating_sub(*produced));
+                (g.pending_objects,g.pending_bytes,age,g.writing,g.awaiting_local_close)
+            });
+            #[cfg(test)] {s.sample_age_queries+=4;}
             (s.counts.begun,s.counts.returned,s.counts.ended.iter().sum::<u64>(),s.counts.before,s.handed,s.in_open,parts)
         };
         let mut by_class=serde_json::Map::new();for i in 0..4 {let p=parts[i];by_class.insert(CLASSES[i].into(),json!({
@@ -253,7 +298,7 @@ impl TransportRecord {
         let (begun,returned,ended,before,max,quiescent,unresolved,release)={let mut s=self.state.lock().unwrap();
             let unresolved=s.pending.values_mut().filter_map(|p|p.call.take()).collect::<Vec<_>>();
             (s.counts.begun,s.counts.returned,s.counts.ended,s.counts.before,s.counts.max,
-                production_stopped&&s.pending.values().all(|p|p.handed),unresolved,s.release)};
+                production_stopped&&s.pending.is_empty(),unresolved,s.release)};
         let unresolved_count=unresolved.len();for row in unresolved {self.enqueue(Row::Open(row));}
         let mut end=json!({"kind":"end","rows":0,"dropped_rows":0,"io_errors":0,"process":end_process()?,
             "session_task":session_task,"release_t_us":release,"connection_close":connection_close});
@@ -279,3 +324,8 @@ impl TransportRecord {
     }
 }
 fn cause_index(cause:&str)->usize {match cause {"expiry"=>0,"cancellation"=>1,"error"=>2,"session_end"=>3,_=>unreachable!()}}
+
+#[cfg(test)]
+include!("transport_record_regressions.rs");
+#[cfg(test)]
+include!("transport_record_gauge_tests.rs");

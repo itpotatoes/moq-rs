@@ -168,3 +168,41 @@ async fn record_open_failure_and_sampler_cancellation_do_not_write_a_certifying_
     let rows:Vec<serde_json::Value>=std::fs::read_to_string(output)?.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
     assert!(rows.iter().all(|r|r["row"]["kind"]!="end"));Ok(())
 }
+
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn c13r2_real_forwarder_abort_retains_unobserved_close() -> Result<()> {
+    let pair=connections(65536,false).await?;
+    let output=path("r2_persistent_cancel");std::fs::create_dir(&output)?;
+    let mut recording=Recording::start(&output.join("transport.jsonl"),"close-probe","publisher",&"b".repeat(40),vec![],pair.publisher)?;
+    let log=PublisherLog::create(&output.join("publisher.jsonl"),"close-probe")?;log.attach_transport(recording.record.clone())?;
+    log.open(Row::Opening{source_commit:"b".repeat(40),catalogue_sha256:"c".repeat(64),pose_sha256:"d".repeat(64),t0_us:skew_moq::now_us()+100_000,arm:Arm::T,host_clock_id:"probe".into(),clock:"CLOCK_MONOTONIC".into(),max_request_id:16384,policies:EnginePolicies::clarification4()})?;
+    let trace=Arc::new(Trace{log:log.clone(),events:Mutex::new(Vec::new()),notify:Default::default()});
+    let conf=SessionConfig{max_request_id:16384,data_priority_mapping:DataPriorityMapping::MoqtV2};
+    let(a,b)=tokio::join!(Session::connect_with_config(pair.pub_session,None,pair.kind,conf.clone()),Session::accept_with_config(pair.sub_session,None,pair.kind,conf));
+    let(ps,mut publisher,_)=a?;let(ss,_,subscriber)=b?;let mut subscriber=subscriber.unwrap();
+    let pub_task=tokio::spawn(ps.run());let sub_task=tokio::spawn(ss.run());
+    let namespace=TrackNamespace::from_utf8_path("close-probe");let ns=publisher.publish_namespace_open(namespace.clone())?;
+    let mut remote=subscriber.published_namespace().await.context("namespace")?;remote.ok()?;ns.ok().await?;
+    let(writer,_reader)=Track::new(namespace,"haptic").produce();let request=tokio::spawn(async move{subscriber.subscribe_open(writer).await});
+    let mut incoming=ns.subscribed().await?.unwrap();let id=incoming.info.id;
+    let(mut sender,input)=incoming.accept_publication(ObjectClass::Haptic,1,trace.clone(),Arc::new(||{})).await?;
+    let handle=request.await??;handle.ok().await?;
+    let forward=tokio::spawn(incoming.serve_publication(input));
+    trace.send(&mut sender,"haptic",id,ObjectClass::Haptic,0);
+    assert!(matches!(trace.terminal("haptic",0).await,PublicationEvent::Handoff{..}));
+    tokio::time::sleep(Duration::from_millis(45)).await;
+    forward.abort();let _=forward.await;let aborted_at=skew_moq::now_us();
+    tokio::time::sleep(Duration::from_millis(45)).await;
+    let events=trace.events.lock().unwrap().clone();
+    let closes=events.iter().filter(|(_,e)|matches!(e,PublicationEvent::Close{..})).count();
+    let cancels=events.iter().filter(|(_,e)|matches!(e,PublicationEvent::Cancellation{stage:PublicationStage::AckWaiting,..})).count();
+    drop(sender);drop(handle);drop(remote);drop(ns);pub_task.abort();sub_task.abort();let _=pub_task.await;let _=sub_task.await;
+    recording.stop(skew_moq::now_us()+1_000_000).await?;log.close(0,true)?;
+    recording.record.finish(true,&skew_moq::e2e_tile::transport_record::SessionTaskEnd::cancelled_at_release(),recording.connection_close,skew_moq::now_us()+1_000_000).await?;
+    let rows:Vec<serde_json::Value>=std::fs::read_to_string(output.join("transport.jsonl"))?.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
+    let after:Vec<_>=rows.iter().filter(|r|r["row"]["kind"]=="sample"&&r["row"]["read_start_us"].as_u64().unwrap()>aborted_at).map(|r|r["row"]["publisher"]["by_class"]["haptic"]["awaiting_local_close"].as_u64().unwrap()).collect();
+    println!("REVIEW_CLOSE directory={} observed_closes={closes} ack_wait_cancellations={cancels} sampled_after={after:?}",output.display());
+    assert_eq!(closes,0);assert_eq!(cancels,1);assert!(!after.is_empty());assert!(after.iter().all(|&n|n==1),"a cancellation is not an observed close");
+    Ok(())
+}
