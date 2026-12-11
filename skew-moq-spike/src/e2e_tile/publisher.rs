@@ -90,6 +90,23 @@ pub fn freeze_optional(slot:&std::sync::OnceLock<OptionalPolicy>,session:&moq_tr
     ensure!(slot.set(policy).is_ok(),"publisher engine already ran");
     Ok(policy)
 }
+/// The first statement of `run_expecting` (pa-fp r3): freeze the served
+/// session's pair exactly as `freeze_optional` does, then compare it once with
+/// `expected`, the pair the endpoint binary validated from its command line
+/// (the default for an omitted option). A difference is an error naming both
+/// pairs, returned before any subscription is served and before any
+/// production row. `None` (in-process engines and fixtures) compares nothing.
+/// Public for the binary's socket-free tests only.
+#[doc(hidden)]
+pub fn freeze_and_compare_optional(slot:&std::sync::OnceLock<OptionalPolicy>,session:&moq_transport::session::PublicationSession,
+    expected:Option<OptionalPolicy>)->Result<OptionalPolicy> {
+    let frozen=freeze_optional(slot,session)?;
+    if let Some(expected)=expected {
+        ensure!(frozen==expected,"optional policy mismatch: the served publication session froze (gate {} B, expiry age {} us) but the command line validated (gate {} B, expiry age {} us)",
+            frozen.gate_bytes(),frozen.expiry_age_us(),expected.gate_bytes(),expected.expiry_age_us());
+    }
+    Ok(frozen)
+}
 /// One object's production-row deadline (absent and produced rows alike) and
 /// the metadata sent for it, under the pair frozen in `slot` (the default for
 /// fixtures that never ran `run`). Public for the binary's socket-free tests only.
@@ -325,10 +342,14 @@ impl PublisherEngine {
         }
         Ok(())
     }
-    pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:StopWatch)->Result<u64> {
+    /// In-process engines and fixtures: no pair is carried, nothing is compared.
+    pub async fn run(self:&Arc<Self>,publisher:Publisher,stopped:StopWatch)->Result<u64> {self.run_expecting(publisher,stopped,None).await}
+    /// `expected`: the pair the endpoint binary validated from its command line.
+    pub async fn run_expecting(self:&Arc<Self>,mut publisher:Publisher,mut stopped:StopWatch,expected:Option<OptionalPolicy>)->Result<u64> {
         // The pair bound by the binary (the default when none was bound) is
         // frozen before any subscription is served; rows and sent metadata use it.
-        freeze_optional(&self.optional,&publisher.publication_session())?;
+        // A carried pair that differs from it ends the run here (pa-fp r3).
+        freeze_and_compare_optional(&self.optional,&publisher.publication_session(),expected)?;
         let log=self.log.clone();
         publisher.observe_request_allocations(Arc::new(move|o| {
             if o.exhausted {log.error();}
@@ -414,6 +435,23 @@ impl PublisherEngine {
         self.log.emit(crate::now_us(),Row::ChargeBalance{admitted_bytes:balance.admitted_bytes,released_bytes:balance.released_bytes,
             outstanding_bytes:balance.outstanding_bytes,waiters:balance.waiters,streams:balance.streams});
         result
+    }
+    /// Test support for `e2e_tile_pub`'s socket-free tests only (pa-fp r3; no
+    /// caller outside `#[cfg(test)]` code). Without a connection: what
+    /// `run_expecting` does before serving (`freeze_and_compare_optional` on
+    /// `session` with `expected`), the registry activation `accept` performs
+    /// after its subscription handshake for each (track, request, incarnation,
+    /// sender) at `at` (`None`: removed before production), then one real
+    /// `produce_locked` of visual frame `index` of `phase` at planned reference
+    /// `at`, under the production lock.
+    #[doc(hidden)]
+    pub fn produce_once_for_test(&self,session:&moq_transport::session::PublicationSession,expected:Option<OptionalPolicy>,
+        activations:Vec<(Track,u64,u64,Option<PublicationSender>)>,phase:Phase,index:u64,at:u64)->Result<()> {
+        freeze_and_compare_optional(&self.optional,session,expected)?;
+        let mut r=self.registry.lock().unwrap();
+        for (track,request,incarnation,sender) in activations {r.activate(&self.config.session,request,incarnation,track,at,sender)?;}
+        let start=r.stamp();
+        self.produce_locked(&mut r,phase,index,false,start,at)
     }
     pub fn final_deadline_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+FINAL_OFFSET_US)}
     pub fn release_instant_us(&self)->Option<u64> {self.registry.lock().unwrap().phase.as_ref().map(|p|p.t0_us+RELEASE_OFFSET_US)}

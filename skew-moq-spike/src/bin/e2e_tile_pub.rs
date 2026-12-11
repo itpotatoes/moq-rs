@@ -133,7 +133,9 @@ async fn run(startup:Startup)->Result<i32> {
     });
     let engine=PublisherEngine::new(PublisherConfig{session:args.run_id.clone(),batch:args.batch_id,arm,phase_path:args.phase_control,
         source_commit:args.source_commit,pose_sha256:args.pose_sha256,host_clock_id,withhold,setup_timeout:timeout,process_watchdog:true},content,log.clone());
-    let mut result=engine.run(publisher,stopped.clone()).await;
+    // The pair validated from the command line is carried to the engine, which
+    // compares it with the pair it freezes from the session it serves.
+    let mut result=engine.run_expecting(publisher,stopped.clone(),Some(optional.policy)).await;
     let forced=!session_task.is_finished();if forced{session_task.abort();}
     let joined=(&mut session_task).await;
     let observed_session_task=session_observation.end(joined.as_ref().is_err_and(|e|e.is_cancelled())&&result.is_ok());
@@ -178,8 +180,9 @@ fn main(){
 #[cfg(test)]
 mod tests {
     use super::*;
-    use moq_transport::session::{OptionalPolicy,PublicationEvent,PublicationObserver};
-    use skew_moq::e2e_tile::{log::{LogRecord,ObjectKey,SubscriptionKey,Production,EnginePolicies},publisher::{freeze_optional,derive_object},
+    use moq_transport::session::{OptionalPolicy,PublicationEvent,PublicationObserver,PublicationSender,ObjectClass};
+    use skew_moq::e2e_tile::{log::{LogRecord,ObjectKey,SubscriptionKey,Production,EnginePolicies,Stage,WaitOutcome},
+        publisher::{freeze_optional,freeze_and_compare_optional,derive_object},
         publisher_log::LogOutput,socket_receipt::{BufferOption,Getsockopt,OptionReader}};
     use std::{os::fd::{AsFd,BorrowedFd},sync::{Mutex,OnceLock}};
     fn parse(extra:&[&str])->std::result::Result<Args,clap::Error> {
@@ -398,6 +401,175 @@ mod tests {
             let Row::Expiry{expiry_us,stage,object,..}=&records[7].row else {panic!()};
             assert_eq!((*expiry_us,*stage,object),(R+a,skew_moq::e2e_tile::log::Stage::Waiting,&key("t3-v8")),"{extra:?}");
         }
+    }
+
+    /// C1(b): the run-time comparison, through `freeze_and_compare_optional`,
+    /// the function `run_expecting` calls first. The carried pair is the one
+    /// `startup` validated from argv; the served session is bound (or not) as
+    /// each case says, then frozen and compared.
+    #[test]
+    fn the_engine_compares_the_pair_it_freezes_from_the_served_session_with_the_argv_pair() {
+        let pair=|c,a|OptionalPolicy::new(c,a).unwrap();
+        // Equal pairs: options omitted (default), explicit defaults, and every
+        // non-default pair argv can give; the session bound through the
+        // binary's own `bind_optional`, exactly as at pub.rs:121.
+        let mut equal=vec![(vec![],pair(2_000_000,60_000)),
+            (vec!["--optional-gate-bytes".to_owned(),"2000000".into(),"--optional-expiry-age-us".into(),"60000".into()],pair(2_000_000,60_000))];
+        for c in [500_000,1_000_000,2_000_000] {
+            equal.push((vec!["--optional-gate-bytes".into(),c.to_string()],pair(c,60_000)));
+            for a in [15_000,30_000,45_000,60_000] {
+                equal.push((vec!["--optional-gate-bytes".into(),c.to_string(),"--optional-expiry-age-us".into(),a.to_string()],pair(c,a)));
+            }
+        }
+        for a in [15_000,30_000,45_000,60_000] {equal.push((vec!["--optional-expiry-age-us".into(),a.to_string()],pair(2_000_000,a)));}
+        assert_eq!(equal.len(),2+3+12+4);
+        for (extra,expected) in &equal {
+            let extra:Vec<&str>=extra.iter().map(String::as_str).collect();
+            let startup=valid(&extra);
+            assert_eq!(startup.optional.policy,*expected,"{extra:?}: the carried pair");
+            let session=PublicationSession::default();
+            bind_optional(&session,&startup.optional,&||1).unwrap();
+            let slot=OnceLock::new();
+            assert_eq!(freeze_and_compare_optional(&slot,&session,Some(startup.optional.policy)).unwrap(),*expected,"{extra:?}: equal pairs pass");
+            assert_eq!(slot.get(),Some(expected),"{extra:?}: rows and metadata use the frozen pair");
+        }
+        // Differences: each ends with an error that names both pairs.
+        let requested=valid(&["--optional-gate-bytes","1000000","--optional-expiry-age-us","45000"]).optional;
+        let message=|frozen:(u64,u64),carried:(u64,u64)|format!("optional policy mismatch: the served publication session froze (gate {} B, expiry age {} us) but the command line validated (gate {} B, expiry age {} us)",frozen.0,frozen.1,carried.0,carried.1);
+        for (label,served,carried) in [
+            ("gate only",Some(pair(500_000,45_000)),requested.policy),
+            ("age only",Some(pair(1_000_000,15_000)),requested.policy),
+            ("both",Some(pair(500_000,15_000)),requested.policy),
+            ("nothing bound on the served session, non-default requested",None,valid(&["--optional-gate-bytes","500000","--optional-expiry-age-us","15000"]).optional.policy),
+            ("nothing bound on the served session, gate-only request",None,valid(&["--optional-gate-bytes","1000000"]).optional.policy),
+            ("non-default bound, defaults requested (options omitted)",Some(pair(500_000,15_000)),valid(&[]).optional.policy)] {
+            let session=PublicationSession::default();
+            if let Some(served)=served {session.bind_optional_policy(served).unwrap();}
+            let frozen=served.unwrap_or(OptionalPolicy::DEFAULT);
+            let error=freeze_and_compare_optional(&OnceLock::new(),&session,Some(carried)).err().unwrap_or_else(||panic!("{label}: a difference must be refused"));
+            assert_eq!(error.to_string(),message((frozen.gate_bytes(),frozen.expiry_age_us()),(carried.gate_bytes(),carried.expiry_age_us())),"{label}");
+            assert!(session.bind_optional_policy(carried).is_err(),"{label}: the served session stays frozen");
+        }
+        // The reviewer's detached-session substitution at pub.rs:121: the head
+        // row is built from a throwaway session that holds the argv pair, while
+        // the served session was never bound. The row is self-consistent; the
+        // engine's comparison refuses the run.
+        let startup=valid(&["--optional-gate-bytes","500000","--optional-expiry-age-us","15000"]);
+        let (_,row)=bind_optional(&PublicationSession::default(),&startup.optional,&||1).unwrap();
+        assert_eq!(binding_fields(&row),(500_000,15_000,true,true));
+        let served=PublicationSession::default();
+        assert!(freeze_and_compare_optional(&OnceLock::new(),&served,Some(startup.optional.policy)).is_err());
+        // `None` (in-process engines and fixtures): frozen, nothing compared.
+        let session=PublicationSession::default();session.bind_optional_policy(pair(500_000,15_000)).unwrap();
+        assert_eq!(freeze_and_compare_optional(&OnceLock::new(),&session,None).unwrap(),pair(500_000,15_000));
+        assert_eq!(freeze_and_compare_optional(&OnceLock::new(),&PublicationSession::default(),None).unwrap(),OptionalPolicy::DEFAULT);
+        // The engine freezes once, compared or not.
+        let slot=OnceLock::new();let session=PublicationSession::default();
+        freeze_and_compare_optional(&slot,&session,Some(OptionalPolicy::DEFAULT)).unwrap();
+        assert!(freeze_and_compare_optional(&slot,&session,Some(OptionalPolicy::DEFAULT)).is_err());
+    }
+
+    const PAYLOAD_BYTES:usize=48_000;
+    /// An engine over in-memory content: frame 0 of t3-v8 is a 48,000-byte
+    /// payload; empty catalogue, no PCM. No file is read.
+    fn synthetic_engine(log:&Arc<PublisherLog>)->Arc<PublisherEngine> {
+        use skew_moq::e2e_tile::contract::{Catalogue,ActionRates};
+        let catalogue=Catalogue{schema:String::new(),frames:Vec::new(),label_centres_deg:Vec::new(),hidden_index:0,point_record_bytes:0,
+            header_bytes:32,frame_order:Vec::new(),actions:ActionRates{averaging:String::new(),actions:Vec::new(),subscribed_sets:Vec::new(),strictly_increasing:true}};
+        let geometry=std::collections::BTreeMap::from([("t3-v8".parse().unwrap(),vec![bytes::Bytes::from(vec![7u8;PAYLOAD_BYTES])])]);
+        let content=Content::from_parts_for_test(catalogue,"1".repeat(64),"2".repeat(64),geometry,Vec::new());
+        PublisherEngine::new(PublisherConfig{session:SESSION.into(),batch:"synthetic-batch".into(),arm:Arm::T,phase_path:PathBuf::new(),
+            source_commit:"0".repeat(40),pose_sha256:"2".repeat(64),host_clock_id:"synthetic-host".into(),withhold:Vec::new(),
+            setup_timeout:Duration::from_secs(1),process_watchdog:false},Arc::new(content),log.clone())
+    }
+    fn object(track:&str,request:u64)->ObjectKey {
+        ObjectKey{subscription:SubscriptionKey{track:track.parse().unwrap(),incarnation:2,request:Some(request)},phase:Phase::Run,frame:0}
+    }
+    fn records(memory:&Memory)->Vec<LogRecord> {memory.lines().iter().map(|l|LogRecord::from_json_line(l).unwrap()).collect()}
+
+    /// C1(c), the reviewer's real-production probe kept as a test: parsed argv
+    /// → the head rows (`publisher_head`: receipt held, bind, read back,
+    /// supplied) → the engine's freeze and comparison with the argv pair → the
+    /// real `produce_locked` → `PublicationSender::send` → registration on the
+    /// served session → the real admission, whose waiting expiry fires because
+    /// the clock is past r + a. Asserts the sent metadata and the rows.
+    #[test]
+    fn argv_head_rows_and_real_production_send_registration_and_waiting_expiry() {
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        for (extra,(c,a,gate_explicit,expiry_explicit)) in argv_cases() {
+            let startup=valid(&extra);
+            let session=Arc::new(PublicationSession::default());
+            let (memory,log)=publisher_head(&startup,&session,&Synthetic{receive:212_992,send:212_992});
+            let engine=synthetic_engine(&log);
+            let (sender,mut receiver)=PublicationSender::detached_for_test(session.clone(),log.clone(),"t3-v8",16,2,ObjectClass::Enhancement);
+            let produced=engine.produce_once_for_test(&session,Some(startup.optional.policy),
+                vec![("t3-v8".parse().unwrap(),16,2,Some(sender)),("t4-v8".parse().unwrap(),17,2,None)],Phase::Run,0,R);
+            assert!(produced.is_ok(),"{extra:?}: production, send and registration under the frozen pair: {produced:?}");
+            let (sent,group,length,admitted)=runtime.block_on(receiver.admit_next_for_test()).expect("one object was enqueued");
+            assert_eq!((sent.reference_us,sent.expiry_us,group,length,admitted),(R,Some(R+a),0,32+PAYLOAD_BYTES,false),
+                "{extra:?}: sent reference, expiry r + a, group, length; expired while waiting");
+            assert_eq!((sent.track.as_str(),sent.frame,sent.warmup,sent.incarnation,sent.request,sent.class),
+                ("t3-v8",0,false,2,16,ObjectClass::Enhancement),"{extra:?}");
+            assert!(runtime.block_on(receiver.admit_next_for_test()).is_none(),"{extra:?}: exactly one object was sent");
+            let balance=session.balance();
+            assert_eq!((balance.admitted_bytes,balance.outstanding_bytes,balance.waiters),(0,0,0),"{extra:?}: nothing admitted or held");
+            log.open(opening()).unwrap();assert!(log.close(T0+40_366_666,true).unwrap(),"{extra:?}");
+            let rs=records(&memory);
+            let kinds:Vec<String>=memory.lines().iter().map(|l|kind(l)).collect();
+            assert_eq!(kinds,["opening","socket_receipt","optional_policy_binding","frame_clock_lateness","production",
+                "admission_wait_start","production","admission_wait_end","expiry","closing"],"{extra:?}");
+            assert!(rs.iter().enumerate().all(|(i,r)|r.seq==i as u64 && r.processing_ordinal==r.seq),"{extra:?}");
+            assert_eq!(binding_fields(&rs[2].row),(c,a,gate_explicit,expiry_explicit),"{extra:?}");
+            assert_eq!(rs[4].row,Row::Production{object:object("t3-v8",16),reference_us:R,expiry_us:Some(R+a),
+                production:Production::Produced{bytes_including_header:(32+PAYLOAD_BYTES) as u64},production_lock_order:1},"{extra:?}: the produced row");
+            assert!(matches!(&rs[5].row,Row::AdmissionWaitStart{object:o,bytes_including_header,..} if *o==object("t3-v8",16) && *bytes_including_header==(32+PAYLOAD_BYTES) as u64),"{extra:?}");
+            assert!(matches!(&rs[6].row,Row::Production{object:o,reference_us,expiry_us,production:Production::Absent{..},production_lock_order:2}
+                if *o==object("t4-v8",17) && *reference_us==R && *expiry_us==Some(R+a)),"{extra:?}: the absent row");
+            assert!(matches!(&rs[7].row,Row::AdmissionWaitEnd{outcome:WaitOutcome::Expired,charge_bytes:0,..}),"{extra:?}");
+            assert_eq!(rs[8].row,Row::Expiry{object:object("t3-v8",16),stage:Stage::Waiting,expiry_us:R+a,released_charge_bytes:0},"{extra:?}");
+        }
+    }
+
+    /// C1(b) through the same test-support path: a carried pair that differs
+    /// from the served one stops before any activation, send, registration or
+    /// production row.
+    #[test]
+    fn a_mismatch_ends_before_any_send_registration_or_production_row() {
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let startup=valid(&["--optional-gate-bytes","500000","--optional-expiry-age-us","15000"]);
+        let session=Arc::new(PublicationSession::default());
+        // The head rows come from a throwaway session (the reviewer's
+        // detached-session substitution); the served session stays unbound.
+        let (memory,log)=publisher_head(&startup,&PublicationSession::default(),&Synthetic{receive:1,send:1});
+        let engine=synthetic_engine(&log);
+        let (sender,mut receiver)=PublicationSender::detached_for_test(session.clone(),log.clone(),"t3-v8",16,2,ObjectClass::Enhancement);
+        let error=engine.produce_once_for_test(&session,Some(startup.optional.policy),
+            vec![("t3-v8".parse().unwrap(),16,2,Some(sender)),("t4-v8".parse().unwrap(),17,2,None)],Phase::Run,0,R).unwrap_err();
+        assert!(error.to_string().starts_with("optional policy mismatch: the served publication session froze (gate 2000000 B, expiry age 60000 us) but the command line validated (gate 500000 B, expiry age 15000 us)"),"{error}");
+        assert!(runtime.block_on(receiver.admit_next_for_test()).is_none(),"nothing was sent");
+        assert_eq!(session.balance(),moq_transport::session::PublicationBalance::default(),"nothing was registered");
+        log.open(opening()).unwrap();assert!(log.close(T0+40_366_666,true).unwrap());
+        assert_eq!(memory.lines().iter().map(|l|kind(l)).collect::<Vec<_>>(),["opening","socket_receipt","optional_policy_binding","closing"],"no production row");
+    }
+
+    /// Ported from the second review's probe (findings 2 and 7): a syntactically
+    /// valid FTP relay passes the start-up checks; an equals-form negative is a
+    /// value-validation error; a head row from a different pair with both flags
+    /// explicit is a valid, self-consistent row (so the head cannot
+    /// authenticate argv); a frozen session refuses the bind.
+    #[test]
+    fn startup_scope_and_a_self_consistent_head_that_does_not_authenticate_argv() {
+        let mut args=valid(&[]).args;args.relay="ftp://localhost/".parse().unwrap();assert!(startup(args).is_ok());
+        let error=parse(&["--optional-gate-bytes=-500000"]).err().unwrap();
+        assert_eq!((error.kind(),error.exit_code()),(clap::error::ErrorKind::ValueValidation,2));
+        let requested=valid(&["--optional-gate-bytes=1000000","--optional-expiry-age-us=45000"]);
+        let other=OptionalBinding{policy:OptionalPolicy::new(500_000,15_000).unwrap(),..requested.optional};
+        let (at,row)=bind_optional(&PublicationSession::default(),&other,&||99).unwrap();
+        assert_eq!(binding_fields(&row),(500_000,15_000,true,true));
+        let log=PublisherLog::with_output_and_head(Box::new(Memory::default()),SESSION,LogEndpoint::Publisher).unwrap();
+        log.supply_head(at,row).unwrap();
+        let frozen=PublicationSession::default();frozen.freeze_optional_policy();
+        assert!(bind_optional(&frozen,&requested.optional,&||panic!("a refused bind returned a row")).is_err());
     }
 
     /// Synthetic samples for the Python builders, through the real logger and

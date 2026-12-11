@@ -206,5 +206,32 @@ async fn send_object(queued:&mut Queued,mut publisher:Publisher,alias:u64,state:
     match result { None=>{transfer.expire();Ok(false)},Some(result)=>result }
 }
 
+/// Test support for socket-free tests in dependent crates only (pa-fp r3: the
+/// endpoint publisher's argv-to-production regression). No caller outside test
+/// code; nothing in the library calls these.
+impl PublicationSender {
+    /// The sender/receiver pair that `Subscribed::accept_publication` returns
+    /// for one incarnation, built without a subscription or a connection.
+    #[doc(hidden)]
+    pub fn detached_for_test(session: Arc<PublicationSession>, observer: Arc<dyn PublicationObserver>, track: &str,
+        request: u64, incarnation: u64, class: ObjectClass) -> (Self, PublicationReceiver) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        (Self { tx, session, observer, track: track.into(), request, incarnation, class, next_group: 0, last: None },
+            PublicationReceiver { rx, class })
+    }
+}
+impl PublicationReceiver {
+    /// Take the next queued object, if any, and run its real admission
+    /// (`Transfer::admit`, which applies the waiting-stage expiry and records
+    /// its events). Returns the sent metadata, the group, the byte length and
+    /// whether the object was admitted; the transfer is then dropped.
+    #[doc(hidden)]
+    pub async fn admit_next_for_test(&mut self) -> Option<(PublicationMetadata, u64, usize, bool)> {
+        let mut queued = self.rx.try_recv().ok()?;
+        let admitted = queued.transfer.admit().await;
+        Some((queued.transfer.metadata.clone(), queued.group, queued.bytes.len(), admitted))
+    }
+}
+
 #[cfg(test)]
 mod send_order_tests;

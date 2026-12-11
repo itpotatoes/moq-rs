@@ -42,6 +42,14 @@ impl Content {
         ensure!(!pcm.is_empty(),"empty vibration waveform");
         Ok(Self { catalogue,catalogue_sha256,waveform_sha256,geometry,pcm })
     }
+    /// Test support for `e2e_tile_pub`'s socket-free tests only (pa-fp r3; no
+    /// caller outside `#[cfg(test)]` code): content assembled in memory from
+    /// its parts instead of loaded and hash-checked from a content root.
+    #[doc(hidden)]
+    pub fn from_parts_for_test(catalogue: Catalogue, catalogue_sha256: String, waveform_sha256: String,
+        geometry: BTreeMap<Track,Vec<Bytes>>, pcm: Vec<u8>) -> Self {
+        Self { catalogue,catalogue_sha256,waveform_sha256,geometry,pcm }
+    }
     pub fn payload(&self,track:&Track,index:u64)->Result<Bytes> {
         if track.as_str()=="haptic" {
             Ok(Bytes::from(crate::pcm_tick_payload(&self.pcm,index,crate::PCM_SAMPLE_RATE_HZ,90)?))
