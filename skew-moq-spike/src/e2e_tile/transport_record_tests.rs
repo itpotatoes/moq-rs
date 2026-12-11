@@ -5,6 +5,12 @@ use serde_json::{Value,json};
 use std::{sync::{Arc,Mutex},io::{self,Write},time::Duration};
 use super::publisher_log::LogOutput;
 
+/// pa-fp r3: `#[tokio::test]` builds a runtime with every driver, and Tokio's
+/// I/O driver opens a Unix socket pair for its signal registry. These tests
+/// need only time: a current-thread runtime with the time driver alone.
+fn time_only<F:std::future::Future>(body:F)->F::Output {
+    tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(body)
+}
 #[derive(Clone,Default)] struct Memory(Arc<Mutex<Vec<u8>>>);
 impl Write for Memory {fn write(&mut self,b:&[u8])->io::Result<usize>{self.0.lock().unwrap().extend_from_slice(b);Ok(b.len())}fn flush(&mut self)->io::Result<()>{Ok(())}}
 impl LogOutput for Memory {fn sync_all(&mut self)->io::Result<()>{Ok(())}}
@@ -14,8 +20,8 @@ fn identity(m:&PublicationMetadata)->ObjectKey {ObjectKey {subscription:Subscrip
 fn record(memory:Memory,capacity:usize)->Arc<TransportRecord> {TransportRecord::with_output(Box::new(memory),"record-test","publisher",json!({"kind":"config"}),capacity).unwrap()}
 async fn finish(r:&TransportRecord){r.finish(true,&SessionTaskEnd::cancelled_at_release(),"not_observed",crate::now_us()+2_000_000).await.unwrap();}
 
-#[tokio::test]
-async fn identities_not_started_and_all_terminal_causes_reconcile() {
+#[test]
+fn identities_not_started_and_all_terminal_causes_reconcile() {time_only(async {
     let memory=Memory::default();let r=record(memory.clone(),64);
     for (n,cause) in ["return","expiry","cancellation","error","session_end","not_started","unresolved"].iter().enumerate(){
         let m=metadata(n as u64/2,n%2==0);r.produced(&identity(&m),64,crate::now_us());r.stage(&m,PublicationStage::Opening);
@@ -36,10 +42,10 @@ async fn identities_not_started_and_all_terminal_causes_reconcile() {
     assert_eq!(opens[0]["row"]["target"]["object"]["frame"],opens[1]["row"]["target"]["object"]["frame"]);
     for (i,row) in rows.iter().enumerate(){assert_eq!(row["seq"],i);}
     assert_eq!(end["rows"],rows.len());assert_eq!(end["dropped_rows"],0);
-}
+})}
 
-#[tokio::test]
-async fn per_object_gauges_retire_work_and_persistent_identity_is_first_production() {
+#[test]
+fn per_object_gauges_retire_work_and_persistent_identity_is_first_production() {time_only(async {
     let memory=Memory::default();let r=record(memory.clone(),64);
     let mut first=metadata(0,true);first.class=ObjectClass::Haptic;first.track="haptic".into();
     let mut next=first.clone();next.frame=1;
@@ -59,22 +65,22 @@ async fn per_object_gauges_retire_work_and_persistent_identity_is_first_producti
     finish(&r).await;let rows=memory.rows();let open=&rows[1]["row"];
     assert_eq!(open["target"],json!({"persistent":{"subscription":{"track":"haptic","incarnation":1,"request":1},"first":{"phase":"warmup","frame":0}}}));
     assert_eq!(rows.last().unwrap()["row"]["producer_quiescent"],true);
-}
+})}
 
 struct Broken;
 impl Write for Broken {fn write(&mut self,_:&[u8])->io::Result<usize>{Err(io::Error::other("fixture broken writer"))}fn flush(&mut self)->io::Result<()>{Err(io::Error::other("fixture broken flush"))}}
 impl LogOutput for Broken {fn sync_all(&mut self)->io::Result<()>{Err(io::Error::other("fixture broken sync"))}}
-#[tokio::test]
-async fn broken_writer_is_failure_and_cannot_certify_an_end() {
+#[test]
+fn broken_writer_is_failure_and_cannot_certify_an_end() {time_only(async {
     let r=TransportRecord::with_output(Box::new(Broken),"broken","receiver",json!({"kind":"config"}),2).unwrap();
     assert!(r.finish(true,&SessionTaskEnd::observed(100,&Ok::<_,&str>(())),"not_observed",crate::now_us()+1_000_000).await.is_err());
-}
+})}
 
 struct Slow {memory:Memory,gate:Arc<(Mutex<bool>,std::sync::Condvar)>}
 impl Write for Slow {fn write(&mut self,b:&[u8])->io::Result<usize>{let(lock,cv)=&*self.gate;let mut ready=lock.lock().unwrap();while !*ready {ready=cv.wait(ready).unwrap();}self.memory.write(b)}fn flush(&mut self)->io::Result<()>{Ok(())}}
 impl LogOutput for Slow {fn sync_all(&mut self)->io::Result<()>{Ok(())}}
-#[tokio::test]
-async fn slow_writer_drops_nonblocking_and_finish_is_bounded() {
+#[test]
+fn slow_writer_drops_nonblocking_and_finish_is_bounded() {time_only(async {
     let gate=Arc::new((Mutex::new(false),std::sync::Condvar::new()));let memory=Memory::default();
     let r=TransportRecord::with_output(Box::new(Slow {memory:memory.clone(),gate:gate.clone()}),"slow","publisher",json!({"kind":"config"}),1).unwrap();
     // More rows than the bounded channel and BufWriter can retain.
@@ -82,10 +88,10 @@ async fn slow_writer_drops_nonblocking_and_finish_is_bounded() {
     assert!(r.finish(false,&SessionTaskEnd::not_observed(),"not_observed",crate::now_us()+20_000).await.is_err());
     *gate.0.lock().unwrap()=true;gate.1.notify_all();drop(r);
     tokio::time::sleep(Duration::from_millis(20)).await;
-}
+})}
 
-#[tokio::test]
-async fn full_queue_records_drops_without_gaps_in_written_sequence() {
+#[test]
+fn full_queue_records_drops_without_gaps_in_written_sequence() {time_only(async {
     let gate=Arc::new((Mutex::new(false),std::sync::Condvar::new()));let memory=Memory::default();
     let r=TransportRecord::with_output(Box::new(Slow {memory:memory.clone(),gate:gate.clone()}),"overflow","publisher",json!({"kind":"config"}),1).unwrap();
     for n in 0..2000 {let m=metadata(n,false);r.produced(&identity(&m),64,crate::now_us());r.open_begin(&m);r.open_return(&m);r.event(&m,&PublicationEvent::Close {released:0,outcome:"fixture closed"});}
@@ -95,7 +101,7 @@ async fn full_queue_records_drops_without_gaps_in_written_sequence() {
     assert_eq!(end["kind"],"end");assert!(end["dropped_rows"].as_u64().unwrap()>0);assert_eq!(end["io_errors"],0);
     for (i,row) in rows.iter().enumerate(){assert_eq!(row["seq"],i);}
     assert_eq!(end["rows"],rows.len());
-}
+})}
 
 #[test]
 fn amendment_d_preserves_the_observed_result_time_and_error_without_classifying_it() {
@@ -113,8 +119,8 @@ fn amendment_d_preserves_the_observed_result_time_and_error_without_classifying_
     assert_eq!(serde_json::to_value(observation.end(false)).unwrap(),json!({"result":"ok","t_us":100,"detail":null}));
 }
 
-#[tokio::test]
-async fn amendment_d_copies_the_release_row_without_changing_it_or_the_closing_row() {
+#[test]
+fn amendment_d_copies_the_release_row_without_changing_it_or_the_closing_row() {time_only(async {
     use super::{publisher_log::PublisherLog,contract::Arm,log::{Row,LifecyclePoint,EnginePolicies}};
     let transport=Memory::default();let r=record(transport.clone(),64);
     let mut observed=Vec::new();
@@ -135,4 +141,4 @@ async fn amendment_d_copies_the_release_row_without_changing_it_or_the_closing_r
     assert_eq!(end["session_task"],json!({"result":"error","t_us":100,"detail":"local release"}));
     let no_release=Memory::default();let r=record(no_release.clone(),64);finish(&r).await;
     assert!(no_release.rows().last().unwrap()["row"]["release_t_us"].is_null());
-}
+})}

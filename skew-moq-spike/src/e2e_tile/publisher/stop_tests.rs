@@ -4,6 +4,12 @@ use std::{future::Future,task::{Context as TaskContext,Poll,Wake,Waker}};
 struct Noop;
 impl Wake for Noop {fn wake(self:Arc<Self>){}}
 const SCRATCH:&str="/home/yjlee/Skew_offsync/work_20261201/w_e2e_pkg_d_clar13";
+/// pa-fp r3: `#[tokio::test]` builds a runtime with every driver, and Tokio's
+/// I/O driver opens a Unix socket pair for its signal registry. These tests
+/// need only time: a current-thread runtime with the time driver alone.
+fn time_only<F:std::future::Future>(body:F)->F::Output {
+    tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(body)
+}
 const CAUSES:[&str;7]=["SIGINT","SIGTERM","session success","session graceful","session error","signal install","signal read"];
 fn log(name:&str)->Arc<PublisherLog> {
     let path=PathBuf::from(SCRATCH).join(format!("{name}-{}-{}.jsonl",std::process::id(),crate::now_us()));
@@ -28,8 +34,8 @@ fn observe(source:&stop::StopSource,cause:&str)->bool {
     }
 }
 
-#[tokio::test]
-async fn every_stop_cause_at_release_minus_one_equality_and_plus_one_in_both_poll_orders() {
+#[test]
+fn every_stop_cause_at_release_minus_one_equality_and_plus_one_in_both_poll_orders() {time_only(async {
     let mut failures=Vec::new();
     for cause in CAUSES {for offset in [-1i64,0,1] {for work_first in [false,true] {
         let log=log("stop-boundary");let (source,mut stopped)=stop::channel();
@@ -49,10 +55,10 @@ async fn every_stop_cause_at_release_minus_one_equality_and_plus_one_in_both_pol
         }
     }}}
     assert!(failures.is_empty(),"stop boundary classifications: {failures:?}");
-}
+})}
 
-#[tokio::test]
-async fn stop_is_observed_while_remaining_work_finishes_after_acceptor_exit() {
+#[test]
+fn stop_is_observed_while_remaining_work_finishes_after_acceptor_exit() {time_only(async {
     let mut failures=Vec::new();
     for cause in CAUSES {
         let log=log("stop-after-accept");let (source,mut stopped)=stop::channel();
@@ -77,10 +83,10 @@ async fn stop_is_observed_while_remaining_work_finishes_after_acceptor_exit() {
         }
     }
     assert!(failures.is_empty(),"stop lost during remaining work: {failures:?}");
-}
+})}
 
-#[tokio::test]
-async fn a_later_normal_release_cannot_erase_early_or_abnormal_evidence() {
+#[test]
+fn a_later_normal_release_cannot_erase_early_or_abnormal_evidence() {time_only(async {
     for abnormal in [false,true] {for reverse in [false,true] {
         let log=log("multiple-stops");let (source,mut stopped)=stop::channel();
         let bad_time=if abnormal {1001}else{999};
@@ -93,10 +99,10 @@ async fn a_later_normal_release_cannot_erase_early_or_abnormal_evidence() {
         let result=finish_publisher_work(async {Ok(900)},accept,&mut stopped,end,&log,||Some(1000),||{}).await;
         assert!(result.is_err());assert!(!log.close(900,true).unwrap());
     }}
-}
+})}
 
-#[tokio::test]
-async fn a_stop_captured_inside_the_winning_work_poll_or_during_join_is_not_lost() {
+#[test]
+fn a_stop_captured_inside_the_winning_work_poll_or_during_join_is_not_lost() {time_only(async {
     for during_join in [false,true] {for cause in CAUSES {
         let log=log("stop-during-finish");let (source,mut stopped)=stop::channel();
         let release=crate::now_us()-1;
@@ -113,4 +119,4 @@ async fn a_stop_captured_inside_the_winning_work_poll_or_during_join_is_not_lost
         assert_eq!(result.is_err(),abnormal,"{cause}, during_join={during_join}");
         assert_eq!(log.close(900,true).unwrap(),!abnormal);
     }}
-}
+})}

@@ -146,3 +146,82 @@ fn logs_created_without_a_head_behave_as_before() {
         assert!(contiguous(&records));
     }
 }
+
+// Ported from the second review's logger probes (pa-fp r3, findings 2, 4, 5
+// and 8). They pin what the logger does NOT enforce, which INTERFACE_FP_r3.md
+// states as a consumer's obligation; no behaviour is changed by them.
+
+/// Closing before the opening is refused and writes nothing; the head can no
+/// longer be supplied, yet a later opening still succeeds and leaves a
+/// head-only file that can never close (finding 4).
+#[test]
+fn closing_before_the_opening_is_refused_and_a_later_opening_cannot_close() {
+    for role in [Endpoint::Publisher,Endpoint::Receiver] {
+        let sink=Sink::default(); let log=PublisherLog::with_output_and_head(Box::new(sink.clone()),"review",role).unwrap();
+        let (t,r)=receipt(role); log.supply_head(t,r).unwrap();
+        if role==Endpoint::Publisher { let (t,r)=binding();log.supply_head(t,r).unwrap(); }
+        assert!(log.close(42,true).is_err(),"{role:?}: no opening, no close");
+        assert!(sink.records().is_empty(),"{role:?}: zero bytes");
+        let (t,r)=receipt(role);assert!(log.supply_head(t,r).is_err(),"{role:?}");
+        assert!(log.open(opening()).is_ok(),"{role:?}: the logger still opens after a refused close");
+        assert!(log.close(42,true).is_err(),"{role:?}: and that log cannot close");
+        let mut state=log.state.lock().unwrap();drop(state.tx.take());let handle=state.writer.take().unwrap();drop(state);
+        assert!(handle.join().unwrap().is_err(),"{role:?}: the writer ends without a closing row");
+        assert_eq!(kinds(&sink.records()).as_slice(),if role==Endpoint::Publisher {&["opening","socket_receipt","optional_policy_binding"][..]} else {&["opening","socket_receipt"][..]});
+    }
+}
+
+/// With 65,537 otherwise valid events buffered before the opening each role
+/// loses one: a gap row, an unclean closing, `closing.seq` one past the
+/// last kept row index (finding 4).
+#[test]
+fn one_event_past_the_pre_opening_buffer_is_lost_with_a_gap_and_an_unclean_closing() {
+    for role in [Endpoint::Publisher,Endpoint::Receiver] {
+        let sink=Sink::default();let log=PublisherLog::with_output_and_head(Box::new(sink.clone()),"review",role).unwrap();
+        let (t,r)=receipt(role);log.supply_head(t,r).unwrap();
+        if role==Endpoint::Publisher {let (t,r)=binding();log.supply_head(t,r).unwrap();}
+        for i in 0..=CAPACITY {log.emit(i as u64,Row::TaskJoin{task:"overflow".into(),forced:false,outcome:JoinOutcome::Completed});}
+        log.open(opening()).unwrap();
+        assert!(!log.close(42,true).unwrap(),"{role:?}: unclean");
+        let rs=sink.records();let close=rs.last().unwrap();
+        assert_eq!(close.seq,rs.len() as u64,"{role:?}: closing.seq = row index + 1");assert_eq!(close.processing_ordinal,close.seq);
+        assert!(matches!(close.row,Row::Closing{dropped_rows:1,rows_before_closing,clean:false,..} if rows_before_closing==rs.len() as u64-1),"{role:?}");
+        assert!(matches!(rs[rs.len()-2].row,Row::LogGap{dropped_rows:1,..}),"{role:?}");
+    }
+}
+
+/// A headless log drops a binding whose omitted flag carries a non-default
+/// value (gap, unclean closing; at 35923b9 it was written and closed clean:
+/// finding 5). A supplied receipt whose `read_end_us` is before the row's
+/// `t_us` is valid (finding 8). A second binding, or one after the opening,
+/// is refused.
+#[test]
+fn headless_impossible_binding_is_a_gap_and_a_receipt_may_end_before_its_row_time() {
+    let sink=Sink::default();let log=PublisherLog::with_output(Box::new(sink.clone()),"review").unwrap();
+    let impossible=OptionalBinding::from_cli(None,None).unwrap().row_for(moq_transport::session::OptionalPolicy::new(500_000,15_000).unwrap());
+    log.emit(5,impossible);log.open(opening()).unwrap();assert!(!log.close(42,true).unwrap());
+    assert_eq!(kinds(&sink.records()),["opening","log_gap","closing"]);
+    let sink=Sink::default();let log=PublisherLog::with_output_and_head(Box::new(sink.clone()),"review",Endpoint::Publisher).unwrap();
+    let (t,r)=receipt(Endpoint::Publisher);log.supply_head(t+1,r).unwrap();
+    let (t,r)=binding();log.supply_head(t,r).unwrap();
+    let (t,r)=binding();assert!(log.supply_head(t,r).is_err());
+    log.open(opening()).unwrap();let (t,r)=binding();assert!(log.supply_head(t,r).is_err());
+    assert!(log.close(42,true).unwrap());
+    let rs=sink.records();
+    assert_eq!(kinds(&rs),["opening","socket_receipt","optional_policy_binding","closing"]);
+    assert!(matches!(rs[1].row,Row::SocketReceipt{read_end_us:2,..}) && rs[1].t_us==3,"read_end_us < t_us is accepted");
+}
+
+/// Ordinary `opening` and `closing` rows emitted through `emit` are valid rows
+/// and are written; the file then has two of each with contiguous indices and
+/// a clean last row (finding 2): exactly-one is a consumer check.
+#[test]
+fn ordinary_opening_and_closing_rows_are_written_with_contiguous_indices() {
+    let sink=Sink::default();let log=PublisherLog::with_output_and_head(Box::new(sink.clone()),"s",Endpoint::Receiver).unwrap();
+    let (at,row)=receipt(Endpoint::Receiver);log.supply_head(at,row).unwrap();
+    log.emit(3,opening());
+    log.emit(4,Row::Closing{rows_before_closing:3,dropped_rows:0,io_errors:0,after_close:0,measurement_errors:0,complete_through_us:1,producers_joined:true,clean:true});
+    log.open(opening()).unwrap();assert!(log.close(10,true).unwrap());
+    let rs=sink.records();assert_eq!(kinds(&rs),["opening","socket_receipt","opening","closing","closing"]);
+    assert!(contiguous(&rs));assert!(matches!(rs.last().unwrap().row,Row::Closing{rows_before_closing:4,clean:true,..}));
+}
