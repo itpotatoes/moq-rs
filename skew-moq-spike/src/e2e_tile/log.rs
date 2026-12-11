@@ -1,9 +1,13 @@
-//! e2e-log-3 row vocabulary and JSONL codec, not a logger or an engine.
+//! e2e-log-4 row vocabulary and JSONL codec, not a logger or an engine.
+//! e2e-log-4 = e2e-log-3 plus exactly two row kinds, `optional_policy_binding`
+//! (publisher only) and `socket_receipt` (both endpoints); no other row changed.
 use super::contract::{valid_sha256, Action, Arm, ControlRecord, Phase, Track, MAX_REQUEST_ID};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
-pub const LOG_SCHEMA: &str = "e2e-log-3";
+pub const LOG_SCHEMA: &str = "e2e-log-4";
+/// `binding_version` of the `optional_policy_binding` row.
+pub const OPTIONAL_BINDING_VERSION: &str = "pa-fp-1";
 
 /// Exact source-receipt binding for CLARIFICATION_4_engine_policies sections 1–4.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,6 +224,20 @@ pub enum Row {
         rows_before_closing: u64, dropped_rows: u64, io_errors: u64, after_close: u64,
         measurement_errors: u64, complete_through_us: u64, producers_joined: bool, clean: bool,
     },
+    /// Publisher only, once: the validated optional pair (c, a) of this run.
+    OptionalPolicyBinding {
+        binding_version: String, optional_gate_bytes: u64, optional_expiry_age_us: u64,
+        gate_explicit: bool, expiry_explicit: bool,
+    },
+    /// Both endpoints, once: raw getsockopt(SOL_SOCKET, SO_RCVBUF/SO_SNDBUF) of
+    /// the endpoint's own UDP socket; null values exactly when `error` is set.
+    SocketReceipt {
+        role: Endpoint,
+        #[serde(deserialize_with = "required_option")] so_rcvbuf_bytes: Option<u64>,
+        #[serde(deserialize_with = "required_option")] so_sndbuf_bytes: Option<u64>,
+        read_start_us: u64, read_end_us: u64, local_addr: String,
+        #[serde(deserialize_with = "required_option")] error: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,7 +261,8 @@ impl LogRecord {
             | Row::TransactionSupersede {..} | Row::TransactionClose {..} | Row::RequestIssued {..} | Row::RequestResult {..}
             | Row::ActivationReceived {..} | Row::ObligationCreated {..} | Row::ObjectCompletion {..} | Row::UnsubscribeIssued {..} | Row::Timeout {..}
             | Row::PreActivationBuffer {..} | Row::MatureFrameEvaluation {..});
-        let both = matches!(self.row, Row::Opening {..} | Row::Closing {..} | Row::RequestAllocation {..} | Row::Lifecycle {..} | Row::TaskJoin {..} | Row::LogGap {..});
+        let both = matches!(self.row, Row::Opening {..} | Row::Closing {..} | Row::RequestAllocation {..} | Row::Lifecycle {..} | Row::TaskJoin {..} | Row::LogGap {..}
+            | Row::SocketReceipt {..});
         ensure!(both || receiver == (self.endpoint == Endpoint::Receiver), "row belongs to other endpoint");
         match &self.row {
             Row::Opening { source_commit, catalogue_sha256, pose_sha256, max_request_id, clock, host_clock_id, policies, .. } => {
@@ -306,6 +325,18 @@ impl LogRecord {
             Row::LogGap { start_us, end_us, .. } => ensure!(start_us <= end_us, "reversed log gap"),
             Row::Closing { dropped_rows, io_errors, after_close, measurement_errors, clean, producers_joined, .. } => {
                 ensure!(!clean || (*dropped_rows == 0 && *io_errors == 0 && *after_close == 0 && *measurement_errors == 0 && *producers_joined), "false clean closing claim");
+            }
+            Row::OptionalPolicyBinding { binding_version, optional_gate_bytes, optional_expiry_age_us, .. } => {
+                ensure!(binding_version == OPTIONAL_BINDING_VERSION, "unknown optional binding version");
+                ensure!(moq_transport::session::OptionalPolicy::new(*optional_gate_bytes, *optional_expiry_age_us).is_ok(),
+                    "optional gate or expiry age not accepted");
+            }
+            Row::SocketReceipt { role, so_rcvbuf_bytes, so_sndbuf_bytes, read_start_us, read_end_us, local_addr, error } => {
+                ensure!(*role == self.endpoint, "socket receipt role differs from the log's endpoint");
+                ensure!(read_start_us <= read_end_us && *read_end_us <= self.t_us, "invalid socket read bracket");
+                ensure!(local_addr.parse::<std::net::SocketAddr>().is_ok(), "invalid socket local address");
+                ensure!((so_rcvbuf_bytes.is_none() || so_sndbuf_bytes.is_none()) == error.is_some(), "socket receipt null/error mismatch");
+                ensure!(error.as_ref().is_none_or(|e| !e.is_empty()), "empty socket receipt error");
             }
             _ => {}
         }

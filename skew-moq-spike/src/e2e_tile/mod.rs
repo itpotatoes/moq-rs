@@ -14,4 +14,6 @@ pub mod request_result;
 pub mod retirement;
 pub mod endpoint;
 pub mod transport_record;
+pub mod optional_policy;
+pub mod socket_receipt;
 #[cfg(test)] mod transport_record_tests;

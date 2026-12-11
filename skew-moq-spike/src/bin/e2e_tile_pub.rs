@@ -4,7 +4,8 @@ use clap::Parser;
 use moq_native_ietf::{quic,tls};
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping,PublicationStage};
 use skew_moq::e2e_tile::{contract::{Arm,Phase,valid_sha256,MAX_REQUEST_ID},content::Content,
-    publisher::{PublisherConfig,PublisherEngine,Withhold,stop},publisher_log::PublisherLog,log::{Row,JoinOutcome,LifecyclePoint}};
+    publisher::{PublisherConfig,PublisherEngine,Withhold,stop},publisher_log::PublisherLog,log::{Row,JoinOutcome,LifecyclePoint,Endpoint as LogEndpoint},
+    optional_policy::{self,OptionalBinding},socket_receipt::{self,SocketProbe}};
 use std::{path::PathBuf,sync::Arc,time::Duration};
 
 #[derive(Parser)]
@@ -29,6 +30,12 @@ struct Args {
 
     /// Test fixture: track:phase:frame:waiting|admitted|opening|writing. Repeatable.
     #[arg(long)] withhold:Vec<String>,
+    /// Byte gate c of the optional (enhancement-tile) path [default: 2000000].
+    /// Accepted exactly: 500000, 1000000, 2000000.
+    #[arg(long,value_name="BYTES",value_parser=optional_policy::parse_gate_bytes)] optional_gate_bytes:Option<u64>,
+    /// Expiry age a of the optional class, in microseconds after the planned
+    /// reference instant [default: 60000]. Accepted exactly: 15000, 30000, 45000, 60000.
+    #[arg(long,value_name="MICROSECONDS",value_parser=optional_policy::parse_expiry_age_us)] optional_expiry_age_us:Option<u64>,
 }
 fn withhold(spec:&str)->Result<Withhold> {
     let parts:Vec<_>=spec.split(':').collect();ensure!(parts.len()==4,"bad --withhold syntax");
@@ -44,6 +51,8 @@ fn withhold(spec:&str)->Result<Withhold> {
 }
 async fn run()->Result<i32> {
     let args=Args::parse();
+    // Validated once, before any socket, connection or log file exists.
+    let optional=OptionalBinding::from_cli(args.optional_gate_bytes,args.optional_expiry_age_us)?;
     ensure!(matches!(args.max_concurrent_uni_streams,100|65_536),"pilot stream limit must be 100 or 65536");
     ensure!(args.setup_timeout_s>0 && args.source_commit.len()==40 && args.source_commit.bytes().all(|b|b.is_ascii_hexdigit())
         && valid_sha256(&args.catalogue_sha256) && valid_sha256(&args.pose_sha256),"invalid source/hash/timeout binding");
@@ -52,6 +61,7 @@ async fn run()->Result<i32> {
     let withhold=args.withhold.iter().map(|s|withhold(s)).collect::<Result<Vec<_>>>()?;
     let content=Arc::new(Content::load(&args.content_root,&args.catalogue_sha256,&args.haptic_wav,arm)?);
     let log=PublisherLog::create(&args.out,&args.run_id)?;
+    log.emit(skew_moq::now_us(),optional.row());
     let host_clock_id=std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?.trim().to_owned();
     let (stop,stopped)=stop::channel();
     let signal_stop=stop.clone();
@@ -72,7 +82,11 @@ async fn run()->Result<i32> {
     let config=skew_moq::e2e_tile::endpoint::publisher(tls)?.with_max_concurrent_uni_streams(args.max_concurrent_uni_streams);
     let (config,mut telemetry)=if args.transport_record.is_some(){let (c,t)=config.with_telemetry();(c,Some(t))}else{(config,None)};
     let mut recording=None;
+    // The duplicate is taken before the socket moves into Quinn, read once
+    // after the endpoint exists and before connect, then released.
+    let probe=SocketProbe::of_udp(&config.socket)?;
     let endpoint=quic::Endpoint::new(config)?;
+    socket_receipt::record(&log,probe,LogEndpoint::Publisher);
     let setup=async{
         let (transport,_,kind)=endpoint.client.connect(&args.relay,None).await?;
         if let Some(path)=&args.transport_record {
@@ -84,6 +98,8 @@ async fn run()->Result<i32> {
             max_request_id:MAX_REQUEST_ID,data_priority_mapping:DataPriorityMapping::MoqtV2}).await?)
     };
     let (session,publisher,_)=tokio::time::timeout(timeout,setup).await.context("session setup timeout")??;
+    // Bound before the session task runs and before any subscription is served.
+    publisher.publication_session().bind_optional_policy(optional.policy).map_err(|_|anyhow::anyhow!("optional policy binding refused"))?;
     let session_stop=stop.clone();
     let session_observation=Arc::new(skew_moq::e2e_tile::transport_record::SessionTaskObserver::default());
     let observation=recording.as_ref().map(|_|session_observation.clone());
@@ -129,3 +145,41 @@ async fn run()->Result<i32> {
 }
 #[tokio::main]
 async fn main(){match run().await{Ok(code)=>std::process::exit(code),Err(error)=>{eprintln!("e2e_tile_pub: {error:#}");std::process::exit(1);}}}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn parse(extra:&[&str])->std::result::Result<Args,clap::Error> {
+        let mut argv=vec!["e2e_tile_pub","--relay","https://localhost:4443","--run-id","r","--batch-id","b","--arm","T",
+            "--content-root","/nonexistent","--catalogue-sha256","x","--pose-sha256","x","--haptic-wav","/nonexistent",
+            "--phase-control","/nonexistent","--out","/nonexistent","--source-commit","x"];
+        argv.extend_from_slice(extra);
+        Args::try_parse_from(argv)
+    }
+    #[test]
+    fn optional_options_accept_exact_values_and_record_presence() {
+        let omitted=parse(&[]).unwrap();
+        assert_eq!((omitted.optional_gate_bytes,omitted.optional_expiry_age_us),(None,None));
+        let binding=OptionalBinding::from_cli(omitted.optional_gate_bytes,omitted.optional_expiry_age_us).unwrap();
+        assert_eq!((binding.policy.gate_bytes(),binding.policy.expiry_age_us(),binding.gate_explicit,binding.expiry_explicit),(2_000_000,60_000,false,false));
+        for gate in ["500000","1000000","2000000"] { for age in ["15000","30000","45000","60000"] {
+            let args=parse(&["--optional-gate-bytes",gate,"--optional-expiry-age-us",age]).unwrap();
+            let binding=OptionalBinding::from_cli(args.optional_gate_bytes,args.optional_expiry_age_us).unwrap();
+            assert_eq!((binding.policy.gate_bytes().to_string(),binding.policy.expiry_age_us().to_string()),(gate.to_owned(),age.to_owned()));
+            assert!(binding.gate_explicit && binding.expiry_explicit);
+        }}
+        let only_gate=parse(&["--optional-gate-bytes=500000"]).unwrap();
+        assert_eq!((only_gate.optional_gate_bytes,only_gate.optional_expiry_age_us),(Some(500_000),None));
+    }
+    #[test]
+    fn rejected_optional_values_are_parse_errors_before_any_startup_work() {
+        for bad in ["0","499999","500001","1500000","1999999","2000001","4000000","18446744073709551615","+500000","0500000",
+            "500_000","5e5"," 500000","500000 ","-500000","","abc"] {
+            assert!(parse(&["--optional-gate-bytes",bad]).is_err(),"gate {bad:?}");
+        }
+        for bad in ["0","14999","15001","29999","30001","44999","45001","59999","60001","75000","90000","+15000","015000","15_000","15000.0",""] {
+            assert!(parse(&["--optional-expiry-age-us",bad]).is_err(),"age {bad:?}");
+        }
+        assert!(parse(&["--optional-gate-bytes","500000","--optional-gate-bytes","500000"]).is_err(),"repeated option");
+    }
+}

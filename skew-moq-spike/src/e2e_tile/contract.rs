@@ -3,6 +3,7 @@ use anyhow::{bail, ensure, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fmt, path::Path, str::FromStr};
+use moq_transport::session::{ObjectClass, OptionalPolicy};
 
 pub const HEADER_BYTES: u64 = 32;
 pub const MAX_REQUEST_ID: u64 = 16_384;
@@ -41,9 +42,19 @@ impl Track {
 #[serde(rename_all = "snake_case")]
 pub enum Class { Haptic, Control, Base, Enhancement }
 impl Class {
+    /// Frozen default ages only (optional 60,000 µs). The publisher path uses
+    /// [`Self::absolute_expiry_us_with`] with the session's bound policy.
     pub fn absolute_expiry_us(self, reference_us: u64) -> Result<Option<u64>> {
-        let delay = match self { Self::Haptic | Self::Control => return Ok(None), Self::Base => 75_000, Self::Enhancement => 60_000 };
-        Ok(Some(reference_us.checked_add(delay).ok_or_else(|| anyhow::anyhow!("expiry overflow"))?))
+        self.absolute_expiry_us_with(reference_us, OptionalPolicy::DEFAULT)
+    }
+    /// The transport's one checked derivation r + age, which also validates
+    /// the metadata at registration.
+    pub fn absolute_expiry_us_with(self, reference_us: u64, policy: OptionalPolicy) -> Result<Option<u64>> {
+        policy.expiry_us(self.object_class(), reference_us).map_err(|_| anyhow::anyhow!("expiry overflow"))
+    }
+    pub fn object_class(self) -> ObjectClass {
+        match self { Self::Haptic => ObjectClass::Haptic, Self::Control => ObjectClass::Control,
+            Self::Base => ObjectClass::Base, Self::Enhancement => ObjectClass::Enhancement }
     }
     pub fn uses_admission(self) -> bool { self == Self::Enhancement }
 }

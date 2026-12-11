@@ -2,7 +2,7 @@
 use anyhow::{ensure,Context,Result};
 use bytes::Bytes;
 use moq_transport::{coding::TrackNamespace,serve::ServeError,session::{Publisher,Subscribed,
-    PublicationMetadata,PublicationSender,PublicationHold,PublicationStage,ObjectClass,SessionError}};
+    PublicationMetadata,PublicationSender,PublicationHold,PublicationStage,ObjectClass,OptionalPolicy,SessionError}};
 use serde::Deserialize;
 use std::{collections::{BTreeMap,HashMap},path::{Path,PathBuf},sync::{Arc,Mutex},time::Duration};
 use tokio::{sync::{watch,Notify},task::JoinSet};
@@ -75,10 +75,10 @@ fn class(track:&Track)->ObjectClass {
 fn sub(control:&ControlRecord)->SubscriptionKey {
     SubscriptionKey{track:control.track.clone(),incarnation:control.incarnation,request:Some(control.request)}
 }
-fn metadata(key:&ObjectKey,reference_us:u64)->PublicationMetadata {
+fn metadata(key:&ObjectKey,reference_us:u64,policy:OptionalPolicy)->PublicationMetadata {
     let c=key.subscription.track.class();
     PublicationMetadata{class:class(&key.subscription.track),frame:key.frame,warmup:key.phase==Phase::Warmup,
-        reference_us,expiry_us:c.absolute_expiry_us(reference_us).expect("validated monotonic horizon"),
+        reference_us,expiry_us:c.absolute_expiry_us_with(reference_us,policy).expect("validated monotonic horizon"),
         track:key.subscription.track.to_string(),incarnation:key.subscription.incarnation,request:key.subscription.request.unwrap()}
 }
 
@@ -150,6 +150,8 @@ impl ProductionMutex {
 pub struct PublisherEngine {
     config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>,registry:ProductionMutex,changed:Notify,
     completion:Mutex<Option<super::finalization::Finalization>>,
+    /// The publication session's (c, a), frozen at the start of `run`.
+    optional:std::sync::OnceLock<OptionalPolicy>,
     #[cfg(test)] boundary:Mutex<Option<Arc<dyn Fn(&str)+Send+Sync>>>,
 }
 fn record_forwarder_join(log:&PublisherLog,tasks:&mut HashMap<tokio::task::Id,u64>,
@@ -168,8 +170,10 @@ fn record_forwarder_join(log:&PublisherLog,tasks:&mut HashMap<tokio::task::Id,u6
 impl PublisherEngine {
     pub fn new(config:PublisherConfig,content:Arc<Content>,log:Arc<PublisherLog>)->Arc<Self> {
         Arc::new(Self{config,content,log,registry:ProductionMutex::new(Registry::default()),changed:Notify::new(),completion:Mutex::new(None),
-            #[cfg(test)] boundary:Mutex::new(None)})
+            optional:std::sync::OnceLock::new(),#[cfg(test)] boundary:Mutex::new(None)})
     }
+    /// Default only for fixtures that drive production without `run`.
+    fn optional(&self)->OptionalPolicy {self.optional.get().copied().unwrap_or(OptionalPolicy::DEFAULT)}
     #[cfg(test)]
     fn boundary(&self,point:&str){if let Some(hook)=self.boundary.lock().unwrap().clone(){hook(point);}}
     fn initial_identities(&self)->Option<Vec<SubscriptionKey>> {
@@ -207,7 +211,7 @@ impl PublisherEngine {
                 let generated=crate::now_us();let bytes=encode_control(&record,phase,frame,generated)?;
                 self.log.emit(generated,Row::Production{object:object.clone(),reference_us:registered_us,expiry_us:None,
                     production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
-                entry.sender.as_mut().unwrap().send(metadata(&object,registered_us),Bytes::from(bytes),PublicationHold::None)?;
+                entry.sender.as_mut().unwrap().send(metadata(&object,registered_us,self.optional()),Bytes::from(bytes),PublicationHold::None)?;
             }
         }
         Ok(())
@@ -268,7 +272,7 @@ impl PublisherEngine {
             let track=&entry.fact.control.track;
             if (track.as_str()=="haptic")!=haptic || track.as_str()=="ctl" || !Self::entry_eligible(entry,phase,index,at) {continue;}
             let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame:index};
-            let expiry_us=track.class().absolute_expiry_us(at)?;
+            let expiry_us=track.class().absolute_expiry_us_with(at,self.optional())?;
             if entry.sender.is_none() {
                 self.log.emit(crate::now_us(),Row::Production{object,reference_us:at,expiry_us,production:Production::Absent{reason:"subscription removed before delayed production".into()},production_lock_order:next_order(order)});
                 continue;
@@ -279,7 +283,7 @@ impl PublisherEngine {
                 .map_or(PublicationHold::None,|w|PublicationHold::At(w.stage));
             self.log.emit(generated,Row::Production{object:object.clone(),reference_us:at,expiry_us,
                 production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
-            entry.sender.as_mut().unwrap().send(metadata(&object,at),Bytes::from(bytes),hold)?;
+            entry.sender.as_mut().unwrap().send(metadata(&object,at,self.optional()),Bytes::from(bytes),hold)?;
         }
         Ok(())
     }
@@ -304,6 +308,9 @@ impl PublisherEngine {
         Ok(())
     }
     pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:StopWatch)->Result<u64> {
+        // The pair bound by the binary (the default when none was bound) is
+        // frozen before any subscription is served; rows and sent metadata use it.
+        ensure!(self.optional.set(publisher.publication_session().freeze_optional_policy()).is_ok(),"publisher engine already ran");
         let log=self.log.clone();
         publisher.observe_request_allocations(Arc::new(move|o| {
             if o.exhausted {log.error();}

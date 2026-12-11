@@ -3,7 +3,53 @@
 use std::{collections::BTreeMap, sync::{Arc, Mutex}, task::{Poll, Waker}, time::Duration};
 use super::{DataPriorityMapping, SessionError};
 
+/// Default (frozen 20540ee6) byte gate c of the optional path.
 pub const PUBLICATION_LIMIT_BYTES: u64 = 2_000_000;
+/// Default (frozen 20540ee6) expiry age a of the optional (Enhancement) class.
+pub const OPTIONAL_EXPIRY_AGE_US: u64 = 60_000;
+/// Base expiry age; not a run-time parameter.
+pub const BASE_EXPIRY_AGE_US: u64 = 75_000;
+/// The only values an [`OptionalPolicy`] accepts.
+pub const OPTIONAL_GATE_BYTES_ACCEPTED: [u64; 3] = [500_000, 1_000_000, 2_000_000];
+pub const OPTIONAL_EXPIRY_AGES_US_ACCEPTED: [u64; 4] = [15_000, 30_000, 45_000, 60_000];
+
+/// The optional path's run-time pair: byte gate c and expiry age a of the
+/// Enhancement class. Only accepted values can be constructed; the default is
+/// the frozen (2,000,000 B, 60,000 µs). Base keeps 75,000 µs; haptic and
+/// control have no expiry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OptionalPolicy { gate_bytes: u64, expiry_age_us: u64 }
+impl OptionalPolicy {
+    pub const DEFAULT: Self = Self { gate_bytes: PUBLICATION_LIMIT_BYTES, expiry_age_us: OPTIONAL_EXPIRY_AGE_US };
+    pub fn new(gate_bytes: u64, expiry_age_us: u64) -> Result<Self, SessionError> {
+        if !OPTIONAL_GATE_BYTES_ACCEPTED.contains(&gate_bytes) || !OPTIONAL_EXPIRY_AGES_US_ACCEPTED.contains(&expiry_age_us) {
+            return Err(SessionError::Internal);
+        }
+        Ok(Self { gate_bytes, expiry_age_us })
+    }
+    /// `None` takes that parameter's default.
+    pub fn from_options(gate_bytes: Option<u64>, expiry_age_us: Option<u64>) -> Result<Self, SessionError> {
+        Self::new(gate_bytes.unwrap_or(PUBLICATION_LIMIT_BYTES), expiry_age_us.unwrap_or(OPTIONAL_EXPIRY_AGE_US))
+    }
+    pub const fn gate_bytes(self) -> u64 { self.gate_bytes }
+    pub const fn expiry_age_us(self) -> u64 { self.expiry_age_us }
+    pub const fn expiry_delay_us(self, class: ObjectClass) -> Option<u64> {
+        match class {
+            ObjectClass::Haptic | ObjectClass::Control => None,
+            ObjectClass::Base => Some(BASE_EXPIRY_AGE_US),
+            ObjectClass::Enhancement => Some(self.expiry_age_us),
+        }
+    }
+    /// The one checked derivation of an absolute expiry: planned reference r
+    /// plus the class age. Rows, sent metadata and validation all use it.
+    pub fn expiry_us(self, class: ObjectClass, reference_us: u64) -> Result<Option<u64>, SessionError> {
+        match self.expiry_delay_us(class) {
+            None => Ok(None),
+            Some(delay) => reference_us.checked_add(delay).map(Some).ok_or(SessionError::Internal),
+        }
+    }
+}
+impl Default for OptionalPolicy { fn default() -> Self { Self::DEFAULT } }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObjectClass { Haptic, Control, Base, Enhancement }
@@ -12,9 +58,8 @@ impl ObjectClass {
         match self { Self::Haptic => 0, Self::Control => 1, Self::Base => 2, Self::Enhancement => 3 }
     }
     pub const fn quinn_priority(self) -> i32 { DataPriorityMapping::MoqtV2.to_quinn(self.priority()) }
-    pub const fn expiry_delay_us(self) -> Option<u64> {
-        match self { Self::Haptic | Self::Control => None, Self::Base => Some(75_000), Self::Enhancement => Some(60_000) }
-    }
+    /// Frozen default ages; a bound session uses its [`OptionalPolicy`].
+    pub const fn expiry_delay_us(self) -> Option<u64> { OptionalPolicy::DEFAULT.expiry_delay_us(self) }
     pub const fn long_lived(self) -> bool { matches!(self, Self::Haptic | Self::Control) }
 }
 
@@ -30,11 +75,11 @@ pub struct PublicationMetadata {
     pub request: u64,
 }
 impl PublicationMetadata {
-    pub fn validate(&self) -> Result<(), SessionError> {
-        let expected = match self.class.expiry_delay_us() {
-            Some(delay) => Some(self.reference_us.checked_add(delay).ok_or(SessionError::Internal)?),
-            None => None,
-        };
+    /// Against the default policy; registration validates against the
+    /// session's bound policy with [`Self::validate_with`].
+    pub fn validate(&self) -> Result<(), SessionError> { self.validate_with(OptionalPolicy::DEFAULT) }
+    pub fn validate_with(&self, policy: OptionalPolicy) -> Result<(), SessionError> {
+        let expected = policy.expiry_us(self.class, self.reference_us)?;
         if self.track.is_empty() || self.incarnation == 0 || self.expiry_us != expected {
             return Err(SessionError::Internal);
         }
@@ -79,12 +124,20 @@ pub struct PublicationBalance {
     pub streams: u64,
 }
 struct Waiter { frame: u64, track: String, incarnation: u64, bytes: u64, waker: Option<Waker> }
-#[derive(Default)]
 struct State {
     next: u64,
     waiting: BTreeMap<u64, Waiter>,
     charged: u64,
     balance: PublicationBalance,
+    /// Fixed once bound or once any object is registered.
+    policy: OptionalPolicy,
+    bound: bool,
+}
+impl Default for State {
+    fn default() -> Self {
+        Self { next: 0, waiting: BTreeMap::new(), charged: 0, balance: PublicationBalance::default(),
+            policy: OptionalPolicy::DEFAULT, bound: false }
+    }
 }
 #[derive(Default)]
 pub struct PublicationSession { state: Mutex<State> }
@@ -98,9 +151,27 @@ impl PublicationSession {
             .then_with(|| a.track.as_bytes().cmp(b.track.as_bytes()))
             .then_with(|| a.incarnation.cmp(&b.incarnation))).map(|(id,_)| *id)
     }
+    /// Bind (c, a) once, before any object of this session is registered.
+    /// Refused when already bound, frozen or used; the pair is then immutable.
+    pub fn bind_optional_policy(&self, policy: OptionalPolicy) -> Result<(), SessionError> {
+        let mut s = self.state.lock().unwrap();
+        if s.bound || s.next != 0 { return Err(SessionError::Internal); }
+        s.policy = policy;
+        s.bound = true;
+        Ok(())
+    }
+    /// Fix the current policy (the default when nothing was bound) so that no
+    /// later bind can change it, and return it.
+    pub fn freeze_optional_policy(&self) -> OptionalPolicy {
+        let mut s = self.state.lock().unwrap();
+        s.bound = true;
+        s.policy
+    }
+    pub fn optional_policy(&self) -> OptionalPolicy { self.state.lock().unwrap().policy }
     fn fits(s: &State, bytes: u64) -> bool {
-        s.charged == 0 || bytes <= PUBLICATION_LIMIT_BYTES.saturating_sub(s.balance.outstanding_bytes)
-            && s.balance.outstanding_bytes <= PUBLICATION_LIMIT_BYTES
+        let limit = s.policy.gate_bytes();
+        s.charged == 0 || bytes <= limit.saturating_sub(s.balance.outstanding_bytes)
+            && s.balance.outstanding_bytes <= limit
     }
     fn wake(s: &State) -> Option<Waker> {
         let w = s.waiting.get(&Self::selected(s)?)?;
@@ -108,10 +179,12 @@ impl PublicationSession {
     }
     pub(super) fn register(self: &Arc<Self>, metadata: PublicationMetadata, bytes: u64,
         observer: Arc<dyn PublicationObserver>) -> Result<Transfer, SessionError> {
-        metadata.validate()?;
         let waiting = metadata.class == ObjectClass::Enhancement;
         let id = {
             let mut s = self.state.lock().unwrap();
+            // Validated against the session's pair under the same lock that
+            // registers; `next != 0` afterwards refuses any later bind.
+            metadata.validate_with(s.policy)?;
             let id = s.next;
             s.next = s.next.checked_add(1).ok_or(SessionError::Internal)?;
             if waiting {

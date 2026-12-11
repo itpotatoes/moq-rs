@@ -93,7 +93,7 @@ fn absent_production_null_times_local_error_and_warmup_roundtrip() {
 fn malformed_versions_roles_times_and_false_clean_claims_rejected() {
     let examples = cases();
     let mut row = record(examples[0].0, examples[0].1.clone());
-    row.schema = "e2e-log-4".into();
+    row.schema = "e2e-log-3".into(); // the previous generation is a foreign schema to this reader
     assert!(row.to_json_line().is_err());
     assert!(LogRecord::from_json_line(&serde_json::to_string(&row).unwrap()).is_err());
     let row = record(examples[1].0, examples[1].1.clone());

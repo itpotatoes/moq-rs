@@ -5,7 +5,7 @@ use moq_native_ietf::{quic,tls};
 use moq_transport::session::{Session,SessionConfig,DataPriorityMapping};
 use skew_moq::e2e_tile::{contract::{Arm,MAX_REQUEST_ID,valid_sha256},content::Content,
     receiver::{ReceiverConfig,ReceiverEngine,spawn_receiver_session_observed},publisher_log::PublisherLog,finalization::Finalization,
-    log::{Row,LifecyclePoint,JoinOutcome}};
+    log::{Row,LifecyclePoint,JoinOutcome,Endpoint as LogEndpoint},socket_receipt::{self,SocketProbe}};
 use std::{path::PathBuf,sync::Arc,time::Duration};
 
 #[derive(Parser)]
@@ -37,7 +37,11 @@ async fn run()->Result<()> {
     let config=skew_moq::e2e_tile::endpoint::receiver(socket,tls).with_max_concurrent_uni_streams(args.max_concurrent_uni_streams);
     let (config,mut telemetry)=if args.transport_record.is_some(){let (c,t)=config.with_telemetry();(c,Some(t))}else{(config,None)};
     let mut recording=None;
+    // The duplicate is taken before the socket moves into Quinn, read once
+    // after the endpoint exists and before accepting, then released.
+    let probe=SocketProbe::of_udp(&config.socket)?;
     let mut endpoint=quic::Endpoint::new(config)?;
+    socket_receipt::record(&log,probe,LogEndpoint::Receiver);
     let mut server=endpoint.server.take().context("TLS listener unavailable")?;
     println!("{}",serde_json::json!({"event":"listening","session":args.run_id,"address":addr.to_string()}));
     let timeout=Duration::from_secs(args.setup_timeout_s);
