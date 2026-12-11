@@ -1,6 +1,7 @@
 //! Publisher options for the optional path's pair (c, a): exact CLI parsing,
-//! the once-validated binding and its `optional_policy_binding` row.
-//! No socket and no file: the binary emits the row and binds the session.
+//! the once-validated binding, and the `optional_policy_binding` row built
+//! from the pair read back from the bound session. No socket and no file: the
+//! binary binds the session and supplies the row to its log's reserved head.
 use anyhow::{anyhow, Result};
 use moq_transport::session::{OptionalPolicy, OPTIONAL_EXPIRY_AGES_US_ACCEPTED, OPTIONAL_GATE_BYTES_ACCEPTED};
 use super::log::{Row, OPTIONAL_BINDING_VERSION};
@@ -30,9 +31,12 @@ impl OptionalBinding {
             .map_err(|_| anyhow!("optional gate {gate_bytes:?} B or expiry age {expiry_age_us:?} us not accepted"))?;
         Ok(Self { policy, gate_explicit: gate_bytes.is_some(), expiry_explicit: expiry_age_us.is_some() })
     }
-    pub fn row(&self) -> Row {
+    /// The `optional_policy_binding` row for the pair `bound` read back from the
+    /// session (never this binding's own command-line pair) and this binding's
+    /// two presence flags.
+    pub fn row_for(&self, bound: OptionalPolicy) -> Row {
         Row::OptionalPolicyBinding { binding_version: OPTIONAL_BINDING_VERSION.into(),
-            optional_gate_bytes: self.policy.gate_bytes(), optional_expiry_age_us: self.policy.expiry_age_us(),
+            optional_gate_bytes: bound.gate_bytes(), optional_expiry_age_us: bound.expiry_age_us(),
             gate_explicit: self.gate_explicit, expiry_explicit: self.expiry_explicit }
     }
 }
@@ -72,7 +76,7 @@ mod tests {
             assert_eq!((binding.policy.gate_bytes(), binding.policy.expiry_age_us()), (c, a));
             assert_eq!((binding.gate_explicit, binding.expiry_explicit), (gate.is_some(), age.is_some()));
             let record = LogRecord { schema: LOG_SCHEMA.into(), session: "synthetic".into(), endpoint: Endpoint::Publisher,
-                seq: 1, processing_ordinal: 1, t_us: 7, row: binding.row() };
+                seq: 2, processing_ordinal: 2, t_us: 7, row: binding.row_for(binding.policy) };
             let line = record.to_json_line().unwrap();
             assert_eq!(LogRecord::from_json_line(&line).unwrap(), record);
             let value: serde_json::Value = serde_json::from_str(&line).unwrap();
@@ -81,6 +85,12 @@ mod tests {
             let receiver = LogRecord { endpoint: Endpoint::Receiver, ..record };
             assert!(receiver.to_json_line().is_err(), "the binding row is publisher-only");
         }
+        // The row reports the pair it is given (the read-back), not the binding's own.
+        let omitted = OptionalBinding::from_cli(None, None).unwrap();
+        let other = OptionalPolicy::new(500_000, 15_000).unwrap();
+        let Row::OptionalPolicyBinding { optional_gate_bytes, optional_expiry_age_us, gate_explicit, expiry_explicit, .. } = omitted.row_for(other)
+            else { panic!("binding row") };
+        assert_eq!((optional_gate_bytes, optional_expiry_age_us, gate_explicit, expiry_explicit), (500_000, 15_000, false, false));
         assert_eq!(OptionalBinding::from_cli(None, None).unwrap().policy, OptionalBinding::from_cli(Some(2_000_000), Some(60_000)).unwrap().policy);
         for (gate, age) in [(Some(1), None), (None, Some(1)), (Some(2_000_001), Some(60_000)), (Some(500_000), Some(75_000))] {
             assert!(OptionalBinding::from_cli(gate, age).is_err(), "{gate:?} {age:?}");

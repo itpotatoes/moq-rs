@@ -21,9 +21,14 @@ impl Clock {
     }
 }
 fn clock(now: u64) -> Arc<Clock> { Arc::new(Clock { now: AtomicU64::new(now), events: Mutex::new(Vec::new()) }) }
+/// The publisher binary's sequence: bind, read back for the binding row, and
+/// the engine's freeze at the start of `run`.
 fn bound(c: u64, a: u64) -> Arc<PublicationSession> {
     let s = PublicationSession::default();
-    s.bind_optional_policy(OptionalPolicy::new(c, a).unwrap()).unwrap();
+    let policy = OptionalPolicy::new(c, a).unwrap();
+    s.bind_optional_policy(policy).unwrap();
+    assert_eq!(s.optional_policy(), policy);
+    assert_eq!(s.freeze_optional_policy(), policy);
     Arc::new(s)
 }
 fn opt(frame: u64, track: &str, a: u64) -> PublicationMetadata {
@@ -292,5 +297,73 @@ async fn every_age_at_equality_and_one_microsecond_either_side() {
         x.close("acked");
         assert!(!t.of("t5-v8", 8).iter().any(|e| matches!(e, PublicationEvent::Expiry { .. })), "a={a}");
         settled(&s);
+    }
+}
+
+/// Partial release at equality: with c held as two halves and a third half
+/// waiting, releasing one half leaves exactly c/2 outstanding, so the waiter
+/// fits at equality and the release must wake it (and only then may it enter).
+#[tokio::test]
+async fn partial_release_to_equality_wakes_the_selected_waiter_under_every_cap() {
+    for c in OPTIONAL_GATE_BYTES_ACCEPTED {
+        let a = 30_000;
+        for (extra, fits) in [(0, true), (1, false)] {
+            let s = bound(c, a); let t = clock(R);
+            let mut h1 = s.register(opt(0, "t0-v8", a), c / 2, t.clone()).unwrap();
+            assert!(h1.admit().await, "c={c}");
+            let mut h2 = s.register(opt(1, "t1-v8", a), c / 2, t.clone()).unwrap();
+            assert!(h2.admit().await, "c={c}");
+            let mut w = s.register(opt(2, "t2-v8", a), c / 2 + extra, t.clone()).unwrap();
+            let w_w = counter();
+            assert!(poll_once(&mut w, &w_w).is_pending(), "c={c}: the gate is exhausted");
+            h1.close("acked");
+            assert_eq!(s.balance().outstanding_bytes, c / 2, "c={c}");
+            assert_eq!(woken(&w_w), usize::from(fits), "c={c} +{extra}: a waiter that fits at equality is woken by the partial release");
+            assert_eq!(poll_once(&mut w, &w_w).is_ready(), fits, "c={c} +{extra}");
+            h2.close("acked");
+            assert_eq!(woken(&w_w), 1, "c={c} +{extra}: exactly one wake, by the release it fits after");
+            if !fits { assert!(w.admit().await, "c={c}: with no charge held it enters"); }
+            w.close("acked");
+            settled(&s);
+        }
+    }
+}
+
+/// A waiter parked behind an exhausted gate is woken by its own expiry timer
+/// and by nothing else: the gate is never released while it waits. The fake
+/// clock decides expiry; the real Tokio sleep in `expiry_timer` must fire and
+/// wake the task at e-1 (still pending) and at e or e+1 (expired).
+#[tokio::test]
+async fn every_age_wakes_a_parked_waiter_by_its_timer_alone() {
+    use std::time::Duration;
+    for a in OPTIONAL_EXPIRY_AGES_US_ACCEPTED {
+        for fire in [0, 1] {
+            let c = 500_000;
+            let e = R + a;
+            let s = bound(c, a); let t = clock(R);
+            let mut full = s.register(opt(0, "block", a), c, t.clone()).unwrap();
+            assert!(full.admit().await);
+            let mut w = s.register(opt(1, "t3-v8", a), 32, t.clone()).unwrap();
+            let count = counter();
+            let waker = futures::task::waker(count.clone());
+            let mut cx = Context::from_waker(&waker);
+            let mut admit = Box::pin(w.admit());
+            assert!(admit.as_mut().poll(&mut cx).is_pending(), "a={a}");
+            assert_eq!(woken(&count), 0, "a={a}: nothing wakes it at registration");
+            for (now, last) in [(e - 1, false), (e + fire, true)] {
+                t.set(now);
+                tokio::time::timeout(Duration::from_secs(2), async {
+                    while woken(&count) == 0 { tokio::time::sleep(Duration::from_millis(1)).await; }
+                }).await.unwrap_or_else(|_| panic!("a={a}: the expiry timer alone must wake the waiter at {now}"));
+                count.0.store(0, SeqCst);
+                let polled = admit.as_mut().poll(&mut cx);
+                assert_eq!(polled, if last { Poll::Ready(false) } else { Poll::Pending }, "a={a} at {now}");
+            }
+            drop(admit);
+            assert_eq!(t.of("t3-v8", 1), waited_and_expired(32), "a={a}");
+            assert_eq!((s.balance().waiters, s.balance().outstanding_bytes), (0, c), "a={a}: the blocker is untouched");
+            drop(w); full.close("acked");
+            settled(&s);
+        }
     }
 }

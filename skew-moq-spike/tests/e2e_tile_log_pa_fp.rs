@@ -37,19 +37,28 @@ fn schema_and_binding_version() {
     let old = json!({"schema": "e2e-log-3", "session": "s", "endpoint": "publisher", "seq": 1, "processing_ordinal": 1,
         "t_us": T_US, "row": binding(2_000_000, 60_000, false, false)});
     assert!(LogRecord::from_json_line(&old.to_string()).is_err(), "an e2e-log-3 line is refused by this reader");
+    let mut future = old.clone(); future["schema"] = "e2e-log-5".into();
+    assert!(LogRecord::from_json_line(&future.to_string()).is_err(), "an unknown future schema is refused");
 }
 
+/// Of the 48 value/flag combinations exactly the 20 a command line can
+/// produce are valid: an omitted option carries its default (2000000 B,
+/// 60000 us); an explicit default stays valid. Publisher-only throughout.
 #[test]
-fn every_accepted_binding_round_trips_on_the_publisher_only() {
+fn exactly_the_twenty_reachable_bindings_round_trip_on_the_publisher_only() {
+    let (mut valid, mut invalid) = (0, 0);
     for c in [500_000, 1_000_000, 2_000_000] {
         for a in [15_000, 30_000, 45_000, 60_000] {
             for (g, e) in [(false, false), (true, true), (true, false), (false, true)] {
                 let row = binding(c, a, g, e);
-                assert!(accepted("publisher", &row), "{row}");
+                let reachable = (g || c == 2_000_000) && (e || a == 60_000);
+                assert_eq!(accepted("publisher", &row), reachable, "{row}");
                 assert!(!accepted("receiver", &row), "publisher-only: {row}");
+                if reachable { valid += 1 } else { invalid += 1 }
             }
         }
     }
+    assert_eq!((valid, invalid), (20, 28));
 }
 
 #[test]

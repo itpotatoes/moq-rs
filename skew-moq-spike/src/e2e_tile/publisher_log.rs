@@ -6,12 +6,27 @@ use moq_transport::session::{PublicationEvent as E, PublicationMetadata, Publica
 use super::{contract::Phase,log::{Endpoint,LogRecord,Row,Stage,ObjectKey,SubscriptionKey,WaitOutcome,LOG_SCHEMA}};
 
 const CAPACITY: usize=65_536;
+/// Rows a binary reserves when it creates its log (pa-fp): they take seq
+/// 1..=k directly after `opening`, in this order, outside the 65,536-row
+/// pre-opening buffer. Each slot takes exactly one valid row through
+/// `supply_head`, and `open` refuses while a slot is empty.
+const PUBLISHER_HEAD: [HeadKind;2]=[HeadKind::SocketReceipt,HeadKind::OptionalPolicyBinding];
+const RECEIVER_HEAD: [HeadKind;1]=[HeadKind::SocketReceipt];
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+enum HeadKind { SocketReceipt, OptionalPolicyBinding }
+impl HeadKind {
+    fn of(row:&Row)->Option<Self> {
+        match row { Row::SocketReceipt{..}=>Some(Self::SocketReceipt),Row::OptionalPolicyBinding{..}=>Some(Self::OptionalPolicyBinding),_=>None }
+    }
+}
 /// A file in production; injectable blocking I/O in the subprocess tests.
 pub trait LogOutput: Write + Send { fn sync_all(&mut self)->std::io::Result<()>; }
 impl LogOutput for File {fn sync_all(&mut self)->std::io::Result<()>{File::sync_all(self)}}
 enum Message { Row(LogRecord), Finish(LogRecord) }
 struct State {
     rows: Vec<LogRecord>, opened:bool, sequence:u64, ordinal:u64,
+    /// Reserved head slots; empty for every log created without a head.
+    head: Vec<(HeadKind,Option<LogRecord>)>,
     dropped:u64, errors:u64, after_close:u64, closed:bool,
     file:Option<Box<dyn LogOutput>>,
     tx:Option<mpsc::SyncSender<Message>>,
@@ -33,21 +48,65 @@ impl PublisherLog {
     pub fn with_output(file:Box<dyn LogOutput>,session:&str)->Result<Arc<Self>> {
         Self::with_endpoint(file,session,Endpoint::Publisher)
     }
-    fn with_endpoint(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint)->Result<Arc<Self>> {
+    /// The publisher binary's log: seq 1 `socket_receipt` and seq 2
+    /// `optional_policy_binding` are reserved and must be supplied before `open`.
+    pub fn create_publisher_with_head(path:&Path,session:&str)->Result<Arc<Self>> {
         ensure!(!session.is_empty(),"empty session");
+        let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        Self::with_output_and_head(Box::new(file),session,Endpoint::Publisher)
+    }
+    /// The receiver binary's log: seq 1 `socket_receipt` is reserved and must
+    /// be supplied before `open`.
+    pub fn create_receiver_with_head(path:&Path,session:&str)->Result<Arc<Self>> {
+        ensure!(!session.is_empty(),"empty session");
+        let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        Self::with_output_and_head(Box::new(file),session,Endpoint::Receiver)
+    }
+    /// Injectable output with the endpoint's reserved head (tests and samples).
+    #[doc(hidden)]
+    pub fn with_output_and_head(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint)->Result<Arc<Self>> {
+        Self::with_head(file,session,endpoint,if endpoint==Endpoint::Publisher {&PUBLISHER_HEAD[..]}else{&RECEIVER_HEAD[..]})
+    }
+    fn with_endpoint(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint)->Result<Arc<Self>> {
+        Self::with_head(file,session,endpoint,&[])
+    }
+    fn with_head(file:Box<dyn LogOutput>,session:&str,endpoint:Endpoint,head:&[HeadKind])->Result<Arc<Self>> {
+        ensure!(!session.is_empty(),"empty session");
+        let first=1+head.len() as u64;
         Ok(Arc::new(Self { session:session.into(),endpoint,created_us:crate::now_us(),transport:Default::default(),state:Mutex::new(State {
-            rows:Vec::new(),opened:false,sequence:1,ordinal:1,dropped:0,errors:0,after_close:0,closed:false,file:Some(file),tx:None,writer:None }) }))
+            rows:Vec::new(),opened:false,sequence:first,ordinal:first,head:head.iter().map(|k|(*k,None)).collect(),
+            dropped:0,errors:0,after_close:0,closed:false,file:Some(file),tx:None,writer:None }) }))
+    }
+    /// Supply one reserved head row before `open`: `seq` and
+    /// `processing_ordinal` are its slot's reserved number. Refused for a row
+    /// without a reserved slot, a slot already filled, an invalid row, or after
+    /// `open`/`close`; a refused row is not written.
+    pub fn supply_head(&self,t_us:u64,row:Row)->Result<()> {
+        let kind=HeadKind::of(&row).ok_or_else(||anyhow::anyhow!("not a head row"))?;
+        let mut s=self.state.lock().unwrap();
+        ensure!(!s.opened && !s.closed,"head rows must be supplied before the opening");
+        let index=s.head.iter().position(|(k,_)|*k==kind).ok_or_else(||anyhow::anyhow!("no reserved head slot for this row"))?;
+        ensure!(s.head[index].1.is_none(),"head row already supplied");
+        let seq=index as u64+1;
+        let record=self.record_value(seq,seq,t_us,row);
+        record.validate()?;
+        s.head[index].1=Some(record);
+        Ok(())
     }
     pub fn open(&self,row:Row)->Result<()> {
         ensure!(matches!(row,Row::Opening{..}),"opening required");
         self.record_value(0,0,self.created_us,row.clone()).validate()?;
         let mut s=self.state.lock().unwrap(); ensure!(!s.opened,"log already opened");
+        // Checked before the file is taken: nothing is written without the head.
+        ensure!(s.head.iter().all(|(_,r)|r.is_some()),"reserved head rows not supplied; the log cannot open");
         let file=s.file.take().unwrap();let (tx,rx)=mpsc::sync_channel(CAPACITY);
         let opening=self.record_value(0,0,self.created_us,row);
+        let head:Vec<LogRecord>=s.head.iter().filter_map(|(_,r)|r.clone()).collect();
         let startup=std::mem::take(&mut s.rows);
         s.writer=Some(std::thread::spawn(move||{
             let mut writer=BufWriter::new(file);
             writer.write_all(opening.to_json_line()?.as_bytes())?;
+            for r in head {writer.write_all(r.to_json_line()?.as_bytes())?;}
             for r in startup {writer.write_all(r.to_json_line()?.as_bytes())?;}
             loop {
                 match rx.recv_timeout(Duration::from_millis(100)) {
@@ -85,8 +144,11 @@ impl PublisherLog {
         let mut s=self.state.lock().unwrap();
         if s.closed { s.after_close+=1; return 0; }
         let (seq,ordinal)=(s.sequence,s.ordinal); s.sequence+=1; s.ordinal+=1;
+        // A log with a reserved head takes its head rows only through
+        // `supply_head`: one emitted here would be a second copy.
+        let duplicate_head=!s.head.is_empty() && HeadKind::of(&row).is_some();
         let record=self.record_value(seq,ordinal,t_us,row);
-        if record.validate().is_err() { s.errors+=1; s.dropped+=1; return ordinal; }
+        if duplicate_head || record.validate().is_err() { s.errors+=1; s.dropped+=1; return ordinal; }
         if let Some(tx)=&s.tx {
             if tx.try_send(Message::Row(record)).is_err(){s.dropped+=1;}
         } else if s.rows.len()<CAPACITY {s.rows.push(record);} else {s.dropped+=1;}
@@ -150,6 +212,8 @@ impl PublicationObserver for PublisherLog {
     }
 }
 
+#[cfg(test)]
+mod head_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

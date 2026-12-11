@@ -43,6 +43,8 @@ pub(crate) fn cases() -> Vec<(Endpoint, Value)> {
         (P,json!({"kind":"task_join","task":"synthetic-forwarder","forced":true,"outcome":"cancelled_and_joined"})),
         (R,json!({"kind":"log_gap","start_us":1,"end_us":2,"dropped_rows":1,"errors":0,"reason":"queue full"})),
         (R,json!({"kind":"closing","rows_before_closing":31,"dropped_rows":0,"io_errors":0,"after_close":0,"measurement_errors":0,"complete_through_us":40500000,"producers_joined":true,"clean":true})),
+        (P,json!({"kind":"optional_policy_binding","binding_version":"pa-fp-1","optional_gate_bytes":500000,"optional_expiry_age_us":15000,"gate_explicit":true,"expiry_explicit":true})),
+        (R,json!({"kind":"socket_receipt","role":"receiver","so_rcvbuf_bytes":212992,"so_sndbuf_bytes":212992,"read_start_us":49999999,"read_end_us":50000000,"local_addr":"127.0.0.1:4443","error":null})),
     ]
 }
 
@@ -54,7 +56,7 @@ fn record(endpoint: Endpoint, value: Value) -> LogRecord {
 #[test]
 fn every_row_type_roundtrips_without_loss() {
     let examples = cases();
-    assert_eq!(examples.len(),34);
+    assert_eq!(examples.len(),36);
     let mut kinds = std::collections::BTreeSet::new();
     for (endpoint, value) in examples {
         kinds.insert(value["kind"].as_str().unwrap().to_owned());
@@ -68,7 +70,7 @@ fn every_row_type_roundtrips_without_loss() {
         let emitted: Value = serde_json::from_str(&encoded).unwrap();
         assert_eq!(emitted["row"], original, "round trip must preserve original evidence");
     }
-    assert_eq!(kinds.len(),34);
+    assert_eq!(kinds.len(),36);
 }
 
 #[test]
@@ -96,6 +98,9 @@ fn malformed_versions_roles_times_and_false_clean_claims_rejected() {
     row.schema = "e2e-log-3".into(); // the previous generation is a foreign schema to this reader
     assert!(row.to_json_line().is_err());
     assert!(LogRecord::from_json_line(&serde_json::to_string(&row).unwrap()).is_err());
+    row.schema = "e2e-log-5".into(); // an unknown future generation is refused too
+    assert!(row.to_json_line().is_err());
+    assert!(LogRecord::from_json_line(&serde_json::to_string(&row).unwrap()).is_err());
     let row = record(examples[1].0, examples[1].1.clone());
     let mut raw = serde_json::to_value(&row).unwrap(); raw["row"]["unexpected"] = true.into();
     assert!(LogRecord::from_json_line(&raw.to_string()).is_err());
@@ -112,6 +117,8 @@ fn malformed_versions_roles_times_and_false_clean_claims_rejected() {
             "charge_balance" => { value["outstanding_bytes"] = 1.into(); true },
             "frame_clock_lateness" => { value["over_5ms"] = false.into(); true },
             "closing" => { value["dropped_rows"] = 1.into(); true },
+            "optional_policy_binding" => { value["gate_explicit"] = false.into(); true },
+            "socket_receipt" => { value["so_rcvbuf_bytes"] = Value::Null; true },
             _ => false,
         };
         if changed { assert!(record(endpoint,value).to_json_line().is_err()); }

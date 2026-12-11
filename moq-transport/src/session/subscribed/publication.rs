@@ -205,3 +205,6 @@ async fn send_object(queued:&mut Queued,mut publisher:Publisher,alias:u64,state:
     let result=tokio::select! { biased; _=timer=>None, result=sending=>Some(result) };
     match result { None=>{transfer.expire();Ok(false)},Some(result)=>result }
 }
+
+#[cfg(test)]
+mod send_order_tests;

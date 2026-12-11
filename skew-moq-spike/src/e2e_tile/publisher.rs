@@ -81,6 +81,24 @@ fn metadata(key:&ObjectKey,reference_us:u64,policy:OptionalPolicy)->PublicationM
         reference_us,expiry_us:c.absolute_expiry_us_with(reference_us,policy).expect("validated monotonic horizon"),
         track:key.subscription.track.to_string(),incarnation:key.subscription.incarnation,request:key.subscription.request.unwrap()}
 }
+/// The engine's freezing boundary, the first statement of `run`: fix the
+/// session's pair (the default when nothing was bound) into `slot` before any
+/// subscription is served. Public for the binary's socket-free tests only.
+#[doc(hidden)]
+pub fn freeze_optional(slot:&std::sync::OnceLock<OptionalPolicy>,session:&moq_transport::session::PublicationSession)->Result<OptionalPolicy> {
+    let policy=session.freeze_optional_policy();
+    ensure!(slot.set(policy).is_ok(),"publisher engine already ran");
+    Ok(policy)
+}
+/// One object's production-row deadline (absent and produced rows alike) and
+/// the metadata sent for it, under the pair frozen in `slot` (the default for
+/// fixtures that never ran `run`). Public for the binary's socket-free tests only.
+#[doc(hidden)]
+pub fn derive_object(key:&ObjectKey,reference_us:u64,slot:&std::sync::OnceLock<OptionalPolicy>)->Result<(Option<u64>,PublicationMetadata)> {
+    let policy=slot.get().copied().unwrap_or(OptionalPolicy::DEFAULT);
+    let expiry_us=key.subscription.track.class().absolute_expiry_us_with(reference_us,policy)?;
+    Ok((expiry_us,metadata(key,reference_us,policy)))
+}
 
 impl Registry {
     /// Every production-lock event reads the real clock, never a fabricated
@@ -272,7 +290,7 @@ impl PublisherEngine {
             let track=&entry.fact.control.track;
             if (track.as_str()=="haptic")!=haptic || track.as_str()=="ctl" || !Self::entry_eligible(entry,phase,index,at) {continue;}
             let object=ObjectKey{subscription:sub(&entry.fact.control),phase,frame:index};
-            let expiry_us=track.class().absolute_expiry_us_with(at,self.optional())?;
+            let (expiry_us,sent)=derive_object(&object,at,&self.optional)?;
             if entry.sender.is_none() {
                 self.log.emit(crate::now_us(),Row::Production{object,reference_us:at,expiry_us,production:Production::Absent{reason:"subscription removed before delayed production".into()},production_lock_order:next_order(order)});
                 continue;
@@ -283,7 +301,7 @@ impl PublisherEngine {
                 .map_or(PublicationHold::None,|w|PublicationHold::At(w.stage));
             self.log.emit(generated,Row::Production{object:object.clone(),reference_us:at,expiry_us,
                 production:Production::Produced{bytes_including_header:bytes.len() as u64},production_lock_order:next_order(order)});
-            entry.sender.as_mut().unwrap().send(metadata(&object,at,self.optional()),Bytes::from(bytes),hold)?;
+            entry.sender.as_mut().unwrap().send(sent,Bytes::from(bytes),hold)?;
         }
         Ok(())
     }
@@ -310,7 +328,7 @@ impl PublisherEngine {
     pub async fn run(self:&Arc<Self>,mut publisher:Publisher,mut stopped:StopWatch)->Result<u64> {
         // The pair bound by the binary (the default when none was bound) is
         // frozen before any subscription is served; rows and sent metadata use it.
-        ensure!(self.optional.set(publisher.publication_session().freeze_optional_policy()).is_ok(),"publisher engine already ran");
+        freeze_optional(&self.optional,&publisher.publication_session())?;
         let log=self.log.clone();
         publisher.observe_request_allocations(Arc::new(move|o| {
             if o.exhausted {log.error();}

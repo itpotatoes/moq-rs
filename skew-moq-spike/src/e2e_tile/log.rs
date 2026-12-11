@@ -224,7 +224,9 @@ pub enum Row {
         rows_before_closing: u64, dropped_rows: u64, io_errors: u64, after_close: u64,
         measurement_errors: u64, complete_through_us: u64, producers_joined: bool, clean: bool,
     },
-    /// Publisher only, once: the validated optional pair (c, a) of this run.
+    /// Publisher only, once (seq 2 of the binary's log): the pair (c, a) read
+    /// back from the publication session after the bind, and whether each
+    /// option was present on the command line.
     OptionalPolicyBinding {
         binding_version: String, optional_gate_bytes: u64, optional_expiry_age_us: u64,
         gate_explicit: bool, expiry_explicit: bool,
@@ -326,10 +328,15 @@ impl LogRecord {
             Row::Closing { dropped_rows, io_errors, after_close, measurement_errors, clean, producers_joined, .. } => {
                 ensure!(!clean || (*dropped_rows == 0 && *io_errors == 0 && *after_close == 0 && *measurement_errors == 0 && *producers_joined), "false clean closing claim");
             }
-            Row::OptionalPolicyBinding { binding_version, optional_gate_bytes, optional_expiry_age_us, .. } => {
+            Row::OptionalPolicyBinding { binding_version, optional_gate_bytes, optional_expiry_age_us, gate_explicit, expiry_explicit } => {
                 ensure!(binding_version == OPTIONAL_BINDING_VERSION, "unknown optional binding version");
                 ensure!(moq_transport::session::OptionalPolicy::new(*optional_gate_bytes, *optional_expiry_age_us).is_ok(),
                     "optional gate or expiry age not accepted");
+                // An omitted option takes its default; an explicit default stays valid.
+                ensure!(*gate_explicit || *optional_gate_bytes == moq_transport::session::PUBLICATION_LIMIT_BYTES,
+                    "an omitted --optional-gate-bytes must carry the default 2000000");
+                ensure!(*expiry_explicit || *optional_expiry_age_us == moq_transport::session::OPTIONAL_EXPIRY_AGE_US,
+                    "an omitted --optional-expiry-age-us must carry the default 60000");
             }
             Row::SocketReceipt { role, so_rcvbuf_bytes, so_sndbuf_bytes, read_start_us, read_end_us, local_addr, error } => {
                 ensure!(*role == self.endpoint, "socket receipt role differs from the log's endpoint");

@@ -2,8 +2,9 @@
 //! UDP socket. No setsockopt anywhere. The read goes through a duplicate
 //! descriptor of the very socket that is moved into the QUIC endpoint: taken
 //! just before the move, read once after the endpoint is constructed, and
-//! released right after the two reads whether they succeed or fail.
-use super::{log::{Endpoint, Row}, publisher_log::PublisherLog};
+//! released right after the two reads whether they succeed or fail. The
+//! binary supplies the row to its log's reserved head (seq 1).
+use super::log::{Endpoint, Row};
 use std::{io, net::{SocketAddr, UdpSocket}, os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd}};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +41,9 @@ impl OptionReader for Getsockopt {
 pub struct SocketProbe<D: AsFd = OwnedFd> { held: Result<D, String>, local_addr: SocketAddr }
 impl SocketProbe<OwnedFd> {
     /// Call with `&config.socket` immediately before `quic::Endpoint::new(config)`.
-    /// A failed duplicate is recorded by `read`; only getsockname is fatal.
+    /// A failed duplicate is recorded by `read`; only getsockname is fatal (an
+    /// error before any receipt exists). The receiver uses `capture` with the
+    /// address it already looked up.
     pub fn of_udp(socket: &UdpSocket) -> io::Result<Self> { Ok(Self::capture(socket.as_fd(), socket.local_addr()?)) }
     pub fn capture(fd: BorrowedFd<'_>, local_addr: SocketAddr) -> Self {
         Self { held: fd.try_clone_to_owned().map_err(|error| format!("dup: {error}")), local_addr }
@@ -73,11 +76,11 @@ impl<D: AsFd> SocketProbe<D> {
     }
 }
 
-/// Production path of both binaries: read with getsockopt on CLOCK_MONOTONIC
-/// and emit the one `socket_receipt` row. A failed read is recorded, not fatal.
-pub fn record(log: &PublisherLog, probe: SocketProbe, role: Endpoint) {
-    let (at, row) = probe.read(role, &Getsockopt, &crate::now_us);
-    log.emit(at, row);
+/// Production read of both binaries: getsockopt on CLOCK_MONOTONIC, once.
+/// Returns `(read_end_us, row)` for the log's reserved head; the publisher
+/// holds it until its binding row exists. A failed read is recorded, not fatal.
+pub fn read_once(probe: SocketProbe, role: Endpoint) -> (u64, Row) {
+    probe.read(role, &Getsockopt, &crate::now_us)
 }
 
 #[cfg(test)]
@@ -85,7 +88,7 @@ mod tests {
     //! Pipes stand in for the socket: no test binds, connects or listens.
     use super::*;
     use std::{cell::{Cell, RefCell}, io::Read, sync::{Arc, Mutex, atomic::{AtomicUsize, Ordering::SeqCst}}};
-    use crate::e2e_tile::{log::{LogRecord, Row}, publisher_log::LogOutput};
+    use crate::e2e_tile::{log::{LogRecord, Row}, publisher_log::{LogOutput, PublisherLog}};
 
     /// Scripted reader: results per option, the call sequence, and whether the
     /// held descriptor was still alive at each call.
@@ -204,11 +207,12 @@ mod tests {
     impl LogOutput for Memory { fn sync_all(&mut self) -> io::Result<()> { Ok(()) } }
 
     #[test]
-    fn production_record_emits_one_valid_row_after_opening_even_when_the_read_fails() {
+    fn production_read_fills_the_receivers_reserved_head_even_when_the_read_fails() {
         let memory = Memory::default();
-        let log = PublisherLog::with_output(Box::new(memory.clone()), "synthetic-receipt").unwrap();
+        let log = PublisherLog::with_output_and_head(Box::new(memory.clone()), "synthetic-receipt", Endpoint::Receiver).unwrap();
         let (_reader, writer) = std::io::pipe().unwrap();
-        record(&log, SocketProbe::capture(writer.as_fd(), "[::]:40000".parse().unwrap()), Endpoint::Publisher);
+        let (at, row) = read_once(SocketProbe::capture(writer.as_fd(), "[::]:40000".parse().unwrap()), Endpoint::Receiver);
+        log.supply_head(at, row).unwrap();
         log.open(Row::Opening { source_commit: "a".repeat(40), catalogue_sha256: "b".repeat(64), pose_sha256: "c".repeat(64),
             t0_us: 4_000_000, arm: crate::e2e_tile::contract::Arm::T, host_clock_id: "synthetic".into(), clock: "CLOCK_MONOTONIC".into(),
             max_request_id: crate::e2e_tile::contract::MAX_REQUEST_ID, policies: crate::e2e_tile::log::EnginePolicies::clarification4() }).unwrap();
@@ -217,7 +221,7 @@ mod tests {
         let rows: Vec<LogRecord> = text.lines().map(|l| LogRecord::from_json_line(l).unwrap()).collect();
         assert_eq!(rows.len(), 3);
         let (role, _, _, _, end, addr, error) = fields(rows[1].row.clone());
-        assert_eq!((rows[1].seq, role, rows[1].t_us, addr.as_str()), (1, Endpoint::Publisher, end, "[::]:40000"));
+        assert_eq!((rows[1].seq, rows[1].processing_ordinal, role, rows[1].t_us, addr.as_str()), (1, 1, Endpoint::Receiver, end, "[::]:40000"));
         assert!(error.is_some());
     }
 }

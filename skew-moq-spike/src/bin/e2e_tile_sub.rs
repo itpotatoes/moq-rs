@@ -6,7 +6,7 @@ use moq_transport::session::{Session,SessionConfig,DataPriorityMapping};
 use skew_moq::e2e_tile::{contract::{Arm,MAX_REQUEST_ID,valid_sha256},content::Content,
     receiver::{ReceiverConfig,ReceiverEngine,spawn_receiver_session_observed},publisher_log::PublisherLog,finalization::Finalization,
     log::{Row,LifecyclePoint,JoinOutcome,Endpoint as LogEndpoint},socket_receipt::{self,SocketProbe}};
-use std::{path::PathBuf,sync::Arc,time::Duration};
+use std::{os::fd::AsFd,path::PathBuf,sync::Arc,time::Duration};
 
 #[derive(Parser)]
 struct Args {
@@ -23,25 +23,27 @@ struct Args {
     #[arg(long,default_value_t=65_536,value_parser=clap::value_parser!(u32))] max_concurrent_uni_streams:u32,
 
 }
-async fn run()->Result<()> {
-    let args=Args::parse();
+async fn run(args:Args)->Result<()> {
     ensure!(matches!(args.max_concurrent_uni_streams,100|65_536),"pilot stream limit must be 100 or 65536");
     ensure!(args.setup_timeout_s>0 && args.source_commit.len()==40 && args.source_commit.bytes().all(|b|b.is_ascii_hexdigit())
         && valid_sha256(&args.catalogue_sha256) && valid_sha256(&args.pose_sha256),"invalid source/hash/timeout binding");
     for id in [&args.run_id,&args.batch_id] {ensure!(!id.is_empty() && id.len()<=128 && id.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b)),"invalid run identity");}
     let arm=if args.arm=="T"{Arm::T}else{Arm::W};
     let content=Arc::new(Content::load(&args.content_root,&args.catalogue_sha256,&args.haptic_wav,arm)?);
-    let log=PublisherLog::create_receiver(&args.out,&args.run_id)?;
+    // seq 1 (socket_receipt) is reserved; the log cannot open until it is supplied.
+    let log=PublisherLog::create_receiver_with_head(&args.out,&args.run_id)?;
     let tls=tls::Args {cert:vec![args.cert],key:vec![args.key],disable_verify:true,..Default::default()}.load()?;
     let socket=std::net::UdpSocket::bind(args.listen)?;let addr=socket.local_addr()?;
     let config=skew_moq::e2e_tile::endpoint::receiver(socket,tls).with_max_concurrent_uni_streams(args.max_concurrent_uni_streams);
     let (config,mut telemetry)=if args.transport_record.is_some(){let (c,t)=config.with_telemetry();(c,Some(t))}else{(config,None)};
     let mut recording=None;
     // The duplicate is taken before the socket moves into Quinn, read once
-    // after the endpoint exists and before accepting, then released.
-    let probe=SocketProbe::of_udp(&config.socket)?;
+    // after the endpoint exists and before accepting, then released. The
+    // address is the one already looked up above.
+    let probe=SocketProbe::capture(config.socket.as_fd(),addr);
     let mut endpoint=quic::Endpoint::new(config)?;
-    socket_receipt::record(&log,probe,LogEndpoint::Receiver);
+    let (receipt_us,receipt)=socket_receipt::read_once(probe,LogEndpoint::Receiver);
+    log.supply_head(receipt_us,receipt)?;
     let mut server=endpoint.server.take().context("TLS listener unavailable")?;
     println!("{}",serde_json::json!({"event":"listening","session":args.run_id,"address":addr.to_string()}));
     let timeout=Duration::from_secs(args.setup_timeout_s);
@@ -85,5 +87,10 @@ async fn run()->Result<()> {
     if let Some(finalization)=&engine.finalization{finalization.finish_receiver_and_exit(clean,log.measurement_errors());}
     Finalization::receiver_failed_before_phase(&args.run_id,log.measurement_errors());
 }
-#[tokio::main]
-async fn main(){if let Err(error)=run().await{eprintln!("e2e_tile_sub: {error:#}");std::process::exit(1);}}
+fn main(){
+    // Parsed before the runtime (as #[tokio::main] built it) exists: clap exits with code 2.
+    let args=Args::parse();
+    tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("Failed building the Runtime").block_on(async move {
+        if let Err(error)=run(args).await{eprintln!("e2e_tile_sub: {error:#}");std::process::exit(1);}
+    })
+}
