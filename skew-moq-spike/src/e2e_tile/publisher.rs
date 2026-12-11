@@ -471,6 +471,10 @@ mod release_tests {
 }
 #[cfg(test)]
 mod concurrency_tests;
+#[cfg(test)]
+mod frozen_fixture;
+#[cfg(test)]
+mod frozen_tests;
 pub async fn sleep_until(target:u64) {
     loop {let now=crate::now_us();if now>=target{return;}tokio::time::sleep(Duration::from_micros(target-now)).await;}
 }

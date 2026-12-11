@@ -260,6 +260,11 @@ impl Drop for Transfer {
 }
 
 #[cfg(test)]
+mod frozen_fixture;
+#[cfg(test)]
+mod frozen_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use futures::poll;
