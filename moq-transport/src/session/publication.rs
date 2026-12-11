@@ -336,6 +336,8 @@ impl Drop for Transfer {
 mod frozen_fixture;
 #[cfg(test)]
 mod frozen_tests;
+#[cfg(test)]
+mod policy_tests;
 
 #[cfg(test)]
 mod tests {
