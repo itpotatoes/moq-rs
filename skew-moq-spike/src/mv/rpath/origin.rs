@@ -17,13 +17,13 @@ pub(in crate::mv) struct Received{
 #[derive(Default)]
 struct Stream{key:Option<(usize,u64,u64)>,bytes:Vec<u8>,read:Option<u64>}
 struct Intake{
-    attempts:u64,peak:usize,streams:BTreeMap<u64,Stream>,routes:Vec<(u64,u64,u64)>,
+    attempts:u64,active:usize,peak:usize,streams:BTreeMap<u64,Stream>,routes:Vec<(u64,u64,u64)>,
     queue:Vec<Received>,count:u64,faults:usize,errors:Vec<(u64,String)>,
     seen:[[bool;3];SLOTS]
 }
 impl Default for Intake{
     fn default()->Self{
-        Self{attempts:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
+        Self{attempts:0,active:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
             queue:Vec::with_capacity(120),count:0,faults:0,errors:Vec::with_capacity(128),
             seen:[[false;3];SLOTS]}
     }
@@ -34,7 +34,7 @@ impl Intake{
         if self.errors.len()<128 {self.errors.push((now_us(),msg));}
     }
     fn complete(&self)->bool{
-        self.faults==0 && self.routes.len()==3 && self.streams.is_empty()
+        self.faults==0 && self.active==0 && self.routes.len()==3 && self.streams.is_empty()
             && self.attempts==120 && self.count==120 && self.seen.iter().flatten().all(|x|*x)
     }
 }
@@ -84,7 +84,7 @@ impl Origin{
         let s=self.state.lock().unwrap();
         (s.complete(),json!({"rec":"rpath_origin_v1","session":self.session,"routes":s.routes,
             "tracks":self.tracks.iter().map(|(ns,n)|(ns.to_utf8_path(),n)).collect::<Vec<_>>(),
-            "attempts":s.attempts,"peak":s.peak,"pending":s.streams.keys().collect::<Vec<_>>(),
+            "attempts":s.attempts,"peak":s.peak,"active":s.active,"pending":s.streams.keys().collect::<Vec<_>>(),
             "faults":s.faults,"errors":s.errors,"late":s.queue,"count":s.count,"ok":s.complete()}))
     }
     fn validate_end(&self,s:&mut Intake,r:&StreamReport<'_>,fin:u64)->Result<()>{
@@ -107,12 +107,21 @@ impl Origin{
 impl SubgroupAudit for Origin{
     fn required_header_bytes(&self) -> Option<usize> { Some(9) }
     fn explicit_stream_ends(&self)->bool{true}
-    fn accepted(&self)->u64{
-        let mut s=self.state.lock().unwrap();s.attempts+=1;let serial=s.attempts;
-        if s.streams.len()>=self.live.read_cap || serial>120{s.fault("read budget".into());}
-        else{s.streams.insert(serial,Stream{bytes:Vec::with_capacity(64),..Default::default()});
-            s.peak=s.peak.max(s.streams.len());}
-        serial
+    fn try_accept(&self)->Option<u64>{
+        let mut s=self.state.lock().unwrap();
+        s.attempts+=1;
+        let serial=s.attempts;
+        if s.active>=self.live.read_cap || serial>120 {
+            s.fault("read budget".into());
+            return None;
+        }
+        s.streams.insert(serial,Stream{bytes:Vec::with_capacity(64),..Default::default()});
+        s.active+=1;
+        s.peak=s.peak.max(s.active);
+        Some(serial)
+    }
+    fn reader_released(&self,_:u64){
+        self.state.lock().unwrap().active-=1;
     }
     fn bound_header(&self,id:u64,o:IncomingObject<'_>,ext:bool)->bool{
         let mut s=self.state.lock().unwrap();
@@ -157,7 +166,7 @@ impl SubgroupAudit for Origin{
 #[test]
 fn missing_final_subgroup_and_read_limit(){
     let o=Origin::new(0,"case",&"a".repeat(64),1,super::config()).unwrap();
-    for _ in 0..25 {o.accepted();}
+    for _ in 0..25 {o.try_accept();}
     assert_eq!(o.state.lock().unwrap().faults,1);
     let mut s=Intake{routes:vec![(0,0,0);3],count:119,attempts:119,seen:[[true;3];SLOTS],..Default::default()};
     s.seen[39][2]=false;assert!(!s.complete());
@@ -177,7 +186,7 @@ fn validate_route_before_registration_and_require_the_final_fin() {
     o.state.lock().unwrap().routes = (1..4).map(|i| (2*i, i+31, t0-1)).collect();
     for seq in 0..40 {
         for k in 0..3 {
-            let serial = o.accepted();
+            let serial = o.try_accept().unwrap();
             let alias = 32 + k as u64;
             let track = FullTrackName {
                 namespace: o.tracks[k].0.clone(),
@@ -214,10 +223,11 @@ fn validate_route_before_registration_and_require_the_final_fin() {
                 serial, alias: Some(alias), track: Some(&track.name),
                 group: Some(seq), subgroup: Some(0), objects: 1, end: &WireEnd::Fin,
             });
+            o.reader_released(serial);
         }
     }
     assert!(o.finish().0);
     assert_eq!(o.take().len(), 120);
-    o.accepted();
+    o.try_accept();
     assert!(!o.finish().0);
 }

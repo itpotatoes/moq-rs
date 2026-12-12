@@ -82,6 +82,10 @@ pub trait SubgroupAudit: Send + Sync {
         0
     }
 
+    /// Reserve before queuing the reader, including a stalled first header.
+    fn try_accept(&self) -> Option<u64> { Some(self.accepted()) }
+    fn reader_released(&self, _serial: u64) {}
+
     /// `admit` with the serial returned by `accepted` (explicit mode only).
     fn admit_stream(&self, _serial: u64, track: &TrackName, group: u64, subgroup: u64, object: u64,
                     first: bool) -> bool {
@@ -239,6 +243,7 @@ impl Drop for StreamAudit {
             let reason = if self.polled { self.reason } else { unpolled };
             self.sink.interrupted(self.track.as_ref(), self.group, reason);
         }
+        self.sink.reader_released(self.serial);
     }
 }
 
@@ -1295,16 +1300,16 @@ impl Subscriber {
     /// The stream guard of a newly accepted stream, if an audit is installed
     /// (CR3): built synchronously on acceptance and moved into the stream's
     /// queued task, so a stream dropped before its first poll is reported.
-    pub(super) fn stream_audit(&self) -> Option<StreamAudit> {
-        let sink = self.subgroup_audit.get()?.clone();
+    pub(super) fn stream_audit(&self) -> Result<Option<StreamAudit>, ()> {
+        let Some(sink) = self.subgroup_audit.get().cloned() else { return Ok(None) };
         let explicit = sink.explicit_stream_ends();
-        let serial = sink.accepted();
-        Some(StreamAudit {
+        let serial = sink.try_accept().ok_or(())?;
+        Ok(Some(StreamAudit {
             sink, track: None, group: None, pending: true, reason: "incomplete subgroup header", polled: false,
             alias: None,
             aliases: self.track_alias_map.clone(), frozen: Arc::default(),
             explicit, serial, subgroup: None, objects: 0, reported: false, discarding: None,
-        })
+        }))
     }
 
     fn audit_track(&self, origin: TrackOrigin) -> Option<TrackName> {
@@ -2441,7 +2446,7 @@ mod tests {
         futures::pin_mut!(sub);
         assert!(matches!(futures::poll!(&mut sub),Poll::Pending));
         let guard=||{
-            let mut g=obs.stream_audit().unwrap();
+            let mut g=obs.stream_audit().unwrap().unwrap();
             g.polled=true;
             g.observe_alias(10);
             g
@@ -2453,7 +2458,7 @@ mod tests {
         drop(during);
         drop(handle);
         drop(late);
-        let mut never=obs.stream_audit().unwrap();
+        let mut never=obs.stream_audit().unwrap().unwrap();
         never.observe_alias(99);
         drop(never);
         let rows=a.0.lock().unwrap();

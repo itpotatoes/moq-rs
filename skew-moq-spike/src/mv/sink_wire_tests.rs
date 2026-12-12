@@ -691,3 +691,49 @@ async fn rvs_edges() {
         }
     }
 }
+
+// Twenty-five real streams stall inside their headers. Every queued reader
+// emits one stream_end fault at cancellation, including an unreserved reader.
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn feedback_stalled_header_permits() {
+    use super::rpath::{origin::Origin, config};
+    let _serial = SERIAL.lock().await;
+    let mut srv = server(47286);
+    let audit = Origin::new(now_us(), "cap", &"a".repeat(64), 1, config()).unwrap();
+    let a = audit.clone();
+    let client = tokio::spawn(async move {
+        let cfg = quic::Config::new("127.0.0.1:47287".parse().unwrap(), None, tls_config(false)).unwrap();
+        let endpoint = quic::Endpoint::new(cfg).unwrap();
+        let url = url::Url::parse("https://127.0.0.1:47286").unwrap();
+        let (raw, _, transport) = endpoint.client.connect(&url, None).await.unwrap();
+        let (session, _, sub) = Session::connect(raw, None, transport).await.unwrap();
+        sub.audit_subgroups(a).unwrap();
+        let _ = session.run().await;
+        drop(endpoint);
+    });
+    timeout(Duration::from_secs(5), async {
+        let (raw, _, transport) = srv.accept().await.unwrap();
+        let (session, _, _) = Session::accept(raw.clone(), None, transport).await.unwrap();
+        let network = tokio::spawn(session.run());
+        let mut held = Vec::new();
+        for _ in 0..25 {
+            let mut stream = raw.open_uni().await.unwrap();
+            assert!(write_all(&mut stream, &subgroup_header(9, 4)[..1]).await);
+            held.push(stream);
+        }
+        while audit.finish().1["attempts"] != 25 { sleep(Duration::from_millis(5)).await; }
+        let before = audit.finish().1;
+        client.abort();
+        let _ = client.await;
+        let after = audit.finish().1;
+        network.abort();
+        let _ = network.await;
+        let readers = after["faults"].as_u64().unwrap() - before["faults"].as_u64().unwrap();
+        println!("127.0.0.1:47286/47287 stalled=25 readers={readers} peak={} drained={}", before["peak"], after["pending"]);
+        assert_eq!(before["faults"], 1);
+        assert_eq!(before["peak"], 24);
+        assert_eq!(before["pending"].as_array().unwrap().len(), 24);
+        assert_eq!(after["pending"], json!([]));
+        assert_eq!(readers, 24);
+    }).await.unwrap();
+}

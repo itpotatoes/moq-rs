@@ -1207,7 +1207,11 @@ impl Session {
                     // CR3: an installed audit's guard exists from acceptance and
                     // moves into the queued task, so a stream dropped before its
                     // first poll (gate, shutdown) is still reported.
-                    let audit = subscriber.stream_audit();
+                    let Ok(audit) = subscriber.stream_audit() else {
+                        let mut stream = stream;
+                        let _ = stream.stop(0x2);
+                        continue;
+                    };
                     let mut gate=gate.clone();
 
                     tasks.push(async move {
