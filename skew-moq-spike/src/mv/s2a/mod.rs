@@ -124,9 +124,10 @@ impl Failures {
     }
 
     fn flush_into(&mut self, sidecar: &mut sidecar::Sidecar) -> Result<()> {
-        for row in std::mem::take(&mut self.pending) {
+        while let Some(row) = self.pending.first() {
+            sidecar.row(row.clone())?;
+            self.pending.remove(0);
             self.written += 1;
-            sidecar.row(row)?;
         }
         Ok(())
     }
@@ -628,21 +629,12 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         }
         stats["receipt_end"]=rpath::counters(h);
     }
-    // T6: a driver error that left permits outstanding persists their full
-    // keys, with every terminal seen so far, from the audit reserve.
-    if driven.is_err() && !owner.closed() && !owner.outstanding_persisted {
-        if let Err(error) = owner.persist_outstanding(now_us(), "the driver loop ended with an error") {
-            failures.record(now_us(), "audit", format!("outstanding keys not persisted: {error:#}"));
-        }
-    }
-    for f in std::mem::take(&mut owner.faults) {
-        failures.record(f.t_us, f.kind, f.what);
-    }
+    let finished = finish_owner(&mut owner, &mut tasks, drain_us, failures, driven.is_err()).await;
     let owner::Owner { journal, batches, high_queue, high_writers, high_unsettled_bytes, history_bytes,
         anomalies, settled, sidecar, .. } = owner;
     // Every task is joined under deadlines before success can be written,
     // whatever the evidence writes do (T5).
-    let finished = tasks.finish(drain_us, failures, sidecar).await;
+
     if let (Some(receiver),Some(mut stats),Some(h))=(origin,telemetry,handle){
         stats["stop"]=rpath::counters(&h);
         let (ok,mut evidence)=receiver.finish();
@@ -674,6 +666,35 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         "track_history_bytes_peak":history_bytes,
         "track_history_note":"no eviction in this stage: the peak equals the exposed application bytes",
         "settled_records":settled.len(), "anomalies":anomalies, "drain":drained}))
+}
+
+// No snapshot is final while a writer can still report. Join both sets even
+// on a write error. Their channels retain callbacks until this last detach.
+async fn finish_owner(owner: &mut owner::Owner<'_>, tasks: &mut Tasks, bound: u64,
+                      failures: &mut Failures, failed: bool) -> Result<()> {
+    owner.sidecar.enter_reserve();
+    if failed {
+        if let Err(e) = owner.stop_all_for_cleanup() {
+            failures.record(now_us(), "audit", format!("cleanup stop evidence: {e:#}"));
+        }
+    }
+    let finished = tasks.finish(bound, failures, owner.sidecar).await;
+    owner.collect();
+    let late = !owner.buffered.is_empty();
+    owner.absorb(None);
+    if late && !failed {
+        failures.record(now_us(), "terminal", "callback after journal close".into());
+    }
+    for f in std::mem::take(&mut owner.faults) {
+        failures.record(f.t_us, f.kind, f.what);
+    }
+    if failed || late || !owner.closed() {
+        if let Err(e) = owner.persist_outstanding(now_us(), "final collection after task drain") {
+            failures.record(now_us(), "audit", format!("outstanding keys not persisted: {e:#}"));
+        }
+    }
+    failures.flush_into(owner.sidecar)?;
+    finished
 }
 
 enum Woke {
@@ -875,7 +896,7 @@ async fn drive(
         failures.record(closed_us, "drain", format!("drain failed closed: {} permits outstanding after teardown",
             owner.journal.state().outstanding()));
         failures.flush_into(owner.sidecar)?;
-        owner.persist_outstanding(closed_us, "drain failed closed after teardown")?;
+
         bail!("drain failed closed: {} permits outstanding after teardown", owner.journal.state().outstanding());
     }
     // Late callbacks after close are recorded as anomalies.

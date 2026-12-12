@@ -1512,3 +1512,57 @@ async fn live_profile_rejected_snapshot_cannot_install_a_scalar_or_expose_work()
     assert_eq!(owner.batches, before);
     assert!(owner.writers.is_empty());
 }
+
+#[tokio::test]
+async fn rvs_failed_flush_then_late_writer() {
+    use super::{Tasks,TaskEnd,Ended,Failures};
+    use moq_transport::session::{HandoffStatus,ObjectHandoff};
+    let d=sidecar_dir("rvs-late");
+    let mut s=Sidecar::new("test",&d.join("events"),&d.join("inputs")).unwrap();
+    let mut o=owner_for(&[part(Kind::Pc2,0,56_000)],60_000,&mut s,Claims::default(),Arc::new(Notify::new()));
+    let _r=local_track(&mut o,Kind::Pc2);
+    o.wake(0,"grant",None).unwrap();
+    use moq_transport::session::SingleObjectPolicy;
+    let TrackReaderMode::Subgroups(mut g)=_r.mode().await.unwrap() else {panic!()};
+    let mut grp=g.next().await.unwrap().unwrap();
+    let obj=grp.next().await.unwrap().unwrap();
+    let mut t=super::ticket::Policy{claims:o.claims.clone()}.before_open(&obj).unwrap();
+    t.opened(); t.first_write(); t.accepted(123);
+    let mut tasks=Tasks::new();
+    let mut f=Failures::new();
+    let mut stop=tasks.serve_stop.subscribe();
+    tasks.spawn_in(false,"serve pc2".into(),async move {
+        t.accepted(77);
+        t.finish(HandoffStatus::Error);
+        stop.wait_for(|x|*x).await.unwrap();
+        TaskEnd{name:"serve pc2".into(),end_us:now_us(),how:Ended::Stopped}
+    });
+    let mut stop=tasks.net_stop.subscribe();
+    tasks.spawn_in(true,"session".into(),async move {
+        stop.wait_for(|x|*x).await.unwrap();
+        TaskEnd{name:"session".into(),end_us:now_us(),how:Ended::Stopped}
+    });
+    // Reproduce the exceptional driver-return sequence in mod.rs:600-618.
+    f.record(now_us(),"audit","injected audit failure on the drive path".into());
+    o.sidecar.set_budget(super::sidecar::Budget{cap:o.sidecar.total()+65536,final_reserve:65536});
+    let failed=f.flush_into(o.sidecar).unwrap_err();
+    println!("RVS actual failure={failed} written={} pending={}",f.written,f.pending.len());
+    assert_eq!((f.written,f.pending.len()),(0,1));
+    super::finish_owner(&mut o,&mut tasks,100000,&mut f,true).await.unwrap();
+    assert!(f.pending.is_empty());
+    assert_eq!(f.count,f.written);
+    o.sidecar.flush().unwrap();
+    let persisted=std::fs::read_to_string(d.join("events")).unwrap();
+    let row=persisted.lines().map(|x|serde_json::from_str::<serde_json::Value>(x).unwrap())
+        .find(|x|x["rec"]=="s2a_outstanding").unwrap();
+    // Extra read for this probe, after the production path has stopped collecting.
+    o.collect(); o.absorb(None);
+    println!("RVS snapshot dir={} reported={} after_join={} faults_in_evidence={} late_fault={:?}",
+        d.display(),row["keys"][0],o.outstanding_keys()[0],f.count,faults(&o));
+    assert_eq!(row["keys"][0],o.outstanding_keys()[0]);
+    assert_eq!(row["keys"][0]["prefix"],200);
+    assert_eq!(row["keys"][0]["returned"],"Finish(Error)");
+    assert!(persisted.contains("injected audit failure on the drive path"));
+    assert!(persisted.contains("LocalFailure for"));
+    assert_eq!(o.outstanding_keys()[0]["terminal_seen"],"LocalFailure");
+}

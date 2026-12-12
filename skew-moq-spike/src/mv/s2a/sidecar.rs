@@ -23,7 +23,8 @@ pub(in crate::mv) struct Budget {
 
 pub(in crate::mv) struct Sidecar {
     run_id: String,
-    events: BufWriter<File>,
+    events: File,
+    torn: bool,
     inputs: BufWriter<File>,
     /// Sidecar bytes written (events and inputs), including pre-bind rows.
     bytes: u64,
@@ -40,7 +41,7 @@ fn create(path: &Path) -> Result<BufWriter<File>> {
 
 impl Sidecar {
     pub fn new(run_id: &str, events: &Path, inputs: &Path) -> Result<Self> {
-        Ok(Self { run_id: run_id.to_owned(), events: create(events)?, inputs: create(inputs)?, bytes: 0,
+        Ok(Self { run_id: run_id.to_owned(), events: File::create_new(events)?, torn: false, inputs: create(inputs)?, bytes: 0,
             journal_bytes: 0, budget: None, reserve_mode: false })
     }
 
@@ -90,33 +91,47 @@ impl Sidecar {
     pub fn row(&mut self, mut row: Value) -> Result<()> {
         row["run_id"] = json!(self.run_id);
         row["label"] = json!(super::LABEL);
-        let line = serde_json::to_vec(&row)?;
-        self.admit(line.len() as u64 + 1)?;
-        self.events.write_all(&line)?;
-        self.events.write_all(b"\n")?;
-        self.bytes += line.len() as u64 + 1;
+        let mut line = serde_json::to_vec(&row)?;
+        line.push(b'\n');
+        self.admit(line.len() as u64)?;
+        self.append(&line)
+    }
+
+    // Budget admission is atomic. File writes are not. Never retry a possibly
+    // torn line or append an apparently successful footer behind one.
+    fn append(&mut self, line: &[u8]) -> Result<()> {
+        if self.torn {
+            bail!("event file previously failed");
+        }
+        if let Err(e) = self.events.write_all(line) {
+            self.torn = true;
+            return Err(e.into());
+        }
+        self.bytes += line.len() as u64;
         Ok(())
     }
 
-    /// Size every row first and write them all or none (T6): a batch's
-    /// callback rows never leave a partial prefix behind.
-    pub fn rows_all_or_nothing(&mut self, rows: &[Value]) -> Result<()> {
+    /// Reserve the batch first. Remove only the accepted prefix on I/O failure.
+    pub fn write_pending(&mut self, rows: &mut Vec<Value>) -> Result<()> {
         let mut lines = Vec::with_capacity(rows.len());
         let mut total = 0u64;
-        for row in rows {
+        for row in rows.iter() {
             let mut row = row.clone();
             row["run_id"] = json!(self.run_id);
             row["label"] = json!(super::LABEL);
-            let line = serde_json::to_vec(&row)?;
-            total += line.len() as u64 + 1;
+            let mut line = serde_json::to_vec(&row)?;
+            line.push(b'\n');
+            total += line.len() as u64;
             lines.push(line);
         }
         self.admit(total)?;
-        for line in lines {
-            self.events.write_all(&line)?;
-            self.events.write_all(b"\n")?;
-            self.bytes += line.len() as u64 + 1;
+        for (i, line) in lines.iter().enumerate() {
+            if let Err(e) = self.append(line) {
+                rows.drain(..i);
+                return Err(e);
+            }
         }
+        rows.clear();
         Ok(())
     }
 

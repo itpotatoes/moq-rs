@@ -193,8 +193,7 @@ impl Owner<'_> {
     /// transport return), every fault is recorded and the rows are built,
     /// with progress coalesced per key and anomalies per key and kind, so the
     /// rows of one batch are bounded by the keys it touches, not by the
-    /// number of callbacks. Then the rows are sized and written all or
-    /// nothing. If they cannot be written, nothing already applied is lost:
+    /// number of callbacks. Then the rows are sized before writing.  If they cannot be written, nothing already applied is lost:
     /// rows and events are carried into the next batch.
     pub(in crate::mv) fn translate(&mut self, batch: u64, batch_abs: Option<u64>)
         -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
@@ -392,8 +391,8 @@ impl Owner<'_> {
         self.carry = Some(Carry { rows, events, terminal });
     }
 
-    /// Phase 2 of [`Self::translate`]: size the absorbed rows and write them
-    /// all or nothing; on failure they stay carried (with their events).
+    /// Phase 2 of [`Self::translate`]: reserve the absorbed rows and carry
+    /// any unwritten suffix (with its events) on failure.
     fn emit(&mut self, batch: u64) -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
         let Some(Carry { mut rows, events, terminal }) = self.carry.take() else {
             return Ok((Vec::new(), BTreeSet::new()));
@@ -403,7 +402,7 @@ impl Owner<'_> {
             r["batch"] = if fwd { json!(batch) } else { Value::Null };
             r["before_batch"] = json!(batch);
         }
-        match self.sidecar.rows_all_or_nothing(&rows) {
+        match self.sidecar.write_pending(&mut rows) {
             Ok(()) => Ok((events, terminal)),
             Err(error) => {
                 let n = rows.len();
@@ -809,7 +808,8 @@ impl Owner<'_> {
         let carried = self.carry.as_ref().map_or(0, |c| c.rows.len());
         self.sidecar.row(json!({"rec":"s2a_outstanding", "t_us":t_us, "why":why,
             "crate_outstanding":self.journal.state().outstanding(), "keys":keys,
-            "callbacks_not_forwarded_to_the_crate":carried}))?;
+            "callbacks_not_forwarded_to_the_crate":carried,
+            "unwritten_callbacks":self.carry.as_ref().map(|c| &c.rows)}))?;
         self.outstanding_persisted = true;
         self.sidecar.flush()
     }
