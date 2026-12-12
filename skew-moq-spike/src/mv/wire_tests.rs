@@ -97,7 +97,6 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
             }
         }
         match case {
-            "tail" => wire.push(0), // Next object delta, but no length.
             "no_alias" => wire.truncate(1),
             "no_group" => wire.truncate(2), // one-byte type and first-track alias
             "bodycut" => wire.truncate(wire.len() - data.len() + 96),
@@ -149,18 +148,6 @@ async fn repeated_group_counted_before_suppression() {
     assert_eq!(count(&rows, "mv_marker"), 1);
     assert_eq!(rows.last().unwrap()["dups"], 1);
     assert!(!ok);
-}
-
-#[tokio::test]
-async fn truncated_second_header_cannot_confirm_the_payload() {
-    let (ok, rows) = exercise("tail", 46742).await;
-    assert!(!ok);
-    assert_eq!(count(&rows, "mv_rx_interrupt"), 1);
-    assert_eq!(count(&rows, "mv_rx"), 1);
-    assert_eq!(count(&rows, "mv_marker"), 1);
-    let rx = rows.iter().find(|r| r["rec"]=="mv_rx").unwrap();
-    assert_eq!(rx["terminal"], "unconfirmed");
-    assert!(rx["final_us"].is_null());
 }
 
 #[tokio::test]

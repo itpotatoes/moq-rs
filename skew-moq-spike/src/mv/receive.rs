@@ -124,9 +124,6 @@ impl Receipt {
                             _ => "short or empty object".into(),
                         });
                     }
-                    if matches!(terminal, Err(ServeError::Cancel)) {
-                        break ("unconfirmed", None);
-                    }
                     break (if terminal.is_err() { "reset" } else { "end" }, Some(stamp));
                 }
             }

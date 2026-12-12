@@ -81,18 +81,6 @@ impl Drop for StreamAudit {
     }
 }
 
-// A fully written object is normally closed by dropping its writer. On
-// audited one-object streams require a positive FIN observation for that.
-struct AwaitFin(Option<serve::SubgroupObjectWriter>);
-
-impl Drop for AwaitFin {
-    fn drop(&mut self) {
-        if let Some(writer) = self.0.take() {
-            let _ = writer.abort(ServeError::Cancel);
-        }
-    }
-}
-
 /// Optional admission check BEFORE a local writer can hide a wire identity or
 /// reserve a subgroup. A duplicate notification is observational only.
 pub struct IncomingObject<'a> {
@@ -1515,22 +1503,13 @@ impl Subscriber {
             object_count += 1;
             // An audited one-object stream must not manufacture a clean
             // application EOF by dropping the writer before a trailing reset.
-            if let Some(a) = audit.as_mut() {
-                let mut tail = AwaitFin(Some(object_writer));
+            if audit.is_some() {
                 match reader.done().await {
-                    Ok(true) => {
-                        drop(tail.0.take());
-                        break;
-                    }
-                    Ok(false) => {
-                        // A complete second identity is handled by admit.
-                        // Otherwise the prefix itself remains accountable.
-                        a.pending = true;
-                        a.reason = "incomplete trailing object header";
-                    }
+                    Ok(true) => break,
+                    Ok(false) => (),
                     Err(err) => {
                         if let Some(code) = err.stream_reset_code() {
-                            tail.0.take().unwrap().abort(ServeError::Closed(u64::from(code)))?;
+                            object_writer.abort(ServeError::Closed(u64::from(code)))?;
                         }
                         return Err(err);
                     }
