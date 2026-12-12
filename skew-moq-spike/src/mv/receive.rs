@@ -14,15 +14,24 @@ use tokio::{sync::{mpsc::Sender, watch}, task::JoinSet};
 pub(super) struct Cutoff {
     horizon: u64,
     cancel: watch::Receiver<bool>,
+    #[cfg(test)]
+    delay_drop: bool,
 }
 
 impl Cutoff {
     pub(super) fn new(horizon: u64) -> (watch::Sender<bool>, Self) {
         let (tx, cancel) = watch::channel(false);
-        (tx, Self { horizon, cancel })
+        (tx, Self {
+            horizon, cancel,
+            #[cfg(test)]
+            delay_drop: false,
+        })
     }
 
     async fn reached(&mut self) {
+        // Simulate a contended timer cancellation only in the E1 regression.
+        #[cfg(test)]
+        let _delay = self.delay_drop.then_some(()).map(|_| DelayDrop);
         tokio::select! {
             _ = until(self.horizon) => (),
             _ = self.cancel.wait_for(|stop| *stop) => (),
@@ -213,4 +222,38 @@ pub(super) async fn read_track_live(
         result = result.and(task.map_err(anyhow::Error::from).and_then(|r| r));
     }
     result
+}
+
+#[cfg(test)]
+struct DelayDrop;
+
+#[cfg(test)]
+impl Drop for DelayDrop {
+    fn drop(&mut self) {
+        std::thread::sleep(std::time::Duration::from_millis(35));
+    }
+}
+
+#[tokio::test]
+async fn delayed_cancellation_cannot_turn_a_completed_read_into_a_partial() {
+    use moq_transport::{coding::TrackNamespace, serve::{Track, Subgroup}};
+    let (track, mut reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "tick").produce();
+    let mut writers = track.subgroups().unwrap();
+    let mut writer = writers.create(Subgroup { group_id: 0, subgroup_id: 0, priority: 0 }).unwrap();
+    let TrackReaderMode::Subgroups(mut groups) = reader.mode().await.unwrap() else { panic!() };
+    let mut group = groups.next().await.unwrap().unwrap();
+    let mut data = writer.create(4, None).unwrap();
+    data.write(bytes::Bytes::from_static(b"abcd")).unwrap();
+    let object = group.next().await.unwrap().unwrap();
+    let receipt = Receipt::new(Kind::Tick, &group, object.object_id);
+    let horizon = now_us() + 20_000;
+    let (_cancel, mut cutoff) = Cutoff::new(horizon);
+    cutoff.delay_drop = true;
+    let capture = receipt.capture(object, 4, &mut cutoff, None).await;
+    assert!(now_us() >= horizon);
+    assert_eq!(capture.bytes, 4);
+    assert!(capture.partial.is_none());
+    assert!(capture.end_us < horizon);
+    assert_eq!(capture.last_byte_us, Some(capture.end_us));
+    assert_eq!((capture.terminal, capture.final_us), ("unconfirmed", None));
 }
