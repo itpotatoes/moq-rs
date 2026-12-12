@@ -51,14 +51,29 @@ impl Intake{
             && self.attempts==120 && self.count==120 && self.seen.iter().flatten().all(|x|*x)
     }
 }
+// Count actual calls, not delivered permits (Notify coalesces permits).
+#[derive(Default)]
+pub(in crate::mv) struct Signals {
+    inner: Notify,
+    calls: std::sync::atomic::AtomicU64,
+}
+impl Signals {
+    fn notify_one(&self) {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.inner.notify_one();
+    }
+    pub async fn notified(&self) { self.inner.notified().await; }
+    fn count(&self) -> u64 { self.calls.load(std::sync::atomic::Ordering::Relaxed) }
+}
+
 pub(in crate::mv) struct Origin{
-    t0:u64,session:u64,live:Live,tracks:Vec<(TrackNamespace,String)>,state:Mutex<Intake>,pub notify:Notify
+    t0:u64,session:u64,live:Live,tracks:Vec<(TrackNamespace,String)>,state:Mutex<Intake>,pub notify:Signals
 }
 impl Origin{
     pub fn new(t0:u64,run:&str,digest:&str,session:u64,live:Live)->Result<Arc<Self>>{
         let tracks=(0..3).map(|k|identity(run,digest,k)).collect::<Result<_>>()?;
         Ok(Arc::new(Self{t0,session,live,tracks,state:Mutex::new(Intake{
-            queue:Vec::with_capacity(120),routes:Vec::with_capacity(3),..Default::default()}),notify:Notify::new()}))
+            queue:Vec::with_capacity(120),routes:Vec::with_capacity(3),..Default::default()}),notify:Signals::default()}))
     }
     pub async fn subscribe(&self,mut sub:Subscriber,dir:PathBuf)->Result<()>{
         let mut retained=Vec::with_capacity(3);
@@ -98,10 +113,11 @@ impl Origin{
     }
     pub fn finish(&self)->(bool,Value){
         let s=self.state.lock().unwrap();
-        (s.complete(),json!({"rec":"rpath_origin_v1","session":self.session,"routes":s.routes,
+        let ok=s.complete() && self.notify.count()==120;
+        (ok,json!({"rec":"rpath_origin_v1","notifications":self.notify.count(),"session":self.session,"routes":s.routes,
             "tracks":self.tracks.iter().map(|(ns,n)|(ns.to_utf8_path(),n)).collect::<Vec<_>>(),
             "attempts":s.attempts,"peak":s.peak,"active":s.active,"pending":s.streams.keys().collect::<Vec<_>>(),
-            "faults":s.faults,"errors":s.errors,"late":s.queue,"expired":s.expired,"receipts":s.receipts,"count":s.count,"ok":s.complete()}))
+            "faults":s.faults,"errors":s.errors,"late":s.queue,"expired":s.expired,"receipts":s.receipts,"count":s.count,"ok":ok}))
     }
     fn validate_end(&self,s:&mut Intake,r:&StreamReport<'_>,fin:u64)->Result<()>{
         let stream=s.streams.remove(&r.serial).context("unreserved report")?;
@@ -277,4 +293,34 @@ fn receipt_boundary_is_independent_of_writer_and_owner_lifetime() {
             println!("owner_closed={closed} receipt_delta={delta} ontime={} late={}",s.count,s.expired.len());
         }
     }
+}
+
+#[tokio::test]
+async fn diagnostic_slack_does_not_select_or_suppress_wakes() {
+    use crate::mv::s2a::probe_wake;
+    use moq_transport::coding::TrackName;
+    async fn exercise(ahead:i32) -> (u64,Vec<&'static str>) {
+        let o=Origin::new(now_us()-4_000_000,"probe",&"a".repeat(64),1,super::config()).unwrap();
+        let mut triggers=vec![probe_wake(o.clone(),false).await];
+        for seq in [10,11] {
+            let serial=o.try_accept().unwrap();
+            o.state.lock().unwrap().streams.get_mut(&serial).unwrap().key=Some((0,seq,2));
+            let packet=Packet{slot:0,seq,generation:seq*BIN,flags:RETAINED,rate8:8,ahead};
+            o.payload(serial,&packet.encode().unwrap());
+            let name=TrackName::new(b"completion-0".to_vec());
+            o.stream_end(&StreamReport{serial,alias:Some(2),track:Some(&name),group:Some(seq),
+                subgroup:Some(0),objects:1,end:&WireEnd::Fin});
+            o.reader_released(serial);
+            if seq==10 {triggers.push(probe_wake(o.clone(),true).await);}
+            triggers.push(probe_wake(o.clone(),false).await);
+            triggers.push(probe_wake(o.clone(),false).await);
+            assert_eq!(o.take().2.len(),1);
+        }
+        (o.notify.count(),triggers)
+    }
+    let positive=exercise(125000).await;
+    let negative=exercise(-125000).await;
+    println!("upstream M2 + {positive:?} - {negative:?}");
+    assert_eq!(positive,negative);
+    assert_eq!(positive,(2,vec!["timer","writer","feedback","timer","feedback","timer"]));
 }

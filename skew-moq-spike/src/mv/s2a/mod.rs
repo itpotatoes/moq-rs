@@ -704,6 +704,34 @@ async fn finish_owner(owner: &mut owner::Owner<'_>, tasks: &mut Tasks, bound: u6
     finished
 }
 
+// The deterministic feedback probe exercises the same biased selection
+// with synthetic readiness for the timer and writer.
+macro_rules! select_wake {
+    ($wake:ident, $feedback:ident, $timer:expr, $($other:tt)*) => {
+        tokio::select! {
+            biased;
+            _ = $wake.notified() => Woke::Writer,
+            _ = async { $feedback.as_ref().unwrap().notify.notified().await },
+                if $feedback.is_some() => Woke::Feedback,
+            $($other)*
+            _ = $timer => Woke::Timer,
+        }
+    };
+}
+
+#[cfg(test)]
+pub(super) async fn probe_wake(source: Arc<Origin>, writer: bool) -> &'static str {
+    let feedback = Some(source);
+    let wake = Notify::new();
+    if writer { wake.notify_one(); }
+    match select_wake!(wake, feedback, std::future::ready(()),) {
+        Woke::Writer => "writer",
+        Woke::Feedback => "feedback",
+        Woke::Timer => "timer",
+        _ => unreachable!(),
+    }
+}
+
 enum Woke {
     Feedback,
     Writer,
@@ -794,16 +822,12 @@ async fn drive(
             }
         };
         let wake = owner.wake.clone();
-        let woke = tokio::select! {
-            biased;
-            _ = wake.notified() => Woke::Writer,
-            _ = async {feedback.as_ref().unwrap().notify.notified().await}, if feedback.is_some()=>Woke::Feedback,
+        let woke = select_wake!(wake, feedback, timer,
             Some(route) = route_rx.recv() => Woke::Route(route),
             request = announcement.subscribed(), if phase == Phase::Running && namespace_open => Woke::Subscribed(request),
             Some(joined) = tasks.servers.join_next_with_id(), if !tasks.servers.is_empty() => Woke::Served(joined),
             Some(joined) = tasks.network.join_next_with_id(), if !tasks.network.is_empty() => Woke::Session(joined),
-            _ = timer => Woke::Timer,
-        };
+        );
         let trigger = match woke {
             Woke::Writer => "writer",
             Woke::Feedback=>"feedback",

@@ -544,7 +544,7 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
     let wakes:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="s2a_wake").collect();
     let origin:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="rpath_origin_v1").collect();
     ensure!(origin.len()==1 && origin[0]["ok"]==true && origin[0]["count"]==120 &&
-        origin[0]["active"]==0 && origin[0]["expired"]==json!([]) && origin[0]["late"]==json!([]) && wakes.len()==p.batches.len(),"feedback or wake gaps");
+        origin[0]["notifications"]==120 && origin[0]["active"]==0 && origin[0]["expired"]==json!([]) && origin[0]["late"]==json!([]) && wakes.len()==p.batches.len(),"feedback or wake gaps");
     let receipts=origin[0]["receipts"].as_array().context("missing receipt history")?;
     ensure!(receipts.len()==120,"physical receipt count");
     let (mut last_enqueue,mut last_cut)=(0,0);
