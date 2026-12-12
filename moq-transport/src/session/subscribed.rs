@@ -91,12 +91,36 @@ pub struct Subscribed {
     accepted_largest: Option<Option<Location>>,
 }
 
+/// Optional, request-local admission for tracks with one object per subgroup.
+/// Called after filtering. Returning None skips this copy without opening a
+/// stream. Implementations must not wait for a timer or do I/O here.
+pub trait SingleObjectPolicy: Send + Sync {
+    fn before_open(&self, object: &serve::SubgroupObject) -> Option<Box<dyn ObjectHandoff>>;
+}
+
+/// One admitted object. An abandoned guard (open/write error, cancellation
+/// or teardown) is dropped without finish. No acknowledgement is implied.
+pub trait ObjectHandoff: Send {
+    /// Immediately before the first payload write attempt.
+    fn first_write(&mut self);
+    /// The final payload byte was accepted. Reader completion or reset
+    /// can still arrive later.
+    fn last_write(&mut self);
+    fn finish(self: Box<Self>, status: HandoffStatus);
+}
+
+pub enum HandoffStatus {
+    Forwarded,
+    Reset,
+}
+
 pub(super) struct ObjectForwarder {
     /// The sessions Publisher manager, used to create streams and datagrams.
     publisher: Publisher,
     state: State<ObjectForwarderState>,
     track_alias: u64,
     mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+    policy: Option<Arc<dyn SingleObjectPolicy>>,
 }
 
 /// The forwarder's stored terminal, if any: `Cancel` after a peer
@@ -210,6 +234,7 @@ impl ObjectForwarder {
             state: send,
             track_alias,
             mlog,
+            policy: None,
         };
         let recv = ObjectForwarderRecv { state: recv };
         (send, recv)
@@ -259,6 +284,7 @@ impl ObjectForwarder {
                 self.serve_subgroups(subgroups, delivery_filter, delivery_timeout)
                     .await
             }
+            TrackReaderMode::Datagrams(_) if self.policy.is_some() => Err(ServeError::Mode.into()),
             TrackReaderMode::Datagrams(datagrams) => {
                 self.serve_datagrams(datagrams, delivery_filter).await
             }
@@ -394,6 +420,23 @@ impl Subscribed {
         finish_serve(&self.forwarder.state, res)
     }
 
+    /// Serve a live relay request, optionally requiring single-object
+    /// subgroups. Observe UNSUBSCRIBE even while waiting for the first stream
+    /// to establish the upstream track mode.
+    pub async fn serve_accepted_live(
+        mut self,
+        track: serve::TrackReader,
+        policy: Option<Arc<dyn SingleObjectPolicy>>,
+    ) -> Result<(), SessionError> {
+        self.forwarder.policy = policy;
+        let state = self.forwarder.state.clone();
+        tokio::select! {
+            biased;
+            closed = forwarder_closed(&state) => closed.map_err(Into::into),
+            result = self.serve_accepted(track) => result,
+        }
+    }
+
     async fn serve_accepted_inner(
         &mut self,
         track: serve::TrackReader,
@@ -516,6 +559,7 @@ impl ObjectForwarder {
         let state = self.state.clone();
         let mlog = self.mlog.clone();
         let track_alias = self.track_alias;
+        let policy = self.policy.clone();
         Self::forward_subgroups(subgroups, self.closed(), move |subgroup| {
             let header = data::SubgroupHeader {
                 header_type: data::StreamHeaderType::SubgroupIdExt,
@@ -525,7 +569,7 @@ impl ObjectForwarder {
                 publisher_priority: subgroup.priority,
             };
             Self::serve_subgroup(header, subgroup, publisher.clone(), state.clone(),
-                mlog.clone(), delivery_filter, delivery_timeout)
+                mlog.clone(), delivery_filter, delivery_timeout, policy.clone())
         }).await
     }
 
@@ -607,6 +651,7 @@ impl ObjectForwarder {
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
         delivery_filter: DeliveryFilter,
         delivery_timeout: Option<std::time::Duration>,
+        policy: Option<Arc<dyn SingleObjectPolicy>>,
     ) -> Result<(), SessionError> {
         tracing::trace!(
             "[PUBLISHER] serve_subgroup: starting - group_id={}, subgroup_id={:?}, priority={}",
@@ -621,6 +666,13 @@ impl ObjectForwarder {
             return Ok(());
         };
 
+        let handoff = match policy {
+            Some(policy) => match policy.before_open(&first_object.info) {
+                Some(handoff) => Some(handoff),
+                None => return Ok(()),
+            },
+            None => None,
+        };
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
         let mut send_stream = match first_deadline {
             Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
@@ -666,6 +718,7 @@ impl ObjectForwarder {
             mlog,
             delivery_filter,
             delivery_timeout,
+            handoff,
         )
         .await
     }
@@ -756,7 +809,9 @@ impl ObjectForwarder {
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
         delivery_filter: DeliveryFilter,
         delivery_timeout: Option<std::time::Duration>,
+        mut handoff: Option<Box<dyn ObjectHandoff>>,
     ) -> Result<(), SessionError> {
+        let single_object = handoff.is_some();
         let mut object_count = 0;
         let mut next_object = Some(first_object);
         loop {
@@ -770,6 +825,9 @@ impl ObjectForwarder {
                 }
             };
 
+            if single_object && object_count > 0 {
+                return Err(ServeError::Mode.into());
+            }
             let subgroup_object = data::SubgroupObjectExt {
                 // TODO(itzmanish): compute real delta when the receive side uses object IDs
                 // for ordering. Both sender and receiver must agree on the same prev tracking
@@ -860,7 +918,17 @@ impl ObjectForwarder {
                         chunk.len()
                     );
                     bytes_sent += chunk.len();
+                    if chunks_sent == 0 {
+                        if let Some(observer) = &mut handoff {
+                            observer.first_write();
+                        }
+                    }
                     output.write(&chunk).await?;
+                    if bytes_sent == subgroup_object.payload_length {
+                        if let Some(observer) = &mut handoff {
+                            observer.last_write();
+                        }
+                    }
                     chunks_sent += 1;
                 }
 
@@ -878,6 +946,9 @@ impl ObjectForwarder {
                         Ok(result) => result?,
                         Err(_) => {
                             let reset = output.reset(DELIVERY_TIMEOUT_RESET_CODE);
+                            if let Some(observer) = handoff.take() {
+                                observer.finish(HandoffStatus::Reset);
+                            }
                             Self::record_delivery_timeout(
                                 &state,
                                 &mlog,
@@ -896,6 +967,9 @@ impl ObjectForwarder {
                 None => send_object.await?,
             };
             let (bytes_sent, chunks_sent) = sent;
+            if let Some(observer) = handoff.take() {
+                observer.finish(HandoffStatus::Forwarded);
+            }
             crate::object_trace::emit(
                 crate::object_trace::Boundary::ForwardAccepted,
                 &subgroup_object_reader.info, header.track_alias,
@@ -982,6 +1056,7 @@ impl ObjectForwarder {
             None,
             delivery_filter,
             delivery_timeout,
+            None,
         )
         .await?;
 

@@ -182,6 +182,9 @@ impl Consumer {
                 },
                 Some(request) = requests.recv() => {
                     let mut subscriber = self.subscriber.clone();
+                    let mv = self.locals.mv.as_ref().map(|run| {
+                        (run.clone(), request.writer.info.clone())
+                    });
 
                     tasks.push(async move {
                         let info = request.writer.clone();
@@ -193,7 +196,19 @@ impl Consumer {
                             "forwarding subscribe: {:?}", info
                         );
 
-                        let subscribe = match subscriber.subscribe_open(request.writer).await {
+                        // A fresh, parameter-free SUBSCRIBE belongs to this
+                        // shared cache entry, never to any single viewer.
+                        let mut cancelled = request.cancelled;
+                        let open = subscriber.subscribe_open(request.writer);
+                        let result = if mv.is_some() {
+                            tokio::select! {
+                                result = open => result,
+                                _ = cancelled.wait_for(|v| *v) => return Ok(()),
+                            }
+                        } else {
+                            open.await
+                        };
+                        let subscribe = match result {
                             Ok(subscribe) => subscribe,
                             Err(err) => {
                                 tracing::warn!(
@@ -205,7 +220,8 @@ impl Consumer {
                                 return Ok(());
                             }
                         };
-                        let mut cancelled = request.cancelled;
+                        // Count only a publisher-acknowledged, still held handle.
+                        let _live = mv.and_then(|(run, identity)| run.upstream(identity));
                         let result = tokio::select! {
                             result = subscribe.closed() => result,
                             _ = cancelled.wait_for(|cancelled| *cancelled) => {

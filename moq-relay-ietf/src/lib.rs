@@ -38,6 +38,7 @@ mod consumer;
 mod coordinator;
 mod local;
 pub mod metrics;
+pub mod mv;
 mod producer;
 mod relay;
 mod remote;

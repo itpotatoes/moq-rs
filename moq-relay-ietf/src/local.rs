@@ -109,6 +109,8 @@ struct LocalTrackLease {
 /// relay which upstream publisher can be asked for a missing track.
 #[derive(Clone)]
 pub struct Locals {
+    /// Shared only by the producers and consumers of this relay instance.
+    pub(crate) mv: Option<Arc<crate::mv::Run>>,
     /// Actual media tracks, indexed by (scope, full track name).
     tracks: Arc<Mutex<HashMap<ScopeKey, HashMap<FullTrackName, TrackEntry>>>>,
 
@@ -126,6 +128,7 @@ impl Default for Locals {
 impl Locals {
     pub fn new() -> Self {
         Self {
+            mv: None,
             tracks: Default::default(),
             namespaces: Default::default(),
         }
