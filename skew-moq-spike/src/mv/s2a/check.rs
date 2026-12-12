@@ -5,10 +5,22 @@
 //!
 //! Each check reports `pass`, `fail` or `unsupported` (no qualifying
 //! support); an unsupported check is never reported clean.
+//!
+//! T1: before any recount is trusted, the evidence is bound to the run the
+//! launcher declared before any process started (its prelaunch manifest):
+//! the journal's typed profile, driver, plan digest and owner context must
+//! equal the offered profile, whose digest must equal the manifest's; every
+//! evidence file must name the same run; the footer's digest must cover the
+//! exact journal. T2: exactly one exposure, one callback chain and one
+//! terminal per committed full key, each terminal's class recomputed from its
+//! own chain and stop evidence. T3: an evaluation that returns an error is
+//! never counted as support or as a change; it fails the check. A failed run
+//! keeps its recount for diagnosis, never for qualification.
 //! localhost, unshaped — wiring check, not a result.
+use super::profile::Verification;
 use mv_chooser::{
-    audit::{self, Header, Input, Summary}, evaluate, Action, Arm, Batch, Choice, Class, Counts, Decision, Event,
-    Rate, Signals, ARMS,
+    audit::{self, Header, Input, Summary}, evaluate, json_bytes, sha256, Action, Arm, Batch, Choice, Class, Counts,
+    Decision, Evaluation, Event, Part, Rate, Signals, ARMS,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -67,12 +79,38 @@ struct BatchRow {
     transition: Batch,
 }
 
-/// The run's evidence. Only the decision log is required.
+/// The run's evidence. Only the decision log is required; qualification
+/// needs all of it, the prelaunch manifest included (T1).
 pub struct Evidence<'a> {
     pub log: &'a [u8],
     pub events: Option<&'a str>,
     pub inputs: Option<&'a str>,
     pub profile: Option<&'a [u8]>,
+    pub prelaunch: Option<&'a [u8]>,
+}
+
+/// The arm evaluation the controls use: the linked crate's, or an injected
+/// one in tests (T3).
+pub type Evaluator = dyn Fn(Arm, u64, &[Part], u64, Signals<'_>) -> mv_chooser::Result<Evaluation>;
+
+/// Evaluation errors (T3): every one fails the `evaluation` check; none is
+/// counted as support, as a trial or as a change.
+#[derive(Default)]
+struct EvalErrors {
+    count: u64,
+    by_purpose: BTreeMap<&'static str, u64>,
+    first: Value,
+}
+
+impl EvalErrors {
+    fn note(&mut self, d: &Decision, arm: Arm, purpose: &'static str, why: &str) {
+        self.count += 1;
+        *self.by_purpose.entry(purpose).or_default() += 1;
+        if self.first.is_null() {
+            self.first = json!({"batch":d.batch, "ordinal":d.ordinal, "t_us":d.t_us, "arm":format!("{arm:?}"),
+                "purpose":purpose, "reason":why});
+        }
+    }
 }
 
 pub struct Report {
@@ -148,6 +186,10 @@ fn parse(log: &[u8]) -> Result<Parsed, String> {
 }
 
 pub fn check(ev: &Evidence) -> Report {
+    check_with(ev, &evaluate)
+}
+
+pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
     let mut r = serde_json::Map::new();
     let mut vs = Verdicts::default();
     r.insert("label".into(), json!(LABEL));
@@ -203,6 +245,7 @@ pub fn check(ev: &Evidence) -> Report {
     let (mut pos_support, mut pos_changes) = (0u64, 0u64);
     let mut reversed = Counts::default();
     let (mut rev_support, mut expected_flips, mut expected_inversions) = (0u64, 0u64, 0u64);
+    let mut errors = EvalErrors::default();
     let mut admissions: Vec<(u64, u64, Decision)> = Vec::new();
     for (_, d) in &parsed.decisions {
         let recommended = d.recommended.map(|a| a.token.id);
@@ -237,14 +280,31 @@ pub fn check(ev: &Evidence) -> Report {
             }
             let base = Signals { p0: rates.p0, fast: rates.fast, opening8: &h.profile.opening8,
                 snapshot: snap.as_ref().map(|(l, c)| (l.as_slice(), c.as_slice())) };
-            fresh = evaluate(h.driver, d.t_us, &parts, available, base).ok().and_then(|x| x.choice.chosen);
+            // T3: an error of the fresh driver evaluation propagates: it is a
+            // mismatch and an evaluation error, never an idle choice.
+            fresh = match eval(h.driver, d.t_us, &parts, available, base) {
+                Ok(x) => x.choice.chosen,
+                Err(why) => {
+                    errors.note(d, h.driver, "fresh_driver", &why);
+                    fresh_mismatch += 1;
+                    if first_fresh_mismatch.is_null() {
+                        first_fresh_mismatch = json!({"batch":d.batch, "ordinal":d.ordinal, "t_us":d.t_us,
+                            "fresh_driver_error":why, "actual_admission":recommended});
+                    }
+                    continue;
+                }
+            };
             if d.opportunity {
                 opportunities += 1;
                 for arm in ARMS {
                     let logged = &e[arm as usize];
-                    let Ok(again) = evaluate(arm, d.t_us, &parts, available, base) else {
-                        reeval_mismatch += 1;
-                        continue;
+                    let again = match eval(arm, d.t_us, &parts, available, base) {
+                        Ok(again) => again,
+                        Err(why) => {
+                            errors.note(d, arm, "reevaluation", &why);
+                            reeval_mismatch += 1;
+                            continue;
+                        }
                     };
                     if logged.arm != arm || !same(&logged.choice, &again.choice) || again.candidates != logged.candidates {
                         reeval_mismatch += 1;
@@ -290,23 +350,33 @@ pub fn check(ev: &Evidence) -> Report {
                             let signals = Signals { fast, opening8: &opening,
                                 snapshot: snap.as_ref().map(|_| (live.as_slice(), cuts.as_slice())), ..base };
                             let entry = poison.get_mut(&format!("{arm:?}")).unwrap();
-                            entry.0 += 1;
-                            match evaluate(arm, d.t_us, &parts, available, signals) {
-                                Ok(p) if same(&logged.choice, &p.choice) => {}
-                                _ => entry.1 += 1,
+                            match eval(arm, d.t_us, &parts, available, signals) {
+                                Ok(p) => {
+                                    entry.0 += 1;
+                                    if !same(&logged.choice, &p.choice) {
+                                        entry.1 += 1;
+                                    }
+                                }
+                                Err(why) => errors.note(d, arm, "poison", &why),
                             }
                         }
                     }
                 }
-                // Positive control: GI reads live rates once a report is installed.
+                // Positive control: GI reads live rates once a report is
+                // installed. Support and changes count only a successful
+                // counterfactual evaluation (T3).
                 if let Some((live, cuts)) = snap.as_ref() {
                     if live.iter().any(|&x| x != 0) {
-                        pos_support += 1;
                         let zero = vec![0; live.len()];
                         let signals = Signals { snapshot: Some((zero.as_slice(), cuts.as_slice())), ..base };
-                        match evaluate(Arm::GI, d.t_us, &parts, available, signals) {
-                            Ok(p) if same(&e[Arm::GI as usize].choice, &p.choice) => {}
-                            _ => pos_changes += 1,
+                        match eval(Arm::GI, d.t_us, &parts, available, signals) {
+                            Ok(p) => {
+                                pos_support += 1;
+                                if !same(&e[Arm::GI as usize].choice, &p.choice) {
+                                    pos_changes += 1;
+                                }
+                            }
+                            Err(why) => errors.note(d, Arm::GI, "positive_control", &why),
                         }
                     }
                 }
@@ -317,13 +387,18 @@ pub fn check(ev: &Evidence) -> Report {
                 let rev = Choice { chosen: flipped.first().copied(), unconstrained: original.unconstrained,
                                    order: flipped, tied: original.tied };
                 let fitting = e[0].candidates.iter().filter(|c| c.fit && !c.expired && c.part.ready).count();
-                if reversed.add(d, fitting, original, &rev).is_ok() {
-                    let k = original.order.len() as u64;
-                    if k >= 2 {
-                        rev_support += 1;
-                        expected_flips += 1;
-                        expected_inversions += k * (k - 1) / 2;
+                // T3: the counter's error propagates (the crate's own census
+                // would have rejected the same opportunity).
+                match reversed.add(d, fitting, original, &rev) {
+                    Ok(()) => {
+                        let k = original.order.len() as u64;
+                        if k >= 2 {
+                            rev_support += 1;
+                            expected_flips += 1;
+                            expected_inversions += k * (k - 1) / 2;
+                        }
                     }
+                    Err(why) => errors.note(d, h.driver, "reversal_counter", &why),
                 }
             }
         }
@@ -354,6 +429,9 @@ pub fn check(ev: &Evidence) -> Report {
     r.insert("poison".into(), json!({"table":"fixed: startup fast only; after the first report PR,B2 fast; GS opening,cuts; GI,N2 live,cuts; SN fast,live,cuts (p0 always)",
         "trial_rule":"counted only when the poison changes an input actually present", "by_arm":by_arm}));
     vs.set("poison", if poison_fail { "fail" } else { status(poison_trials > 0, true) }, &mut r);
+    r.insert("evaluation_errors".into(), json!({"count":errors.count, "by_purpose":errors.by_purpose,
+        "first":errors.first, "rule":"an evaluation error is never support, a trial or a change; any error fails"}));
+    vs.set("evaluation", if errors.count == 0 { "pass" } else { "fail" }, &mut r);
     r.insert("positive_control_gi_live".into(), json!({"support":pos_support, "changes":pos_changes}));
     vs.set("positive_control", status(pos_support > 0, pos_changes > 0), &mut r);
     r.insert("reversed_rank".into(), json!({"support":rev_support, "rank_flips":reversed.rank_flips,
@@ -416,13 +494,21 @@ pub fn check(ev: &Evidence) -> Report {
         None => vs.set("census_pairs", "fail", &mut r),
     }
 
-    // 5. Sidecar evidence: exposure by full key, terminals, batch time (S1),
-    //    provenance of every input (S6), scripted inputs (S5).
-    if let Some(events) = ev.events {
-        sidecar_checks(&parsed, events, ev.inputs, ev.profile, &admissions, &mut r, &mut vs);
-    } else {
-        vs.set("sidecar", "unsupported", &mut r);
+    // 5. Binding to the prelaunch run (T1), then the sidecar evidence:
+    //    exposure, callback chain and terminal per full key (T2), batch time
+    //    (S1), provenance of every input (S6), task ends (S2, T4, T5),
+    //    footer, scripted inputs (S5).
+    let side = ev.events.map(parse_lines);
+    let mirror = ev.inputs.map(parse_lines);
+    binding(&parsed, ev, side.as_ref(), mirror.as_ref(), &mut r, &mut vs);
+    match &side {
+        Some(side) => sidecar_checks(&parsed, side, mirror.as_ref(), ev.profile, &admissions, &mut r, &mut vs),
+        None => vs.set("sidecar", "unsupported", &mut r),
     }
+    let qualifying = vs.failed.is_empty() && vs.unsupported.is_empty();
+    r.insert("qualifying".into(), json!(qualifying));
+    r.insert("recount_role".into(), json!(if qualifying { "qualifying" } else {
+        "diagnostic only: a failed or unsupported check keeps this run out of qualification" }));
     finish(r, vs)
 }
 
@@ -433,11 +519,136 @@ fn finish(mut r: serde_json::Map<String, Value>, vs: Verdicts) -> Report {
     Report { json: Value::Object(r), failed: vs.failed, unsupported: vs.unsupported }
 }
 
+/// One evidence file split into rows; a line that is not a JSON object is a
+/// parse gap (T2), and so is a final line without its newline.
+pub(crate) struct Lines {
+    rows: Vec<Value>,
+    gaps: u64,
+    first_gap_line: Option<usize>,
+}
+
+fn parse_lines(text: &str) -> Lines {
+    let mut out = Lines { rows: Vec::new(), gaps: 0, first_gap_line: None };
+    let segments: Vec<&str> = text.split('\n').collect();
+    let last = segments.len().saturating_sub(1);
+    for (i, line) in segments.iter().enumerate() {
+        if i == last && line.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Value>(line) {
+            Ok(v) if v.is_object() && (i < last || text.ends_with('\n')) => out.rows.push(v),
+            _ => {
+                out.gaps += 1;
+                out.first_gap_line.get_or_insert(i + 1);
+            }
+        }
+    }
+    out
+}
+
+/// Records the publisher writes. Anything else is a gap in the evidence.
+const KNOWN_RECORDS: [&str; 22] = ["s2a_start", "s2a_bound", "s2a_transport", "s2a_announce_ok", "s2a_subscribed",
+    "s2a_refused", "s2a_route", "s2a_route_lost", "s2a_wake", "s2a_state", "s2a_expose", "s2a_callback",
+    "s2a_stop_request", "s2a_shutdown", "s2a_early_stop", "s2a_teardown", "s2a_task_end", "s2a_task_drain",
+    "s2a_failure", "s2a_outstanding", "s2a_rejected_batch", "s2a_done"];
+
+/// T1: bind the evidence to the run the launcher declared before any process
+/// started. Every mismatch is named; a missing input makes the check
+/// unsupported (never clean).
+fn binding(p: &Parsed, ev: &Evidence, side: Option<&Lines>, mirror: Option<&Lines>,
+           r: &mut serde_json::Map<String, Value>, vs: &mut Verdicts) {
+    let (Some(side), Some(mirror), Some(raw), Some(pre)) = (side, mirror, ev.profile, ev.prelaunch) else {
+        r.insert("binding".into(), json!({"status":"unsupported",
+            "needs":"decision log, sidecar, input mirror, profile and prelaunch manifest"}));
+        vs.set("binding", "unsupported", r);
+        return;
+    };
+    let mut bad: Vec<String> = Vec::new();
+    let mut miss = |ok: bool, what: &str| if !ok { bad.push(what.to_owned()) };
+    let pre: Value = serde_json::from_slice(pre).unwrap_or(Value::Null);
+    let run_id = pre["run_id"].as_str().unwrap_or_default().to_owned();
+    let expected = pre["expected_profile_sha256"].as_str().unwrap_or_default().to_owned();
+    miss(pre["label"] == json!(LABEL), "prelaunch label");
+    miss(!run_id.is_empty(), "prelaunch run id");
+    let digest = sha256(raw);
+    miss(!expected.is_empty() && digest == expected, "profile digest differs from the prelaunch expected digest");
+    let h = &p.header;
+    match serde_json::from_slice::<Verification>(raw) {
+        Ok(v) => {
+            miss(v.check_literals().is_ok(), "profile literals");
+            miss(pre["driver"] == json!(format!("{:?}", v.driver)), "prelaunch driver differs from the profile driver");
+            miss(h.driver == v.driver, "journal driver differs from the profile driver");
+            miss(serde_json::to_value(&h.profile).ok() == serde_json::to_value(&v.crate_profile).ok(),
+                "journal typed profile differs from the offered profile");
+            let plan_digest = json_bytes(&h.plan).map(|b| sha256(&b)).unwrap_or_default();
+            miss(plan_digest == v.plan_sha256 && h.profile.plan_sha256 == v.plan_sha256,
+                "journal plan digest differs from the profile's pin");
+            miss(serde_json::to_value(&h.context).ok() == serde_json::to_value(v.owner(&run_id, 1)).ok(),
+                "journal context (run, generation, membership, owner) differs from the prelaunch run and profile");
+            miss(h.script.is_none(), "journal carries a script");
+            let bound: Vec<&Value> = side.rows.iter().filter(|x| x["rec"] == "s2a_bound").collect();
+            miss(bound.len() == 1, "exactly one s2a_bound row");
+            if let Some(b) = bound.first() {
+                miss(b["profile_sha256"] == json!(digest) && b["expected_profile_sha256"] == json!(expected),
+                    "s2a_bound digests");
+                miss(b["driver"] == json!(format!("{:?}", v.driver)), "s2a_bound driver");
+                miss(b["seed"] == json!(v.seed), "s2a_bound seed");
+                miss(b["members"] == json!(v.lanes.iter().map(|l| l.member.clone()).collect::<Vec<_>>()),
+                    "s2a_bound members");
+                miss(serde_json::to_value(v.relay_ingress).ok().as_ref() == Some(&b["relay_ingress"]),
+                    "s2a_bound relay ingress");
+            }
+        }
+        Err(e) => miss(false, &format!("profile does not parse as the typed verification profile: {e}")),
+    }
+    let starts: Vec<&Value> = side.rows.iter().filter(|x| x["rec"] == "s2a_start").collect();
+    miss(starts.len() == 1 && side.rows.first().is_some_and(|x| x["rec"] == "s2a_start")
+        && starts[0]["expected_profile_sha256"] == json!(expected), "s2a_start row");
+    let foreign = side.rows.iter().filter(|x| x["run_id"] != json!(run_id)).count();
+    miss(foreign == 0, "sidecar rows of another run");
+    let foreign_mirror = mirror.rows.iter().filter(|x| x["run_id"] != json!(run_id)).count();
+    miss(foreign_mirror == 0, "input mirror rows of another run");
+    let done: Vec<&Value> = side.rows.iter().filter(|x| x["rec"] == "s2a_done").collect();
+    let footer = done.first().copied();
+    miss(done.len() == 1 && side.rows.last().is_some_and(|x| x["rec"] == "s2a_done"), "exactly one footer, last");
+    miss(footer.is_some_and(|f| f["status"] == "ok" && f["faults"] == json!(0) && f["first_failure"].is_null()),
+        "footer status ok with zero faults");
+    let log_digest = sha256(ev.log);
+    miss(footer.is_some_and(|f| f["summary"]["log_sha256"] == json!(log_digest)),
+        "footer digest does not cover this exact journal");
+    miss(footer.is_some_and(|f| f["summary"]["replay_exact"] == json!(true)), "footer replay");
+    r.insert("binding".into(), json!({"run_id":run_id, "expected_profile_sha256":expected, "profile_sha256":digest,
+        "journal_sha256":log_digest, "foreign_sidecar_rows":foreign, "foreign_mirror_rows":foreign_mirror,
+        "mismatches":bad, "rule":"prelaunch run, driver and digest; typed profile, plan digest and context of the \
+        journal; run identity of every file; footer digest over the exact journal"}));
+    vs.set("binding", if bad.is_empty() { "pass" } else { "fail" }, r);
+}
+
+/// The planned identity of one key, from the journal's plan (T2).
+fn planned(h: &Header) -> BTreeMap<u32, (String, u32, u64)> {
+    h.plan.objects.iter().map(|o| {
+        let kind = match o.part.layer { -1 => "tick", 0 => "pc0", 1 => "pc1", 2 => "pc2", _ => "invalid" };
+        let index = if o.part.layer == -1 { o.part.id } else { o.part.i };
+        (o.part.id, (kind.to_owned(), index, o.release_us))
+    }).collect()
+}
+
+fn event_key(e: &Value) -> Option<(u64, u64, u64, u64)> {
+    let (_, x) = e.as_object()?.iter().next()?;
+    key_of(if x.is_array() { &x[0] } else { x })
+}
+
 #[allow(clippy::too_many_arguments)]
-fn sidecar_checks(p: &Parsed, events: &str, inputs: Option<&str>, profile: Option<&[u8]>,
+fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Option<&[u8]>,
                   admissions: &[(u64, u64, Decision)], r: &mut serde_json::Map<String, Value>,
                   vs: &mut Verdicts) {
-    let rows: Vec<Value> = events.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let rows = &side.rows;
+    // Parse gaps and unknown records (T2).
+    let unknown = rows.iter().filter(|v| !v["rec"].as_str().is_some_and(|x| KNOWN_RECORDS.contains(&x))).count();
+    let mirror_gaps = mirror.map_or(0, |m| m.gaps);
+    r.insert("evidence_parse".into(), json!({"sidecar_gaps":side.gaps, "first_gap_line":side.first_gap_line,
+        "unknown_records":unknown, "mirror_gaps":mirror_gaps}));
+    vs.set("evidence_parse", if side.gaps == 0 && unknown == 0 && mirror_gaps == 0 { "pass" } else { "fail" }, r);
     let t0 = rows.iter().find(|v| v["rec"] == "s2a_start").and_then(|v| v["t0_us"].as_u64());
     // Batch times: the sidecar's sample, and the logged crate time.
     let mut batch_abs: BTreeMap<u64, u64> = BTreeMap::new();
@@ -451,41 +662,157 @@ fn sidecar_checks(p: &Parsed, events: &str, inputs: Option<&str>, profile: Optio
     r.insert("batch_times_consistent".into(), json!(times_consistent));
     vs.set("batch_times", if times_consistent { "pass" } else { "fail" }, r);
 
-    // Exposure by full key, batch, grant time and visibility.
+    // Exposure by full key, batch, grant time, visibility and planned
+    // identity (T2): exactly one per committed key, none other.
+    let plan = planned(&p.header);
     let mut exposed: BTreeMap<(u64, u64, u64, u64), Vec<&Value>> = BTreeMap::new();
+    let mut unkeyed = 0u64;
     for v in rows.iter().filter(|v| v["rec"] == "s2a_expose") {
-        if let Some(k) = key_of(&v["token"]) {
-            exposed.entry(k).or_default().push(v);
+        match key_of(&v["token"]) {
+            Some(k) => exposed.entry(k).or_default().push(v),
+            None => unkeyed += 1,
         }
     }
-    let (mut equal, mut not_visible, mut missing) = (0u64, 0u64, 0u64);
-    let mut committed = BTreeSet::new();
+    let (mut equal, mut not_visible, mut missing, mut identity) = (0u64, 0u64, 0u64, 0u64);
+    let mut first_identity = Value::Null;
+    let mut committed: BTreeMap<(u64, u64, u64, u64), (u64, u32, Class)> = BTreeMap::new();
     for (batch, t, d) in admissions {
         let a = d.recommended.unwrap();
         let k = key_json(a.token);
-        committed.insert(k);
+        committed.insert(k, (*batch, a.bytes, a.class));
         match exposed.get(&k).map(Vec::as_slice) {
             Some([v]) if v["batch"].as_u64() == Some(*batch) && v["grant_us"].as_u64() == Some(*t)
                 && v["bytes"].as_u64() == Some(u64::from(a.bytes)) => {
-                if v["result"] == "visible" { equal += 1 } else { not_visible += 1 }
+                let want = plan.get(&a.token.id);
+                let ident = want.is_some_and(|(kind, index, release)| v["id"] == json!(a.token.id)
+                    && v["kind"] == json!(kind) && v["index"] == json!(index) && v["release_us"] == json!(release)
+                    && v["class"] == json!(format!("{:?}", a.class))
+                    && v["expose_us"].as_u64().is_some_and(|x| batch_abs.get(batch).is_some_and(|&b| x >= b)));
+                if !ident {
+                    identity += 1;
+                    if first_identity.is_null() {
+                        first_identity = json!({"token":k, "row":v, "planned":want});
+                    }
+                } else if v["result"] == "visible" {
+                    equal += 1
+                } else {
+                    not_visible += 1
+                }
             }
             _ => missing += 1,
         }
     }
-    let extra = exposed.keys().filter(|k| !committed.contains(k)).count();
+    let extra = exposed.keys().filter(|k| !committed.contains_key(k)).count() as u64 + unkeyed;
     r.insert("exposures".into(), json!({"committed":committed.len(), "exposed_rows":exposed.values().map(Vec::len).sum::<usize>(),
-        "full_key_visible":equal, "not_visible":not_visible, "missing_or_mismatched":missing, "exposed_not_committed":extra}));
+        "full_key_visible":equal, "not_visible":not_visible, "missing_or_mismatched":missing,
+        "planned_identity_mismatch":identity, "first_identity_mismatch":first_identity, "exposed_not_committed":extra}));
     vs.set("exposures", status(!committed.is_empty() || !exposed.is_empty(),
-        not_visible == 0 && missing == 0 && extra == 0), r);
+        not_visible == 0 && missing == 0 && extra == 0 && identity == 0), r);
 
-    // Consumed callbacks: events, classes and batch time (S1).
-    let consumed: Vec<&Value> = rows.iter().filter(|v| v["rec"] == "s2a_callback" && !v["event"].is_null()
-        && v["batch"].is_u64()).collect();
+    // Callback chains (T2): every callback row carries its own key, and the
+    // event it forwarded names the same key; per key the sequence numbers
+    // cover 0..n without gap or overlap; exactly one terminal per committed
+    // key and none for any other key; no anomaly.
+    let callbacks: Vec<&Value> = rows.iter().filter(|v| v["rec"] == "s2a_callback").collect();
+    let mut chains: BTreeMap<(u64, u64, u64, u64), Vec<&Value>> = BTreeMap::new();
+    let (mut token_mismatch, mut unkeyed_cb, mut anomalies) = (0u64, 0u64, 0u64);
+    for v in &callbacks {
+        if !v["anomaly"].is_null() {
+            anomalies += 1;
+        }
+        let Some(k) = key_of(&v["token"]) else { unkeyed_cb += 1; continue };
+        if !v["event"].is_null() && event_key(&v["event"]) != Some(k) {
+            token_mismatch += 1;
+        }
+        chains.entry(k).or_default().push(v);
+    }
+    let stops: BTreeMap<(u64, u64, u64, u64), Vec<&Value>> = rows.iter().filter(|v| v["rec"] == "s2a_stop_request")
+        .filter_map(|v| key_of(&v["token"]).map(|k| (k, v))).fold(BTreeMap::new(), |mut m, (k, v)| {
+            m.entry(k).or_insert_with(Vec::new).push(v);
+            m
+        });
+    let (mut seq_gaps, mut terminal_count_bad, mut uncommitted, mut after_terminal) = (0u64, 0u64, 0u64, 0u64);
+    let (mut class_mismatch, mut faults, mut cleanup) = (0u64, 0u64, 0u64);
+    let mut first_terminal_problem = Value::Null;
+    let mut terminal_stamp: BTreeMap<(u64, u64, u64, u64), u64> = BTreeMap::new();
+    for (k, chain) in &chains {
+        if !committed.contains_key(k) {
+            uncommitted += 1;
+            continue;
+        }
+        let mut chain = chain.clone();
+        chain.sort_by_key(|v| v["seq"].as_u64().unwrap_or(u64::MAX));
+        // Coverage of 0..n by [seq, seq_end] intervals.
+        let mut next = 0u64;
+        for v in &chain {
+            let (a, b) = (v["seq"].as_u64(), v["seq_end"].as_u64().or(v["seq"].as_u64()));
+            match (a, b) {
+                (Some(a), Some(b)) if a == next && b >= a => next = b + 1,
+                _ => seq_gaps += 1,
+            }
+        }
+        let terminals: Vec<&&Value> = chain.iter().filter(|v| v["event"].get("Finish").is_some()).collect();
+        if terminals.len() != 1 {
+            terminal_count_bad += 1;
+            continue;
+        }
+        let term = terminals[0];
+        let tseq = term["seq"].as_u64().unwrap_or(0);
+        let tus = term["t_us"].as_u64().unwrap_or(u64::MAX);
+        terminal_stamp.insert(*k, tus);
+        if chain.iter().any(|v| v["seq"].as_u64().is_some_and(|s| s > tseq) && !v["event"].is_null()) {
+            after_terminal += 1;
+        }
+        // Recompute the class from the chain and the stop evidence alone.
+        let before: Vec<&&Value> = chain.iter().filter(|v| v["seq"].as_u64().is_some_and(|s| s < tseq)).collect();
+        let has = |name: &str| before.iter().any(|v| v["event"].get(name).is_some());
+        let prefix = before.iter().filter_map(|v| v["event"]["Prefix"][1].as_u64()).max();
+        let claimed = before.iter().any(|v| v["note"] == "Claimed");
+        let acked = before.iter().any(|v| v["note"].as_str().is_some_and(|n| n.starts_with("StopAck")) && v["anomaly"].is_null());
+        let dropped = term["note"].as_str().is_some_and(|n| n.starts_with("Dropped"));
+        let stop = |why: &str| stops.get(k).is_some_and(|s| s.iter().any(|x| x["why"] == why
+            && x["t_us"].as_u64().is_some_and(|t| t <= tus)));
+        let planned_bytes = committed[k].1;
+        let terminal = term["event"]["Finish"][1].as_str().unwrap_or("");
+        let recomputed = match terminal {
+            "Success" if has("Open") && has("Start") && prefix == Some(u64::from(planned_bytes)) => "expected",
+            "Shutdown" if stop("Shutdown") && (!dropped || (claimed && acked)) => "expected",
+            "Skip" if stop("Cancel") && !dropped => "expected",
+            "TaskDrop" if stop("Cancel") && (!dropped || (claimed && acked)) => "expected",
+            "TaskDrop" if stop("Cleanup") => "cleanup",
+            _ => "fault",
+        };
+        let logged = term["class"].as_str().unwrap_or("");
+        if logged != recomputed {
+            class_mismatch += 1;
+        }
+        faults += u64::from(recomputed == "fault" || logged == "fault");
+        cleanup += u64::from(recomputed == "cleanup");
+        if (logged != recomputed || recomputed != "expected") && first_terminal_problem.is_null() {
+            first_terminal_problem = json!({"token":k, "terminal":terminal, "note":term["note"], "logged_class":logged,
+                "recomputed_class":recomputed});
+        }
+    }
+    let missing_terminal = committed.keys().filter(|k| !chains.contains_key(k)).count() as u64 + terminal_count_bad;
+    r.insert("callback_chain".into(), json!({"callback_rows":callbacks.len(), "keys":chains.len(),
+        "token_differs_from_event_key":token_mismatch, "rows_without_key":unkeyed_cb, "sequence_gaps":seq_gaps,
+        "keys_not_committed":uncommitted, "committed_without_exactly_one_terminal":missing_terminal,
+        "forwarded_after_terminal":after_terminal, "anomalies":anomalies}));
+    vs.set("callback_chain", status(!committed.is_empty() || !callbacks.is_empty(),
+        token_mismatch == 0 && unkeyed_cb == 0 && seq_gaps == 0 && uncommitted == 0 && missing_terminal == 0
+            && after_terminal == 0 && anomalies == 0), r);
+    r.insert("terminals".into(), json!({"class_recomputed_differs":class_mismatch, "faults":faults,
+        "cleanup":cleanup, "first_problem":first_terminal_problem,
+        "rule":"Success needs Open, Start and the full prefix; Shutdown, Skip and TaskDrop need a prior stop request \
+                of their kind, and a dropped handoff also needs the transport's StopAck; anything else is a fault"}));
+    vs.set("terminals", status(!committed.is_empty(), class_mismatch == 0 && faults == 0 && cleanup == 0), r);
+    r.insert("terminal_faults_in_sidecar".into(), json!(faults));
+
+    // Consumed callbacks and batch time (S1).
+    let consumed: Vec<&&Value> = callbacks.iter().filter(|v| !v["event"].is_null() && v["batch"].is_u64()).collect();
     let mut late = 0u64;
     let mut first_late = Value::Null;
     let mut forwarded: BTreeMap<u64, Vec<Value>> = BTreeMap::new();
-    let mut terminal_stamp: BTreeMap<(u64, u64, u64, u64), u64> = BTreeMap::new();
-    let mut faults = 0u64;
     for v in &consumed {
         let b = v["batch"].as_u64().unwrap();
         let t = v["t_us"].as_u64().unwrap_or(u64::MAX);
@@ -496,12 +823,6 @@ fn sidecar_checks(p: &Parsed, events: &str, inputs: Option<&str>, profile: Optio
             }
         }
         forwarded.entry(b).or_default().push(v["event"].clone());
-        if v["event"].get("Finish").is_some() {
-            if let Some(k) = key_of(&v["token"]) {
-                terminal_stamp.insert(k, t);
-            }
-            faults += u64::from(v["class"] == "fault");
-        }
     }
     // An optional grant never precedes its predecessor's terminal (one slot).
     let mut optional: Vec<(u64, (u64, u64, u64, u64))> = admissions.iter()
@@ -526,7 +847,6 @@ fn sidecar_checks(p: &Parsed, events: &str, inputs: Option<&str>, profile: Optio
         "first_after":first_late, "optional_successor_before_predecessor_terminal":successor,
         "first_successor_violation":first_successor}));
     vs.set("batch_time", status(!consumed.is_empty(), late == 0 && successor == 0), r);
-    r.insert("terminal_faults_in_sidecar".into(), json!(faults));
 
     // Every lifecycle input of a batch is a forwarded callback of that batch,
     // and every completion matches one of them.
@@ -551,16 +871,53 @@ fn sidecar_checks(p: &Parsed, events: &str, inputs: Option<&str>, profile: Optio
             }
         }
     }
+    let journal_batches: BTreeSet<u64> = p.batches.iter().map(|b| b.transition.batch).collect();
+    let forwarded_unknown_batch = forwarded.keys().filter(|b| !journal_batches.contains(b)).count();
     // The input mirror equals the logged batch inputs.
-    let mirror = inputs.map(|text| {
-        let mirrored: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
-        mirrored.len() == p.batches.len() && mirrored.iter().zip(&p.batches).all(|(m, b)|
+    let mirror_equal = mirror.map(|m| {
+        m.rows.len() == p.batches.len() && m.rows.iter().zip(&p.batches).all(|(m, b)|
             m["batch"].as_u64() == Some(b.transition.batch) && serde_json::to_value(&b.input).ok().as_ref() == Some(&m["input"]))
     });
     r.insert("provenance".into(), json!({"batches_with_lifecycle_mismatch":lifecycle_mismatch,
-        "completions_without_their_callback":completion_unmatched, "input_mirror_equal":mirror}));
-    vs.set("provenance", if lifecycle_mismatch == 0 && completion_unmatched == 0 && mirror != Some(false) {
-        if mirror.is_some() { "pass" } else { "unsupported" } } else { "fail" }, r);
+        "completions_without_their_callback":completion_unmatched,
+        "forwarded_in_a_batch_the_journal_lacks":forwarded_unknown_batch, "input_mirror_equal":mirror_equal}));
+    vs.set("provenance", if lifecycle_mismatch == 0 && completion_unmatched == 0 && forwarded_unknown_batch == 0
+        && mirror_equal != Some(false) {
+        if mirror_equal.is_some() { "pass" } else { "unsupported" } } else { "fail" }, r);
+
+    // Task ends (S2, T4, T5): exactly one excused stop-observed end per
+    // spawned task (the session and one serve task per accepted SUBSCRIBE),
+    // both sets drained in time with nothing unjoined, and one shutdown row
+    // for the journal's Shutdown.
+    let mut want_tasks: Vec<String> = vec!["session".to_owned()];
+    want_tasks.extend(rows.iter().filter(|v| v["rec"] == "s2a_subscribed")
+        .filter_map(|v| v["track"].as_str().map(|t| format!("serve {t}"))));
+    want_tasks.sort();
+    let ends: Vec<&Value> = rows.iter().filter(|v| v["rec"] == "s2a_task_end").collect();
+    let mut got_tasks: Vec<String> = ends.iter().filter_map(|v| v["task"].as_str().map(str::to_owned)).collect();
+    got_tasks.sort();
+    let unexcused = ends.iter().filter(|v| v["class"] != "excused" || v["how"] != "stopped").count();
+    let drains: Vec<&Value> = rows.iter().filter(|v| v["rec"] == "s2a_task_drain").collect();
+    let drains_ok = drains.len() == 2 && drains.iter().all(|v| v["timed_out"] == json!(false)
+        && v["abort_timed_out"] == json!(false) && v["unjoined"].as_array().is_some_and(Vec::is_empty));
+    let shutdown_batches: Vec<u64> = p.batches.iter()
+        .filter(|b| b.input.events.iter().any(|e| matches!(e, Event::Shutdown))).map(|b| b.transition.batch).collect();
+    let shutdown_rows: Vec<u64> = rows.iter().filter(|v| v["rec"] == "s2a_shutdown").filter_map(|v| v["batch"].as_u64()).collect();
+    r.insert("task_ends".into(), json!({"expected":want_tasks, "joined":got_tasks, "not_excused_or_not_stopped":unexcused,
+        "drain_rows":drains.len(), "drains_in_time_and_complete":drains_ok, "journal_shutdown_batches":shutdown_batches,
+        "shutdown_rows":shutdown_rows}));
+    vs.set("task_ends", if want_tasks == got_tasks && unexcused == 0 && drains_ok && shutdown_batches == shutdown_rows
+        && shutdown_batches.len() == 1 { "pass" } else { "fail" }, r);
+
+    // Footer consistency (T2): a footer that says ok must not coexist with
+    // failure rows, faults, outstanding keys or a teardown.
+    let failure_rows = rows.iter().filter(|v| v["rec"] == "s2a_failure").count();
+    let teardown_rows = rows.iter().filter(|v| matches!(v["rec"].as_str(), Some("s2a_teardown" | "s2a_outstanding"
+        | "s2a_rejected_batch" | "s2a_early_stop" | "s2a_route_lost" | "s2a_refused"))).count();
+    let footer_ok = rows.iter().filter(|v| v["rec"] == "s2a_done").any(|v| v["status"] == "ok");
+    r.insert("footer".into(), json!({"failure_rows":failure_rows, "failure_or_teardown_rows":teardown_rows,
+        "terminal_faults":faults, "footer_says_ok":footer_ok}));
+    vs.set("footer", if footer_ok && failure_rows == 0 && teardown_rows == 0 && faults == 0 { "pass" } else { "fail" }, r);
 
     // Scripted inputs: each consumed exactly once, in the first batch at or
     // after its delivery time, unchanged; nothing unplanned (S5).
@@ -665,7 +1022,7 @@ mod tests {
     #[test]
     fn the_unchanged_selector_passes_the_fresh_driver_comparison() {
         let log = journal_log();
-        let rep = check(&Evidence { log: &log, events: None, inputs: None, profile: None });
+        let rep = check(&Evidence { log: &log, events: None, inputs: None, profile: None, prelaunch: None });
         assert_eq!(rep.json["replay_exact"], true);
         assert_eq!(rep.json["driver_fresh_choice"]["mismatches"], 0, "{}", rep.json);
         assert!(rep.json["opportunities"].as_u64().unwrap() >= 2);
@@ -692,7 +1049,7 @@ mod tests {
         d["recommended"]["token"]["id"] = other;
         lines[i] = row.to_string();
         let mutated = lines.join("\n") + "\n";
-        let rep = check(&Evidence { log: mutated.as_bytes(), events: None, inputs: None, profile: None });
+        let rep = check(&Evidence { log: mutated.as_bytes(), events: None, inputs: None, profile: None, prelaunch: None });
         assert!(rep.json["driver_fresh_choice"]["mismatches"].as_u64().unwrap() >= 1, "{}", rep.json);
         assert!(rep.failed.contains(&"driver_fresh".to_owned()));
     }
@@ -721,7 +1078,7 @@ mod tests {
         let mut j = Journal::new(&h).unwrap();
         j.batch(&Input { now_us: 0, trigger: "test".into(), events: vec![Event::Shutdown] }).unwrap();
         let log = j.complete(None).unwrap().log;
-        let rep = check(&Evidence { log: &log, events: None, inputs: None, profile: None });
+        let rep = check(&Evidence { log: &log, events: None, inputs: None, profile: None, prelaunch: None });
         assert_eq!(rep.json["opportunities"], 0);
         for name in ["reversal", "positive_control", "reevaluation", "poison"] {
             assert!(rep.unsupported.contains(&name.to_owned()), "{name}: {}", rep.json);
@@ -729,5 +1086,40 @@ mod tests {
         assert!(rep.failed.is_empty(), "{:?}", rep.failed);
         assert_eq!(rep.json["census"]["pairs_distinct_complete"], true);
         assert_eq!(rep.json["mutated_log"]["rejected_by_replay"], true);
+    }
+
+    /// C3 / T3 (`pos.patch` in-process): an evaluator that errors for GI with
+    /// every live lane zero (the positive-control counterfactual) yields no
+    /// support and no change, and fails the `evaluation` check with the
+    /// ordinal and reason of the first error.
+    #[test]
+    fn an_evaluation_error_is_never_support_and_fails_the_check() {
+        let log = journal_log();
+        let ev = Evidence { log: &log, events: None, inputs: None, profile: None, prelaunch: None };
+        let clean = check(&ev);
+        let pos = clean.json["positive_control_gi_live"]["support"].as_u64().unwrap();
+        assert!(pos > 0 && clean.json["evaluation_errors"]["count"] == 0, "{}", clean.json);
+        let failing = |arm: Arm, t: u64, parts: &[Part], free: u64, s: Signals<'_>| {
+            if arm == Arm::GI && s.snapshot.is_some_and(|(r, _)| r.iter().all(|x| *x == 0)) {
+                return Err("rv2 GI positive-control evaluation error".to_owned());
+            }
+            evaluate(arm, t, parts, free, s)
+        };
+        let rep = check_with(&ev, &failing);
+        assert_eq!(rep.json["positive_control_gi_live"]["support"], 0, "{}", rep.json);
+        assert_eq!(rep.json["positive_control_gi_live"]["changes"], 0);
+        assert_eq!(rep.json["evaluation_errors"]["count"].as_u64(), Some(pos));
+        assert_eq!(rep.json["evaluation_errors"]["first"]["purpose"], "positive_control");
+        assert!(rep.json["evaluation_errors"]["first"]["ordinal"].is_u64());
+        assert!(rep.failed.contains(&"evaluation".to_owned()));
+        assert!(rep.unsupported.contains(&"positive_control".to_owned()));
+        // The fresh driver's error propagates as a mismatch and an error.
+        let driver_fails = |arm: Arm, t: u64, parts: &[Part], free: u64, s: Signals<'_>| {
+            if arm == Arm::PR { return Err("driver error".to_owned()) }
+            evaluate(arm, t, parts, free, s)
+        };
+        let rep = check_with(&ev, &driver_fails);
+        assert!(rep.failed.contains(&"driver_fresh".to_owned()) && rep.failed.contains(&"evaluation".to_owned()));
+        assert!(rep.json["evaluation_errors"]["by_purpose"]["fresh_driver"].as_u64().unwrap() > 0);
     }
 }
