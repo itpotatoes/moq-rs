@@ -147,6 +147,7 @@ impl MvArgs {
                 audit,
             }),
             wake: Notify::new(),
+            accepting: Default::default(),
         })))
     }
 }
@@ -155,6 +156,7 @@ pub struct Run {
     config: Config,
     state: Mutex<State>,
     wake: Notify,
+    accepting: [tokio::sync::Mutex<()>; VIEWERS],
 }
 
 // The relay and timer only hold this lock for in-memory bookkeeping and

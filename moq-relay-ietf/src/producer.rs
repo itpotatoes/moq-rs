@@ -163,7 +163,8 @@ impl Producer {
 
         // MV-A has a single local namespace publisher. Never route a viewer
         // through a remote subscription that lacks this request's policy.
-        if request.is_some() {
+        if let Some(request) = request {
+            request.not_found();
             subscribed.close(ServeError::NotFound)?;
             return Err(ServeError::NotFound.into());
         }

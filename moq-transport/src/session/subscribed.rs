@@ -377,6 +377,16 @@ impl Subscribed {
     /// Subscription-scoped producers use this barrier to ensure they do not
     /// generate objects before the peer has received an accepted track alias.
     pub async fn accept(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
+        self.accept_inner(track, false).await
+    }
+
+    /// For relay replacement, require successful dequeue and a live request.
+    /// This is a local barrier and does not establish peer receipt.
+    pub async fn accept_live(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
+        self.accept_inner(track, true).await
+    }
+
+    async fn accept_inner(&mut self, track: &serve::TrackReader, live: bool) -> Result<(), SessionError> {
         if self.ok {
             return Err(SessionError::Duplicate);
         }
@@ -388,9 +398,7 @@ impl Subscribed {
         let largest_location = track.largest_location();
         self.forwarder.set_largest_location(largest_location)?;
 
-        // Send SubscribeOk using send_message_and_wait to ensure it is sent at least to the QUIC stack before
-        // we start serving the track.  If a subscriber gets the stream before SubscribeOk
-        // then they won't recognize the track_alias in the stream header.
+        // Dequeue SUBSCRIBE_OK before forwarding objects for the new alias.
         let mut params = KeyValuePairs::default();
         if let Some(largest) = largest_location {
             params
@@ -401,15 +409,18 @@ impl Subscribed {
             params.set_delivery_timeout(timeout_ms);
         }
 
-        self.forwarder
-            .publisher
-            .send_message_and_wait(message::SubscribeOk {
-                id: self.info.id,
-                track_alias: self.info.id,
-                params,
-                track_extensions: Default::default(),
-            })
-            .await;
+        let ok = message::SubscribeOk {
+            id: self.info.id,
+            track_alias: self.info.id,
+            params,
+            track_extensions: Default::default(),
+        };
+        if live {
+            self.forwarder.publisher.checked_subscribe_ok(ok).await?;
+            self.forwarder.state.lock().closed.clone()?;
+        } else {
+            self.forwarder.publisher.send_message_and_wait(ok).await;
+        }
 
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);

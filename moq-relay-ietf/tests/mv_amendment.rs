@@ -582,3 +582,58 @@ async fn r5_exhaust_only_viewer_track(){probe(async{let mut b=Bed::start("capaci
 
 #[tokio::test(flavor="multi_thread",worker_threads=4)]
 async fn r6_starved_stream_credit(){probe(async{pressure(true).await;}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r7_replace_only_accepted_track(){probe(async{
+    let mut b=Bed::start("takeover",1).await;
+    let mut o=Origin::new(&mut b).await;
+    let (_first,h)=all(&mut b,0,1,false).await;
+    let _second=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    o.accept(4).await;
+    settle().await;
+    let mut replacement=b.peer().await;
+    let _t=sub(&b,&mut replacement,"tick",param(0,2)).await;
+    let mut conflict=param(0,2);
+    let moq_transport::coding::Value::BytesValue(bytes)=&mut conflict.0[0].value else {panic!()};
+    bytes[12]=126;
+    let (w,_r)=Track::new(b.namespace.clone(),"pc0").produce();
+    let mut req=replacement.subscriber.prepare_subscribe_with_params(w,conflict).unwrap();
+    req.send_request();
+    let response=req.response().await;
+    assert!(matches!(response,SubscribeResponse::Refused{..}));
+    let _=h[0].0.closed().await;
+    o.send("pc0",0); o.send("pc1",0); o.send("pc2",0);
+    settle().await;
+    b.stop().await;
+    let replaced=rows(&b,"mv_decl").into_iter().filter(|r|r["status"]=="replaced").count();
+    let retired=rows(&b,"mv_handoff").into_iter().filter(|r|r["viewer"]==0).count();
+    eprintln!("TAKEOVER after one tick declaration, pc0={response:?}, replaced={replaced}, viewer 0 pc handoffs={retired}, footer={}",rows(&b,"mv_relay_done")[0]);
+    assert_eq!((replaced,retired),(1,3));
+    for handle in &h[1..] {assert_eq!(get(&mut groups(handle).await).await.0,0);}
+}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r7_not_found_is_not_accepted() {
+    probe(async {
+        let mut b = Bed::start("lookup", 1).await;
+        let mut rejected = b.peer().await;
+        let (w, _r) = Track::new(b.namespace.clone(), "pc0").produce();
+        let mut request = rejected.subscriber.prepare_subscribe_with_params(w, param(0,1)).unwrap();
+        request.send_request();
+        assert!(matches!(request.response().await, SubscribeResponse::Refused { .. }));
+        let _origin = Origin::new(&mut b).await;
+        let mut retry = b.peer().await;
+        let (w, _r) = Track::new(b.namespace.clone(), "pc0").produce();
+        let mut second = retry.subscriber.prepare_subscribe_with_params(w, param(0,1)).unwrap();
+        second.send_request();
+        let response = second.response().await;
+        b.stop().await;
+        let decls = rows(&b, "mv_decl");
+        eprintln!("LOOKUP retry={response:?} declarations={decls:?}");
+        assert!(matches!(response, SubscribeResponse::Accepted));
+        assert_eq!(decls[0]["status"], "rejected");
+        assert_eq!(decls[0]["reason"], "not_found");
+        assert_eq!(decls[1]["status"], "accepted");
+    }).await;
+}
