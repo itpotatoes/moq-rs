@@ -2509,6 +2509,7 @@ dependencies = [
  "libloading",
  "moq-native-ietf",
  "moq-transport",
+ "mv_chooser",
  "serde",
  "serde_json",
  "sha2",
