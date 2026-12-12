@@ -163,6 +163,37 @@ fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Op
     transport
 }
 
+/// Explicit, opt-in transport profile (stage 2a). Every field is applied with
+/// its quinn setter on top of [`build_transport_config`]; nothing is left to a
+/// library default silently. Without a profile nothing here runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransportProfile {
+    pub congestion: CongestionChoice,
+    /// Local send window W in bytes (`TransportConfig::send_window`).
+    pub send_window: u64,
+    /// Advertised per-stream and connection receive windows in bytes.
+    pub stream_receive_window: u32,
+    pub receive_window: u32,
+    /// Peer-initiated stream limits this endpoint advertises.
+    pub max_concurrent_uni_streams: u32,
+    pub max_concurrent_bidi_streams: u32,
+    pub segmentation_offload: bool,
+}
+
+/// The base settings of [`build_transport_config`] plus every profile field.
+pub fn profiled_transport_config(profile: &TransportProfile) -> quinn::TransportConfig {
+    let mut transport = build_transport_config(
+        profile.congestion,
+        Some(profile.segmentation_offload),
+        Some(profile.max_concurrent_uni_streams),
+    );
+    transport.send_window(profile.send_window);
+    transport.stream_receive_window(quinn::VarInt::from_u32(profile.stream_receive_window));
+    transport.receive_window(quinn::VarInt::from_u32(profile.receive_window));
+    transport.max_concurrent_bidi_streams(quinn::VarInt::from_u32(profile.max_concurrent_bidi_streams));
+    transport
+}
+
 /// CLOCK_MONOTONIC in µs, the clock of the skew logs (`t_gen`/`t_recv`).
 /// Used only to anchor a client qlog's relative event times.
 fn clock_monotonic_us() -> u64 {
@@ -275,6 +306,8 @@ pub struct Config {
     /// This is deliberately not an argument in [`Args`].
     pub segmentation_offload: Option<bool>,
     pub max_concurrent_uni_streams: Option<u32>,
+    /// Opt-in explicit profile; `None` keeps every endpoint as before.
+    pub transport_profile: Option<TransportProfile>,
     telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
     /// Also write a qlog for each outgoing (client) connection into
     /// `qlog_dir`. Defaults to `false`: `qlog_dir` alone covers only accepted
@@ -300,6 +333,7 @@ impl Config {
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
             max_concurrent_uni_streams: None,
+            transport_profile: None,
             telemetry: None,
             client_qlog: false,
         })
@@ -329,6 +363,7 @@ impl Config {
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
             max_concurrent_uni_streams: None,
+            transport_profile: None,
             telemetry: None,
             client_qlog: false,
         }
@@ -369,6 +404,17 @@ impl Config {
     /// Opt-in initial credit; all other callers retain the library default.
     pub fn with_max_concurrent_uni_streams(mut self, limit: u32) -> Self {
         self.max_concurrent_uni_streams = Some(limit);
+        self
+    }
+
+    /// Apply an explicit [`TransportProfile`] to every connection of this
+    /// endpoint. It replaces the congestion, offload and uni-stream choices.
+    /// Qlog transport rebuilds would bypass it, so the two are exclusive.
+    pub fn with_transport_profile(mut self, profile: TransportProfile) -> Self {
+        self.congestion = profile.congestion;
+        self.segmentation_offload = Some(profile.segmentation_offload);
+        self.max_concurrent_uni_streams = Some(profile.max_concurrent_uni_streams);
+        self.transport_profile = Some(profile);
         self
     }
 
@@ -415,7 +461,13 @@ impl Endpoint {
         }
 
         // Build transport config with our standard settings
-        let transport = Arc::new(build_transport_config(config.congestion, config.segmentation_offload, config.max_concurrent_uni_streams));
+        let transport = Arc::new(match &config.transport_profile {
+            Some(profile) => {
+                anyhow::ensure!(config.qlog_dir.is_none(), "a transport profile excludes qlog rebuilds");
+                profiled_transport_config(profile)
+            }
+            None => build_transport_config(config.congestion, config.segmentation_offload, config.max_concurrent_uni_streams),
+        });
 
         let mut server_config = None;
 
@@ -677,6 +729,13 @@ pub struct Client {
 }
 
 impl Client {
+    /// Debug rendering of the exact transport config object this client hands
+    /// to quinn for every connection without client qlog (all private fields
+    /// except the congestion factory, see quinn-proto's `Debug` impl).
+    pub fn transport_debug(&self) -> String {
+        format!("{:?}", self.transport)
+    }
+
     /// Returns the local address of the QUIC socket.
     pub fn local_addr(&self) -> anyhow::Result<net::SocketAddr> {
         self.quic
@@ -987,6 +1046,26 @@ mod tests {
             args.key = vec![fixture("localhost-test-only.key")];
         }
         args.load().expect("test TLS config")
+    }
+
+    /// The opt-in profile reaches every setter; the default builder keeps
+    /// quinn's send window and uni-stream limit.
+    #[test]
+    fn transport_profile_sets_every_field_and_the_default_is_untouched() {
+        let profile = TransportProfile {
+            congestion: CongestionChoice::Cubic, send_window: 123_457,
+            stream_receive_window: 65_537, receive_window: 1_048_579,
+            max_concurrent_uni_streams: 333, max_concurrent_bidi_streams: 7,
+            segmentation_offload: false,
+        };
+        let rendered = format!("{:?}", profiled_transport_config(&profile));
+        for field in ["max_concurrent_bidi_streams: 7,", "max_concurrent_uni_streams: 333,",
+                      "stream_receive_window: 65537,", "receive_window: 1048579,",
+                      "send_window: 123457,", "enable_segmentation_offload: false"] {
+            assert!(rendered.contains(field), "{field} missing in {rendered}");
+        }
+        let default = format!("{:?}", build_transport_config(CongestionChoice::Bbr, None, None));
+        assert!(default.contains("send_window: 10000000,") && default.contains("max_concurrent_uni_streams: 100,"));
     }
 
     /// Without the new builders a `Config` keeps today's behaviour: BBR and

@@ -41,6 +41,15 @@ impl Telemetry {
     /// Pilot binaries never use this path or mutate a connection at runtime.
     #[doc(hidden)]
     pub fn fixture_connection(&self) -> &quinn::Connection { &self.connection }
+    /// Type of the congestion controller actually running on this
+    /// connection, read from a clone of its live state (not from inputs).
+    pub fn controller(&self) -> &'static str {
+        let state = self.connection.congestion_state().into_any();
+        if state.is::<quinn::congestion::Bbr>() { "bbr" }
+        else if state.is::<quinn::congestion::Cubic>() { "cubic" }
+        else if state.is::<quinn::congestion::NewReno>() { "newreno" }
+        else { "unknown" }
+    }
     pub fn close_observation(&self) -> &'static str {
         match self.connection.close_reason() {
             Some(quinn::ConnectionError::LocallyClosed)=>"observed_local",
