@@ -35,7 +35,7 @@ fn kind(layer: i8) -> Result<Kind> {
 
 /// The bed opportunity for one key, built through its own serde schema so
 /// the first step's row type and its header/filler code stay unchanged.
-fn opportunity(run_id: &str, kind: Kind, index: u32, t0_us: u64, bytes: u32, seed: u64) -> Result<Opportunity> {
+pub(in crate::mv) fn opportunity(run_id: &str, kind: Kind, index: u32, t0_us: u64, bytes: u32, seed: u64) -> Result<Opportunity> {
     let pts_us = kind.pts(index);
     let event = match kind {
         Kind::Tick if index % 3 == 0 => index / 3 + 1,

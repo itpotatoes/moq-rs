@@ -221,6 +221,12 @@ impl Claims {
     pub fn len(&self) -> usize {
         self.0.lock().unwrap().len()
     }
+
+    /// Test access: claim one ticket as a writer would.
+    #[cfg(test)]
+    pub fn take(&self, kind: Kind, group: u64) -> Option<Ticket> {
+        self.0.lock().unwrap().remove(&(kind, group))
+    }
 }
 
 /// The per-track forwarding policy: hand the writer its own ticket.

@@ -45,6 +45,8 @@ pub(in crate::mv) struct Applied {
     pub settled: Vec<PermitId>,
     pub stops_forwarded: Vec<(PermitId, Stop)>,
     pub stops_suppressed: Vec<PermitId>,
+    /// The crate's actions of this batch, for inspection.
+    pub actions: Vec<Action>,
 }
 
 pub(in crate::mv) struct Owner<'a> {
@@ -334,6 +336,7 @@ impl Owner<'_> {
             self.expose(batch, now, a)?;
         }
         applied.admissions = admissions;
+        applied.actions = b.actions.clone();
         let s = self.journal.state();
         let mut depth = [0usize; 3];
         for c in self.queue.values() {
