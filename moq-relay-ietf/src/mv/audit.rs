@@ -37,6 +37,13 @@ pub(super) enum Event {
         status: &'static str,
         reason: &'static str,
     },
+    MvSubBound {
+        #[serde(flatten)]
+        id: RequestId,
+        first_group: u64,
+        last_group: Option<u64>,
+        cached_high: Option<u64>,
+    },
     MvReady {
         viewers: usize,
         downstream_subs: usize,
@@ -74,6 +81,7 @@ pub(super) struct Totals {
     decision_events: u64,
     forwarded: u64,
     skipped: u64,
+    omitted: u64,
     errors: u64,
     rejected: u64,
     handoffs: u64,
@@ -145,6 +153,10 @@ impl Audit {
         match decision {
             "forward" => self.totals.forwarded += 1,
             "skip_expired" => self.totals.skipped += 1,
+            "omitted" => {
+                self.totals.omitted += 1;
+                self.totals.errors += 1;
+            }
             "error" => self.totals.errors += 1,
             "defer" => {}
             _ => unreachable!(),

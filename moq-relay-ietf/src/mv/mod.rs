@@ -74,7 +74,16 @@ struct Entry {
     pred_offset_us: i64,
 }
 
+#[derive(Deserialize)]
+struct Plan {
+    run_id: String,
+    frames: u32,
+    fps: u32,
+    tick_hz: u32,
+}
+
 struct Config {
+    frames: u64,
     namespace: TrackNamespace,
     viewers: usize,
     t0_us: u64,
@@ -94,6 +103,10 @@ impl MvArgs {
         let t0_us = self.mv_t0_us.context("missing mv-t0-us")?;
         let max_epoch = u64::MAX - reference(0, u32::MAX.into(), 30) - LIFETIME_US;
         ensure!(t0_us <= max_epoch, "MV epoch overflows frame clock");
+        let plan: Plan = serde_json::from_reader(File::open(dir.join("plan.json"))
+            .context("read MV opportunity horizon")?)?;
+        ensure!(plan.run_id == run_id && plan.fps == 30 && plan.tick_hz == 90
+            && plan.frames > 0 && plan.frames.checked_mul(3).is_some(), "invalid MV plan");
         let fixture: Fixture = serde_json::from_reader(File::open(
             self.mv_fixture.as_ref().context("missing mv-fixture")?,
         )?)?;
@@ -113,6 +126,7 @@ impl MvArgs {
                     "duplicate fixture entry");
         }
         let config = Config {
+            frames: plan.frames.into(),
             namespace: TrackNamespace::from_utf8_path(ns),
             viewers: self.mv_expect_viewers.context("missing mv-expect-viewers")?.into(),
             t0_us,

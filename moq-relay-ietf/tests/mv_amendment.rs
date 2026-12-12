@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Amendment 3. Adapted from the independent reviewer’s loopback probes.
+
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    path::{Path, PathBuf},
+
+    time::Duration,
+};
+
+use moq_native_ietf::{quic, tls};
+use moq_transport::{
+    coding::{KeyValuePairs, Location, TrackNamespace},
+    message::{FilterType, SubscriptionFilter},
+    serve::{Subgroup, Track, TrackReader, TrackReaderMode},
+    session::{Publisher, Session, Subscribe, SubscribeResponse, Subscriber},
+};
+use serde_json::{json, Value};
+use tokio::{
+    process::{Child, Command},
+    task::{JoinHandle, JoinSet},
+    time::{sleep, timeout},
+};
+
+const TRACKS: [&str; 4] = ["tick", "pc0", "pc1", "pc2"];
+const SIZE: [usize; 4] = [210, 11_000, 30_000, 50_000];
+const SETTINGS: [i32; 3] = [125, 150, 220];
+const HOLDS: [u32; 3] = [0, 73, 143];
+const DECL: u64 = 0xE2A3;
+
+// Precomputed with the pinned skew-moq-spike::pack_header, using a synthetic
+// generation epoch of 10^12 us. 360 ticks, then 120 frames per layer.
+// The relay and its clients do not need a dependency on the endpoint crate.
+const HEADERS: &[u8; 720 * 32] = include_bytes!("fixtures/mv-a-headers.bin");
+
+fn payload(channel: usize, group: u64) -> Vec<u8> {
+    let row = [0, 360, 480, 600][channel] + group as usize;
+    let mut bytes = HEADERS[32 * row..32 * (row+1)].to_vec();
+    bytes.resize(SIZE[channel], row as u8);
+    bytes
+}
+
+fn now() -> u64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: ts points to valid storage for the system call.
+    assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) }, 0);
+    ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1_000
+}
+
+async fn until(target_us: u64) {
+    sleep(Duration::from_micros(target_us.saturating_sub(now()))).await;
+}
+
+fn declaration(viewer: u8, incarnation: u32) -> KeyValuePairs {
+    let mut value = b"MVA1".to_vec();
+    value.extend_from_slice(&[1, viewer, 0, 0]);
+    value.extend_from_slice(&incarnation.to_le_bytes());
+    value.extend_from_slice(&SETTINGS[viewer as usize].to_le_bytes());
+    value.extend_from_slice(&HOLDS[viewer as usize].to_le_bytes());
+    value.extend_from_slice(&[0; 4]);
+    let mut params = KeyValuePairs::new();
+    params.set_bytesvalue(DECL, value);
+    params
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
+}
+
+fn audit(dir: &Path) -> Vec<Value> {
+    let log=fs::read_to_string(dir.join("relay_audit.jsonl")).unwrap();
+    log.split_inclusive('\n').filter(|s|s.ends_with('\n')).map(|s|serde_json::from_str(s).unwrap()).collect()
+}
+
+struct Bed {
+    child: Child,
+    dir: PathBuf,
+    namespace: TrackNamespace,
+    url: url::Url,
+    t0: u64,
+    port: u16,
+}
+
+impl Bed {
+    async fn start(case: &str, frames:u32) -> Self {
+        let dir = std::env::temp_dir().join(format!("mv-rl-{case}-{}-{}", std::process::id(), now()));
+        fs::create_dir(&dir).unwrap();
+        let ns = format!("skew-mv-{case}");
+        let port=46840;
+        let entries=if case=="capacity" {
+            let mut v=(0..9).map(|i| json!({"track":"pc1","frame":i,"pred_offset_us":140000})).collect::<Vec<_>>();
+            v.push(json!({"track":"pc2","frame":5,"pred_offset_us":140000}));
+            v
+        } else {vec![]};
+        fs::write(dir.join("plan.json"), json!({"run_id":case,"frames":frames,"fps":30,"tick_hz":90,
+            "bytes":{"tick":210,"pc0":11000,"pc1":30000,"pc2":50000},"seed":20261212,"drain_us":1500000}).to_string()).unwrap();
+        fs::write(dir.join("fixture.json"), json!({"run_id":case,"entries":entries}).to_string()).unwrap();
+        let addr = format!("127.0.0.1:{port}");
+        let t0 = now() + 800_000;
+        let policy = if case=="capacity" {"pf"} else {"pass"};
+        // Same public test-only localhost fixture as tests/common.
+        let mut child = Command::new(env!("CARGO_BIN_EXE_moq-relay-ietf"))
+            .args(["--bind", &addr, "--mv-run-id", case, "--mv-namespace", &ns,
+                   "--mv-expect-viewers", "3", "--mv-policy", policy,
+                   "--mv-t0-us", &t0.to_string()])
+            .arg("--mv-run-dir").arg(&dir)
+            .arg("--mv-fixture").arg(dir.join("fixture.json"))
+            .arg("--coordinator-file").arg(dir.join("coordinator.json"))
+            .arg("--tls-root").arg(fixture("localhost-test-only.crt"))
+            .arg("--tls-cert").arg(fixture("localhost-test-only.crt"))
+            .arg("--tls-key").arg(fixture("localhost-test-only.key"))
+            .env("RUST_LOG", "warn")
+            .stdout(File::create(dir.join("relay.stdout")).unwrap())
+            .stderr(File::create(dir.join("relay.stderr")).unwrap())
+            .kill_on_drop(true).spawn().unwrap();
+        eprintln!("case={case} dir={} relay={addr}", dir.display());
+        while !dir.join("relay_audit.jsonl").exists() {
+            assert!(child.try_wait().unwrap().is_none(), "relay exited during startup");
+            sleep(Duration::from_millis(5)).await;
+        }
+        Self {
+            child, dir, namespace: TrackNamespace::from_utf8_path(&ns),
+            url: url::Url::parse(&format!("https://{addr}")).unwrap(),
+            t0, port,
+        }
+    }
+
+    async fn stop(&mut self) {
+        let pid = self.child.id().unwrap();
+        // SAFETY: the child is ours and has not been reaped.
+        assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) }, 0);
+        assert!(self.child.wait().await.unwrap().success());
+    }
+
+    async fn peer(&mut self) -> Peer { self.peer_gate(false).await }
+    async fn peer_gate(&mut self, parked:bool) -> Peer {
+        self.port += 1;
+        assert!(self.port<=46849);
+        let config = tls::Args {
+            root: vec![fixture("localhost-test-only.crt")], disable_verify: true, ..Default::default()
+        }.load().unwrap();
+        let addr = format!("127.0.0.1:{}", self.port);
+        let config=quic::Config::new(addr.parse().unwrap(), None, config).unwrap();
+        let config=if parked {config.with_max_concurrent_uni_streams(8)} else {config};
+        let endpoint=quic::Endpoint::new(config).unwrap();
+        let (gate,rx)=tokio::sync::watch::channel(!parked);
+        let (raw, _, transport) = endpoint.client.connect(&self.url, None).await.unwrap();
+        let (session, publisher, subscriber) = Session::connect(raw.clone(), None, transport)
+            .await.unwrap();
+
+        let task = tokio::spawn(async move {
+            if let Err(err) = session.run_with_receive_gate(parked.then_some(rx)).await {
+                if !err.is_graceful_close() {
+                    eprintln!("{addr} unexpected client session end: {err:?}");
+                }
+            }
+        });
+        Peer { _gate:gate,raw, publisher, subscriber, task, _endpoint: endpoint }
+    }
+}
+
+struct Peer {
+    _gate:tokio::sync::watch::Sender<bool>,
+    raw: web_transport::Session,
+    publisher: Publisher,
+    subscriber: Subscriber,
+    task: JoinHandle<()>,
+    _endpoint: quic::Endpoint,
+}
+
+impl Drop for Peer {
+    fn drop(&mut self) {
+        self.raw.close(0, "test end");
+        self.task.abort();
+    }
+}
+use moq_transport::serve::{SubgroupsWriter, SubgroupWriter, SubgroupsReader};
+use moq_transport::session::PublishNamespace;
+type Handle=(Subscribe, TrackReader);
+struct Origin {
+    _peer:Peer, ns:PublishNamespace, tracks:HashMap<String, SubgroupsWriter>, tasks:JoinSet<()>
+}
+impl Origin {
+    async fn new(b:&mut Bed)->Self {
+        let mut p=b.peer().await;
+        let ns=p.publisher.publish_namespace_open(b.namespace.clone()).unwrap();
+        ns.ok().await.unwrap();
+        Self{_peer:p,ns,tracks:HashMap::new(),tasks:JoinSet::new()}
+    }
+    async fn accept(&mut self,n:usize) {
+        for _ in 0..n {
+            let mut s=self.ns.subscribed().await.unwrap().unwrap();
+            assert!(s.params.0.is_empty());
+            let name=s.track_name.to_string_lossy().into_owned();
+            let (w,r)=Track::new(s.track_namespace.clone(),s.track_name.clone()).produce();
+            self.tracks.insert(name,w.subgroups().unwrap());
+            s.accept(&r).await.unwrap();
+            self.tasks.spawn(async move{let _=s.serve_accepted(r).await;});
+        }
+    }
+    fn group(&mut self,track:&str,i:u64,k:u64)->SubgroupWriter {
+        self.tracks.get_mut(track).unwrap().create(Subgroup{group_id:i,subgroup_id:k,priority:1}).unwrap()
+    }
+    fn send(&mut self,track:&str,i:u64) {
+        self.group(track,i,0).write(payload(TRACKS.iter().position(|&t| t==track).unwrap(),i).into()).unwrap();
+    }
+}
+fn param(v:u8,inc:u32)->KeyValuePairs {
+    let mut p=declaration(v.min(2),inc);
+    p.set_subscription_filter(&SubscriptionFilter{filter_type:FilterType::AbsoluteStart,start_location: Some(Location::new(0,0)),end_group_id:None}).unwrap();
+    let moq_transport::coding::Value::BytesValue(bytes)=&mut p.0[0].value else {panic!()};
+    bytes[5]=v;
+    p
+}
+async fn sub(b:&Bed,p:&mut Peer,track:&str,params:KeyValuePairs)->Handle {
+    let (w,r)=Track::new(b.namespace.clone(),track).produce();
+    (p.subscriber.subscribe_open_with_params(w,params).await.unwrap(),r)
+}
+async fn all(b:&mut Bed,v:u8,inc:u32,parked:bool)->(Peer,Vec<Handle>) {
+    let mut p=b.peer_gate(parked).await;
+    let mut subs=Vec::new();
+    for t in TRACKS {subs.push(sub(b,&mut p,t,param(v,inc)).await);}
+    (p,subs)
+}
+async fn groups(s:&Handle)->SubgroupsReader {
+    match s.1.mode().await.unwrap(){TrackReaderMode::Subgroups(r)=>r,_=>panic!()}
+}
+async fn get(g:&mut SubgroupsReader)->(u64,u64,usize) {
+    let mut group=g.next().await.unwrap().unwrap();
+    let mut object=group.next().await.unwrap().unwrap();
+    let data=object.read_all().await.unwrap();
+    (group.group_id,group.subgroup_id,data.len())
+}
+async fn settle() { sleep(Duration::from_millis(100)).await; }
+fn rows(b:&Bed,kind:&str)->Vec<Value> {
+    audit(&b.dir).into_iter().filter(|r|r["rec"]==kind).collect()
+}
+
+// Run the synthetic publishers serially in the reserved port range.
+async fn probe(future: impl std::future::Future<Output=()>) {
+    static LOCK:tokio::sync::Mutex<()>=tokio::sync::Mutex::const_new(());
+    let _exclusive=LOCK.lock().await;
+    timeout(Duration::from_secs(10),future).await.unwrap();
+}
+
+fn range(viewer:u8,inc:u32,start:u64,end:Option<u64>)->KeyValuePairs {
+    let mut p=param(viewer,inc);
+    p.set_subscription_filter(&SubscriptionFilter {
+        filter_type: if end.is_some(){FilterType::AbsoluteRange}else{FilterType::AbsoluteStart},
+        start_location:Some(Location::new(start,0)), end_group_id:end,
+    }).unwrap();
+    p
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r1_cached_return_and_absent_copy(){
+    probe(async {
+        let mut b=Bed::start("cached",68).await;
+        let mut o=Origin::new(&mut b).await;
+        let mut initial=b.peer().await;
+        let original=sub(&b,&mut initial,"pc1",range(1,1,0,Some(44))).await;
+        let mut keep=b.peer().await;
+        let continuous=sub(&b,&mut keep,"pc1",param(0,1)).await;
+        o.accept(1).await;
+        drop(original);drop(initial);
+        until(b.t0+2_200_000).await;
+        o.send("pc1",66);
+        assert_eq!(get(&mut groups(&continuous).await).await.0,66);
+        let mut returning=b.peer().await;
+        let again=sub(&b,&mut returning,"pc1",range(1,2,66,None)).await;
+        let delivered=timeout(Duration::from_millis(500),async{get(&mut groups(&again).await).await.0}).await.ok();
+        b.stop().await;
+        let bounds=rows(&b,"mv_sub_bound").into_iter().find(|r|r["incarnation"]==2);
+        let decisions:Vec<_>=rows(&b,"mv_decision").into_iter().filter(|r|r["incarnation"]==2).collect();
+        eprintln!("CACHED received={delivered:?} bound={bounds:?} terminals={decisions:?}");
+        let bound=bounds.unwrap();
+        assert_eq!(bound["first_group"],66);assert_eq!(bound["cached_high"],66);
+        assert_eq!(bound.get("last_group"),Some(&Value::Null));
+        assert_eq!(decisions.len(),2);
+        assert!(decisions.iter().any(|r|r["frame"]==66&&r["decision"]==if delivered==Some(66){"forward"}else{"omitted"}));
+        assert!(decisions.iter().any(|r|r["frame"]==67&&r["decision"]=="omitted"&&r["reason"].is_string()));
+    }).await;
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r1_requires_start_after_release(){
+    probe(async {
+        let mut b=Bed::start("implicit",1).await;
+        let _o=Origin::new(&mut b).await;
+        let mut p=b.peer().await;
+        until(b.t0).await;
+        let (w,_r)=Track::new(b.namespace.clone(),"tick").produce();
+        let mut s=p.subscriber.prepare_subscribe_with_params(w,declaration(0,1)).unwrap();
+        s.send_request();
+        let response=s.response().await;
+        b.stop().await;
+        eprintln!("IMPLICIT response={response:?} decl={:?}",rows(&b,"mv_decl"));
+        assert!(matches!(response,SubscribeResponse::Refused{..}));
+        assert_eq!(rows(&b,"mv_decl")[0]["reason"],"missing_start");
+    }).await;
+}

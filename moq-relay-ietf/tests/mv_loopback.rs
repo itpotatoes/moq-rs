@@ -85,10 +85,15 @@ struct Bed {
 }
 
 impl Bed {
-    async fn start(case: &str, port: u16) -> Self {
+    async fn start(case: &str, port: u16, frames: u64) -> Self {
         let dir = std::env::temp_dir().join(format!("mv-rl-{case}-{}-{}", std::process::id(), now()));
         fs::create_dir(&dir).unwrap();
         let ns = format!("skew-mv-{case}");
+        fs::write(dir.join("plan.json"), json!({
+            "run_id": case, "frames": frames, "fps": 30, "tick_hz": 90,
+            "bytes": {"tick":210,"pc0":11000,"pc1":30000,"pc2":50000},
+            "seed": 20261212, "drain_us": 1500000
+        }).to_string()).unwrap();
         let offset = if case == "equal" { 125_000 } else { 140_000 };
         let frame = if case == "early" { 0 } else { 40 };
         fs::write(dir.join("fixture.json"), json!({
@@ -217,6 +222,15 @@ impl Viewer {
             }
             let (writer, reader) = Track::new(bed.namespace.clone(), track).produce();
             let mut params = declaration(viewer, inc);
+            if viewer == 1 && matches!(case, "rejoin" | "replace") {
+                let scale = if channel == 0 { 3 } else { 1 };
+                let (start, end) = if case == "rejoin" { (66, 45) } else { (5, 5) };
+                params.set_subscription_filter(&SubscriptionFilter {
+                    filter_type: if inc == 1 { FilterType::AbsoluteRange } else { FilterType::AbsoluteStart },
+                    start_location: Some(Location::new(if inc == 1 { 0 } else { start * scale }, 0)),
+                    end_group_id: (inc == 1).then_some(end * scale - 1),
+                }).unwrap();
+            }
             if case == "filter" && viewer == 2 && track == "pc1" {
                 params.set_subscription_filter(&SubscriptionFilter {
                     filter_type: FilterType::AbsoluteStart,
@@ -312,6 +326,10 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
                 }
                 _ => panic!("unexpected declaration {row}"),
             },
+            "mv_sub_bound" => {
+                let link = (row["session"].as_u64().unwrap(), row["request_id"].as_u64().unwrap());
+                assert!(accepted.contains_key(&link));
+            }
             "mv_ready" => {
                 ready += 1;
                 assert!(at <= bed.t0 - 200_000);
@@ -416,7 +434,7 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
 }
 
 async fn exercise(case: &str, port: u16, frames: u64) {
-    let mut bed = Bed::start(case, port).await;
+    let mut bed = Bed::start(case, port, frames).await;
     let mut origin = bed.peer().await;
     let publish = origin.publisher.publish_namespace_open(bed.namespace.clone()).unwrap();
     publish.ok().await.unwrap();
@@ -456,7 +474,12 @@ async fn exercise(case: &str, port: u16, frames: u64) {
             viewers[1].take().unwrap().close().await;
             inc[1] = 0;
             sleep(Duration::from_millis(25)).await;
-            refused(&mut bed.peer().await, &bed.namespace, "pc0", declaration(1, 1)).await;
+            let mut stale = declaration(1, 1);
+            stale.set_subscription_filter(&SubscriptionFilter {
+                filter_type: FilterType::AbsoluteStart, start_location: Some(Location::new(66, 0)),
+                end_group_id: None,
+            }).unwrap();
+            refused(&mut bed.peer().await, &bed.namespace, "pc0", stale).await;
         }
         if (case == "rejoin" && j == 198) || (case == "replace" && j == 15) {
             await_count(&received, expected.len()).await;
@@ -512,7 +535,11 @@ async fn mv_relay_loopback() {
         ("pass", 46200, 120), ("pf", 46210, 120), ("equal", 46220, 50),
         ("rejoin", 46230, 120), ("replace", 46240, 12),
     ] {
-        timeout(Duration::from_secs(15), exercise(name, port + offset, frames))
+        // A narrow, serial test reservation can reuse ports across cases.
+        let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
+            46800 + (port - 46200) % 40
+        } else { port + offset };
+        timeout(Duration::from_secs(15), exercise(name, port, frames))
             .await.unwrap_or_else(|_| panic!("{name} did not complete"));
     }
 }

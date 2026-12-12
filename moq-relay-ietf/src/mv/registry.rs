@@ -6,15 +6,19 @@ use std::{
 };
 
 use moq_transport::{
-    coding::{KeyValuePairs, Value},
-    message::SubscriptionFilter,
+    coding::{KeyValuePairs, Location, Value},
+    message::{FilterType, SubscriptionFilter},
     serve::{ServeError, Track, TrackReader},
     session::{SessionError, SingleObjectPolicy, Subscribed},
 };
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
-use super::{audit::Event, policy::Admission, Run, State, TRACKS, VIEWERS};
+use super::{
+    audit::{now_us, Event},
+    policy::{reference, Admission, Decision},
+    Config, Run, State, TRACKS, VIEWERS,
+};
 
 const DECL_KEY: u64 = 0xE2A3;
 
@@ -71,7 +75,15 @@ fn decl_event(session: u64, request_id: u64, track: &str, decl: Option<Declarati
     }
 }
 
+struct Window {
+    id: RequestId,
+    first: u64,
+    last: u64,
+    cached_high: Option<u64>,
+}
+
 struct Binding {
+    windows: Vec<Window>,
     decl: Declaration,
     cancel: CancellationToken,
     accepted: HashMap<&'static str, (u64, Arc<Track>)>,
@@ -89,6 +101,28 @@ pub(super) struct Registry {
 }
 
 impl State {
+    // A retry on the same session may still fill an earlier hole. Close the
+    // union of the accepted windows only on final retirement. Deferred copies
+    // have already claimed their slot and are finalized by the deadline queue.
+    fn close_gaps(&mut self, binding: &mut Binding, config: &Config) {
+        for window in &binding.windows {
+            let id = window.id;
+            for frame in window.first..=window.last {
+                if binding.seen.insert((id.track, frame)) {
+                    let reason = if window.cached_high.is_some_and(|high| frame <= high) {
+                        "not_cached"
+                    } else {
+                        "subscription_ended"
+                    };
+                    self.audit.decision(Decision {
+                        id, frame, group: frame, ref_us: reference(config.t0_us, frame, 30),
+                        cutoff_ms: binding.decl.setting_ms, pred_us: None,
+                    }, "omitted", reason);
+                }
+            }
+        }
+    }
+
     fn bind(&mut self, session: &ViewerSession, decl: Declaration) -> Result<(), &'static str> {
         if session.cancel.is_cancelled() { return Err("superseded"); }
         let registry = &mut self.registry;
@@ -100,14 +134,16 @@ impl State {
         *highest = decl.incarnation;
         if let Some(id) = registry.sessions.iter().find_map(|(&id, s)|
             (s.decl.viewer == decl.viewer).then_some(id)) {
-            let old = registry.sessions.remove(&id).unwrap();
+            let mut old = registry.sessions.remove(&id).unwrap();
+            self.close_gaps(&mut old, &session.run.config);
             old.cancel.cancel();
             for (track, (request_id, _)) in old.accepted {
                 self.audit.emit(decl_event(id, request_id, track, Some(old.decl),
                                            "replaced", "higher_incarnation"));
             }
         }
-        registry.sessions.insert(session.id, Binding {
+        self.registry.sessions.insert(session.id, Binding {
+            windows: Vec::new(),
             decl, cancel: session.cancel.clone(), accepted: HashMap::new(), seen: HashSet::new(),
         });
         Ok(())
@@ -159,9 +195,22 @@ impl ViewerSession {
         let result = decl.and_then(|decl| {
             if sub.track_namespace != self.run.config.namespace { return Err("namespace"); }
             let track = TRACKS.into_iter().find(|&t| t == name).ok_or("track")?;
+            if !sub.forward { return Err("forward_disabled"); }
+            // An unfiltered initial request owns the whole plan. After t0 a
+            // late join must explicitly name its first owned opportunity.
+            let first = match sub.start_location {
+                Some(location) if location.object_id == 0 => location.group_id,
+                None if sub.filter.is_none() && now_us() < self.run.config.t0_us => 0,
+                None => return Err("missing_start"),
+                _ => return Err("start_object"),
+            };
+            let count = self.run.config.frames * if track == "tick" { 3 } else { 1 };
+            if first >= count || sub.end_group_id.is_some_and(|last| last < first || last >= count) {
+                return Err("invalid_range");
+            }
             state.bind(self, decl)?;
             Ok(Request {
-                session: self.clone(),
+                session: self.clone(), first, last: sub.end_group_id,
                 id: RequestId { session: self.id, request_id: sub.id, track,
                                 viewer: decl.viewer, incarnation: decl.incarnation },
                 setting_ms: decl.setting_ms,
@@ -182,12 +231,17 @@ impl ViewerSession {
 
 impl Drop for ViewerSession {
     fn drop(&mut self) {
-        self.run.state.lock().unwrap().registry.sessions.remove(&self.id);
+        let mut state = self.run.state.lock().unwrap();
+        if let Some(mut binding) = state.registry.sessions.remove(&self.id) {
+            state.close_gaps(&mut binding, &self.run.config);
+        }
     }
 }
 
 pub(crate) struct Request {
     session: Arc<ViewerSession>,
+    first: u64,
+    last: Option<u64>,
     id: RequestId,
     setting_ms: i32,
 }
@@ -195,11 +249,11 @@ pub(crate) struct Request {
 impl Request {
     pub async fn serve(self, mut sub: Subscribed, reader: TrackReader) -> Result<(), SessionError> {
         let run = &self.session.run;
-        // Late live joins with no explicit range must not replay the cache.
-        // Preserve a viewer-specified filter, including explicit start bounds.
-        if sub.info.filter.is_none() {
-            sub.info.filter = Some(SubscriptionFilter::largest_object());
-        }
+        sub.info.filter = Some(SubscriptionFilter {
+            filter_type: if self.last.is_some() { FilterType::AbsoluteRange } else { FilterType::AbsoluteStart },
+            start_location: Some(Location::new(self.first, 0)),
+            end_group_id: self.last,
+        });
         tokio::select! {
             biased;
             _ = self.session.cancel.cancelled() => Err(ServeError::Cancel.into()),
@@ -210,6 +264,16 @@ impl Request {
                     let binding = state.registry.sessions.get_mut(&self.id.session)
                         .ok_or(ServeError::Cancel)?;
                     binding.accepted.insert(self.id.track, (self.id.request_id, reader.info.clone()));
+                    let cached_high = sub.accepted_largest().map(|loc| loc.group_id);
+                    if matches!(self.id.track, "pc1" | "pc2") {
+                        binding.windows.push(Window {
+                            id: self.id, first: self.first, last: self.last.unwrap_or(run.config.frames - 1),
+                            cached_high,
+                        });
+                    }
+                    state.audit.emit(Event::MvSubBound {
+                        id: self.id, first_group: self.first, last_group: self.last, cached_high,
+                    });
                     state.maybe_ready(run.config.viewers);
                 }
                 let policy = (self.id.track != "tick").then(|| {

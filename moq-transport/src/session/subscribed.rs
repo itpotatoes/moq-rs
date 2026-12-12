@@ -413,6 +413,12 @@ impl Subscribed {
         Ok(())
     }
 
+    /// Snapshot used for this request's SUBSCRIBE_OK, even if newer groups
+    /// reach the cache while the control message is being dequeued.
+    pub fn accepted_largest(&self) -> Option<Location> {
+        self.accepted_largest.flatten()
+    }
+
     /// Forward an already accepted subscription. [`Self::accept`] must have
     /// completed for this same track before calling this method.
     pub async fn serve_accepted(mut self, track: serve::TrackReader) -> Result<(), SessionError> {
