@@ -266,6 +266,8 @@ pub async fn sink(args: Sink) -> Result<()> {
 fn record(log: &mut Log, totals: &mut Totals, ledger: &BTreeMap<(Kind, u64), Row>, sink: u8, capture: Capture)
     -> Result<()> {
     let Capture { receipt, terminal, final_us } = capture;
+    #[cfg(test)]
+    test_hooks::stall(receipt.kind, receipt.group);
     let key = (receipt.kind, receipt.group);
     let expected = ledger.get(&key);
     totals.rx += 1;
@@ -280,6 +282,8 @@ fn record(log: &mut Log, totals: &mut Totals, ledger: &BTreeMap<(Kind, u64), Row
         row["rec"] = json!("s2a_rx_partial");
         row["reason"] = json!(reason);
         row["planned_bytes"] = json!(expected.map(|r| r.bytes));
+        #[cfg(test)]
+        test_hooks::fail_row()?;
         return log.row(row);
     }
     let hdr_ok = expected.is_some_and(|r| receipt.object == 0 && receipt.subgroup == 0
@@ -295,7 +299,48 @@ fn record(log: &mut Log, totals: &mut Totals, ledger: &BTreeMap<(Kind, u64), Row
     row["hdr_ok"] = json!(hdr_ok);
     row["hash_ok"] = json!(hash_ok);
     row["ref_us"] = json!(expected.map(|r| r.ref_us));
+    #[cfg(test)]
+    test_hooks::fail_row()?;
     log.row(row)
+}
+
+/// Test-only instrumentation (sink_wire_tests): a synchronous recorder stall
+/// on one key, an injected failure of the n-th receipt row write, and test
+/// bounds. Compiled only under cfg(test).
+#[cfg(test)]
+pub(super) mod test_hooks {
+    use super::Kind;
+    use std::sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Mutex};
+    /// (track name, group, milliseconds): stall once when recording this key.
+    pub static STALL_ON: Mutex<Option<(&'static str, u64, u64)>> = Mutex::new(None);
+    /// Fail the n-th receipt row write (1-based; 0 = never).
+    pub static FAIL_RECEIPT_ROW: AtomicU64 = AtomicU64::new(0);
+    pub static RECEIPT_ROWS: AtomicU64 = AtomicU64::new(0);
+    /// Concurrent stream task bound (0 = the sink's own bound).
+    pub static STREAM_TASK_BOUND: AtomicUsize = AtomicUsize::new(0);
+    /// Fault row storage bound (0 = the sink's own bound).
+    pub static FAULT_CAP: AtomicUsize = AtomicUsize::new(0);
+
+    pub fn stall(kind: Kind, group: u64) {
+        let hit = {
+            let mut slot = STALL_ON.lock().unwrap();
+            match *slot {
+                Some((name, g, ms)) if name == kind.name() && g == group => { *slot = None; Some(ms) }
+                _ => None,
+            }
+        };
+        if let Some(ms) = hit {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    }
+
+    pub fn fail_row() -> anyhow::Result<()> {
+        let n = RECEIPT_ROWS.fetch_add(1, Ordering::SeqCst) + 1;
+        if FAIL_RECEIPT_ROW.load(Ordering::SeqCst) == n {
+            anyhow::bail!("injected row write failure (receipt row {n})");
+        }
+        Ok(())
+    }
 }
 
 /// S4: a track that ends before its first subgroup is an empty track; a

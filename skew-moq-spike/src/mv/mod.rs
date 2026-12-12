@@ -163,3 +163,5 @@ pub fn exit(result: Result<()>) -> ExitCode {
 
 #[cfg(test)]
 mod wire_tests;
+#[cfg(test)]
+mod sink_wire_tests;
