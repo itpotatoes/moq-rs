@@ -732,6 +732,7 @@ impl Server {
             anyhow::bail!("unsupported ALPN: {}", alpn)
         };
 
+        moq_transport::evidence::accepted(&connection_id_hex, session.remote_address());
         if let Some(tx) = telemetry {
             let mut handle = telemetry::Telemetry::new((*session).clone(),
                 telemetry::AppliedTransport::capture(congestion, segmentation_offload, max_concurrent_uni_streams));

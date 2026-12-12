@@ -253,9 +253,12 @@ impl Tasks {
                 work: impl std::future::Future<Output = TaskEnd> + Send + 'static) {
         let slot: GuardSlot = Arc::default();
         let guard_slot = slot.clone();
+        moq_transport::evidence::push(||json!({"event":"spawn","task":name}));
+        let observed = moq_transport::evidence::stamp().map(|_| name.clone());
         let task = async move {
             let mut guard = TaskGuard { slot: guard_slot, returned: false };
             let end = work.await;
+            moq_transport::evidence::push(||json!({"event":"exit","task":observed}));
             guard.returned = true;
             end
         };

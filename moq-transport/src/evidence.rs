@@ -21,6 +21,7 @@ struct Probe {
 struct State {
     rows: Vec<Value>,
     lost: usize,
+    peers: BTreeMap<String,String>,
     routes: BTreeMap<(u64,u64),String>,
     done: Vec<(String,u64,u64,u64)>,
     sent: usize,
@@ -45,7 +46,23 @@ pub(crate) fn local_stream()->u64 {
 
 pub(crate) fn stamp()->Option<u64>{AUDIT.get().map(|a|(a.clock)())}
 
-pub(crate) fn push(make:impl FnOnce()->Value) {
+pub fn accepted(id: &str, peer: impl ToString) {
+    if let Some(a) = AUDIT.get() {
+        let mut s = a.state.lock().unwrap();
+        if s.peers.len() >= 4 || s.peers.insert(id.into(), peer.to_string()).is_some() {
+            s.lost += 1;
+        }
+    }
+}
+
+pub fn established(id: &str, session: u64) {
+    if let Some(a) = AUDIT.get() {
+        let peer = a.state.lock().unwrap().peers.remove(id);
+        push(|| json!({"event":"established","session":session,"peer":peer}));
+    }
+}
+
+pub fn push(make:impl FnOnce()->Value) {
     if let Some(a)=AUDIT.get() {
         let mut s=a.state.lock().unwrap();
         if s.sealed || s.rows.len()>=CAP {s.lost+=1;return;}

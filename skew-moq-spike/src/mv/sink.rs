@@ -527,6 +527,7 @@ impl Ctx {
         if planned.is_none() {
             slots.oop_stored += 1;
         }
+        moq_transport::evidence::push(||json!({"event":"reserve","track":kind,"group":key.1}));
         slots.claimed.insert(key, "claimed");
         drop(slots);
         let cap = planned.unwrap_or(self.hard[&kind]);
@@ -545,13 +546,16 @@ impl Ctx {
 /// One group: at most one object (the transport refuses a second one).
 async fn read_one_group(ctx: Arc<Ctx>, kind: Kind, mut group: SubgroupReader, cap: usize,
                         permit: mpsc::OwnedPermit<Capture>, mut cutoff: Cutoff) {
-    struct Live(Arc<Ctx>);
+    struct Live(Arc<Ctx>, Kind, u64);
     impl Drop for Live {
         fn drop(&mut self) {
+            // Use the reservation lock to linearize the decrement and the observation.
+            let _slots = lock(&self.0.slots);
             self.0.live.fetch_sub(1, Ordering::SeqCst);
+            moq_transport::evidence::push(||json!({"event":"free","track":self.1,"group":self.2}));
         }
     }
-    let _live = Live(ctx.clone());
+    let _live = Live(ctx.clone(), kind, group.group_id);
     let key = (kind, group.group_id);
     let next = tokio::select! {
         biased;
@@ -698,9 +702,12 @@ impl Tasks {
                 work: impl std::future::Future<Output = TaskEnd> + Send + 'static) {
         let slot = GuardSlot::default();
         let stamp = slot.clone();
+        moq_transport::evidence::push(||json!({"event":"spawn","task":name}));
+        let observed = moq_transport::evidence::stamp().map(|_| name.clone());
         let task = async move {
             let mut guard = TaskGuard { slot: stamp, returned: false };
             let end = work.await;
+            moq_transport::evidence::push(||json!({"event":"exit","task":observed}));
             guard.returned = true;
             end
         };

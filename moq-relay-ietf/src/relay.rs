@@ -296,6 +296,7 @@ impl Relay {
 
                             if let Some(publisher) = &publisher {
                                 moq_transport::object_trace::accepted_session(&connection_id, publisher.trace_session());
+                                moq_transport::evidence::established(&connection_id, publisher.trace_session());
                             }
                             if let (Some(mv), Some(publisher)) = (&locals.mv, &publisher) {
                                 mv.session_limits(publisher.trace_session(), raw_conn.url());
