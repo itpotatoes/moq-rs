@@ -96,7 +96,7 @@ fn sidecar(name: &str) -> Sidecar {
     Sidecar::new("test", &dir.join("events.jsonl"), &dir.join("inputs.jsonl")).unwrap()
 }
 
-enum PeerCmd { Freeze(u64) }
+enum PeerCmd { Freeze(u64), Close }
 
 /// A subscriber peer on its own thread and runtime. It subscribes to the
 /// named tracks (optionally with a delivery timeout) and drains everything.
@@ -112,6 +112,7 @@ fn spawn_peer(port: u16, uni: Option<u32>, tracks: Vec<&'static str>, timeout_ms
             let mut server = quic::Endpoint::new(cfg).unwrap().server.unwrap();
             ready_tx.send(()).unwrap();
             let (raw, _, transport) = server.accept().await.unwrap();
+            let keep = raw.clone();
             let (session, _, subscriber) = Session::accept(raw, None, transport).await.unwrap();
             let mut subscriber = subscriber.unwrap();
             tokio::spawn(session.run());
@@ -132,7 +133,10 @@ fn spawn_peer(port: u16, uni: Option<u32>, tracks: Vec<&'static str>, timeout_ms
                 });
             }
             while let Some(cmd) = rx.recv().await {
-                match cmd { PeerCmd::Freeze(ms) => std::thread::sleep(Duration::from_millis(ms)) }
+                match cmd {
+                    PeerCmd::Freeze(ms) => std::thread::sleep(Duration::from_millis(ms)),
+                    PeerCmd::Close => { keep.close(1, "peer closed"); tokio::time::sleep(Duration::from_millis(50)).await; break }
+                }
             }
             drop(handles);
         });
@@ -435,4 +439,53 @@ fn a_lost_writer_callback_keeps_the_owner_open_and_drain_fails_closed() {
         assert!(owner.wake(6, "timer", None).unwrap().is_none());
         let _ = Event::Shutdown;
     });
+}
+
+#[test]
+fn cancel_of_an_unclaimed_permit_is_a_skip() {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let mut side = sidecar("skip");
+        let mut owner = owner_for(&[part(Kind::Pc1, 0, 100)], 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+        let _r = local_track(&mut owner, Kind::Pc1);
+        let k = owner.wake(0, "test", None).unwrap().unwrap().admissions[0].token;
+        owner.request_cancel(k);
+        let a = owner.wake(1, "test", None).unwrap().unwrap();
+        assert!(a.actions.contains(&Action::StopRequested(k, mv_chooser::Stop::Cancel)));
+        assert!(completions(&a).is_empty() && owner.claims.len() == 0, "revoked under the lock, not yet settled");
+        let b = owner.wake(2, "writer", None).unwrap().unwrap();
+        assert_eq!(completions(&b), [(361, Terminal::Skip, 0)]);
+    });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_blocked_open_past_the_delivery_timeout_is_a_timeout() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let _peer = spawn_peer(47230, Some(0), vec!["pc1"], Some(50));
+        let mut side = sidecar("open-timeout");
+        let mut owner = owner_for(&[part(Kind::Pc1, 0, 10_000)], 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+        let (_ep, _tasks) = connect(47230, 10_000_000, &mut owner, &[Kind::Pc1]).await;
+        owner.wake(0, "test", None).unwrap().unwrap();
+        let mut t = 0;
+        let rows = run_until(&mut owner, &mut t, |o| o.journal.state().outstanding() == 0).await;
+        let done: Vec<_> = rows.iter().flat_map(completions).collect();
+        assert_eq!(done, [(361, Terminal::Timeout, 0)]);
+    }).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_lost_during_open_is_an_open_error() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let peer = spawn_peer(47232, Some(0), vec!["pc1"], None);
+        let mut side = sidecar("open-error");
+        let mut owner = owner_for(&[part(Kind::Pc1, 0, 10_000)], 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+        let (_ep, _tasks) = connect(47232, 10_000_000, &mut owner, &[Kind::Pc1]).await;
+        owner.wake(0, "test", None).unwrap().unwrap();
+        buffered_until(&mut owner, |n| *n == Note::Claimed).await;
+        peer.send(PeerCmd::Close).unwrap();
+        let mut t = 0;
+        let rows = run_until(&mut owner, &mut t, |o| o.journal.state().outstanding() == 0).await;
+        let done: Vec<_> = rows.iter().flat_map(completions).collect();
+        assert_eq!(done, [(361, Terminal::OpenError, 0)]);
+    }).await.unwrap();
 }

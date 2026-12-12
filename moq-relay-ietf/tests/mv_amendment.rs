@@ -88,7 +88,11 @@ impl Bed {
         let dir = std::env::temp_dir().join(format!("mv-rl-{case}-{}-{}", std::process::id(), now()));
         fs::create_dir(&dir).unwrap();
         let ns = format!("skew-mv-{case}");
-        let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") { 46990 } else { 46840 };
+        let port = match std::env::var("MV_INT_PORTS").as_deref() {
+            Ok("46950") => 46990,
+            Ok("47250") => 47290, // stage 2a reservation 47290-47299
+            _ => 46840,
+        };
         let entries=if case=="capacity" {
             let mut v=(0..9).map(|i| json!({"track":"pc1","frame":i,"pred_offset_us":140000})).collect::<Vec<_>>();
             v.push(json!({"track":"pc2","frame":5,"pred_offset_us":140000}));
@@ -137,7 +141,11 @@ impl Bed {
     async fn peer(&mut self) -> Peer { self.peer_gate(false).await }
     async fn peer_gate(&mut self, parked:bool) -> Peer {
         self.port += 1;
-        assert!(self.port <= if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") { 46999 } else { 46849 });
+        assert!(self.port <= match std::env::var("MV_INT_PORTS").as_deref() {
+            Ok("46950") => 46999,
+            Ok("47250") => 47299,
+            _ => 46849,
+        });
         let config = tls::Args {
             root: vec![fixture("localhost-test-only.crt")], disable_verify: true, ..Default::default()
         }.load().unwrap();

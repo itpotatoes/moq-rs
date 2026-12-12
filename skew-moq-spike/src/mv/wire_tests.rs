@@ -17,6 +17,8 @@ use tokio::time::{sleep, timeout};
 async fn exercise(case: &str, port: u16) -> (bool, Vec<Value>) {
     let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") {
         46950 + (port - 46710)
+    } else if std::env::var("MV_INT_PORTS").as_deref() == Ok("47250") {
+        47250 + (port - 46710) // stage 2a reservation 47250-47279
     } else { port };
     timeout(Duration::from_secs(5), peer(case, port)).await.unwrap()
 }

@@ -45,9 +45,13 @@ fn same(a: &Choice, b: &Choice) -> bool {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [log, out] = args.as_slice() else {
-        eprintln!("mv_2a_check DECISIONS.jsonl OUT.json");
-        std::process::exit(2)
+    let (log, out, events) = match args.as_slice() {
+        [log, out] => (log, out, None),
+        [log, out, events] => (log, out, Some(events)),
+        _ => {
+            eprintln!("mv_2a_check DECISIONS.jsonl OUT.json [S2A_EVENTS.jsonl]");
+            std::process::exit(2)
+        }
     };
     let bytes = std::fs::read(log).expect("read decision log");
     let mut report = serde_json::Map::new();
@@ -66,7 +70,8 @@ fn main() {
     let h = header.payload;
     let mut state = State::new(h.context.clone(), h.profile.clone(), &h.plan, h.driver).unwrap();
     let mut columns: Option<(Vec<u32>, Vec<u8>)> = None;
-    let (mut decisions, mut opportunities, mut identical_mismatch) = (0u64, 0u64, 0u64);
+    let (mut decisions, mut opportunities, mut reeval_mismatch) = (0u64, 0u64, 0u64);
+    let mut driver_commits: Vec<(u64, u32, Option<u32>)> = Vec::new();
     let mut poison_checked: BTreeMap<String, (u64, u64)> = BTreeMap::new();
     let mut positive_gi_changes = 0u64;
     let mut reversed = Counts::default();
@@ -95,7 +100,6 @@ fn main() {
                 opportunities += 1;
                 let e = &d.evaluations;
                 let driver = e.iter().find(|x| x.arm == d.driver).unwrap();
-                if driver.choice.chosen != d.recommended.map(|a| a.token.id) { identical_mismatch += 1; }
                 let parts: Vec<_> = e[0].candidates.iter().map(|c| c.part).collect();
                 let o = d.before[Class::Optional as usize];
                 let available = if o.objects == 0 || o.streams == 0 { 0 } else { o.bytes };
@@ -106,6 +110,12 @@ fn main() {
                     snapshot: snap.as_ref().map(|(l, c)| (l.as_slice(), c.as_slice())) };
                 for arm in ARMS {
                     let original = &e[arm as usize].choice;
+                    // Unpoisoned re-evaluation from the reconstructed parts and
+                    // signals must equal the logged choice of every arm.
+                    let fresh = evaluate(arm, d.t_us, &parts, available, base).unwrap();
+                    if !same(original, &fresh.choice) || fresh.candidates != e[arm as usize].candidates {
+                        reeval_mismatch += 1;
+                    }
                     for p in forbidden(arm, arrived) {
                         let (mut live, mut cuts) = snap.clone().unwrap_or_default();
                         let mut opening = h.profile.opening8.clone();
@@ -147,6 +157,9 @@ fn main() {
                 let n = original.order.len() as u64;
                 if n >= 2 { expected_flips += 1; expected_inversions += n * (n - 1) / 2; }
             }
+            if d.opportunity || d.recommended.is_some() {
+                driver_commits.push((d.batch, d.ordinal, d.recommended.map(|a| a.token.id)));
+            }
             step(&mut state).unwrap();
         }
     }
@@ -155,7 +168,30 @@ fn main() {
     report.insert("decisions".into(), json!(decisions));
     report.insert("decisions_match_summary".into(), json!(decisions == summary.decisions));
     report.insert("opportunities".into(), json!(opportunities));
-    report.insert("identical_policy_driver_vs_own_shadow_mismatches".into(), json!(identical_mismatch));
+    report.insert("reevaluation_mismatches_all_arms".into(), json!(reeval_mismatch));
+    // Identical policy, driver vs shadow, on real exposure: every committed
+    // admission is exposed exactly once under its batch, and nothing else is.
+    if let Some(events) = events {
+        let text = std::fs::read_to_string(events).unwrap();
+        let mut exposed: BTreeMap<u64, Vec<u32>> = BTreeMap::new();
+        for line in text.lines() {
+            let v: Value = serde_json::from_str(line).unwrap();
+            if v["rec"] == "s2a_expose" {
+                exposed.entry(v["batch"].as_u64().unwrap()).or_default().push(v["id"].as_u64().unwrap() as u32);
+            }
+        }
+        let mut committed: BTreeMap<u64, Vec<u32>> = BTreeMap::new();
+        for (batch, _, id) in &driver_commits {
+            if let Some(id) = id { committed.entry(*batch).or_default().push(*id); }
+        }
+        let equal = exposed == committed;
+        let missing = committed.iter().map(|(b, ids)| ids.iter().filter(|i| !exposed.get(b).is_some_and(|x| x.contains(i))).count()).sum::<usize>();
+        let extra = exposed.iter().map(|(b, ids)| ids.iter().filter(|i| !committed.get(b).is_some_and(|x| x.contains(i))).count()).sum::<usize>();
+        report.insert("driver_commits_equal_exposures".into(), json!({"equal":equal,
+            "committed":committed.values().map(Vec::len).sum::<usize>(),
+            "exposed":exposed.values().map(Vec::len).sum::<usize>(), "committed_not_exposed":missing,
+            "exposed_not_committed":extra}));
+    }
     report.insert("poison_evaluations_and_changes_by_arm".into(), json!(poison_checked));
     report.insert("poison_positive_control_gi_live_changes".into(), json!(positive_gi_changes));
     report.insert("reversed_rank".into(), json!({"rank_flips":reversed.rank_flips, "expected_flips":expected_flips,
@@ -194,6 +230,6 @@ fn main() {
     report.insert("poison_forbidden_fields_change_nothing".into(), json!(poison_clean));
     std::fs::write(out, serde_json::to_vec_pretty(&Value::Object(report)).unwrap()).unwrap();
     println!("{LABEL}: replay exact, decisions {decisions}, opportunities {opportunities}, \
-              identical mismatches {identical_mismatch}, poison clean {poison_clean}, \
+              re-evaluation mismatches {reeval_mismatch}, poison clean {poison_clean}, \
               GI positive changes {positive_gi_changes}, mutated rejected {mutated_ok:?}");
 }

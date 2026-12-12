@@ -557,6 +557,9 @@ async fn mv_relay_loopback() {
             46950 + (port - 46200) % 40
         } else if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
             46800 + (port - 46200) % 40
+        } else if std::env::var("MV_INT_PORTS").as_deref() == Ok("47250") {
+            // Stage 2a reservation 47250-47289.
+            47250 + (port - 46200) % 40
         } else { port + offset };
         timeout(Duration::from_secs(15), exercise(name, port, frames))
             .await.unwrap_or_else(|_| panic!("{name} did not complete"));
