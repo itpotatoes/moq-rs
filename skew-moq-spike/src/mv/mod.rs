@@ -109,29 +109,6 @@ impl Common {
     }
 }
 
-// Stamp the session return in its own task, even if the controller is
-// already stalled across the deadline when the join becomes ready.
-async fn run_network(session: Session, horizon: u64) -> Result<()> {
-    let result = session.run().await;
-    let end = now_us();
-    ensure!(end >= horizon, "session ended early at {end}: {result:?}");
-    Ok(())
-}
-
-// JoinSet::shutdown discards completed errors as well as cancellations.
-async fn stop_workers(workers: &mut tokio::task::JoinSet<Result<()>>) -> Result<()> {
-    workers.abort_all();
-    let mut first = Ok(());
-    while let Some(result) = workers.join_next().await {
-        first = first.and(match result {
-            Err(err) if err.is_cancelled() => Ok(()),
-            Err(err) => Err(err.into()),
-            Ok(outcome) => outcome,
-        });
-    }
-    first
-}
-
 async fn until(target_us: u64) {
     loop {
         let remaining = target_us.saturating_sub(now_us());

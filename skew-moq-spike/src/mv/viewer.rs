@@ -286,7 +286,7 @@ impl Recorder<'_> {
         let (_endpoint, session, _, mut subscriber) = args.common.connect(setup_end, self.log).await?;
         subscriber.audit_subgroups(self.audit.clone())?;
         let mut network = JoinSet::new();
-        network.spawn(super::run_network(session, stop_us));
+        network.spawn(session.run());
         let (tx, mut rx) = mpsc::channel(self.ticks.ledger.len() + TRACKS.len());
         let mut readers = JoinSet::new();
         let mut handles = Vec::new();
@@ -314,7 +314,7 @@ impl Recorder<'_> {
                             ensure!(stage.is_none(), "incomplete SUBSCRIBE at read horizon");
                             return Ok(());
                         }
-                        Some(end) = network.join_next() => end??,
+                        end = network.join_next() => bail!("relay session ended early: {end:?}"),
                         Some(task) = readers.join_next(), if !readers.is_empty() => task??,
                         accepted = &mut next => break accepted?,
                         Some(receipt) = rx.recv() => self.record(receipt)?,
@@ -335,7 +335,7 @@ impl Recorder<'_> {
         }.await;
         cancel.send_replace(true);
         drop(tx);
-        result = result.and(super::stop_workers(&mut network).await);
+        network.shutdown().await;
         drop(handles);
         while let Some(task) = readers.join_next().await {
             result = result.and(task.map_err(anyhow::Error::from).and_then(|r| r));

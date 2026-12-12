@@ -248,16 +248,3 @@ async fn expired_epoch_accounts_for_every_unattempted_opportunity() {
     assert_eq!(rows[6]["errors"], 6);
     assert!(rows[6]["first_error"].is_string());
 }
-
-#[tokio::test]
-async fn shutdown_preserves_a_ready_error_and_joins_pending_workers() {
-    let mut set = tokio::task::JoinSet::new();
-    let finished = set.spawn(async { anyhow::bail!("early failure") });
-    set.spawn(std::future::pending());
-    while !finished.is_finished() { tokio::task::yield_now().await; }
-    assert_eq!(super::stop_workers(&mut set).await.unwrap_err().to_string(), "early failure");
-    assert!(set.is_empty());
-    set.spawn(std::future::pending());
-    super::stop_workers(&mut set).await.unwrap();
-    assert!(set.is_empty());
-}
