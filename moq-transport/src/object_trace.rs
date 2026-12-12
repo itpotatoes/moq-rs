@@ -141,6 +141,7 @@ pub trait Observer: Send + Sync + 'static {
         self.record(boundary, object, track_alias, timestamp_us);
     }
     /// Verification-only feedback streams hold their last chunk through FIN.
+    fn accepted_session(&self, _id: &str, _session: u64) {}
     fn checks_feedback(&self) -> bool { false }
     fn source_terminal(&self, _object: &Arc<SubgroupObject>, _end: &'static str, _us: u64) {}
     /// Opt in to control-stream and binding observations. Default false:
@@ -167,6 +168,12 @@ pub trait Observer: Send + Sync + 'static {
 }
 
 static OBSERVER: OnceLock<Arc<dyn Observer>> = OnceLock::new();
+pub fn accepted_session(id: &str, session: u64) {
+    if let Some(o) = OBSERVER.get() {
+        o.accepted_session(id, session);
+    }
+}
+
 pub(crate) fn checks_feedback() -> bool {
     OBSERVER.get().is_some_and(|o| o.checks_feedback())
 }

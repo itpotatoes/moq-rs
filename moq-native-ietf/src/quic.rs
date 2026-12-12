@@ -733,8 +733,9 @@ impl Server {
         };
 
         if let Some(tx) = telemetry {
-            let handle = telemetry::Telemetry::new((*session).clone(),
+            let mut handle = telemetry::Telemetry::new((*session).clone(),
                 telemetry::AppliedTransport::capture(congestion, segmentation_offload, max_concurrent_uni_streams));
+            handle.accepted_id = Some(connection_id_hex.clone());
             let _ = tx.try_send(handle);
         }
         Ok((session.into(), connection_id_hex, transport))

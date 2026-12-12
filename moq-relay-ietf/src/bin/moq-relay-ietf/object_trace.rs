@@ -157,6 +157,7 @@ pub(crate) fn monotonic_us() -> Option<u64> {
 
 pub struct Recorder {
     pub rpath_accounting: bool,
+    pub sessions: Mutex<HashMap<String, u64>>,
     source_ends: Mutex<HashMap<usize, (&'static str, u64)>>,
     enabled: AtomicBool,
     active: AtomicU64,
@@ -195,6 +196,7 @@ impl Recorder {
         Self {
             rpath_accounting: false,
             source_ends: Mutex::default(),
+            sessions: Mutex::default(),
             enabled: AtomicBool::new(true), active: AtomicU64::new(0),
             callbacks: AtomicU64::new(0), dropped: AtomicU64::new(0),
             clock_errors: AtomicU64::new(0),
@@ -323,6 +325,17 @@ impl Observer for Recorder {
             }
         }
         self.active.fetch_sub(1, Ordering::SeqCst);
+    }
+
+    fn accepted_session(&self, id: &str, session: u64) {
+        if self.rpath_accounting {
+            let mut map = self.sessions.lock().unwrap();
+            if map.len() >= 4 || map.contains_key(id) {
+                self.dropped.fetch_add(1, Ordering::SeqCst);
+            } else {
+                map.insert(id.to_owned(), session);
+            }
+        }
     }
 
     fn checks_feedback(&self) -> bool { self.rpath_accounting }

@@ -30,10 +30,12 @@ pub struct Telemetry {
     connection: quinn::Connection,
     pub applied: AppliedTransport,
     pub established_us: u64,
+    /// Server-side join to accept_session's return value. Never exported.
+    pub accepted_id: Option<String>,
 }
 impl Telemetry {
     pub(super) fn new(connection: quinn::Connection, applied: AppliedTransport) -> Self {
-        Self { connection, applied, established_us: clock_monotonic_us() }
+        Self { connection, applied, established_us: clock_monotonic_us(), accepted_id: None }
     }
     /// Exactly one native stats call (one connection lock, fixed-size copy).
     pub fn stats(&self) -> quinn::ConnectionStats { self.connection.stats() }

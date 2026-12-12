@@ -395,7 +395,11 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
         };
-        for (h,row) in &mut handles {row["stop"]=sample(h);}
+        for (h,row) in &mut handles {
+            row["stop"]=sample(h);
+            let sessions = recorder.sessions.lock().unwrap();
+            row["session"] = json!(h.accepted_id.as_ref().and_then(|id| sessions.get(id)));
+        }
         writeln!(file,"{}",json!({"run_id":cli.object_trace_run_id,"pid":std::process::id(),
             "applied_debug":applied,"mapping":cli.data_priority_mapping.as_str(),"request_limit":cli.max_request_id,
             "t0":t0,"connections":handles.into_iter().map(|(_,row)|row).collect::<Vec<_>>() }))?;
