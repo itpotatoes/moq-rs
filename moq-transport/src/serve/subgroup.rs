@@ -65,6 +65,7 @@ struct SubgroupsState {
     // watermark never regresses when a late subgroup arrives.
     latest: Option<SubgroupReader>,
     closed: Result<(), ServeError>,
+    closed_at: Option<std::time::Instant>,
 }
 
 impl Default for SubgroupsState {
@@ -74,6 +75,7 @@ impl Default for SubgroupsState {
             first_index: 0,
             latest: None,
             closed: Ok(()),
+            closed_at: None,
         }
     }
 }
@@ -176,6 +178,7 @@ impl SubgroupsWriter {
         state.closed.clone()?;
 
         let mut state = state.into_mut().ok_or(ServeError::Cancel)?;
+        state.closed_at = Some(std::time::Instant::now());
         state.closed = Err(err);
 
         Ok(())
@@ -198,6 +201,13 @@ pub struct SubgroupsReader {
 }
 
 impl SubgroupsReader {
+    /// First explicit close, sampled under the writer lock. Inspection never
+    /// advances a cursor, even if unread groups precede the terminal.
+    pub fn terminal(&self) -> Option<(std::time::Instant, ServeError)> {
+        let state = self.state.lock();
+        Some((state.closed_at?, state.closed.clone().err()?))
+    }
+
     fn new(state: State<SubgroupsState>, track_info: Arc<Track>) -> Self {
         Self {
             info: track_info,

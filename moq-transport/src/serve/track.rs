@@ -59,6 +59,7 @@ struct TrackState {
     reader_mode: Option<TrackReaderMode>,
     /// Watchable closed state
     closed: Result<(), ServeError>,
+    closed_at: Option<std::time::Instant>,
 }
 
 impl Default for TrackState {
@@ -66,6 +67,7 @@ impl Default for TrackState {
         Self {
             reader_mode: None,
             closed: Ok(()),
+            closed_at: None,
         }
     }
 }
@@ -169,6 +171,7 @@ impl TrackWriter {
             );
             ServeError::Cancel
         })?;
+        state.closed_at = Some(std::time::Instant::now());
         state.closed = Err(err);
         Ok(())
     }
@@ -190,6 +193,16 @@ pub struct TrackReader {
 }
 
 impl TrackReader {
+    /// First explicit close, sampled under the writer lock. Inspection never
+    /// advances a cursor, even if unread groups precede the terminal.
+    pub fn terminal(&self) -> Option<(std::time::Instant, ServeError)> {
+        let state = self.state.lock();
+        if let Some(TrackReaderMode::Subgroups(groups)) = state.reader_mode.as_ref() {
+            return groups.terminal();
+        }
+        Some((state.closed_at?, state.closed.clone().err()?))
+    }
+
     fn new(state: State<TrackState>, info: Arc<Track>) -> Self {
         Self { state, info }
     }

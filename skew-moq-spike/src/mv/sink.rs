@@ -531,17 +531,30 @@ enum ReaderEnd {
     Failed(String),
 }
 
+// Look through the mode into its subgroup source without taking any queued
+// group. Map the writer's monotonic Instant to this host's µs epoch.
+fn track_terminal(track: &TrackReader, fallback: ReaderEnd) -> (ReaderEnd, u64) {
+    let Some((at, error)) = track.terminal() else { return (fallback, now_us()) };
+    let elapsed = at.elapsed().as_micros() as u64;
+    let stamp = now_us().saturating_sub(elapsed);
+    let end = match error {
+        ServeError::Done => fallback,
+        other => ReaderEnd::Failed(other.to_string()),
+    };
+    (end, stamp)
+}
+
 /// One track's reader. `end_us` is stamped when its own work ends, inside
 /// the task; the group tasks are joined afterwards.
 async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cutoff: Cutoff) -> (ReaderEnd, u64) {
     let mode = tokio::select! {
         biased;
-        _ = cutoff.reached() => return (ReaderEnd::Stopped, now_us()),
+        _ = cutoff.reached() => return track_terminal(&track, ReaderEnd::Stopped),
         mode = track.mode() => mode,
     };
     let mut groups = match mode {
         Err(ServeError::Done) => return (ReaderEnd::Empty, now_us()),
-        Err(error) => return (ReaderEnd::Failed(error.to_string()), now_us()),
+        Err(error) => return track_terminal(&track, ReaderEnd::Failed(error.to_string())),
         Ok(TrackReaderMode::Subgroups(groups)) => groups,
         Ok(_) => return (ReaderEnd::Failed("expected a subgroup track".into()), now_us()),
     };
@@ -559,7 +572,7 @@ async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cuto
     let end = loop {
         tokio::select! {
             biased;
-            _ = cutoff.reached() => break (ReaderEnd::Stopped, now_us()),
+            _ = cutoff.reached() => break track_terminal(&track, ReaderEnd::Stopped),
             Some(joined) = tasks.join_next_with_id(), if !tasks.is_empty() => joined_fault(&mut guards, joined),
             next = groups.next() => match next {
                 Ok(Some(group)) => {
@@ -568,7 +581,7 @@ async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cuto
                     }
                 }
                 Ok(None) | Err(ServeError::Done) => break (ReaderEnd::TrackEnded, now_us()),
-                Err(error) => break (ReaderEnd::Failed(error.to_string()), now_us()),
+                Err(error) => break track_terminal(&track, ReaderEnd::Failed(error.to_string())),
             }
         }
     };
@@ -1424,4 +1437,59 @@ async fn the_classifier_never_excuses_an_own_session_end_or_an_early_stop() {
     let f = lock(&faults);
     assert_eq!(f.count, 3);
     assert_eq!(f.first.as_ref().unwrap().0, 700);
+}
+
+#[tokio::test]
+async fn rvs_queued_track_error() {
+    for (mode, with_stop) in [(false,false),(true,false),(false,true),(true,true)] {
+        let (ctx, _rx) = unit_ctx(4);
+        let mut tasks = Tasks::new();
+        let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"),"pc1").produce();
+        let (w, g) = if mode { (None,Some(writer.subgroups().unwrap())) } else { (Some(writer),None) };
+        let horizon=now_us()+40_000;
+        let (cancel,cutoff)=Cutoff::new(horizon);
+        tasks.spawn_reader(Kind::Pc1,reader,ctx.clone(),cutoff);
+        tokio::task::yield_now().await;
+        let e=ServeError::Internal("queued pre-horizon failure".into());
+        if let Some(w)=w { w.close(e).unwrap(); } else { g.unwrap().close(e).unwrap(); }
+        let failure=now_us();
+        assert!(failure<horizon);
+        tasks.reader_stop_us=Some(horizon);
+        if with_stop {
+            // Scheduler fixture. The current-thread executor's other work
+            // delays the already runnable reader past its horizon.
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            cancel.send_replace(true);
+        }
+        tasks.drain(false).await;
+        let (rows,_)=tasks.classify(&ctx.faults,0);
+        assert_eq!(lock(&ctx.faults).count, 1);
+        assert_eq!(rows[0]["class"], "fault");
+        assert!(rows[0]["end_us"].as_u64().unwrap() < horizon);
+        assert!(rows[0]["result"].as_str().unwrap().contains("queued pre-horizon"));
+        println!("RVS queued groups={mode} stop={with_stop} failure={failure} faults={} row={}",lock(&ctx.faults).count,rows[0]);
+    }
+}
+
+#[tokio::test]
+async fn rvs_group_failure_then_valid() {
+    use moq_transport::serve::Subgroup;
+    use bytes::Bytes;
+    let (ctx,mut rx)=unit_ctx(4);
+    let (writer,reader)=Track::new(TrackNamespace::from_utf8_path("unit"),"pc1").produce();
+    let mut groups=writer.subgroups().unwrap();
+    let fail=groups.create(Subgroup{group_id:0,subgroup_id:0,priority:1}).unwrap();
+    fail.close(ServeError::Internal("injected group close".into())).unwrap();
+    let mut good=groups.create(Subgroup{group_id:1,subgroup_id:0,priority:1}).unwrap();
+    good.write(Bytes::from_static(b"survivor")).unwrap();
+    drop(good);
+    drop(groups);
+    let (_cancel,cutoff)=Cutoff::new(now_us()+500_000);
+    let (end,_) = read_sink_track(Kind::Pc1,reader,ctx.clone(),cutoff).await;
+    let got=rx.try_recv().unwrap();
+    println!("RVS group first={:?} survivor={} bytes={} terminal={}",lock(&ctx.faults).first,got.receipt.group,got.receipt.bytes,got.terminal);
+    assert!(matches!(end,ReaderEnd::TrackEnded));
+    assert_eq!(lock(&ctx.faults).count,1);
+    assert_eq!(lock(&ctx.faults).rows[0]["detail"],"internal error: injected group close");
+    assert_eq!((got.receipt.group,got.receipt.bytes,got.terminal),(1,8,"end"));
 }
