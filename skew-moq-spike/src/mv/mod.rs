@@ -69,12 +69,24 @@ impl Common {
         Ok(ns)
     }
 
-    async fn connect(&self, until_us: u64) -> Result<(quic::Endpoint, Session, Publisher, Subscriber)> {
+    async fn connect(&self, until_us: u64, log: &mut Log) -> Result<(quic::Endpoint, Session, Publisher, Subscriber)> {
         let establish = async {
             let tls = tls::Args { disable_verify: true, ..Default::default() }.load()?;
             let config = quic::Config::new(self.bind, None, tls)?.with_congestion(self.quic_cc);
+            let (config, mut telemetry) = config.with_telemetry();
             let endpoint = quic::Endpoint::new(config)?;
             let (session, _, transport) = endpoint.client.connect(&self.relay_url, None).await?;
+            // Copy the native builder's starting limits, then drop its connection clone.
+            let applied = telemetry.try_recv().context("missing applied QUIC profile")?.applied;
+            log.configured_limits = serde_json::json!({
+                "initial_max_streams_uni":applied.max_concurrent_uni_streams,
+                "initial_max_streams_bidi":applied.max_concurrent_bidi_streams,
+                "initial_max_data":applied.receive_window,
+                "initial_max_stream_data_uni":applied.stream_receive_window,
+                "initial_max_stream_data_bidi_local":applied.stream_receive_window,
+                "initial_max_stream_data_bidi_remote":applied.stream_receive_window,
+                "send_window":applied.send_window,
+            });
             let config = SessionConfig {
                 max_request_id: 4096,
                 data_priority_mapping: DataPriorityMapping::MoqtV2,
@@ -110,6 +122,7 @@ async fn until(target_us: u64) {
 struct Log {
     run_id: String,
     file: BufWriter<File>,
+    configured_limits: Value,
 }
 
 impl Log {
@@ -117,6 +130,7 @@ impl Log {
         Ok(Self {
             run_id: common.run_id.clone(),
             file: common.create(name)?,
+            configured_limits: Value::Null,
         })
     }
 

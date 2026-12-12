@@ -95,7 +95,7 @@ async fn release(
     object_trace::install(trace)
         .map_err(|_| anyhow::anyhow!("publisher observer already installed"))?;
 
-    let (_endpoint, session, mut publisher, _) = common.connect(common.t0_us).await?;
+    let (_endpoint, session, mut publisher, _) = common.connect(common.t0_us, log).await?;
     let mut network = JoinSet::new();
     let mut servers = JoinSet::new();
     let mut readers = BTreeMap::new();
@@ -254,6 +254,7 @@ pub async fn publish(common: Common) -> Result<()> {
     let first_error = first_error.map(|(_, msg)| msg);
     log.row(json!({
         "rec":"mv_pub_done", "t_us":now_us(), "sent":sent, "errors":rows.len()-sent,
+        "configured_limits":log.configured_limits,
         "status":if first_error.is_none() { "ok" } else { "error" }, "first_error":first_error,
     }))?;
     log.flush()?;

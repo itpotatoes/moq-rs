@@ -283,7 +283,7 @@ impl Recorder<'_> {
         let args = self.args;
         let stop_us = self.stop_us;
         let setup_end = args.setup_deadline(stop_us);
-        let (_endpoint, session, _, mut subscriber) = args.common.connect(setup_end).await?;
+        let (_endpoint, session, _, mut subscriber) = args.common.connect(setup_end, self.log).await?;
         subscriber.audit_subgroups(self.audit.clone())?;
         let mut network = JoinSet::new();
         network.spawn(session.run());
@@ -422,6 +422,7 @@ pub async fn view(args: Viewer) -> Result<()> {
     let reason = result.as_ref().err().map(|e| format!("{e:#}"));
     log.row(json!({
         "rec":"mv_viewer_done", "viewer":args.viewer, "incarnation":args.incarnation,
+        "configured_limits":log.configured_limits,
         "status":if result.is_ok() { "ok" } else { "error" }, "reason":reason,
         "rx":totals.rx, "partials":totals.partials, "dups":totals.dups, "errors":totals.errors,
         "interrupts":totals.interrupts, "invalid":totals.invalid,
