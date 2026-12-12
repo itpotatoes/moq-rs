@@ -1,6 +1,6 @@
 use super::{
     plan::{hash, Kind, Ledger, Opportunity, Plan, DEADLINE_US, TRACKS},
-    receive::{read_track_live, Capture, Receipt},
+    receive::{read_track_live, Capture, Cutoff, Receipt},
     until, Common, Log,
 };
 use crate::{now_us, unpack_header, HDR};
@@ -236,10 +236,10 @@ impl TickPath {
 
 struct Recorder<'a> {
     args: &'a Viewer,
-    log: Log,
+    log: &'a mut Log,
     ticks: Arc<TickPath>,
     stop_us: u64,
-    totals: Totals,
+    totals: &'a mut Totals,
     audit: Arc<Audit>,
 }
 
@@ -294,49 +294,67 @@ impl Recorder<'_> {
         let (tx, mut rx) = mpsc::channel(self.ticks.ledger.len() + TRACKS.len());
         let mut readers = JoinSet::new();
         let mut handles = Vec::new();
-        until(join_us).await;
-        for kind in TRACKS {
-            let (handle, reader) = args.subscribe(&mut subscriber, &namespace, kind, stop_us).await?;
-            let stamp = now_us();
-            handles.push(handle);
-            let ticks = (kind == Kind::Tick).then(|| self.ticks.clone());
-            readers.spawn(read_track_live(kind, reader, plan.bytes[&kind] as usize, stop_us, tx.clone(), ticks));
-            self.row(json!({"rec":"mv_sub_ok", "track":kind, "t_us":stamp}))?;
-            self.log.flush()?;
-        }
-        drop(tx);
-        let mut failure = None;
-        loop {
+        let (cancel, cutoff) = Cutoff::new(stop_us);
+        // Keep the next request pinned while processing earlier receipts.
+        // All exits after spawning a task fall through the same cleanup.
+        let mut result: Result<()> = async {
             tokio::select! {
-                biased;
-                _ = until(stop_us) => break,
-                Some(result) = network.join_next(), if !network.is_empty() => {
-                    failure = Some(format!("relay session ended early: {result:?}"));
-                    break;
-                }
-                Some(receipt) = rx.recv() => self.record(receipt)?,
+                _ = until(join_us) => (),
+                end = network.join_next() => bail!("relay session ended before join: {end:?}"),
             }
-        }
-        drop(handles);
+            for stage in TRACKS.map(Some).into_iter().chain([None]) {
+                let next = async {
+                    match stage {
+                        Some(kind) => args.subscribe(&mut subscriber, &namespace, kind, stop_us)
+                            .await.with_context(|| format!("{} SUBSCRIBE", kind.name())),
+                        None => std::future::pending().await,
+                    }
+                };
+                tokio::pin!(next);
+                let (handle, reader) = loop {
+                    tokio::select! {
+                        biased;
+                        _ = until(stop_us) => {
+                            ensure!(stage.is_none(), "incomplete SUBSCRIBE at read horizon");
+                            return Ok(());
+                        }
+                        end = network.join_next() => bail!("relay session ended early: {end:?}"),
+                        Some(task) = readers.join_next(), if !readers.is_empty() => task??,
+                        accepted = &mut next => break accepted?,
+                        Some(receipt) = rx.recv() => self.record(receipt)?,
+                    }
+                };
+                let kind = stage.expect("only a subscription can complete");
+                let stamp = now_us();
+                handles.push(handle);
+                let ticks = (kind == Kind::Tick).then(|| self.ticks.clone());
+                readers.spawn(read_track_live(
+                    kind, reader, plan.bytes[&kind] as usize, cutoff.clone(), tx.clone(), ticks,
+                ));
+                self.row(json!({"rec":"mv_sub_ok", "track":kind, "t_us":stamp}))?;
+                self.log.flush()?;
+            }
+            Ok(())
+        }.await;
+        cancel.send_replace(true);
+        drop(tx);
         network.shutdown().await;
-        while let Some(receipt) = rx.recv().await {
-            self.record(receipt)?;
-        }
+        drop(handles);
         while let Some(task) = readers.join_next().await {
-            task??;
+            result = result.and(task.map_err(anyhow::Error::from).and_then(|r| r));
         }
-        if let Some(error) = failure {
-            bail!("{error}")
+        while let Some(receipt) = rx.recv().await {
+            result = result.and(self.record(receipt));
         }
-        Ok(())
+        result
     }
 
-    async fn finish(&mut self) -> Result<()> {
+    async fn finish(&mut self, mut result: Result<()>) -> Result<()> {
         // Membership has ended. Ticks captured just before an early leave can
         // have outstanding targets. Preserve their actual wake timestamps.
         let mut markers = std::mem::take(&mut *self.ticks.markers.lock().unwrap());
-        while let Some(result) = markers.join_next().await {
-            self.row(result?)?;
+        while let Some(marker) = markers.join_next().await {
+            result = result.and(marker.map_err(anyhow::Error::from).and_then(|r| self.row(r)));
         }
         let faults = std::mem::take(&mut *self.audit.faults.lock().unwrap());
         for row in faults {
@@ -346,53 +364,66 @@ impl Recorder<'_> {
                 self.totals.errors += 1;
                 self.totals.dups += usize::from(row["reason"] == "repeated group");
             }
-            self.row(row)?;
+            result = result.and(self.row(row));
         }
         let t = &self.totals;
-        self.row(json!({
-            "rec":"mv_viewer_done", "t_us":now_us(), "rx":t.rx, "partials":t.partials,
-            "dups":t.dups, "errors":t.errors, "interrupts":t.interrupts, "invalid":t.invalid, "read_horizon_us":self.stop_us,
-        }))?;
-        self.log.flush()?;
-        let t = &self.totals;
-        ensure!(t.errors + t.interrupts + t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
-        Ok(())
+        if result.is_ok() && t.errors + t.interrupts + t.dups + t.partials + t.invalid != 0 {
+            bail!("identity errors={}, interrupts={}, duplicates={}, partials={}, invalid={}",
+                t.errors, t.interrupts, t.dups, t.partials, t.invalid);
+        }
+        result
     }
 }
 
 pub async fn view(args: Viewer) -> Result<()> {
     let common = &args.common;
-    let namespace = common.validate()?;
-    args.declaration()?;
-    let plan = Plan::load(common)?;
-    let file = File::open(common.run_dir.join("ledger.jsonl"))?;
-    let ledger = plan.read_ledger(common.t0_us, file)?;
-    let relative = |us| common.t0_us.checked_add_signed(us).context("relative time overflow");
-    let join_us = args.join_rel_us.map(relative).transpose()?.unwrap_or_else(now_us);
-    let stop_us = args.leave_rel_us.map(relative).transpose()?
-        .unwrap_or(plan.end_us(common.t0_us, args.drain_us.unwrap_or(plan.drain_us))?);
-    ensure!(join_us < stop_us, "empty subscription interval");
-    plan.end_us(common.t0_us, 1000 * u64::from(args.hold_ms))?;
     let name = if args.incarnation == 1 {
         format!("viewer_{}.jsonl", args.viewer)
     } else {
         format!("viewer_{}_inc{}.jsonl", args.viewer, args.incarnation)
     };
-    let mut recorder = Recorder {
-        args: &args,
-        log: Log::new(common, &name)?,
-        ticks: Arc::new(TickPath {
-            ledger,
-            hold_ms: args.hold_ms,
-            owned: args.join_rel_us.map_or(common.t0_us, |_| join_us)..stop_us,
-            markers: Mutex::new(JoinSet::new()),
-        }),
-        stop_us,
-        totals: Totals::default(),
-        audit: Arc::default(),
-    };
-    let result = recorder.receive(&plan, namespace, join_us).await;
-    recorder.finish().await?;
+    let mut log = Log::new(common, &name)?;
+    let mut totals = Totals::default();
+    let mut horizon = None;
+    let result: Result<()> = async {
+        let namespace = common.validate()?;
+        args.declaration()?;
+        let plan = Plan::load(common)?;
+        let relative = |us| common.t0_us.checked_add_signed(us).context("relative time overflow");
+        let stop_us = args.leave_rel_us.map(relative).transpose()?
+            .unwrap_or(plan.end_us(common.t0_us, args.drain_us.unwrap_or(plan.drain_us))?);
+        horizon = Some(stop_us);
+        let file = File::open(common.run_dir.join("ledger.jsonl")).context("open ledger")?;
+        let ledger = plan.read_ledger(common.t0_us, file)?;
+        let join_us = args.join_rel_us.map(relative).transpose()?.unwrap_or_else(now_us);
+        ensure!(join_us < stop_us, "empty subscription interval");
+        plan.end_us(common.t0_us, 1000 * u64::from(args.hold_ms))?;
+        let mut recorder = Recorder {
+            args: &args,
+            log: &mut log,
+            ticks: Arc::new(TickPath {
+                ledger,
+                hold_ms: args.hold_ms,
+                owned: args.join_rel_us.map_or(common.t0_us, |_| join_us)..stop_us,
+                markers: Mutex::new(JoinSet::new()),
+            }),
+            stop_us,
+            totals: &mut totals,
+            audit: Arc::default(),
+        };
+        let result = recorder.receive(&plan, namespace, join_us).await;
+        recorder.finish(result).await
+    }.await;
+    let result = result.and(log.flush());
+    let reason = result.as_ref().err().map(|e| format!("{e:#}"));
+    log.row(json!({
+        "rec":"mv_viewer_done", "viewer":args.viewer, "incarnation":args.incarnation,
+        "status":if result.is_ok() { "ok" } else { "error" }, "reason":reason,
+        "rx":totals.rx, "partials":totals.partials, "dups":totals.dups, "errors":totals.errors,
+        "interrupts":totals.interrupts, "invalid":totals.invalid,
+        "read_horizon_us":horizon, "t_us":now_us(),
+    }))?;
+    log.flush()?;
     result
 }
 

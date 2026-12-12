@@ -7,7 +7,28 @@ use anyhow::{bail, Result};
 use moq_transport::serve::{
     ServeError, SubgroupObjectReader, SubgroupReader, TrackReader, TrackReaderMode,
 };
-use tokio::{sync::mpsc::Sender, task::JoinSet};
+use tokio::{sync::{mpsc::Sender, watch}, task::JoinSet};
+
+/// A session failure can stop intake earlier than the planned horizon.
+#[derive(Clone)]
+pub(super) struct Cutoff {
+    horizon: u64,
+    cancel: watch::Receiver<bool>,
+}
+
+impl Cutoff {
+    pub(super) fn new(horizon: u64) -> (watch::Sender<bool>, Self) {
+        let (tx, cancel) = watch::channel(false);
+        (tx, Self { horizon, cancel })
+    }
+
+    async fn reached(&mut self) {
+        tokio::select! {
+            _ = until(self.horizon) => (),
+            _ = self.cancel.wait_for(|stop| *stop) => (),
+        }
+    }
+}
 
 pub(super) struct Receipt {
     pub kind: Kind,
@@ -51,20 +72,27 @@ impl Receipt {
         }
     }
 
-    async fn capture(mut self, mut object: SubgroupObjectReader, max_bytes: usize, stop_us: u64, ticks: Option<&TickPath>) -> Capture {
+    async fn capture(
+        mut self, mut object: SubgroupObjectReader, max_bytes: usize,
+        cutoff: &mut Cutoff, ticks: Option<&TickPath>,
+    ) -> Capture {
         self.data.reserve(object.size.min(max_bytes));
         let mut complete = false;
         let (terminal, final_us) = loop {
             let part = tokio::select! {
                 biased;
-                _ = until(stop_us) => None,
+                _ = cutoff.reached() => None,
                 part = object.read() => Some(part),
             };
             let stamp = now_us();
-            if stamp >= stop_us || part.is_none() {
+            if stamp >= cutoff.horizon || part.is_none() {
                 if !complete {
                     self.end_us = stamp;
-                    self.partial = Some("read horizon".into());
+                    self.partial = Some(if stamp >= cutoff.horizon {
+                        "read horizon".into()
+                    } else {
+                        "intake stopped".into()
+                    });
                 }
                 break ("unconfirmed", None);
             }
@@ -104,19 +132,20 @@ async fn read_group(
     kind: Kind,
     mut group: SubgroupReader,
     max_bytes: usize,
-    stop_us: u64,
+    mut cutoff: Cutoff,
     output: Sender<Capture>,
     ticks: Option<Arc<TickPath>>,
 ) -> Result<()> {
     loop {
         let next = tokio::select! {
             biased;
-            _ = until(stop_us) => return Ok(()),
+            _ = cutoff.reached() => return Ok(()),
             next = group.next() => next,
         };
         let receipt = match next {
             Ok(Some(object)) => {
-                Receipt::new(kind, &group, object.object_id).capture(object, max_bytes, stop_us, ticks.as_deref()).await
+                Receipt::new(kind, &group, object.object_id)
+                    .capture(object, max_bytes, &mut cutoff, ticks.as_deref()).await
             }
             // Without an object, the stream guard owns the interruption.
             Ok(None) => return Ok(()),
@@ -137,42 +166,47 @@ async fn read_group(
 pub(super) async fn read_track(
     kind: Kind, track: TrackReader, max_bytes: usize, stop_us: u64, output: Sender<Capture>,
 ) -> Result<()> {
-    read_track_live(kind, track, max_bytes, stop_us, output, None).await
+    let (_cancel, cutoff) = Cutoff::new(stop_us);
+    read_track_live(kind, track, max_bytes, cutoff, output, None).await
 }
 
 pub(super) async fn read_track_live(
     kind: Kind,
     track: TrackReader,
     max_bytes: usize,
-    stop_us: u64,
+    mut cutoff: Cutoff,
     output: Sender<Capture>,
     ticks: Option<Arc<TickPath>>,
 ) -> Result<()> {
     let mode = tokio::select! {
         biased;
-        _ = until(stop_us) => return Ok(()),
+        _ = cutoff.reached() => return Ok(()),
         mode = track.mode() => mode?,
     };
     let TrackReaderMode::Subgroups(mut groups) = mode else {
         bail!("expected a subgroup track")
     };
     let mut tasks = JoinSet::new();
-    let result = loop {
+    let mut result: Result<()> = loop {
         tokio::select! {
             biased;
-            _ = until(stop_us) => break Ok(()),
-            Some(result) = tasks.join_next(), if !tasks.is_empty() => result??,
+            _ = cutoff.reached() => break Ok(()),
+            Some(result) = tasks.join_next(), if !tasks.is_empty() => {
+                if let Err(err) = result.map_err(anyhow::Error::from).and_then(|r| r) {
+                    break Err(err);
+                }
+            }
             next = groups.next() => match next {
                 Ok(Some(group)) => {
-                    tasks.spawn(read_group(kind, group, max_bytes, stop_us, output.clone(), ticks.clone()));
+                    tasks.spawn(read_group(kind, group, max_bytes, cutoff.clone(), output.clone(), ticks.clone()));
                 }
                 Ok(None) | Err(ServeError::Done) => break Ok(()),
-                Err(error) => break Err(error),
+                Err(error) => break Err(error.into()),
             }
         }
     };
     while let Some(task) = tasks.join_next().await {
-        task??;
+        result = result.and(task.map_err(anyhow::Error::from).and_then(|r| r));
     }
-    Ok(result?)
+    result
 }

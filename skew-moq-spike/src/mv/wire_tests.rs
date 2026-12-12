@@ -45,7 +45,7 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
         "mv_sub", "--relay-url", &format!("https://{addr}"), "--bind", &format!("127.0.0.1:{}",port+1),
         "--namespace", "skew-mv-unit", "--run-id", case, "--run-dir", dir.to_str().unwrap(),
         "--plan", plan_file.to_str().unwrap(), "--t0-us", &t0.to_string(), "--viewer", "1",
-        "--incarnation", "2", "--setting-ms", "150", "--hold-ms", if case == "leave" { "300" } else { "0" }, "--join-rel-us", "0",
+        "--incarnation", "2", "--setting-ms", "150", "--hold-ms", if matches!(case, "leave" | "refusal_pending") { "300" } else { "0" }, "--join-rel-us", "0",
     ].into_iter().map(str::to_owned).collect::<Vec<_>>();
     let mut argv = args;
     if case == "leave" { argv.extend(["--leave-rel-us".to_owned(), "160000".to_owned()]); }
@@ -56,13 +56,14 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
     let mut publisher = publisher.unwrap();
     let network = tokio::spawn(session.run());
     let mut handles = Vec::new();
+    let mut held = Vec::new();
     for n in 0..4 {
         let mut sub = publisher.subscribed().await.unwrap();
         let name = sub.info.track_name.clone();
         assert_eq!(name.as_ref(), super::plan::TRACKS[n].name().as_bytes());
-        if n == 3 && matches!(case, "refusal" | "lag") {
+        if n == 3 && matches!(case, "refusal" | "refusal_pending" | "lag") {
             sleep(Duration::from_millis(175)).await;
-            if case == "refusal" {
+            if case.starts_with("refusal") {
                 sub.close(ServeError::NotFound).unwrap();
                 break;
             }
@@ -107,6 +108,8 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
             if matches!(case, "precut" | "bodycut" | "postcut") {
                 sleep(Duration::from_millis(25)).await;
                 stream.reset(2);
+            } else if case == "refusal_pending" {
+                held.push(stream);
             } else {
                 stream.finish().unwrap();
             }
@@ -244,4 +247,56 @@ async fn reset_after_payload_is_a_flagged_full_receipt() {
     assert_eq!(rx["last_byte_us"], rx["completed_us"]);
     assert_eq!(count(&rows, "mv_marker"), 1);
     assert!(ok);
+}
+
+#[tokio::test]
+async fn fourth_subscribe_refused_preserves_receipt_and_marker() {
+    let (ok, rows) = exercise("refusal", 46724).await;
+    assert!(!ok);
+    assert_eq!(count(&rows, "mv_sub_ok"), 3);
+    assert_eq!(count(&rows, "mv_rx"), 1);
+    assert_eq!(count(&rows, "mv_marker"), 1);
+    assert_eq!(count(&rows, "mv_viewer_done"), 1);
+    let footer = rows.last().unwrap();
+    assert_eq!(footer["status"], "error");
+    assert_eq!(footer["rx"], 1);
+    assert!(footer["reason"].as_str().unwrap().contains("pc2"));
+}
+
+#[tokio::test]
+async fn bad_ledger_still_closes_new_viewer_log() {
+    let dir = std::env::temp_dir().join(format!("mv-bad-ledger-{}-{}", std::process::id(), now_us()));
+    fs::create_dir(&dir).unwrap();
+    let plan_file = dir.join("plan.json");
+    fs::write(&plan_file, json!({
+        "run_id":"bad","frames":1,"fps":30,"tick_hz":90,"seed":17,"drain_us":400000,
+        "bytes":{"tick":210,"pc0":65,"pc1":127,"pc2":256},
+    }).to_string()).unwrap();
+    fs::write(dir.join("ledger.jsonl"), "").unwrap();
+    let args = Viewer::try_parse_from([
+        "mv_sub", "--relay-url", "https://127.0.0.1:46736", "--bind", "127.0.0.1:46737",
+        "--namespace", "skew-mv-unit", "--run-id", "bad", "--run-dir", dir.to_str().unwrap(),
+        "--plan", plan_file.to_str().unwrap(), "--t0-us", &now_us().to_string(), "--viewer", "0",
+        "--incarnation", "1", "--setting-ms", "125", "--hold-ms", "0",
+    ]).unwrap();
+    assert!(view(args).await.is_err());
+    let log = fs::read_to_string(dir.join("viewer_0.jsonl")).unwrap();
+    let footer: Value = serde_json::from_str(&log).unwrap();
+    assert_eq!(footer["rec"], "mv_viewer_done");
+    assert_eq!(footer["status"], "error");
+    assert!(footer["reason"].as_str().unwrap().contains("ledger"));
+}
+
+#[tokio::test]
+async fn failure_drains_marker_even_with_terminal_pending() {
+    let (ok, rows) = exercise("refusal_pending", 46738).await;
+    assert!(!ok);
+    let rx = rows.iter().find(|r| r["rec"]=="mv_rx").unwrap();
+    let marker = rows.iter().find(|r| r["rec"]=="mv_marker").unwrap();
+    assert_eq!(rx["terminal"], "unconfirmed");
+    assert!(rx["final_us"].is_null());
+    assert_eq!(marker["arrival_us"], rx["completed_us"]);
+    assert!(marker["target_us"].as_u64().unwrap() <= marker["wake_us"].as_u64().unwrap());
+    assert_eq!(rows.last().unwrap()["status"], "error");
+    assert_eq!(rows.last().unwrap()["rx"], 1);
 }
