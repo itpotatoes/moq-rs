@@ -286,6 +286,7 @@ async fn bad_ledger_still_closes_new_viewer_log() {
     let log = fs::read_to_string(dir.join("viewer_0.jsonl")).unwrap();
     let footer: Value = serde_json::from_str(&log).unwrap();
     assert_eq!(footer["rec"], "mv_viewer_done");
+    assert_eq!(footer["ledger_sha256"], super::plan::hash(b""));
     assert_eq!(footer["status"], "error");
     assert!(footer["reason"].as_str().unwrap().contains("ledger"));
 }

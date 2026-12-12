@@ -84,6 +84,11 @@ async fn release(
     trace: Arc<Trace>,
     enqueues: &mut Vec<Attempt>,
 ) -> Result<()> {
+    // Read back the flushed create-only ledger. Bind the exact byte buffer
+    // validated against the plan, before connecting or announcing.
+    let raw = std::fs::read(common.run_dir.join("ledger.jsonl"))?;
+    plan.read_ledger(common.t0_us, raw.as_slice())?;
+    let ledger_sha256 = super::plan::hash(&raw);
     let namespace = common.validate()?;
     let end_us = plan.end_us(common.t0_us, plan.drain_us)?;
     ensure!(now_us() < common.t0_us, "relay setup deadline passed");
@@ -125,7 +130,7 @@ async fn release(
                     if enqueues.is_empty() {
                         let release = now_us();
                         ensure!(release < end_us, "release deadline passed");
-                        log.row(json!({"rec":"mv_release", "t_us":release}))?;
+                        log.row(json!({"rec":"mv_release", "t_us":release, "ledger_sha256":ledger_sha256}))?;
                         log.flush()?;
                     }
                     let writer = writers.get_mut(&row.kind).expect("four planned tracks");

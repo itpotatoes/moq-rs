@@ -13,7 +13,7 @@ use moq_transport::{
     session::{SubgroupAudit, Subscribe, Subscriber},
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs::File, sync::{Arc, Mutex}};
+use std::{collections::BTreeSet, sync::{Arc, Mutex}};
 use tokio::{sync::mpsc, task::JoinSet};
 
 const DECLARATION_KEY: u64 = 0xE2A3;
@@ -381,6 +381,7 @@ pub async fn view(args: Viewer) -> Result<()> {
     let mut log = Log::new(common, &name)?;
     let mut totals = Totals::default();
     let mut horizon = None;
+    let mut ledger_sha256 = None;
     let result: Result<()> = async {
         let namespace = common.validate()?;
         args.declaration()?;
@@ -389,8 +390,9 @@ pub async fn view(args: Viewer) -> Result<()> {
         let stop_us = args.leave_rel_us.map(relative).transpose()?
             .unwrap_or(plan.end_us(common.t0_us, args.drain_us.unwrap_or(plan.drain_us))?);
         horizon = Some(stop_us);
-        let file = File::open(common.run_dir.join("ledger.jsonl")).context("open ledger")?;
-        let ledger = plan.read_ledger(common.t0_us, file)?;
+        let raw = std::fs::read(common.run_dir.join("ledger.jsonl")).context("read ledger")?;
+        ledger_sha256 = Some(hash(&raw));
+        let ledger = plan.read_ledger(common.t0_us, raw.as_slice())?;
         let join_us = args.join_rel_us.map(relative).transpose()?.unwrap_or_else(now_us);
         ensure!(join_us < stop_us, "empty subscription interval");
         plan.end_us(common.t0_us, 1000 * u64::from(args.hold_ms))?;
@@ -423,7 +425,7 @@ pub async fn view(args: Viewer) -> Result<()> {
         "status":if result.is_ok() { "ok" } else { "error" }, "reason":reason,
         "rx":totals.rx, "partials":totals.partials, "dups":totals.dups, "errors":totals.errors,
         "interrupts":totals.interrupts, "invalid":totals.invalid,
-        "read_horizon_us":horizon, "t_us":now_us(),
+        "read_horizon_us":horizon, "ledger_sha256":ledger_sha256, "t_us":now_us(),
     }))?;
     log.flush()?;
     result
