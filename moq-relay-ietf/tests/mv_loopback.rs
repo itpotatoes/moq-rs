@@ -344,7 +344,9 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
                 let k = key(row);
                 if row["rec"] == "mv_handoff" {
                     assert!(handoffs.insert(k));
-                    assert_eq!(row["status"], "forwarded");
+                    assert_eq!(row["status"], "ok");
+                    assert_eq!(row["bytes_written"], row["bytes"]);
+                    assert!(row["open_wait_us"].is_u64());
                     assert_eq!(row["bytes"], SIZE[k.2]);
                     let first = row["first_write_us"].as_u64().unwrap();
                     let last = row["final_us"].as_u64().unwrap();
@@ -423,9 +425,9 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
     assert_eq!(footer["rec"], "mv_relay_done");
     assert_eq!(footer["decisions"], uppers.len());
     assert_eq!(footer["decision_events"], ordinal);
-    assert_eq!(footer["forwarded"], forwarded);
+    assert_eq!(footer["forward_decisions"], forwarded);
     assert_eq!(footer["skipped"], usize::from(case == "pf"));
-    assert_eq!(footer["handoffs"], handoffs.len());
+    assert_eq!(footer["handoffs_ok"], handoffs.len());
     assert_eq!(footer["errors"], usize::from(case == "early"));
     assert_eq!(footer["rejected"], match case { "pass" => 6, "rejoin" => 1, _ => 0 });
     assert_eq!(footer["overflow"], 0);

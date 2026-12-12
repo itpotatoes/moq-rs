@@ -90,6 +90,27 @@ impl Writer {
         Ok(())
     }
 
+    /// Unlike write_buf (which waits for the entire chunk), each successful
+    /// write reports progress even if a later await is cancelled or reset.
+    pub(super) async fn write_observed(
+        &mut self,
+        mut buf: &[u8],
+        observer: &mut dyn super::ObjectHandoff,
+    ) -> Result<(), SessionError> {
+        if !buf.is_empty() {
+            observer.first_write();
+        }
+        while !buf.is_empty() {
+            let accepted = self.stream.write(buf).await?;
+            if accepted == 0 {
+                return Err(EncodeError::More(buf.len()).into());
+            }
+            observer.accepted(accepted);
+            buf = &buf[accepted..];
+        }
+        Ok(())
+    }
+
     /// Abruptly reset the underlying WebTransport/QUIC stream.
     pub fn reset(&mut self, code: u32) {
         self.stream.reset(code);

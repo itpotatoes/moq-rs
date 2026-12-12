@@ -62,6 +62,8 @@ pub(super) enum Event {
         frame: u64,
         group: u64,
         bytes: usize,
+        bytes_written: usize,
+        open_wait_us: Option<u64>,
         first_write_us: Option<u64>,
         final_us: u64,
         status: &'static str,
@@ -70,6 +72,10 @@ pub(super) enum Event {
         dropped: u64,
     },
     MvRelayDone {
+        // Original MV counters remain available with their original meanings.
+        forwarded: u64,
+        handoffs: u64,
+        handoff_errors: u64,
         #[serde(flatten)]
         totals: Totals,
     },
@@ -79,13 +85,13 @@ pub(super) enum Event {
 pub(super) struct Totals {
     decisions: u64,
     decision_events: u64,
-    forwarded: u64,
+    forward_decisions: u64,
     skipped: u64,
     omitted: u64,
     errors: u64,
     rejected: u64,
-    handoffs: u64,
-    handoff_errors: u64,
+    handoffs_ok: u64,
+    handoffs_failed: u64,
     overflow: u64,
 }
 
@@ -131,27 +137,29 @@ impl Audit {
         Ok(Self { tx: Some(tx), writer: Some(writer), totals: Totals::default() })
     }
 
-    pub fn emit(&mut self, event: Event) {
+    pub fn emit(&mut self, event: Event) -> u64 {
         match &event {
             Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
-            Event::MvHandoff { status: "forwarded", .. } => self.totals.handoffs += 1,
+            Event::MvHandoff { status: "ok", .. } => self.totals.handoffs_ok += 1,
             Event::MvHandoff { .. } => {
-                self.totals.handoff_errors += 1;
+                self.totals.handoffs_failed += 1;
                 self.totals.errors += 1;
             }
             _ => {}
         }
-        let row = Row { t_us: now_us(), event };
+        let t_us = now_us();
+        let row = Row { t_us, event };
         if self.tx.as_ref().expect("audit open").try_send(row).is_err() {
             self.totals.overflow += 1;
             self.totals.errors += 1;
         }
+        t_us
     }
 
-    pub fn decision(&mut self, object: Decision, decision: &'static str, reason: &'static str) {
+    pub fn decision(&mut self, object: Decision, decision: &'static str, reason: &'static str) -> u64 {
         self.totals.decision_events += 1;
         match decision {
-            "forward" => self.totals.forwarded += 1,
+            "forward" => self.totals.forward_decisions += 1,
             "skip_expired" => self.totals.skipped += 1,
             "omitted" => {
                 self.totals.omitted += 1;
@@ -166,7 +174,7 @@ impl Audit {
         }
         self.emit(Event::MvDecision {
             ordinal: self.totals.decision_events, object, decision, reason,
-        });
+        })
     }
 
     // Only teardown may wait for queue space. Joining propagates write errors
@@ -179,7 +187,12 @@ impl Audit {
         }
         let sent = tx.send(Row {
             t_us: now_us(),
-            event: Event::MvRelayDone { totals: self.totals },
+            event: Event::MvRelayDone {
+                forwarded: self.totals.forward_decisions,
+                handoffs: self.totals.handoffs_ok,
+                handoff_errors: self.totals.handoffs_failed,
+                totals: self.totals,
+            },
         });
         drop(tx);
         self.writer.take().unwrap().join().map_err(|_| anyhow::anyhow!("MV writer panicked"))??;

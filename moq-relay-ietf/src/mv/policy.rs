@@ -98,7 +98,7 @@ impl SingleObjectPolicy for Admission {
             return None;
         }
         let valid = frame < u64::from(u32::MAX) && object.subgroup_id == 0 && object.object_id == 0;
-        if self.id.track != "pc0" {
+        let decision_us = if self.id.track != "pc0" {
             let predicted = match config.policy {
                 Policy::Pass => None,
                 Policy::Pf => config.forecast.get(&(self.id.track, frame)).copied(),
@@ -132,11 +132,14 @@ impl SingleObjectPolicy for Admission {
                 (_, None) => "no_forecast",
                 (_, Some(_)) => "within_cutoff",
             };
-            state.audit.decision(decision, "forward", reason);
-        }
+            state.audit.decision(decision, "forward", reason)
+        } else {
+            now_us()
+        };
         Some(Box::new(Handoff {
             run: self.run.clone(), id: self.id, frame, bytes: object.size,
-            first_write_us: None, last_write_us: None, status: "error",
+            decision_us, open_wait_us: None, bytes_written: 0,
+            first_write_us: None, last_write_us: None, status: "cancelled",
         }))
     }
 }
@@ -146,23 +149,35 @@ struct Handoff {
     id: RequestId,
     frame: u64,
     bytes: usize,
+    decision_us: u64,
+    open_wait_us: Option<u64>,
+    bytes_written: usize,
     first_write_us: Option<u64>,
     last_write_us: Option<u64>,
     status: &'static str,
 }
 
 impl ObjectHandoff for Handoff {
-    fn first_write(&mut self) {
-        self.first_write_us = Some(now_us());
+    fn opened(&mut self) {
+        self.open_wait_us = Some(now_us() - self.decision_us);
     }
 
-    fn last_write(&mut self) {
-        self.last_write_us = Some(now_us());
+    fn first_write(&mut self) {
+        self.first_write_us.get_or_insert_with(now_us);
+    }
+
+    fn accepted(&mut self, bytes: usize) {
+        self.bytes_written += bytes;
+        if self.bytes_written == self.bytes {
+            self.last_write_us = Some(now_us());
+        }
     }
 
     fn finish(mut self: Box<Self>, status: HandoffStatus) {
         self.status = match status {
-            HandoffStatus::Forwarded => "forwarded",
+            HandoffStatus::Forwarded if self.bytes > 0 && self.bytes_written == self.bytes
+                && self.first_write_us.is_some() && self.last_write_us.is_some() => "ok",
+            HandoffStatus::Forwarded | HandoffStatus::Error => "error",
             HandoffStatus::Reset => "reset",
         };
     }
@@ -171,12 +186,13 @@ impl ObjectHandoff for Handoff {
 impl Drop for Handoff {
     fn drop(&mut self) {
         let final_us = match self.status {
-            "forwarded" => self.last_write_us.unwrap_or_else(now_us),
+            "ok" => self.last_write_us.expect("complete positive payload"),
             _ => now_us(),
         };
         self.run.state.lock().unwrap().audit.emit(Event::MvHandoff {
             id: self.id, frame: self.frame, group: self.frame, bytes: self.bytes,
             first_write_us: self.first_write_us, final_us, status: self.status,
+            bytes_written: self.bytes_written, open_wait_us: self.open_wait_us,
         });
     }
 }

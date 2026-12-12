@@ -301,3 +301,109 @@ async fn r1_requires_start_after_release(){
         assert_eq!(rows(&b,"mv_decl")[0]["reason"],"missing_start");
     }).await;
 }
+async fn pressure() {
+    let mut b=Bed::start("credit",17).await;
+    let mut o=Origin::new(&mut b).await;
+    let (_slow,_h0)=all(&mut b,0,1,true).await;
+    let (_fast,h1)=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    o.accept(4).await;
+    settle().await;
+    assert_eq!(rows(&b,"mv_ready").len(),1);
+    for i in 0..15 {o.send("pc1",i);}
+    settle().await;
+    o.send("pc0",16);
+    o.send("tick",48);
+    o.send("pc1",16);
+    o.send("pc2",16);
+    let base=get(&mut groups(&h1[1]).await).await;
+    let tick=get(&mut groups(&h1[0]).await).await;
+    assert_eq!((base.0,tick.0),(16,48));
+    settle().await;
+    let count=|v:u8|rows(&b,"mv_handoff").into_iter().filter(|r|r["viewer"]==v).count();
+    let (a,c)=(count(0),count(1));
+    eprintln!("CREDIT before signal slow PC handoffs={a} fast PC handoffs={c}, fast base={base:?} tick={tick:?}");
+    b.stop().await;
+    let no_attempt=rows(&b,"mv_handoff").into_iter().filter(|r|r["first_write_us"].is_null()).count();
+    let done=rows(&b,"mv_relay_done").pop().unwrap();
+    eprintln!("CREDIT no first write={no_attempt} {done}");
+    assert_eq!(c,18);
+    assert!(a<c && no_attempt>0);
+    let handoffs=rows(&b,"mv_handoff");
+
+        let forwards=rows(&b,"mv_decision").into_iter().filter(|r|r["decision"]=="forward").count();
+        assert_eq!(forwards,51);
+        assert_eq!(done["forward_decisions"],forwards);
+        assert_eq!(done["handoffs_failed"],no_attempt);
+        assert_eq!(done["handoffs_ok"],handoffs.len()-no_attempt);
+        assert!(handoffs.iter().any(|r|r["track"]=="pc1"&&r["viewer"]==0&&r["first_write_us"].is_null()&&r["status"]=="cancelled"));
+        for r in handoffs{
+            if r["first_write_us"].is_null(){
+                assert_eq!(r["bytes_written"],0);assert!(r["open_wait_us"].is_null());assert_ne!(r["status"],"ok");
+            } else {
+                assert_eq!(r["bytes_written"],r["bytes"]);assert_eq!(r["status"],"ok");
+                assert!(r["open_wait_us"].is_u64());
+            }
+        }
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r2_no_payload_under_backpressure(){probe(async{pressure().await;}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r2_partial_bytes(){probe(async{
+    let mut b=Bed::start("partial",2).await;
+    let mut o=Origin::new(&mut b).await;
+    let mut p=b.peer().await;
+    let mut params=param(0,1);
+    params.set_delivery_timeout(100);
+    let slow=sub(&b,&mut p,"pc1",params).await;
+    let _other=sub(&b,&mut p,"pc0",param(0,1)).await;
+    let mut normal=b.peer().await;
+    let fast=sub(&b,&mut normal,"pc1",param(1,1)).await;
+    let mut cancelled=b.peer().await;
+    let close=sub(&b,&mut cancelled,"pc1",param(2,1)).await;
+    o.accept(2).await;
+    let mut stream=o.group("pc1",0,0);
+    let data=payload(2,0);
+    let mut obj=stream.create(data.len(),None).unwrap();
+    obj.write(data[..32].to_vec().into()).unwrap();
+    let mut client=groups(&close).await;
+    let mut subgroup=client.next().await.unwrap().unwrap();
+    let mut copy=subgroup.next().await.unwrap().unwrap();
+    let got=copy.read().await.unwrap().unwrap().len();
+    assert_eq!(got,32);
+    drop(close);
+    o.send("pc1",1);
+    o.send("pc0",1);
+    sleep(Duration::from_millis(180)).await;
+    obj.write(data[32..].to_vec().into()).unwrap(); drop(obj); drop(stream);
+    settle().await;
+    let mut g=groups(&fast).await;
+    let full=get(&mut g).await;
+    eprintln!("PARTIAL partial client read={got} normal first={full:?}");
+    assert_eq!(full.2,30000);
+    let _keep=&slow;
+    b.stop().await;
+    let errors:Vec<_>=rows(&b,"mv_handoff").into_iter().filter(|r|r["frame"]==0&&r["status"]!="ok" && r["status"]!="forwarded").collect();
+    for e in &errors {eprintln!("PARTIAL {e}");}
+    assert_eq!(errors.len(),2);
+    assert!(errors.iter().any(|r|r["status"]=="reset"&&r["bytes"]==30000));
+    assert!(errors.iter().any(|r|r["status"]=="cancelled"&&r["bytes"]==30000));
+    assert!(errors.iter().all(|r|r["bytes_written"]==32&&r["first_write_us"].is_u64()&&r["open_wait_us"].is_u64()));
+    assert!(rows(&b,"mv_handoff").iter().any(|r|r["viewer"]==1&&r["bytes_written"]==30000&&r["status"]=="ok"));
+}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r2_zero_never_ok(){probe(async{let mut b=Bed::start("zero",1).await;
+    let mut o=Origin::new(&mut b).await;
+    let mut p=b.peer().await;
+    let _h=sub(&b,&mut p,"pc0",param(0,1)).await;
+    o.accept(1).await;
+    o.group("pc0",0,0).write(Vec::<u8>::new().into()).unwrap();
+    settle().await;
+    b.stop().await;
+    let handoffs=rows(&b,"mv_handoff");
+    eprintln!("ZERO handoffs={handoffs:?}");
+    assert!(handoffs.iter().all(|r|r["status"]!="forwarded"&&r["status"]!="ok"));
+    assert!(rows(&b,"mv_relay_done")[0]["errors"].as_u64().unwrap()>0);}).await;}
