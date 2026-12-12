@@ -289,7 +289,8 @@ impl Request {
     }
 
     pub async fn serve(mut self, mut sub: Subscribed, reader: TrackReader) -> Result<(), SessionError> {
-        let run = &self.session.run;
+        let session = self.session.clone();
+        let run = &session.run;
         sub.info.filter = Some(SubscriptionFilter {
             filter_type: if self.last.is_some() { FilterType::AbsoluteRange } else { FilterType::AbsoluteStart },
             start_location: Some(Location::new(self.first, 0)),
@@ -298,7 +299,7 @@ impl Request {
         // Validate again after lookup. Serialize competing commits only for
         // this session and viewer. Never hold the registry over an await.
         let cancel = {
-            let _session = self.session.accepting.lock().await;
+            let _session = session.accepting.lock().await;
             let _viewer = run.accepting[usize::from(self.id.viewer)].lock().await;
             let validation = run.state.lock().unwrap().validate(self.id.session, self.decl);
             if let Err(reason) = validation {
@@ -308,10 +309,10 @@ impl Request {
                 return Err(err.into());
             }
             self.rejection = Some("accept_failed");
-            sub.accept_live(&reader).await?;
-            let cached_high = sub.accepted_largest().map(|loc| loc.group_id);
-            self.rejection = None;
-            run.state.lock().unwrap().activate(&self, reader.info.clone(), cached_high)
+            sub.accept_live_with(&reader, |largest| {
+                self.rejection = None;
+                run.state.lock().unwrap().activate(&self, reader.info.clone(), largest.map(|loc| loc.group_id))
+            }).await?
         };
         let policy = Arc::new(Admission {
             run: run.clone(), id: self.id, setting_ms: self.decl.setting_ms,

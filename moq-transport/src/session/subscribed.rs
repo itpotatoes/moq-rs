@@ -377,16 +377,27 @@ impl Subscribed {
     /// Subscription-scoped producers use this barrier to ensure they do not
     /// generate objects before the peer has received an accepted track alias.
     pub async fn accept(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
-        self.accept_inner(track, false).await
+        self.accept_inner(track, false).await.map(|_| ())
     }
 
     /// For relay replacement, require successful dequeue and a live request.
     /// This is a local barrier and does not establish peer receipt.
     pub async fn accept_live(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
-        self.accept_inner(track, true).await
+        self.accept_live_with(track, |_| ()).await
     }
 
-    async fn accept_inner(&mut self, track: &serve::TrackReader, live: bool) -> Result<(), SessionError> {
+    /// Commit the relay binding after dequeue and before exposing the OK on
+    /// the control stream. A dropped acceptance never sends an unbound OK.
+    pub async fn accept_live_with<T>(&mut self, track: &serve::TrackReader,
+        bind: impl FnOnce(Option<Location>) -> T) -> Result<T, SessionError> {
+        let release = self.accept_inner(track, true).await?.ok_or(SessionError::Internal)?;
+        let bound = bind(self.accepted_largest());
+        release.send(()).map_err(|_| SessionError::Internal)?;
+        Ok(bound)
+    }
+
+    async fn accept_inner(&mut self, track: &serve::TrackReader, live: bool)
+        -> Result<Option<futures::channel::oneshot::Sender<()>>, SessionError> {
         if self.ok {
             return Err(SessionError::Duplicate);
         }
@@ -415,16 +426,18 @@ impl Subscribed {
             params,
             track_extensions: Default::default(),
         };
-        if live {
-            self.forwarder.publisher.checked_subscribe_ok(ok).await?;
+        let release = if live {
+            let release = self.forwarder.publisher.checked_subscribe_ok(ok).await?;
             self.forwarder.state.lock().closed.clone()?;
+            Some(release)
         } else {
             self.forwarder.publisher.send_message_and_wait(ok).await;
-        }
+            None
+        };
 
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);
-        Ok(())
+        Ok(release)
     }
 
     /// Snapshot used for this request's SUBSCRIBE_OK, even if newer groups

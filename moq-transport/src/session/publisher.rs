@@ -868,9 +868,9 @@ impl Publisher {
 
     /// An opt-in relay must not retire a previous subscription if its
     /// replacement's OK could not even be dequeued by the control task.
-    pub(super) async fn checked_subscribe_ok(&mut self, msg: message::SubscribeOk) -> Result<(), SessionError> {
+    pub(super) async fn checked_subscribe_ok(&mut self, msg: message::SubscribeOk) -> Result<futures::channel::oneshot::Sender<()>, SessionError> {
         let msg = self.act_on_message_to_send(msg);
-        self.outgoing.push_and_wait_until_popped(msg.into()).await.map_err(|_| SessionError::Internal)
+        self.outgoing.reserve_pop(msg.into()).await.map_err(|_| SessionError::Internal)
     }
 
     pub(super) fn drop_subscribe(&mut self, id: u64) {

@@ -6,8 +6,10 @@ use super::State;
 use futures::channel::oneshot;
 use std::collections::VecDeque;
 
+type PopNotice = (oneshot::Sender<()>, Option<oneshot::Receiver<()>>);
+
 pub struct Queue<T> {
-    state: State<VecDeque<(T, Option<oneshot::Sender<()>>)>>, // store optional notifier per item
+    state: State<VecDeque<(T, Option<PopNotice>)>>,
 }
 
 impl<T> Queue<T> {
@@ -38,21 +40,21 @@ impl<T> Queue<T> {
     /// Pop an item from the queue, waiting if necessary.
     pub async fn pop(&mut self) -> Option<T> {
         loop {
-            // Scope 1: try to pop an item
-            {
+            // Release the queue lock before notifying or awaiting a commit.
+            let entry = {
                 let queue = self.state.lock();
-                if !queue.is_empty() {
-                    // Take mutable access only in a block
-                    if let Some((item, notifier)) = {
-                        let mut state_mut = queue.into_mut()?;
-                        state_mut.pop_front()
-                    } {
-                        if let Some(tx) = notifier {
-                            let _ = tx.send(()); // notify waiter
+                if queue.is_empty() { None } else { queue.into_mut()?.pop_front() }
+            };
+            if let Some((item, notifier)) = entry {
+                if let Some((tx, commit)) = notifier {
+                    let _ = tx.send(());
+                    if let Some(commit) = commit {
+                        if commit.await.is_err() {
+                            continue; // the producer cancelled this item before committing
                         }
-                        return Some(item);
                     }
                 }
+                return Some(item);
             }
 
             // Scope 2: wait for modifications.
@@ -100,7 +102,7 @@ impl<T> Queue<T> {
 
         // Push the item along with the sender
         match self.state.lock_mut() {
-            Some(mut state) => state.push_back((item, Some(tx))),
+            Some(mut state) => state.push_back((item, Some((tx, None)))),
             None => return Err(()), // Queue already closed before push
         }
 
@@ -108,6 +110,16 @@ impl<T> Queue<T> {
         // If we receive Canceled, it means the sender was dropped without sending,
         // which indicates the queue was closed while we were waiting.
         rx.await.map_err(|_| ())
+    }
+
+    /// The consumer dequeues, then waits for explicit confirmation before
+    /// handing this item to the wire writer. Dropping the sender cancels it.
+    pub(crate) async fn reserve_pop(&mut self, item: T) -> Result<oneshot::Sender<()>, ()> {
+        let (popped, wait) = oneshot::channel();
+        let (release, commit) = oneshot::channel();
+        self.state.lock_mut().ok_or(())?.push_back((item, Some((popped, Some(commit)))));
+        wait.await.map_err(|_| ())?;
+        Ok(release)
     }
 
     /// Split the queue into two handles that share the same underlying state.
@@ -137,6 +149,18 @@ impl<T> Default for Queue<T> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn reserved_pop_waits_for_commit_and_skips_cancelled_items() {
+        let mut input = Queue::default();
+        let mut output = input.clone();
+        let mut popped = tokio::spawn(async move { output.pop().await });
+        drop(input.reserve_pop(1u8).await.unwrap());
+        let release = input.reserve_pop(2).await.unwrap();
+        assert!(futures::poll!(&mut popped).is_pending());
+        release.send(()).unwrap();
+        assert_eq!(popped.await.unwrap(), Some(2));
+    }
 
     /// Regression test for the `pop()` lost-wakeup race.
     ///
