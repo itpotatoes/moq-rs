@@ -1204,13 +1204,17 @@ impl Session {
                 res = webtransport.accept_uni() => {
                     let stream = res?;
                     let subscriber = subscriber.clone().ok_or(SessionError::RoleViolation)?;
+                    // CR3: an installed audit's guard exists from acceptance and
+                    // moves into the queued task, so a stream dropped before its
+                    // first poll (gate, shutdown) is still reported.
+                    let audit = subscriber.stream_audit();
                     let mut gate=gate.clone();
 
                     tasks.push(async move {
                         if let Some(gate)=&mut gate {
                             while !*gate.borrow_and_update() {if gate.changed().await.is_err(){break;}}
                         }
-                        if let Err(err) = Subscriber::recv_stream(subscriber, stream).await {
+                        if let Err(err) = Subscriber::recv_stream(subscriber, stream, audit).await {
                             tracing::warn!("failed to serve stream: {}", err);
                         };
                     });

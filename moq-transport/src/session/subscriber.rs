@@ -58,26 +58,170 @@ fn serve_error_is_stream_local(err: &ServeError) -> bool {
 
 /// Optional, session-local inspection before subgroup deduplication and
 /// object registration. Returning false rejects just this stream.
+///
+/// Every method after `interrupted` has a default body, so an audit that
+/// implements only `admit` and `interrupted` keeps its behaviour, except that
+/// its stream guard now exists from the stream's acceptance (CR3).
 pub trait SubgroupAudit: Send + Sync {
     fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool;
     fn interrupted(&self, track: Option<&TrackName>, group: Option<u64>, reason: &str);
+
+    /// Opt in to explicit stream ends (CR2): every registered object writer
+    /// of an audited stream is held until the stream's end is known, the end
+    /// is reported once through `stream_end` before any such writer is
+    /// released, and a refused object's stream is discarded to its end
+    /// within a bound instead of being stopped (CR5). With this opt-in the
+    /// pre-object cases are reported through `stream_end`, not `interrupted`.
+    fn explicit_stream_ends(&self) -> bool {
+        false
+    }
+
+    /// Called synchronously when the session accepts a uni stream, before
+    /// its task is first polled (CR3). Returns the stream's serial.
+    fn accepted(&self) -> u64 {
+        0
+    }
+
+    /// `admit` with the serial returned by `accepted` (explicit mode only).
+    fn admit_stream(&self, _serial: u64, track: &TrackName, group: u64, subgroup: u64, object: u64,
+                    first: bool) -> bool {
+        self.admit(track, group, subgroup, object, first)
+    }
+
+    /// Explicit mode: the stream's end, reported exactly once.
+    fn stream_end(&self, _report: &StreamReport<'_>) {}
+
+    /// Explicit mode: the remainder of a refused stream was discarded
+    /// (`outcome`: "fin", "bound", "reset <code>" or "error <text>").
+    fn stream_discarded(&self, _serial: u64, _bytes: u64, _outcome: &str) {}
+}
+
+/// How an audited wire stream ended for the application (explicit mode).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WireEnd {
+    /// FIN confirmed after the last registered object; nothing followed.
+    Fin,
+    /// RESET_STREAM with this application code; `in_object` when it cut the
+    /// payload of a registered object.
+    Reset { code: u32, in_object: bool },
+    /// Bytes after a complete object that are not a decodable object header
+    /// (a truncated or malformed suffix); no identity is invented for them.
+    MalformedSuffix(String),
+    /// FIN inside a registered object's payload.
+    TruncatedObject { remaining: u64 },
+    /// The audit refused this object; the stream is discarded, bounded.
+    Rejected { object: u64, first: bool },
+    /// Any other read, decode or local failure after acceptance.
+    Error(String),
+    /// The stream ended before any object was registered.
+    BeforeObject { reason: String, reset_code: Option<u32> },
+    /// The stream task was dropped (session end or abort) first.
+    Dropped,
+}
+
+/// One explicit stream end. `track` is resolved again from `alias` at the
+/// time of the report when it was not known earlier (CR3).
+pub struct StreamReport<'a> {
+    pub serial: u64,
+    pub alias: Option<u64>,
+    pub track: Option<&'a TrackName>,
+    pub group: Option<u64>,
+    pub subgroup: Option<u64>,
+    pub objects: u64,
+    pub end: &'a WireEnd,
+}
+
+/// Bound on the bytes discarded from one refused stream (explicit mode).
+pub const AUDIT_DISCARD_LIMIT: u64 = 262_144;
+
+/// Late alias resolution for a stream guard (CR3).
+#[derive(Clone)]
+struct AliasNames {
+    aliases: Arc<Mutex<TrackAliasRegistry>>,
+    names: Arc<Mutex<SubscriberNameRegistry>>,
+}
+
+impl AliasNames {
+    fn lookup(&self, alias: u64) -> Option<TrackName> {
+        let origin = self.aliases.lock().ok()?.get(alias)?;
+        self.names.lock().ok()?.by_request_id.get(&origin.request_id()).map(|t| t.name.clone())
+    }
 }
 
 /// Also covers cancellation of an accepted stream during session shutdown.
 /// Disarm once the application has an object or an explicit identity error.
-struct StreamAudit {
+/// Constructed when the session accepts the stream (CR3), not on first poll.
+pub(super) struct StreamAudit {
     sink: Arc<dyn SubgroupAudit>,
     track: Option<TrackName>,
     group: Option<u64>,
     pending: bool,
     reason: &'static str,
+    /// The stream's task has started reading (false: still queued).
+    polled: bool,
+    alias: Option<u64>,
+    names: AliasNames,
+    explicit: bool,
+    serial: u64,
+    subgroup: Option<u64>,
+    objects: u64,
+    reported: bool,
+}
+
+impl StreamAudit {
+    fn resolve(&mut self) {
+        if self.track.is_none() {
+            if let Some(alias) = self.alias {
+                self.track = self.names.lookup(alias);
+            }
+        }
+    }
+
+    /// Explicit mode: report the end once (later calls are ignored, so the
+    /// first observation is kept).
+    fn report(&mut self, end: WireEnd) {
+        if !self.explicit || self.reported {
+            return;
+        }
+        self.reported = true;
+        self.pending = false;
+        self.resolve();
+        self.sink.stream_end(&StreamReport {
+            serial: self.serial, alias: self.alias, track: self.track.as_ref(), group: self.group,
+            subgroup: self.subgroup, objects: self.objects, end: &end,
+        });
+    }
 }
 
 impl Drop for StreamAudit {
     fn drop(&mut self) {
-        if self.pending {
-            self.sink.interrupted(self.track.as_ref(), self.group, self.reason);
+        let unpolled = "accepted stream dropped before its first read";
+        if self.explicit {
+            if !self.reported {
+                let end = if self.objects == 0 {
+                    WireEnd::BeforeObject {
+                        reason: if self.polled { self.reason } else { unpolled }.to_owned(), reset_code: None,
+                    }
+                } else {
+                    WireEnd::Dropped
+                };
+                self.report(end);
+            }
+        } else if self.pending {
+            self.resolve();
+            let reason = if self.polled { self.reason } else { unpolled };
+            self.sink.interrupted(self.track.as_ref(), self.group, reason);
         }
+    }
+}
+
+/// Explicit mode: the end of a stream whose task returned an error before it
+/// reported one (a header, alias or routing failure). No-op otherwise.
+fn explicit_error_end(a: &mut StreamAudit, err: &SessionError) {
+    if a.objects == 0 {
+        a.report(WireEnd::BeforeObject { reason: err.to_string(), reset_code: err.stream_reset_code() });
+    } else {
+        a.report(WireEnd::Error(err.to_string()));
     }
 }
 
@@ -1101,6 +1245,21 @@ impl Subscriber {
         .unwrap_or(Ok(None))
     }
 
+    /// The stream guard of a newly accepted stream, if an audit is installed
+    /// (CR3): built synchronously on acceptance and moved into the stream's
+    /// queued task, so a stream dropped before its first poll is reported.
+    pub(super) fn stream_audit(&self) -> Option<StreamAudit> {
+        let sink = self.subgroup_audit.get()?.clone();
+        let explicit = sink.explicit_stream_ends();
+        let serial = sink.accepted();
+        Some(StreamAudit {
+            sink, track: None, group: None, pending: true, reason: "incomplete subgroup header", polled: false,
+            alias: None,
+            names: AliasNames { aliases: self.track_alias_map.clone(), names: self.subscriber_names.clone() },
+            explicit, serial, subgroup: None, objects: 0, reported: false,
+        })
+    }
+
     fn audit_track(&self, origin: TrackOrigin) -> Option<TrackName> {
         self.subscriber_names.lock().ok()?.by_request_id
             .get(&origin.request_id()).map(|t| t.name.clone())
@@ -1116,6 +1275,9 @@ impl Subscriber {
             return Err(SessionError::unimplemented("non-SUBGROUP stream types"));
         }
         let track_alias = reader.decode().await?;
+        // Keep the alias: when it is not known yet, the guard resolves it
+        // again at the time it reports (CR3).
+        audit.alias = Some(track_alias);
         if let Some(origin) = self.get_track_origin_by_alias(track_alias, None).await? {
             audit.track = self.audit_track(origin);
         }
@@ -1126,6 +1288,7 @@ impl Subscriber {
         } else {
             None
         };
+        audit.subgroup = subgroup_id;
         let publisher_priority = reader.decode().await?;
         audit.reason = "stream ended before object registration";
         Ok(data::StreamHeader {
@@ -1140,16 +1303,27 @@ impl Subscriber {
     pub(super) async fn recv_stream(
         mut self,
         stream: web_transport::RecvStream,
+        mut audit: Option<StreamAudit>,
     ) -> Result<(), SessionError> {
         tracing::trace!("[SUBSCRIBER] recv_stream: new stream received, decoding header");
-        let mut reader = Reader::new(stream);
+        let reader = Reader::new(stream);
+        if let Some(a) = audit.as_mut() {
+            a.polled = true;
+        }
+        let res = self.recv_stream_audited(reader, audit.as_mut()).await;
+        if let (Some(a), Err(err)) = (audit.as_mut(), &res) {
+            explicit_error_end(a, err);
+        }
+        res
+    }
 
+    async fn recv_stream_audited(
+        &mut self,
+        mut reader: Reader,
+        mut audit: Option<&mut StreamAudit>,
+    ) -> Result<(), SessionError> {
         // Decode the stream header
-        let mut audit = self.subgroup_audit.get().map(|sink| StreamAudit {
-            sink: sink.clone(), track: None, group: None, pending: true,
-            reason: "incomplete subgroup header",
-        });
-        let stream_header = match audit.as_mut() {
+        let stream_header = match audit.as_deref_mut() {
             Some(a) => self.audited_header(&mut reader, a).await?,
             None => reader.decode::<data::StreamHeader>().await?,
         };
@@ -1185,8 +1359,13 @@ impl Subscriber {
 
         let mlog = self.mlog.clone();
         let res = self
-            .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog, audit.as_mut())
+            .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog, audit.as_deref_mut())
             .await;
+        // Explicit mode: classify an unreported end before a stream-local
+        // error is absorbed below.
+        if let (Some(a), Err(err)) = (audit.as_deref_mut(), &res) {
+            explicit_error_end(a, err);
+        }
         if let Err(SessionError::Serve(err)) = &res {
             // An error scoped to this one subgroup stream must not tear down
             // the subscription: terminate only this stream's task.
@@ -1284,6 +1463,13 @@ impl Subscriber {
             subgroup_header.subgroup_id,
             subgroup_header.publisher_priority
         );
+
+        if audit.as_ref().is_some_and(|a| a.explicit) {
+            let audit = audit.expect("checked above");
+            return Self::recv_subgroup_objects_explicit(
+                stream_header_type, subgroup_header, reader, audit, admission, get_writer,
+            ).await;
+        }
 
         let mut object_count = 0;
         let mut previous_object_id: Option<u64> = None;
@@ -1524,6 +1710,230 @@ impl Subscriber {
             object_count
         );
         Ok(())
+    }
+
+    /// Explicit-end variant of `recv_subgroup_objects` (CR2, CR5), used only
+    /// when the installed audit opts in. Differences from the default loop:
+    /// every registered object writer is held until the stream's end is known;
+    /// that end is reported once through the audit before any held writer is
+    /// released; a held writer is aborted unless the end is a confirmed FIN;
+    /// a refused object is discarded to the stream's end within
+    /// `AUDIT_DISCARD_LIMIT` bytes instead of stopping the stream. No mlog or
+    /// object-trace events are emitted on this path (its only user, the
+    /// stage-2a plain sink, installs neither).
+    async fn recv_subgroup_objects_explicit(
+        stream_header_type: data::StreamHeaderType,
+        mut subgroup_header: data::SubgroupHeader,
+        mut reader: Reader,
+        a: &mut StreamAudit,
+        admission: Option<(&AdmissionCheck, u64, u64, FullTrackName)>,
+        mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
+    ) -> Result<(), SessionError> {
+        let mut previous_object_id: Option<u64> = None;
+        let mut subgroup_writer: Option<serve::SubgroupWriter> = None;
+        let mut held: Vec<serve::SubgroupObjectWriter> = Vec::new();
+        let mut decoded = 0u64;
+
+        // Report first, then release: an aborted writer never looks clean.
+        fn fail(a: &mut StreamAudit, held: Vec<serve::SubgroupObjectWriter>, end: WireEnd, why: &str) {
+            a.report(end);
+            for writer in held {
+                let _ = writer.abort(ServeError::Internal(why.to_owned()));
+            }
+        }
+
+        loop {
+            match reader.done().await {
+                Ok(true) => {
+                    if a.objects == 0 {
+                        a.report(WireEnd::BeforeObject {
+                            reason: "stream ended before object registration".to_owned(), reset_code: None,
+                        });
+                    } else {
+                        a.report(WireEnd::Fin);
+                    }
+                    drop(held);
+                    return Ok(());
+                }
+                Ok(false) => {}
+                Err(err) => {
+                    let code = err.stream_reset_code();
+                    let end = match (a.objects, code) {
+                        (0, _) => WireEnd::BeforeObject { reason: err.to_string(), reset_code: code },
+                        (_, Some(code)) => WireEnd::Reset { code, in_object: false },
+                        _ => WireEnd::Error(err.to_string()),
+                    };
+                    a.report(end);
+                    for writer in held {
+                        let closed = code.map_or(ServeError::Internal(err.to_string()), |c| ServeError::Closed(u64::from(c)));
+                        let _ = writer.abort(closed);
+                    }
+                    return Err(err);
+                }
+            }
+
+            // Bytes follow: decode one object header. After a complete object,
+            // anything that does not decode is a malformed suffix.
+            let header = if stream_header_type.has_extension_headers() {
+                reader.decode::<data::SubgroupObjectExt>().await
+                    .map(|o| (o.payload_length, o.object_id_delta, o.status, Some(o.extension_headers)))
+            } else {
+                reader.decode::<data::SubgroupObject>().await
+                    .map(|o| (o.payload_length, o.object_id_delta, o.status, None))
+            };
+            let (mut remaining_bytes, object_id_delta, status, extension_headers) = match header {
+                Ok(h) => h,
+                Err(err) => {
+                    let end = if decoded == 0 {
+                        WireEnd::BeforeObject { reason: format!("incomplete object header: {err}"),
+                            reset_code: err.stream_reset_code() }
+                    } else {
+                        WireEnd::MalformedSuffix(format!("after {decoded} object(s): {err}"))
+                    };
+                    fail(a, held, end, "malformed stream suffix");
+                    return Err(err);
+                }
+            };
+            decoded += 1;
+            let current_object_id = match previous_object_id {
+                Some(prev) => prev.checked_add(object_id_delta).and_then(|v| v.checked_add(1)),
+                None => Some(object_id_delta),
+            };
+            let invalid = match current_object_id {
+                None => Some("subgroup object id overflow"),
+                Some(_) if status.is_some_and(|s| s != data::ObjectStatus::NormalObject)
+                    && extension_headers.as_ref().is_some_and(|h| !h.is_empty()) =>
+                    Some("non-normal object status with extension headers"),
+                _ => None,
+            };
+            if let Some(why) = invalid {
+                let end = if a.objects == 0 {
+                    WireEnd::BeforeObject { reason: why.to_owned(), reset_code: None }
+                } else {
+                    WireEnd::MalformedSuffix(why.to_owned())
+                };
+                fail(a, held, end, why);
+                return Err(SessionError::ProtocolViolation(why.to_string()));
+            }
+            let current_object_id = current_object_id.expect("checked above");
+            previous_object_id = Some(current_object_id);
+            let object_received_at = tokio::time::Instant::now();
+            if decoded == 1 && stream_header_type.uses_first_object_id_as_subgroup_id() {
+                subgroup_header.subgroup_id = Some(current_object_id);
+                a.subgroup = subgroup_header.subgroup_id;
+            }
+            let allow = |duplicate| admission.as_ref().is_none_or(|(check, session, request_id, track)| {
+                check(IncomingObject {
+                    session: *session, request_id: *request_id, track, header: &subgroup_header,
+                    object_id: current_object_id, bytes: remaining_bytes, duplicate,
+                })
+            });
+            if !allow(false) {
+                while remaining_bytes > 0 {
+                    match reader.read_chunk(remaining_bytes).await {
+                        Ok(Some(chunk)) => remaining_bytes -= chunk.len(),
+                        Ok(None) => {
+                            fail(a, held, WireEnd::TruncatedObject { remaining: remaining_bytes as u64 },
+                                 "stream ended inside an object");
+                            return Err(SessionError::WrongSize);
+                        }
+                        Err(err) => {
+                            fail(a, held, WireEnd::Error(err.to_string()), "stream error");
+                            return Err(err);
+                        }
+                    }
+                }
+                continue;
+            }
+            let Some(track) = a.track.clone() else {
+                fail(a, held, WireEnd::Error("audited stream without a known track".to_owned()), "unknown track");
+                return Err(ServeError::NotFound.into());
+            };
+            let first = a.objects == 0 && held.is_empty();
+            if !a.sink.admit_stream(a.serial, &track, subgroup_header.group_id,
+                                    subgroup_header.subgroup_id.unwrap_or(0), current_object_id, first) {
+                // CR5: the identity error is the audit's; the stream is drained,
+                // bounded, so a refusal never stops the peer's stream.
+                fail(a, held, WireEnd::Rejected { object: current_object_id, first }, "object refused by the audit");
+                let mut discarded = 0u64;
+                let outcome = loop {
+                    if discarded >= AUDIT_DISCARD_LIMIT {
+                        break "bound".to_owned();
+                    }
+                    let want = (AUDIT_DISCARD_LIMIT - discarded).min(65_536) as usize;
+                    match reader.read_chunk(want).await {
+                        Ok(Some(chunk)) => discarded += chunk.len() as u64,
+                        Ok(None) => break "fin".to_owned(),
+                        Err(err) => break match err.stream_reset_code() {
+                            Some(code) => format!("reset {code}"),
+                            None => format!("error {err}"),
+                        },
+                    }
+                };
+                a.sink.stream_discarded(a.serial, discarded, &outcome);
+                return Ok(());
+            }
+            if subgroup_writer.is_none() {
+                match get_writer(subgroup_header.clone()) {
+                    Ok(writer) => subgroup_writer = Some(writer),
+                    Err(err) => {
+                        if matches!(err, SessionError::Serve(ServeError::Duplicate)) {
+                            allow(true);
+                        }
+                        fail(a, held, WireEnd::Error(format!("subgroup writer: {err}")), "subgroup writer");
+                        return Err(err);
+                    }
+                }
+            }
+            let writer = subgroup_writer.as_mut().ok_or(SessionError::Internal)?;
+            let registered = writer.set_wire_object_id(current_object_id)
+                .and_then(|()| writer.create_at(remaining_bytes, extension_headers, object_received_at));
+            let mut object_writer = match registered {
+                Ok(w) => w,
+                Err(err) => {
+                    fail(a, held, WireEnd::Error(format!("object registration: {err}")), "object registration");
+                    return Err(err.into());
+                }
+            };
+            a.pending = false;
+            a.objects += 1;
+            while remaining_bytes > 0 {
+                match reader.read_chunk(remaining_bytes).await {
+                    Ok(Some(chunk)) => {
+                        remaining_bytes -= chunk.len();
+                        if let Err(err) = object_writer.write(chunk) {
+                            held.push(object_writer);
+                            fail(a, held, WireEnd::Error(format!("object write: {err}")), "object write");
+                            return Err(err.into());
+                        }
+                    }
+                    Ok(None) => {
+                        a.report(WireEnd::TruncatedObject { remaining: remaining_bytes as u64 });
+                        let _ = object_writer.abort(ServeError::Size);
+                        for writer in held {
+                            let _ = writer.abort(ServeError::Internal("stream ended inside an object".to_owned()));
+                        }
+                        return Err(SessionError::WrongSize);
+                    }
+                    Err(err) => {
+                        let code = err.stream_reset_code();
+                        match code {
+                            Some(code) => a.report(WireEnd::Reset { code, in_object: true }),
+                            None => a.report(WireEnd::Error(err.to_string())),
+                        }
+                        let closed = code.map_or(ServeError::Internal(err.to_string()), |c| ServeError::Closed(u64::from(c)));
+                        let _ = object_writer.abort(closed.clone());
+                        for writer in held {
+                            let _ = writer.abort(closed.clone());
+                        }
+                        // As on the default path: a DELIVERY_TIMEOUT reset ends
+                        // just this stream.
+                        return if code == Some(0x2) { Ok(()) } else { Err(err) };
+                    }
+                }
+            }
+            held.push(object_writer);
+        }
     }
 
     /// Handle subgroup stream data, routing the writer through the owning
