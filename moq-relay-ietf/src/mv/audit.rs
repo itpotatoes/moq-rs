@@ -49,6 +49,9 @@ pub(super) enum Event {
         downstream_subs: usize,
         upstream_subs: usize,
     },
+    MvReadyLost {
+        expected_viewers: usize,
+    },
     MvDecision {
         ordinal: u64,
         #[serde(flatten)]

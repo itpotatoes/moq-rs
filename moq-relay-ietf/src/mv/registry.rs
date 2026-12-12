@@ -142,6 +142,7 @@ impl State {
                                            "replaced", "higher_incarnation"));
             }
         }
+        self.maybe_ready(session.run.config.viewers);
         self.registry.sessions.insert(session.id, Binding {
             windows: Vec::new(),
             decl, cancel: session.cancel.clone(), accepted: HashMap::new(), seen: HashSet::new(),
@@ -151,21 +152,30 @@ impl State {
 
     fn maybe_ready(&mut self, viewers: usize) {
         let reg = &mut self.registry;
-        if reg.ready || reg.upstream.len() != TRACKS.len() || reg.sessions.len() != viewers {
-            return;
-        }
-        // Match cache *incarnations*, not just names or the number of
-        // downstream OKs. A request in flight is not a live upstream.
-        if reg.sessions.values().all(|session| {
-            session.accepted.len() == TRACKS.len() &&
-            session.accepted.values().all(|(_, track)| {
+        // Each expected viewer must have a single complete binding, and
+        // all of them must refer to the same four live cache incarnations.
+        let first = reg.sessions.values().find(|s| s.decl.viewer == 0 && s.accepted.len() == TRACKS.len());
+        let ready = first.is_some_and(|first| {
+            first.accepted.values().all(|(_, track)| {
                 reg.upstream.iter().any(|source| Arc::ptr_eq(source, track))
+            }) && (1..viewers).all(|viewer| {
+                reg.sessions.values().any(|s| {
+                    usize::from(s.decl.viewer) == viewer && TRACKS.iter().all(|name| {
+                        s.accepted.get(name).is_some_and(|(_, track)| {
+                            Arc::ptr_eq(track, &first.accepted[name].1)
+                        })
+                    })
+                })
             })
-        }) {
-            reg.ready = true;
+        });
+        if reg.ready == ready { return; }
+        reg.ready = ready;
+        if ready {
             self.audit.emit(Event::MvReady {
-                viewers, downstream_subs: viewers * TRACKS.len(), upstream_subs: reg.upstream.len(),
+                viewers, downstream_subs: viewers * TRACKS.len(), upstream_subs: TRACKS.len(),
             });
+        } else {
+            self.audit.emit(Event::MvReadyLost { expected_viewers: viewers });
         }
     }
 
@@ -233,6 +243,7 @@ impl Drop for ViewerSession {
     fn drop(&mut self) {
         let mut state = self.run.state.lock().unwrap();
         if let Some(mut binding) = state.registry.sessions.remove(&self.id) {
+            state.maybe_ready(self.run.config.viewers);
             state.close_gaps(&mut binding, &self.run.config);
         }
     }
@@ -292,6 +303,7 @@ impl Drop for Request {
         if let Some(binding) = state.registry.sessions.get_mut(&self.id.session) {
             if binding.accepted.get(self.id.track).is_some_and(|(req, _)| *req == self.id.request_id) {
                 binding.accepted.remove(self.id.track);
+                state.maybe_ready(self.session.run.config.viewers);
             }
         }
     }
@@ -314,6 +326,8 @@ impl Run {
 
 impl Drop for Upstream {
     fn drop(&mut self) {
-        self.run.state.lock().unwrap().registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+        let mut state = self.run.state.lock().unwrap();
+        state.registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+        state.maybe_ready(self.run.config.viewers);
     }
 }

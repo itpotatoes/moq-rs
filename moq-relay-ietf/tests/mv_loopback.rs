@@ -296,6 +296,7 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
     assert_eq!(received.keys().copied().collect::<HashSet<_>>(), *expected);
     let rows = audit(&bed.dir);
     let mut ready = 0;
+    let mut lost = 0;
     let mut rejected = HashSet::new();
     let mut replaced = 0;
     let mut accepted = HashMap::new();
@@ -330,9 +331,14 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
                 let link = (row["session"].as_u64().unwrap(), row["request_id"].as_u64().unwrap());
                 assert!(accepted.contains_key(&link));
             }
+            "mv_ready_lost" => {
+                lost += 1;
+                assert_eq!(lost, ready);
+            }
             "mv_ready" => {
+                assert_eq!(lost, ready);
                 ready += 1;
-                assert!(at <= bed.t0 - 200_000);
+                if ready == 1 { assert!(at <= bed.t0 - 200_000); }
                 assert_eq!(row["viewers"], 3);
                 assert_eq!(row["upstream_subs"], 4);
                 assert_eq!(row["downstream_subs"], 12);
@@ -388,7 +394,8 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
             _ => panic!("unexpected row {row}"),
         }
     }
-    assert_eq!(ready, 1);
+    assert_eq!(ready, if matches!(case, "rejoin" | "replace") {2} else {1});
+    assert_eq!(lost, ready);
     assert_eq!(accepted.len(), if matches!(case, "rejoin" | "replace") {16} else {12});
     assert_eq!(replaced, if case == "replace" {4} else {0});
     if case == "pass" {
@@ -431,7 +438,7 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
     assert_eq!(footer["errors"], usize::from(case == "early"));
     assert_eq!(footer["rejected"], match case { "pass" => 6, "rejoin" => 1, _ => 0 });
     assert_eq!(footer["overflow"], 0);
-    eprintln!("{case} receipts={} up=4 ready=1 rejections={} replaced={replaced} {footer}",
+    eprintln!("{case} receipts={} up=4 ready={ready} rejections={} replaced={replaced} {footer}",
               received.len(), footer["rejected"]);
 }
 

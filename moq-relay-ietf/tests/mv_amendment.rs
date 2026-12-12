@@ -407,3 +407,43 @@ async fn r2_zero_never_ok(){probe(async{let mut b=Bed::start("zero",1).await;
     eprintln!("ZERO handoffs={handoffs:?}");
     assert!(handoffs.iter().all(|r|r["status"]!="forwarded"&&r["status"]!="ok"));
     assert!(rows(&b,"mv_relay_done")[0]["errors"].as_u64().unwrap()>0);}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r3_expected_roster_and_loss(){probe(async{
+    let mut b=Bed::start("pending",2).await;
+    let mut o=Origin::new(&mut b).await;
+    let (_first,handles)=all(&mut b,0,1,false).await;
+    o.accept(4).await;
+    until(b.t0).await;
+    o.send("pc1",0);
+    let first=get(&mut groups(&handles[2]).await).await;
+    assert!(rows(&b,"mv_ready").is_empty());
+    eprintln!("BEFORE_READY viewer0 received={first:?} while two viewers missing");
+    let mut fourth=b.peer().await;
+    let extra=sub(&b,&mut fourth,"tick",param(3,1)).await;
+    let _second=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    settle().await;
+    let while_partial=rows(&b,"mv_ready").len();
+    drop(extra);
+    fourth.raw.close(0,"extra leaves");
+    let _=(&mut fourth.task).await;
+    drop(fourth);
+    settle().await;
+    let before_rejoin=rows(&b,"mv_ready").len();
+    for t in TRACKS {o.send(t,1);}
+    settle().await;
+    let a=rows(&b,"mv_handoff").into_iter().filter(|r|r["frame"]==1).count();
+    assert_eq!(a,9);
+
+    eprintln!("EXTRA gone 3x4 active, pc handoffs={a}, ready before retry={before_rejoin}");
+    drop(_third);
+    settle().await;
+    let lost=rows(&b,"mv_ready_lost").len();
+    let _successor=all(&mut b,2,2,false).await;
+    settle().await;
+    b.stop().await;
+    let restored=rows(&b,"mv_ready").len();
+    eprintln!("ROSTER partial={while_partial} retained={before_rejoin} lost={lost} restored={restored}");
+    assert_eq!((while_partial,before_rejoin,lost,restored),(1,1,1,2));
+}).await;}
