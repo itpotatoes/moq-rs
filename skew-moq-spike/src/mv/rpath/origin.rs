@@ -1,0 +1,153 @@
+//! Origin receives feedback in the existing explicit stream tasks. One
+//! bounded read slot lives from stream acceptance through a confirmed FIN.
+use super::*;
+use crate::mv::{until,sink};
+use anyhow::bail;
+use moq_transport::{data::StreamHeaderType,serve::Track,session::{
+    IncomingObject,Subscriber,StreamReport,SubgroupAudit,WireEnd}};
+use std::{sync::{Arc,Mutex},path::PathBuf,collections::BTreeMap};
+use tokio::sync::Notify;
+
+#[derive(Clone,Serialize,Debug)]
+pub(in crate::mv) struct Received{
+    pub packet:Packet,pub serial:u64,pub wire:Vec<u8>,pub read:u64,pub fin:u64,
+    pub validated:u64,pub enqueued:u64,pub order:u64,pub alias:u64
+}
+#[derive(Default)]
+struct Stream{key:Option<(usize,u64,u64)>,bytes:Vec<u8>,read:Option<u64>}
+struct Intake{
+    attempts:u64,peak:usize,streams:BTreeMap<u64,Stream>,routes:Vec<(u64,u64,u64)>,
+    queue:Vec<Received>,count:u64,faults:usize,errors:Vec<(u64,String)>,
+    seen:[[bool;3];SLOTS]
+}
+impl Default for Intake{
+    fn default()->Self{
+        Self{attempts:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
+            queue:Vec::with_capacity(120),count:0,faults:0,errors:Vec::with_capacity(128),
+            seen:[[false;3];SLOTS]}
+    }
+}
+impl Intake{
+    fn fault(&mut self,msg:String){
+        self.faults+=1;
+        if self.errors.len()<128 {self.errors.push((now_us(),msg));}
+    }
+    fn complete(&self)->bool{
+        self.faults==0 && self.routes.len()==3 && self.streams.is_empty()
+            && self.attempts==120 && self.count==120 && self.seen.iter().flatten().all(|x|*x)
+    }
+}
+pub(in crate::mv) struct Origin{
+    t0:u64,session:u64,live:Live,tracks:Vec<(TrackNamespace,String)>,state:Mutex<Intake>,pub notify:Notify
+}
+impl Origin{
+    pub fn new(t0:u64,run:&str,digest:&str,session:u64,live:Live)->Result<Arc<Self>>{
+        let tracks=(0..3).map(|k|identity(run,digest,k)).collect::<Result<_>>()?;
+        Ok(Arc::new(Self{t0,session,live,tracks,state:Mutex::new(Intake{
+            queue:Vec::with_capacity(120),routes:Vec::with_capacity(3),..Default::default()}),notify:Notify::new()}))
+    }
+    pub async fn subscribe(&self,mut sub:Subscriber,dir:PathBuf)->Result<()>{
+        let mut retained=Vec::with_capacity(3);
+        for (k,(ns,name)) in self.tracks.iter().enumerate(){
+            // Local setup barrier only. No rates, media state or meter
+            // signals pass through the filesystem.
+            let path=dir.join(ready(k));
+            while !path.exists(){until(now_us()+2_000).await;}
+            let (writer,reader)=Track::new(ns.clone(),name.as_str()).produce();
+            let handle=sub.subscribe_open_with_params(writer,sink::params()?).await?;
+            let alias=handle.accepted_alias().context("missing SUBSCRIBE_OK alias")?;
+            let ok=now_us();
+            ensure!(ok<self.t0,"feedback subscription after t0");
+            self.state.lock().unwrap().routes.push((handle.id,alias,ok));
+            retained.push((handle,reader));
+        }
+        tokio::select!{
+            biased;
+            r=retained[0].0.closed()=>bail!("lane 0 ended early {r:?}"),
+            r=retained[1].0.closed()=>bail!("lane 1 ended early {r:?}"),
+            r=retained[2].0.closed()=>bail!("lane 2 ended early {r:?}"),
+            _=until(self.t0+RECEIPT)=>(),
+        }
+        // Hold both halves through the common drain, even if the last
+        // report was already received.
+        std::future::pending::<()>().await;
+        drop(retained);Ok(())
+    }
+    pub fn ready(&self)->bool{self.state.lock().unwrap().routes.len()==3}
+    pub fn take(&self)->Vec<Received>{
+        let mut s=self.state.lock().unwrap();
+        if s.queue.is_empty(){return Vec::new();}
+        std::mem::replace(&mut s.queue,Vec::with_capacity(120))
+    }
+    pub fn finish(&self)->(bool,Value){
+        let s=self.state.lock().unwrap();
+        (s.complete(),json!({"rec":"rpath_origin_v1","session":self.session,"routes":s.routes,
+            "tracks":self.tracks.iter().map(|(ns,n)|(ns.to_utf8_path(),n)).collect::<Vec<_>>(),
+            "attempts":s.attempts,"peak":s.peak,"pending":s.streams.keys().collect::<Vec<_>>(),
+            "faults":s.faults,"errors":s.errors,"late":s.queue,"count":s.count,"ok":s.complete()}))
+    }
+    fn validate_end(&self,s:&mut Intake,r:&StreamReport<'_>,fin:u64)->Result<()>{
+        let stream=s.streams.remove(&r.serial).context("unreserved report")?;
+        let (k,seq,alias)=stream.key.context("unbound report")?;
+        ensure!(*r.end==WireEnd::Fin && r.alias==Some(alias) && r.objects==1 && r.group==Some(seq)
+            && r.subgroup==Some(0) && r.track.is_some_and(|t|t.as_ref()==self.tracks[k].1.as_bytes()),"end {:?}",r.end);
+        let read=stream.read.context("short report")?;
+        let packet=Packet::decode(&stream.bytes,k,seq,read)?;
+        let validated=now_us()-self.t0;
+        ensure!(read<=fin && fin<=validated && s.count<120,"receive time or budget");
+        let entry=&mut s.seen[seq as usize][k];
+        ensure!(!*entry,"second physical report");
+        *entry=true;s.count+=1;
+        let enqueued=now_us()-self.t0;
+        s.queue.push(Received{packet,serial:r.serial,wire:stream.bytes,read,fin,validated,enqueued,order:s.count,alias});
+        Ok(())
+    }
+}
+impl SubgroupAudit for Origin{
+    fn explicit_stream_ends(&self)->bool{true}
+    fn accepted(&self)->u64{
+        let mut s=self.state.lock().unwrap();s.attempts+=1;let serial=s.attempts;
+        if s.streams.len()>=self.live.read_cap || serial>120{s.fault("read budget".into());}
+        else{s.streams.insert(serial,Stream{bytes:Vec::with_capacity(64),..Default::default()});
+            s.peak=s.peak.max(s.streams.len());}
+        serial
+    }
+    fn bound_header(&self,id:u64,o:IncomingObject<'_>,ext:bool)->bool{
+        let mut s=self.state.lock().unwrap();
+        let Some(k)=self.tracks.iter().position(|(ns,n)|o.track.namespace==*ns && o.track.name.as_ref()==n.as_bytes())
+            else{return false;};
+        let h=o.header;
+        if ext || o.session!=self.session || o.object_id!=0 || o.bytes!=64 || o.duplicate
+            || h.group_id>=SLOTS as u64 || h.subgroup_id!=Some(0) || h.publisher_priority!=self.live.priority
+            || h.header_type!=StreamHeaderType::SubgroupIdExt
+            || !s.routes.get(k).is_some_and(|&(r,a,_)|r==o.request_id && a==h.track_alias){return false;}
+        let Some(stream)=s.streams.get_mut(&id) else{return false};
+        if stream.key.is_some(){return false;}
+        stream.key=Some((k,h.group_id,h.track_alias));true
+    }
+    fn admit(&self,_:&moq_transport::coding::TrackName,_:u64,_:u64,_:u64,_:bool)->bool{false}
+    fn admit_stream(&self,id:u64,_:&moq_transport::coding::TrackName,_:u64,_:u64,_:u64,first:bool)->bool{
+        first && self.state.lock().unwrap().streams.get(&id).is_some_and(|x|x.key.is_some())
+    }
+    fn interrupted(&self,_:Option<&moq_transport::coding::TrackName>,_:Option<u64>,why:&str){
+        self.state.lock().unwrap().fault(why.into());
+    }
+    fn payload(&self,id:u64,chunk:&[u8]){
+        let stamp=now_us().saturating_sub(self.t0);
+        let mut s=self.state.lock().unwrap();
+        if let Some(stream)=s.streams.get_mut(&id){
+            if stream.bytes.len()+chunk.len()<=64{
+                stream.bytes.extend_from_slice(chunk);
+                if stream.bytes.len()==64{stream.read=Some(stamp);}
+                return;
+            }
+        }
+        s.fault("unexpected payload".into());
+    }
+    fn stream_end(&self,r:&StreamReport<'_>){
+        let fin=now_us().saturating_sub(self.t0);
+        let mut s=self.state.lock().unwrap();
+        if let Err(e)=self.validate_end(&mut s,r,fin){s.fault(format!("stream {} {e:#}",r.serial));}
+        drop(s);self.notify.notify_one();
+    }
+}

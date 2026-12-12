@@ -82,7 +82,7 @@ fn owner_for<'a>(parts: &[(Part, Kind)], optional_bytes: u64, sidecar: &'a mut S
             source_sha256: None });
     }
     Owner {
-        journal, content: Arc::new(Content { by_id, seed: 17 }), claims, wake, writers: BTreeMap::new(),
+        broker:None,journal, content: Arc::new(Content { by_id, seed: 17 }), claims, wake, writers: BTreeMap::new(),
         settled: BTreeMap::new(), tracks: BTreeMap::new(), routes: BTreeSet::new(), sidecar,
         caps: super::profile::Caps { queue_keys: 64, unsettled_writers: 16, unsettled_writer_bytes: 1 << 30,
             track_history_bytes: 1 << 30, audit_bytes: 1 << 30, drain_us: 1_000_000 },

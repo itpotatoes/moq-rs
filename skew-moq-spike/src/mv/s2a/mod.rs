@@ -14,6 +14,7 @@ mod tests;
 
 use super::{plan::{Kind, Plan as BedPlan, TRACKS}, until, Common};
 use crate::now_us;
+use super::rpath::{self,origin::Origin,broker::Broker};
 use anyhow::{bail, ensure, Context, Result};
 use moq_native_ietf::{quic, tls};
 use moq_transport::{
@@ -503,7 +504,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         let controller = handle.controller();
         let mapping = DataPriorityMapping::MoqtV2;
         let config = SessionConfig { max_request_id: 4096, data_priority_mapping: mapping };
-        let (session, publisher, _) = Session::connect_with_config(session, None, transport, config).await?;
+        let (session, publisher, subscriber) = Session::connect_with_config(session, None, transport, config).await?;
         let attestation = json!({"rec":"s2a_transport", "requested":{
                 "congestion":v.transport.congestion, "send_window":v.transport.send_window,
                 "stream_receive_window":v.transport.stream_receive_window,
@@ -520,10 +521,9 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
             "socket_buffers":"not set; OS defaults, not attested",
             "segmentation_note":"enabled offload does not prove a batched send",
             "connect_us":now_us()});
-        drop(handle);
-        Ok::<_, anyhow::Error>((endpoint, session, publisher, attestation))
+        Ok::<_, anyhow::Error>((endpoint, session, publisher, subscriber, attestation, handle, transport_debug))
     };
-    let (endpoint, session, mut publisher, attestation) = tokio::select! {
+    let (endpoint, session, mut publisher, subscriber, attestation, handle, debug) = tokio::select! {
         biased;
         _ = until(common.t0_us) => bail!("relay setup deadline passed"),
         result = establish => result?,
@@ -550,6 +550,14 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         readers.insert(kind.name(), (kind, reader));
         tracks.insert(kind, writer.subgroups()?);
     }
+    let mut telemetry=v.live.as_ref().map(|_|rpath::telemetry(&handle,&debug));
+    let mut handle=Some(handle);
+    let origin=if let Some(live)=v.live.clone(){
+        let origin=Origin::new(common.t0_us,&common.run_id,expected_sha256,publisher.trace_session(),live)?;
+        subscriber.audit_subgroups(origin.clone())?;
+        subscriber.check_incoming_objects(Arc::new(|_|true))?;
+        Some(origin)
+    }else{handle.take();None};
     let announcement = publisher.publish_namespace_open(namespace)?;
     let mut tasks = Tasks::new();
     tasks.spawn_network(session);
@@ -567,7 +575,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
             }
         }
         let announced = now_us();
-        sidecar.row(json!({"rec":"s2a_announce_ok", "t_us":announced}))?;
+        sidecar.row(json!({"rec":"s2a_announce_ok", "t_us":announced,"session":publisher.trace_session(),"request":announcement.info.request_id}))?;
         sidecar.flush()?;
         ensure!(announced < common.t0_us, "announcement missed release");
         Ok(())
@@ -585,7 +593,21 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
     let wake = Arc::new(Notify::new());
     let claims = ticket::Claims::default();
     let script = &v.script;
+    if let Some(receiver)=origin.clone(){
+        let dir=common.run_dir.clone();
+        let mut stop=tasks.serve_stop.subscribe();
+        let name=String::from("feedback");
+        tasks.spawn_in(false,name.clone(),async move{
+            tokio::select!{
+                biased;
+                result=receiver.subscribe(subscriber,dir)=>TaskEnd{name,end_us:now_us(),how:Ended::Own{
+                    normal:false,result:format!("{result:?}")}},
+                _=stop.wait_for(|s|*s)=>TaskEnd{name,end_us:now_us(),how:Ended::Stopped},
+            }
+        });
+    }
     let mut owner = owner::Owner {
+        broker:origin.clone().map(|s|Broker::new(s,v.crate_profile.initial.p0)),
         journal, content: content.clone(), claims: claims.clone(), wake: wake.clone(),
         writers: BTreeMap::new(), settled: BTreeMap::new(), tracks, routes: BTreeSet::new(),
         sidecar,
@@ -597,7 +619,15 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         faults: Vec::new(), orphans: Vec::new(), t0_us: common.t0_us, carry: None,
         outstanding_persisted: false,
     };
-    let driven = drive(common, drain_us, &mut owner, &announcement, &mut readers, claims, &mut tasks, failures).await;
+    let driven = drive(common, drain_us, &mut owner, &announcement, &mut readers, claims, &mut tasks, failures,
+        &mut telemetry,handle.as_ref()).await;
+    if let (Some(stats),Some(h))=(&mut telemetry,&handle){
+        stats["decision_end"]=rpath::counters(h);
+        if driven.is_ok() && !failures.any() {
+            until(common.t0_us+rpath::RECEIPT+200_000).await;
+        }
+        stats["receipt_end"]=rpath::counters(h);
+    }
     // T6: a driver error that left permits outstanding persists their full
     // keys, with every terminal seen so far, from the audit reserve.
     if driven.is_err() && !owner.closed() && !owner.outstanding_persisted {
@@ -613,6 +643,13 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
     // Every task is joined under deadlines before success can be written,
     // whatever the evidence writes do (T5).
     let finished = tasks.finish(drain_us, failures, sidecar).await;
+    if let (Some(receiver),Some(mut stats),Some(h))=(origin,telemetry,handle){
+        stats["stop"]=rpath::counters(&h);
+        let (ok,mut evidence)=receiver.finish();
+        evidence["stats"]=stats;
+        sidecar.row(evidence)?;
+        if !ok {failures.record(now_us(),"feedback","missing reports or receive fault".into());}
+    }
     let flushed = failures.flush_into(sidecar);
     finished?;
     flushed?;
@@ -640,6 +677,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
 }
 
 enum Woke {
+    Feedback,
     Writer,
     Timer,
     Route((Kind, u64)),
@@ -661,8 +699,10 @@ async fn drive(
     announcement: &moq_transport::session::PublishNamespace,
     readers: &mut BTreeMap<&'static str, (Kind, moq_transport::serve::TrackReader)>,
     claims: ticket::Claims, tasks: &mut Tasks, failures: &mut Failures,
+    stats:&mut Option<Value>,handle:Option<&quic::telemetry::Telemetry>,
 ) -> Result<Value> {
     let t0 = common.t0_us;
+    let feedback=owner.broker.as_ref().map(|b|b.source.clone());
     let (route_tx, mut route_rx) = mpsc::unbounded_channel::<(Kind, u64)>();
     let mut shutdown_us: Option<u64> = None;
     let mut phase = Phase::Running;
@@ -729,6 +769,7 @@ async fn drive(
         let woke = tokio::select! {
             biased;
             _ = wake.notified() => Woke::Writer,
+            _ = async {feedback.as_ref().unwrap().notify.notified().await}, if feedback.is_some()=>Woke::Feedback,
             Some(route) = route_rx.recv() => Woke::Route(route),
             request = announcement.subscribed(), if phase == Phase::Running && namespace_open => Woke::Subscribed(request),
             Some(joined) = tasks.servers.join_next_with_id(), if !tasks.servers.is_empty() => Woke::Served(joined),
@@ -737,6 +778,7 @@ async fn drive(
         };
         let trigger = match woke {
             Woke::Writer => "writer",
+            Woke::Feedback=>"feedback",
             Woke::Timer => "timer",
             Woke::Route((kind, at)) => {
                 owner.routes.insert(kind);
@@ -750,7 +792,7 @@ async fn drive(
                         let name = sub.info.track_name.to_string_lossy().into_owned();
                         if let Some((kind, reader)) = readers.remove(name.as_str()) {
                             let policy = Arc::new(ticket::Policy { claims: claims.clone() });
-                            owner.sidecar.row(json!({"rec":"s2a_subscribed", "track":kind, "t_us":now_us()}))?;
+                            owner.sidecar.row(json!({"rec":"s2a_subscribed", "track":kind, "t_us":now_us(),"session":sub.trace_session(),"request":sub.id,"alias":sub.id}))?;
                             tasks.spawn_serve(kind, sub, reader, policy, route_tx.clone());
                         } else {
                             let at = now_us();
@@ -787,6 +829,10 @@ async fn drive(
         // S3: every planned track must have a route by t0.
         if !routes_checked && now_us() >= t0 {
             routes_checked = true;
+            if let (Some(s),Some(h))=(stats.as_mut(),handle){s["t0"]=rpath::counters(h);}
+            if feedback.as_ref().is_some_and(|o|!o.ready()){
+                failures.record(t0,"feedback","feedback route missing at t0".into());
+            }
             for kind in TRACKS {
                 if !owner.routes.contains(&kind) {
                     failures.record(t0, "route", format!("NoRoute: planned track {} has no route at t0", kind.name()));

@@ -83,6 +83,7 @@ pub(in crate::mv) struct Applied {
 }
 
 pub(in crate::mv) struct Owner<'a> {
+    pub broker: Option<crate::mv::rpath::broker::Broker>,
     pub journal: Journal,
     pub content: Arc<Content>,
     pub claims: Claims,
@@ -164,6 +165,9 @@ impl Owner<'_> {
 
     /// Detach every pending callback into the buffer, per writer in order.
     pub fn collect(&mut self) {
+        if !self.closed(){
+            if let Some(b)=&mut self.broker{ b.detach(); }
+        }
         for (_, w) in self.writers.iter_mut().chain(self.settled.iter_mut()) {
             while let Ok(cb) = w.ret.rx.try_recv() {
                 self.buffered.push(cb);
@@ -463,7 +467,8 @@ impl Owner<'_> {
         let due_rates = self.rates.front().is_some_and(|r| r.0 <= now);
         let due_reports = self.reports.front().is_some_and(|r| r.0 <= now);
         let due_shutdown = !self.shutdown_sent && now >= self.stop_target();
-        let due = due_internal || due_rates || due_reports || due_shutdown || !self.cancels.is_empty();
+        let live_due=self.broker.as_ref().is_some_and(|b|!b.pending.is_empty());
+        let due = live_due || due_internal || due_rates || due_reports || due_shutdown || !self.cancels.is_empty();
         if self.buffered.is_empty() && self.carry.is_none() && !due {
             return Ok(None);
         }
@@ -514,6 +519,18 @@ impl Owner<'_> {
             observations.push(json!({"kind":"report", "seq":s.seq, "at_us":at, "late_us":now - at}));
             events.push(Event::Report(s));
         }
+        if let Some(b)=&mut self.broker {
+            let arrivals=std::mem::take(&mut b.pending);
+            let (pair,disposition)=b.table.apply(&arrivals,now,due_shutdown || self.shutdown_sent)?;
+            observations.push(json!({"kind":"feedback_v1","cut":arrivals,"state":disposition,"assembled":now_us()}));
+            if !pair.is_empty(){
+                events.extend(pair);
+                let mut preview=self.journal.state().clone();
+                let test=mv_chooser::apply_batch(&mut preview,now,&events).map_err(anyhow::Error::msg)?;
+                ensure!(!test.actions.iter().any(|a|matches!(a,Action::RejectRates(_)|Action::RejectReport(..))),
+                    "preflight rejected live update");
+            }
+        }
         if due_shutdown {
             events.push(Event::Shutdown);
             self.shutdown_sent = true;
@@ -541,6 +558,7 @@ impl Owner<'_> {
                 bail!("batch {batch} rejected by the decision crate: {why}");
             }
         };
+        let committed=now_us();
         self.sidecar.set_journal_bytes(self.journal.record_len() as u64);
         ensure!(b.batch == batch, "batch numbering drift");
         self.batches = batch;
@@ -629,7 +647,8 @@ impl Owner<'_> {
                 }
             }
         }
-        let mut expose_error = stage_error;
+        let veto=self.broker.is_some() && b.actions.iter().any(|a|matches!(a,Action::RejectRates(_)|Action::RejectReport(..)));
+        let mut expose_error = stage_error.or_else(||veto.then(||anyhow::anyhow!("rejected live batch")));
         while let Some(s) = staged.pop_front() {
             if expose_error.is_some() {
                 self.retire_unexposed(s)?;
@@ -651,7 +670,7 @@ impl Owner<'_> {
         self.high_writers = self.high_writers.max(self.writers.len());
         self.high_unsettled_bytes = self.high_unsettled_bytes.max(unsettled);
         self.sidecar.row(json!({
-            "rec":"s2a_state", "batch":batch, "t_us":now, "queue":{"tick":depth[0], "base":depth[1], "optional":depth[2]},
+            "rec":"s2a_state", "batch":batch, "t_us":now,"commit_execution_us":committed, "queue":{"tick":depth[0], "base":depth[1], "optional":depth[2]},
             "outstanding":s.outstanding(), "balances":s.balances(), "unsettled_writer_bytes":unsettled,
             "track_history_bytes":self.history_bytes, "unsettled_writers":self.writers.len(),
             "settled_records":self.settled.len(), "unclaimed":self.claims.len(),
