@@ -111,6 +111,7 @@ pub trait ObjectHandoff: Send {
 }
 
 pub enum HandoffStatus {
+    OpenTimeout,
     Error,
     Forwarded,
     Reset,
@@ -687,7 +688,7 @@ impl ObjectForwarder {
                 Ok(result) => result,
                 Err(_) => {
                     if let Some(observer) = handoff {
-                        observer.finish(HandoffStatus::Error);
+                        observer.finish(HandoffStatus::OpenTimeout);
                     }
                     Self::record_delivery_timeout(
                         &state,

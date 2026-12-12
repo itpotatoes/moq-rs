@@ -294,6 +294,10 @@ impl Relay {
                                 }
                             };
 
+                            if let (Some(mv), Some(publisher)) = (&locals.mv, &publisher) {
+                                mv.session_limits(publisher.trace_session(), raw_conn.url());
+                            }
+
                             // Create our MoQ relay session
                             let moq_session = session;
 

@@ -327,6 +327,10 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
                 }
                 _ => panic!("unexpected declaration {row}"),
             },
+            "mv_session_limits" => {
+                assert_eq!(row["initial_max_streams_uni"], 100);
+                assert_eq!(row["peer_uni_source"], "mv_a_default");
+            }
             "mv_sub_bound" => {
                 let link = (row["session"].as_u64().unwrap(), row["request_id"].as_u64().unwrap());
                 assert!(accepted.contains_key(&link));

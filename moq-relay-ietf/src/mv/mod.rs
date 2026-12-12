@@ -166,6 +166,33 @@ struct State {
 }
 
 impl Run {
+    /// The native MV endpoints use the pinned Quinn profile in
+    /// moq-native-ietf/src/quic/telemetry.rs (AppliedTransport). The public
+    /// session API does not expose negotiated peer parameters. Preserve that
+    /// distinction and accept an explicit peer report for the only override
+    /// available in quic::Config. This metadata never changes transport policy.
+    pub(crate) fn session_limits(&self, session: u64, url: &url::Url) {
+        let mut reports = url.query_pairs().filter(|(key, _)| key == "mv_initial_max_streams_uni");
+        let uni = match (reports.next(), reports.next()) {
+            (None, _) => Some((100, "mv_a_default")),
+            (Some((_, value)), None) => value.parse::<u32>().ok().map(|n| (n, "connect_report")),
+            _ => None,
+        };
+        self.state.lock().unwrap().audit.emit(audit::Event::MvSessionLimits {
+            session,
+            initial_max_streams_uni: uni.map(|(value, _)| value),
+            initial_max_streams_bidi: 100,
+            initial_max_data: (1_u64 << 62) - 1,
+            initial_max_stream_data_uni: 1_250_000,
+            initial_max_stream_data_bidi_local: 1_250_000,
+            initial_max_stream_data_bidi_remote: 1_250_000,
+            send_window: 10_000_000,
+            peer_uni_source: uni.map_or("invalid_report", |(_, source)| source),
+            profile: "mv_a_quinn_0.11.9",
+            peer_limits_observed: false,
+        });
+    }
+
     /// Called once, after dropping the relay and all its in-task futures.
     pub fn finish(&self) -> anyhow::Result<()> {
         let mut state = self.state.lock().unwrap();

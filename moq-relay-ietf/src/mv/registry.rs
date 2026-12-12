@@ -287,11 +287,10 @@ impl Request {
                     });
                     state.maybe_ready(run.config.viewers);
                 }
-                let policy = (self.id.track != "tick").then(|| {
-                    Arc::new(Admission { run: run.clone(), id: self.id, setting_ms: self.setting_ms })
-                        as Arc<dyn SingleObjectPolicy>
-                });
-                sub.serve_accepted_live(reader, policy).await
+                let policy = Arc::new(Admission {
+                    run: run.clone(), id: self.id, setting_ms: self.setting_ms,
+                }) as Arc<dyn SingleObjectPolicy>;
+                sub.serve_accepted_live(reader, Some(policy)).await
             } => result,
         }
     }

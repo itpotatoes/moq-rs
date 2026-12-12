@@ -37,6 +37,26 @@ pub(super) enum Event {
         status: &'static str,
         reason: &'static str,
     },
+    MvSessionLimits {
+        session: u64,
+        initial_max_streams_uni: Option<u32>,
+        initial_max_streams_bidi: u32,
+        initial_max_data: u64,
+        initial_max_stream_data_uni: u64,
+        initial_max_stream_data_bidi_local: u64,
+        initial_max_stream_data_bidi_remote: u64,
+        send_window: u64,
+        peer_uni_source: &'static str,
+        profile: &'static str,
+        peer_limits_observed: bool,
+    },
+    MvOpenError {
+        #[serde(flatten)]
+        id: RequestId,
+        group: u64,
+        waited_us: u64,
+        reason: &'static str,
+    },
     MvSubBound {
         #[serde(flatten)]
         id: RequestId,
@@ -106,6 +126,7 @@ pub(super) struct Totals {
     rejected: u64,
     handoffs_ok: u64,
     handoffs_failed: u64,
+    open_errors: u64,
     overflow: u64,
 }
 
@@ -153,6 +174,12 @@ impl Audit {
 
     pub fn emit(&mut self, event: Event) -> u64 {
         match &event {
+            Event::MvSessionLimits { initial_max_streams_uni: None, .. } => self.totals.errors += 1,
+            Event::MvOpenError { id, .. } => {
+                self.totals.open_errors += 1;
+                // Each failed PC attempt is counted through its handoff.
+                if id.track == "tick" { self.totals.errors += 1; }
+            }
             Event::MvIdentityError { .. } => self.totals.errors += 1,
             Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
             Event::MvHandoff { status: "ok", .. } => self.totals.handoffs_ok += 1,

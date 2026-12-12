@@ -136,7 +136,7 @@ impl SingleObjectPolicy for Admission {
         if !state.claim(self.id, frame) {
             return None;
         }
-        let decision_us = if self.id.track != "pc0" {
+        let decision_us = if matches!(self.id.track, "pc1" | "pc2") {
             let predicted = match config.policy {
                 Policy::Pass => None,
                 Policy::Pf => config.forecast.get(&(self.id.track, frame)).copied(),
@@ -173,7 +173,7 @@ impl SingleObjectPolicy for Admission {
         Some(Box::new(Handoff {
             run: self.run.clone(), id: self.id, frame, bytes: object.size,
             decision_us, open_wait_us: None, bytes_written: 0,
-            first_write_us: None, last_write_us: None, status: "cancelled",
+            first_write_us: None, last_write_us: None, status: "cancelled", open_timeout: false,
         }))
     }
 }
@@ -189,6 +189,7 @@ struct Handoff {
     first_write_us: Option<u64>,
     last_write_us: Option<u64>,
     status: &'static str,
+    open_timeout: bool,
 }
 
 impl ObjectHandoff for Handoff {
@@ -212,6 +213,10 @@ impl ObjectHandoff for Handoff {
             HandoffStatus::Forwarded if self.bytes > 0 && self.bytes_written == self.bytes
                 && self.first_write_us.is_some() && self.last_write_us.is_some() => "ok",
             HandoffStatus::Forwarded | HandoffStatus::Error => "error",
+            HandoffStatus::OpenTimeout => {
+                self.open_timeout = true;
+                "error"
+            }
             HandoffStatus::Reset => "reset",
         };
     }
@@ -223,6 +228,17 @@ impl Drop for Handoff {
             "ok" => self.last_write_us.expect("complete positive payload"),
             _ => now_us(),
         };
+        // Successful tick handoffs are outside the PC handoff table. Failed
+        // opens, including a credit wait cancelled at shutdown, cover all tracks.
+        if self.open_wait_us.is_none() {
+            let reason = if self.open_timeout { "open_timeout" }
+                else if self.status == "cancelled" { "cancelled" }
+                else { "open_error" };
+            self.run.state.lock().unwrap().audit.emit(Event::MvOpenError {
+                id: self.id, group: self.frame, waited_us: final_us - self.decision_us, reason,
+            });
+        }
+        if self.id.track == "tick" { return; }
         self.run.state.lock().unwrap().audit.emit(Event::MvHandoff {
             id: self.id, frame: self.frame, group: self.frame, bytes: self.bytes,
             first_write_us: self.first_write_us, final_us, status: self.status,

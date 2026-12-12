@@ -143,10 +143,23 @@ impl Bed {
         }.load().unwrap();
         let addr = format!("127.0.0.1:{}", self.port);
         let config=quic::Config::new(addr.parse().unwrap(), None, config).unwrap();
-        let config=if parked {config.with_max_concurrent_uni_streams(8)} else {config};
+        let mut url = self.url.clone();
+        let uni = if parked { 8 } else { 100 };
+        let config = if parked {
+            // The peer reports its configured override in the CONNECT request.
+            url.query_pairs_mut().append_pair("mv_initial_max_streams_uni", &uni.to_string());
+            config.with_max_concurrent_uni_streams(uni)
+        } else { config };
+        let (config, mut telemetry) = config.with_telemetry();
         let endpoint=quic::Endpoint::new(config).unwrap();
         let (gate,rx)=tokio::sync::watch::channel(!parked);
-        let (raw, _, transport) = endpoint.client.connect(&self.url, None).await.unwrap();
+        let (raw, _, transport) = endpoint.client.connect(&url, None).await.unwrap();
+        let applied = telemetry.recv().await.unwrap().applied;
+        assert_eq!(applied.max_concurrent_uni_streams, uni);
+        assert_eq!(applied.max_concurrent_bidi_streams, 100);
+        assert_eq!(applied.stream_receive_window, 1_250_000);
+        assert_eq!(applied.receive_window, (1u64 << 62) - 1);
+        assert_eq!(applied.send_window, 10_000_000);
         let (session, publisher, subscriber) = Session::connect(raw.clone(), None, transport)
             .await.unwrap();
 
@@ -301,7 +314,7 @@ async fn r1_requires_start_after_release(){
         assert_eq!(rows(&b,"mv_decl")[0]["reason"],"missing_start");
     }).await;
 }
-async fn pressure() {
+async fn pressure(limits:bool) {
     let mut b=Bed::start("credit",17).await;
     let mut o=Origin::new(&mut b).await;
     let (_slow,_h0)=all(&mut b,0,1,true).await;
@@ -330,7 +343,22 @@ async fn pressure() {
     assert_eq!(c,18);
     assert!(a<c && no_attempt>0);
     let handoffs=rows(&b,"mv_handoff");
-
+    if limits {
+        let sessions=rows(&b,"mv_session_limits");
+        let opens=rows(&b,"mv_open_error");
+        eprintln!("LIMITS sessions={sessions:?}, open errors={}",opens.len());
+        assert_eq!(sessions.len(),4);
+        assert_eq!(sessions.iter().filter(|r|r["initial_max_streams_uni"]==100).count(),3);
+        assert!(sessions.iter().all(|r| r["initial_max_data"]==(1u64<<62)-1 && r["initial_max_stream_data_uni"]==1_250_000
+            && r["initial_max_streams_bidi"]==100 && r["send_window"]==10_000_000));
+        let slow=handoffs.iter().find(|r|r["viewer"]==0).unwrap()["session"].clone();
+        assert_eq!(sessions.iter().filter(|r|r["session"]==slow).count(),1);
+        assert!(sessions.iter().any(|r| r["session"]==slow && r["initial_max_streams_uni"]==8 && r["initial_max_data"].is_u64() && r["initial_max_stream_data_uni"].is_u64()));
+        assert!(opens.iter().any(|r|r["viewer"]==0&&r["track"]=="pc0"&&r["group"]==16));
+        assert!(opens.iter().any(|r| r["track"]=="tick" && r["group"]==48));
+        assert!(opens.iter().all(|r|r["viewer"]==0 && r["waited_us"].as_u64().unwrap()>0));
+        assert!(handoffs.iter().filter(|r|r["viewer"]!=0).all(|r|r["open_wait_us"].is_u64() && r["status"]=="ok"));
+    }else{
         let forwards=rows(&b,"mv_decision").into_iter().filter(|r|r["decision"]=="forward").count();
         assert_eq!(forwards,51);
         assert_eq!(done["forward_decisions"],forwards);
@@ -345,10 +373,10 @@ async fn pressure() {
                 assert!(r["open_wait_us"].is_u64());
             }
         }
+    }
 }
-
 #[tokio::test(flavor="multi_thread",worker_threads=4)]
-async fn r2_no_payload_under_backpressure(){probe(async{pressure().await;}).await;}
+async fn r2_no_payload_under_backpressure(){probe(async{pressure(false).await;}).await;}
 
 #[tokio::test(flavor="multi_thread",worker_threads=4)]
 async fn r2_partial_bytes(){probe(async{
@@ -551,3 +579,6 @@ async fn r5_exhaust_only_viewer_track(){probe(async{let mut b=Bed::start("capaci
     assert_eq!((errors.len(),others,pc2),(1,20,1));
     assert!(errors[0]["viewer"]==0 && errors[0]["track"]=="pc1" && errors[0]["decision"]=="error");
     assert_eq!(decisions.iter().filter(|r|r["decision"]=="skip_expired").count(),9);}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r6_starved_stream_credit(){probe(async{pressure(true).await;}).await;}

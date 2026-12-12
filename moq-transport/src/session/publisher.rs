@@ -172,7 +172,8 @@ impl Publisher {
         self.trace_session = trace_session;
     }
 
-    pub(super) fn trace_session(&self) -> u64 {
+    /// Stable local session ordinal shared by publisher and subscriber roles.
+    pub fn trace_session(&self) -> u64 {
         self.trace_session
     }
 
