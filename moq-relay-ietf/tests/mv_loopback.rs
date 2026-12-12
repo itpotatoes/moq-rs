@@ -553,7 +553,9 @@ async fn mv_relay_loopback() {
         ("rejoin", 46230, 120), ("replace", 46240, 12),
     ] {
         // A narrow, serial test reservation can reuse ports across cases.
-        let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
+        let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") {
+            46950 + (port - 46200) % 40
+        } else if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
             46800 + (port - 46200) % 40
         } else { port + offset };
         timeout(Duration::from_secs(15), exercise(name, port, frames))

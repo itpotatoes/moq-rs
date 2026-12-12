@@ -15,6 +15,9 @@ use std::{fs, path::Path, time::Duration};
 use tokio::time::{sleep, timeout};
 
 async fn exercise(case: &str, port: u16) -> (bool, Vec<Value>) {
+    let port = if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") {
+        46950 + (port - 46710)
+    } else { port };
     timeout(Duration::from_secs(5), peer(case, port)).await.unwrap()
 }
 
@@ -274,7 +277,7 @@ async fn bad_ledger_still_closes_new_viewer_log() {
     }).to_string()).unwrap();
     fs::write(dir.join("ledger.jsonl"), "").unwrap();
     let args = Viewer::try_parse_from([
-        "mv_sub", "--relay-url", "https://127.0.0.1:46736", "--bind", "127.0.0.1:46737",
+        "mv_sub", "--relay-url", "https://127.0.0.1:46986", "--bind", "127.0.0.1:46987",
         "--namespace", "skew-mv-unit", "--run-id", "bad", "--run-dir", dir.to_str().unwrap(),
         "--plan", plan_file.to_str().unwrap(), "--t0-us", &now_us().to_string(), "--viewer", "0",
         "--incarnation", "1", "--setting-ms", "125", "--hold-ms", "0",

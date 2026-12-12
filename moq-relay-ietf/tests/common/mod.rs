@@ -121,7 +121,9 @@ fn loopback() -> SocketAddr {
     let port = if std::env::var_os("MV_INT_PORTS").is_some() {
         let port = NEXT.fetch_add(1, Ordering::Relaxed);
         assert!(port <= 46599);
-        if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
+        if std::env::var("MV_INT_PORTS").as_deref() == Ok("46950") {
+            46950 + (port - 46570)
+        } else if std::env::var("MV_INT_PORTS").as_deref() == Ok("46800") {
             46800 + (port - 46570)
         } else { port }
     } else {

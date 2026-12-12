@@ -223,7 +223,7 @@ async fn expired_epoch_accounts_for_every_unattempted_opportunity() {
         "bytes":{"tick":210,"pc0":65,"pc1":127,"pc2":256},
     }).to_string()).unwrap();
     let args = Common::try_parse_from([
-        "mv_pub", "--relay-url", "https://127.0.0.1:46740", "--bind", "127.0.0.1:46741",
+        "mv_pub", "--relay-url", "https://127.0.0.1:46988", "--bind", "127.0.0.1:46989",
         "--namespace", "skew-mv-unit", "--run-id", "late", "--run-dir", dir.to_str().unwrap(),
         "--plan", plan.to_str().unwrap(), "--t0-us", "1",
     ]).unwrap();
