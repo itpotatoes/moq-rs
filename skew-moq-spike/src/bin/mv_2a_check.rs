@@ -25,29 +25,53 @@ fn main() {
         std::process::exit(2)
     }
     let opt = |i: usize| args.get(i).filter(|p| p.as_str() != "-").cloned();
-    let log = std::fs::read(&args[0]).expect("read decision log");
-    // Evidence files are read as bytes and kept as text only if valid UTF-8;
-    // otherwise they are lossily decoded so that every bad line is a parse gap.
-    let text = |p: String| {
-        let raw = std::fs::read(p).expect("read evidence");
-        String::from_utf8(raw).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+    let verify = || -> Result<(serde_json::Value, bool), String> {
+        use sha2::{Digest, Sha256};
+        let read = |path: String| -> Result<Vec<u8>, String> {
+            use std::io::Read;
+            let mut raw = Vec::new();
+            let max = 128 * 1024 * 1024;
+            std::fs::File::open(path).map_err(|e| e.to_string())?
+                .take(max + 1).read_to_end(&mut raw).map_err(|e| e.to_string())?;
+            if raw.len() as u64 > max {return Err("file exceeds bound".into());}
+            std::str::from_utf8(&raw).map_err(|e| e.to_string())?;
+            Ok(raw)
+        };
+        let text = |p| String::from_utf8(read(p)?).map_err(|e| e.to_string());
+        let log = read(args[0].clone())?;
+        let events = opt(2).map(text).transpose()?;
+        let inputs = opt(3).map(text).transpose()?;
+        let profile = opt(4).map(read).transpose()?;
+        let prelaunch = prelaunch_path.clone().map(read).transpose()?;
+        let report = check(&Evidence { log: &log, events: events.as_deref(), inputs: inputs.as_deref(),
+            profile: profile.as_deref(), prelaunch: prelaunch.as_deref() });
+        let mut json = report.json;
+        json["decision_sha256"] = serde_json::json!(format!("{:x}",Sha256::digest(&log)));
+        if let Some(raw)=&prelaunch {
+            let pre:serde_json::Value=serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+            json["run_id"]=pre["run_id"].clone();
+        }
+        let ok = report.failed.is_empty() && (!require_support || report.unsupported.is_empty());
+        Ok((json,ok))
     };
-    let events = opt(2).map(text);
-    let inputs = opt(3).map(text);
-    let profile = opt(4).map(|p| std::fs::read(p).expect("read profile"));
-    let prelaunch = prelaunch_path.as_ref().map(|p| std::fs::read(p).expect("read prelaunch manifest"));
-    let report = check(&Evidence { log: &log, events: events.as_deref(), inputs: inputs.as_deref(),
-        profile: profile.as_deref(), prelaunch: prelaunch.as_deref() });
-    let mut json = report.json;
+    let (mut json, ok) = std::panic::catch_unwind(verify)
+        .unwrap_or_else(|_| Err("publisher evaluator panic".into()))
+        .unwrap_or_else(|error|(serde_json::json!({"error":error,"label":LABEL}),false));
+    json["scope"] = "publisher only".into();
+    json["qualifies"] = false.into();
     json["log"] = serde_json::json!(args[0]);
     json["prelaunch"] = serde_json::json!(prelaunch_path);
-    json["require_support"] = serde_json::json!(require_support);
-    let ok = report.failed.is_empty() && !(require_support && !report.unsupported.is_empty());
-    json["exit_ok"] = serde_json::json!(ok);
-    let mut out = std::fs::File::create_new(&args[1]).expect("create OUT (create-only)");
-    serde_json::to_writer_pretty(&mut out, &json).expect("write OUT");
-    println!("{LABEL}: replay {}, driver fresh mismatches {}, opportunities {}, failed {:?}, unsupported {:?}",
-        json["replay_exact"], json["driver_fresh_choice"]["mismatches"], json["opportunities"],
-        report.failed, report.unsupported);
+    json["require_support"] = require_support.into();
+    json["exit_ok"] = ok.into();
+    let write = || -> std::io::Result<()> {
+        let mut out = std::fs::File::create_new(&args[1])?;
+        serde_json::to_writer_pretty(&mut out, &json)?;
+        out.sync_all()
+    };
+    if let Err(e)=write() {
+        eprintln!("{LABEL} publisher verdict write failed {e}");
+        std::process::exit(2)
+    }
+    println!("{LABEL} publisher only, exit_ok {ok}, opportunities {}",json["opportunities"]);
     std::process::exit(if ok { 0 } else { 1 })
 }
