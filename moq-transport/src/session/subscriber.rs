@@ -67,6 +67,7 @@ pub trait SubgroupAudit: Send + Sync {
 /// Disarm once the application has an object or an explicit identity error.
 struct StreamAudit {
     sink: Arc<dyn SubgroupAudit>,
+    late_alias: Option<(Subscriber, u64)>,
     track: Option<TrackName>,
     group: Option<u64>,
     pending: bool,
@@ -76,6 +77,13 @@ struct StreamAudit {
 impl Drop for StreamAudit {
     fn drop(&mut self) {
         if self.pending {
+            // SUBSCRIBE_OK can install the alias while the prefix is stalled.
+            if self.track.is_none() {
+                if let Some((subscriber, alias)) = self.late_alias.take() {
+                    let origin = subscriber.track_alias_map.lock().ok().and_then(|map| map.get(alias));
+                    self.track = origin.and_then(|id| subscriber.audit_track(id));
+                }
+            }
             self.sink.interrupted(self.track.as_ref(), self.group, self.reason);
         }
     }
@@ -1131,6 +1139,9 @@ impl Subscriber {
         if let Some(origin) = self.get_track_origin_by_alias(track_alias, None).await? {
             audit.track = self.audit_track(origin);
         }
+        if audit.track.is_none() {
+            audit.late_alias = Some((self.clone(), track_alias));
+        }
         let group_id = reader.decode().await?;
         audit.group = Some(group_id);
         let subgroup_id = if header_type.has_subgroup_id() {
@@ -1148,19 +1159,30 @@ impl Subscriber {
         })
     }
 
-    /// Handle reception of a new stream from the QUIC session.
-    pub(super) async fn recv_stream(
+    fn stream_audit(&self) -> Option<StreamAudit> {
+        self.subgroup_audit.get().map(|sink| StreamAudit {
+            sink: sink.clone(), late_alias: None, track: None, group: None, pending: true,
+            reason: "incomplete subgroup header",
+        })
+    }
+
+    // Arm at accept, before a queued future can be dropped without a poll.
+    pub(super) fn recv_stream(
+        self,
+        stream: web_transport::RecvStream,
+    ) -> impl std::future::Future<Output = Result<(), SessionError>> {
+        let audit = self.stream_audit();
+        self.recv_stream_audited(stream, audit)
+    }
+
+    async fn recv_stream_audited(
         mut self,
         stream: web_transport::RecvStream,
+        mut audit: Option<StreamAudit>,
     ) -> Result<(), SessionError> {
         tracing::trace!("[SUBSCRIBER] recv_stream: new stream received, decoding header");
         let mut reader = Reader::new(stream);
 
-        // Decode the stream header
-        let mut audit = self.subgroup_audit.get().map(|sink| StreamAudit {
-            sink: sink.clone(), track: None, group: None, pending: true,
-            reason: "incomplete subgroup header",
-        });
         let stream_header = match audit.as_mut() {
             Some(a) => self.audited_header(&mut reader, a).await?,
             None => reader.decode::<data::StreamHeader>().await?,
@@ -1737,6 +1759,32 @@ mod tests {
             params: Default::default(),
             track_extensions: Default::default(),
         }
+    }
+
+    #[test]
+    fn accepted_audit_survives_no_poll_and_rechecks_a_late_alias() {
+        #[derive(Default)]
+        struct Sink(Mutex<Vec<Option<TrackName>>>);
+        impl SubgroupAudit for Sink {
+            fn admit(&self, _: &TrackName, _: u64, _: u64, _: u64, _: bool) -> bool { true }
+            fn interrupted(&self, track: Option<&TrackName>, _: Option<u64>, _: &str) {
+                self.0.lock().unwrap().push(track.cloned());
+            }
+        }
+        let sub = subscriber();
+        let sink = Arc::new(Sink::default());
+        sub.audit_subgroups(sink.clone()).unwrap();
+        let guard = sub.stream_audit();
+        drop(async move { drop(guard); });
+        let mut pending = sub.stream_audit().unwrap();
+        pending.late_alias = Some((sub.clone(), 7));
+        sub.subscriber_names.lock().unwrap().insert(FullTrackName {
+            namespace: TrackNamespace::from_utf8_path("test"),
+            name: TrackName::from("tick"),
+        }, 4);
+        sub.track_alias_map.lock().unwrap().insert(7, TrackOrigin::Subscribe(4)).unwrap();
+        drop(pending);
+        assert_eq!(*sink.0.lock().unwrap(), vec![None, Some(TrackName::from("tick"))]);
     }
 
     #[test]

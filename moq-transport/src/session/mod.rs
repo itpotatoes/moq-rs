@@ -1205,12 +1205,13 @@ impl Session {
                     let stream = res?;
                     let subscriber = subscriber.clone().ok_or(SessionError::RoleViolation)?;
                     let mut gate=gate.clone();
+                    let receive = Subscriber::recv_stream(subscriber, stream);
 
                     tasks.push(async move {
                         if let Some(gate)=&mut gate {
                             while !*gate.borrow_and_update() {if gate.changed().await.is_err(){break;}}
                         }
-                        if let Err(err) = Subscriber::recv_stream(subscriber, stream).await {
+                        if let Err(err) = receive.await {
                             tracing::warn!("failed to serve stream: {}", err);
                         };
                     });
