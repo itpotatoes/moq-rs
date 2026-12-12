@@ -1,0 +1,341 @@
+use super::{
+    plan::{hash, Kind, Ledger, Opportunity, Plan, DEADLINE_US, TRACKS},
+    receive::{read_track, Receipt},
+    until, Common, Log,
+};
+use crate::{now_us, unpack_header, HDR};
+use anyhow::{bail, ensure, Context, Result};
+use clap::Parser;
+use moq_transport::{
+    coding::{KeyValuePairs, Location, TrackNamespace},
+    message::{FilterType, SubscriptionFilter},
+    serve::{Track, TrackReader},
+    session::{Subscribe, Subscriber},
+};
+use serde_json::{json, Value};
+use std::{collections::BTreeSet, fs::File};
+use tokio::{sync::mpsc, task::JoinSet};
+
+const DECLARATION_KEY: u64 = 0xE2A3;
+const RETRY_US: u64 = 20_000;
+const SETUP_LEAD_US: u64 = 300_000;
+
+#[derive(Parser, Debug)]
+pub struct Viewer {
+    #[command(flatten)]
+    common: Common,
+    #[arg(long)]
+    viewer: u8,
+    #[arg(long)]
+    incarnation: u32,
+    #[arg(long, allow_negative_numbers = true)]
+    setting_ms: i32,
+    #[arg(long)]
+    hold_ms: u32,
+    #[arg(long, allow_negative_numbers = true)]
+    join_rel_us: Option<i64>,
+    #[arg(long, allow_negative_numbers = true)]
+    leave_rel_us: Option<i64>,
+    #[arg(long)]
+    drain_us: Option<u64>,
+}
+
+impl Viewer {
+    pub(super) fn declaration(&self) -> Result<[u8; 24]> {
+        ensure!(self.viewer <= 7 && self.incarnation > 0, "invalid viewer or incarnation");
+        ensure!((0..=250).contains(&self.setting_ms), "invalid setting");
+        let mut value = [0; 24];
+        value[..4].copy_from_slice(b"MVA1");
+        value[4] = 1;
+        value[5] = self.viewer;
+        value[8..12].copy_from_slice(&self.incarnation.to_le_bytes());
+        value[12..16].copy_from_slice(&self.setting_ms.to_le_bytes());
+        value[16..20].copy_from_slice(&self.hold_ms.to_le_bytes());
+        Ok(value)
+    }
+
+    pub(super) fn params(&self, kind: Kind) -> Result<KeyValuePairs> {
+        let mut params = KeyValuePairs::default();
+        params.set_bytesvalue(DECLARATION_KEY, self.declaration()?.to_vec());
+        // The cache may retain the whole run. Request exactly the groups
+        // whose references are in [join, leave), including an aligned join.
+        let first_at = |us: i64| {
+            (us.max(0) as u128 * u128::from(kind.rate())).div_ceil(1_000_000) as u64
+        };
+        let start = first_at(self.join_rel_us.unwrap_or(0));
+        let end = self.leave_rel_us.map(first_at).and_then(|i| i.checked_sub(1));
+        if start > 0 || end.is_some() {
+            let filter_type = if end.is_some() {
+                FilterType::AbsoluteRange
+            } else {
+                FilterType::AbsoluteStart
+            };
+            params.set_subscription_filter(&SubscriptionFilter {
+                filter_type,
+                start_location: Some(Location::new(start, 0)),
+                end_group_id: end,
+            })?;
+        }
+        Ok(params)
+    }
+
+    fn setup_deadline(&self, stop_us: u64) -> u64 {
+        // An explicitly scheduled late join is already beyond the initial
+        // retry window. It gets one attempt, bounded by the read horizon.
+        if self.join_rel_us.is_some_and(|us| us >= -(SETUP_LEAD_US as i64)) {
+            stop_us
+        } else {
+            self.common.t0_us.saturating_sub(SETUP_LEAD_US).min(stop_us)
+        }
+    }
+
+    async fn subscribe(
+        &self,
+        subscriber: &mut Subscriber,
+        namespace: &TrackNamespace,
+        kind: Kind,
+        stop_us: u64,
+    ) -> Result<(Subscribe, TrackReader)> {
+        let params = self.params(kind)?;
+        let cutoff = self.common.t0_us.saturating_sub(SETUP_LEAD_US).min(stop_us);
+        let deadline = self.setup_deadline(stop_us);
+        loop {
+            let (writer, reader) = Track::new(namespace.clone(), kind.name()).produce();
+            let result = tokio::select! {
+                biased;
+                _ = until(deadline) => bail!("{} SUBSCRIBE deadline passed", kind.name()),
+                result = subscriber.subscribe_open_with_params(writer, params.clone()) => result,
+            };
+            match result {
+                Ok(handle) => return Ok((handle, reader)),
+                Err(error) if now_us() >= cutoff => return Err(error.into()),
+                Err(error) => {
+                    eprintln!("{} SUBSCRIBE failed: {error}", kind.name());
+                    until((now_us() + RETRY_US).min(cutoff)).await;
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn marker_target(reference: u64, arrival: u64, hold_ms: u32) -> Option<u64> {
+    (arrival <= reference + DEADLINE_US).then(|| arrival.max(reference + 1000 * u64::from(hold_ms)))
+}
+
+#[derive(Default)]
+struct Totals {
+    rx: usize,
+    partials: usize,
+    dups: usize,
+    invalid: usize,
+    seen: BTreeSet<(Kind, u64)>,
+}
+
+struct Checks {
+    header_ok: bool,
+    hash_ok: bool,
+    dup: bool,
+}
+
+impl Totals {
+    fn check_full(&mut self, receipt: &Receipt, expected: Option<&Opportunity>) -> Checks {
+        let header = unpack_header(&receipt.data);
+        let header_ok = expected.zip(header).is_some_and(|(entry, h)| {
+            receipt.subgroup == 0
+                && receipt.object == 0
+                && receipt.bytes == entry.bytes as usize
+                && receipt.data[..HDR] == entry.header(h.gen_ts_us)
+        });
+        let hash_ok = expected.is_some_and(|entry| {
+            receipt.bytes == entry.bytes as usize
+                && receipt.data.get(HDR..).is_some_and(|body| hash(body) == entry.payload_sha256)
+        });
+        let dup = !self.seen.insert((receipt.kind, receipt.group));
+        self.rx += 1;
+        self.dups += usize::from(dup);
+        self.invalid += usize::from(!hash_ok || !header_ok);
+        Checks { header_ok, hash_ok, dup }
+    }
+}
+
+struct Recorder<'a> {
+    args: &'a Viewer,
+    log: Log,
+    ledger: Ledger,
+    stop_us: u64,
+    totals: Totals,
+    markers: JoinSet<Value>,
+}
+
+impl Recorder<'_> {
+    fn row(&mut self, mut row: Value) -> Result<()> {
+        row["viewer"] = json!(self.args.viewer);
+        row["incarnation"] = json!(self.args.incarnation);
+        self.log.row(row)
+    }
+
+    fn record(&mut self, receipt: Receipt) -> Result<()> {
+        let kind = receipt.kind;
+        let group = receipt.group;
+        let mut row = json!({
+            "kind":kind, "track":kind, "group":group, "subgroup":receipt.subgroup,
+            "index":group, "object":receipt.object, "bytes":receipt.bytes,
+            "first_byte_us":receipt.first_byte_us, "last_byte_us":receipt.last_byte_us,
+        });
+        if let Some(reason) = receipt.partial {
+            self.totals.partials += 1;
+            row["rec"] = json!("mv_rx_partial");
+            row["t_us"] = json!(receipt.end_us);
+            row["reason"] = json!(reason);
+            return self.row(row);
+        }
+        let arrival = receipt.end_us;
+        let expected = self.ledger.get(&(kind, group));
+        let checks = self.totals.check_full(&receipt, expected);
+        if let Some(entry) = expected.filter(|_| kind == Kind::Tick && checks.header_ok) {
+            if let Some(target) = marker_target(entry.ref_us, arrival, self.args.hold_ms) {
+                self.markers.spawn(async move {
+                    until(target).await;
+                    let wake = now_us();
+                    json!({
+                        "rec":"mv_marker", "tick":group, "arrival_us":arrival,
+                        "target_us":target, "wake_us":wake,
+                    })
+                });
+            }
+        }
+        row["rec"] = json!("mv_rx");
+        row["completed_us"] = json!(arrival);
+        row["hash_ok"] = json!(checks.hash_ok);
+        row["header_ok"] = json!(checks.header_ok);
+        row["dup"] = json!(checks.dup);
+        self.row(row)
+    }
+
+    async fn receive(&mut self, plan: &Plan, namespace: TrackNamespace, join_us: u64) -> Result<()> {
+        let args = self.args;
+        let stop_us = self.stop_us;
+        let setup_end = args.setup_deadline(stop_us);
+        let (_endpoint, session, _, mut subscriber) = args.common.connect(setup_end).await?;
+        let mut network = JoinSet::new();
+        network.spawn(session.run());
+        let (tx, mut rx) = mpsc::channel(self.ledger.len() + TRACKS.len());
+        let mut readers = JoinSet::new();
+        let mut handles = Vec::new();
+        until(join_us).await;
+        for kind in TRACKS {
+            let (handle, reader) = args.subscribe(&mut subscriber, &namespace, kind, stop_us).await?;
+            let stamp = now_us();
+            handles.push(handle);
+            readers.spawn(read_track(kind, reader, plan.bytes[&kind] as usize, stop_us, tx.clone()));
+            self.row(json!({"rec":"mv_sub_ok", "track":kind, "t_us":stamp}))?;
+            self.log.flush()?;
+        }
+        drop(tx);
+        let mut failure = None;
+        loop {
+            tokio::select! {
+                biased;
+                _ = until(stop_us) => break,
+                Some(result) = network.join_next(), if !network.is_empty() => {
+                    failure = Some(format!("relay session ended early: {result:?}"));
+                    break;
+                }
+                Some(result) = self.markers.join_next(), if !self.markers.is_empty() => self.row(result?)?,
+                Some(receipt) = rx.recv() => self.record(receipt)?,
+            }
+        }
+        drop(handles);
+        network.shutdown().await;
+        while let Some(receipt) = rx.recv().await {
+            self.record(receipt)?;
+        }
+        while let Some(task) = readers.join_next().await {
+            task??;
+        }
+        if let Some(error) = failure {
+            bail!("{error}")
+        }
+        Ok(())
+    }
+
+    async fn finish(&mut self) -> Result<()> {
+        // Membership has ended. Ticks captured just before an early leave can
+        // have outstanding targets. Preserve their actual wake timestamps.
+        while let Some(result) = self.markers.join_next().await {
+            self.row(result?)?;
+        }
+        let t = &self.totals;
+        self.row(json!({
+            "rec":"mv_viewer_done", "t_us":now_us(), "rx":t.rx, "partials":t.partials,
+            "dups":t.dups, "invalid":t.invalid, "read_horizon_us":self.stop_us,
+        }))?;
+        self.log.flush()?;
+        let t = &self.totals;
+        ensure!(t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
+        Ok(())
+    }
+}
+
+pub async fn view(args: Viewer) -> Result<()> {
+    let common = &args.common;
+    let namespace = common.validate()?;
+    args.declaration()?;
+    let plan = Plan::load(common)?;
+    let file = File::open(common.run_dir.join("ledger.jsonl"))?;
+    let ledger = plan.read_ledger(common.t0_us, file)?;
+    let relative = |us| common.t0_us.checked_add_signed(us).context("relative time overflow");
+    let join_us = args.join_rel_us.map(relative).transpose()?.unwrap_or_else(now_us);
+    let stop_us = args.leave_rel_us.map(relative).transpose()?
+        .unwrap_or(plan.end_us(common.t0_us, args.drain_us.unwrap_or(plan.drain_us))?);
+    ensure!(join_us < stop_us, "empty subscription interval");
+    plan.end_us(common.t0_us, 1000 * u64::from(args.hold_ms))?;
+    let name = if args.incarnation == 1 {
+        format!("viewer_{}.jsonl", args.viewer)
+    } else {
+        format!("viewer_{}_inc{}.jsonl", args.viewer, args.incarnation)
+    };
+    let mut recorder = Recorder {
+        args: &args,
+        log: Log::new(common, &name)?,
+        ledger,
+        stop_us,
+        totals: Totals::default(),
+        markers: JoinSet::new(),
+    };
+    let result = recorder.receive(&plan, namespace, join_us).await;
+    recorder.finish().await?;
+    result
+}
+
+#[test]
+fn duplicate_and_corruption_checks_are_independent() {
+    let plan = super::tests::plan();
+    let row = plan.opportunities(100).next().unwrap();
+    let mut data = row.header(101).to_vec();
+    data.extend_from_slice(&row.payload(plan.seed));
+    let mut receipt = Receipt {
+        kind: row.kind,
+        group: row.group,
+        subgroup: 0,
+        object: 0,
+        first_byte_us: Some(102),
+        last_byte_us: Some(103),
+        bytes: data.len(),
+        data,
+        end_us: 104,
+        partial: None,
+    };
+    let mut totals = Totals::default();
+    let first = totals.check_full(&receipt, Some(&row));
+    assert!(first.header_ok && first.hash_ok && !first.dup);
+    assert!(totals.check_full(&receipt, Some(&row)).dup);
+    receipt.data[2] ^= 1;
+    let bad_header = totals.check_full(&receipt, Some(&row));
+    assert!(!bad_header.header_ok && bad_header.hash_ok);
+    receipt.data[2] ^= 1;
+    receipt.data[HDR] ^= 1;
+    let bad_body = totals.check_full(&receipt, Some(&row));
+    assert!(bad_body.header_ok && !bad_body.hash_ok);
+    assert_eq!((totals.rx, totals.dups, totals.invalid), (4, 3, 2));
+}

@@ -20,6 +20,7 @@ pub mod l2_haptic;
 pub mod l2_output;
 pub mod l2_pc;
 pub mod l2_wayland;
+pub mod mv;
 pub mod phase;
 pub mod receive_trace;
 pub mod playout;
