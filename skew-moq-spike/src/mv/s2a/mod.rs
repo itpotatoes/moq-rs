@@ -428,9 +428,13 @@ impl Tasks {
         let mut rows = Vec::new();
         for d in [serve, network] {
             let n = d.joined.len();
+            let mut members = Vec::with_capacity(n);
             for j in d.joined {
-                rows.push(self.classify(j, failures));
+                let row = self.classify(j, failures);
+                members.push(row["task"].as_str().unwrap_or_default().to_owned());
+                rows.push(row);
             }
+            members.sort();
             let now = now_us();
             if d.overflow > 0 {
                 failures.record(now, "task", format!("{} join results of the {} set beyond the bound were counted only",
@@ -443,7 +447,7 @@ impl Tasks {
                 failures.record(now, "task", format!("the {} set left tasks unjoined after abort: {:?}", d.set, d.unjoined));
             }
             rows.push(json!({"rec":"s2a_task_drain", "set":d.set, "stop_us":d.stop_us, "bound_us":d.bound_us,
-                "joined":n, "overflow":d.overflow, "timed_out":d.timed_out, "abort_timed_out":d.abort_timed_out,
+                "members":members, "joined":n, "overflow":d.overflow, "timed_out":d.timed_out, "abort_timed_out":d.abort_timed_out,
                 "unjoined":d.unjoined, "elapsed_us":d.elapsed_us}));
         }
         for row in rows {
@@ -612,8 +616,8 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         journal, content: content.clone(), claims: claims.clone(), wake: wake.clone(),
         writers: BTreeMap::new(), settled: BTreeMap::new(), tracks, routes: BTreeSet::new(),
         sidecar,
-        caps: v.caps, rates: script.rates.iter().map(|r| (r.at_us, r.rates)).collect::<VecDeque<_>>(),
-        reports: script.reports.iter().map(|r| (r.at_us, r.snapshot.clone())).collect(),
+        caps: v.caps, rates: script.rates.iter().filter(|r|r.at_us<=v.horizon_us).map(|r| (r.at_us, r.rates)).collect::<VecDeque<_>>(),
+        reports: script.reports.iter().filter(|r|r.at_us<=v.horizon_us).map(|r| (r.at_us, r.snapshot.clone())).collect(),
         horizon_us: v.horizon_us, early_stop_us: None, shutdown_sent: false, cancels: BTreeSet::new(),
         queue: BTreeMap::new(), buffered: Vec::new(), last_batch_us: None, high_queue: 0,
         high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0, anomalies: 0, batches: 0,

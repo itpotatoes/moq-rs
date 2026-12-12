@@ -17,6 +17,7 @@
 //! never counted as support or as a change; it fails the check. A failed run
 //! keeps its recount for diagnosis, never for qualification.
 //! localhost, unshaped — wiring check, not a result.
+mod history;
 use super::profile::Verification;
 use mv_chooser::{
     audit::{self, Header, Input, Summary}, evaluate, json_bytes, sha256, Action, Arm, Batch, Choice, Class, Counts,
@@ -509,6 +510,9 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
     }
     if let (Some(side),Some(raw))=(&side,ev.profile){
         if let Ok(v)=serde_json::from_slice::<Verification>(raw){
+            let verified = history::verify(&parsed, side, &v, ev);
+            r.insert("execution_error".into(), json!(verified.as_ref().err().map(|e|format!("{e:#}"))));
+            vs.set("execution", if verified.is_ok() {"pass"} else {"fail"}, &mut r);
             if v.live.is_some(){
                 let result=live_replay(&parsed,side,&v,ev.log);
                 r.insert("feedback_replay".into(),match &result{
@@ -719,7 +723,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
         }
     }
     let logged_time: BTreeMap<u64, u64> = p.batches.iter().map(|b| (b.transition.batch, b.transition.t_us)).collect();
-    let times_consistent = t0.is_some() && logged_time.iter().all(|(b, t)| batch_abs.get(b) == Some(&(t0.unwrap() + t)));
+    let times_consistent = t0.is_some() && logged_time.iter().all(|(b, t)| t0.unwrap().checked_add(*t).is_some_and(|a| batch_abs.get(b)==Some(&a)));
     r.insert("batch_times_consistent".into(), json!(times_consistent));
     vs.set("batch_times", if times_consistent { "pass" } else { "fail" }, r);
 
@@ -808,7 +812,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
         for v in &chain {
             let (a, b) = (v["seq"].as_u64(), v["seq_end"].as_u64().or(v["seq"].as_u64()));
             match (a, b) {
-                (Some(a), Some(b)) if a == next && b >= a => next = b + 1,
+                (Some(a), Some(b)) if a == next && b >= a && b < u64::MAX => next = b + 1,
                 _ => seq_gaps += 1,
             }
         }
@@ -998,6 +1002,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
             for x in prof["script"]["reports"].as_array().into_iter().flatten() {
                 planned.push((x["at_us"].as_u64().unwrap_or(0), json!({"Report":x["snapshot"]})));
             }
+            planned.retain(|(at,_)| *at <= prof["horizon_us"].as_u64().unwrap_or(0));
             let mut seen: Vec<(u64, u64, Value)> = Vec::new();
             for (i, b) in p.batches.iter().enumerate() {
                 for e in &b.input.events {
@@ -1011,9 +1016,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
                 let hits: Vec<_> = seen.iter().filter(|(_, _, v)| v == value).collect();
                 let due = p.batches.iter().position(|b| b.transition.t_us >= *at).map(|i| i as u64);
                 let ok = hits.len() == 1 && Some(hits[0].0) == due;
-                // A run that shut down before the delivery time never consumes it.
-                let not_reached = hits.is_empty() && due.is_none();
-                if !ok && !not_reached {
+                if !ok {
                     wrong += 1;
                 }
             }

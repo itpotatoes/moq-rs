@@ -1516,7 +1516,7 @@ async fn live_profile_rejected_snapshot_cannot_install_a_scalar_or_expose_work()
 #[tokio::test]
 async fn rvs_failed_flush_then_late_writer() {
     use super::{Tasks,TaskEnd,Ended,Failures};
-    use moq_transport::session::{HandoffStatus,ObjectHandoff};
+    use moq_transport::session::HandoffStatus;
     let d=sidecar_dir("rvs-late");
     let mut s=Sidecar::new("test",&d.join("events"),&d.join("inputs")).unwrap();
     let mut o=owner_for(&[part(Kind::Pc2,0,56_000)],60_000,&mut s,Claims::default(),Arc::new(Notify::new()));
