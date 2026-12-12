@@ -1450,3 +1450,65 @@ fn feedback_slot_return_before_successor_and_shutdown(){
     let next=step(&mut s).unwrap().decision;
     assert!(!next.startup && next.opportunity && next.recommended.unwrap().token!=k);
 }
+
+#[test]
+fn live_profile_excludes_both_scripts_and_requires_fixed_scalar_provenance() {
+    use crate::mv::rpath;
+    let mut v: super::profile::Verification = serde_json::from_value(fix_profile_value()).unwrap();
+    v.schema = "mv-rpath-1".into();
+    v.label = "fixed upstream, delayed maximum, viewer completions".into();
+    v.status = "wiring only".into();
+    v.startup_rule = "gS, D2 for B2/N2, I otherwise".into();
+    v.live = Some(rpath::config());
+    v.crate_profile.p0_source = "declared 8000000 bit/s, fixed, no shaping".into();
+    v.crate_profile.fast_source = "maximum opening then maximum complete vector".into();
+    v.crate_profile.initial.p0 = Rate::integer(100_000);
+    let rates = std::mem::take(&mut v.script.rates);
+    assert!(v.check_literals().is_err());
+    v.script.reports.clear();
+    v.check_literals().unwrap();
+    v.script.rates = rates;
+    assert!(v.check_literals().is_err());
+    v.script.rates.clear();
+    v.crate_profile.initial.fast = Rate::integer(100_000);
+    assert!(v.check_literals().is_err());
+    v.crate_profile.initial.fast = Rate::integer(2_000_000);
+    v.check_literals().unwrap();
+    v.crate_profile.initial.p0 = Rate::integer(99_999);
+    assert!(v.check_literals().is_err());
+    v.crate_profile.initial.p0 = Rate::integer(100_000);
+    v.live.as_mut().unwrap().hold_ms.swap(0, 1);
+    assert!(v.check_literals().is_err());
+}
+
+#[tokio::test]
+async fn live_profile_rejected_snapshot_cannot_install_a_scalar_or_expose_work() {
+    use crate::mv::rpath::{self, broker::Broker, origin::{Origin, Received}, Packet};
+    let mut side = sidecar("live-preflight");
+    let mut owner = owner_for(&[part(Kind::Pc1, 3, 100)], 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+    let _reader = local_track(&mut owner, Kind::Pc1);
+    // Simulate state skew. The engine already has sequence 2. The broker
+    // attempts sequence 1 with a fresh, otherwise admissible scalar pair.
+    owner.reports.push_back((0, mv_chooser::Snapshot {
+        epoch: 7, seq: 2, sample_us: 0, complete_us: 0,
+        lanes: (0..3).map(|slot| mv_chooser::Lane { slot, rate8: 16_000, z: 150 }).collect(),
+    }));
+    owner.wake(0, "seed", None).unwrap().unwrap();
+    assert!(faults(&owner).is_empty());
+    let source = Origin::new(T0, "test", &"a".repeat(64), 1, rpath::config()).unwrap();
+    let mut broker = Broker::new(source, Rate::integer(100_000));
+    for slot in 0..3 {
+        let packet = Packet { slot, seq: 1, generation: 100_000, flags: 2 | 8, rate8: 800_000,
+                              ahead: i32::from(rpath::Z[slot as usize]) * 1000 };
+        broker.pending.push(Received {
+            wire: packet.encode().unwrap().to_vec(), serial: u64::from(slot) + 1, packet,
+            read: 100_001, fin: 100_002, validated: 100_003, enqueued: 100_004, order: u64::from(slot)+1, alias: 1,
+        });
+    }
+    owner.broker = Some(broker);
+    let before = owner.batches;
+    let err = owner.wake(100_005, "feedback", None).err().unwrap();
+    assert!(err.to_string().contains("preflight rejected live update"));
+    assert_eq!(owner.batches, before);
+    assert!(owner.writers.is_empty());
+}
