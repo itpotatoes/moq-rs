@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! MV-A relay acceptance with independent transport clients and a real
-//! signal-driven relay child. All UDP endpoints are on 127.0.0.1:46200–46299.
+//! signal-driven relay child. UDP ports start at 46200, or 46500 with MV_INT_PORTS.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -506,12 +506,13 @@ async fn exercise(case: &str, port: u16, frames: u64) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn mv_relay_loopback() {
+    let offset = if std::env::var_os("MV_INT_PORTS").is_some() { 300 } else { 0 };
     for (name, port, frames) in [
         ("early", 46260, 1), ("filter", 46250, 12),
         ("pass", 46200, 120), ("pf", 46210, 120), ("equal", 46220, 50),
         ("rejoin", 46230, 120), ("replace", 46240, 12),
     ] {
-        timeout(Duration::from_secs(15), exercise(name, port, frames))
+        timeout(Duration::from_secs(15), exercise(name, port + offset, frames))
             .await.unwrap_or_else(|_| panic!("{name} did not complete"));
     }
 }

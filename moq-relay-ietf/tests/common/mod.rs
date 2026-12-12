@@ -115,9 +115,22 @@ impl Drop for RelayHandle {
     }
 }
 
-/// Start a relay on 127.0.0.1 with an OS-chosen UDP port.
+// The integration bed reserves 46570-46599 for this process. Other runs keep port 0.
+fn loopback() -> SocketAddr {
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(46570);
+    let port = if std::env::var_os("MV_INT_PORTS").is_some() {
+        let port = NEXT.fetch_add(1, Ordering::Relaxed);
+        assert!(port <= 46599);
+        port
+    } else {
+        0
+    };
+    ([127, 0, 0, 1], port).into()
+}
+
+/// Start a relay on 127.0.0.1.
 pub fn start_relay() -> RelayHandle {
-    let socket = UdpSocket::bind("127.0.0.1:0").expect("bind relay socket");
+    let socket = UdpSocket::bind(loopback()).expect("bind relay socket");
     let addr: SocketAddr = socket.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let thread = std::thread::spawn(move || -> anyhow::Result<()> {
@@ -159,7 +172,7 @@ pub struct Client {
 
 pub async fn connect(url: &url::Url) -> Client {
     let endpoint = quic::Endpoint::new(
-        quic::Config::new("127.0.0.1:0".parse().unwrap(), None, tls_config(false)).unwrap(),
+        quic::Config::new(loopback(), None, tls_config(false)).unwrap(),
     )
     .expect("client endpoint");
     let (session, _cid, transport) =
