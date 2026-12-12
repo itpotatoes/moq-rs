@@ -44,7 +44,7 @@ pub(crate) fn local_stream()->u64 {
     if AUDIT.get().is_some() {NEXT.fetch_add(1,Ordering::Relaxed)} else {0}
 }
 
-pub(crate) fn stamp()->Option<u64>{AUDIT.get().map(|a|(a.clock)())}
+pub fn stamp()->Option<u64>{AUDIT.get().map(|a|(a.clock)())}
 
 pub fn accepted(id: &str, peer: impl ToString) {
     if let Some(a) = AUDIT.get() {
