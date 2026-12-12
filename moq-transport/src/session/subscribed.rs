@@ -108,7 +108,20 @@ pub trait ObjectHandoff: Send {
     /// Bytes accepted by one successful payload write.
     fn accepted(&mut self, bytes: usize);
     fn finish(self: Box<Self>, status: HandoffStatus);
+    /// Opt-in owner stop, taken once right after `before_open`. The default
+    /// (`None`) leaves forwarding unchanged. When the receiver resolves, or
+    /// its sender is dropped, the forwarder abandons only this object: it
+    /// opens nothing more, resets an already opened stream with
+    /// [`STOP_RESET_CODE`], drops the handoff without `finish` and ends this
+    /// subgroup with `Ok` (siblings and the track forward continue).
+    fn take_stop(&mut self) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        None
+    }
 }
+
+/// Draft-16 §10.4.3 RESET_STREAM code CANCELLED, used only by an opt-in
+/// [`ObjectHandoff::take_stop`].
+pub const STOP_RESET_CODE: u32 = 0x1;
 
 pub enum HandoffStatus {
     OpenTimeout,
@@ -707,25 +720,43 @@ impl ObjectForwarder {
             None => None,
         };
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
-        let opened = match first_deadline {
-            Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
-                Ok(result) => result,
-                Err(_) => {
-                    if let Some(observer) = handoff {
-                        observer.finish(HandoffStatus::OpenTimeout);
-                    }
-                    Self::record_delivery_timeout(
-                        &state,
-                        &mlog,
-                        &header,
-                        &first_object,
-                        delivery_timeout.expect("deadline implies timeout"),
-                        false,
-                    );
+        // Opt-in owner stop: only a handoff that supplies one can race the open.
+        let mut stop = handoff.as_mut().and_then(|observer| observer.take_stop());
+        let open = async {
+            match first_deadline {
+                Some(deadline) => tokio::time::timeout_at(deadline, publisher.open_uni()).await,
+                None => Ok(publisher.open_uni().await),
+            }
+        };
+        let open = match stop.as_mut() {
+            None => open.await,
+            Some(stopped) => tokio::select! {
+                biased;
+                _ = stopped => {
+                    // Stopped before any stream exists: nothing to reset.
+                    drop(handoff);
                     return Ok(());
                 }
+                open = open => open,
             },
-            None => publisher.open_uni().await,
+        };
+        // Only a deadline can time out the open.
+        let opened = match open {
+            Ok(result) => result,
+            Err(_) => {
+                if let Some(observer) = handoff {
+                    observer.finish(HandoffStatus::OpenTimeout);
+                }
+                Self::record_delivery_timeout(
+                    &state,
+                    &mlog,
+                    &header,
+                    &first_object,
+                    delivery_timeout.expect("deadline implies timeout"),
+                    false,
+                );
+                return Ok(());
+            }
         };
         let mut send_stream = match opened {
             Ok(stream) => {
@@ -769,6 +800,7 @@ impl ObjectForwarder {
             delivery_filter,
             delivery_timeout,
             handoff,
+            stop,
         )
         .await
     }
@@ -860,6 +892,7 @@ impl ObjectForwarder {
         delivery_filter: DeliveryFilter,
         delivery_timeout: Option<std::time::Duration>,
         mut handoff: Option<Box<dyn ObjectHandoff>>,
+        mut stop: Option<tokio::sync::oneshot::Receiver<()>>,
     ) -> Result<(), SessionError> {
         let single_object = handoff.is_some();
         let mut object_count = 0;
@@ -980,14 +1013,38 @@ impl ObjectForwarder {
                 Ok::<(usize, usize), SessionError>((bytes_sent, chunks_sent))
             };
 
+            let timed = async {
+                match delivery_timeout {
+                    Some(_) => {
+                        tokio::time::timeout_at(
+                            deadline.expect("timeout implies deadline"),
+                            send_object,
+                        )
+                        .await
+                    }
+                    None => Ok(send_object.await),
+                }
+            };
+            // Opt-in owner stop (see `ObjectHandoff::take_stop`); None keeps
+            // the ordinary path.
+            let timed = match stop.as_mut() {
+                None => Some(timed.await),
+                Some(stopped) => tokio::select! {
+                    biased;
+                    _ = stopped => None,
+                    timed = timed => Some(timed),
+                },
+            };
+            let Some(timed) = timed else {
+                output.reset(STOP_RESET_CODE);
+                // Dropped without finish: the owner's guard reports the stop.
+                drop(handoff.take());
+                forward_trace.disarm();
+                return Ok(());
+            };
             let sent = match delivery_timeout {
                 Some(timeout) => {
-                    match tokio::time::timeout_at(
-                        deadline.expect("timeout implies deadline"),
-                        send_object,
-                    )
-                    .await
-                    {
+                    match timed {
                         Ok(result) => result,
                         Err(_) => {
                             let reset = output.reset(DELIVERY_TIMEOUT_RESET_CODE);
@@ -1009,7 +1066,7 @@ impl ObjectForwarder {
                         }
                     }
                 }
-                None => send_object.await,
+                None => timed.unwrap_or_else(|_| unreachable!("no deadline without a timeout")),
             };
             let (bytes_sent, chunks_sent) = match sent {
                 Ok(counts) => counts,
@@ -1109,6 +1166,7 @@ impl ObjectForwarder {
             None,
             delivery_filter,
             delivery_timeout,
+            None,
             None,
         )
         .await?;
