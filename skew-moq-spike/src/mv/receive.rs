@@ -1,7 +1,7 @@
 //! Capture at the application reader. Only a tick verifies and arms its
 //! own marker here. No reader waits for a timer or writes to a log.
 use super::{plan::Kind, until, viewer::TickPath};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 use crate::now_us;
 use anyhow::{bail, Result};
 use moq_transport::serve::{
@@ -141,10 +141,27 @@ impl Receipt {
     }
 }
 
+/// Retained-byte cap per object: one size per track (first step), or the
+/// exact ledger size per group with a validated hard maximum (stage 2a).
+#[derive(Clone)]
+pub(super) enum Caps {
+    Uniform(usize),
+    PerGroup(Arc<BTreeMap<u64, usize>>, usize),
+}
+
+impl Caps {
+    pub(super) fn of(&self, group: u64) -> usize {
+        match self {
+            Self::Uniform(max) => *max,
+            Self::PerGroup(sizes, hard) => sizes.get(&group).copied().unwrap_or(*hard),
+        }
+    }
+}
+
 async fn read_group(
     kind: Kind,
     mut group: SubgroupReader,
-    max_bytes: usize,
+    caps: Caps,
     mut cutoff: Cutoff,
     output: Sender<Capture>,
     ticks: Option<Arc<TickPath>>,
@@ -157,6 +174,7 @@ async fn read_group(
         };
         let receipt = match next {
             Ok(Some(object)) => {
+                let max_bytes = caps.of(group.group_id);
                 Receipt::new(kind, &group, object.object_id)
                     .capture(object, max_bytes, &mut cutoff, ticks.as_deref()).await
             }
@@ -187,6 +205,17 @@ pub(super) async fn read_track_live(
     kind: Kind,
     track: TrackReader,
     max_bytes: usize,
+    cutoff: Cutoff,
+    output: Sender<Capture>,
+    ticks: Option<Arc<TickPath>>,
+) -> Result<()> {
+    read_track_caps(kind, track, Caps::Uniform(max_bytes), cutoff, output, ticks).await
+}
+
+pub(super) async fn read_track_caps(
+    kind: Kind,
+    track: TrackReader,
+    caps: Caps,
     mut cutoff: Cutoff,
     output: Sender<Capture>,
     ticks: Option<Arc<TickPath>>,
@@ -211,7 +240,7 @@ pub(super) async fn read_track_live(
             }
             next = groups.next() => match next {
                 Ok(Some(group)) => {
-                    tasks.spawn(read_group(kind, group, max_bytes, cutoff.clone(), output.clone(), ticks.clone()));
+                    tasks.spawn(read_group(kind, group, caps.clone(), cutoff.clone(), output.clone(), ticks.clone()));
                 }
                 Ok(None) | Err(ServeError::Done) => break Ok(()),
                 Err(error) => break Err(error.into()),

@@ -67,7 +67,9 @@ pub(in crate::mv) fn applied_fields(debug: &str) -> Value {
     for key in ["max_concurrent_bidi_streams", "max_concurrent_uni_streams", "stream_receive_window",
                 "receive_window", "send_window", "enable_segmentation_offload", "max_idle_timeout",
                 "keep_alive_interval", "mtu_discovery_config", "send_fairness"] {
-        let needle = format!("{key}: ");
+        // A leading space keeps `receive_window` from matching inside
+        // `stream_receive_window`.
+        let needle = format!(" {key}: ");
         let value = debug.find(&needle).map(|at| {
             let rest = &debug[at + needle.len()..];
             let mut depth = 0i32;
@@ -428,4 +430,15 @@ async fn drive(
     }
     owner.wake(rel(now_us()), "after_close", None)?;
     Ok(json!({"closed_us":closed_us, "phase":phase, "shutdown_rel_us":shutdown_us}))
+}
+
+#[test]
+fn applied_fields_do_not_confuse_nested_names() {
+    let debug = "TransportConfig { max_concurrent_bidi_streams: 7, stream_receive_window: 11, receive_window: 22, send_window: 33, enable_segmentation_offload: false, .. }";
+    let v = applied_fields(debug);
+    assert_eq!(v["stream_receive_window"], "11");
+    assert_eq!(v["receive_window"], "22");
+    assert_eq!(v["send_window"], "33");
+    assert_eq!(v["enable_segmentation_offload"], "false");
+    assert_eq!(v["max_concurrent_uni_streams"], serde_json::Value::Null);
 }

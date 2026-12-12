@@ -187,7 +187,7 @@ impl Owner<'_> {
                 self.anomalies += 1;
             }
             self.sidecar.row(json!({
-                "rec":"s2a_callback", "batch":batch, "token":k, "seq":cb.seq, "t_us":cb.t_us,
+                "rec":"s2a_callback", "before_batch":batch, "token":k, "seq":cb.seq, "t_us":cb.t_us,
                 "note":format!("{:?}", cb.note), "forwarded":forward.as_ref().map(|e| format!("{e:?}")),
                 "anomaly":anomaly,
             }))?;
@@ -231,6 +231,12 @@ impl Owner<'_> {
         // All completions and returns of this wake first, then the owner's
         // own stop requests for keys still outstanding at the batch start.
         let (callbacks, terminal) = self.translate(batch)?;
+        if callbacks.is_empty() && !due_internal && !due_rates && !due_reports && !due_shutdown
+            && cancels.is_empty() {
+            // Only sidecar-level notes (claims, duplicates): no crate input.
+            self.sidecar.flush()?;
+            return Ok(None);
+        }
         let mut events = Vec::new();
         let mut cancel_rows = Vec::new();
         for k in cancels {

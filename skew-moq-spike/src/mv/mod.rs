@@ -7,9 +7,11 @@ mod viewer;
 mod tests;
 /// Stage 2a (opt-in, `mv_pub --s2a-profile`): commitment point and census.
 pub mod s2a;
+mod sink;
 
 pub use publisher::publish;
 pub use s2a::publish_s2a;
+pub use sink::{sink, Sink};
 pub use viewer::{view, Viewer};
 
 use crate::now_us;
