@@ -67,6 +67,10 @@ pub struct Cli {
     #[arg(long, default_value_t = 4096)]
     pub object_trace_capacity: usize,
 
+    /// Verification only. Serialize pushes to the preallocated evidence buffer.
+    #[arg(long, requires = "object_trace")]
+    pub rpath_accounting: bool,
+
     /// Live per-track object-boundary counters (JSONL sidecar, create-only):
     /// one cumulative snapshot line per period and a final line at shutdown.
     /// Off when absent.
@@ -321,8 +325,10 @@ async fn main() -> anyhow::Result<()> {
     // and/or the live counters' final line.
     let live = cli.live_counters_out.as_ref()
         .map(|_| Arc::new(live_counters::Registry::new(live_counters::REGISTRY_CAPACITY)));
-    let recorder = Arc::new(object_trace::Recorder::for_relay(
-        cli.object_trace_capacity, cli.object_trace.is_some(), live.clone()));
+    let mut recorder = object_trace::Recorder::for_relay(
+        cli.object_trace_capacity, cli.object_trace.is_some(), live.clone());
+    recorder.rpath_accounting = cli.rpath_accounting;
+    let recorder = Arc::new(recorder);
     let trace = match &cli.object_trace {
         Some(path) => Some(object_trace::Trace::open(path, cli.object_trace_run_id.as_deref().unwrap(),
             cli.object_trace_capacity, cli.data_priority_mapping, recorder.clone())?),

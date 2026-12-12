@@ -88,6 +88,11 @@ pub trait SubgroupAudit: Send + Sync {
         self.admit(track, group, subgroup, object, first)
     }
 
+    /// Optional explicit reader. Inspect the resolved subscription before
+    /// registration, then consume chunks without a second stream task.
+    fn bound_header(&self, _serial: u64, _object: IncomingObject<'_>, _extensions: bool) -> bool { true }
+    fn payload(&self, _serial: u64, _chunk: &[u8]) {}
+
     /// Explicit mode: the stream's end, reported exactly once.
     fn stream_end(&self, _report: &StreamReport<'_>) {}
 
@@ -1849,6 +1854,15 @@ impl Subscriber {
                 fail(a, held, WireEnd::Error("audited stream without a known track".to_owned()), "unknown track");
                 return Err(ServeError::NotFound.into());
             };
+            if let Some((_, session, request_id, track)) = admission.as_ref() {
+                if !a.sink.bound_header(a.serial, IncomingObject {
+                    session: *session, request_id: *request_id, track, header: &subgroup_header,
+                    object_id: current_object_id, bytes: remaining_bytes, duplicate: false,
+                }, extension_headers.as_ref().is_some_and(|e| !e.is_empty())) {
+                    fail(a, held, WireEnd::Error("foreign object".into()), "foreign object");
+                    return Err(ServeError::Internal("foreign object".into()).into());
+                }
+            }
             let first = a.objects == 0 && held.is_empty();
             if !a.sink.admit_stream(a.serial, &track, subgroup_header.group_id,
                                     subgroup_header.subgroup_id.unwrap_or(0), current_object_id, first) {
@@ -1901,6 +1915,7 @@ impl Subscriber {
                 match reader.read_chunk(remaining_bytes).await {
                     Ok(Some(chunk)) => {
                         remaining_bytes -= chunk.len();
+                        a.sink.payload(a.serial, &chunk);
                         if let Err(err) = object_writer.write(chunk) {
                             held.push(object_writer);
                             fail(a, held, WireEnd::Error(format!("object write: {err}")), "object write");

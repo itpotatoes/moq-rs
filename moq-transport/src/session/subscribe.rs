@@ -296,6 +296,9 @@ impl Subscribe {
         self.subscriber.clone().take_subscribe_response(self.info.id,SubscribeResponse::LocalEnd);
     }
 
+    /// Accepted alias on this subscription, for session-bound audits.
+    pub fn accepted_alias(&self) -> Option<u64> { self.state.lock().track_alias }
+
     /// Nonblocking initial result, including an answer recorded before a local
     /// release. A local unsubscribe alone does not resolve a pending waiter:
     /// an acceptance can still be observed during its bounded route retention.

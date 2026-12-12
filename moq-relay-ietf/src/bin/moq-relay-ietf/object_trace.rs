@@ -156,6 +156,7 @@ pub(crate) fn monotonic_us() -> Option<u64> {
 }
 
 pub struct Recorder {
+    pub rpath_accounting: bool,
     enabled: AtomicBool,
     active: AtomicU64,
     callbacks: AtomicU64,
@@ -191,6 +192,7 @@ impl Recorder {
 
     fn with_capacities(capacity: usize, control_capacity: usize, link_capacity: usize) -> Self {
         Self {
+            rpath_accounting: false,
             enabled: AtomicBool::new(true), active: AtomicU64::new(0),
             callbacks: AtomicU64::new(0), dropped: AtomicU64::new(0),
             clock_errors: AtomicU64::new(0),
@@ -303,10 +305,15 @@ impl Observer for Recorder {
             }
             if self.trace_on {
                 self.callbacks.fetch_add(1, Ordering::SeqCst);
-                // Never wait for another callback. Any contention/overflow/poison
-                // invalidates the snapshot rather than hiding missing observations.
-                match self.records.try_lock() {
-                    Ok(mut records) if records.len() < self.capacity => records.push(Record {
+                // Default observers drop on contention. For the opt-in
+                // report audit only, serialize the bounded push (no I/O).
+                let guard = if self.rpath_accounting {
+                    self.records.lock().ok()
+                } else {
+                    self.records.try_lock().ok()
+                };
+                match guard {
+                    Some(mut records) if records.len() < self.capacity => records.push(Record {
                         boundary, object: object.clone(), track_alias, timestamp_us, received_bytes,
                     }),
                     _ => { self.dropped.fetch_add(1, Ordering::SeqCst); }
