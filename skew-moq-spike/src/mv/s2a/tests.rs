@@ -1006,3 +1006,47 @@ fn an_installation_rejection_is_a_fault() {
             "{:?}", faults(&owner));
     });
 }
+
+/// S7/S8 through the real driver: the audit budget runs short mid-run. The
+/// owner error is a fault that requests the early stop; every permit still
+/// settles through the bounded cleanup, and the final rows use the reserve.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_owner_error_mid_run_stops_early_and_settles_every_permit() {
+    use super::profile::{AUDIT_BATCH_RESERVE, AUDIT_FINAL_RESERVE};
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let dir = sidecar_dir("e2e-audit");
+        let cap = AUDIT_BATCH_RESERVE + AUDIT_FINAL_RESERVE + 1_500_000;
+        let mut profile = fix_profile_value();
+        profile["horizon_us"] = serde_json::json!(2_000_000);
+        profile["caps"]["audit_bytes"] = serde_json::json!(cap);
+        let bytes = serde_json::to_vec(&profile).unwrap();
+        let profile_path = dir.join("profile.json");
+        std::fs::write(&profile_path, &bytes).unwrap();
+        let plan = bed_plan_file(&dir, "e2eaudit", 20261212);
+        let t0 = now_us() + 1_500_000;
+        spawn_relay_peer(47242, t0 + 10_000_000, PeerEnd::Close);
+        let common = super::super::Common::try_parse_from([
+            "mv_pub", "--relay-url", "https://127.0.0.1:47242", "--namespace", "skew-mv-e2eaudit",
+            "--run-dir", dir.to_str().unwrap(), "--run-id", "e2eaudit", "--plan", plan.to_str().unwrap(),
+            "--t0-us", &t0.to_string(), "--bind", "127.0.0.1:47243",
+        ]).unwrap();
+        let result = super::publish_s2a(common, profile_path, sha256(&bytes)).await;
+        let events = std::fs::read_to_string(super::Files::new(&dir).events).unwrap();
+        let rows: Vec<serde_json::Value> = events.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        eprintln!("owner-error outcome {result:?} dir {dir:?}");
+        assert!(result.is_err(), "an owner error fails the run");
+        let done = rows.iter().rfind(|r| r["rec"] == "s2a_done").unwrap();
+        assert_eq!(done["status"], "error");
+        assert_eq!(done["first_failure_at"]["kind"], "owner");
+        assert!(done["first_failure"].as_str().unwrap().contains("audit storage"), "{}", done["first_failure"]);
+        let stop = rows.iter().find(|r| r["rec"] == "s2a_early_stop").expect("early stop requested");
+        assert!(stop["at_rel_us"].as_u64().unwrap() < 2_000_000, "the stop precedes the configured horizon");
+        assert!(rows.iter().any(|r| r["rec"] == "s2a_shutdown" && r["reason"] == "early_stop"));
+        assert!(!rows.iter().any(|r| r["rec"] == "s2a_teardown"), "settled within the confirmation bound");
+        assert_eq!(done["summary"]["outstanding"], 0, "every permit settled");
+        assert_eq!(done["summary"]["replay_exact"], true);
+        assert!(super::Files::new(&dir).decisions.exists());
+        assert!(done["audit_bytes"].as_u64().unwrap() <= cap, "the final rows stayed within the cap");
+        assert_eq!(rows.iter().filter(|r| r["rec"] == "s2a_task_end").count(), 5);
+    }).await.unwrap();
+}
