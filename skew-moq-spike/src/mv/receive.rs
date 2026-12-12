@@ -79,12 +79,16 @@ impl Receipt {
         self.data.reserve(object.size.min(max_bytes));
         let mut complete = false;
         let (terminal, final_us) = loop {
-            let part = tokio::select! {
+            // Sample inside the polled future, before select drops its losing
+            // timer and watch wait. Their destructors can take locks.
+            let (part, stamp) = tokio::select! {
                 biased;
-                _ = cutoff.reached() => None,
-                part = object.read() => Some(part),
+                _ = cutoff.reached() => (None, now_us()),
+                read = async {
+                    let part = object.read().await;
+                    (Some(part), now_us())
+                } => read,
             };
-            let stamp = now_us();
             if stamp >= cutoff.horizon || part.is_none() {
                 if !complete {
                     self.end_us = stamp;
