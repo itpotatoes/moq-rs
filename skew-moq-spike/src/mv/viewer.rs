@@ -145,11 +145,19 @@ impl SubgroupAudit for Audit {
         }));
         false
     }
+
+    fn interrupted(&self, track: Option<&TrackName>, group: Option<u64>, reason: &str) {
+        self.faults.lock().unwrap().push(json!({
+            "rec":"mv_rx_interrupt", "track":track.map(|t| t.to_string_lossy()),
+            "group":group, "reason":reason, "t_us":now_us(),
+        }));
+    }
 }
 
 #[derive(Default)]
 struct Totals {
     errors: usize,
+    interrupts: usize,
     rx: usize,
     partials: usize,
     dups: usize,
@@ -332,18 +340,22 @@ impl Recorder<'_> {
         }
         let faults = std::mem::take(&mut *self.audit.faults.lock().unwrap());
         for row in faults {
-            self.totals.errors += 1;
-            self.totals.dups += usize::from(row["reason"] == "repeated group");
+            if row["rec"] == "mv_rx_interrupt" {
+                self.totals.interrupts += 1;
+            } else {
+                self.totals.errors += 1;
+                self.totals.dups += usize::from(row["reason"] == "repeated group");
+            }
             self.row(row)?;
         }
         let t = &self.totals;
         self.row(json!({
             "rec":"mv_viewer_done", "t_us":now_us(), "rx":t.rx, "partials":t.partials,
-            "dups":t.dups, "errors":t.errors, "invalid":t.invalid, "read_horizon_us":self.stop_us,
+            "dups":t.dups, "errors":t.errors, "interrupts":t.interrupts, "invalid":t.invalid, "read_horizon_us":self.stop_us,
         }))?;
         self.log.flush()?;
         let t = &self.totals;
-        ensure!(t.errors + t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
+        ensure!(t.errors + t.interrupts + t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
         Ok(())
     }
 }

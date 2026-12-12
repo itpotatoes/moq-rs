@@ -60,6 +60,25 @@ fn serve_error_is_stream_local(err: &ServeError) -> bool {
 /// object registration. Returning false rejects just this stream.
 pub trait SubgroupAudit: Send + Sync {
     fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool;
+    fn interrupted(&self, track: Option<&TrackName>, group: Option<u64>, reason: &str);
+}
+
+/// Also covers cancellation of an accepted stream during session shutdown.
+/// Disarm once the application has an object or an explicit identity error.
+struct StreamAudit {
+    sink: Arc<dyn SubgroupAudit>,
+    track: Option<TrackName>,
+    group: Option<u64>,
+    pending: bool,
+    reason: &'static str,
+}
+
+impl Drop for StreamAudit {
+    fn drop(&mut self) {
+        if self.pending {
+            self.sink.interrupted(self.track.as_ref(), self.group, self.reason);
+        }
+    }
 }
 
 // TODO remove Clone.
@@ -1061,6 +1080,41 @@ impl Subscriber {
         .unwrap_or(Ok(None))
     }
 
+    fn audit_track(&self, origin: TrackOrigin) -> Option<TrackName> {
+        self.subscriber_names.lock().ok()?.by_request_id
+            .get(&origin.request_id()).map(|t| t.name.clone())
+    }
+
+    // Decode the subgroup prefix field by field only for the audit. A
+    // truncated header can still identify a track, or both track and group.
+    async fn audited_header(
+        &self, reader: &mut Reader, audit: &mut StreamAudit,
+    ) -> Result<data::StreamHeader, SessionError> {
+        let header_type = reader.decode::<data::StreamHeaderType>().await?;
+        if !header_type.is_subgroup() {
+            return Err(SessionError::unimplemented("non-SUBGROUP stream types"));
+        }
+        let track_alias = reader.decode().await?;
+        if let Some(origin) = self.get_track_origin_by_alias(track_alias, None).await? {
+            audit.track = self.audit_track(origin);
+        }
+        let group_id = reader.decode().await?;
+        audit.group = Some(group_id);
+        let subgroup_id = if header_type.has_subgroup_id() {
+            Some(reader.decode().await?)
+        } else {
+            None
+        };
+        let publisher_priority = reader.decode().await?;
+        audit.reason = "stream ended before object registration";
+        Ok(data::StreamHeader {
+            header_type, fetch_header: None,
+            subgroup_header: Some(data::SubgroupHeader {
+                header_type, track_alias, group_id, subgroup_id, publisher_priority,
+            }),
+        })
+    }
+
     /// Handle reception of a new stream from the QUIC session.
     pub(super) async fn recv_stream(
         mut self,
@@ -1070,7 +1124,14 @@ impl Subscriber {
         let mut reader = Reader::new(stream);
 
         // Decode the stream header
-        let stream_header: data::StreamHeader = reader.decode().await?;
+        let mut audit = self.subgroup_audit.get().map(|sink| StreamAudit {
+            sink: sink.clone(), track: None, group: None, pending: true,
+            reason: "incomplete subgroup header",
+        });
+        let stream_header = match audit.as_mut() {
+            Some(a) => self.audited_header(&mut reader, a).await?,
+            None => reader.decode::<data::StreamHeader>().await?,
+        };
         tracing::trace!(
             "[SUBSCRIBER] recv_stream: decoded stream header type={:?}",
             stream_header.header_type
@@ -1103,7 +1164,7 @@ impl Subscriber {
 
         let mlog = self.mlog.clone();
         let res = self
-            .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog)
+            .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog, audit.as_mut())
             .await;
         if let Err(SessionError::Serve(err)) = &res {
             // An error scoped to this one subgroup stream must not tear down
@@ -1143,6 +1204,7 @@ impl Subscriber {
         stream_header_type: data::StreamHeaderType,
         subgroup_header: data::SubgroupHeader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        mut audit: Option<&mut StreamAudit>,
     ) -> Result<(), SessionError> {
         let track_alias = subgroup_header.track_alias;
         tracing::trace!(
@@ -1160,7 +1222,12 @@ impl Subscriber {
                 )))
             })?;
 
-        self.recv_subgroup(stream_header_type, subgroup_header, origin, reader, mlog)
+        if let Some(a) = audit.as_mut() {
+            if a.track.is_none() {
+                a.track = self.audit_track(origin);
+            }
+        }
+        self.recv_subgroup(stream_header_type, subgroup_header, origin, reader, mlog, audit)
             .await?;
 
         tracing::trace!(
@@ -1186,7 +1253,7 @@ impl Subscriber {
         mut subgroup_header: data::SubgroupHeader,
         mut reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
-        audit: Option<(&dyn SubgroupAudit, &TrackName)>,
+        mut audit: Option<&mut StreamAudit>,
         mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
     ) -> Result<(), SessionError> {
         tracing::trace!(
@@ -1287,9 +1354,11 @@ impl Subscriber {
                     subgroup_header.subgroup_id = Some(current_object_id);
                 }
             }
-            if let Some((audit, track)) = audit {
-                if !audit.admit(track, subgroup_header.group_id, subgroup_header.subgroup_id.unwrap_or(0),
-                                current_object_id, object_count == 0) {
+            if let Some(a) = audit.as_mut() {
+                let track = a.track.as_ref().ok_or(ServeError::NotFound)?;
+                if !a.sink.admit(track, subgroup_header.group_id, subgroup_header.subgroup_id.unwrap_or(0),
+                                 current_object_id, object_count == 0) {
+                    a.pending = false;
                     return Err(ServeError::Duplicate.into());
                 }
             }
@@ -1344,6 +1413,9 @@ impl Subscriber {
                 extension_headers,
                 object_received_at,
             )?;
+            if let Some(a) = audit.as_mut() {
+                a.pending = false;
+            }
             crate::object_trace::emit_at(
                 crate::object_trace::Boundary::ReceiveRegistered,
                 &object_writer.info, subgroup_header.track_alias, trace_registered,
@@ -1390,6 +1462,20 @@ impl Subscriber {
             }
 
             object_count += 1;
+            // An audited one-object stream must not manufacture a clean
+            // application EOF by dropping the writer before a trailing reset.
+            if audit.is_some() {
+                match reader.done().await {
+                    Ok(true) => break,
+                    Ok(false) => (),
+                    Err(err) => {
+                        if let Some(code) = err.stream_reset_code() {
+                            object_writer.abort(ServeError::Closed(u64::from(code)))?;
+                        }
+                        return Err(err);
+                    }
+                }
+            }
         }
 
         tracing::trace!(
@@ -1414,23 +1500,16 @@ impl Subscriber {
         origin: TrackOrigin,
         reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        audit: Option<&mut StreamAudit>,
     ) -> Result<(), SessionError> {
         let subscribes = self.subscribes.clone();
         let publishes_received = self.publishes_received.clone();
-        let audit = match (self.subgroup_audit.get(), origin) {
-            (Some(audit), TrackOrigin::Subscribe(id)) => {
-                let names = self.subscriber_names.lock().map_err(|_| SessionError::Internal)?;
-                let track = names.by_request_id.get(&id).ok_or(ServeError::NotFound)?;
-                Some((audit.as_ref(), track.name.clone()))
-            }
-            _ => None,
-        };
         Self::recv_subgroup_objects(
             stream_header_type,
             subgroup_header,
             reader,
             mlog,
-            audit.as_ref().map(|(a, name)| (*a, name)),
+            audit,
             move |header| match origin {
                 TrackOrigin::Subscribe(subscribe_id) => {
                     let mut map = subscribes.lock().map_err(|_| SessionError::Internal)?;

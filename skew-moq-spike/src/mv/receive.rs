@@ -118,14 +118,9 @@ async fn read_group(
             Ok(Some(object)) => {
                 Receipt::new(kind, &group, object.object_id).capture(object, max_bytes, stop_us, ticks.as_deref()).await
             }
-            Ok(None) if group.pos() > 0 => return Ok(()),
-            ended => {
-                let mut receipt = Receipt::new(kind, &group, group.pos() as u64);
-                receipt.end_us = now_us();
-                let reason = ended.err().map_or_else(|| "empty subgroup".into(), |e| e.to_string());
-                receipt.partial = Some(reason);
-                Capture { receipt, terminal: "unconfirmed", final_us: None }
-            }
+            // Without an object, the stream guard owns the interruption.
+            Ok(None) => return Ok(()),
+            Err(error) => return Err(error.into()),
         };
         let partial = receipt.partial.is_some();
         // Never wait for a consumer. Capacity covers the entire planned run;
@@ -154,6 +149,7 @@ pub(super) async fn read_track_live(
     ticks: Option<Arc<TickPath>>,
 ) -> Result<()> {
     let mode = tokio::select! {
+        biased;
         _ = until(stop_us) => return Ok(()),
         mode = track.mode() => mode?,
     };

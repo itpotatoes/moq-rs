@@ -92,13 +92,19 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
                 wire.extend_from_slice(&data);
             }
         }
+        match case {
+            "no_alias" => wire.truncate(1),
+            "no_group" => wire.truncate(2), // one-byte type and first-track alias
+            "bodycut" => wire.truncate(wire.len() - data.len() + 96),
+            _ => {}
+        }
         for _ in 0..if case == "repeat" { 2 } else { 1 } {
             let mut stream = raw.open_uni().await.unwrap();
             let mut left = wire.as_slice();
             while !left.is_empty() {
                 stream.write_buf(&mut left).await.unwrap();
             }
-            if case == "precut" {
+            if matches!(case, "precut" | "bodycut" | "postcut") {
                 sleep(Duration::from_millis(25)).await;
                 stream.reset(2);
             } else {
@@ -190,6 +196,52 @@ async fn owned_marker_drains_after_exclusive_leave() {
     assert!(horizon < marker["target_us"].as_u64().unwrap());
     assert!(marker["target_us"].as_u64().unwrap() <= marker["wake_us"].as_u64().unwrap());
     assert!(marker["wake_us"].as_u64().unwrap() <= end["t_us"].as_u64().unwrap());
+    assert_eq!(count(&rows, "mv_marker"), 1);
+    assert!(ok);
+}
+
+#[tokio::test]
+async fn cut_before_object_keeps_group_identity() {
+    let (ok, rows) = exercise("precut", 46722).await;
+    assert_eq!(count(&rows, "mv_rx_interrupt"), 1);
+    assert_eq!(count(&rows, "mv_rx_partial"), 0);
+    assert!(rows.iter().any(|r| r["rec"]=="mv_rx_interrupt" && r["group"]==0 && r["track"]=="tick"));
+    assert!(!ok);
+}
+
+#[tokio::test]
+async fn fin_before_group_keeps_known_track() {
+    let (ok, rows) = exercise("no_group", 46728).await;
+    assert_eq!(count(&rows, "mv_rx_interrupt"), 1);
+    assert!(rows.iter().any(|r| r["rec"]=="mv_rx_interrupt" && r["group"].is_null() && r["track"]=="tick"));
+    assert!(!ok);
+}
+
+#[tokio::test]
+async fn fin_before_alias_never_guesses_track() {
+    let (ok, rows) = exercise("no_alias", 46730).await;
+    assert_eq!(count(&rows, "mv_rx_interrupt"), 1);
+    assert!(rows.iter().any(|r| r["rec"]=="mv_rx_interrupt" && r["group"].is_null() && r["track"].is_null()));
+    assert!(!ok);
+}
+
+#[tokio::test]
+async fn reset_during_body_is_only_partial() {
+    let (ok, rows) = exercise("bodycut", 46732).await;
+    assert_eq!(count(&rows, "mv_rx_interrupt"), 0);
+    assert!(rows.iter().any(|r| r["rec"]=="mv_rx_partial" && r["bytes"]==96));
+    assert_eq!(count(&rows, "mv_marker"), 0);
+    assert!(!ok);
+}
+
+#[tokio::test]
+async fn reset_after_payload_is_a_flagged_full_receipt() {
+    let (ok, rows) = exercise("postcut", 46734).await;
+    assert_eq!(count(&rows, "mv_rx_interrupt"), 0);
+    assert_eq!(count(&rows, "mv_rx_partial"), 0);
+    let rx = rows.iter().find(|r| r["rec"]=="mv_rx").unwrap();
+    assert_eq!(rx["terminal"], "reset");
+    assert_eq!(rx["last_byte_us"], rx["completed_us"]);
     assert_eq!(count(&rows, "mv_marker"), 1);
     assert!(ok);
 }
