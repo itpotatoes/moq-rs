@@ -106,7 +106,7 @@ async fn release(
         writers.insert(kind, writer.subgroups()?);
     }
     let announcement = publisher.publish_namespace_open(namespace)?;
-    network.spawn(session.run());
+    network.spawn(super::run_network(session, end_us));
     let result = async {
         tokio::select! {
             result = announcement.ok() => result.context("announce refused")?,
@@ -125,6 +125,8 @@ async fn release(
             let target = next.map_or(end_us, |row| row.ref_us);
             tokio::select! {
                 biased;
+                Some(ended) = network.join_next() => ended??,
+                Some(ended) = servers.join_next(), if !servers.is_empty() => ended??,
                 _ = until(target) => {
                     let Some(row) = next else { break };
                     if enqueues.is_empty() {
@@ -145,7 +147,14 @@ async fn release(
                         Ok(Some(sub)) => {
                             let name = sub.info.track_name.to_string_lossy();
                             if let Some(reader) = readers.remove(name.as_ref()) {
-                                servers.spawn(sub.serve(reader));
+                                servers.spawn(async move {
+                                    let result = sub.serve(reader).await;
+                                    let end = now_us();
+                                    match result {
+                                        Ok(()) | Err(SessionError::Serve(ServeError::Done | ServeError::Cancel)) => Ok(()),
+                                        Err(err) => bail!("upstream forwarding failed at {end}: {err:?}"),
+                                    }
+                                });
                             } else {
                                 let _ = sub.close(ServeError::NotFound);
                             }
@@ -153,21 +162,13 @@ async fn release(
                         ended => bail!("namespace ended: {:?}", ended.err()),
                     }
                 }
-                Some(ended) = network.join_next() => bail!("session ended: {ended:?}"),
-                Some(result) = servers.join_next(), if !servers.is_empty() => {
-                    match result {
-                        Ok(Ok(()) | Err(SessionError::Serve(ServeError::Done | ServeError::Cancel))) => (),
-                        other => bail!("upstream forwarding failed: {other:?}"),
-                    }
-                }
             }
         }
         Ok(())
     }.await;
+    let result = result.and(super::stop_workers(&mut servers).await);
     drop(writers);
-    servers.shutdown().await;
-    network.shutdown().await;
-    result
+    result.and(super::stop_workers(&mut network).await)
 }
 
 fn outcome(
