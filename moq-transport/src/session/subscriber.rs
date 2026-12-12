@@ -56,9 +56,24 @@ fn serve_error_is_stream_local(err: &ServeError) -> bool {
     }
 }
 
+/// Optional admission check BEFORE a local writer can hide a wire identity or
+/// reserve a subgroup. A duplicate notification is observational only.
+pub struct IncomingObject<'a> {
+    pub session: u64,
+    pub request_id: u64,
+    pub track: &'a FullTrackName,
+    pub header: &'a data::SubgroupHeader,
+    pub object_id: u64,
+    pub bytes: usize,
+    pub duplicate: bool,
+}
+
+type AdmissionCheck = dyn Fn(IncomingObject<'_>) -> bool + Send + Sync;
+
 // TODO remove Clone.
 #[derive(Clone)]
 pub struct Subscriber {
+    admission: Arc<std::sync::OnceLock<Arc<AdmissionCheck>>>,
     /// Active inbound PUBLISH_NAMESPACE messages, keyed by namespace.
     published_namespaces: Arc<Mutex<HashMap<TrackNamespace, PublishedNamespaceRecv>>>,
 
@@ -205,6 +220,11 @@ impl SubscriberNameRegistry {
 }
 
 impl Subscriber {
+    /// Install once across this session's clones, before running the session.
+    pub fn check_incoming_objects(&self, check: Arc<AdmissionCheck>) -> Result<(), SessionError> {
+        self.admission.set(check).map_err(|_| SessionError::Duplicate)
+    }
+
     pub fn observe_request_allocations(&self, callback: Arc<dyn Fn(super::AllocationObservation) + Send + Sync>) -> Result<(), SessionError> {
         self.request_id.observe_allocations(callback)
     }
@@ -215,6 +235,7 @@ impl Subscriber {
         pending_requests: PendingRequests,
     ) -> Self {
         Self {
+            admission: Default::default(),
             published_namespaces: Default::default(),
             published_namespace_queue: Default::default(),
             subscribes: Default::default(),
@@ -1172,6 +1193,7 @@ impl Subscriber {
         mut subgroup_header: data::SubgroupHeader,
         mut reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        admission: Option<(&AdmissionCheck, u64, u64, FullTrackName)>,
         mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
     ) -> Result<(), SessionError> {
         tracing::trace!(
@@ -1266,12 +1288,31 @@ impl Subscriber {
             // completion. Capture it before opening/writing the local object.
             let object_received_at = tokio::time::Instant::now();
 
-            // Open the subgroup writer on the first object.
-            if subgroup_writer.is_none() {
-                if stream_header_type.uses_first_object_id_as_subgroup_id() {
-                    subgroup_header.subgroup_id = Some(current_object_id);
+            if object_count == 0 && stream_header_type.uses_first_object_id_as_subgroup_id() {
+                subgroup_header.subgroup_id = Some(current_object_id);
+            }
+            let allow = |duplicate| admission.as_ref().is_none_or(|(check, session, request_id, track)| {
+                check(IncomingObject {
+                    session: *session, request_id: *request_id, track, header: &subgroup_header,
+                    object_id: current_object_id, bytes: remaining_bytes, duplicate,
+                })
+            });
+            if !allow(false) {
+                // Drain without reserving this identity in the cache. Returning
+                // early could stop the peer's stream and tear down its track.
+                while remaining_bytes > 0 {
+                    let chunk = reader.read_chunk(remaining_bytes).await?.ok_or(SessionError::WrongSize)?;
+                    remaining_bytes -= chunk.len();
                 }
-                subgroup_writer = Some(get_writer(subgroup_header.clone())?);
+                object_count += 1;
+                continue;
+            }
+            if subgroup_writer.is_none() {
+                subgroup_writer = Some(get_writer(subgroup_header.clone()).inspect_err(|err| {
+                    if matches!(err, SessionError::Serve(ServeError::Duplicate)) {
+                        allow(true);
+                    }
+                })?);
             }
 
             // Log the object.
@@ -1392,11 +1433,20 @@ impl Subscriber {
     ) -> Result<(), SessionError> {
         let subscribes = self.subscribes.clone();
         let publishes_received = self.publishes_received.clone();
+        let admission = if let Some(check) = self.admission.get() {
+            let id = origin.request_id();
+            self.subscriber_names.lock().map_err(|_| SessionError::Internal)?
+                .by_request_id.get(&id).cloned()
+                .map(|name| (check.as_ref(), self.trace_session, id, name))
+        } else {
+            None
+        };
         Self::recv_subgroup_objects(
             stream_header_type,
             subgroup_header,
             reader,
             mlog,
+            admission,
             move |header| match origin {
                 TrackOrigin::Subscribe(subscribe_id) => {
                     let mut map = subscribes.lock().map_err(|_| SessionError::Internal)?;
