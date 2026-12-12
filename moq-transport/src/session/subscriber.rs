@@ -88,6 +88,13 @@ pub trait SubgroupAudit: Send + Sync {
         self.admit(track, group, subgroup, object, first)
     }
 
+    /// Check the decoded declaration before allocating a subgroup or object.
+    #[allow(clippy::too_many_arguments)]
+    fn admit_declared(&self, serial: u64, track: &TrackName, group: u64, subgroup: u64,
+                      object: u64, first: bool, _bytes: usize, _normal: bool) -> bool {
+        self.admit_stream(serial, track, group, subgroup, object, first)
+    }
+
     /// Optional explicit reader. Inspect the resolved subscription before
     /// registration, then consume chunks without a second stream task.
     fn bound_header(&self, _serial: u64, _object: IncomingObject<'_>, _extensions: bool) -> bool { true }
@@ -103,6 +110,9 @@ pub trait SubgroupAudit: Send + Sync {
     /// Explicit mode: the remainder of a refused stream was discarded
     /// (`outcome`: "fin", "bound", "reset <code>" or "error <text>").
     fn stream_discarded(&self, _serial: u64, _bytes: u64, _outcome: &str) {}
+    fn discard_end(&self, serial: u64, bytes: u64, outcome: &str, _reset_code: Option<u32>) {
+        self.stream_discarded(serial, bytes, outcome);
+    }
 }
 
 /// How an audited wire stream ended for the application (explicit mode).
@@ -167,6 +177,7 @@ pub(super) struct StreamAudit {
     subgroup: Option<u64>,
     objects: u64,
     reported: bool,
+    discarding: Option<u64>,
 }
 
 impl StreamAudit {
@@ -207,6 +218,9 @@ impl StreamAudit {
 
 impl Drop for StreamAudit {
     fn drop(&mut self) {
+        if let Some(bytes) = self.discarding.take() {
+            self.sink.discard_end(self.serial, bytes, "dropped", None);
+        }
         let unpolled = "accepted stream dropped before its first read";
         if self.explicit {
             if !self.reported {
@@ -1288,7 +1302,7 @@ impl Subscriber {
             sink, track: None, group: None, pending: true, reason: "incomplete subgroup header", polled: false,
             alias: None,
             aliases: self.track_alias_map.clone(), frozen: Arc::default(),
-            explicit, serial, subgroup: None, objects: 0, reported: false,
+            explicit, serial, subgroup: None, objects: 0, reported: false, discarding: None,
         })
     }
 
@@ -1817,6 +1831,8 @@ impl Subscriber {
                     let end = if decoded == 0 {
                         WireEnd::BeforeObject { reason: format!("incomplete object header: {err}"),
                             reset_code: err.stream_reset_code() }
+                    } else if let Some(code) = err.stream_reset_code() {
+                        WireEnd::Reset { code, in_object: false }
                     } else {
                         WireEnd::MalformedSuffix(format!("after {decoded} object(s): {err}"))
                     };
@@ -1868,7 +1884,9 @@ impl Subscriber {
                             return Err(SessionError::WrongSize);
                         }
                         Err(err) => {
-                            fail(a, held, WireEnd::Error(err.to_string()), "stream error");
+                            let end = err.stream_reset_code().map_or_else(|| WireEnd::Error(err.to_string()),
+                                |code| WireEnd::Reset { code, in_object: true });
+                            fail(a, held, end, "stream error");
                             return Err(err);
                         }
                     }
@@ -1889,27 +1907,34 @@ impl Subscriber {
                 }
             }
             let first = a.objects == 0 && held.is_empty();
-            if !a.sink.admit_stream(a.serial, &track, subgroup_header.group_id,
-                                    subgroup_header.subgroup_id.unwrap_or(0), current_object_id, first) {
+            if !a.sink.admit_declared(a.serial, &track, subgroup_header.group_id,
+                                    subgroup_header.subgroup_id.unwrap_or(0), current_object_id, first,
+                                    remaining_bytes, status.is_none_or(|s| s == data::ObjectStatus::NormalObject)) {
                 // CR5: the identity error is the audit's; the stream is drained,
                 // bounded, so a refusal never stops the peer's stream.
                 fail(a, held, WireEnd::Rejected { object: current_object_id, first }, "object refused by the audit");
                 let mut discarded = 0u64;
+                a.discarding = Some(0);
+                let mut reset = None;
                 let outcome = loop {
                     if discarded >= AUDIT_DISCARD_LIMIT {
                         break "bound".to_owned();
                     }
                     let want = (AUDIT_DISCARD_LIMIT - discarded).min(65_536) as usize;
                     match reader.read_chunk(want).await {
-                        Ok(Some(chunk)) => discarded += chunk.len() as u64,
+                        Ok(Some(chunk)) => {
+                            discarded += chunk.len() as u64;
+                            a.discarding = Some(discarded);
+                        }
                         Ok(None) => break "fin".to_owned(),
                         Err(err) => break match err.stream_reset_code() {
-                            Some(code) => format!("reset {code}"),
+                            Some(code) => { reset = Some(code); "reset".to_owned() },
                             None => format!("error {err}"),
                         },
                     }
                 };
-                a.sink.stream_discarded(a.serial, discarded, &outcome);
+                a.discarding = None;
+                a.sink.discard_end(a.serial, discarded, &outcome, reset);
                 return Ok(());
             }
             if subgroup_writer.is_none() {

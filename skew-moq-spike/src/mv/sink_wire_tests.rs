@@ -618,3 +618,76 @@ async fn sink_cr_an_accepted_stream_dropped_before_its_first_read_is_reported() 
     let n = audit.interrupts.load(Ordering::SeqCst);
     verdict("unpolled", vec![("cr3_reported_from_acceptance", n == 1, format!("interrupts={n}"))]);
 }
+
+// Review-only experiments using the same peer as the sink fixtures.
+#[tokio::test(flavor="multi_thread", worker_threads=3)]
+async fn rvs_edges() {
+    let _serial = SERIAL.lock().await;
+    for (case, port) in [("emptybody",47280), ("resetonly",47282), ("rejectedtail",47284)] {
+        reset_hooks();
+        let bed=Bed::new(case,port,350_000,800_000);
+        let mut srv=server(bed.port);
+        let task=tokio::spawn(sink(bed.args(200_000)));
+        let (peer,_) = timeout(Duration::from_secs(5),accept_peer(&mut srv,false)).await.unwrap();
+        super::until(bed.t0+20_000).await;
+        let mut s=peer.stream(Kind::Tick,0).await;
+        match case {
+            "emptybody"=>{
+                // Delta 0, payload length 0, explicit NormalObject status 0.
+                assert!(write_all(&mut s, &[0,0,0]).await);
+                s.finish().unwrap();
+            }
+            "resetonly"=>{
+                let data=bed.object(Kind::Tick,0);
+                let mut buf=object_header(0,data.len());
+                buf.extend(&data);
+                assert!(write_all(&mut s,&buf).await);
+                sleep(Duration::from_millis(35)).await;
+                s.reset(2);
+            }
+            _=>{
+                // A refused ID 7, followed by a reset during discard.
+                let mut buf=object_header(7,210);
+                buf.extend([0;50]);
+                assert!(write_all(&mut s,&buf).await);
+                sleep(Duration::from_millis(35)).await;
+                s.reset(7);
+                // One byte of a new header then reset after a full object.
+                let mut s=peer.stream(Kind::Tick,2).await;
+                let data=bed.object(Kind::Tick,2);
+                let mut buf=object_header(0,data.len());
+                buf.extend(&data);
+                buf.push(0);
+                assert!(write_all(&mut s,&buf).await);
+                sleep(Duration::from_millis(40)).await;
+                s.reset(9);
+            }
+        }
+        sleep(Duration::from_millis(50)).await;
+        peer.send(&bed,Kind::Tick,1).await;
+        let result=timeout(Duration::from_secs(12),task).await.unwrap().unwrap();
+        peer.network.abort();
+        let (rows, torn)=bed.rows_out();
+        let foot=footer(&rows);
+        assert_eq!(torn,0);
+        assert!(rows.iter().any(|r|r["rec"]=="s2a_rx" && r["group"]==1 && r["terminal"]=="end"));
+        assert_eq!(result.is_ok(),case=="resetonly");
+        match case {
+            "emptybody" => assert!(rows.iter().any(|r|r["rec"]=="s2a_rx_error"
+                && r["declared_bytes"]==0 && r["planned_bytes"]==210)),
+            "resetonly" => assert!(rows.iter().any(|r|r["reset_code"]==2 && r["class"]=="outcome")),
+            _ => {
+                let err=rows.iter().find(|r|r["reason"]=="nonzero object").unwrap();
+                let discard=rows.iter().find(|r|r["rec"]=="s2a_discard" && r["stream"]==err["stream"]).unwrap();
+                assert_eq!(discard["discarded"]["bytes"],50);
+                assert_eq!(discard["discarded"]["reset_code"],7);
+                assert!(discard["discarded"]["end_us"].as_u64().unwrap()>=err["t_us"].as_u64().unwrap());
+                assert!(rows.iter().any(|r|r["group"]==2 && r["reset_code"]==9 && r["class"]=="fault"));
+            }
+        }
+        println!("RVS {case} dir={} result={result:?} torn={torn} status={} totals={}",bed.dir.display(),foot["status"],foot["totals"]);
+        for r in rows.iter().filter(|r| r.get("stream").is_some()) {
+            println!("RVS {case} {}",r);
+        }
+    }
+}

@@ -218,7 +218,7 @@ struct StreamRec {
     group: Option<u64>,
     admitted_us: Option<u64>,
     end: Option<End>,
-    discard: Option<(u64, String)>,
+    discard: Option<Value>,
     /// Accounted by a written (or counted-and-dropped) row.
     disposed: bool,
     /// A receipt row was written before the end was known.
@@ -234,6 +234,9 @@ struct AuditState {
     /// First admitted stream of each key (CR5: the first is kept).
     by_key: BTreeMap<(Kind, u64), u64>,
     groups: BTreeSet<(Kind, u64)>,
+    planned: BTreeMap<(Kind, u64), usize>,
+    exceptional: BTreeMap<(Kind, u64), u64>,
+    excess: u64,
     admitted: u64,
     rejected: u64,
     duplicate_ends: u64,
@@ -301,20 +304,51 @@ impl SubgroupAudit for SinkAudit {
 
     fn admit_stream(&self, serial: u64, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool)
         -> bool {
+        // Direct audit tests use this entry point. The wire always supplies
+        // the actual declaration via admit_declared.
+        let size = kind_of(track).and_then(|k| lock(&self.state).planned.get(&(k,group)).copied());
+        self.admit_declared(serial, track, group, subgroup, object, first, size.unwrap_or(0), true)
+    }
+
+    fn admit_declared(&self, serial: u64, track: &TrackName, group: u64, subgroup: u64,
+                      object: u64, first: bool, bytes: usize, normal: bool) -> bool {
         let _reservation=self.meter.as_ref().map(|m|m.reserve());
         let t = now_us();
         let kind = kind_of(track);
         let mut s = lock(&self.state);
+        if !s.streams.contains_key(&serial) {
+            s.rejected += 1;
+            return false;
+        }
+        let planned = kind.and_then(|k| s.planned.get(&(k,group)).copied());
+        if first && planned.is_none() && s.exceptional.len() >= OOP_CAP {
+            // Release the temporary acceptance slot before transport creates
+            // any subgroup, object, meter entry, reader or payload storage.
+            s.streams.remove(&serial);
+            s.records_dropped += 1;
+            s.excess += 1;
+            s.rejected += 1;
+            drop(s);
+            lock(&self.faults).note(t, "out-of-plan identity bound");
+            return false;
+        }
         let reason = match kind {
             None => "unexpected track",
             Some(_) if !first => "second object",
-            Some(k) if !s.groups.insert((k, group)) => "repeated group",
+            Some(k) if planned.is_some() && !s.groups.insert((k, group)) => "repeated group",
+            Some(k) if s.exceptional.contains_key(&(k,group)) => "repeated group",
             Some(_) if object != 0 => "nonzero object",
             Some(_) if subgroup != 0 => "nonzero subgroup",
+            Some(_) if !normal => "non-normal object status",
+            Some(_) if planned.is_some_and(|n| n != bytes) => "declared size differs from plan",
             Some(k) => {
                 if let Some(m)=&self.meter { m.start((k,group),t); }
                 s.admitted += 1;
-                s.by_key.entry((k, group)).or_insert(serial);
+                if planned.is_some() {
+                    s.by_key.entry((k, group)).or_insert(serial);
+                } else {
+                    s.exceptional.insert((k,group), serial);
+                }
                 if let Some(rec) = s.streams.get_mut(&serial) {
                     rec.admitted_us = Some(t);
                     rec.track = Some(k);
@@ -334,7 +368,8 @@ impl SubgroupAudit for SinkAudit {
         drop(s);
         lock(&self.faults).row(t, format!("{reason}: {} group {group} object {object}", track.to_string_lossy()),
             json!({"rec":"s2a_rx_error", "sink":self.sink, "track":track.to_string_lossy(), "group":group,
-                "object":object, "reason":reason, "stream":serial, "t_us":t, "class":"fault"}));
+                "object":object, "reason":reason, "declared_bytes":bytes, "normal":normal,
+                "planned_bytes":planned, "stream":serial, "t_us":t, "class":"fault"}));
         false
     }
 
@@ -390,10 +425,11 @@ impl SubgroupAudit for SinkAudit {
         }
     }
 
-    fn stream_discarded(&self, serial: u64, bytes: u64, outcome: &str) {
+    fn discard_end(&self, serial: u64, bytes: u64, outcome: &str, code: Option<u32>) {
         let t = now_us();
         if let Some(rec) = lock(&self.state).streams.get_mut(&serial) {
-            rec.discard = Some((bytes, outcome.to_owned()));
+            rec.discard.get_or_insert_with(|| json!({"bytes":bytes, "outcome":outcome,
+                "reset_code":code, "end_us":t}));
         }
         if outcome == "bound" || outcome.starts_with("error") {
             lock(&self.faults).note(t, format!("refused stream {serial} discard ended by {outcome} after {bytes} B"));
@@ -446,7 +482,6 @@ impl Ctx {
         }
         if planned.is_none() && slots.oop_stored >= OOP_CAP {
             slots.oop_dropped += 1;
-            slots.claimed.insert(key, "oop_dropped");
             drop(slots);
             self.fault_row(t, "out-of-plan storage bound", key, format!("{OOP_CAP} out-of-plan receipts already stored"));
             return None;
@@ -455,7 +490,7 @@ impl Ctx {
         if live > self.bound {
             self.live.fetch_sub(1, Ordering::SeqCst);
             slots.refused += 1;
-            slots.claimed.insert(key, "refused");
+            if planned.is_some() { slots.claimed.insert(key, "refused"); }
             drop(slots);
             self.fault_row(t, "stream task bound", key, format!("{} concurrent stream tasks", self.bound));
             return None;
@@ -463,7 +498,7 @@ impl Ctx {
         self.peak.fetch_max(live, Ordering::SeqCst);
         let Ok(permit) = self.tx.clone().try_reserve_owned() else {
             self.live.fetch_sub(1, Ordering::SeqCst);
-            slots.claimed.insert(key, "no_storage");
+            if planned.is_some() { slots.claimed.insert(key, "no_storage"); }
             drop(slots);
             self.fault_row(t, "capture storage exhausted", key, String::new());
             return None;
@@ -905,7 +940,7 @@ impl Recorder<'_, '_> {
         let expected = self.ledger.get(&key);
         let (serial, accepted_us, admitted_us, end) = {
             let s = lock(&self.audit.state);
-            let serial = s.by_key.get(&key).copied();
+            let serial = s.by_key.get(&key).or_else(|| s.exceptional.get(&key)).copied();
             let rec = serial.and_then(|n| s.streams.get(&n));
             (serial, rec.map(|r| r.accepted_us), rec.and_then(|r| r.admitted_us), rec.and_then(|r| r.end.clone()))
         };
@@ -927,6 +962,8 @@ impl Recorder<'_, '_> {
             (true, other, None) => other.into(),
         };
         match end.as_ref() {
+            Some(e) if !full && expected.is_some() && e.kind == "fin" && before_stop(e.t_us)
+                && before_stop(receipt.end_us) => faults.push((receipt.end_us, "short planned body with FIN".into())),
             Some(e) if e.faulty() && before_stop(e.t_us) => faults.push((e.t_us,
                 format!("stream end {}{}", e.kind, e.code.map(|c| format!(" code {c}")).unwrap_or_default()))),
             Some(_) => {}
@@ -1119,6 +1156,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         meter: meter.clone(),
         sink: args.sink,
         state: Mutex::new(AuditState {
+            planned: planned.clone(),
             record_cap: 2 * ledger.len() + OOP_CAP + FAULT_CAP + 256,
             outcome_cap: ledger.len(),
             ..Default::default()
@@ -1266,8 +1304,13 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
             "group":rec.group, "alias":rec.alias, "accepted_us":rec.accepted_us, "admitted_us":rec.admitted_us,
             "wire_end":end.map(|e| e.kind), "wire_end_us":end.map(|e| e.t_us), "reset_code":end.and_then(|e| e.code),
             "wire_end_detail":end.and_then(|e| e.detail.clone()),
-            "discarded":rec.discard.as_ref().map(|(b, o)| json!({"bytes":b, "outcome":o}))});
+            "discarded":rec.discard});
         let faulty_end = end.is_some_and(|e| e.faulty() && e.t_us < stop_us);
+        if let Some(discard) = &rec.discard {
+            stream_rows.push(json!({"rec":"s2a_discard", "sink":args.sink, "stream":serial,
+                "kind":rec.track, "group":rec.group, "rejection_us":end.map(|e| e.t_us),
+                "discarded":discard, "class":"fault"}));
+        }
         if rec.disposed {
             if rec.receipt_without_end {
                 if let Some(e) = end {
@@ -1324,6 +1367,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         "admitted":s.admitted, "rejected":s.rejected, "duplicate_end_reports":s.duplicate_ends,
         "rows_without_receipt":no_receipt, "late_end_rows":late, "pre_object_outcome_rows":interrupts.len(),
         "pre_object_outcomes_dropped":s.outcomes_dropped, "unaccounted":unaccounted});
+    let oop_dropped = oop_dropped + s.excess;
     drop(s);
     report.streams = summary;
     report.oop = json!({"cap":OOP_CAP, "stored":oop_stored, "dropped":oop_dropped});
@@ -1513,4 +1557,26 @@ async fn rvs_group_failure_then_valid() {
     assert_eq!(lock(&ctx.faults).count,1);
     assert_eq!(lock(&ctx.faults).rows[0]["detail"],"internal error: injected group close");
     assert_eq!((got.receipt.group,got.receipt.bytes,got.terminal),(1,8,"end"));
+}
+
+#[test]
+fn rvs_map_size() {
+    let a=SinkAudit{meter:None,sink:0,state:Mutex::new(AuditState{planned:BTreeMap::from([((Kind::Tick,0),210)]),record_cap:1976,outcome_cap:720,..Default::default()}),
+        faults:Arc::new(Mutex::new(Faults::new(256))),stop_us:AtomicU64::new(u64::MAX)};
+    let track: TrackName="tick".into();
+    for g in 1000..51000 {
+        let serial=a.accepted();
+        assert_eq!(a.admit_stream(serial,&track,g,0,0,true),g<1016);
+        a.stream_end(&StreamReport{serial,alias:Some(0),track:Some(&track),group:Some(g),
+            subgroup:Some(0),objects:1,end:&WireEnd::Fin});
+        if g==5999 || g==50999 {
+            let s=lock(&a.state);
+            println!("RVS size accepted={} streams={} dropped={} groups={} by_key={} faults={}",s.accepted,s.streams.len(),s.records_dropped,s.groups.len(),s.by_key.len(),lock(&a.faults).count);
+        }
+    }
+    let serial=a.accepted();
+    assert!(a.admit_declared(serial,&track,0,0,0,true,210,true));
+    let s=lock(&a.state);
+    assert_eq!((s.groups.len(),s.by_key.len(),s.exceptional.len()),(1,1,OOP_CAP));
+    assert_eq!((s.streams.len(),s.excess),(OOP_CAP+1,50_000-OOP_CAP as u64));
 }
