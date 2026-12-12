@@ -52,6 +52,17 @@ pub(super) enum Event {
     MvReadyLost {
         expected_viewers: usize,
     },
+    MvIdentityError {
+        side: &'static str,
+        session: u64,
+        request_id: u64,
+        track: &'static str,
+        group: u64,
+        subgroup: u64,
+        object: u64,
+        bytes: usize,
+        reason: &'static str,
+    },
     MvDecision {
         ordinal: u64,
         #[serde(flatten)]
@@ -142,6 +153,7 @@ impl Audit {
 
     pub fn emit(&mut self, event: Event) -> u64 {
         match &event {
+            Event::MvIdentityError { .. } => self.totals.errors += 1,
             Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
             Event::MvHandoff { status: "ok", .. } => self.totals.handoffs_ok += 1,
             Event::MvHandoff { .. } => {

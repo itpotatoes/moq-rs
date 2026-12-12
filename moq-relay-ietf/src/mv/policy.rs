@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use moq_transport::{
     serve::SubgroupObject,
-    session::{HandoffStatus, ObjectHandoff, SingleObjectPolicy},
+    session::{HandoffStatus, IncomingObject, ObjectHandoff, SingleObjectPolicy},
 };
 use serde::Serialize;
 
@@ -66,6 +66,32 @@ impl State {
 }
 
 impl Run {
+    fn invalid(&self, track: &str, group: u64, subgroup: u64, object: u64, bytes: usize) -> Option<&'static str> {
+        let count = self.config.frames * if track == "tick" { 3 } else { 1 };
+        if group >= count { return Some("outside_plan"); }
+        if subgroup != 0 || object != 0 { return Some("invalid_object_identity"); }
+        if bytes < 32 { return Some("short_header"); }
+        None
+    }
+
+    pub(crate) fn check_wire(&self, incoming: IncomingObject<'_>) -> bool {
+        if incoming.track.namespace != self.config.namespace { return true; }
+        let name = incoming.track.name.to_string_lossy();
+        let Some(track) = super::TRACKS.into_iter().find(|&t| t == name) else { return true; };
+        let group = incoming.header.group_id;
+        let subgroup = incoming.header.subgroup_id.unwrap_or(0);
+        let object = incoming.object_id;
+        let bytes = incoming.bytes;
+        if let Some(reason) = self.invalid(track, group, subgroup, object, bytes) {
+            self.state.lock().unwrap().audit.emit(Event::MvIdentityError {
+                side: "upstream", session: incoming.session, request_id: incoming.request_id,
+                track, group, subgroup, object, bytes, reason,
+            });
+            return false;
+        }
+        true
+    }
+
     pub(crate) async fn expiry_loop(&self) {
         loop {
             let next = self.state.lock().unwrap().expire(now_us(), false);
@@ -94,10 +120,19 @@ impl SingleObjectPolicy for Admission {
         let frame = object.group_id;
         let config = &self.run.config;
         let mut state = self.run.state.lock().unwrap();
+        // Defend the local admission boundary too. Invalid input never claims
+        // the terminal of a later valid copy of this group.
+        if let Some(reason) = self.run.invalid(self.id.track, frame, object.subgroup_id, object.object_id, object.size) {
+            state.audit.emit(Event::MvIdentityError {
+                side: "downstream", session: self.id.session, request_id: self.id.request_id,
+                track: self.id.track, group: frame, subgroup: object.subgroup_id,
+                object: object.object_id, bytes: object.size, reason,
+            });
+            return None;
+        }
         if !state.claim(self.id, frame) {
             return None;
         }
-        let valid = frame < u64::from(u32::MAX) && object.subgroup_id == 0 && object.object_id == 0;
         let decision_us = if self.id.track != "pc0" {
             let predicted = match config.policy {
                 Policy::Pass => None,
@@ -107,14 +142,10 @@ impl SingleObjectPolicy for Admission {
                 id: self.id,
                 frame,
                 group: frame,
-                ref_us: if valid { reference(config.t0_us, frame, 30) } else { 0 },
+                ref_us: reference(config.t0_us, frame, 30),
                 cutoff_ms: self.setting_ms,
                 pred_us: predicted,
             };
-            if !valid {
-                state.audit.decision(decision, "error", "invalid_object_identity");
-                return None;
-            }
             if !decision.forward() {
                 state.expire(now_us(), false);
                 if state.pending.len() >= MAX_PENDING {

@@ -447,3 +447,84 @@ async fn r3_expected_roster_and_loss(){probe(async{
     eprintln!("ROSTER partial={while_partial} retained={before_rejoin} lost={lost} restored={restored}");
     assert_eq!((while_partial,before_rejoin,lost,restored),(1,1,1,2));
 }).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r4_invalid_before_valid(){probe(async{
+    let mut b=Bed::start("identity",2).await;
+    let mut o=Origin::new(&mut b).await;
+    let (_first,h)=all(&mut b,0,1,false).await;
+    let _second=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    o.accept(4).await;
+    settle().await;
+    for (t,c) in [("pc0",1),("pc1",2)] {
+        o.group(t,0,1).write(payload(c,0).into()).unwrap();
+    }
+    o.group("pc2",0,0).write(Vec::<u8>::new().into()).unwrap();
+    settle().await;
+    o.send("pc0",0); o.send("pc1",0); o.send("pc2",1);
+    settle().await;
+    o.send("pc0",1); o.send("pc1",1);
+    let mut base=groups(&h[1]).await;
+    let mut upper=groups(&h[2]).await;
+    let a=get(&mut base).await;
+    let a2=get(&mut base).await;
+    let c=get(&mut upper).await;
+    let e=get(&mut groups(&h[3]).await).await;
+    eprintln!("IDENTITY pc0 first/next={a:?}/{a2:?}, pc1 first={c:?}, pc2 first={e:?}");
+    b.stop().await;
+    let rejected=rows(&b,"mv_identity_error");
+    eprintln!("IDENTITY errors={}",rejected.len());
+    assert_eq!((a.1,a2.0,c.0,e.0),(0,1,0,1));
+    for track in ["pc0","pc1"] {
+        assert_eq!(rejected.iter().filter(|r|r["track"]==track&&r["group"]==0&&r["subgroup"]==1&&r["object"]==0).count(),1);
+    }
+    assert_eq!(rows(&b,"mv_decision").iter().filter(|r|r["track"]=="pc1"&&r["frame"]==0&&r["decision"]=="forward").count(),3);}).await;}
+
+async fn raw_group(raw: &web_transport::Session, alias: u64, object: u64, size: usize) {
+    use moq_transport::{coding::Encode, data::*};
+    let mut buf = Vec::new();
+    SubgroupHeader {
+        header_type: StreamHeaderType::SubgroupIdExt,
+        track_alias: alias, group_id: 0, subgroup_id: Some(0), publisher_priority: 1,
+    }.encode(&mut buf).unwrap();
+    SubgroupObjectExt {
+        object_id_delta: object, extension_headers: Default::default(),
+        payload_length: size, status: None,
+    }.encode(&mut buf).unwrap();
+    buf.resize(buf.len() + size, 7);
+    let mut stream = raw.open_uni().await.unwrap();
+    let mut sent = 0;
+    while sent < buf.len() {
+        sent += stream.write(&buf[sent..]).await.unwrap();
+    }
+    stream.finish().unwrap();
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r4_wire_id_does_not_poison_cache() {
+    probe(async {
+        let mut b = Bed::start("wire", 1).await;
+        let o = Origin::new(&mut b).await;
+        let mut p = b.peer().await;
+        let h = sub(&b, &mut p, "pc1", param(0,1)).await;
+        let mut s = o.ns.subscribed().await.unwrap().unwrap();
+        let (_w, r) = Track::new(b.namespace.clone(), "pc1").produce();
+        s.accept(&r).await.unwrap();
+        raw_group(&o._peer.raw, s.id, 7, 64).await;
+        settle().await;
+        raw_group(&o._peer.raw, s.id, 0, 8).await;
+        settle().await;
+        raw_group(&o._peer.raw, s.id, 0, 96).await;
+        let received = get(&mut groups(&h).await).await;
+        settle().await;
+        b.stop().await;
+        let errors = rows(&b, "mv_identity_error");
+        eprintln!("WIRE received={received:?} errors={errors:?}");
+        assert_eq!(received, (0,0,96));
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors[0]["object"], 7);
+        assert_eq!(errors[1]["bytes"], 8);
+        assert_eq!(rows(&b, "mv_decision").len(), 1);
+    }).await;
+}

@@ -38,6 +38,10 @@ impl Consumer {
         forward: Option<Producer>,
         scope: Option<String>,
     ) -> Self {
+        if let Some(run) = locals.mv.clone() {
+            subscriber.check_incoming_objects(Arc::new(move |object| run.check_wire(object)))
+                .expect("one MV consumer per session");
+        }
         Self {
             subscriber,
             locals,
