@@ -322,12 +322,13 @@ impl Recorder<'_> {
                 };
                 let kind = stage.expect("only a subscription can complete");
                 let stamp = now_us();
+                let request_id = handle.info.id;
                 handles.push(handle);
                 let ticks = (kind == Kind::Tick).then(|| self.ticks.clone());
                 readers.spawn(read_track_live(
                     kind, reader, plan.bytes[&kind] as usize, cutoff.clone(), tx.clone(), ticks,
                 ));
-                self.row(json!({"rec":"mv_sub_ok", "track":kind, "t_us":stamp}))?;
+                self.row(json!({"rec":"mv_sub_ok", "track":kind, "request_id":request_id, "t_us":stamp}))?;
                 self.log.flush()?;
             }
             Ok(())
