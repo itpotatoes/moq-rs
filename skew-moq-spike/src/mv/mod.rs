@@ -79,14 +79,22 @@ impl Common {
     }
 
     async fn connect(&self, until_us: u64, log: &mut Log) -> Result<(quic::Endpoint, Session, Publisher, Subscriber)> {
+        let (ep,s,p,sub,_,_)=self.connect_metered(until_us,log,None).await?;
+        Ok((ep,s,p,sub))
+    }
+
+    async fn connect_metered(&self, until_us:u64,log:&mut Log, profile:Option<quic::TransportProfile>)
+        -> Result<(quic::Endpoint,Session,Publisher,Subscriber,quic::telemetry::Telemetry,String)> {
         let establish = async {
             let tls = tls::Args { disable_verify: true, ..Default::default() }.load()?;
             let config = quic::Config::new(self.bind, None, tls)?.with_congestion(self.quic_cc);
+            let config=if let Some(p)=profile {config.with_transport_profile(p)} else {config};
             let (config, mut telemetry) = config.with_telemetry();
             let endpoint = quic::Endpoint::new(config)?;
             let (session, _, transport) = endpoint.client.connect(&self.relay_url, None).await?;
-            // Copy the native builder's starting limits, then drop its connection clone.
-            let applied = telemetry.try_recv().context("missing applied QUIC profile")?.applied;
+            let handle = telemetry.try_recv().context("missing applied QUIC profile")?;
+            let debug=endpoint.client.transport_debug();
+            let applied = &handle.applied;
             log.configured_limits = serde_json::json!({
                 "initial_max_streams_uni":applied.max_concurrent_uni_streams,
                 "initial_max_streams_bidi":applied.max_concurrent_bidi_streams,
@@ -102,7 +110,7 @@ impl Common {
             };
             let (session, publisher, subscriber) =
                 Session::connect_with_config(session, None, transport, config).await?;
-            Ok((endpoint, session, publisher, subscriber))
+            Ok((endpoint, session, publisher, subscriber,handle,debug))
         };
         tokio::select! {
             biased;

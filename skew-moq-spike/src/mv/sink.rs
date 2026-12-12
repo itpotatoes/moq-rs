@@ -74,6 +74,8 @@ pub struct Sink {
     /// SUBSCRIBE deadline relative to t0 (negative: before t0).
     #[arg(long, allow_negative_numbers = true)]
     subscribe_deadline_rel_us: i64,
+    #[arg(long)]
+    live_sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -577,6 +579,7 @@ async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cuto
 }
 
 enum How {
+    FeedbackDrain(u64),
     Stopped,
     Session(String),
     Reader(ReaderEnd),
@@ -715,9 +718,14 @@ impl Tasks {
             let joined_us = now_us();
             match joined {
                 Ok((_, end)) => {
-                    let stop = if end.name == "session" { self.net_stop_us } else { self.reader_stop_us };
+                    let stop = match end.how {
+                        How::FeedbackDrain(t)=>Some(t),
+                        _ if end.name=="session"=>self.net_stop_us,
+                        _=>self.reader_stop_us,
+                    };
                     let before_stop = stop.is_none_or(|s| end.end_us < s);
                     let (how, result, class, why) = match &end.how {
+                        How::FeedbackDrain(_) => ("feedback_drain", None, "excused", None),
                         How::Stopped if !before_stop => ("stopped", None, "excused", None),
                         How::Stopped => ("stopped", None, "fault", Some("ended on the stop branch before the local stop".to_owned())),
                         How::Session(r) => ("own", Some(r.clone()), "fault",
@@ -759,7 +767,7 @@ impl Tasks {
     }
 }
 
-fn params() -> Result<KeyValuePairs> {
+pub(super) fn params() -> Result<KeyValuePairs> {
     let mut params = KeyValuePairs::default();
     params.set_subscription_filter(&SubscriptionFilter {
         filter_type: FilterType::AbsoluteStart,
@@ -1048,12 +1056,30 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         "stream_task_bound":"twice the applied initial_max_streams_uni (footer)", "label":super::s2a::LABEL}))?;
     rows.flush()?;
     let deadline = common.t0_us.checked_add_signed(args.subscribe_deadline_rel_us).context("deadline")?;
-    let (_endpoint, session, _, mut subscriber) = common.connect(deadline, &mut *rows.log).await?;
+    use super::rpath::{self, sender};
+    let ledger=Arc::new(ledger);
+    let live=if let Some(digest)=&args.live_sha256 {
+        let bytes=std::fs::read(common.run_dir.join(super::s2a::file_name("profile","json")))?;
+        ensure!(hash(&bytes)==*digest && args.sink<3 && args.horizon_rel_us==5_500_000,"live sink binding");
+        let v:super::s2a::profile::Verification=serde_json::from_slice(&bytes)?;
+        v.check_literals()?;
+        ensure!(v.live.is_some(),"script in live sink");
+        Some(v)
+    }else{None};
+    let meter=live.as_ref().map(|_|Arc::new(rpath::meter::Meter::new(ledger.clone(),common.t0_us)));
+    let history=sender::HistoryRef::default();
+    let profile=live.as_ref().map(|v|v.transport.native()).transpose()?;
+    let (_endpoint, session, publisher, mut subscriber, telemetry, debug) =
+        common.connect_metered(deadline,&mut *rows.log,profile).await?;
+    let session_id=publisher.trace_session();
+    let mut stats=rpath::telemetry(&telemetry,&debug);
+    let mut transport=Some(telemetry);
+    if live.is_none(){transport.take();}
     *configured_limits = rows.log.configured_limits.clone();
     let bound = stream_task_bound(configured_limits);
     report.stream_tasks = json!({"bound":bound, "peak":0, "refused":0});
     let audit = Arc::new(SinkAudit {
-        meter: None,
+        meter: meter.clone(),
         sink: args.sink,
         state: Mutex::new(AuditState {
             record_cap: 2 * ledger.len() + OOP_CAP + FAULT_CAP + 256,
@@ -1069,7 +1095,8 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         peak: AtomicUsize::new(0), bound, faults: faults.clone() });
     let mut tasks = Tasks::new();
     tasks.spawn_session(session);
-    let (cancel, cutoff) = Cutoff::new(horizon);
+    let (cancel, mut cutoff) = Cutoff::new(horizon);
+    cutoff.meter=meter.clone();
     let mut handles = Vec::new();
     let mut recorder = Recorder { rows, totals: Totals::default(), ledger: &ledger, audit: audit.clone(),
         faults: faults.clone(), sink: args.sink };
@@ -1085,10 +1112,35 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
                 accepted = subscribe(&mut subscriber, &namespace, kind, deadline) => accepted?,
             };
             recorder.rows.put(json!({"rec":"s2a_sub_ok", "sink":args.sink, "track":kind,
-                "request_id":handle.info.id, "t_us":now_us()}))?;
+                "request_id":handle.info.id,"alias":handle.accepted_alias(),"session":session_id, "t_us":now_us()}))?;
             recorder.rows.flush()?;
             handles.push(handle);
             tasks.spawn_reader(kind, reader, ctx.clone(), cutoff.clone());
+        }
+        if let (Some(v),Some(m))=(&live,meter.clone()){
+            let k=args.sink as usize;
+            let ann=tokio::select!{
+                _=until(deadline)=>bail!("feedback announce deadline"),
+                r=sender::announce(common,k,publisher,args.live_sha256.as_ref().unwrap())=>r?,
+            };
+            let mut stop=cutoff.clone();
+            let t0=common.t0_us;
+            let h=history.clone();
+            let l=v.live.clone().unwrap();
+            let opening=v.crate_profile.opening8[k];
+            tasks.spawn_in(false,"feedback".into(),async move{
+                let how=tokio::select!{
+                    biased;
+                    result=sender::serve(ann,k,t0,m,h,l,opening)=>match result{
+                        Ok(())=>How::FeedbackDrain(t0+rpath::RECEIPT+50_000),
+                        Err(e)=>How::Reader(ReaderEnd::Failed(format!("{e:#}"))),
+                    },
+                    _=stop.reached()=>How::Reader(ReaderEnd::Failed("feedback cancelled".into())),
+                };
+                TaskEnd{name:"feedback".into(),end_us:now_us(),exit_us:now_us(),how}
+            });
+            until(t0).await;
+            stats["t0"]=rpath::counters(transport.as_ref().unwrap());
         }
         loop {
             tokio::select! {
@@ -1122,6 +1174,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     audit.stop_us.store(stop_us, Ordering::SeqCst);
     tasks.reader_stop_us = Some(stop_us);
     cancel.send_replace(true);
+    if let Some(t)=&transport {stats["receipt_end"]=rpath::counters(t);}
     tasks.drain(false).await;
     // Subscriptions stay open until the session is joined, so a stream end
     // reported during its shutdown still resolves its alias (CR3).
@@ -1147,6 +1200,13 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     }
     let (task_rows, empty) = tasks.classify(faults, args.sink);
     let mut extra = task_rows;
+    if let (Some(m),Some(t))=(&meter,&transport){
+        stats["stop"]=rpath::counters(t);
+        let h=lock(&history);
+        if !h.ok(){lock(faults).note(now_us(),"feedback incomplete");}
+        extra.push(json!({"rec":"rpath_sink_v1","sink":args.sink,"digest":args.live_sha256,"t0":common.t0_us,
+            "markers":m.evidence(),"history":&*h,"stats":stats,"label":super::s2a::LABEL}));
+    }
     extra.extend(tasks.drains.iter().cloned());
     for d in &tasks.drains {
         if d["timed_out"] == true || d["abort_timed_out"] == true || d["unjoined"].as_array().is_some_and(|u| !u.is_empty()) {

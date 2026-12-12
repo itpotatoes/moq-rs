@@ -14,6 +14,37 @@ const UNAVAILABLE:u16=4;
 const STARTUP:u16=8;
 const END:u16=16;
 pub(super) mod meter;
+pub(super) mod sender;
+use crate::now_us;
+use serde_json::{json,Value};
+use moq_native_ietf::quic::telemetry::Telemetry;
+use moq_transport::coding::TrackNamespace;
+
+pub(super) fn identity(run:&str,digest:&str,k:usize)->Result<(TrackNamespace,String)>{
+    ensure!(k<3 && run.bytes().all(|b|b.is_ascii_alphanumeric()) && digest.len()==64,"feedback identity");
+    let ns=format!("fb-{run}-a1-g1-e7-sink_{k}-i1/{digest}");
+    Ok((TrackNamespace::try_from(ns.as_str())?,format!("completion-{k}")))
+}
+pub(super) fn ready(k:usize)->String{super::s2a::file_name(&format!("namespace_{k}"),"json")}
+pub(super) fn cost(alias:u64,seq:u64)->Value{
+    let width=|n|match n {0..=63=>1,64..=16383=>2,16384..=1073741823=>4,_=>8};
+    let stream=71+width(alias)+width(seq);
+    json!({"alias":alias,"widths":[1,width(alias),width(seq),1,1,1,1,2],"moq":stream,"https":stream+3,
+        "wt_widths":[2,1],"payload":64,"streams":1,"priority":1})
+}
+pub(super) fn counters(h:&Telemetry)->Value{
+    let s=h.stats();
+    json!({"us":now_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
+        "tx_datagrams":s.udp_tx.datagrams,"rx_datagrams":s.udp_rx.datagrams,
+        "tx_ack":s.frame_tx.acks,"rx_ack":s.frame_rx.acks,"lost":s.path.lost_packets,
+        "lost_bytes":s.path.lost_bytes,"tx_stream":s.frame_tx.stream,"rx_stream":s.frame_rx.stream,
+        "sent_packets":s.path.sent_packets,"congestion_events":s.path.congestion_events})
+}
+pub(super) fn telemetry(h:&Telemetry,debug:&str)->Value{
+    json!({"initial":counters(h),"established_us":h.established_us,"applied":super::s2a::applied_fields(debug),
+        "controller":h.controller(),"mapping":"moqt-v2","feedback_quinn":254,"request_limit":4096,
+        "retry_bytes":null,"scope":"connection aggregates including media, ACK and control"})
+}
 
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq)]
 #[serde(deny_unknown_fields)]
