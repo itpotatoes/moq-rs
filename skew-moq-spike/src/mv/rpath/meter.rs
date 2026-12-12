@@ -6,21 +6,21 @@ use crate::{now_us,HDR,mv::{plan::{Kind,hash},receive::Receipt,sink::Row}};
 use std::{collections::BTreeMap,sync::{Arc,Mutex,atomic::{AtomicUsize,Ordering::SeqCst}}};
 type Key=(Kind,u64);
 #[derive(Clone,Copy,Default,Serialize)]
-struct Marker{start:Option<u64>,end:Option<u64>,valid:bool,published:Option<u64>}
+struct Marker{start_version:usize,end_version:usize,start:Option<u64>,end:Option<u64>,valid:bool,published:Option<u64>}
 pub(in crate::mv) struct Meter {
     ledger:Arc<BTreeMap<Key,Row>>, markers:Mutex<BTreeMap<Key,Marker>>,
-    pending:AtomicUsize,t0:u64
+    version:AtomicUsize,pending:AtomicUsize,t0:u64
 }
 pub(in crate::mv) struct Reservation<'a>(&'a Meter);
 impl Drop for Reservation<'_>{fn drop(&mut self){self.0.pending.fetch_sub(1,SeqCst);}}
 impl Meter {
     pub fn new(ledger:Arc<BTreeMap<Key,Row>>,t0:u64)->Self {
         let markers=Mutex::new(ledger.keys().map(|&k|(k,Marker::default())).collect());
-        Self{ledger,markers,t0,pending:AtomicUsize::new(0)}
+        Self{ledger,markers,t0,version:AtomicUsize::new(0),pending:AtomicUsize::new(0)}
     }
     pub fn reserve(&self)->Reservation<'_>{ self.pending.fetch_add(1,SeqCst); Reservation(self) }
     pub fn start(&self,key:Key,stamp:u64){
-        if let Some(m)=self.markers.lock().unwrap().get_mut(&key){m.start.get_or_insert(stamp);}
+        if let Some(m)=self.markers.lock().unwrap().get_mut(&key){if m.start.is_none(){m.start_version=self.version.fetch_add(1,SeqCst)+1;m.start=Some(stamp);}}
     }
     pub fn finish(&self,r:&Receipt){
         let key=(r.kind,r.group);
@@ -34,7 +34,7 @@ impl Meter {
     fn publish(&self,key:Key,end:u64,valid:bool){
         let mut markers=self.markers.lock().unwrap();
         let m=markers.get_mut(&key).unwrap();
-        if m.end.is_none(){m.end=Some(end);m.valid=valid;m.published=Some(now_us());}
+        if m.end.is_none(){m.end_version=self.version.fetch_add(1,SeqCst)+1;m.end=Some(end);m.valid=valid;m.published=Some(now_us());}
     }
     pub fn evidence(&self)->Vec<serde_json::Value>{
         self.markers.lock().unwrap().iter().filter(|(_,m)|m.start.is_some()).map(|(&(kind,group),m)|
@@ -46,11 +46,11 @@ impl Meter {
         loop {
             if now_us()>edge+wait{return Ok(None);}
             if self.pending.load(SeqCst)==0 {
-                let copy=self.markers.try_lock().ok().map(|m|m.clone());
-                if let Some(copy)=copy {
+                let copy=self.markers.try_lock().ok().map(|m|(m.clone(),self.version.load(SeqCst)));
+                if let Some((copy,version))=copy {
                     let cut=now_us();
                     if cut>edge+wait{return Ok(None);}
-                    return self.sample(&copy,edge,h,cut).map(Some)
+                    let mut sample=self.sample(&copy,edge,h,cut)?; sample.version=version; return Ok(Some(sample))
                 }
             }
             tokio::task::yield_now().await;
@@ -80,7 +80,7 @@ impl Meter {
         let uncovered=uncovered(intervals,low,edge);
         let frontier=frontiers[0].min(frontiers[1]);
         let target=i128::from(edge-self.t0)-1000*i128::from(h);
-        Ok(Sample{cut_us:cut-self.t0,u,starts,ends,failures,uncovered,d:uncovered==0,holes,coverage,frontiers,frontier,
+        Ok(Sample{version:0,pending:0,cut_us:cut-self.t0,u,starts,ends,failures,uncovered,d:uncovered==0,holes,coverage,frontiers,frontier,
             ahead:i32::try_from(i128::from(frontier)-target)?,startup:target<0,end:frontier==4_000_000})
     }
 }
@@ -92,7 +92,7 @@ fn uncovered(mut spans:Vec<(u64,u64)>,mut cursor:u64,edge:u64)->u64{
 }
 #[derive(Debug,Serialize)]
 pub(super) struct Sample{
-    cut_us:u64,u:u32,starts:u32,ends:u32,failures:u32,uncovered:u64,d:bool,
+    version:usize,pending:usize,cut_us:u64,u:u32,starts:u32,ends:u32,failures:u32,uncovered:u64,d:bool,
     holes:[Option<u64>;2],coverage:[u32;2],frontiers:[u64;2],frontier:u64,
     ahead:i32,startup:bool,end:bool
 }

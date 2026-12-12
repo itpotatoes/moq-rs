@@ -327,7 +327,17 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let mv = cli.mv.start()?;
+    let observing=moq_transport::evidence::start(||object_trace::monotonic_us().unwrap_or(0));
     if mv.is_none() && cli.object_trace.is_none() && cli.live_counters_out.is_none() {
+        if observing {
+            let work=relay.run();
+            tokio::pin!(work);
+            tokio::select! {
+                status=&mut work=>return status,
+                result=moq_transport::evidence::acknowledgements()=>result?,
+            }
+            return work.await;
+        }
         return relay.run().await;
     }
     // Only the opt-in verification modes intercept SIGTERM. The harness
@@ -365,13 +375,15 @@ async fn main() -> anyhow::Result<()> {
         use serde_json::json;
         use std::io::Write;
         fn sample(h:&Telemetry)->serde_json::Value{
-            let s=h.stats();
-            json!({"us":object_trace::monotonic_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
+            let before=object_trace::monotonic_us(); let s=h.stats();
+            json!({"before":before,"us":object_trace::monotonic_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
                 "tx_datagrams":s.udp_tx.datagrams,"rx_datagrams":s.udp_rx.datagrams,
                 "tx_ack":s.frame_tx.acks,"rx_ack":s.frame_rx.acks,"lost":s.path.lost_packets,
                 "lost_bytes":s.path.lost_bytes,"tx_stream":s.frame_tx.stream,"rx_stream":s.frame_rx.stream,
                 "sent_packets":s.path.sent_packets,"congestion_events":s.path.congestion_events})
         }
+        let mut acks=Box::pin(moq_transport::evidence::acknowledgements());
+        let mut confirmed=!observing;
         let mut handles=Vec::with_capacity(4);
         let mut file=std::fs::File::create_new(path)?;
         let mut phase=0;
@@ -381,6 +393,7 @@ async fn main() -> anyhow::Result<()> {
             let remaining=targets.get(phase).copied().unwrap_or(u64::MAX)
                 .saturating_sub(object_trace::monotonic_us().unwrap_or(0));
             tokio::select!{
+                status=&mut acks, if !confirmed=>{status?; confirmed=true;},
                 result=&mut run=>break ("relay_returned",result),
                 _=terminate.recv()=>break ("sigterm",Ok(())),
                 Some(h)=rx.recv()=>{
@@ -414,6 +427,7 @@ async fn main() -> anyhow::Result<()> {
     // One admission cut for both: the final counters and the trace rows
     // cover exactly the same callbacks.
     recorder.close_admission()?;
+    moq_transport::evidence::seal()?;
     if let Some(writer) = writer {
         writer.finish()?;
     }

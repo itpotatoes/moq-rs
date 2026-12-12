@@ -13,8 +13,7 @@
 //! - CR2. The transport reports every audited stream's end explicitly (opt-in
 //!   `explicit_stream_ends`). A receipt's terminal is `end` only for a
 //!   confirmed FIN; a malformed or truncated suffix, a truncated object and
-//!   an unexpected reset code are run faults; a DELIVERY_TIMEOUT reset (code
-//!   2) is a recorded outcome.
+//!   any reset before stop are faults. This bed requests no delivery timeout.
 //! - CR3. The stream guard exists from acceptance; the track of a pre-object
 //!   end is frozen at binding and reconciled by serial before writing.
 //! - CR4. Capture storage (a reserved slot of the receipt queue) is claimed
@@ -972,11 +971,11 @@ impl Recorder<'_, '_> {
         test_hooks::stall(receipt.kind, receipt.group);
         let key = (receipt.kind, receipt.group);
         let expected = self.ledger.get(&key);
-        let (serial, accepted_us, admitted_us, end) = {
+        let (serial, accepted_us, admitted_us, end, alias) = {
             let s = lock(&self.audit.state);
             let serial = s.by_key.get(&key).or_else(|| s.exceptional.get(&key)).copied();
             let rec = serial.and_then(|n| s.streams.get(&n));
-            (serial, rec.map(|r| r.accepted_us), rec.and_then(|r| r.admitted_us), rec.and_then(|r| r.end.clone()))
+            (serial, rec.map(|r| r.accepted_us), rec.and_then(|r| r.admitted_us), rec.and_then(|r| r.end.clone()), rec.and_then(|r|r.alias))
         };
         let stop = self.audit.stop_us.load(Ordering::SeqCst);
         let before_stop = |t: u64| stop == 0 || t < stop;
@@ -1013,7 +1012,7 @@ impl Recorder<'_, '_> {
         let mut row = json!({"sink":self.sink, "kind":receipt.kind, "group":receipt.group, "subgroup":receipt.subgroup,
             "object":receipt.object, "bytes":receipt.bytes, "first_byte_us":receipt.first_byte_us,
             "last_byte_us":receipt.last_byte_us, "t_us":receipt.end_us, "label":super::s2a::LABEL,
-            "stream":serial, "accepted_us":accepted_us, "admitted_us":admitted_us,
+            "stream":serial, "alias":alias, "accepted_us":accepted_us, "admitted_us":admitted_us,
             "wire_end":end.as_ref().map(|e| e.kind), "wire_end_us":end.as_ref().map(|e| e.t_us),
             "wire_end_detail":end.as_ref().and_then(|e| e.detail.clone()),
             "reset_code":end.as_ref().and_then(|e| e.code), "reader_terminal":reader_terminal,
@@ -1024,6 +1023,8 @@ impl Recorder<'_, '_> {
             row["reason"] = json!(reason);
             row["planned_bytes"] = json!(expected.map(|r| r.bytes));
         } else {
+            row["header"] = json!(receipt.data.get(..HDR));
+            row["body_sha256"] = json!(receipt.data.get(HDR..).map(hash));
             let hdr_ok = expected.is_some_and(|r| receipt.object == 0 && receipt.subgroup == 0
                 && receipt.bytes == r.bytes as usize && receipt.data.get(..HDR) == Some(r.header().as_slice()));
             let hash_ok = expected.is_some_and(|r| receipt.bytes == r.bytes as usize
@@ -1286,6 +1287,9 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     cancel.send_replace(true);
     if let Some(t)=&transport {stats["receipt_end"]=rpath::counters(t);}
     tasks.drain(false).await;
+    if !moq_transport::evidence::confirmed(stop_us + DRAIN_BOUND_US).await {
+        lock(faults).note(now_us(), "missing relay confirmation");
+    }
     // Subscriptions stay open until the session is joined, so a stream end
     // reported during its shutdown still resolves its alias (CR3).
     tasks.net_stop_us = Some(now_us());

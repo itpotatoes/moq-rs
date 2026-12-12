@@ -24,10 +24,15 @@ struct Args {
 
 #[tokio::main(worker_threads = 2)]
 async fn main() -> ExitCode {
+    moq_transport::evidence::start(skew_moq::now_us);
+    let code = {
     let args = Args::parse();
     match args.s2a_profile {
         None => exit(publish(args.common).await),
         Some(profile) => exit(publish_s2a(args.common, profile, args.s2a_profile_sha256.unwrap_or_default(),
             args.s2a_members).await),
     }
+    };
+    if moq_transport::evidence::seal().is_err() { return ExitCode::FAILURE; }
+    code
 }

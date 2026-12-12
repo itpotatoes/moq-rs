@@ -543,6 +543,7 @@ impl Drop for Subscribed {
         }
 
         if self.ok {
+            crate::evidence::push(||serde_json::json!({"event":"release","session":self.trace_session(),"request":self.info.id,"count":stream_count}));
             self.forwarder.publisher.send_message(message::PublishDone {
                 id: self.info.id,
                 status_code: Self::publish_done_code(&err),
@@ -799,20 +800,22 @@ impl ObjectForwarder {
         );
         send_stream.set_priority(quinn_priority);
 
+        let stream_id=crate::evidence::local_stream();
+        let probe=||serde_json::json!({"session":publisher.trace_session(),"stream":stream_id,
+            "alias":header.track_alias,"group":header.group_id,"priority":quinn_priority});
+        let route=crate::evidence::stamp().map(|_|probe());
+        if let Some(r)=&route {
+            crate::evidence::push(|| {let mut x=r.clone();x["event"]="opened".into();x});
+        }
         let mut output = SubgroupOutput::Stream(Writer::new(send_stream));
-        Self::serve_subgroup_objects(
-            header,
-            subgroup_reader,
-            first_object,
-            &mut output,
-            state,
-            mlog,
-            delivery_filter,
-            delivery_timeout,
-            handoff,
-            stop,
-        )
-        .await
+        let result=Self::serve_subgroup_objects(
+            header,subgroup_reader,first_object,&mut output,state,mlog,delivery_filter,delivery_timeout,handoff,stop,
+        ).await;
+        if let Some(mut r)=route {
+            r["event"]=if result.is_ok() {"returned".into()}else{"error".into()};
+            crate::evidence::push(||r);
+        }
+        result
     }
 
     /// Next object the delivery filter allows, or `Ok(None)` at ordinary

@@ -885,7 +885,9 @@ impl Session {
             }
 
             let send_begin = crate::object_trace::control_begin(&msg);
+            let observed=crate::evidence::stamp();
             sender.encode(&msg).await?;
+            crate::evidence::control(&msg,trace_session,observed);
             crate::object_trace::control(
                 crate::object_trace::ControlDirection::Sent, &msg, trace_session, send_begin,
             );
@@ -913,6 +915,7 @@ impl Session {
 
         loop {
             let msg: message::Message = recver.decode().await?;
+            crate::evidence::control(&msg,trace_session,None);
             crate::object_trace::control(
                 crate::object_trace::ControlDirection::Received, &msg, trace_session, None,
             );

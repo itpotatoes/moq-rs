@@ -15,12 +15,13 @@ struct SendSlot{
 }
 #[derive(Serialize)]
 pub(in crate::mv) struct History{
+    changes:Vec<(usize,u64,u8)>,
     slots:Vec<SendSlot>,opens:usize,writes:usize,peak_open:usize,peak_write:usize,
     route:Option<Value>,stop:Option<u64>,faults:usize
 }
 impl Default for History {
     fn default()->Self{
-        Self{slots:(0..SLOTS).map(|_|SendSlot::default()).collect(),opens:0,writes:0,peak_open:0,peak_write:0,
+        Self{changes:Vec::with_capacity(3*SLOTS),slots:(0..SLOTS).map(|_|SendSlot::default()).collect(),opens:0,writes:0,peak_open:0,peak_write:0,
             route:None,stop:None,faults:0}
     }
 }
@@ -41,7 +42,7 @@ impl Policy {
         if i>=SLOTS || h.opens>=self.live.open_cap || h.writes+h.opens>=self.live.write_cap || h.slots[i].open.is_some(){
             h.faults+=1;return None;
         }
-        h.slots[i].open=Some(now_us()); h.opens+=1; h.peak_open=h.peak_open.max(h.opens);
+        let stamp=now_us();h.changes.push((i,stamp,0));h.slots[i].open=Some(stamp); h.opens+=1; h.peak_open=h.peak_open.max(h.opens);
         Some(Handoff{h:self.history.clone(),i,open:false,finished:false})
     }
 }
@@ -58,14 +59,14 @@ impl Handoff{
         let mut h=self.h.lock().unwrap();
         if self.open {h.writes-=1;}else{h.opens-=1;}
         if why!="forwarded" || h.slots[self.i].accepted!=64 {h.faults+=1;}
-        h.slots[self.i].end=Some((now_us(),why));self.finished=true;
+        let stamp=now_us();h.changes.push((self.i,stamp,2));h.slots[self.i].end=Some((stamp,why));self.finished=true;
     }
 }
 impl Drop for Handoff{fn drop(&mut self){if !self.finished{self.settle("drop");}}}
 impl ObjectHandoff for Handoff{
     fn opened(&mut self){
         let mut h=self.h.lock().unwrap();h.opens-=1;h.writes+=1;self.open=true;
-        h.peak_write=h.peak_write.max(h.writes);h.slots[self.i].opened=Some(now_us());
+        h.peak_write=h.peak_write.max(h.writes);let stamp=now_us();h.changes.push((self.i,stamp,1));h.slots[self.i].opened=Some(stamp);
     }
     fn first_write(&mut self){self.h.lock().unwrap().slots[self.i].first.get_or_insert_with(now_us);}
     fn accepted(&mut self,n:usize){

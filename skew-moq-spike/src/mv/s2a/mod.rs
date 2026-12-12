@@ -435,6 +435,9 @@ impl Tasks {
     /// any timeout, unjoined task or write failure vetoes success (T5).
     async fn finish(&mut self, bound_us: u64, failures: &mut Failures, sidecar: &mut sidecar::Sidecar) -> Result<()> {
         let serve = self.drain_set(false, bound_us).await;
+        if !moq_transport::evidence::confirmed(serve.started_us+bound_us).await {
+            failures.record(now_us(),"terminal","missing relay confirmation".into());
+        }
         let network = self.drain_set(true, bound_us).await;
         let mut rows = Vec::new();
         for d in [serve, network] {

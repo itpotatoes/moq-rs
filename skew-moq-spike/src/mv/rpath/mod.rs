@@ -35,8 +35,8 @@ pub(super) fn cost(alias:u64,seq:u64)->Value{
         "wt_widths":[2,1],"payload":64,"streams":1,"priority":1})
 }
 pub(super) fn counters(h:&Telemetry)->Value{
-    let s=h.stats();
-    json!({"us":now_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
+    let before=now_us(); let s=h.stats();
+    json!({"before":before,"us":now_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
         "tx_datagrams":s.udp_tx.datagrams,"rx_datagrams":s.udp_rx.datagrams,
         "tx_ack":s.frame_tx.acks,"rx_ack":s.frame_rx.acks,"lost":s.path.lost_packets,
         "lost_bytes":s.path.lost_bytes,"tx_stream":s.frame_tx.stream,"rx_stream":s.frame_rx.stream,

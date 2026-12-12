@@ -11,15 +11,18 @@ use crate::coding::{Decode, DecodeError};
 use super::SessionError;
 
 pub struct Reader {
+    pub(super) session:u64,
+    local:u64,
     stream: web_transport::RecvStream,
     buffer: BytesMut,
     pub(super) decoded_bytes: usize,
 }
 
 impl Reader {
+    pub(super) fn id(&self)->u64 {self.local}
     pub fn new(stream: web_transport::RecvStream) -> Self {
         Self {
-            stream,
+            stream, session:0, local:crate::evidence::local_stream(),
             buffer: Default::default(),
             decoded_bytes: 0,
         }

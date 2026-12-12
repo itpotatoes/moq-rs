@@ -12,6 +12,7 @@ pub mod accept_trace;
 pub mod coding;
 pub mod data;
 pub mod error;
+pub mod evidence;
 pub mod message;
 pub mod mlog;
 pub mod object_trace;

@@ -17,13 +17,14 @@ pub(in crate::mv) struct Received{
 #[derive(Default)]
 struct Stream{key:Option<(usize,u64,u64)>,bytes:Vec<u8>,read:Option<u64>}
 struct Intake{
+    changes:Vec<(u64,u64,bool)>,
     attempts:u64,active:usize,peak:usize,streams:BTreeMap<u64,Stream>,routes:Vec<(u64,u64,u64)>,
     queue:Vec<Received>,expired:Vec<Received>,receipts:Vec<Received>,count:u64,faults:usize,errors:Vec<(u64,String)>,
     seen:[[bool;3];SLOTS]
 }
 impl Default for Intake{
     fn default()->Self{
-        Self{attempts:0,active:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
+        Self{changes:Vec::with_capacity(240),attempts:0,active:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
             queue:Vec::with_capacity(120),expired:Vec::with_capacity(120),receipts:Vec::with_capacity(120),count:0,faults:0,errors:Vec::with_capacity(128),
             seen:[[false;3];SLOTS]}
     }
@@ -55,10 +56,13 @@ impl Intake{
 #[derive(Default)]
 pub(in crate::mv) struct Signals {
     inner: Notify,
+    keys:Mutex<Vec<(u64,u64)>>,
     calls: std::sync::atomic::AtomicU64,
 }
 impl Signals {
-    fn notify_one(&self) {
+    fn notify_one(&self,serial:u64) {
+        let mut keys=self.keys.lock().unwrap();
+        if keys.len()<120 {keys.push((serial,now_us()));}
         self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.inner.notify_one();
     }
@@ -114,7 +118,7 @@ impl Origin{
     pub fn finish(&self)->(bool,Value){
         let s=self.state.lock().unwrap();
         let ok=s.complete() && self.notify.count()==120;
-        (ok,json!({"rec":"rpath_origin_v1","notifications":self.notify.count(),"session":self.session,"routes":s.routes,
+        (ok,json!({"rec":"rpath_origin_v1","notifications":self.notify.count(),"notified":*self.notify.keys.lock().unwrap(),"changes":s.changes,"session":self.session,"routes":s.routes,
             "tracks":self.tracks.iter().map(|(ns,n)|(ns.to_utf8_path(),n)).collect::<Vec<_>>(),
             "attempts":s.attempts,"peak":s.peak,"active":s.active,"pending":s.streams.keys().collect::<Vec<_>>(),
             "faults":s.faults,"errors":s.errors,"late":s.queue,"expired":s.expired,"receipts":s.receipts,"count":s.count,"ok":ok}))
@@ -148,12 +152,14 @@ impl SubgroupAudit for Origin{
             return None;
         }
         s.streams.insert(serial,Stream{bytes:Vec::with_capacity(64),..Default::default()});
-        s.active+=1;
+        s.changes.push((serial,now_us(),true));s.active+=1;
         s.peak=s.peak.max(s.active);
         Some(serial)
     }
-    fn reader_released(&self,_:u64){
-        self.state.lock().unwrap().active-=1;
+    fn reader_released(&self,serial:u64){
+        let mut s=self.state.lock().unwrap();
+        if s.changes.len()<240 {s.changes.push((serial,now_us(),false));}
+        s.active-=1;
     }
     fn bound_header(&self,id:u64,o:IncomingObject<'_>,ext:bool)->bool{
         let mut s=self.state.lock().unwrap();
@@ -191,7 +197,7 @@ impl SubgroupAudit for Origin{
         let fin=now_us().saturating_sub(self.t0);
         let mut s=self.state.lock().unwrap();
         if let Err(e)=self.validate_end(&mut s,r,fin){s.fault(format!("stream {} {e:#}",r.serial));}
-        drop(s);self.notify.notify_one();
+        drop(s);self.notify.notify_one(r.serial);
     }
 }
 

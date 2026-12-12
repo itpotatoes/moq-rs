@@ -1358,7 +1358,8 @@ impl Subscriber {
         mut audit: Option<StreamAudit>,
     ) -> Result<(), SessionError> {
         tracing::trace!("[SUBSCRIBER] recv_stream: new stream received, decoding header");
-        let reader = Reader::new(stream);
+        let mut reader = Reader::new(stream);
+        reader.session=self.trace_session;
         if let Some(a) = audit.as_mut() {
             a.polled = true;
         }
@@ -1474,6 +1475,9 @@ impl Subscriber {
                 )))
             })?;
 
+        crate::evidence::push(||serde_json::json!({"event":"resolved","session":self.trace_session,
+            "stream":reader.id(),"serial":audit.as_ref().map(|a|a.serial),"alias":track_alias,
+            "request":origin.request_id(),"group":subgroup_header.group_id}));
         if let Some(a) = audit.as_mut() {
             a.resolve();
             if a.track != self.audit_track(origin) {
@@ -1685,6 +1689,8 @@ impl Subscriber {
             }
             // Capture before create_at publishes the reader to forwarding tasks.
             // This is buffer registration, not the first byte on the wire.
+            crate::evidence::push(||serde_json::json!({"event":"declaration","session":reader.session,"stream":reader.id(),
+                "header":reader.decoded_bytes,"bytes":remaining_bytes,"extensions":extension_headers.as_ref().is_some_and(|e|!e.is_empty())}));
             let trace_registered = crate::object_trace::timestamp();
             let mut object_writer = subgroup_writer.create_at(
                 remaining_bytes,
@@ -1938,6 +1944,8 @@ impl Subscriber {
                 fail(a, held, WireEnd::Error("audited stream without a known track".to_owned()), "unknown track");
                 return Err(ServeError::NotFound.into());
             };
+            crate::evidence::push(||serde_json::json!({"event":"declaration","session":reader.session,"stream":reader.id(),
+                "header":reader.decoded_bytes,"bytes":remaining_bytes,"extensions":extension_headers.as_ref().is_some_and(|e|!e.is_empty())}));
             if a.sink.required_header_bytes().is_some_and(|n| reader.decoded_bytes != n) {
                 fail(a, held, WireEnd::Error("noncanonical framing".into()), "header length");
                 return Err(SessionError::WrongSize);
