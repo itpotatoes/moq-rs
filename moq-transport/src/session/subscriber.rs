@@ -5,7 +5,7 @@
 use std::{
     collections::{hash_map, HashMap, HashSet},
     io,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
 
@@ -54,6 +54,12 @@ fn serve_error_is_stream_local(err: &ServeError) -> bool {
         | ServeError::Internal(_)
         | ServeError::InternalWithId(..) => false,
     }
+}
+
+/// Optional, session-local inspection before subgroup deduplication and
+/// object registration. Returning false rejects just this stream.
+pub trait SubgroupAudit: Send + Sync {
+    fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool;
 }
 
 // TODO remove Clone.
@@ -116,6 +122,7 @@ pub struct Subscriber {
     /// The owning session's `object_trace` ordinal (0 outside a `Session`);
     /// observation identity only, never sent on the wire.
     trace_session: u64,
+    subgroup_audit: Arc<OnceLock<Arc<dyn SubgroupAudit>>>,
 }
 
 /// Which subscription owns a given Track Alias (draft-16 §10.1).
@@ -205,6 +212,12 @@ impl SubscriberNameRegistry {
 }
 
 impl Subscriber {
+    /// Install before running this session. Only audited subscriptions
+    /// preserve decoded wire IDs in the local object reader.
+    pub fn audit_subgroups(&self, audit: Arc<dyn SubgroupAudit>) -> Result<(), SessionError> {
+        self.subgroup_audit.set(audit).map_err(|_| SessionError::Internal)
+    }
+
     pub fn observe_request_allocations(&self, callback: Arc<dyn Fn(super::AllocationObservation) + Send + Sync>) -> Result<(), SessionError> {
         self.request_id.observe_allocations(callback)
     }
@@ -229,6 +242,7 @@ impl Subscriber {
             pending_requests,
             mlog,
             trace_session: 0,
+            subgroup_audit: Default::default(),
         }
     }
 
@@ -1172,6 +1186,7 @@ impl Subscriber {
         mut subgroup_header: data::SubgroupHeader,
         mut reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        audit: Option<(&dyn SubgroupAudit, &TrackName)>,
         mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
     ) -> Result<(), SessionError> {
         tracing::trace!(
@@ -1271,6 +1286,14 @@ impl Subscriber {
                 if stream_header_type.uses_first_object_id_as_subgroup_id() {
                     subgroup_header.subgroup_id = Some(current_object_id);
                 }
+            }
+            if let Some((audit, track)) = audit {
+                if !audit.admit(track, subgroup_header.group_id, subgroup_header.subgroup_id.unwrap_or(0),
+                                current_object_id, object_count == 0) {
+                    return Err(ServeError::Duplicate.into());
+                }
+            }
+            if subgroup_writer.is_none() {
                 subgroup_writer = Some(get_writer(subgroup_header.clone())?);
             }
 
@@ -1309,8 +1332,10 @@ impl Subscriber {
             }
 
             // Write the object payload.
-            // TODO SLG - object_id_delta and object status are still being ignored
             let subgroup_writer = subgroup_writer.as_mut().ok_or(SessionError::Internal)?;
+            if audit.is_some() {
+                subgroup_writer.set_wire_object_id(current_object_id)?;
+            }
             // Capture before create_at publishes the reader to forwarding tasks.
             // This is buffer registration, not the first byte on the wire.
             let trace_registered = crate::object_trace::timestamp();
@@ -1392,11 +1417,20 @@ impl Subscriber {
     ) -> Result<(), SessionError> {
         let subscribes = self.subscribes.clone();
         let publishes_received = self.publishes_received.clone();
+        let audit = match (self.subgroup_audit.get(), origin) {
+            (Some(audit), TrackOrigin::Subscribe(id)) => {
+                let names = self.subscriber_names.lock().map_err(|_| SessionError::Internal)?;
+                let track = names.by_request_id.get(&id).ok_or(ServeError::NotFound)?;
+                Some((audit.as_ref(), track.name.clone()))
+            }
+            _ => None,
+        };
         Self::recv_subgroup_objects(
             stream_header_type,
             subgroup_header,
             reader,
             mlog,
+            audit.as_ref().map(|(a, name)| (*a, name)),
             move |header| match origin {
                 TrackOrigin::Subscribe(subscribe_id) => {
                     let mut map = subscribes.lock().map_err(|_| SessionError::Internal)?;

@@ -7,13 +7,13 @@ use crate::{now_us, unpack_header, HDR};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Parser;
 use moq_transport::{
-    coding::{KeyValuePairs, Location, TrackNamespace},
+    coding::{KeyValuePairs, Location, TrackName, TrackNamespace},
     message::{FilterType, SubscriptionFilter},
     serve::{Track, TrackReader},
-    session::{Subscribe, Subscriber},
+    session::{SubgroupAudit, Subscribe, Subscriber},
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs::File};
+use std::{collections::BTreeSet, fs::File, sync::{Arc, Mutex}};
 use tokio::{sync::mpsc, task::JoinSet};
 
 const DECLARATION_KEY: u64 = 0xE2A3;
@@ -123,7 +123,33 @@ pub(super) fn marker_target(reference: u64, arrival: u64, hold_ms: u32) -> Optio
 }
 
 #[derive(Default)]
+struct Audit {
+    groups: Mutex<BTreeSet<(Kind, u64)>>,
+    faults: Mutex<Vec<Value>>,
+}
+
+impl SubgroupAudit for Audit {
+    fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool {
+        let kind = TRACKS.into_iter().find(|k| k.name().as_bytes() == track.as_ref());
+        let reason = match kind {
+            None => "unexpected track",
+            Some(_) if !first => "second object",
+            Some(k) if !self.groups.lock().unwrap().insert((k, group)) => "repeated group",
+            Some(_) if object != 0 => "nonzero object",
+            Some(_) if subgroup != 0 => "nonzero subgroup",
+            _ => return true,
+        };
+        self.faults.lock().unwrap().push(json!({
+            "rec":"mv_rx_error", "track":track.to_string_lossy(), "group":group,
+            "object":object, "reason":reason, "t_us":now_us(),
+        }));
+        false
+    }
+}
+
+#[derive(Default)]
 struct Totals {
+    errors: usize,
     rx: usize,
     partials: usize,
     dups: usize,
@@ -164,6 +190,7 @@ struct Recorder<'a> {
     ledger: Ledger,
     stop_us: u64,
     totals: Totals,
+    audit: Arc<Audit>,
     markers: JoinSet<Value>,
 }
 
@@ -220,6 +247,7 @@ impl Recorder<'_> {
         let stop_us = self.stop_us;
         let setup_end = args.setup_deadline(stop_us);
         let (_endpoint, session, _, mut subscriber) = args.common.connect(setup_end).await?;
+        subscriber.audit_subgroups(self.audit.clone())?;
         let mut network = JoinSet::new();
         network.spawn(session.run());
         let (tx, mut rx) = mpsc::channel(self.ledger.len() + TRACKS.len());
@@ -268,14 +296,20 @@ impl Recorder<'_> {
         while let Some(result) = self.markers.join_next().await {
             self.row(result?)?;
         }
+        let faults = std::mem::take(&mut *self.audit.faults.lock().unwrap());
+        for row in faults {
+            self.totals.errors += 1;
+            self.totals.dups += usize::from(row["reason"] == "repeated group");
+            self.row(row)?;
+        }
         let t = &self.totals;
         self.row(json!({
             "rec":"mv_viewer_done", "t_us":now_us(), "rx":t.rx, "partials":t.partials,
-            "dups":t.dups, "invalid":t.invalid, "read_horizon_us":self.stop_us,
+            "dups":t.dups, "errors":t.errors, "invalid":t.invalid, "read_horizon_us":self.stop_us,
         }))?;
         self.log.flush()?;
         let t = &self.totals;
-        ensure!(t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
+        ensure!(t.errors + t.dups + t.partials + t.invalid == 0, "duplicate, partial or invalid object");
         Ok(())
     }
 }
@@ -304,6 +338,7 @@ pub async fn view(args: Viewer) -> Result<()> {
         ledger,
         stop_us,
         totals: Totals::default(),
+        audit: Arc::default(),
         markers: JoinSet::new(),
     };
     let result = recorder.receive(&plan, namespace, join_us).await;

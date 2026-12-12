@@ -141,3 +141,6 @@ pub fn exit(result: Result<()>) -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod wire_tests;

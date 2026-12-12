@@ -350,6 +350,13 @@ impl SubgroupWriter {
         }
     }
 
+    /// Only the opt-in subscriber receive path sets an absolute decoded ID.
+    pub(crate) fn set_wire_object_id(&mut self, id: u64) -> Result<(), ServeError> {
+        if id == u64::MAX { return Err(ServeError::Size); }
+        self.next_object_id = id;
+        Ok(())
+    }
+
     /// Create the next object ID with the given payload.
     pub fn write(&mut self, payload: bytes::Bytes) -> Result<(), ServeError> {
         let mut object = self.create(payload.len(), None)?;
