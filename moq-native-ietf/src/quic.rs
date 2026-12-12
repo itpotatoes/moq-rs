@@ -1101,7 +1101,8 @@ mod tests {
     /// historical default byte for byte.
     #[tokio::test]
     async fn ingress_stream_limits_are_opt_in_and_the_default_is_untouched() {
-        let bind: net::SocketAddr = "127.0.0.1:0".parse().unwrap();
+        // Fixed local ports of the stage-2a range (127.0.0.1 only).
+        let bind: net::SocketAddr = "127.0.0.1:47260".parse().unwrap();
         let limited = Endpoint::new(Config::new(bind, None, test_tls(true)).unwrap()
             .with_max_concurrent_uni_streams(7).with_max_concurrent_bidi_streams(9)).unwrap();
         let debug = limited.server.as_ref().unwrap().transport_debug();
@@ -1109,6 +1110,7 @@ mod tests {
         assert_eq!(applied_transport_field(&debug, "max_concurrent_bidi_streams").as_deref(), Some("9"));
         let expected = format!("{:?}", build_transport_config_limits(CongestionChoice::Bbr, None, Some(7), Some(9)));
         assert_eq!(debug, expected, "nothing but the two limits changes");
+        let bind: net::SocketAddr = "127.0.0.1:47261".parse().unwrap();
         let default = Endpoint::new(Config::new(bind, None, test_tls(true)).unwrap()).unwrap();
         let debug = default.server.as_ref().unwrap().transport_debug();
         assert_eq!(debug, format!("{:?}", build_transport_config(CongestionChoice::Bbr, None, None)));
