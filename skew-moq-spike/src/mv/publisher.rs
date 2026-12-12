@@ -13,7 +13,7 @@ use moq_transport::{
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    atomic::{AtomicU64, Ordering::Relaxed},
     Arc,
 };
 use tokio::task::JoinSet;
@@ -24,7 +24,7 @@ use tokio::task::JoinSet;
 struct Writes {
     first: AtomicU64,
     last: AtomicU64,
-    failed: AtomicBool,
+    failed_us: AtomicU64,
 }
 
 struct Trace(BTreeMap<(Kind, u64), Writes>);
@@ -49,7 +49,7 @@ impl Observer for Trace {
             _ => false,
         };
         if failed {
-            slot.failed.store(true, Relaxed);
+            let _ = slot.failed_us.compare_exchange(0, stamp, Relaxed, Relaxed);
         }
     }
 }
@@ -71,19 +71,28 @@ fn enqueue(writer: &mut SubgroupsWriter, row: &Opportunity, seed: u64) -> Result
     Ok(())
 }
 
-pub async fn publish(common: Common) -> Result<()> {
+struct Attempt {
+    stamp: u64,
+    result: Result<(), ServeError>,
+}
+
+async fn release(
+    common: &Common,
+    plan: &Plan,
+    log: &mut Log,
+    rows: &[Opportunity],
+    trace: Arc<Trace>,
+    enqueues: &mut Vec<Attempt>,
+) -> Result<()> {
     let namespace = common.validate()?;
-    let plan = Plan::load(&common)?;
-    let mut log = Log::new(&common, "pub.jsonl")?;
-    let rows = plan.write_ledger(common.t0_us, common.create("ledger.jsonl")?)?;
-    let slots = rows.iter().map(|row| ((row.kind, row.group), Writes::default()));
-    let trace = Arc::new(Trace(slots.collect()));
-    object_trace::install(trace.clone())
+    let end_us = plan.end_us(common.t0_us, plan.drain_us)?;
+    ensure!(now_us() < common.t0_us, "relay setup deadline passed");
+    object_trace::install(trace)
         .map_err(|_| anyhow::anyhow!("publisher observer already installed"))?;
 
     let (_endpoint, session, mut publisher, _) = common.connect(common.t0_us).await?;
     let mut network = JoinSet::new();
-    network.spawn(session.run());
+    let mut servers = JoinSet::new();
     let mut readers = BTreeMap::new();
     let mut writers = BTreeMap::new();
     for kind in TRACKS {
@@ -92,87 +101,176 @@ pub async fn publish(common: Common) -> Result<()> {
         writers.insert(kind, writer.subgroups()?);
     }
     let announcement = publisher.publish_namespace_open(namespace)?;
-    tokio::select! {
-        result = announcement.ok() => result.context("announce refused")?,
-        _ = until(common.t0_us) => bail!("announcement missed release"),
-        ended = network.join_next() => bail!("session ended during announce: {ended:?}"),
-    }
-    log.row(json!({"rec":"mv_announce_ok", "t_us":now_us()}))?;
-    log.flush()?;
-
-    let mut servers = JoinSet::new();
-    let mut open = true;
-    let mut failure = None;
-    let mut enqueues = Vec::with_capacity(rows.len());
-    let end_us = plan.end_us(common.t0_us, plan.drain_us)?;
-    // Keep the namespace and all serving tasks live through the drain. Release
-    // never waits for a particular viewer or for a downstream read.
-    loop {
-        let next = rows.get(enqueues.len());
-        let target = next.map_or(end_us, |row| row.ref_us);
+    network.spawn(session.run());
+    let result = async {
         tokio::select! {
-            biased;
-            _ = until(target) => {
-                let Some(row) = next else { break };
-                if enqueues.is_empty() {
-                    log.row(json!({"rec":"mv_release", "t_us":now_us()}))?;
-                    log.flush()?;
+            result = announcement.ok() => result.context("announce refused")?,
+            _ = until(common.t0_us) => bail!("announcement missed release"),
+            ended = network.join_next() => bail!("session ended during announce: {ended:?}"),
+        }
+        let announced = now_us();
+        log.row(json!({"rec":"mv_announce_ok", "t_us":announced}))?;
+        log.flush()?;
+        ensure!(announced < common.t0_us, "announcement missed release");
+
+        // Keep the namespace and serving tasks live through drain. Catch up
+        // only inside the release window, including after a stalled flush.
+        loop {
+            let next = rows.get(enqueues.len());
+            let target = next.map_or(end_us, |row| row.ref_us);
+            tokio::select! {
+                biased;
+                _ = until(target) => {
+                    let Some(row) = next else { break };
+                    if enqueues.is_empty() {
+                        let release = now_us();
+                        ensure!(release < end_us, "release deadline passed");
+                        log.row(json!({"rec":"mv_release", "t_us":release}))?;
+                        log.flush()?;
+                    }
+                    let writer = writers.get_mut(&row.kind).expect("four planned tracks");
+                    let stamp = now_us();
+                    ensure!(stamp >= row.ref_us, "release before reference");
+                    ensure!(stamp < end_us, "release deadline passed");
+                    let result = enqueue(writer, row, plan.seed);
+                    enqueues.push(Attempt { stamp, result });
                 }
-                let stamp = now_us();
-                let writer = writers.get_mut(&row.kind).expect("four planned tracks");
-                let result = enqueue(writer, row, plan.seed);
-                enqueues.push((stamp, result));
-            }
-            request = announcement.subscribed(), if open => {
-                match request {
-                    Ok(Some(sub)) => {
-                        let name = sub.info.track_name.to_string_lossy();
-                        if let Some(reader) = readers.remove(name.as_ref()) {
-                            servers.spawn(sub.serve(reader));
-                        } else {
-                            let _ = sub.close(ServeError::NotFound);
+                request = announcement.subscribed() => {
+                    match request {
+                        Ok(Some(sub)) => {
+                            let name = sub.info.track_name.to_string_lossy();
+                            if let Some(reader) = readers.remove(name.as_ref()) {
+                                servers.spawn(sub.serve(reader));
+                            } else {
+                                let _ = sub.close(ServeError::NotFound);
+                            }
                         }
-                    }
-                    ended => {
-                        open = false;
-                        failure = Some(format!("namespace ended: {:?}", ended.err()));
+                        ended => bail!("namespace ended: {:?}", ended.err()),
                     }
                 }
-            }
-            Some(ended) = network.join_next(), if !network.is_empty() => {
-                failure = Some(format!("session ended: {ended:?}"));
-            }
-            Some(result) = servers.join_next(), if !servers.is_empty() => {
-                match result {
-                    Ok(Ok(()) | Err(SessionError::Serve(ServeError::Done | ServeError::Cancel))) => (),
-                    other => failure = Some(format!("upstream forwarding failed: {other:?}")),
+                Some(ended) = network.join_next() => bail!("session ended: {ended:?}"),
+                Some(result) = servers.join_next(), if !servers.is_empty() => {
+                    match result {
+                        Ok(Ok(()) | Err(SessionError::Serve(ServeError::Done | ServeError::Cancel))) => (),
+                        other => bail!("upstream forwarding failed: {other:?}"),
+                    }
                 }
             }
         }
-    }
+        Ok(())
+    }.await;
     drop(writers);
     servers.shutdown().await;
     network.shutdown().await;
+    result
+}
 
-    let mut sent = 0;
-    for (row, (enqueue_us, result)) in rows.iter().zip(enqueues) {
-        let slot = &trace.0[&(row.kind, row.group)];
-        let first = slot.first.load(Relaxed);
-        let last = slot.last.load(Relaxed);
-        let ok = result.is_ok() && first >= enqueue_us && last >= first && !slot.failed.load(Relaxed);
-        sent += usize::from(ok);
-        log.row(json!({
-            "rec":"mv_pub", "kind":row.kind, "index":row.index, "enqueue_us":enqueue_us,
-            "first_write_us":(first != 0).then_some(first), "last_write_us":(last != 0).then_some(last),
-            "status":if ok { "sent" } else { "error" },
-        }))?;
+fn outcome(
+    row: &Opportunity, attempt: Option<&Attempt>, slot: &Writes, stopped: Option<&str>,
+) -> (serde_json::Value, Option<(u64, String)>) {
+    let enqueue_us = attempt.map(|a| a.stamp);
+    let first = slot.first.load(Relaxed);
+    let last = slot.last.load(Relaxed);
+    let failed = slot.failed_us.load(Relaxed);
+    let reason = match attempt {
+        None => Some(stopped.unwrap_or("not attempted").to_owned()),
+        Some(Attempt { result: Err(err), .. }) => Some(format!("enqueue: {err}")),
+        Some(_) if failed != 0 => Some("interrupted, timed out or duplicate write".into()),
+        Some(_) if first == 0 || last == 0 => Some("unconfirmed write".into()),
+        Some(a) if first < a.stamp || last < first => Some("unordered write stamps".into()),
+        Some(_) => None,
+    };
+    let entry = json!({
+        "rec":"mv_pub", "kind":row.kind, "index":row.index, "enqueue_us":enqueue_us,
+        "late_us":enqueue_us.map(|t| t - row.ref_us),
+        "first_write_us":(first != 0).then_some(first), "last_write_us":(last != 0).then_some(last),
+        "status":if reason.is_none() { "sent" } else { "error" }, "reason":reason,
+    });
+    let error = reason.map(|reason| {
+        let observed = match attempt {
+            Some(a) if a.result.is_err() => a.stamp,
+            _ if failed != 0 => failed,
+            _ => now_us(),
+        };
+        (observed, format!("{} {}: {reason}", row.kind.name(), row.index))
+    });
+    (entry, error)
+}
+
+pub async fn publish(common: Common) -> Result<()> {
+    let mut log = Log::new(&common, "pub.jsonl")?;
+    let mut rows = Vec::new();
+    let mut attempts = Vec::new();
+    let mut trace = Arc::new(Trace(BTreeMap::new()));
+    let result: Result<()> = async {
+        let plan = Plan::load(&common)?;
+        rows = match common.create("ledger.jsonl").and_then(|out| plan.write_ledger(common.t0_us, out)) {
+            Ok(rows) => rows,
+            Err(error) => {
+                // The plan still defines every opportunity. Do not open or
+                // replace any existing ledger after a create/write failure.
+                rows = plan.opportunities(common.t0_us).collect();
+                return Err(error.context("create/write ledger"));
+            }
+        };
+        attempts.reserve(rows.len());
+        let slots = rows.iter().map(|row| ((row.kind, row.group), Writes::default()));
+        trace = Arc::new(Trace(slots.collect()));
+        release(&common, &plan, &mut log, &rows, trace.clone(), &mut attempts).await
+    }.await;
+
+    let stopped = result.err().map(|err| format!("{err:#}"));
+    let mut first_error = stopped.clone().map(|msg| (now_us(), msg));
+    // A failure with no unattempted key (e.g. an invalid plan or a late
+    // session failure) still needs a diagnostic outside the footer.
+    let mut writes = Ok(());
+    if let Some((stamp, reason)) = &first_error {
+        if rows.len() == attempts.len() {
+            writes = log.row(json!({"rec":"mv_pub_error", "t_us":stamp, "reason":reason}));
+        }
     }
-    let errors = rows.len() - sent;
-    log.row(json!({"rec":"mv_pub_done", "t_us":now_us(), "sent":sent, "errors":errors}))?;
+    let mut sent = 0;
+    for (n, row) in rows.iter().enumerate() {
+        let empty = Writes::default();
+        let slot = trace.0.get(&(row.kind, row.group)).unwrap_or(&empty);
+        let (entry, error) = outcome(row, attempts.get(n), slot, stopped.as_deref());
+        if let Some(error) = error {
+            if first_error.as_ref().is_none_or(|first| error.0 < first.0) {
+                first_error = Some(error);
+            }
+        } else {
+            sent += 1;
+        }
+        writes = writes.and(log.row(entry));
+    }
+    if let Err(err) = writes.and(log.flush()) {
+        first_error.get_or_insert_with(|| (now_us(), format!("publisher log: {err:#}")));
+    }
+    let first_error = first_error.map(|(_, msg)| msg);
+    log.row(json!({
+        "rec":"mv_pub_done", "t_us":now_us(), "sent":sent, "errors":rows.len()-sent,
+        "status":if first_error.is_none() { "ok" } else { "error" }, "first_error":first_error,
+    }))?;
     log.flush()?;
-    if let Some(reason) = failure {
+    if let Some(reason) = first_error {
         bail!("{reason}")
     }
-    ensure!(errors == 0, "{errors} failed or unconfirmed writes");
     Ok(())
+}
+
+#[test]
+fn first_local_write_error_has_identity_reason_and_lateness() {
+    use moq_transport::coding::TrackNamespace;
+    let plan = super::tests::plan();
+    let row = plan.opportunities(100).next().unwrap();
+    let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "tick").produce();
+    let mut writer = writer.subgroups().unwrap();
+    drop(reader);
+    let attempt = Attempt { stamp: 119, result: enqueue(&mut writer, &row, plan.seed) };
+    assert_eq!(attempt.result, Err(ServeError::Cancel));
+    let (entry, first) = outcome(&row, Some(&attempt), &Writes::default(), None);
+    assert_eq!(entry["status"], "error");
+    assert_eq!(entry["late_us"], 19);
+    assert_eq!(entry["reason"], "enqueue: cancelled");
+    assert_eq!(first, Some((119, "tick 0: enqueue: cancelled".into())));
 }

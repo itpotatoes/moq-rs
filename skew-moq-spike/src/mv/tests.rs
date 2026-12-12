@@ -212,3 +212,35 @@ async fn terminal_after_horizon_preserves_full_object() {
 async fn reset_after_last_byte_is_full() {
     held_receipt(false, true).await;
 }
+
+#[tokio::test]
+async fn expired_epoch_accounts_for_every_unattempted_opportunity() {
+    let dir = std::env::temp_dir().join(format!("mv-late-{}-{}", std::process::id(), now_us()));
+    std::fs::create_dir(&dir).unwrap();
+    let plan = dir.join("plan.json");
+    std::fs::write(&plan, serde_json::json!({
+        "run_id":"late","frames":1,"fps":30,"tick_hz":90,"seed":17,"drain_us":300000,
+        "bytes":{"tick":210,"pc0":65,"pc1":127,"pc2":256},
+    }).to_string()).unwrap();
+    let args = Common::try_parse_from([
+        "mv_pub", "--relay-url", "https://127.0.0.1:46740", "--bind", "127.0.0.1:46741",
+        "--namespace", "skew-mv-unit", "--run-id", "late", "--run-dir", dir.to_str().unwrap(),
+        "--plan", plan.to_str().unwrap(), "--t0-us", "1",
+    ]).unwrap();
+    assert!(super::publish(args).await.is_err());
+    let log = std::fs::read_to_string(dir.join("pub.jsonl")).unwrap();
+    let rows: Vec<serde_json::Value> = log.lines().map(|s| serde_json::from_str(s).unwrap()).collect();
+    assert_eq!(rows.len(), 7);
+    for row in &rows[..6] {
+        assert_eq!(row["rec"], "mv_pub");
+        assert_eq!(row["status"], "error");
+        assert!(row["reason"].is_string());
+        for key in ["enqueue_us", "late_us", "first_write_us", "last_write_us"] {
+            assert!(row.get(key).unwrap().is_null());
+        }
+    }
+    assert_eq!(rows[6]["rec"], "mv_pub_done");
+    assert_eq!(rows[6]["status"], "error");
+    assert_eq!(rows[6]["errors"], 6);
+    assert!(rows[6]["first_error"].is_string());
+}
