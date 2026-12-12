@@ -50,3 +50,5 @@ wayland-protocols = { version = "0.32.13", features = ["client"] }
 # (workspace crates, opt-level 3 in every profile).
 skew-draco-sys = { path = "../skew-draco-sys" }
 skew-pc-render = { path = "../skew-pc-render" }
+# Stage 2a publisher commitment point: the vendored decision crate (workspace path, no registry download).
+mv_chooser = { path = "../mv-chooser" }
