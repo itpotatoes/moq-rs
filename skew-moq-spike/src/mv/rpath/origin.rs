@@ -8,7 +8,8 @@ use moq_transport::{data::StreamHeaderType,serve::Track,session::{
 use std::{sync::{Arc,Mutex},path::PathBuf,collections::BTreeMap};
 use tokio::sync::Notify;
 
-#[derive(Clone,Serialize,Debug)]
+#[derive(Clone,Serialize,Deserialize,Debug)]
+#[serde(deny_unknown_fields)]
 pub(in crate::mv) struct Received{
     pub packet:Packet,pub serial:u64,pub wire:Vec<u8>,pub read:u64,pub fin:u64,
     pub validated:u64,pub enqueued:u64,pub order:u64,pub alias:u64
@@ -150,4 +151,15 @@ impl SubgroupAudit for Origin{
         if let Err(e)=self.validate_end(&mut s,r,fin){s.fault(format!("stream {} {e:#}",r.serial));}
         drop(s);self.notify.notify_one();
     }
+}
+
+#[test]
+fn missing_final_subgroup_and_read_limit(){
+    let o=Origin::new(0,"case",&"a".repeat(64),1,super::config()).unwrap();
+    for _ in 0..25 {o.accepted();}
+    assert_eq!(o.state.lock().unwrap().faults,1);
+    let mut s=Intake{routes:vec![(0,0,0);3],count:119,attempts:119,seen:[[true;3];SLOTS],..Default::default()};
+    s.seen[39][2]=false;assert!(!s.complete());
+    s.attempts=120;s.count=120;assert!(!s.complete());
+    s.seen[39][2]=true;assert!(s.complete());
 }

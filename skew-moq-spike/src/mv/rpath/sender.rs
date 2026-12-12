@@ -138,3 +138,20 @@ pub(in crate::mv) async fn serve(ann:PublishNamespace,k:usize,t0:u64,meter:Arc<M
         r=schedule=>r,
     }
 }
+
+#[cfg(test)]
+pub(in crate::mv) fn test_policy(history:HistoryRef)->Arc<dyn SingleObjectPolicy>{
+    Arc::new(Policy{history,live:super::config()})
+}
+#[test]
+fn blocked_open_budget_and_unfinished_writes(){
+    let policy=Policy{history:HistoryRef::default(),live:super::config()};
+    let mut held:Vec<_>=(0..8).map(|i|policy.claim(i).unwrap()).collect();
+    assert!(policy.claim(8).is_none());
+    for x in &mut held{x.opened();}
+    assert!(policy.claim(8).is_none());
+    drop(held);
+    let h=policy.history.lock().unwrap();
+    assert_eq!((h.opens,h.writes,h.faults),(0,0,10));
+    assert!(!h.ok());
+}

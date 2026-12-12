@@ -75,7 +75,8 @@ impl Live {
     }
 }
 
-#[derive(Clone,Debug,PartialEq,Eq,Serialize)]
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Packet {
     pub slot:u8,pub flags:u16,pub seq:u64,pub generation:u64,pub rate8:u32,pub ahead:i32
 }
@@ -148,4 +149,20 @@ mod tests {
             assert_eq!(a.rule(false).gate,Gate::S);
         }
     }
+}
+
+#[cfg(test)]
+pub(in crate::mv) fn config()->Live{
+    Live{hold_ms:Z,incarnation:[1;3],upstream_bytes_per_bin:100_000,bin_us:BIN,slots:SLOTS,
+        barrier_us:20000,receipt_us:RECEIPT,open_cap:8,write_cap:8,read_cap:24,priority:1}
+}
+#[test]
+fn identities_and_price(){
+    let run="case1";let digest="a".repeat(64);
+    let (ns,name)=identity(run,&digest,1).unwrap();
+    assert_eq!(ns.to_utf8_path(),format!("/fb-case1-a1-g1-e7-sink_1-i1/{digest}"));
+    assert_ne!(identity(run,&digest,0).unwrap().1,name);
+    assert!(identity("foreign/run",&digest,1).is_err());
+    for i in 0..40 {assert_eq!(cost(3,i)["https"],76);}
+    assert_eq!(cost(64,0)["moq"],74);
 }

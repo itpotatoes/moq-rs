@@ -1372,3 +1372,81 @@ fn rv2_full_binding_refuses_every_mutation() {
         assert_eq!(result.is_ok(), case == "original", "{case}");
     }
 }
+
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+async fn feedback_exhausted_uni_credit(){
+    use crate::mv::rpath::sender;
+    tokio::time::timeout(Duration::from_secs(5),async{
+        let _peer=spawn_peer(47292,Some(0),vec!["completion-0"],Some(100));
+        let cfg=quic::Config::new("127.0.0.1:47293".parse().unwrap(),None,fixture_tls()).unwrap();
+        let ep=quic::Endpoint::new(cfg).unwrap();
+        let (raw,_,transport)=ep.client.connect(&"moqt://127.0.0.1:47292".parse().unwrap(),None).await.unwrap();
+        let (session,mut publisher,_)=Session::connect(raw,None,transport).await.unwrap();
+        let ns=TrackNamespace::from_utf8_path("skew-mv-s2a-test");
+        let ann=publisher.publish_namespace_open(ns.clone()).unwrap();
+        let net=tokio::spawn(session.run());
+        let mut sub=ann.subscribed().await.unwrap().unwrap();
+        let (w,r)=Track::new(ns,"completion-0").produce();
+        let mut groups=w.subgroups().unwrap();
+        sub.accept(&r).await.unwrap();
+        let h=sender::HistoryRef::default();
+        let serve=tokio::spawn(sub.serve_accepted_live(r,Some(sender::test_policy(h.clone()))));
+        groups.create(moq_transport::serve::Subgroup{group_id:0,subgroup_id:0,priority:1}).unwrap()
+            .write(bytes::Bytes::from(vec![0;64])).unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let row=serde_json::to_value(&*h.lock().unwrap()).unwrap();
+        assert_eq!(row["slots"][0]["end"][1],"timeout");
+        assert_eq!(row["slots"][0]["accepted"],0);
+        assert!(!h.lock().unwrap().ok());
+        serve.abort();let _=serve.await;net.abort();let _=net.await;
+    }).await.unwrap();
+}
+
+#[test]
+fn feedback_startup_equal_columns_change_and_expiry(){
+    use mv_chooser::{apply_batch,step,Snapshot,Lane};
+    let mut s=sidecar("feedback-triggers");
+    let o=owner_for(&[part(Kind::Pc1,0,1000)],2000,&mut s,Claims::default(),Arc::new(Notify::new()));
+    let mut state=o.journal.state().clone();
+    let input=|seq,num|{
+        let sample_us=99999+seq;
+        [Event::Rates(Rates{sample_us,p0:Rate::integer(100000),fast:Rate::integer(0)}),
+        Event::Report(Snapshot{epoch:7,seq,sample_us,complete_us:sample_us,
+            lanes:(0..3).map(|slot|Lane{slot,z:220,rate8:num}).collect()})]
+    };
+    let park=|s:&mut mv_chooser::State|while s.active(){step(s).unwrap();};
+    apply_batch(&mut state,1,&[Event::Rates(Rates{sample_us:1,p0:Rate::integer(100000),fast:Rate::integer(0)})]).unwrap();
+    park(&mut state);
+    assert!(apply_batch(&mut state,100000,&input(1,0)).unwrap().changed);
+    assert!(step(&mut state).unwrap().decision.opportunity);
+    park(&mut state);
+    assert!(!apply_batch(&mut state,100001,&input(2,0)).unwrap().changed);
+    let mut change=input(3,8);
+    if let Event::Rates(r)=&mut change[0]{r.sample_us=100002;}
+    if let Event::Report(r)=&mut change[1]{r.sample_us=100002;r.complete_us=100002;}
+    assert!(apply_batch(&mut state,100002,&change).unwrap().changed);
+    park(&mut state);
+    // Partial report produces an empty input at the expiry wake.
+    assert!(apply_batch(&mut state,250001,&[]).unwrap().changed);
+    assert!(!step(&mut state).unwrap().decision.opportunity);
+}
+
+#[test]
+fn feedback_slot_return_before_successor_and_shutdown(){
+    use mv_chooser::{apply_batch,step,Lane,Snapshot};
+    let mut side=sidecar("feedback-return");
+    let o=owner_for(&[part(Kind::Pc1,0,1000),part(Kind::Pc2,0,1000)],2000,&mut side,
+        Claims::default(),Arc::new(Notify::new()));
+    let mut s=o.journal.state().clone();
+    apply_batch(&mut s,0,&[]).unwrap();
+    let a=step(&mut s).unwrap().decision.recommended.unwrap();
+    while s.active(){step(&mut s).unwrap();}
+    let k=a.token;
+    let events=vec![Event::Open(k),Event::Start(k),Event::Prefix(k,1000),Event::Finish(k,Terminal::Success),
+        Event::Rates(Rates{sample_us:100000,p0:Rate::integer(100000),fast:Rate::integer(100000)}),
+        Event::Report(Snapshot{epoch:7,seq:1,sample_us:100000,complete_us:100000,
+            lanes:(0..3).map(|slot|Lane{slot,z:150,rate8:800000}).collect()})];
+    apply_batch(&mut s,100000,&events).unwrap();
+    let next=step(&mut s).unwrap().decision;
+    assert!(!next.startup && next.opportunity && next.recommended.unwrap().token!=k);
+}

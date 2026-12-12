@@ -40,7 +40,7 @@ const SIGNALS: [Signal; 4] = [Signal::Fast, Signal::Live, Signal::Cuts, Signal::
 
 /// Fixed poison permission table (slice v1 §3, critique §9), written down
 /// here independently of `Arm::rule`, the rule under test. Before the first
-/// complete report every arm uses gS and key I (reads p₀ and fast only).
+/// complete report every arm uses gS (D2 on B2 and N2, I otherwise).
 /// After it: PR and B2 read fast; GS reads opening priors and cutoffs; GI
 /// and N2 read live rates and cutoffs; SN reads fast, live rates and cutoffs.
 pub fn may_read(arm: Arm, arrived: bool, s: &str) -> bool {
@@ -353,7 +353,9 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
                             match eval(arm, d.t_us, &parts, available, signals) {
                                 Ok(p) => {
                                     entry.0 += 1;
-                                    if !same(&logged.choice, &p.choice) {
+                                    if !same(&logged.choice, &p.choice) ||
+                                        !logged.candidates.iter().map(|c|(c.part.id,c.eligible)).eq(
+                                            p.candidates.iter().map(|c|(c.part.id,c.eligible))) {
                                         entry.1 += 1;
                                     }
                                 }
@@ -505,11 +507,69 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
         Some(side) => sidecar_checks(&parsed, side, mirror.as_ref(), ev.profile, &admissions, &mut r, &mut vs),
         None => vs.set("sidecar", "unsupported", &mut r),
     }
+    if let (Some(side),Some(raw))=(&side,ev.profile){
+        if let Ok(v)=serde_json::from_slice::<Verification>(raw){
+            if v.live.is_some(){
+                let result=live_replay(&parsed,side,&v,ev.log);
+                r.insert("feedback_replay".into(),match &result{
+                    Ok(n)=>json!({"ahead_poisoned":n,"same_log":true,"schema":"mv-rpath-1"}),
+                    Err(e)=>json!({"error":format!("{e:#}")})});
+                vs.set("live_replay",if result.is_ok(){"pass"}else{"fail"},&mut r);
+            }
+        }
+    }
     let qualifying = vs.failed.is_empty() && vs.unsupported.is_empty();
     r.insert("qualifying".into(), json!(qualifying));
     r.insert("recount_role".into(), json!(if qualifying { "qualifying" } else {
         "diagnostic only: a failed or unsupported check keeps this run out of qualification" }));
     finish(r, vs)
+}
+
+/// Rebuild the actual stream cuts a second time with changed diagnostic
+/// slack. The complete journal must match, including timers and all ordinals.
+fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<usize>{
+    use crate::mv::rpath::{broker::Table,origin::Received};
+    use anyhow::ensure;
+    v.check_literals()?;
+    let mut table=Table::new(v.crate_profile.initial.p0);
+    let mut replay=audit::Journal::new(&p.header).map_err(anyhow::Error::msg)?;
+    let wakes:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="s2a_wake").collect();
+    let origin:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="rpath_origin_v1").collect();
+    ensure!(origin.len()==1 && origin[0]["ok"]==true && origin[0]["count"]==120 &&
+        origin[0]["late"]==json!([]) && wakes.len()==p.batches.len(),"feedback or wake gaps");
+    let (mut order,mut poisoned,mut installs)=(0,0,0);
+    let mut shutting=false;
+    for (b,w) in p.batches.iter().zip(wakes){
+        ensure!(w["batch"]==b.transition.batch && w["observations"].as_array().is_some_and(|o|o.len()==1),
+            "wrong cut");
+        let o=&w["observations"][0];
+        ensure!(o["kind"]=="feedback_v1","foreign observation");
+        let mut cut:Vec<Received>=serde_json::from_value(o["cut"].clone())?;
+        for x in &mut cut{
+            order+=1;
+            ensure!(order==x.order && x.packet.encode()?.as_slice()==x.wire,"enqueue order or packet");
+            if x.packet.measured(){
+                // Alternate between two attainable mandatory holes.
+                let target=(x.packet.seq*100000) as i32-1000*i32::from(crate::mv::rpath::Z[x.packet.slot as usize]);
+                let frontier=if x.packet.ahead+target==0{11111}else{0};
+                x.packet.ahead=frontier-target;
+                x.packet.flags &= !16;
+                x.wire=x.packet.encode()?.to_vec();poisoned+=1;
+            }
+        }
+        shutting|=b.input.events.contains(&Event::Shutdown);
+        let (pair,state)=table.apply(&cut,b.input.now_us,shutting)?;
+        ensure!(state==o["state"],"disposition mismatch in batch {}",b.transition.batch);
+        let mut input=b.input.clone();
+        input.events.retain(|e|!matches!(e,Event::Report(_)|Event::Rates(_)));
+        installs+=usize::from(!pair.is_empty());
+        input.events.extend(pair);
+        ensure!(input==b.input,"wrong rates, snapshot or install batch");
+        replay.batch(&input).map_err(anyhow::Error::msg)?;
+    }
+    ensure!(order==120 && poisoned==117 && installs>0,"unsupported report replay");
+    ensure!(replay.complete(None).map_err(anyhow::Error::msg)?.log==log,"M2 affected replay");
+    Ok(poisoned)
 }
 
 fn finish(mut r: serde_json::Map<String, Value>, vs: Verdicts) -> Report {
@@ -644,7 +704,8 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
                   vs: &mut Verdicts) {
     let rows = &side.rows;
     // Parse gaps and unknown records (T2).
-    let unknown = rows.iter().filter(|v| !v["rec"].as_str().is_some_and(|x| KNOWN_RECORDS.contains(&x))).count();
+    let live=profile.and_then(|raw|serde_json::from_slice::<Verification>(raw).ok()).is_some_and(|v|v.live.is_some());
+    let unknown = rows.iter().filter(|v| !(live && v["rec"]=="rpath_origin_v1") && !v["rec"].as_str().is_some_and(|x| KNOWN_RECORDS.contains(&x))).count();
     let mirror_gaps = mirror.map_or(0, |m| m.gaps);
     r.insert("evidence_parse".into(), json!({"sidecar_gaps":side.gaps, "first_gap_line":side.first_gap_line,
         "unknown_records":unknown, "mirror_gaps":mirror_gaps}));
@@ -892,6 +953,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
     let mut want_tasks: Vec<String> = vec!["session".to_owned()];
     want_tasks.extend(rows.iter().filter(|v| v["rec"] == "s2a_subscribed")
         .filter_map(|v| v["track"].as_str().map(|t| format!("serve {t}"))));
+    if live{want_tasks.push("feedback".into());}
     want_tasks.sort();
     let ends: Vec<&Value> = rows.iter().filter(|v| v["rec"] == "s2a_task_end").collect();
     let mut got_tasks: Vec<String> = ends.iter().filter_map(|v| v["task"].as_str().map(str::to_owned)).collect();
@@ -923,6 +985,7 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
     // after its delivery time, unchanged; nothing unplanned (S5).
     let bound = rows.iter().find(|v| v["rec"] == "s2a_bound");
     match profile {
+        Some(_) if live => {} // Exact paired updates verified by live_replay.
         Some(raw) => {
             let digest = mv_chooser::sha256(raw);
             let digest_ok = bound.is_some_and(|b| b["profile_sha256"] == json!(digest)
