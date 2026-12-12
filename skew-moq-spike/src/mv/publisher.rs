@@ -62,7 +62,9 @@ fn enqueue(writer: &mut SubgroupsWriter, row: &Opportunity, seed: u64) -> Result
     })?;
     let body = row.payload(seed);
     let mut object = group.create(row.bytes as usize, None)?;
-    object.write(Bytes::copy_from_slice(&row.header(now_us())))?;
+    // Synthetic generation is the planned absolute sample time. The actual
+    // enqueue and send observations remain independent publisher timestamps.
+    object.write(Bytes::copy_from_slice(&row.header(row.ref_us)))?;
     if !body.is_empty() {
         object.write(Bytes::from(body))?;
     }

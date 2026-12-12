@@ -143,3 +143,23 @@ async fn second_object_is_an_identity_error() {
     assert!(rows.iter().any(|r| r["rec"]=="mv_rx_error" && r["object"]==1));
     assert!(!ok);
 }
+
+#[tokio::test]
+async fn corrupt_generation_valid_hash_is_invalid() {
+    let (ok, rows) = exercise("generation", 46716).await;
+    let rx = rows.iter().find(|r| r["rec"]=="mv_rx").unwrap();
+    assert_eq!(rx["hash_ok"], true);
+    assert_eq!(rx["hdr_ok"], false);
+    assert_eq!(count(&rows, "mv_marker"), 0);
+    assert_eq!(rows.last().unwrap()["invalid"], 1);
+    assert!(!ok);
+}
+
+#[tokio::test]
+async fn corrupt_tick_has_no_marker() {
+    let (ok, rows) = exercise("body", 46718).await;
+    assert_eq!(count(&rows, "mv_marker"), 0);
+    assert!(rows.iter().any(|r| r["rec"]=="mv_rx" && r["hdr_ok"]==true && r["hash_ok"]==false));
+    assert_eq!(rows.last().unwrap()["invalid"], 1);
+    assert!(!ok);
+}

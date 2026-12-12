@@ -111,8 +111,8 @@ impl Opportunity {
         )
     }
 
-    // Repeat one seed- and identity-specific block. The varying generation
-    // timestamp belongs only to the header, outside this commitment.
+    // Repeat one seed- and identity-specific block. The header is
+    // checked separately, outside this payload-only commitment.
     pub fn payload(&self, seed: u64) -> Vec<u8> {
         let block = Sha256::new()
             .chain_update(seed.to_le_bytes())

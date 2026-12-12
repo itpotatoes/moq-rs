@@ -163,6 +163,19 @@ struct Checks {
     dup: bool,
 }
 
+impl Receipt {
+    /// Unlike the original header_ok diagnostic, bind generation to the plan too.
+    fn hdr_ok(&self, entry: &Opportunity) -> bool {
+        self.object == 0 && self.subgroup == 0 && self.bytes == entry.bytes as usize
+            && self.data.get(..HDR) == Some(entry.header(entry.ref_us).as_slice())
+    }
+
+    fn hash_ok(&self, entry: &Opportunity) -> bool {
+        self.bytes == entry.bytes as usize
+            && self.data.get(HDR..).is_some_and(|body| hash(body) == entry.payload_sha256)
+    }
+}
+
 impl Totals {
     fn check_full(&mut self, receipt: &Receipt, expected: Option<&Opportunity>) -> Checks {
         let header = unpack_header(&receipt.data);
@@ -172,10 +185,7 @@ impl Totals {
                 && receipt.bytes == entry.bytes as usize
                 && receipt.data[..HDR] == entry.header(h.gen_ts_us)
         });
-        let hash_ok = expected.is_some_and(|entry| {
-            receipt.bytes == entry.bytes as usize
-                && receipt.data.get(HDR..).is_some_and(|body| hash(body) == entry.payload_sha256)
-        });
+        let hash_ok = expected.is_some_and(|entry| receipt.hash_ok(entry));
         let dup = !self.seen.insert((receipt.kind, receipt.group));
         self.rx += 1;
         self.dups += usize::from(dup);
@@ -220,7 +230,10 @@ impl Recorder<'_> {
         let arrival = receipt.end_us;
         let expected = self.ledger.get(&(kind, group));
         let checks = self.totals.check_full(&receipt, expected);
-        if let Some(entry) = expected.filter(|_| kind == Kind::Tick && checks.header_ok) {
+        let hdr_ok = expected.is_some_and(|entry| receipt.hdr_ok(entry));
+        // Count a generation-only fault once alongside the legacy diagnostics.
+        self.totals.invalid += usize::from(checks.hash_ok && checks.header_ok && !hdr_ok);
+        if let Some(entry) = expected.filter(|_| kind == Kind::Tick && hdr_ok && checks.hash_ok && !checks.dup) {
             if let Some(target) = marker_target(entry.ref_us, arrival, self.args.hold_ms) {
                 self.markers.spawn(async move {
                     until(target).await;
@@ -238,6 +251,7 @@ impl Recorder<'_> {
         row["final_us"] = json!(final_us);
         row["hash_ok"] = json!(checks.hash_ok);
         row["header_ok"] = json!(checks.header_ok);
+        row["hdr_ok"] = json!(hdr_ok);
         row["dup"] = json!(checks.dup);
         self.row(row)
     }
