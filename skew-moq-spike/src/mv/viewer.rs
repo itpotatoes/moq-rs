@@ -41,6 +41,9 @@ pub struct Viewer {
     leave_rel_us: Option<i64>,
     #[arg(long)]
     drain_us: Option<u64>,
+    /// Supervisor closes the empty stdin pipe when the publisher exits.
+    #[arg(long)]
+    hold_until_publisher_exit: bool,
 }
 
 impl Viewer {
@@ -335,6 +338,17 @@ impl Recorder<'_> {
         }.await;
         cancel.send_replace(true);
         drop(tx);
+        // I3': the read cutoff is final. Retain only session lifetime
+        // through publisher closure, never the early leaver's subscription.
+        if result.is_ok() && args.hold_until_publisher_exit && args.leave_rel_us.is_none() {
+            let released = tokio::task::spawn_blocking(|| -> Result<()> {
+                use std::io::Read;
+                let mut byte = [0u8; 1];
+                ensure!(std::io::stdin().read(&mut byte)? == 0, "expected publisher exit EOF");
+                Ok(())
+            }).await;
+            result = released.map_err(anyhow::Error::from).and_then(|r| r);
+        }
         network.shutdown().await;
         drop(handles);
         while let Some(task) = readers.join_next().await {

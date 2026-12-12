@@ -83,7 +83,7 @@ async fn release(
     rows: &[Opportunity],
     trace: Arc<Trace>,
     enqueues: &mut Vec<Attempt>,
-) -> Result<()> {
+) -> Result<impl std::future::Future<Output = ()> + use<>> {
     // Read back the flushed create-only ledger. Bind the exact byte buffer
     // validated against the plan, before connecting or announcing.
     let raw = std::fs::read(common.run_dir.join("ledger.jsonl"))?;
@@ -164,10 +164,22 @@ async fn release(
         }
         Ok(())
     }.await;
-    drop(writers);
-    servers.shutdown().await;
-    network.shutdown().await;
-    result
+    // I3': keep the live source handles through the publisher footer.
+    // The enqueue and drain windows have already ended. An error still
+    // tears the session down before recording the failure.
+    let shutdown = async move {
+        drop(writers);
+        servers.shutdown().await;
+        network.shutdown().await;
+        drop((announcement, publisher, _endpoint));
+    };
+    match result {
+        Ok(()) => Ok(shutdown),
+        Err(error) => {
+            shutdown.await;
+            Err(error)
+        }
+    }
 }
 
 fn outcome(
@@ -207,7 +219,7 @@ pub async fn publish(common: Common) -> Result<()> {
     let mut rows = Vec::new();
     let mut attempts = Vec::new();
     let mut trace = Arc::new(Trace(BTreeMap::new()));
-    let result: Result<()> = async {
+    let result: Result<_> = async {
         let plan = Plan::load(&common)?;
         rows = match common.create("ledger.jsonl").and_then(|out| plan.write_ledger(common.t0_us, out)) {
             Ok(rows) => rows,
@@ -224,7 +236,10 @@ pub async fn publish(common: Common) -> Result<()> {
         release(&common, &plan, &mut log, &rows, trace.clone(), &mut attempts).await
     }.await;
 
-    let stopped = result.err().map(|err| format!("{err:#}"));
+    let (stopped, shutdown) = match result {
+        Ok(shutdown) => (None, Some(shutdown)),
+        Err(err) => (Some(format!("{err:#}")), None),
+    };
     let mut first_error = stopped.clone().map(|msg| (now_us(), msg));
     // A failure with no unattempted key (e.g. an invalid plan or a late
     // session failure) still needs a diagnostic outside the footer.
@@ -258,6 +273,9 @@ pub async fn publish(common: Common) -> Result<()> {
         "status":if first_error.is_none() { "ok" } else { "error" }, "first_error":first_error,
     }))?;
     log.flush()?;
+    if let Some(shutdown) = shutdown {
+        shutdown.await;
+    }
     if let Some(reason) = first_error {
         bail!("{reason}")
     }
