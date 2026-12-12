@@ -1,0 +1,49 @@
+{
+  "mode":"verification","service":"synthetic_timer","network_result":false,
+  "score_eligible":false,"label":"EMULATION ONLY",
+  "context":{
+    "run":"EMULATION ONLY","attempt":1,"process":"publisher-model","hop":"ingress",
+    "connection":"synthetic","session":"single","request":"s1","generation":1,"membership":7
+  },
+  "driver":"GI",
+  "profile":{
+    "pools":[
+      {"bytes":4200,"objects":20,"streams":20},
+      {"bytes":96000,"objects":8,"streams":8},
+      {"bytes":60000,"objects":1,"streams":1}
+    ],
+    "control":{"bytes":512,"objects":8,"streams":8},
+    "expiry_us":250000,"mandatory_expiry_us":400000,"opening8":[800000,2000000,400000],
+    "initial":{"sample_us":0,"p0":{"num":210000,"den":1},"fast":{"num":250000,"den":1}},
+    "p0_source":"synthetic scalar","fast_source":"synthetic anonymous maximum",
+    "drivers":["PR","B2","GS","GI"],
+    "plan_sha256":"55801736e5b297b0e6569ccdc6ec92b90c5050401ebe09262a842ca73e0d61b7",
+    "declared":{
+      "rules":"CutB-v1/R0-9/UB1.1","inequality":"X<=edge,expire>r+life",
+      "forecast_us":25000,"horizon_us":250000,"cutoff_ms":[125,250],
+      "opportunity":"decision-state+prediction-flip/v1","settlement":"keyed-writer-terminal/v1",
+      "rate_samples":"time-ordered,reject-equal-time-conflict/v1"
+    }
+  },
+  "end_ms":4500,
+  "calendar":[
+    {"ms":0,"bytes_per_100ms":0},{"ms":75,"bytes_per_100ms":210035},
+    {"ms":350,"bytes_per_100ms":600000},{"ms":800,"bytes_per_100ms":165000},
+    {"ms":2100,"bytes_per_100ms":300000},{"ms":3600,"bytes_per_100ms":75000}
+  ],
+  "stimuli":[
+    {"ms":21,"events":[{"Report":{"epoch":7,"seq":1,"sample_us":0,"complete_us":20512,
+      "lanes":[{"slot":0,"rate8":400000,"z":125},{"slot":1,"rate8":1200000,"z":150},{"slot":2,"rate8":2000000,"z":220}]}}]},
+    {"ms":100,"events":[{"Rates":{"sample_us":100000,"p0":{"num":200000,"den":1},"fast":{"num":250000,"den":1}}}]},
+    {"ms":121,"events":[{"Report":{"epoch":7,"seq":2,"sample_us":100000,"complete_us":120512,
+      "lanes":[{"slot":0,"rate8":0,"z":125},{"slot":1,"rate8":0,"z":150},{"slot":2,"rate8":0,"z":220}]}}]},
+    {"ms":221,"events":[{"Report":{"epoch":7,"seq":3,"sample_us":200000,"complete_us":220512,
+      "lanes":[{"slot":0,"rate8":1000000,"z":125},{"slot":1,"rate8":0,"z":150},{"slot":2,"rate8":1600000,"z":220}]}}]},
+    {"ms":400,"events":[{"Rates":{"sample_us":400000,"p0":{"num":500000,"den":1},"fast":{"num":500000,"den":1}}}]},
+    {"ms":800,"events":[{"Rates":{"sample_us":800000,"p0":{"num":180000,"den":1},"fast":{"num":100000,"den":1}}}]},
+    {"ms":821,"events":[{"Report":{"epoch":7,"seq":4,"sample_us":800000,"complete_us":820512,
+      "lanes":[{"slot":0,"rate8":400000,"z":125},{"slot":1,"rate8":800000,"z":150},{"slot":2,"rate8":0,"z":220}]}}]},
+    {"ms":2121,"events":[{"Report":{"epoch":7,"seq":5,"sample_us":2100000,"complete_us":2120512,
+      "lanes":[{"slot":0,"rate8":1800000,"z":125},{"slot":1,"rate8":800000,"z":150},{"slot":2,"rate8":3200000,"z":220}]}}]}
+  ]
+}

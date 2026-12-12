@@ -1,0 +1,3 @@
+Vendored from the standalone repository /home/yjlee/build/mv-chooser at commit cbe21e6 (2026-12-12).
+Its own Cargo.lock was dropped (the workspace lock governs) and its release overflow-checks setting moved to the
+workspace root as a per-package profile override.

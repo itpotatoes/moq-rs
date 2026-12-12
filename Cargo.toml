@@ -16,6 +16,7 @@ members = [
 	"skew-moq-spike",
 	"skew-draco-sys",
 	"skew-pc-render",
+	"mv-chooser",
 ]
 resolver = "2"
 
@@ -27,6 +28,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Use debug symbols in production until things are more stable
 [profile.release]
 debug = true
+
+# The decision crate relies on checked arithmetic also in release builds (it had this in its own manifest).
+[profile.release.package.mv_chooser]
+overflow-checks = true
 
 # Experiment 1-D L2 output stage (milestone M3): the Draco decoder's record
 # conversion and the CPU point renderer run inside the receiver, whose
