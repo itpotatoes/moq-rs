@@ -10,8 +10,12 @@ struct Args {
     common: Common,
     /// Stage 2a: bind this STAGE-2A VERIFICATION PROFILE and hand every part
     /// to the transport only through the decision crate.
-    #[arg(long)]
+    #[arg(long, requires = "s2a_profile_sha256")]
     s2a_profile: Option<PathBuf>,
+    /// The launcher's expected SHA-256 of the profile's raw bytes, computed
+    /// from its own canonical bytes (never from the offered file).
+    #[arg(long, requires = "s2a_profile")]
+    s2a_profile_sha256: Option<String>,
 }
 
 #[tokio::main(worker_threads = 2)]
@@ -19,6 +23,6 @@ async fn main() -> ExitCode {
     let args = Args::parse();
     match args.s2a_profile {
         None => exit(publish(args.common).await),
-        Some(profile) => exit(publish_s2a(args.common, profile).await),
+        Some(profile) => exit(publish_s2a(args.common, profile, args.s2a_profile_sha256.unwrap_or_default()).await),
     }
 }

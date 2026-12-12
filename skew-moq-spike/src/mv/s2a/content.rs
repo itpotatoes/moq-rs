@@ -15,6 +15,8 @@ pub(in crate::mv) struct Entry {
     pub row: Opportunity,
     /// Crate-relative scheduled release (first allowed integer ms).
     pub release_us: u64,
+    /// Crate-relative expiry (the key is purged strictly after it).
+    pub expiry_us: u64,
     pub source_sha256: Option<String>,
 }
 
@@ -53,8 +55,11 @@ pub(in crate::mv) fn opportunity(run_id: &str, kind: Kind, index: u32, t0_us: u6
 
 impl Content {
     /// Map every crate key to its bed identity and check that both agree on
-    /// time, event and order. Any disagreement fails before release.
-    pub fn new(plan: &Plan, bed: &BedPlan, run_id: &str, t0_us: u64) -> Result<Self> {
+    /// time, event and order. Any disagreement fails before release. The
+    /// filler seed is the bound profile's (S5, CR5); the bed plan must carry
+    /// the same value.
+    pub fn new(plan: &Plan, bed: &BedPlan, run_id: &str, t0_us: u64, seed: u64) -> Result<Self> {
+        ensure!(bed.seed == seed, "bed plan filler seed {} differs from the bound profile seed {seed}", bed.seed);
         let frames = plan.end_exclusive.checked_sub(plan.first).context("frame range")?;
         let mut by_id = BTreeMap::new();
         let mut by_key = BTreeMap::new();
@@ -66,16 +71,16 @@ impl Content {
                 ensure!(p.id == 360 + 3 * p.i + p.layer as u32, "crate id {} is not 360+3i+l", p.id);
             }
             ensure!(kind.pts(index) == p.r, "reference time of {} {index} differs from the crate", kind.name());
-            let row = opportunity(run_id, kind, index, t0_us, p.w, bed.seed)?;
+            let row = opportunity(run_id, kind, index, t0_us, p.w, seed)?;
             ensure!(row.event_id == item.event, "event of {} {index} differs from the crate", kind.name());
             ensure!(item.release_us == p.r.div_ceil(1000) * 1000, "release is not the first integer ms");
             ensure!(by_key.insert((kind, row.group), p.id).is_none(), "duplicate bed key");
-            by_id.insert(p.id, Entry { id: p.id, row, release_us: item.release_us,
+            by_id.insert(p.id, Entry { id: p.id, row, release_us: item.release_us, expiry_us: p.expiry,
                 source_sha256: item.source_sha256.clone() });
         }
         ensure!(by_id.len() == plan.objects.len() && frames == 120 && by_key.len() == 720,
             "expected 360 ticks and 120 frames of three parts");
-        Ok(Self { by_id, seed: bed.seed })
+        Ok(Self { by_id, seed })
     }
 
     /// Ledger row for sinks: the first step's fields plus the per-object

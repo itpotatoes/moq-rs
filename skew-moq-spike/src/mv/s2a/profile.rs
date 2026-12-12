@@ -8,7 +8,15 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub(in crate::mv) const PROFILE_LABEL: &str = "STAGE-2A VERIFICATION PROFILE — not a registration";
-pub(in crate::mv) const SCHEMA: &str = "mv-s2a-profile-1";
+pub(in crate::mv) const SCHEMA: &str = "mv-s2a-profile-2";
+/// The crate's control pool is declared and validated only: no application
+/// or transport reservation exists (S8, CR18).
+pub(in crate::mv) const CONTROL_STATUS: &str = "declared, not enforced";
+/// Audit space reserved before every batch and verified after it (S7/S8).
+pub(in crate::mv) const AUDIT_BATCH_RESERVE: u64 = 4 << 20;
+/// Audit space kept for the final rows: failures, outstanding keys, the
+/// journal summary and the footer (S8).
+pub(in crate::mv) const AUDIT_FINAL_RESERVE: u64 = 1 << 20;
 pub(in crate::mv) const STATUS: &str = "provisional: none of these values is an investigator decision";
 /// The only stale-report policy the compiled crate implements: the latest
 /// complete report persists until a newer complete report replaces it.
@@ -67,16 +75,21 @@ pub(in crate::mv) struct Transport {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::mv) struct Caps {
-    /// Released but unadmitted keys (the application queue).
+    /// Released but unadmitted keys (the application queue), after a batch.
     pub queue_keys: usize,
-    /// Writer records alive at once (outstanding permits plus settled
-    /// records kept until drain are counted separately).
-    pub pending_tasks: usize,
-    /// Bytes exposed to the transport whose writer has not reported a terminal.
-    pub retained_bytes: u64,
-    /// Decision journal plus sidecar bytes.
+    /// Writer records whose permit has not settled (= outstanding permits).
+    /// Settled records are kept to observe late callbacks and are reported
+    /// separately (bounded by the plan size).
+    pub unsettled_writers: usize,
+    /// Planned bytes of exposed objects whose writer has not settled.
+    pub unsettled_writer_bytes: u64,
+    /// Bytes held in the track store's history. Nothing is evicted in this
+    /// stage, so this is the cumulative exposed application bytes.
+    pub track_history_bytes: u64,
+    /// Decision journal, sidecar rows and the input mirror, every write
+    /// including the final rows.
     pub audit_bytes: u64,
-    /// Bound on each drain phase after shutdown.
+    /// Bound on each drain phase after shutdown and on every task join.
     pub drain_us: u64,
 }
 
@@ -103,8 +116,13 @@ pub(in crate::mv) struct Verification {
     /// Literal pin. Never computed from the offered plan.
     pub plan_sha256: String,
     pub metadata_root: PathBuf,
+    /// Filler seed of every object body (S5, CR5): bound here, never taken
+    /// from the bed plan (which must carry the same value).
+    pub seed: u64,
     pub driver: Arm,
     pub crate_profile: Profile,
+    /// Must read "declared, not enforced" (S8).
+    pub control_pool_status: String,
     pub context: ContextTemplate,
     pub lanes: Vec<Lane>,
     pub startup_rule: String,
@@ -123,6 +141,10 @@ pub(in crate::mv) struct Verification {
 pub(in crate::mv) struct Bound {
     pub v: Verification,
     pub profile_sha256: String,
+    /// Planned application bytes of all keys and the largest number of keys
+    /// that can be released and unexpired at once (the queue bound).
+    pub plan_bytes: u64,
+    pub live_key_bound: usize,
     pub plan: Plan,
     pub plan_bytes_sha256: String,
     pub transport: TransportProfile,
@@ -165,13 +187,15 @@ impl Verification {
         }
     }
 
-    /// Literal checks that need no other file.
+    /// Literal checks that need no other file (S5): unique and complete
+    /// slots and members, valid rates, ordered sequence and sample times.
     pub fn check_literals(&self) -> Result<()> {
         ensure!(self.label == PROFILE_LABEL, "profile label must be {PROFILE_LABEL:?}");
         ensure!(self.schema == SCHEMA && self.status == STATUS, "profile schema or status");
         ensure!(self.run_label == LABEL, "run label must be {LABEL:?}");
         ensure!(hex_ok(&self.plan_sha256), "plan pin must be a lowercase SHA-256 literal");
         ensure!(self.crate_profile.plan_sha256 == self.plan_sha256, "crate profile and file pin disagree");
+        ensure!(self.control_pool_status == CONTROL_STATUS, "control pool status must be {CONTROL_STATUS:?}");
         ensure!(self.startup_rule == STARTUP_RULE, "startup rule is not the compiled one");
         ensure!(self.first_report_policy == FIRST_REPORT, "first-report policy is not the compiled one");
         // Required declared input: only the compiled persistence is supported,
@@ -180,49 +204,112 @@ impl Verification {
         ensure!(self.stale_report_policy_status == "provisional", "stale-report policy must be marked provisional");
         ensure!(self.wake_rule == WAKE_RULE, "wake rule is not the implemented one");
         let n = self.crate_profile.opening8.len();
-        ensure!(self.lanes.len() == n, "lane mapping must cover every membership slot");
+        ensure!(n > 0 && self.lanes.len() == n, "lane mapping must cover every membership slot");
+        let mut members = std::collections::BTreeSet::new();
         for (k, lane) in self.lanes.iter().enumerate() {
             ensure!(lane.slot as usize == k && !lane.member.is_empty()
                 && (125..=250).contains(&lane.cutoff_ms), "invalid lane {k}");
+            ensure!(members.insert(lane.member.as_str()), "lane {k}: duplicate member {:?}", lane.member);
         }
-        let mut last = None;
-        for r in &self.script.rates {
-            ensure!(r.rates.sample_us <= r.at_us && last.is_none_or(|l| l < r.at_us),
-                "scripted rates must be delivered in strictly increasing time after sampling");
-            last = Some(r.at_us);
+        let init = &self.crate_profile.initial;
+        for (what, r) in [("initial p0", init.p0), ("initial fast", init.fast)] {
+            ensure!(r.check().is_ok(), "{what}: invalid rate");
         }
-        let mut last = None;
+        let (mut last_at, mut last_sample) = (None, init.sample_us);
+        for (i, r) in self.script.rates.iter().enumerate() {
+            ensure!(r.rates.p0.check().is_ok() && r.rates.fast.check().is_ok(), "scripted rates {i}: invalid rate");
+            ensure!(r.rates.sample_us <= r.at_us && last_at.is_none_or(|l| l < r.at_us),
+                "scripted rates {i}: must be delivered in strictly increasing time after sampling");
+            ensure!(r.rates.sample_us > last_sample,
+                "scripted rates {i}: sample times must strictly increase (after the initial sample)");
+            last_at = Some(r.at_us);
+            last_sample = r.rates.sample_us;
+        }
+        let (mut last_at, mut last_seq, mut last_sample) = (None, 0u64, 0u64);
         for (i, r) in self.script.reports.iter().enumerate() {
             let s = &r.snapshot;
             ensure!(s.complete_us <= r.at_us && s.sample_us <= s.complete_us
-                && last.is_none_or(|l| l < r.at_us) && s.epoch == self.context.membership,
+                && last_at.is_none_or(|l| l < r.at_us) && s.epoch == self.context.membership,
                 "scripted report {i}: causal times and membership epoch");
+            ensure!(s.seq > last_seq && s.sample_us >= last_sample,
+                "scripted report {i}: sequence must strictly increase and sample times must not decrease");
             ensure!(s.lanes.len() == n, "scripted report {i} must be complete");
+            let mut slots = std::collections::BTreeSet::new();
             for lane in &s.lanes {
                 let k = lane.slot as usize;
-                ensure!(k < n && self.lanes[k].cutoff_ms == lane.z,
+                ensure!(k < n && slots.insert(k), "scripted report {i}: slot {k} out of range or duplicated");
+                ensure!(self.lanes[k].cutoff_ms == lane.z,
                     "scripted report {i}: lane {k} must carry its declared cutoff");
             }
-            last = Some(r.at_us);
+            ensure!(slots.len() == n, "scripted report {i}: slots must be unique and complete");
+            last_at = Some(r.at_us);
+            last_seq = s.seq;
+            last_sample = s.sample_us;
         }
         let c = &self.caps;
-        ensure!(c.queue_keys > 0 && c.pending_tasks > 0 && c.retained_bytes > 0 && c.audit_bytes > 0
-            && c.drain_us > 0, "caps must be positive");
+        ensure!(c.queue_keys > 0 && c.unsettled_writers > 0 && c.unsettled_writer_bytes > 0
+            && c.track_history_bytes > 0 && c.audit_bytes > 0 && c.drain_us > 0, "caps must be positive");
         self.transport.native()?;
         Ok(())
     }
+
+    /// Capacity preflight (S7): every cap is checked against what the plan
+    /// and the pools can demand before anything is admitted, so no cap can
+    /// be crossed by a committed batch. Runtime checks stay as a guard.
+    pub fn check_caps(&self, plan_bytes: u64, live_key_bound: usize) -> Result<()> {
+        let c = &self.caps;
+        let pools = &self.crate_profile.pools;
+        let objects: u64 = pools.iter().map(|p| u64::from(p.objects)).sum();
+        let bytes: u64 = pools.iter().map(|p| p.bytes).sum();
+        ensure!(c.unsettled_writers as u64 >= objects,
+            "cap preflight: unsettled_writers {} below the pools' {objects} permits", c.unsettled_writers);
+        ensure!(c.unsettled_writer_bytes >= bytes,
+            "cap preflight: unsettled_writer_bytes {} below the pools' {bytes} B", c.unsettled_writer_bytes);
+        ensure!(c.queue_keys >= live_key_bound,
+            "cap preflight: queue_keys {} below the plan's {live_key_bound} simultaneously live keys", c.queue_keys);
+        ensure!(c.track_history_bytes >= plan_bytes,
+            "cap preflight: track_history_bytes {} below the plan's {plan_bytes} B (no eviction in this stage)",
+            c.track_history_bytes);
+        let audit_min = AUDIT_BATCH_RESERVE + AUDIT_FINAL_RESERVE;
+        ensure!(c.audit_bytes >= audit_min,
+            "cap preflight: audit_bytes {} below the {audit_min} B batch and final reserves", c.audit_bytes);
+        Ok(())
+    }
+}
+
+/// Largest number of planned keys released and not yet purged at any instant
+/// (a key is queued from its release through its expiry, purged after it).
+pub(in crate::mv) fn live_key_bound(plan: &Plan) -> usize {
+    let mut edges: Vec<(u64, i32)> = Vec::with_capacity(plan.objects.len() * 2);
+    for item in &plan.objects {
+        edges.push((item.release_us, 1));
+        edges.push((item.part.expiry.saturating_add(1), -1));
+    }
+    edges.sort();
+    let (mut live, mut most) = (0i64, 0i64);
+    for (_, d) in edges {
+        live += i64::from(d);
+        most = most.max(live);
+    }
+    most as usize
 }
 
 fn read(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).with_context(|| format!("read {}", path.display()))
 }
 
-/// Read the profile, plan and registered metadata once; validate the plan
-/// against the literal pin, the regenerated ledger, the stage boundary and
-/// `State::new` on the same immutable values.
-pub(in crate::mv) fn bind(path: &Path, run: &str, attempt: u32) -> Result<Bound> {
+/// Read the profile, plan and registered metadata once. The raw profile
+/// bytes must equal the launcher's expected digest (S5: computed from the
+/// launcher's own canonical bytes, never from the offered file); then the
+/// plan is validated against the literal pin, the regenerated ledger, the
+/// stage boundary and `State::new` on the same immutable values, and every
+/// cap is preflighted.
+pub(in crate::mv) fn bind(path: &Path, expected_sha256: &str, run: &str, attempt: u32) -> Result<Bound> {
+    ensure!(hex_ok(expected_sha256), "expected profile digest must be a lowercase SHA-256 literal");
     let raw = read(path)?;
     let profile_sha256 = sha256(&raw);
+    ensure!(profile_sha256 == expected_sha256,
+        "profile bytes differ from the launcher's expected digest ({profile_sha256} != {expected_sha256})");
     let v: Verification = serde_json::from_slice(&raw).context("parse verification profile")?;
     v.check_literals()?;
     let plan_raw = read(&v.plan_path)?;
@@ -240,6 +327,9 @@ pub(in crate::mv) fn bind(path: &Path, run: &str, attempt: u32) -> Result<Bound>
     mv_chooser::validate_stage2a(&v.crate_profile, v.driver).map_err(anyhow::Error::msg)?;
     mv_chooser::State::new(v.owner(run, attempt), v.crate_profile.clone(), &plan, v.driver)
         .map_err(anyhow::Error::msg).context("State::new")?;
+    let plan_bytes = plan.objects.iter().map(|o| u64::from(o.part.w)).sum();
+    let live = live_key_bound(&plan);
+    v.check_caps(plan_bytes, live)?;
     let transport = v.transport.native()?;
-    Ok(Bound { v, profile_sha256, plan, plan_bytes_sha256, transport })
+    Ok(Bound { v, profile_sha256, plan_bytes, live_key_bound: live, plan, plan_bytes_sha256, transport })
 }

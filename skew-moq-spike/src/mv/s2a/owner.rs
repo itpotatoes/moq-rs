@@ -1,11 +1,17 @@
 //! The single owner of the publisher→relay connection: the decision crate's
 //! state, the writer records, the claim table and the sidecar evidence.
-//! Every batch is applied at the actual wake time; nothing is backdated.
+//!
+//! Batch time (S1): every batch first detaches all queued writer callbacks,
+//! then samples the clock. That sample is the batch time; every consumed
+//! callback was stamped before it was sent, so before the sample. Later
+//! arrivals wait for the next batch. Every due boundary is computed at the
+//! batch time. Nothing is backdated.
 use super::{
     content::Content,
-    profile::Caps,
+    profile::{Caps, AUDIT_BATCH_RESERVE},
     sidecar::Sidecar,
-    ticket::{self, Callback, Claims, Note, Return, Revoke, Status, STOP_CANCEL, STOP_SHUTDOWN},
+    ticket::{self, Callback, Claims, Note, Return, Revoke, Status, Ticket, STOP_CANCEL, STOP_CLEANUP,
+             STOP_NONE, STOP_SHUTDOWN},
 };
 use super::super::plan::Kind;
 use crate::now_us;
@@ -16,7 +22,7 @@ use mv_chooser::{
     audit::{Input, Journal},
     Action, Admission, Class, Event, PermitId, Rates, Snapshot, Stop, Terminal,
 };
-use serde_json::json;
+use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{atomic::Ordering, Arc},
@@ -35,6 +41,17 @@ pub(in crate::mv) struct Writer {
     prefix: u32,
     terminal: Option<Terminal>,
     claimed: bool,
+    /// Absolute time at which the owner requested a local stop (S3).
+    stop_us: Option<u64>,
+}
+
+/// A terminal, input or internal state outside the expected set of this
+/// fixed topology (S3, S5, S7). Each fails the run; the earliest is named.
+#[derive(Debug, Clone)]
+pub(in crate::mv) struct Fault {
+    pub t_us: u64,
+    pub kind: &'static str,
+    pub what: String,
 }
 
 /// Outcome of one wake that applied a batch.
@@ -64,7 +81,10 @@ pub(in crate::mv) struct Owner<'a> {
     pub caps: Caps,
     pub rates: VecDeque<(u64, Rates)>,
     pub reports: VecDeque<(u64, Snapshot)>,
+    /// Configured horizon (crate µs): immutable (S2).
     pub horizon_us: u64,
+    /// Early stop (crate µs) requested after the first fault (S2).
+    pub early_stop_us: Option<u64>,
     pub shutdown_sent: bool,
     pub cancels: BTreeSet<PermitId>,
     pub queue: BTreeMap<u32, Class>,
@@ -72,14 +92,29 @@ pub(in crate::mv) struct Owner<'a> {
     pub last_batch_us: Option<u64>,
     pub high_queue: usize,
     pub high_writers: usize,
-    pub high_retained: u64,
+    /// Peak of planned bytes exposed but not yet settled (S8).
+    pub high_unsettled_bytes: u64,
+    /// Bytes held by the track store's history: every exposed object stays
+    /// readable there after settlement; nothing is evicted (S8).
+    pub history_bytes: u64,
     pub anomalies: u64,
     /// Batches successfully applied (equals the crate's batch number).
     pub batches: u64,
+    /// Faults found while applying batches; drained by the driver.
+    pub faults: Vec<Fault>,
+    /// Committed admissions without a writer record (only if staging
+    /// itself failed): kept so a failed drain can persist their keys.
+    pub orphans: Vec<PermitId>,
+    /// Absolute t0 (µs).
+    pub t0_us: u64,
 }
 
 fn class_index(c: Class) -> usize {
     c as usize
+}
+
+fn key(k: PermitId) -> Value {
+    json!({"generation":k.generation, "membership":k.membership, "id":k.id, "serial":k.serial})
 }
 
 impl Owner<'_> {
@@ -87,20 +122,27 @@ impl Owner<'_> {
         self.journal.state().closed()
     }
 
+    /// The instant at which Shutdown is due: the configured horizon or an
+    /// earlier stop requested after a fault.
+    pub fn stop_target(&self) -> u64 {
+        self.early_stop_us.map_or(self.horizon_us, |s| s.min(self.horizon_us))
+    }
+
     /// Next instant (crate µs) at which a batch is due without any input.
     pub fn next_target(&self) -> Option<u64> {
         let internal = self.journal.state().next_wake();
         let script = [self.rates.front().map(|r| r.0), self.reports.front().map(|r| r.0)];
-        let horizon = (!self.shutdown_sent).then_some(self.horizon_us);
-        internal.into_iter().chain(script.into_iter().flatten()).chain(horizon).min()
+        let stop = (!self.shutdown_sent).then_some(self.stop_target());
+        internal.into_iter().chain(script.into_iter().flatten()).chain(stop).min()
     }
 
     /// Ask the crate to stop one committed permit (test and future policy hook).
+    #[allow(dead_code)]
     pub fn request_cancel(&mut self, token: PermitId) {
         self.cancels.insert(token);
     }
 
-    /// Move every pending callback into the buffer, per writer in order.
+    /// Detach every pending callback into the buffer, per writer in order.
     pub fn collect(&mut self) {
         for (_, w) in self.writers.iter_mut().chain(self.settled.iter_mut()) {
             while let Ok(cb) = w.ret.rx.try_recv() {
@@ -109,16 +151,23 @@ impl Owner<'_> {
         }
     }
 
-    pub fn retained_bytes(&self) -> u64 {
+    /// Planned bytes exposed whose writer has not reported a terminal.
+    pub fn unsettled_bytes(&self) -> u64 {
         self.writers.values().filter(|w| w.terminal.is_none()).map(|w| u64::from(w.w)).sum()
     }
 
-    /// Translate buffered callbacks into crate events. Duplicates, zero
-    /// writes and anything after a terminal stay in the sidecar only.
-    fn translate(&mut self, batch: u64) -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
+    fn fault(&mut self, t_us: u64, kind: &'static str, what: String) {
+        self.faults.push(Fault { t_us, kind, what });
+    }
+
+    /// Translate buffered callbacks into crate events and classify every
+    /// terminal (S3). Duplicates, zero writes and anything after a terminal
+    /// stay in the sidecar only.
+    fn translate(&mut self, batch: u64, batch_abs: Option<u64>) -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
         let mut events = Vec::new();
         let mut terminal = BTreeSet::new();
         let buffered = std::mem::take(&mut self.buffered);
+        let mut faults = Vec::new();
         for cb in buffered {
             let k = cb.token;
             let in_settled = self.settled.contains_key(&k);
@@ -128,6 +177,7 @@ impl Owner<'_> {
             };
             let mut forward = None;
             let mut anomaly: Option<&'static str> = None;
+            let mut class: Option<&'static str> = None;
             if w.terminal.is_some() || in_settled {
                 anomaly = Some("callback after terminal");
             } else {
@@ -173,14 +223,44 @@ impl Owner<'_> {
                         let t = match why {
                             Revoke::NoRoute => Terminal::NoRoute,
                             Revoke::Skip => Terminal::Skip,
-                            Revoke::Teardown if w.ret.stop.load(Ordering::SeqCst) == STOP_SHUTDOWN => Terminal::Shutdown,
-                            Revoke::Teardown => Terminal::TaskDrop,
+                            Revoke::Teardown | Revoke::Cleanup
+                                if w.ret.stop.load(Ordering::SeqCst) == STOP_SHUTDOWN => Terminal::Shutdown,
+                            Revoke::Teardown | Revoke::Cleanup => Terminal::TaskDrop,
                             Revoke::Expose | Revoke::Identity => Terminal::LocalFailure,
                         };
                         w.terminal = Some(t);
                         forward = Some(Event::Finish(k, t));
                     }
                 }
+                if let Some(Event::Finish(_, t)) = &forward {
+                    // S3: expected terminals of this fixed topology. A stop
+                    // excuses a terminal only if the owner requested it first.
+                    let stop = w.ret.stop.load(Ordering::SeqCst);
+                    let prior = w.stop_us.is_some_and(|s| s <= cb.t_us);
+                    let c = match t {
+                        Terminal::Success => "expected",
+                        Terminal::Skip if stop == STOP_CANCEL && prior => "expected",
+                        Terminal::Shutdown if stop == STOP_SHUTDOWN && prior => "expected",
+                        Terminal::TaskDrop if stop == STOP_CANCEL && prior => "expected",
+                        Terminal::TaskDrop if stop == STOP_CLEANUP && prior => "cleanup",
+                        _ => "fault",
+                    };
+                    class = Some(c);
+                    if c == "fault" {
+                        let why = match t {
+                            Terminal::Shutdown => "Shutdown before the requested teardown",
+                            Terminal::TaskDrop => "TaskDrop without a prior local stop",
+                            Terminal::Skip => "Skip without a prior local cancel",
+                            _ => "unexpected terminal in this fixed topology",
+                        };
+                        faults.push((cb.t_us, format!("{t:?} for {k:?}: {why} (note {:?})", cb.note)));
+                    }
+                }
+            }
+            // S1 guard: a consumed callback is never stamped after its batch.
+            let after_batch = batch_abs.is_some_and(|b| forward.is_some() && cb.t_us > b);
+            if after_batch {
+                faults.push((cb.t_us, format!("callback for {k:?} stamped after its batch time {batch_abs:?}")));
             }
             if matches!(forward, Some(Event::Finish(..))) {
                 terminal.insert(k);
@@ -189,52 +269,95 @@ impl Owner<'_> {
                 self.anomalies += 1;
             }
             self.sidecar.row(json!({
-                "rec":"s2a_callback", "before_batch":batch, "token":k, "seq":cb.seq, "t_us":cb.t_us,
-                "note":format!("{:?}", cb.note), "forwarded":forward.as_ref().map(|e| format!("{e:?}")),
-                "anomaly":anomaly,
+                "rec":"s2a_callback", "batch":forward.as_ref().map(|_| batch), "before_batch":batch,
+                "token":key(k), "seq":cb.seq, "t_us":cb.t_us,
+                "note":format!("{:?}", cb.note), "event":forward.as_ref().map(|e| serde_json::to_value(e).ok()),
+                "forwarded":forward.as_ref().map(|e| format!("{e:?}")), "anomaly":anomaly, "class":class,
+                "open_attempt_us":(cb.note == Note::Claimed).then_some(cb.t_us),
             }))?;
             if let Some(e) = forward {
                 events.push(e);
             }
         }
+        for (t, what) in faults {
+            self.fault(t, "terminal", what);
+        }
         Ok((events, terminal))
     }
 
-    /// One wake at the actual crate time `now`. Returns `None` when nothing
-    /// is due (no batch, no row in the decision log).
+    /// First-order missed boundaries at a batch (M-1): the parked state's
+    /// boundaries before `now`, plus the deterministic purge instants of
+    /// releases missed in this gap. Flips of parts released in the gap are
+    /// contingent and unknown.
+    fn missed(&self, now: u64) -> Result<(Vec<u64>, Vec<u64>)> {
+        let state = self.journal.state();
+        let parked: BTreeSet<u64> = state.wakes_until(now).map_err(anyhow::Error::msg)?
+            .into_iter().filter(|&b| b < now).collect();
+        let expiries: BTreeSet<u64> = self.content.by_id.values()
+            .filter(|e| e.release_us < now && self.last_batch_us.is_none_or(|l| e.release_us > l))
+            .map(|e| e.expiry_us.saturating_add(1)).filter(|&x| x < now).collect();
+        Ok((parked.into_iter().collect(), expiries.into_iter().collect()))
+    }
+
+    /// Production wake (S1): detach every queued input, then sample the
+    /// clock; that sample is the batch time. `armed` is the target the
+    /// driver waited for, kept apart from the trigger (M-1).
+    pub fn wake_now(&mut self, trigger: &str, armed: Option<u64>, requested: Option<u64>) -> Result<Option<Applied>> {
+        self.collect();
+        let abs = now_us();
+        if abs < self.t0_us {
+            return Ok(None);
+        }
+        self.apply(abs - self.t0_us, trigger, armed, requested, Some(abs))
+    }
+
+    /// Test wake: detach, then apply at the given crate time.
+    #[cfg(test)]
     pub fn wake(&mut self, now: u64, trigger: &str, requested: Option<u64>) -> Result<Option<Applied>> {
+        self.collect();
+        self.apply(now, trigger, requested, requested, None)
+    }
+
+    /// One batch at crate time `now`. Returns `None` when nothing is due (no
+    /// batch, no row in the decision log).
+    fn apply(&mut self, now: u64, trigger: &str, armed: Option<u64>, requested: Option<u64>,
+             batch_abs: Option<u64>) -> Result<Option<Applied>> {
         if self.closed() {
-            self.collect();
             let late = std::mem::take(&mut self.buffered);
             for cb in late {
                 self.anomalies += 1;
-                self.sidecar.row(json!({"rec":"s2a_callback", "batch":null, "token":cb.token,
+                self.sidecar.row(json!({"rec":"s2a_callback", "batch":null, "token":key(cb.token),
                     "seq":cb.seq, "t_us":cb.t_us, "note":format!("{:?}", cb.note),
                     "forwarded":null, "anomaly":"callback after close"}))?;
             }
             return Ok(None);
         }
         ensure!(self.last_batch_us.is_none_or(|t| t <= now), "backward clock");
-        self.collect();
         let state = self.journal.state();
         let next_internal = state.next_wake();
-        let missed: Vec<u64> = state.wakes_until(now).map_err(anyhow::Error::msg)?
-            .into_iter().filter(|&b| b < now).collect();
         let due_internal = next_internal.is_some_and(|w| w <= now);
         let due_rates = self.rates.front().is_some_and(|r| r.0 <= now);
         let due_reports = self.reports.front().is_some_and(|r| r.0 <= now);
-        let due_shutdown = !self.shutdown_sent && now >= self.horizon_us;
-        let cancels: Vec<PermitId> = std::mem::take(&mut self.cancels).into_iter().collect();
-        if self.buffered.is_empty() && !due_internal && !due_rates && !due_reports && !due_shutdown
-            && cancels.is_empty() {
+        let due_shutdown = !self.shutdown_sent && now >= self.stop_target();
+        let due = due_internal || due_rates || due_reports || due_shutdown || !self.cancels.is_empty();
+        if self.buffered.is_empty() && !due {
             return Ok(None);
         }
+        // S7/S8: reserve audit space for this batch before applying it.
+        if let Some(left) = self.sidecar.remaining_normal() {
+            if left < AUDIT_BATCH_RESERVE && !self.sidecar.reserve_mode() {
+                self.sidecar.enter_reserve();
+                bail!("audit storage: {left} B left before the final reserve, below the {AUDIT_BATCH_RESERVE} B batch reserve");
+            }
+        }
+        let audit_before = self.sidecar.total();
+        let (missed, missed_release_expiries) = self.missed(now)?;
+        let cancels: Vec<PermitId> = std::mem::take(&mut self.cancels).into_iter().collect();
         let batch = self.batches + 1;
         // All completions and returns of this wake first, then the owner's
         // own stop requests for keys still outstanding at the batch start.
-        let (callbacks, terminal) = self.translate(batch)?;
-        if callbacks.is_empty() && !due_internal && !due_rates && !due_reports && !due_shutdown
-            && cancels.is_empty() {
+        let (callbacks, terminal) = self.translate(batch, batch_abs)?;
+        if callbacks.is_empty() && !due {
             // Only sidecar-level notes (claims, duplicates): no crate input.
             self.sidecar.flush()?;
             return Ok(None);
@@ -242,12 +365,13 @@ impl Owner<'_> {
         let mut events = Vec::new();
         let mut cancel_rows = Vec::new();
         for k in cancels {
-            match self.writers.get(&k) {
-                Some(w) if w.ret.stop.load(Ordering::SeqCst) != ticket::STOP_NONE => {
+            match self.writers.get_mut(&k) {
+                Some(w) if w.ret.stop.load(Ordering::SeqCst) != STOP_NONE => {
                     cancel_rows.push((k, "stop already requested"));
                 }
                 Some(w) if w.terminal.is_none() || terminal.contains(&k) => {
                     w.ret.stop.store(STOP_CANCEL, Ordering::SeqCst);
+                    w.stop_us = Some(now_us());
                     events.push(Event::CancelPermit(k));
                     cancel_rows.push((k, "submitted"));
                 }
@@ -275,9 +399,14 @@ impl Owner<'_> {
         // failure (including a failed drain) never loses the batch.
         self.sidecar.input(batch, &input)?;
         self.sidecar.row(json!({
-            "rec":"s2a_wake", "batch":batch, "trigger":trigger, "requested_us":requested,
-            "actual_us":now, "lag_us":requested.map(|r| now.saturating_sub(r)),
-            "missed_boundaries":missed, "observations":observations, "cancels":format!("{cancel_rows:?}"),
+            "rec":"s2a_wake", "batch":batch, "trigger":trigger, "armed_target_us":armed,
+            "requested_us":requested, "actual_us":now, "batch_abs_us":batch_abs,
+            "lag_us":requested.map(|r| now.saturating_sub(r)),
+            "missed_boundaries":missed, "missed_release_expiries":missed_release_expiries,
+            "missed_order":"first-order: parked-state boundaries plus purge instants of releases missed in this gap; contingent flips unknown",
+            "observations":observations,
+            "cancels":cancel_rows.iter().map(|(k, why)| json!({"token":key(*k), "result":why})).collect::<Vec<_>>(),
+            "shutdown":due_shutdown.then(|| if self.early_stop_us.is_some_and(|s| s < self.horizon_us && now >= s) {"early_stop"} else {"horizon"}),
         }))?;
         let (b, admissions) = match self.journal.batch(&input) {
             Ok(result) => result,
@@ -288,24 +417,41 @@ impl Owner<'_> {
                 bail!("batch {batch} rejected by the decision crate: {why}");
             }
         };
+        self.sidecar.set_journal_bytes(self.journal.record_len() as u64);
         ensure!(b.batch == batch, "batch numbering drift");
         self.batches = batch;
         self.last_batch_us = Some(now);
+        let stamp = batch_abs.unwrap_or_else(now_us);
         let mut applied = Applied { batch, ..Default::default() };
+        let mut credit_error = None;
         for action in &b.actions {
-            match *action {
+            match action {
                 Action::Enqueue(id) => {
-                    let class = self.content.by_id[&id].class();
-                    self.queue.insert(id, class);
+                    let class = self.content.by_id[id].class();
+                    self.queue.insert(*id, class);
                 }
                 Action::Retire(id, _) => {
-                    self.queue.remove(&id);
+                    self.queue.remove(id);
                 }
-                Action::CreditReturn(k, ..) => {
-                    let w = self.writers.remove(&k).context("credit return for an unknown writer")?;
-                    ensure!(w.terminal.is_some(), "credit returned before the writer's terminal");
-                    self.settled.insert(k, w);
-                    applied.settled.push(k);
+                Action::CreditReturn(k, ..) => match self.writers.remove(k) {
+                    Some(w) if w.terminal.is_some() => {
+                        self.settled.insert(*k, w);
+                        applied.settled.push(*k);
+                    }
+                    Some(w) => {
+                        self.writers.insert(*k, w);
+                        credit_error.get_or_insert(format!("credit returned before the writer's terminal: {k:?}"));
+                    }
+                    None => {
+                        credit_error.get_or_insert(format!("credit return for an unknown writer: {k:?}"));
+                    }
+                },
+                // S5: any installation rejection is fatal.
+                Action::RejectReport(seq, why) => {
+                    self.fault(stamp, "input", format!("scripted report {seq} rejected at installation: {why}"));
+                }
+                Action::RejectRates(sample) => {
+                    self.fault(stamp, "input", format!("scripted rates sampled at {sample} rejected at installation"));
                 }
                 _ => {}
             }
@@ -318,22 +464,47 @@ impl Owner<'_> {
                     continue;
                 };
                 w.ret.stop.store(if why == Stop::Shutdown { STOP_SHUTDOWN } else { STOP_CANCEL }, Ordering::SeqCst);
+                w.stop_us.get_or_insert(now_us());
                 let revoke = if why == Stop::Shutdown { Revoke::Teardown } else { Revoke::Skip };
                 if !self.claims.revoke(w.kind, w.group, revoke) {
                     if let Some(tx) = w.ret.stop_tx.take() {
                         // A writer that already finished has dropped its
                         // receiver; its own terminal is in its channel.
                         let delivered = tx.send(()).is_ok();
-                        self.sidecar.row(json!({"rec":"s2a_stop", "batch":batch, "token":k,
-                            "why":format!("{why:?}"), "delivered":delivered}))?;
+                        self.sidecar.row(json!({"rec":"s2a_stop", "batch":batch, "token":key(k),
+                            "why":format!("{why:?}"), "delivered":delivered,
+                            "scope":"reset 0x1 only if the stream was already open; before open the attempt is dropped"}))?;
                     }
                 }
                 applied.stops_forwarded.push((k, why));
             }
         }
+        // S7: guards for the whole returned batch before any fallible exposure.
+        let mut staged = VecDeque::new();
+        let mut stage_error = None;
         for a in admissions.iter().copied() {
             self.queue.remove(&a.token.id);
-            self.expose(batch, now, a)?;
+            if stage_error.is_some() {
+                self.orphans.push(a.token);
+                continue;
+            }
+            match self.stage(batch, now, a) {
+                Ok(s) => staged.push_back(s),
+                Err(error) => {
+                    self.orphans.push(a.token);
+                    stage_error = Some(error);
+                }
+            }
+        }
+        let mut expose_error = stage_error;
+        while let Some(s) = staged.pop_front() {
+            if expose_error.is_some() {
+                self.retire_unexposed(s)?;
+                continue;
+            }
+            if let Err(error) = self.expose(s) {
+                expose_error = Some(error);
+            }
         }
         applied.admissions = admissions;
         applied.actions = b.actions.clone();
@@ -342,40 +513,71 @@ impl Owner<'_> {
         for c in self.queue.values() {
             depth[class_index(*c)] += 1;
         }
-        let retained = self.retained_bytes();
+        let unsettled = self.unsettled_bytes();
         self.high_queue = self.high_queue.max(self.queue.len());
         self.high_writers = self.high_writers.max(self.writers.len());
-        self.high_retained = self.high_retained.max(retained);
+        self.high_unsettled_bytes = self.high_unsettled_bytes.max(unsettled);
         self.sidecar.row(json!({
             "rec":"s2a_state", "batch":batch, "t_us":now, "queue":{"tick":depth[0], "base":depth[1], "optional":depth[2]},
-            "outstanding":s.outstanding(), "balances":s.balances(), "retained_bytes":retained,
-            "unclaimed":self.claims.len(), "journal_bytes":self.journal.record_len(),
+            "outstanding":s.outstanding(), "balances":s.balances(), "unsettled_writer_bytes":unsettled,
+            "track_history_bytes":self.history_bytes, "unsettled_writers":self.writers.len(),
+            "settled_records":self.settled.len(), "unclaimed":self.claims.len(),
+            "journal_bytes":self.journal.record_len(), "audit_bytes":self.sidecar.total(),
         }))?;
         self.sidecar.flush()?;
-        let audit = self.journal.record_len() as u64 + self.sidecar.bytes();
+        if let Some(error) = credit_error {
+            bail!("{error}");
+        }
+        if let Some(error) = expose_error {
+            return Err(error);
+        }
+        // Runtime guards; the preflight makes each unreachable.
         ensure!(self.queue.len() <= self.caps.queue_keys, "application queue cap exceeded");
-        ensure!(self.writers.len() <= self.caps.pending_tasks, "pending writer cap exceeded");
-        ensure!(retained <= self.caps.retained_bytes, "retained byte cap exceeded");
-        ensure!(audit <= self.caps.audit_bytes, "audit storage cap exceeded");
+        ensure!(self.writers.len() <= self.caps.unsettled_writers, "unsettled writer cap exceeded");
+        ensure!(unsettled <= self.caps.unsettled_writer_bytes, "unsettled writer byte cap exceeded");
+        ensure!(self.history_bytes <= self.caps.track_history_bytes, "track history byte cap exceeded");
+        let grew = self.sidecar.total().saturating_sub(audit_before);
+        ensure!(grew <= AUDIT_BATCH_RESERVE, "batch {batch} wrote {grew} audit bytes, above its {AUDIT_BATCH_RESERVE} B reserve");
         Ok(Some(applied))
     }
 
-    /// Reserve-then-expose: the crate has already committed the permit. The
-    /// ticket is in the claim table before the subgroup is visible.
-    fn expose(&mut self, batch: u64, now: u64, a: Admission) -> Result<()> {
+    /// The guard of one committed admission: its ticket and writer record
+    /// exist before anything of the batch is exposed (S7).
+    fn stage(&mut self, batch: u64, now: u64, a: Admission) -> Result<(Ticket, Value)> {
         let k = a.token;
-        let content = self.content.clone();
-        let e = content.by_id.get(&k.id).context("admission outside the content plan")?;
+        let e = self.content.by_id.get(&k.id).context("admission outside the content plan")?;
         ensure!(a.bytes == e.row.bytes, "admission bytes differ from the plan");
         let (ticket, ret) = ticket::pair(k, e.row.kind, e.row.group, e.row.bytes, self.wake.clone());
-        let writer = Writer { kind: e.row.kind, group: e.row.group, w: e.row.bytes, ret,
-            opened: false, started: false, prefix: 0, terminal: None, claimed: false };
-        ensure!(self.writers.insert(k, writer).is_none(), "duplicate permit");
-        let mut row = json!({"rec":"s2a_expose", "batch":batch, "token":k, "id":k.id,
+        let row = json!({"rec":"s2a_expose", "batch":batch, "token":key(k), "id":k.id,
             "kind":e.row.kind, "index":e.row.index, "bytes":e.row.bytes, "class":format!("{:?}", a.class),
             "release_us":e.release_us, "grant_us":now, "release_wait_us":a.release_wait_us,
             "enqueue_wait_us":a.enqueue_wait_us, "payload_sha256":e.row.payload_sha256,
             "source_sha256":e.source_sha256});
+        let writer = Writer { kind: e.row.kind, group: e.row.group, w: e.row.bytes, ret,
+            opened: false, started: false, prefix: 0, terminal: None, claimed: false, stop_us: None };
+        ensure!(self.writers.insert(k, writer).is_none(), "duplicate permit");
+        Ok((ticket, row))
+    }
+
+    /// A staged admission that will not be exposed because an earlier
+    /// exposure of its batch failed: stop it locally and retire it.
+    fn retire_unexposed(&mut self, (ticket, mut row): (Ticket, Value)) -> Result<()> {
+        if let Some(w) = self.writers.get_mut(&ticket.token) {
+            w.ret.stop.store(STOP_CLEANUP, Ordering::SeqCst);
+            w.stop_us = Some(now_us());
+        }
+        ticket.revoke(Revoke::Cleanup);
+        row["result"] = json!("not exposed: retired by cleanup after an earlier exposure of this batch failed");
+        self.sidecar.row(row)
+    }
+
+    /// Reserve-then-expose: the crate has already committed the permit and
+    /// the guard exists. The ticket is in the claim table before the
+    /// subgroup is visible.
+    fn expose(&mut self, (ticket, mut row): (Ticket, Value)) -> Result<()> {
+        let k = ticket.token;
+        let content = self.content.clone();
+        let e = content.by_id.get(&k.id).context("admission outside the content plan")?;
         if !self.routes.contains(&e.row.kind) {
             ticket.revoke(Revoke::NoRoute);
             row["result"] = json!("no_route");
@@ -392,9 +594,16 @@ impl Owner<'_> {
         };
         if let Err(ticket) = self.claims.insert(ticket) {
             ticket.revoke(Revoke::Expose);
+            row["result"] = json!("duplicate claim key");
+            self.sidecar.row(row)?;
             bail!("duplicate claim key for object {}", k.id);
         }
-        let track = self.tracks.get_mut(&e.row.kind).context("missing track writer")?;
+        let Some(track) = self.tracks.get_mut(&e.row.kind) else {
+            self.claims.revoke(e.row.kind, e.row.group, Revoke::Expose);
+            row["result"] = json!("missing track writer");
+            self.sidecar.row(row)?;
+            bail!("missing track writer for object {}", k.id);
+        };
         let exposed = (|| {
             let mut group = track.create(Subgroup {
                 group_id: e.row.group, subgroup_id: 0, priority: u8::from(e.row.kind != Kind::Tick),
@@ -406,13 +615,51 @@ impl Owner<'_> {
         })();
         row["expose_us"] = json!(now_us());
         match exposed {
-            Ok(()) => row["result"] = json!("visible"),
+            Ok(()) => {
+                // The track store keeps this object after settlement (S8).
+                self.history_bytes += u64::from(e.row.bytes);
+                row["result"] = json!("visible");
+            }
             Err(error) => {
                 self.claims.revoke(e.row.kind, e.row.group, Revoke::Expose);
                 row["result"] = json!(format!("subgroup creation failed: {error}"));
             }
         }
         self.sidecar.row(row)
+    }
+
+    /// Full keys still unsettled (for a failed drain, S7).
+    pub fn outstanding_keys(&self) -> Vec<Value> {
+        let mut out: Vec<Value> = self.writers.iter().map(|(k, w)| json!({"token":key(*k), "kind":w.kind,
+            "group":w.group, "claimed":w.claimed, "opened":w.opened, "prefix":w.prefix,
+            "terminal_seen":w.terminal.map(|t| format!("{t:?}")),
+            "stop":w.ret.stop.load(Ordering::SeqCst), "stop_us":w.stop_us})).collect();
+        out.extend(self.orphans.iter().map(|k| json!({"token":key(*k), "orphan":"committed without a writer record"})));
+        out
+    }
+
+    /// Stop every unsettled writer locally for the bounded cleanup of an
+    /// error exit (S7): unclaimed tickets are revoked at once, claimed
+    /// writers get their stop signal. Keys already stopped keep their stop.
+    pub fn stop_all_for_cleanup(&mut self) -> usize {
+        let mut stopped = 0;
+        let now = now_us();
+        for w in self.writers.values_mut() {
+            if w.terminal.is_some() {
+                continue;
+            }
+            if w.ret.stop.load(Ordering::SeqCst) == STOP_NONE {
+                w.ret.stop.store(STOP_CLEANUP, Ordering::SeqCst);
+                w.stop_us = Some(now);
+            }
+            if !self.claims.revoke(w.kind, w.group, Revoke::Cleanup) {
+                if let Some(tx) = w.ret.stop_tx.take() {
+                    let _ = tx.send(());
+                }
+            }
+            stopped += 1;
+        }
+        stopped
     }
 }
 

@@ -78,23 +78,34 @@ fn owner_for<'a>(parts: &[(Part, Kind)], optional_bytes: u64, sidecar: &'a mut S
     for (p, kind) in parts {
         let index = if *kind == Kind::Tick { p.id } else { p.i };
         let row = opportunity("test", *kind, index, T0, p.w, 17).unwrap();
-        by_id.insert(p.id, Entry { id: p.id, row, release_us: p.r.div_ceil(1000) * 1000, source_sha256: None });
+        by_id.insert(p.id, Entry { id: p.id, row, release_us: p.r.div_ceil(1000) * 1000, expiry_us: p.expiry,
+            source_sha256: None });
     }
     Owner {
         journal, content: Arc::new(Content { by_id, seed: 17 }), claims, wake, writers: BTreeMap::new(),
         settled: BTreeMap::new(), tracks: BTreeMap::new(), routes: BTreeSet::new(), sidecar,
-        caps: super::profile::Caps { queue_keys: 64, pending_tasks: 16, retained_bytes: 1 << 30,
-            audit_bytes: 1 << 30, drain_us: 1_000_000 },
-        rates: VecDeque::new(), reports: VecDeque::new(), horizon_us: 10_000_000, shutdown_sent: false,
-        cancels: BTreeSet::new(), queue: BTreeMap::new(), buffered: Vec::new(), last_batch_us: None,
-        high_queue: 0, high_writers: 0, high_retained: 0, anomalies: 0, batches: 0,
+        caps: super::profile::Caps { queue_keys: 64, unsettled_writers: 16, unsettled_writer_bytes: 1 << 30,
+            track_history_bytes: 1 << 30, audit_bytes: 1 << 30, drain_us: 1_000_000 },
+        rates: VecDeque::new(), reports: VecDeque::new(), horizon_us: 10_000_000, early_stop_us: None,
+        shutdown_sent: false, cancels: BTreeSet::new(), queue: BTreeMap::new(), buffered: Vec::new(),
+        last_batch_us: None, high_queue: 0, high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0,
+        anomalies: 0, batches: 0, faults: Vec::new(), orphans: Vec::new(), t0_us: T0,
     }
 }
 
-fn sidecar(name: &str) -> Sidecar {
+fn sidecar_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("s2a-{name}-{}-{}", std::process::id(), now_us()));
     std::fs::create_dir(&dir).unwrap();
+    dir
+}
+
+fn sidecar(name: &str) -> Sidecar {
+    let dir = sidecar_dir(name);
     Sidecar::new("test", &dir.join("events.jsonl"), &dir.join("inputs.jsonl")).unwrap()
+}
+
+fn faults(owner: &Owner<'_>) -> Vec<String> {
+    owner.faults.iter().map(|f| f.what.clone()).collect()
 }
 
 enum PeerCmd { Freeze(u64), Close }
@@ -246,6 +257,9 @@ async fn no_route_settles_without_exposure() {
     let a = owner.wake(1, "writer", None).unwrap().unwrap();
     assert_eq!(completions(&a), [(362, Terminal::NoRoute, 0)]);
     assert_eq!(owner.journal.state().outstanding(), 0);
+    // S3: NoRoute fails the run in this fixed topology, by full key and time.
+    let f = faults(&owner);
+    assert!(f.len() == 1 && f[0].starts_with("NoRoute for PermitId") && f[0].contains("id: 362"), "{f:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -269,6 +283,7 @@ async fn cancel_during_a_blocked_open_keeps_the_charge_until_the_writer_drops() 
         let done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(361, Terminal::TaskDrop, 0)]);
         assert!(!rows.iter().flat_map(|a| &a.actions).any(|x| matches!(x, Action::Open(_))));
+        assert!(owner.faults.is_empty(), "TaskDrop after a local Cancel stop is expected: {:?}", faults(&owner));
     }).await.unwrap();
 }
 
@@ -330,7 +345,7 @@ async fn shutdown_keeps_the_charge_until_the_writer_confirms() {
         let (_ep, _tasks) = connect(47226, 10_000_000, &mut owner, &[Kind::Pc2]).await;
         owner.wake(0, "test", None).unwrap().unwrap();
         buffered_until(&mut owner, |n| *n == Note::Claimed).await;
-        owner.horizon_us = 1;
+        owner.early_stop_us = Some(1);
         let a = owner.wake(1, "test", None).unwrap().unwrap();
         assert!(a.actions.iter().any(|x| matches!(x, Action::StopRequested(_, mv_chooser::Stop::Shutdown))));
         assert!(owner.journal.state().closing() && !owner.closed());
@@ -339,6 +354,8 @@ async fn shutdown_keeps_the_charge_until_the_writer_confirms() {
         let rows = run_until(&mut owner, &mut t, |o| o.closed()).await;
         let done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(362, Terminal::Shutdown, 0)]);
+        assert!(owner.faults.is_empty(), "Shutdown after the requested teardown is expected: {:?}", faults(&owner));
+        assert_eq!(owner.horizon_us, 10_000_000, "the configured horizon is not mutated");
         owner.journal.state().drain().unwrap();
     }).await.unwrap();
 }
@@ -363,6 +380,8 @@ async fn teardown_settles_unclaimed_and_dropped_writers_through_their_guards() {
         let rows = run_until(&mut owner, &mut t, |o| o.settled.contains_key(&k1)).await;
         let mut done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(361, Terminal::TaskDrop, 0)]);
+        assert!(faults(&owner).iter().any(|f| f.contains("TaskDrop without a prior local stop")),
+            "a writer dropped without a local stop fails the run: {:?}", faults(&owner));
         assert_eq!(owner.claims.len(), 1, "pc2 was admitted and waits unclaimed");
         // The next admission (pc2) is never claimed; teardown revokes it.
         let revoked = owner.claims.revoke_all(ticket::Revoke::Teardown);
@@ -433,7 +452,7 @@ fn a_lost_writer_callback_keeps_the_owner_open_and_drain_fails_closed() {
         // A writer that vanishes without its guard (never possible for a
         // real ticket, which reports on drop) leaves the permit charged.
         std::mem::forget(owner.claims.take(Kind::Pc1, 0).unwrap());
-        owner.horizon_us = 5;
+        owner.early_stop_us = Some(5);
         owner.wake(5, "test", None).unwrap().unwrap();
         assert!(owner.journal.state().closing() && !owner.closed());
         assert!(owner.journal.state().drain().is_err());
@@ -456,6 +475,7 @@ fn cancel_of_an_unclaimed_permit_is_a_skip() {
         assert!(completions(&a).is_empty() && owner.claims.len() == 0, "revoked under the lock, not yet settled");
         let b = owner.wake(2, "writer", None).unwrap().unwrap();
         assert_eq!(completions(&b), [(361, Terminal::Skip, 0)]);
+        assert!(owner.faults.is_empty(), "a policy Skip after a local cancel is expected: {:?}", faults(&owner));
     });
 }
 
@@ -471,6 +491,7 @@ async fn a_blocked_open_past_the_delivery_timeout_is_a_timeout() {
         let rows = run_until(&mut owner, &mut t, |o| o.journal.state().outstanding() == 0).await;
         let done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(361, Terminal::Timeout, 0)]);
+        assert!(faults(&owner).iter().any(|f| f.starts_with("Timeout for")), "{:?}", faults(&owner));
     }).await.unwrap();
 }
 
@@ -488,13 +509,24 @@ async fn a_connection_lost_during_open_is_an_open_error() {
         let rows = run_until(&mut owner, &mut t, |o| o.journal.state().outstanding() == 0).await;
         let done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(361, Terminal::OpenError, 0)]);
+        assert!(faults(&owner).iter().any(|f| f.starts_with("OpenError for")), "{:?}", faults(&owner));
     }).await.unwrap();
 }
 
+/// How the stand-in relay ends its side before the publisher's horizon.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PeerEnd {
+    /// Close the QUIC connection.
+    Close,
+    /// Unsubscribe every track (drop the subscriptions), keep the connection
+    /// for 800 ms, then drop it.
+    Unsubscribe,
+}
+
 /// A stand-in for the default relay on its own thread: acknowledge the
-/// namespace, subscribe parameter-free to the four tracks, drain, then close
-/// the connection at `close_at_us` (absolute monotonic µs).
-fn spawn_relay_peer(port: u16, close_at_us: u64) {
+/// namespace, subscribe parameter-free to the four tracks, drain, then end
+/// at `end_at_us` (absolute monotonic µs) as `how` says.
+fn spawn_relay_peer(port: u16, end_at_us: u64, how: PeerEnd) {
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
@@ -522,7 +554,12 @@ fn spawn_relay_peer(port: u16, close_at_us: u64) {
                     }
                 });
             }
-            super::super::until(close_at_us).await;
+            super::super::until(end_at_us).await;
+            if how == PeerEnd::Unsubscribe {
+                drop(handles);
+                tokio::time::sleep(Duration::from_millis(800)).await;
+                return;
+            }
             keep.close(1, "peer closed before the horizon");
             tokio::time::sleep(Duration::from_millis(300)).await;
             drop((handles, announced));
@@ -531,48 +568,418 @@ fn spawn_relay_peer(port: u16, close_at_us: u64) {
     ready_rx.recv().unwrap();
 }
 
+/// Profiles generated by `scripts/mv_2a/make_profiles.py` for this round.
+const FIX_PROFILE_DIR: &str = "/home/yjlee/바탕화면/Skew/analysis_workspace/20261212_mv_bed/cutb/s2a_fix/profile";
+
+fn fix_profile_value() -> serde_json::Value {
+    let source = Path::new(FIX_PROFILE_DIR).join(format!("verification_profile_PR {}.json", super::LABEL));
+    serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap()
+}
+
+/// The launcher's role in a test: the canonical PR profile with a test
+/// horizon, written create-only, and the digest of the bytes written.
+fn test_profile(dir: &Path, horizon_us: u64) -> (std::path::PathBuf, String) {
+    let mut profile = fix_profile_value();
+    profile["horizon_us"] = serde_json::json!(horizon_us);
+    let bytes = serde_json::to_vec(&profile).unwrap();
+    let path = dir.join("profile.json");
+    std::fs::File::create_new(&path).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    (path, sha256(&bytes))
+}
+
+fn bed_plan_file(dir: &Path, run_id: &str, seed: u64) -> std::path::PathBuf {
+    let plan = dir.join("plan.json");
+    std::fs::write(&plan, serde_json::json!({"run_id":run_id,"frames":120,"fps":30,"tick_hz":90,
+        "bytes":{"pc0":11000,"pc1":30000,"pc2":50000,"tick":210},"seed":seed,"drain_us":1500000})
+        .to_string()).unwrap();
+    plan
+}
+
+/// Test-only timing injection (S2 reproductions): pause the owner thread
+/// once, inside a timer-triggered wake whose time falls in the range.
+static OWNER_PAUSE: std::sync::Mutex<Option<(String, std::ops::Range<u64>, u64, bool)>> = std::sync::Mutex::new(None);
+
+pub(super) fn owner_pause_hook(run_id: &str, trigger: &str, rel_us: u64) {
+    let pause = {
+        let mut guard = OWNER_PAUSE.lock().unwrap();
+        match guard.as_mut() {
+            Some((id, range, ms, fired)) if !*fired && id == run_id && trigger == "timer" && range.contains(&rel_us) => {
+                *fired = true;
+                Some(*ms)
+            }
+            _ => None,
+        }
+    };
+    if let Some(ms) = pause {
+        eprintln!("test owner pause {} ms at rel {rel_us}", ms);
+        std::thread::sleep(Duration::from_millis(ms));
+    }
+}
+
+struct E2e {
+    result: anyhow::Result<()>,
+    rows: Vec<serde_json::Value>,
+    dir: std::path::PathBuf,
+    t0: u64,
+    horizon_abs: u64,
+}
+
+async fn run_e2e(run_id: &str, port: u16, horizon_us: u64, end_rel_us: u64, how: PeerEnd,
+                 pause: Option<(std::ops::Range<u64>, u64)>) -> E2e {
+    let dir = sidecar_dir(&format!("e2e-{run_id}"));
+    let (profile_path, digest) = test_profile(&dir, horizon_us);
+    let plan = bed_plan_file(&dir, run_id, 20261212);
+    *OWNER_PAUSE.lock().unwrap() = pause.map(|(range, ms)| (run_id.to_owned(), range, ms, false));
+    let t0 = now_us() + 1_500_000;
+    spawn_relay_peer(port, t0 + end_rel_us, how);
+    let common = super::super::Common::try_parse_from([
+        "mv_pub", "--relay-url", &format!("https://127.0.0.1:{port}"), "--namespace", &format!("skew-mv-{run_id}"),
+        "--run-dir", dir.to_str().unwrap(), "--run-id", run_id, "--plan", plan.to_str().unwrap(),
+        "--t0-us", &t0.to_string(), "--bind", &format!("127.0.0.1:{}", port + 1),
+    ]).unwrap();
+    let result = super::publish_s2a(common, profile_path, digest).await;
+    *OWNER_PAUSE.lock().unwrap() = None;
+    let events = std::fs::read_to_string(super::Files::new(&dir).events).unwrap();
+    let rows = events.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    E2e { result, rows, dir, t0, horizon_abs: t0 + horizon_us }
+}
+
+fn footer(e: &E2e) -> &serde_json::Value {
+    e.rows.iter().rfind(|r| r["rec"] == "s2a_done").expect("footer")
+}
+
 /// R7 / CR1 end to end: a connection lost before the horizon is recorded as
 /// the first fatal failure, kept through shutdown, and every permit still
-/// settles (no fail-closed drain) with the decision log completed.
+/// settles through the one bounded cleanup with the decision log completed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_connection_lost_before_the_horizon_is_kept_as_the_first_failure_end_to_end() {
     tokio::time::timeout(Duration::from_secs(20), async {
-        let s2a = Path::new("/home/yjlee/바탕화면/Skew/analysis_workspace/20261212_mv_bed/cutb/s2a/profile");
-        let source = s2a.join(format!("verification_profile_PR {}.json", super::LABEL));
-        let mut profile: serde_json::Value = serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
-        profile["horizon_us"] = serde_json::json!(2_000_000);
-        let dir = std::env::temp_dir().join(format!("s2a-e2e-{}-{}", std::process::id(), now_us()));
-        std::fs::create_dir(&dir).unwrap();
-        let profile_path = dir.join("profile.json");
-        std::fs::write(&profile_path, serde_json::to_vec(&profile).unwrap()).unwrap();
-        let plan = dir.join("plan.json");
-        std::fs::write(&plan, serde_json::json!({"run_id":"e2e","frames":120,"fps":30,"tick_hz":90,
-            "bytes":{"pc0":11000,"pc1":30000,"pc2":50000,"tick":210},"seed":20261212,"drain_us":1500000})
-            .to_string()).unwrap();
-        let t0 = now_us() + 1_500_000;
-        spawn_relay_peer(47244, t0 + 500_000);
-        let common = super::super::Common::try_parse_from([
-            "mv_pub", "--relay-url", "https://127.0.0.1:47244", "--namespace", "skew-mv-e2e",
-            "--run-dir", dir.to_str().unwrap(), "--run-id", "e2e", "--plan", plan.to_str().unwrap(),
-            "--t0-us", &t0.to_string(), "--bind", "127.0.0.1:47245",
-        ]).unwrap();
-        let result = super::publish_s2a(common, profile_path).await;
-        assert!(result.is_err(), "a lost connection must fail the run");
-        let events = std::fs::read_to_string(super::Files::new(&dir).events).unwrap();
-        let rows: Vec<serde_json::Value> = events.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
-        let mut failures: Vec<_> = rows.iter().filter(|r| r["rec"] == "s2a_failure").collect();
-        failures.sort_by_key(|r| r["t_us"].as_u64().unwrap());
-        let first = failures.first().expect("failure rows");
-        assert_eq!(first["fatal"], true);
-        assert_eq!(first["before_horizon"], true);
-        assert!(first["t_us"].as_u64().unwrap() >= t0 + 500_000);
-        let done = rows.iter().rfind(|r| r["rec"] == "s2a_done").unwrap();
+        let e = run_e2e("e2e", 47244, 2_000_000, 500_000, PeerEnd::Close, None).await;
+        assert!(e.result.is_err(), "a lost connection must fail the run");
+        let done = footer(&e);
         assert_eq!(done["status"], "error");
-        assert_eq!(done["first_failure"], first["what"]);
+        let first_at = done["first_failure_at"]["t_us"].as_u64().unwrap();
+        assert!(first_at >= e.t0 + 500_000 && first_at < e.horizon_abs, "first failure {first_at} before the horizon");
+        let session = e.rows.iter().find(|r| r["rec"] == "s2a_task_end" && r["task"] == "session").expect("session joined");
+        assert_eq!(session["class"], "fault");
+        assert!(session["end_us"].as_u64().unwrap() < e.horizon_abs, "in-task stamp before the horizon");
         assert_eq!(done["summary"]["outstanding"], 0, "every permit settled");
         assert_eq!(done["summary"]["replay_exact"], true);
-        assert!(!events.contains("drain failed closed"));
-        assert!(rows.iter().any(|r| r["rec"] == "s2a_shutdown"));
-        assert!(super::Files::new(&dir).decisions.exists());
+        assert!(e.rows.iter().any(|r| r["rec"] == "s2a_early_stop"), "the fault requested the early stop");
+        let bound = e.rows.iter().find(|r| r["rec"] == "s2a_bound").unwrap();
+        assert_eq!(bound["horizon_us"], 2_000_000, "configured horizon recorded unchanged");
+        assert!(super::Files::new(&e.dir).decisions.exists());
+        // Every task, the session included, was joined before the footer.
+        let ends: Vec<_> = e.rows.iter().filter(|r| r["rec"] == "s2a_task_end").collect();
+        assert_eq!(ends.len(), 5, "four serve tasks and the session");
     }).await.unwrap();
+}
+
+/// Review rv_s2a Critical 1 (`rv_lag`): the session ends ~180 ms before the
+/// horizon while the owner is paused past the horizon (test-only timing
+/// injection). The in-task stamp keeps it as a fault; the footer names it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rv_lag_a_session_end_before_the_horizon_survives_a_late_owner() {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let e = run_e2e("rvlag", 47246, 400_000, 220_000, PeerEnd::Close, Some((100_000..170_000, 400))).await;
+        eprintln!("rv_lag outcome {:?} dir {:?}", e.result, e.dir);
+        assert!(e.result.is_err(), "a prior network exit must fail the run");
+        let done = footer(&e);
+        assert_eq!(done["status"], "error");
+        let session = e.rows.iter().find(|r| r["rec"] == "s2a_task_end" && r["task"] == "session").expect("session joined");
+        let end = session["end_us"].as_u64().unwrap();
+        assert_eq!(session["how"], "own");
+        assert_eq!(session["class"], "fault");
+        assert!(end < e.horizon_abs, "session ended {} µs before the horizon", e.horizon_abs - end);
+        let row = e.rows.iter().find(|r| r["rec"] == "s2a_failure" && r["kind"] == "task"
+            && r["what"].as_str().unwrap().starts_with("session ended")).expect("session fault row");
+        assert_eq!(row["before_horizon"], true);
+        assert!(done["first_failure_at"]["t_us"].as_u64().unwrap() <= end, "the earliest fault is named");
+    }).await.unwrap();
+}
+
+/// Review rv_s2a Critical 1 (`rv_unsubscribe`): the peer unsubscribes all
+/// four tracks before the horizon; the serve tasks end by themselves
+/// (Cancel) while the owner is paused. They are faults, not `after_close`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rv_unsubscribe_route_ends_before_the_horizon_fail_the_run() {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let e = run_e2e("rvunsub", 47248, 400_000, 220_000, PeerEnd::Unsubscribe, Some((100_000..170_000, 400))).await;
+        eprintln!("rv_unsubscribe outcome {:?} dir {:?}", e.result, e.dir);
+        assert!(e.result.is_err(), "a prior route exit must fail the run");
+        let done = footer(&e);
+        assert_eq!(done["status"], "error");
+        let serve: Vec<_> = e.rows.iter().filter(|r| r["rec"] == "s2a_task_end"
+            && r["task"].as_str().unwrap().starts_with("serve ") && r["how"] == "own").collect();
+        assert!(!serve.is_empty(), "serve tasks ended by themselves");
+        for r in &serve {
+            assert_eq!(r["class"], "fault", "{r}");
+            assert!(r["end_us"].as_u64().unwrap() < e.horizon_abs);
+        }
+        assert!(done["first_failure_at"]["t_us"].as_u64().unwrap() < e.horizon_abs);
+    }).await.unwrap();
+}
+
+/// Review checked.rs: a post-open Error after 40 B concurrent with a cancel
+/// settles once as LocalFailure(40) with one full credit return, the stop
+/// suppressed; and LocalFailure fails the run by full key (S3).
+#[tokio::test]
+async fn local_failure_after_a_partial_prefix_with_a_concurrent_cancel() {
+    use moq_transport::session::{HandoffStatus, ObjectHandoff};
+    let mut s = sidecar("rv-prefix");
+    let mut o = owner_for(&[part(Kind::Pc1, 0, 100)], 100, &mut s, Claims::default(), Arc::new(Notify::new()));
+    let _r = local_track(&mut o, Kind::Pc1);
+    let k = o.wake(0, "grant", None).unwrap().unwrap().admissions[0].token;
+    let mut t = Box::new(o.claims.take(Kind::Pc1, 0).unwrap());
+    t.opened(); t.first_write(); t.accepted(40);
+    o.wake(1, "partial", None).unwrap();
+    assert_eq!(o.journal.state().balances()[2].bytes, 0);
+    o.request_cancel(k);
+    t.finish(HandoffStatus::Error);
+    let a = o.wake(2, "cancel_error", None).unwrap().unwrap();
+    assert_eq!(completions(&a), [(361, Terminal::LocalFailure, 40)]);
+    assert_eq!(a.stops_suppressed, [k]);
+    assert_eq!(a.actions.iter().filter(|x| matches!(x, Action::CreditReturn(key, _, 100) if key == &k)).count(), 1);
+    assert_eq!(o.journal.state().balances()[2].bytes, 100);
+    assert_eq!(o.journal.state().outstanding(), 0);
+    let f = faults(&o);
+    assert!(f.len() == 1 && f[0].starts_with("LocalFailure for") && f[0].contains("id: 361"), "{f:?}");
+}
+
+/// Review checked.rs: a track whose reader is gone before exposure gives
+/// LocalFailure, which is now a fault of the run (it was silent before).
+#[tokio::test]
+async fn local_failure_when_the_track_reader_is_gone_fails_the_run() {
+    let mut s = sidecar("rv-gone");
+    let mut o = owner_for(&[part(Kind::Pc1, 0, 100)], 100, &mut s, Claims::default(), Arc::new(Notify::new()));
+    drop(local_track(&mut o, Kind::Pc1));
+    o.wake(0, "grant", None).unwrap();
+    assert_eq!(o.journal.state().outstanding(), 1);
+    let a = o.wake(2, "gone", None).unwrap().unwrap();
+    assert_eq!(completions(&a), [(361, Terminal::LocalFailure, 0)]);
+    assert_eq!(o.journal.state().outstanding(), 0);
+    assert!(faults(&o).iter().any(|f| f.starts_with("LocalFailure for")), "{:?}", faults(&o));
+}
+
+/// Review checked.rs `rv_content_failure_bails`, inverted (S7): the whole
+/// returned batch gets guards before any exposure, so after a failed
+/// content check every committed permit has a writer record and settles
+/// through the cleanup (none outstanding after the stop).
+#[tokio::test]
+async fn a_content_failure_after_commitment_settles_every_permit_of_the_batch() {
+    let mut s = sidecar("rv-content");
+    let mut o = owner_for(&[part(Kind::Pc1, 0, 100), part(Kind::Pc0, 0, 100)], 100, &mut s, Claims::default(),
+                          Arc::new(Notify::new()));
+    let _r = local_track(&mut o, Kind::Pc0);
+    Arc::get_mut(&mut o.content).unwrap().seed += 1;
+    let error = o.wake(0, "grant", None).unwrap_err();
+    assert!(format!("{error}").contains("content check failed"), "{error}");
+    assert_eq!(o.journal.state().outstanding(), 2);
+    assert_eq!(o.writers.len(), 2, "both admissions of the batch have guards");
+    assert!(o.orphans.is_empty());
+    // The driver's cleanup: an early stop, then collect every return.
+    o.early_stop_us = Some(1);
+    let a = o.wake(1, "cleanup", None).unwrap().unwrap();
+    let mut done = completions(&a);
+    done.sort_by_key(|c| c.0);
+    assert_eq!(done, [(360, Terminal::LocalFailure, 0), (361, Terminal::TaskDrop, 0)]);
+    assert!(o.closed(), "closed with zero outstanding");
+    let f = faults(&o);
+    assert!(f.iter().any(|x| x.starts_with("LocalFailure for") && x.contains("id: 360")), "{f:?}");
+    assert!(!f.iter().any(|x| x.contains("id: 361")), "the cleanup retirement is not a second fault: {f:?}");
+}
+
+/// Review checked.rs `rv_history_after_settlement`, inverted (S8): the
+/// unsettled writer charge and the track store's retained history are
+/// accounted separately; the history equals what a late reader can read.
+#[tokio::test]
+async fn retained_history_is_accounted_separately_from_unsettled_charges() {
+    use moq_transport::session::{HandoffStatus, ObjectHandoff};
+    let mut s = sidecar("rv-history");
+    let parts: Vec<_> = (0..6).map(|i| part(Kind::Pc2, i, 50_000)).collect();
+    let mut o = owner_for(&parts, 60_000, &mut s, Claims::default(), Arc::new(Notify::new()));
+    let r = local_track(&mut o, Kind::Pc2);
+    let TrackReaderMode::Subgroups(mut g) = r.mode().await.unwrap() else { panic!() };
+    let mut replay = g.clone();
+    for i in 0..6u32 {
+        let t = u64::from(i) * 34_000;
+        o.wake(t, "grant", None).unwrap();
+        let mut group = g.next().await.unwrap().unwrap();
+        let mut obj = group.next().await.unwrap().unwrap();
+        let body = obj.read_all().await.unwrap();
+        let mut ticket = Box::new(o.claims.take(Kind::Pc2, u64::from(i)).unwrap());
+        ticket.opened(); ticket.first_write(); ticket.accepted(body.len()); ticket.finish(HandoffStatus::Forwarded);
+        o.wake(t + 1, "done", None).unwrap();
+    }
+    let mut readable = 0u64;
+    for _ in 0..6 {
+        let mut group = replay.next().await.unwrap().unwrap();
+        readable += group.next().await.unwrap().unwrap().read_all().await.unwrap().len() as u64;
+    }
+    assert_eq!(readable, 300_000);
+    assert_eq!(o.history_bytes, readable, "track history is counted");
+    assert_eq!(o.high_unsettled_bytes, 50_000, "unsettled charges are counted apart");
+    assert_eq!(o.unsettled_bytes(), 0);
+}
+
+/// Review checked.rs `rv_skipped_notes_keep_flip` (kept as a regression):
+/// a note-only wake before the prediction flip is skipped, the flip still
+/// applies at its boundary.
+#[tokio::test]
+async fn skipped_note_only_wakes_keep_the_prediction_flip() {
+    use moq_transport::session::ObjectHandoff;
+    let mut s = sidecar("rv-notes");
+    let mut o = owner_for(&[part(Kind::Pc1, 0, 1000), part(Kind::Pc0, 0, 100)], 2000, &mut s, Claims::default(),
+                          Arc::new(Notify::new()));
+    let _r = local_track(&mut o, Kind::Pc0);
+    o.rates.push_back((1, Rates { sample_us: 1, p0: Rate::integer(2000), fast: Rate::integer(0) }));
+    o.reports.push_back((1, mv_chooser::Snapshot { epoch: 7, seq: 1, sample_us: 1, complete_us: 1,
+        lanes: (0..3).map(|slot| mv_chooser::Lane { slot, rate8: 16000, z: 150 }).collect() }));
+    o.wake(1, "rates", None).unwrap();
+    let mut t = o.claims.take(Kind::Pc0, 0).unwrap();
+    t.opened();
+    o.wake(2, "opened", None).unwrap();
+    assert_eq!(o.next_target(), Some(25001));
+    t.opened();
+    assert!(o.wake(25000, "note", None).unwrap().is_none());
+    assert_eq!(o.next_target(), Some(25001));
+    t.opened();
+    assert!(o.wake(25001, "writer", None).unwrap().is_some());
+    assert_eq!(o.next_target(), Some(250001));
+}
+
+/// Review checked.rs `rv_claim_race` (kept): claim and revoke race under the
+/// lock; exactly one terminal per key in 100 trials.
+#[tokio::test]
+async fn claim_and_revoke_race_gives_exactly_one_terminal() {
+    use std::sync::Barrier;
+    let claims = Claims::default();
+    let mut counts = [0, 0];
+    for serial in 1..=100 {
+        let k = mv_chooser::PermitId { generation: 1, membership: 7, serial, id: 361 };
+        let (t, mut ret) = ticket::pair(k, Kind::Pc1, 0, 100, Arc::new(Notify::new()));
+        assert!(claims.insert(t).is_ok());
+        let barrier = Arc::new(Barrier::new(2));
+        let (b, c) = (barrier.clone(), claims.clone());
+        let th = std::thread::spawn(move || {
+            b.wait();
+            if serial % 2 == 0 { std::thread::sleep(Duration::from_micros(100)); }
+            c.take(Kind::Pc1, 0)
+        });
+        barrier.wait();
+        let revoked = claims.revoke(Kind::Pc1, 0, ticket::Revoke::Skip);
+        let taken = th.join().unwrap();
+        assert_ne!(taken.is_some(), revoked);
+        counts[revoked as usize] += 1;
+        drop(taken);
+        let cb = ret.rx.try_recv().unwrap();
+        assert_eq!(cb.token, k);
+        assert!(matches!(cb.note, Note::Revoked(_) | Note::Dropped { .. }));
+        assert!(ret.rx.try_recv().is_err());
+    }
+    eprintln!("claim/revoke wins {counts:?}, one terminal each");
+}
+
+/// S1: with writer callbacks arriving concurrently from another thread,
+/// every callback a batch consumes is stamped at or before that batch's
+/// time; later arrivals wait for the next batch.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_consumed_callback_precedes_its_batch_time() {
+    use moq_transport::session::{HandoffStatus, ObjectHandoff};
+    let dir = sidecar_dir("batch-time");
+    let mut side = Sidecar::new("test", &dir.join("events.jsonl"), &dir.join("inputs.jsonl")).unwrap();
+    let parts: Vec<_> = (0..6).map(|i| part(Kind::Pc2, i, 20_000)).collect();
+    let mut o = owner_for(&parts, 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+    o.t0_us = now_us();
+    let _r = local_track(&mut o, Kind::Pc2);
+    let claims = o.claims.clone();
+    let writer = std::thread::spawn(move || {
+        for i in 0..6u64 {
+            let ticket = loop {
+                if let Some(t) = claims.take(Kind::Pc2, i) { break t }
+                std::thread::sleep(Duration::from_micros(50));
+            };
+            let mut t = Box::new(ticket);
+            t.opened();
+            t.first_write();
+            for _ in 0..4 { t.accepted(5_000); }
+            t.finish(HandoffStatus::Forwarded);
+        }
+    });
+    let start = now_us();
+    while o.settled.len() < 6 && now_us() < start + 3_000_000 {
+        o.wake_now("writer", None, None).unwrap();
+        std::thread::sleep(Duration::from_micros(30));
+    }
+    writer.join().unwrap();
+    assert!(o.faults.is_empty(), "{:?}", faults(&o));
+    assert_eq!(o.settled.len(), 6);
+    o.sidecar.flush().unwrap();
+    let rows: Vec<serde_json::Value> = std::fs::read_to_string(dir.join("events.jsonl")).unwrap().lines()
+        .map(|l| serde_json::from_str(l).unwrap()).collect();
+    let batch_abs: BTreeMap<u64, u64> = rows.iter().filter(|r| r["rec"] == "s2a_wake")
+        .map(|r| (r["batch"].as_u64().unwrap(), r["batch_abs_us"].as_u64().unwrap())).collect();
+    let consumed: Vec<_> = rows.iter().filter(|r| r["rec"] == "s2a_callback" && r["batch"].is_u64()).collect();
+    assert!(consumed.len() >= 6 * 7);
+    for r in consumed {
+        assert!(r["t_us"].as_u64().unwrap() <= batch_abs[&r["batch"].as_u64().unwrap()], "{r}");
+    }
+}
+
+/// S7: every cap is preflighted against what the plan and pools can demand.
+#[test]
+fn caps_below_the_plan_and_pool_demand_are_refused_at_preflight() {
+    let mut v: super::profile::Verification = serde_json::from_value(fix_profile_value()).unwrap();
+    v.check_literals().unwrap();
+    let plan: Plan = serde_json::from_slice(&std::fs::read(&v.plan_path).unwrap()).unwrap();
+    let bytes: u64 = plan.objects.iter().map(|o| u64::from(o.part.w)).sum();
+    let live = super::profile::live_key_bound(&plan);
+    assert_eq!((bytes, live), (10_976_007, 66));
+    v.check_caps(bytes, live).unwrap();
+    for (field, value, what) in [("unsettled_writers", 1u64, "unsettled_writers"), ("unsettled_writer_bytes", 10, "unsettled_writer_bytes"),
+                                 ("audit_bytes", 1, "audit_bytes"), ("queue_keys", 65, "queue_keys"),
+                                 ("track_history_bytes", 10_976_006, "track_history_bytes")] {
+        let mut x = fix_profile_value();
+        x["caps"][field] = serde_json::json!(value);
+        let w: super::profile::Verification = serde_json::from_value(x).unwrap();
+        let error = w.check_caps(bytes, live).unwrap_err().to_string();
+        assert!(error.contains(what), "{field}: {error}");
+    }
+}
+
+/// S5: the publisher compares the raw profile bytes with the launcher's
+/// expected digest before anything else; duplicate or incomplete slots,
+/// unordered sequence numbers and a different filler seed are refused.
+#[test]
+fn profile_inputs_are_bound_and_validated_before_connecting() {
+    let dir = sidecar_dir("bind");
+    let (path, digest) = test_profile(&dir, 4_600_000);
+    let wrong = "0".repeat(64);
+    let error = super::profile::bind(&path, &wrong, "t", 1).err().unwrap().to_string();
+    assert!(error.contains("differ from the launcher's expected digest"), "{error}");
+    assert!(super::profile::hex_ok(&digest));
+    // badlane: slots 0,0,2 in the first report.
+    let mut x = fix_profile_value();
+    x["script"]["reports"][0]["snapshot"]["lanes"][1]["slot"] = serde_json::json!(0);
+    x["script"]["reports"][0]["snapshot"]["lanes"][1]["z"] = serde_json::json!(125);
+    let v: super::profile::Verification = serde_json::from_value(x).unwrap();
+    let error = v.check_literals().unwrap_err().to_string();
+    assert!(error.contains("out of range or duplicated"), "{error}");
+    // Report sequence must strictly increase.
+    let mut x = fix_profile_value();
+    x["script"]["reports"][1]["snapshot"]["seq"] = serde_json::json!(1);
+    let v: super::profile::Verification = serde_json::from_value(x).unwrap();
+    assert!(v.check_literals().unwrap_err().to_string().contains("sequence must strictly increase"));
+    // Duplicate members.
+    let mut x = fix_profile_value();
+    x["lanes"][1]["member"] = x["lanes"][0]["member"].clone();
+    let v: super::profile::Verification = serde_json::from_value(x).unwrap();
+    assert!(v.check_literals().unwrap_err().to_string().contains("duplicate member"));
+    // Seed: the bed plan must carry the bound profile's seed.
+    let v: super::profile::Verification = serde_json::from_value(fix_profile_value()).unwrap();
+    let plan: Plan = serde_json::from_slice(&std::fs::read(&v.plan_path).unwrap()).unwrap();
+    let bed: super::super::plan::Plan = serde_json::from_str(&std::fs::read_to_string(bed_plan_file(&dir, "t", 20261213)).unwrap()).unwrap();
+    let error = Content::new(&plan, &bed, "t", T0, v.seed).err().unwrap().to_string();
+    assert!(error.contains("differs from the bound profile seed"), "{error}");
 }

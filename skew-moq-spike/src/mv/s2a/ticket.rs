@@ -22,6 +22,8 @@ use tokio::sync::{mpsc, oneshot, Notify};
 pub(in crate::mv) const STOP_NONE: u8 = 0;
 pub(in crate::mv) const STOP_CANCEL: u8 = 1;
 pub(in crate::mv) const STOP_SHUTDOWN: u8 = 2;
+/// The bounded cleanup of an error exit stopped this writer (S7).
+pub(in crate::mv) const STOP_CLEANUP: u8 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::mv) enum Revoke {
@@ -35,10 +37,15 @@ pub(in crate::mv) enum Revoke {
     Expose,
     /// The forwarder offered an object whose identity differs from the plan.
     Identity,
+    /// Committed but never exposed: retired by the bounded cleanup of an
+    /// error exit (S7).
+    Cleanup,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::mv) enum Note {
+    /// A forwarder took the ticket in `before_open`; the stream open attempt
+    /// follows synchronously (M-2: this stamp is the open attempt).
     Claimed,
     Opened,
     FirstWrite,
