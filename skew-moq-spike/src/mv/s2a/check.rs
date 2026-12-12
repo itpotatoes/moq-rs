@@ -18,6 +18,7 @@
 //! keeps its recount for diagnosis, never for qualification.
 //! localhost, unshaped — wiring check, not a result.
 mod history;
+mod observations;
 use super::profile::Verification;
 use mv_chooser::{
     audit::{self, Header, Input, Summary}, evaluate, json_bytes, sha256, Action, Arm, Batch, Choice, Class, Counts,
@@ -510,6 +511,9 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
     }
     if let (Some(side),Some(raw))=(&side,ev.profile){
         if let Ok(v)=serde_json::from_slice::<Verification>(raw){
+            let observed = observations::verify(&parsed, side);
+            r.insert("observation_error".into(), json!(observed.as_ref().err().map(|e|format!("{e:#}"))));
+            vs.set("observations", if observed.is_ok() {"pass"} else {"fail"}, &mut r);
             let verified = history::verify(&parsed, side, &v, ev);
             r.insert("execution_error".into(), json!(verified.as_ref().err().map(|e|format!("{e:#}"))));
             vs.set("execution", if verified.is_ok() {"pass"} else {"fail"}, &mut r);

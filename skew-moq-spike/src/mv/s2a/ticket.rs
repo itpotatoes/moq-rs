@@ -25,7 +25,7 @@ pub(in crate::mv) const STOP_SHUTDOWN: u8 = 2;
 /// The bounded cleanup of an error exit stopped this writer (S7).
 pub(in crate::mv) const STOP_CLEANUP: u8 = 3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(in crate::mv) enum Revoke {
     /// No serving subscription for the track at exposure or after it ended.
     NoRoute,
@@ -42,7 +42,7 @@ pub(in crate::mv) enum Revoke {
     Cleanup,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(in crate::mv) enum Note {
     /// A forwarder took the ticket in `before_open`; the stream open attempt
     /// follows synchronously (M-2: this stamp is the open attempt).
@@ -58,14 +58,14 @@ pub(in crate::mv) enum Note {
     Dropped { stop: u8 },
     Revoked(Revoke),
     /// A repeated callback that must not happen twice; the first is kept.
-    Duplicate(&'static str),
+    DuplicateOpen,
     /// The transport observed the owner's stop on its stop branch, before
     /// dropping the handoff (T4). `reset` = a reset of an opened stream was
     /// requested. Recorded apart from the drop that follows it.
     StopAck { reset: bool },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(in crate::mv) enum Status {
     Forwarded,
     Error,
@@ -136,7 +136,7 @@ impl Ticket {
 impl ObjectHandoff for Ticket {
     fn opened(&mut self) {
         if self.opened {
-            self.send(Note::Duplicate("opened"));
+            self.send(Note::DuplicateOpen);
         } else {
             self.opened = true;
             self.send(Note::Opened);

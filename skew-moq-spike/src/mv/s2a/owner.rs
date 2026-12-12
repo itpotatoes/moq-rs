@@ -221,7 +221,7 @@ impl Owner<'_> {
                 faults.push((cb.t_us, format!("callback for a permit this owner never issued: {k:?} (note {:?})", cb.note)));
                 self.anomalies += 1;
                 rows.push(json!({"rec":"s2a_callback", "forward":false, "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
-                    "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note),
+                    "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
                     "event":null, "forwarded":null, "anomaly":"callback for a permit this owner never issued",
                     "class":null, "open_attempt_us":null}));
                 continue;
@@ -249,7 +249,7 @@ impl Owner<'_> {
                     }
                     Note::Accepted(_) => anomaly = Some("non-increasing or oversize prefix"),
                     Note::AcceptedZero => anomaly = Some("zero-byte write"),
-                    Note::Duplicate(_) => anomaly = Some("duplicate callback, first kept"),
+                    Note::DuplicateOpen => anomaly = Some("duplicate callback, first kept"),
                     Note::StopAck { .. } => {
                         let requested = w.ret.stop.load(Ordering::SeqCst) != STOP_NONE
                             && w.stop_us.is_some_and(|s| s <= cb.t_us);
@@ -354,6 +354,7 @@ impl Owner<'_> {
                     if rows[i]["event"].get("Prefix").is_some() {
                         let merged = Event::Prefix(k, *cum);
                         let r = &mut rows[i];
+                        r["last_observation"] = json!(cb.note);
                         r["event"] = serde_json::to_value(&merged).unwrap_or(Value::Null);
                         r["forwarded"] = json!(format!("{merged:?}"));
                         r["seq_end"] = json!(cb.seq);
@@ -371,7 +372,7 @@ impl Owner<'_> {
             }
             rows.push(json!({
                 "rec":"s2a_callback", "forward":forward.is_some(), "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
-                "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note),
+                "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
                 "event":forward.as_ref().map(|e| serde_json::to_value(e).ok()),
                 "forwarded":forward.as_ref().map(|e| format!("{e:?}")), "anomaly":anomaly, "class":class,
                 "open_attempt_us":(cb.note == Note::Claimed).then_some(cb.t_us),
@@ -454,7 +455,7 @@ impl Owner<'_> {
             for cb in late {
                 self.anomalies += 1;
                 self.sidecar.row(json!({"rec":"s2a_callback", "batch":null, "token":key(cb.token),
-                    "seq":cb.seq, "t_us":cb.t_us, "note":format!("{:?}", cb.note),
+                    "seq":cb.seq, "t_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
                     "forwarded":null, "anomaly":"callback after close"}))?;
             }
             return Ok(None);
@@ -760,6 +761,9 @@ impl Owner<'_> {
             self.sidecar.row(row)?;
             bail!("missing track writer for object {}", k.id);
         };
+        // Stamp immediately before making the subgroup visible. A concurrent
+        // forwarder may claim it before the last object.write returns.
+        row["expose_us"] = json!(now_us());
         let exposed = (|| {
             let mut group = track.create(Subgroup {
                 group_id: e.row.group, subgroup_id: 0, priority: u8::from(e.row.kind != Kind::Tick),
@@ -769,7 +773,7 @@ impl Owner<'_> {
             object.write(Bytes::from(body))?;
             Ok::<_, moq_transport::serve::ServeError>(())
         })();
-        row["expose_us"] = json!(now_us());
+        row["expose_done_us"] = json!(now_us());
         match exposed {
             Ok(()) => {
                 // The track store keeps this object after settlement (S8).
