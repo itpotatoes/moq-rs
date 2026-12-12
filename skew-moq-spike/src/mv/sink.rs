@@ -1076,6 +1076,18 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     let mut transport=Some(telemetry);
     if live.is_none(){transport.take();}
     *configured_limits = rows.log.configured_limits.clone();
+    if live.is_some(){
+        // The native handle's legacy applied snapshot contains defaults
+        // for windows. Read the profiled client's actual builder instead.
+        for (field,source) in [("initial_max_data","receive_window"),("send_window","send_window"),
+            ("initial_max_streams_uni","max_concurrent_uni_streams"),
+            ("initial_max_streams_bidi","max_concurrent_bidi_streams"),
+            ("initial_max_stream_data_uni","stream_receive_window"),
+            ("initial_max_stream_data_bidi_local","stream_receive_window"),
+            ("initial_max_stream_data_bidi_remote","stream_receive_window")]{
+            configured_limits[field]=json!(stats["applied"][source].as_str().context("applied transport")?.parse::<u64>()?);
+        }
+    }
     let bound = stream_task_bound(configured_limits);
     report.stream_tasks = json!({"bound":bound, "peak":0, "refused":0});
     let audit = Arc::new(SinkAudit {

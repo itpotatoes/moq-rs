@@ -68,8 +68,10 @@ pub struct Cli {
     pub object_trace_capacity: usize,
 
     /// Verification only. Serialize pushes to the preallocated evidence buffer.
-    #[arg(long, requires = "object_trace")]
-    pub rpath_accounting: bool,
+    #[arg(long, requires_all = ["object_trace", "transport_attestation", "rpath_t0"])]
+    pub rpath_accounting: Option<PathBuf>,
+    #[arg(long, requires = "rpath_accounting")]
+    pub rpath_t0: Option<u64>,
 
     /// Live per-track object-boundary counters (JSONL sidecar, create-only):
     /// one cumulative snapshot line per period and a final line at shutdown.
@@ -271,14 +273,22 @@ async fn main() -> anyhow::Result<()> {
     // with only the two limits changed, and its applied values are recorded
     // before anything is accepted. Without the flags the relay builds its
     // endpoint itself, unchanged.
+    let mut telemetry = None;
+    let mut applied = String::new();
     let (bind, endpoints) = match (cli.ingress_max_uni_streams, cli.ingress_max_bidi_streams, &cli.transport_attestation) {
         (Some(uni), Some(bidi), Some(path)) => {
             let config = moq_native_ietf::quic::Config::new(cli.bind, qlog_dir_for_relay.clone(), tls.clone())?
                 .with_max_concurrent_uni_streams(uni)
                 .with_max_concurrent_bidi_streams(bidi);
+            let config = if cli.rpath_accounting.is_some() {
+                let (config, rx) = config.with_relay_telemetry();
+                telemetry = Some(rx);
+                config
+            } else { config };
             let endpoint = moq_native_ietf::quic::Endpoint::new(config)?;
             let server = endpoint.server.as_ref().ok_or_else(|| anyhow::anyhow!("relay endpoint without a server"))?;
-            write_transport_attestation(path, cli.bind, uni, bidi, &server.transport_debug())?;
+            applied = server.transport_debug();
+            write_transport_attestation(path, cli.bind, uni, bidi, &applied)?;
             (None, vec![endpoint])
         }
         (None, None, None) => (Some(cli.bind), vec![]),
@@ -327,7 +337,7 @@ async fn main() -> anyhow::Result<()> {
         .map(|_| Arc::new(live_counters::Registry::new(live_counters::REGISTRY_CAPACITY)));
     let mut recorder = object_trace::Recorder::for_relay(
         cli.object_trace_capacity, cli.object_trace.is_some(), live.clone());
-    recorder.rpath_accounting = cli.rpath_accounting;
+    recorder.rpath_accounting = cli.rpath_accounting.is_some();
     let recorder = Arc::new(recorder);
     let trace = match &cli.object_trace {
         Some(path) => Some(object_trace::Trace::open(path, cli.object_trace_run_id.as_deref().unwrap(),
@@ -349,9 +359,52 @@ async fn main() -> anyhow::Result<()> {
             None => relay.run().await,
         }
     };
-    let (ending, result) = tokio::select! {
-        result = run => ("relay_returned", result),
-        _ = terminate.recv() => ("sigterm", Ok(())),
+    let (ending, result) = if let (Some(path),Some(mut rx),Some(t0)) =
+        (cli.rpath_accounting,telemetry,cli.rpath_t0) {
+        use moq_native_ietf::quic::telemetry::Telemetry;
+        use serde_json::json;
+        use std::io::Write;
+        fn sample(h:&Telemetry)->serde_json::Value{
+            let s=h.stats();
+            json!({"us":object_trace::monotonic_us(),"tx_bytes":s.udp_tx.bytes,"rx_bytes":s.udp_rx.bytes,
+                "tx_datagrams":s.udp_tx.datagrams,"rx_datagrams":s.udp_rx.datagrams,
+                "tx_ack":s.frame_tx.acks,"rx_ack":s.frame_rx.acks,"lost":s.path.lost_packets,
+                "lost_bytes":s.path.lost_bytes,"tx_stream":s.frame_tx.stream,"rx_stream":s.frame_rx.stream,
+                "sent_packets":s.path.sent_packets,"congestion_events":s.path.congestion_events})
+        }
+        let mut handles=Vec::with_capacity(4);
+        let mut file=std::fs::File::create_new(path)?;
+        let mut phase=0;
+        let targets=[t0,t0+5_000_000];
+        tokio::pin!(run);
+        let end=loop {
+            let remaining=targets.get(phase).copied().unwrap_or(u64::MAX)
+                .saturating_sub(object_trace::monotonic_us().unwrap_or(0));
+            tokio::select!{
+                result=&mut run=>break ("relay_returned",result),
+                _=terminate.recv()=>break ("sigterm",Ok(())),
+                Some(h)=rx.recv()=>{
+                    anyhow::ensure!(handles.len()<4 && phase==0,"unexpected relay connection");
+                    let row=json!({"peer":h.fixture_connection().remote_address(),"established_us":h.established_us,
+                        "controller":h.controller(),"initial":sample(&h)});
+                    handles.push((h,row));
+                }
+                _=tokio::time::sleep(std::time::Duration::from_micros(remaining.min(10_000_000))), if phase<2=>{
+                    for (h,row) in &mut handles {row[["t0","receipt_end"][phase]]=sample(h);}
+                    phase+=1;
+                }
+            }
+        };
+        for (h,row) in &mut handles {row["stop"]=sample(h);}
+        writeln!(file,"{}",json!({"run_id":cli.object_trace_run_id,"pid":std::process::id(),
+            "applied_debug":applied,"mapping":cli.data_priority_mapping.as_str(),"request_limit":cli.max_request_id,
+            "t0":t0,"connections":handles.into_iter().map(|(_,row)|row).collect::<Vec<_>>() }))?;
+        end
+    } else {
+        tokio::select! {
+            result = run => ("relay_returned", result),
+            _ = terminate.recv() => ("sigterm", Ok(())),
+        }
     };
     let mv_result = mv.map(|run| run.finish()).transpose();
     // One admission cut for both: the final counters and the trace rows

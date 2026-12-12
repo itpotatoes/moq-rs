@@ -438,6 +438,13 @@ impl Config {
         self
     }
 
+    /// Fixed four-connection relay audit. No configuration changes.
+    pub fn with_relay_telemetry(mut self) -> (Self, tokio::sync::mpsc::Receiver<telemetry::Telemetry>) {
+        let (tx, rx) = tokio::sync::mpsc::channel(4);
+        self.telemetry = Some(tx);
+        (self, rx)
+    }
+
     /// Single-session pilot telemetry, captured before wrapper conversion.
     pub fn with_telemetry(mut self) -> (Self, tokio::sync::mpsc::Receiver<telemetry::Telemetry>) {
         let (tx, rx) = tokio::sync::mpsc::channel(1);

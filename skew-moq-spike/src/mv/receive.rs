@@ -99,9 +99,14 @@ impl Receipt {
                     (None, now_us(),guard)
                 },
                 read = async {
-                    let part = object.read().await;
-                    let guard=meter.as_ref().map(|m|m.reserve());
-                    (Some(part), now_us(),guard)
+                    use std::future::{poll_fn, Future};
+                    let mut read=std::pin::pin!(object.read());
+                    poll_fn(|cx|{
+                        // A Pending poll releases immediately. A Ready poll
+                        // retains the reservation through marker validation.
+                        let guard=meter.as_ref().map(|m|m.reserve());
+                        read.as_mut().poll(cx).map(|part|(Some(part),now_us(),guard))
+                    }).await
                 } => read,
             };
             if stamp >= cutoff.horizon || part.is_none() {
