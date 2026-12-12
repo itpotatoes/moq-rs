@@ -77,19 +77,19 @@ pub struct Sink {
 }
 
 #[derive(Deserialize)]
-struct Row {
+pub(super) struct Row {
     kind: Kind,
     index: u32,
     group: u64,
     ref_us: u64,
-    bytes: u32,
-    payload_sha256: String,
-    pts_us: u64,
+    pub(super) bytes: u32,
+    pub(super) payload_sha256: String,
+    pub(super) pts_us: u64,
     event_id: u32,
 }
 
 impl Row {
-    fn header(&self) -> [u8; HDR] {
+    pub(super) fn header(&self) -> [u8; HDR] {
         let (track, tier) = match self.kind {
             Kind::Tick => (TRACK_HAPTIC, HAPTIC_TIER_FULL),
             Kind::Pc0 => (TRACK_PC, 0),
@@ -244,6 +244,7 @@ struct AuditState {
 /// The sink's subgroup audit (explicit stream ends). Its callbacks run on the
 /// session's tasks; every stamp is taken inside the callback.
 struct SinkAudit {
+    meter: Option<Arc<super::rpath::meter::Meter>>,
     sink: u8,
     state: Mutex<AuditState>,
     faults: SharedFaults,
@@ -298,6 +299,7 @@ impl SubgroupAudit for SinkAudit {
 
     fn admit_stream(&self, serial: u64, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool)
         -> bool {
+        let _reservation=self.meter.as_ref().map(|m|m.reserve());
         let t = now_us();
         let kind = kind_of(track);
         let mut s = lock(&self.state);
@@ -308,6 +310,7 @@ impl SubgroupAudit for SinkAudit {
             Some(_) if object != 0 => "nonzero object",
             Some(_) if subgroup != 0 => "nonzero subgroup",
             Some(k) => {
+                if let Some(m)=&self.meter { m.start((k,group),t); }
                 s.admitted += 1;
                 s.by_key.entry((k, group)).or_insert(serial);
                 if let Some(rec) = s.streams.get_mut(&serial) {
@@ -1050,6 +1053,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     let bound = stream_task_bound(configured_limits);
     report.stream_tasks = json!({"bound":bound, "peak":0, "refused":0});
     let audit = Arc::new(SinkAudit {
+        meter: None,
         sink: args.sink,
         state: Mutex::new(AuditState {
             record_cap: 2 * ledger.len() + OOP_CAP + FAULT_CAP + 256,

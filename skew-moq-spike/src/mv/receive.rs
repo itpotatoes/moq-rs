@@ -12,6 +12,7 @@ use tokio::{sync::{mpsc::Sender, watch}, task::JoinSet};
 /// A session failure can stop intake earlier than the planned horizon.
 #[derive(Clone)]
 pub(super) struct Cutoff {
+    pub meter: Option<Arc<super::rpath::meter::Meter>>,
     horizon: u64,
     cancel: watch::Receiver<bool>,
     #[cfg(test)]
@@ -22,7 +23,7 @@ impl Cutoff {
     pub(super) fn new(horizon: u64) -> (watch::Sender<bool>, Self) {
         let (tx, cancel) = watch::channel(false);
         (tx, Self {
-            horizon, cancel,
+            meter:None, horizon, cancel,
             #[cfg(test)]
             delay_drop: false,
         })
@@ -85,17 +86,22 @@ impl Receipt {
         mut self, mut object: SubgroupObjectReader, max_bytes: usize,
         cutoff: &mut Cutoff, ticks: Option<&TickPath>,
     ) -> Capture {
+        let meter=cutoff.meter.clone();
         self.data.reserve(object.size.min(max_bytes));
         let mut complete = false;
         let (terminal, final_us) = loop {
             // Sample inside the polled future, before select drops its losing
             // timer and watch wait. Their destructors can take locks.
-            let (part, stamp) = tokio::select! {
+            let (part, stamp, _reservation) = tokio::select! {
                 biased;
-                _ = cutoff.reached() => (None, now_us()),
+                _ = cutoff.reached() => {
+                    let guard=meter.as_ref().map(|m|m.reserve());
+                    (None, now_us(),guard)
+                },
                 read = async {
                     let part = object.read().await;
-                    (Some(part), now_us())
+                    let guard=meter.as_ref().map(|m|m.reserve());
+                    (Some(part), now_us(),guard)
                 } => read,
             };
             if stamp >= cutoff.horizon || part.is_none() {
@@ -106,6 +112,7 @@ impl Receipt {
                     } else {
                         "intake stopped".into()
                     });
+                    if let Some(m)=&meter {m.finish(&self);}
                 }
                 break ("unconfirmed", None);
             }
@@ -120,6 +127,7 @@ impl Receipt {
                     if self.bytes == object.size {
                         self.end_us = stamp;
                         complete = true;
+                        if let Some(m)=&meter {m.finish(&self);}
                         if let Some(path) = ticks {
                             path.arm(&self);
                         }
@@ -132,6 +140,7 @@ impl Receipt {
                             Err(error) => error.to_string(),
                             _ => "short or empty object".into(),
                         });
+                        if let Some(m)=&meter {m.finish(&self);}
                     }
                     break (if terminal.is_err() { "reset" } else { "end" }, Some(stamp));
                 }

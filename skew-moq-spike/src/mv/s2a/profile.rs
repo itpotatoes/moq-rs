@@ -21,8 +21,7 @@ pub(in crate::mv) const STATUS: &str = "provisional: none of these values is an 
 /// The only stale-report policy the compiled crate implements: the latest
 /// complete report persists until a newer complete report replaces it.
 pub(in crate::mv) const STALE_POLICY: &str = "persist_until_replaced";
-/// The compiled startup rule (crate `Arm::rule`): before the first complete
-/// report every arm uses gate gS and key I.
+/// Historical script label. B2/N2 have D2 rank at startup in both profiles.
 pub(in crate::mv) const STARTUP_RULE: &str = "gS-and-I-before-first-complete-report/CutB-v1";
 pub(in crate::mv) const FIRST_REPORT: &str = "first-complete-report-installs-at-its-batch/CutB-v1";
 pub(in crate::mv) const WAKE_RULE: &str = "actual-time-batches,requested-and-actual-logged,no-backdating/v1";
@@ -144,6 +143,8 @@ pub(in crate::mv) struct Verification {
     pub stale_report_policy_status: String,
     pub wake_rule: String,
     pub script: Script,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub live: Option<crate::mv::rpath::Live>,
     /// Crate time of the single Shutdown event.
     pub horizon_us: u64,
     pub transport: Transport,
@@ -204,13 +205,17 @@ impl Verification {
     /// Literal checks that need no other file (S5): unique and complete
     /// slots and members, valid rates, ordered sequence and sample times.
     pub fn check_literals(&self) -> Result<()> {
-        ensure!(self.label == PROFILE_LABEL, "profile label must be {PROFILE_LABEL:?}");
-        ensure!(self.schema == SCHEMA && self.status == STATUS, "profile schema or status");
+        if let Some(live) = &self.live {
+            live.validate(self)?;
+        } else {
+            ensure!(self.label == PROFILE_LABEL, "profile label must be {PROFILE_LABEL:?}");
+            ensure!(self.schema == SCHEMA && self.status == STATUS, "profile schema or status");
+            ensure!(self.startup_rule == STARTUP_RULE, "startup rule is not the compiled one");
+        }
         ensure!(self.run_label == LABEL, "run label must be {LABEL:?}");
         ensure!(hex_ok(&self.plan_sha256), "plan pin must be a lowercase SHA-256 literal");
         ensure!(self.crate_profile.plan_sha256 == self.plan_sha256, "crate profile and file pin disagree");
         ensure!(self.control_pool_status == CONTROL_STATUS, "control pool status must be {CONTROL_STATUS:?}");
-        ensure!(self.startup_rule == STARTUP_RULE, "startup rule is not the compiled one");
         ensure!(self.first_report_policy == FIRST_REPORT, "first-report policy is not the compiled one");
         // Required declared input: only the compiled persistence is supported,
         // and it is marked provisional (not a registration decision).
