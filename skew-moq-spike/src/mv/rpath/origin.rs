@@ -105,6 +105,7 @@ impl Origin{
     }
 }
 impl SubgroupAudit for Origin{
+    fn required_header_bytes(&self) -> Option<usize> { Some(9) }
     fn explicit_stream_ends(&self)->bool{true}
     fn accepted(&self)->u64{
         let mut s=self.state.lock().unwrap();s.attempts+=1;let serial=s.attempts;

@@ -140,6 +140,9 @@ pub trait Observer: Send + Sync + 'static {
                        track_alias: u64, timestamp_us: u64, _received_bytes: Option<usize>) {
         self.record(boundary, object, track_alias, timestamp_us);
     }
+    /// Verification-only feedback streams hold their last chunk through FIN.
+    fn checks_feedback(&self) -> bool { false }
+    fn source_terminal(&self, _object: &Arc<SubgroupObject>, _end: &'static str, _us: u64) {}
     /// Opt in to control-stream and binding observations. Default false:
     /// `record_control`/`record_link` are never called and no clock is read.
     fn observes_control(&self) -> bool {
@@ -164,6 +167,16 @@ pub trait Observer: Send + Sync + 'static {
 }
 
 static OBSERVER: OnceLock<Arc<dyn Observer>> = OnceLock::new();
+pub(crate) fn checks_feedback() -> bool {
+    OBSERVER.get().is_some_and(|o| o.checks_feedback())
+}
+
+pub(crate) fn source_terminal(object: &Arc<SubgroupObject>, end: &'static str) {
+    if let Some(o) = OBSERVER.get() {
+        o.source_terminal(object, end, o.now_us());
+    }
+}
+
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 
 /// Process-local session ordinal (1, 2, ...), assigned once per MoQT session.

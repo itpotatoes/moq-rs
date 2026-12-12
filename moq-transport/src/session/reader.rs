@@ -13,6 +13,7 @@ use super::SessionError;
 pub struct Reader {
     stream: web_transport::RecvStream,
     buffer: BytesMut,
+    pub(super) decoded_bytes: usize,
 }
 
 impl Reader {
@@ -20,6 +21,7 @@ impl Reader {
         Self {
             stream,
             buffer: Default::default(),
+            decoded_bytes: 0,
         }
     }
 
@@ -37,6 +39,7 @@ impl Reader {
             let required = match T::decode(&mut cursor) {
                 Ok(msg) => {
                     let consumed = cursor.position() as usize;
+                    self.decoded_bytes = self.decoded_bytes.saturating_add(consumed);
                     self.buffer.advance(consumed);
                     tracing::trace!(
                         "[READER] decode: successfully decoded {} (consumed={} bytes, buffer_remaining={})",

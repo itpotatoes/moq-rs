@@ -157,6 +157,7 @@ pub(crate) fn monotonic_us() -> Option<u64> {
 
 pub struct Recorder {
     pub rpath_accounting: bool,
+    source_ends: Mutex<HashMap<usize, (&'static str, u64)>>,
     enabled: AtomicBool,
     active: AtomicU64,
     callbacks: AtomicU64,
@@ -193,6 +194,7 @@ impl Recorder {
     fn with_capacities(capacity: usize, control_capacity: usize, link_capacity: usize) -> Self {
         Self {
             rpath_accounting: false,
+            source_ends: Mutex::default(),
             enabled: AtomicBool::new(true), active: AtomicU64::new(0),
             callbacks: AtomicU64::new(0), dropped: AtomicU64::new(0),
             clock_errors: AtomicU64::new(0),
@@ -318,6 +320,23 @@ impl Observer for Recorder {
                     }),
                     _ => { self.dropped.fetch_add(1, Ordering::SeqCst); }
                 }
+            }
+        }
+        self.active.fetch_sub(1, Ordering::SeqCst);
+    }
+
+    fn checks_feedback(&self) -> bool { self.rpath_accounting }
+
+    fn source_terminal(&self, object: &Arc<SubgroupObject>, end: &'static str, us: u64) {
+        self.active.fetch_add(1, Ordering::SeqCst);
+        if self.enabled.load(Ordering::SeqCst) {
+            // Records keep their Arc alive until seal. Never overwrite an end.
+            let mut ends = self.source_ends.lock().unwrap();
+            let id = Arc::as_ptr(object) as usize;
+            if ends.len() >= 120 || ends.contains_key(&id) {
+                self.dropped.fetch_add(1, Ordering::SeqCst);
+            } else {
+                ends.insert(id, (end, us));
             }
         }
         self.active.fetch_sub(1, Ordering::SeqCst);
@@ -583,7 +602,7 @@ impl Trace {
             let priority = object.group.priority;
             let quinn = is_forward(record.boundary).then(|| self.mapping.to_quinn(priority));
             let incarnation = incarnations.id(&object.group.track);
-            writeln!(self.writer, "{}", json!({"role":"relay_object",
+            let mut row = json!({"role":"relay_object",
                 "boundary":record.boundary.as_str(), "t_us":record.timestamp_us,
                 "object_instance":instance, "namespace_hex":namespace_hex,
                 "track_hex":hex::encode(object.name.as_bytes()),
@@ -592,7 +611,14 @@ impl Trace {
                 "object_id":object.object_id, "size":object.size,
                 "received_payload_bytes":record.received_bytes,
                 "publisher_priority":priority, "quinn_priority_mapped":quinn,
-                "track_incarnation":incarnation}))?;
+                "track_incarnation":incarnation});
+            if self.recorder.rpath_accounting && record.boundary == Boundary::ReceiveRegistered {
+                let ends = self.recorder.source_ends.lock().unwrap();
+                if let Some((end, us)) = ends.get(&(Arc::as_ptr(object) as usize)) {
+                    row["source_end"] = json!({"status":end,"us":us});
+                }
+            }
+            writeln!(self.writer, "{row}")?;
         }
         for record in &control {
             let namespace_hex: Option<Vec<_>> = record.namespace.as_ref().map(|namespace|

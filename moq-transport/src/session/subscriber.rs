@@ -98,6 +98,7 @@ pub trait SubgroupAudit: Send + Sync {
     /// Optional explicit reader. Inspect the resolved subscription before
     /// registration, then consume chunks without a second stream task.
     fn bound_header(&self, _serial: u64, _object: IncomingObject<'_>, _extensions: bool) -> bool { true }
+    fn required_header_bytes(&self) -> Option<usize> { None }
     fn payload(&self, _serial: u64, _chunk: &[u8]) {}
 
     /// A previously unknown alias was registered, possibly after stream_end.
@@ -1692,6 +1693,20 @@ impl Subscriber {
             let mut receive_trace = crate::object_trace::ReceiveScope::new(
                 &object_writer.info, subgroup_header.track_alias,
             );
+            let feedback = crate::object_trace::checks_feedback()
+                && object_writer.info.name.as_bytes().starts_with(b"completion-");
+            // In this fixed profile all fields except the two-byte length
+            // occupy one byte. A wider varint would falsify the price audit.
+            if feedback && (object_count != 0 || current_object_id != 0 || remaining_bytes != 64
+                || reader.decoded_bytes != 9 || subgroup_header.track_alias >= 64
+                || subgroup_header.group_id >= 40 || subgroup_header.subgroup_id != Some(0)
+                || subgroup_header.publisher_priority != 1
+                || stream_header_type != data::StreamHeaderType::SubgroupIdExt
+                || !object_writer.info.extension_headers.is_empty()) {
+                crate::object_trace::source_terminal(&object_writer.info, "invalid_header");
+                object_writer.abort(ServeError::Size)?;
+                return Err(SessionError::WrongSize);
+            }
             if remaining_bytes == 0 {
                 receive_trace.finish_at(
                     crate::object_trace::Boundary::ReceiveComplete, trace_registered,
@@ -1726,6 +1741,24 @@ impl Subscriber {
                     // All payload bytes have been read; stamp before publishing
                     // the last chunk so forwarding completion cannot race ahead.
                     receive_trace.finish(crate::object_trace::Boundary::ReceiveComplete);
+                    if feedback {
+                        // No forwarding reader can complete this object until
+                        // the source proves exactly one object and clean FIN.
+                        let terminal = reader.done().await;
+                        let end = match &terminal {
+                            Ok(true) => "fin",
+                            Ok(false) => "suffix",
+                            Err(e) if e.stream_reset_code().is_some() => "reset",
+                            Err(_) => "read_error",
+                        };
+                        crate::object_trace::source_terminal(&object_writer.info, end);
+                        if !matches!(terminal, Ok(true)) {
+                            object_writer.abort(ServeError::Size)?;
+                            return Err(terminal.err().unwrap_or(SessionError::WrongSize));
+                        }
+                        object_writer.write(chunk)?;
+                        return Ok(());
+                    }
                 }
                 object_writer.write(chunk)?;
             }
@@ -1897,6 +1930,10 @@ impl Subscriber {
                 fail(a, held, WireEnd::Error("audited stream without a known track".to_owned()), "unknown track");
                 return Err(ServeError::NotFound.into());
             };
+            if a.sink.required_header_bytes().is_some_and(|n| reader.decoded_bytes != n) {
+                fail(a, held, WireEnd::Error("noncanonical framing".into()), "header length");
+                return Err(SessionError::WrongSize);
+            }
             if let Some((_, session, request_id, track)) = admission.as_ref() {
                 if !a.sink.bound_header(a.serial, IncomingObject {
                     session: *session, request_id: *request_id, track, header: &subgroup_header,
