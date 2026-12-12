@@ -457,6 +457,11 @@ fn a_lost_writer_callback_keeps_the_owner_open_and_drain_fails_closed() {
         assert!(owner.journal.state().closing() && !owner.closed());
         assert!(owner.journal.state().drain().is_err());
         assert!(owner.wake(6, "timer", None).unwrap().is_none());
+        // S7: what a failed drain persists is the full key of every unsettled permit.
+        let keys = owner.outstanding_keys();
+        assert_eq!(keys.len(), 1, "{keys:?}");
+        assert_eq!(keys[0]["token"]["id"], 361);
+        assert_eq!(keys[0]["token"]["serial"], 1);
         let _ = Event::Shutdown;
     });
 }
@@ -982,4 +987,22 @@ fn profile_inputs_are_bound_and_validated_before_connecting() {
     let bed: super::super::plan::Plan = serde_json::from_str(&std::fs::read_to_string(bed_plan_file(&dir, "t", 20261213)).unwrap()).unwrap();
     let error = Content::new(&plan, &bed, "t", T0, v.seed).err().unwrap().to_string();
     assert!(error.contains("differs from the bound profile seed"), "{error}");
+}
+
+/// S5: any installation rejection of a scripted input is a fault of the run.
+#[test]
+fn an_installation_rejection_is_a_fault() {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let mut side = sidecar("reject");
+        let mut owner = owner_for(&[part(Kind::Pc1, 0, 100)], 20_000, &mut side, Claims::default(), Arc::new(Notify::new()));
+        let _r = local_track(&mut owner, Kind::Pc1);
+        // Wrong membership epoch: the crate rejects the report at installation.
+        owner.reports.push_back((0, mv_chooser::Snapshot { epoch: 8, seq: 1, sample_us: 0, complete_us: 0,
+            lanes: (0..3).map(|slot| mv_chooser::Lane { slot, rate8: 16_000, z: 150 }).collect() }));
+        let a = owner.wake(0, "report", None).unwrap().unwrap();
+        assert!(a.actions.iter().any(|x| matches!(x, Action::RejectReport(1, _))));
+        assert!(faults(&owner).iter().any(|f| f.starts_with("scripted report 1 rejected at installation")),
+            "{:?}", faults(&owner));
+    });
 }
