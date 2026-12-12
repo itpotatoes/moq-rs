@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+use std::{
+    fs::OpenOptions,
+    io::{BufWriter, Write},
+    path::Path,
+    sync::mpsc::{self, SyncSender},
+    thread::{self, JoinHandle},
+};
+
+use anyhow::Context;
+use serde::Serialize;
+
+use super::{policy::Decision, registry::RequestId};
+
+const QUEUE_CAPACITY: usize = 8192;
+
+pub(super) fn now_us() -> u64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: ts is writable for the duration of clock_gettime.
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    assert_eq!(rc, 0, "CLOCK_MONOTONIC unavailable");
+    ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1_000
+}
+
+#[derive(Serialize)]
+#[serde(tag = "rec", rename_all = "snake_case")]
+pub(super) enum Event {
+    MvDecl {
+        session: u64,
+        request_id: u64,
+        viewer: Option<u8>,
+        incarnation: Option<u32>,
+        setting_ms: Option<i32>,
+        hold_ms: Option<u32>,
+        track: String,
+        status: &'static str,
+        reason: &'static str,
+    },
+    MvReady {
+        viewers: usize,
+        downstream_subs: usize,
+        upstream_subs: usize,
+    },
+    MvDecision {
+        ordinal: u64,
+        #[serde(flatten)]
+        object: Decision,
+        decision: &'static str,
+        reason: &'static str,
+    },
+    MvHandoff {
+        #[serde(flatten)]
+        id: RequestId,
+        frame: u64,
+        group: u64,
+        bytes: usize,
+        first_write_us: Option<u64>,
+        final_us: u64,
+        status: &'static str,
+    },
+    MvAuditOverflow {
+        dropped: u64,
+    },
+    MvRelayDone {
+        #[serde(flatten)]
+        totals: Totals,
+    },
+}
+
+#[derive(Default, Clone, Copy, Serialize)]
+pub(super) struct Totals {
+    decisions: u64,
+    decision_events: u64,
+    forwarded: u64,
+    skipped: u64,
+    errors: u64,
+    rejected: u64,
+    handoffs: u64,
+    handoff_errors: u64,
+    overflow: u64,
+}
+
+#[derive(Serialize)]
+struct Row {
+    t_us: u64,
+    #[serde(flatten)]
+    event: Event,
+}
+
+#[derive(Serialize)]
+struct Line<'a> {
+    run_id: &'a str,
+    #[serde(flatten)]
+    row: Row,
+}
+
+pub(super) struct Audit {
+    tx: Option<SyncSender<Row>>,
+    writer: Option<JoinHandle<anyhow::Result<()>>>,
+    totals: Totals,
+}
+
+impl Audit {
+    pub fn open(dir: &Path, run_id: &str) -> anyhow::Result<Self> {
+        let file = OpenOptions::new().write(true).create_new(true)
+            .open(dir.join("relay_audit.jsonl")).context("create MV audit")?;
+        Self::start(BufWriter::new(file), run_id.to_owned(), QUEUE_CAPACITY)
+    }
+
+    pub(super) fn start(mut out: impl Write + Send + 'static, run_id: String, capacity: usize) -> anyhow::Result<Self> {
+        let (tx, rx) = mpsc::sync_channel::<Row>(capacity);
+        let writer = thread::Builder::new().name("mv-audit".into()).spawn(move || {
+            for row in rx {
+                serde_json::to_writer(&mut out, &Line { run_id: &run_id, row })?;
+                out.write_all(b"\n")?;
+                // The launcher tails readiness before release.
+                out.flush()?;
+            }
+            out.flush()?;
+            Ok(())
+        })?;
+        Ok(Self { tx: Some(tx), writer: Some(writer), totals: Totals::default() })
+    }
+
+    pub fn emit(&mut self, event: Event) {
+        match &event {
+            Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
+            Event::MvHandoff { status: "forwarded", .. } => self.totals.handoffs += 1,
+            Event::MvHandoff { .. } => {
+                self.totals.handoff_errors += 1;
+                self.totals.errors += 1;
+            }
+            _ => {}
+        }
+        let row = Row { t_us: now_us(), event };
+        if self.tx.as_ref().expect("audit open").try_send(row).is_err() {
+            self.totals.overflow += 1;
+            self.totals.errors += 1;
+        }
+    }
+
+    pub fn decision(&mut self, object: Decision, decision: &'static str, reason: &'static str) {
+        self.totals.decision_events += 1;
+        match decision {
+            "forward" => self.totals.forwarded += 1,
+            "skip_expired" => self.totals.skipped += 1,
+            "error" => self.totals.errors += 1,
+            "defer" => {}
+            _ => unreachable!(),
+        }
+        if decision != "defer" {
+            self.totals.decisions += 1;
+        }
+        self.emit(Event::MvDecision {
+            ordinal: self.totals.decision_events, object, decision, reason,
+        });
+    }
+
+    // Only teardown may wait for queue space. Joining propagates write errors
+    // even when the receiver has already gone away.
+    pub fn finish(&mut self) -> anyhow::Result<()> {
+        let tx = self.tx.take().context("MV audit already closed")?;
+        let dropped = self.totals.overflow;
+        if dropped > 0 {
+            let _ = tx.send(Row { t_us: now_us(), event: Event::MvAuditOverflow { dropped } });
+        }
+        let sent = tx.send(Row {
+            t_us: now_us(),
+            event: Event::MvRelayDone { totals: self.totals },
+        });
+        drop(tx);
+        self.writer.take().unwrap().join().map_err(|_| anyhow::anyhow!("MV writer panicked"))??;
+        sent.map_err(|_| anyhow::anyhow!("MV footer not delivered"))?;
+        anyhow::ensure!(dropped == 0, "MV audit queue lost {dropped} records");
+        Ok(())
+    }
+}

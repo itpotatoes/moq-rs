@@ -126,6 +126,16 @@ impl Relay {
         })
     }
 
+    /// Run the opt-in single-relay MV-A service. Deadline handling is scoped
+    /// to the same future as the relay and never spawns per-object tasks.
+    pub async fn run_mv(mut self, mv: Arc<crate::mv::Run>) -> anyhow::Result<()> {
+        self.locals.mv = Some(mv.clone());
+        tokio::select! {
+            result = self.run() => result,
+            _ = mv.expiry_loop() => anyhow::bail!("MV expiry loop ended"),
+        }
+    }
+
     /// Run the relay server.
     pub async fn run(self) -> anyhow::Result<()> {
         let Self {

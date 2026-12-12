@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2024-2026 Cloudflare Inc., Luke Curley, Mike English and contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::sync::Arc;
+
 use futures::{stream::FuturesUnordered, FutureExt, StreamExt};
 use moq_transport::{
     object_trace::{self, TrackBinding},
@@ -10,6 +12,7 @@ use moq_transport::{
 
 use crate::{
     metrics::{GaugeGuard, TimingGuard},
+    mv::ViewerSession,
     Locals, RemoteManager,
 };
 
@@ -47,6 +50,7 @@ impl Producer {
 
     /// Run the producer to serve subscribe requests.
     pub async fn run(self) -> Result<(), SessionError> {
+        let mut viewer = None;
         let mut tasks: FuturesUnordered<futures::future::BoxFuture<'static, ()>> =
             FuturesUnordered::new();
 
@@ -60,6 +64,11 @@ impl Producer {
                     metrics::counter!("moq_relay_subscribers_total").increment(1);
 
                     let this = self.clone();
+                    let mv = self.locals.mv.as_ref().map(|run| {
+                        viewer.get_or_insert_with(|| {
+                            Arc::new(ViewerSession::new(run.clone(), subscribed.trace_session()))
+                        }).clone()
+                    });
 
                     // Spawn a new task to handle the subscribe
                     tasks.push(async move {
@@ -69,7 +78,7 @@ impl Producer {
                         tracing::info!(namespace = %namespace, track = %track_name, "serving subscribe: {:?}", info);
 
                         // Serve the subscribe request
-                        if let Err(err) = this.serve_subscribe(subscribed).await {
+                        if let Err(err) = this.serve_subscribe(subscribed, mv).await {
                             if Self::is_expected_serve_shutdown(&err) {
                                 tracing::debug!(namespace = %namespace, track = %track_name, subscribe_info = ?info, error = %err, "stopped serving subscribe");
                             } else {
@@ -102,7 +111,11 @@ impl Producer {
     }
 
     /// Serve a subscribe request.
-    async fn serve_subscribe(self, subscribed: Subscribed) -> Result<(), anyhow::Error> {
+    async fn serve_subscribe(
+        self,
+        subscribed: Subscribed,
+        viewer: Option<Arc<ViewerSession>>,
+    ) -> Result<(), anyhow::Error> {
         // Track subscribe latency from request to track resolution (records on drop)
         let mut timing_guard =
             TimingGuard::with_label("moq_relay_subscribe_latency_seconds", "source", "not_found");
@@ -111,6 +124,15 @@ impl Producer {
 
         let namespace = subscribed.track_namespace.clone();
         let track_name = subscribed.track_name.clone();
+
+        // Reject invalid declarations before obtaining a lease or sending OK.
+        let request = match viewer.map(|v| v.declare(&subscribed)).transpose() {
+            Ok(request) => request,
+            Err(err) => {
+                subscribed.close(err.clone())?;
+                return Err(err.into());
+            }
+        };
 
         // Local lookup order inside Locals:
         // 1. actual FullTrackName -> TrackReader media cache
@@ -133,7 +155,17 @@ impl Producer {
             tracing::info!(namespace = %ns, track = %track_name, source = "local", "serving subscribe from local: {:?}", track.reader.info);
             timing_guard.set_label("source", "local");
             let _track_guard = GaugeGuard::new("moq_relay_active_tracks");
+            if let Some(request) = request {
+                return Ok(request.serve(subscribed, track.reader.clone()).await?);
+            }
             return Ok(subscribed.serve(track.reader.clone()).await?);
+        }
+
+        // MV-A has a single local namespace publisher. Never route a viewer
+        // through a remote subscription that lacks this request's policy.
+        if request.is_some() {
+            subscribed.close(ServeError::NotFound)?;
+            return Err(ServeError::NotFound.into());
         }
 
         // Check remote tracks after local exact tracks and namespace route sources.

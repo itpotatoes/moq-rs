@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
+
+use moq_transport::{
+    coding::{KeyValuePairs, Value},
+    message::SubscriptionFilter,
+    serve::{ServeError, Track, TrackReader},
+    session::{SessionError, SingleObjectPolicy, Subscribed},
+};
+use serde::Serialize;
+use tokio_util::sync::CancellationToken;
+
+use super::{audit::Event, policy::Admission, Run, State, TRACKS, VIEWERS};
+
+const DECL_KEY: u64 = 0xE2A3;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct Declaration {
+    pub viewer: u8,
+    pub incarnation: u32,
+    pub setting_ms: i32,
+    pub hold_ms: u32,
+}
+
+impl Declaration {
+    pub fn decode(params: &KeyValuePairs) -> Result<Self, &'static str> {
+        let mut keys = params.0.iter().filter(|p| p.key == DECL_KEY);
+        let pair = keys.next().ok_or("missing")?;
+        if keys.next().is_some() {
+            return Err("duplicate_parameter");
+        }
+        let Value::BytesValue(bytes) = &pair.value else { return Err("wrong_type") };
+        if bytes.len() != 24 { return Err("length"); }
+        if &bytes[..4] != b"MVA1" { return Err("magic"); }
+        if bytes[4] != 1 { return Err("version"); }
+        if bytes[6..8] != [0; 2] || bytes[20..24] != [0; 4] { return Err("reserved"); }
+        let decl = Self {
+            viewer: bytes[5],
+            incarnation: u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
+            setting_ms: i32::from_le_bytes(bytes[12..16].try_into().unwrap()),
+            hold_ms: u32::from_le_bytes(bytes[16..20].try_into().unwrap()),
+        };
+        if usize::from(decl.viewer) >= VIEWERS { return Err("viewer"); }
+        if decl.incarnation == 0 { return Err("incarnation"); }
+        if !(0..=250).contains(&decl.setting_ms) { return Err("setting"); }
+        Ok(decl)
+    }
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub(super) struct RequestId {
+    pub session: u64,
+    pub request_id: u64,
+    pub viewer: u8,
+    pub incarnation: u32,
+    pub track: &'static str,
+}
+
+fn decl_event(session: u64, request_id: u64, track: &str, decl: Option<Declaration>,
+              status: &'static str, reason: &'static str) -> Event {
+    Event::MvDecl {
+        session, request_id, track: track.to_owned(), status, reason,
+        viewer: decl.map(|d| d.viewer),
+        incarnation: decl.map(|d| d.incarnation),
+        setting_ms: decl.map(|d| d.setting_ms),
+        hold_ms: decl.map(|d| d.hold_ms),
+    }
+}
+
+struct Binding {
+    decl: Declaration,
+    cancel: CancellationToken,
+    accepted: HashMap<&'static str, (u64, Arc<Track>)>,
+    // Retained only for this session, across same-session resubscriptions.
+    seen: HashSet<(&'static str, u64)>,
+}
+
+#[derive(Default)]
+pub(super) struct Registry {
+    sessions: HashMap<u64, Binding>,
+    // Only this fixed-size high-water mark survives disconnect.
+    highest: [u32; VIEWERS],
+    upstream: Vec<Arc<Track>>,
+    ready: bool,
+}
+
+impl State {
+    fn bind(&mut self, session: &ViewerSession, decl: Declaration) -> Result<(), &'static str> {
+        if session.cancel.is_cancelled() { return Err("superseded"); }
+        let registry = &mut self.registry;
+        if let Some(existing) = registry.sessions.get(&session.id) {
+            return if decl == existing.decl { Ok(()) } else { Err("conflict") };
+        }
+        let highest = &mut registry.highest[usize::from(decl.viewer)];
+        if decl.incarnation <= *highest { return Err("stale_incarnation"); }
+        *highest = decl.incarnation;
+        if let Some(id) = registry.sessions.iter().find_map(|(&id, s)|
+            (s.decl.viewer == decl.viewer).then_some(id)) {
+            let old = registry.sessions.remove(&id).unwrap();
+            old.cancel.cancel();
+            for (track, (request_id, _)) in old.accepted {
+                self.audit.emit(decl_event(id, request_id, track, Some(old.decl),
+                                           "replaced", "higher_incarnation"));
+            }
+        }
+        registry.sessions.insert(session.id, Binding {
+            decl, cancel: session.cancel.clone(), accepted: HashMap::new(), seen: HashSet::new(),
+        });
+        Ok(())
+    }
+
+    fn maybe_ready(&mut self, viewers: usize) {
+        let reg = &mut self.registry;
+        if reg.ready || reg.upstream.len() != TRACKS.len() || reg.sessions.len() != viewers {
+            return;
+        }
+        // Match cache *incarnations*, not just names or the number of
+        // downstream OKs. A request in flight is not a live upstream.
+        if reg.sessions.values().all(|session| {
+            session.accepted.len() == TRACKS.len() &&
+            session.accepted.values().all(|(_, track)| {
+                reg.upstream.iter().any(|source| Arc::ptr_eq(source, track))
+            })
+        }) {
+            reg.ready = true;
+            self.audit.emit(Event::MvReady {
+                viewers, downstream_subs: viewers * TRACKS.len(), upstream_subs: reg.upstream.len(),
+            });
+        }
+    }
+
+    pub fn claim(&mut self, id: RequestId, frame: u64) -> bool {
+        self.registry.sessions.get_mut(&id.session).is_some_and(|s| {
+            s.accepted.get(id.track).is_some_and(|(req, _)| *req == id.request_id)
+                && s.seen.insert((id.track, frame))
+        })
+    }
+}
+
+pub(crate) struct ViewerSession {
+    run: Arc<Run>,
+    id: u64,
+    cancel: CancellationToken,
+}
+
+impl ViewerSession {
+    pub fn new(run: Arc<Run>, id: u64) -> Self {
+        Self { run, id, cancel: CancellationToken::new() }
+    }
+
+    pub fn declare(self: &Arc<Self>, sub: &Subscribed) -> Result<Request, ServeError> {
+        let name = sub.track_name.to_string_lossy();
+        let decl = Declaration::decode(&sub.params);
+        let mut state = self.run.state.lock().unwrap();
+        let result = decl.and_then(|decl| {
+            if sub.track_namespace != self.run.config.namespace { return Err("namespace"); }
+            let track = TRACKS.into_iter().find(|&t| t == name).ok_or("track")?;
+            state.bind(self, decl)?;
+            Ok(Request {
+                session: self.clone(),
+                id: RequestId { session: self.id, request_id: sub.id, track,
+                                viewer: decl.viewer, incarnation: decl.incarnation },
+                setting_ms: decl.setting_ms,
+            })
+        });
+        match result {
+            Ok(request) => {
+                state.audit.emit(decl_event(self.id, sub.id, &name, decl.ok(), "accepted", "valid"));
+                Ok(request)
+            }
+            Err(reason) => {
+                state.audit.emit(decl_event(self.id, sub.id, &name, decl.ok(), "rejected", reason));
+                Err(ServeError::NotImplemented(format!("MV declaration: {reason}")))
+            }
+        }
+    }
+}
+
+impl Drop for ViewerSession {
+    fn drop(&mut self) {
+        self.run.state.lock().unwrap().registry.sessions.remove(&self.id);
+    }
+}
+
+pub(crate) struct Request {
+    session: Arc<ViewerSession>,
+    id: RequestId,
+    setting_ms: i32,
+}
+
+impl Request {
+    pub async fn serve(self, mut sub: Subscribed, reader: TrackReader) -> Result<(), SessionError> {
+        let run = &self.session.run;
+        // Late live joins with no explicit range must not replay the cache.
+        // Preserve a viewer-specified filter, including explicit start bounds.
+        if sub.info.filter.is_none() {
+            sub.info.filter = Some(SubscriptionFilter::largest_object());
+        }
+        tokio::select! {
+            biased;
+            _ = self.session.cancel.cancelled() => Err(ServeError::Cancel.into()),
+            result = async {
+                sub.accept(&reader).await?;
+                if sub.forward {
+                    let mut state = run.state.lock().unwrap();
+                    let binding = state.registry.sessions.get_mut(&self.id.session)
+                        .ok_or(ServeError::Cancel)?;
+                    binding.accepted.insert(self.id.track, (self.id.request_id, reader.info.clone()));
+                    state.maybe_ready(run.config.viewers);
+                }
+                let policy = (self.id.track != "tick").then(|| {
+                    Arc::new(Admission { run: run.clone(), id: self.id, setting_ms: self.setting_ms })
+                        as Arc<dyn SingleObjectPolicy>
+                });
+                sub.serve_accepted_live(reader, policy).await
+            } => result,
+        }
+    }
+}
+
+impl Drop for Request {
+    fn drop(&mut self) {
+        let mut state = self.session.run.state.lock().unwrap();
+        if let Some(binding) = state.registry.sessions.get_mut(&self.id.session) {
+            if binding.accepted.get(self.id.track).is_some_and(|(req, _)| *req == self.id.request_id) {
+                binding.accepted.remove(self.id.track);
+            }
+        }
+    }
+}
+
+pub(crate) struct Upstream {
+    run: Arc<Run>,
+    track: Arc<Track>,
+}
+
+impl Run {
+    pub(crate) fn upstream(self: &Arc<Self>, track: Arc<Track>) -> Option<Upstream> {
+        if track.namespace != self.config.namespace { return None; }
+        let mut state = self.state.lock().unwrap();
+        state.registry.upstream.push(track.clone());
+        state.maybe_ready(self.config.viewers);
+        Some(Upstream { run: self.clone(), track })
+    }
+}
+
+impl Drop for Upstream {
+    fn drop(&mut self) {
+        self.run.state.lock().unwrap().registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+    }
+}

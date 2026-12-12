@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
+
+use moq_transport::{
+    serve::SubgroupObject,
+    session::{HandoffStatus, ObjectHandoff, SingleObjectPolicy},
+};
+use serde::Serialize;
+
+use super::{audit::{now_us, Event}, registry::RequestId, Policy, Run, State};
+
+pub(super) const LIFETIME_US: u64 = 250_000;
+// Extra bound for a producer offering arbitrarily far-future groups.
+const MAX_PENDING: usize = 4096;
+
+pub(super) fn reference(t0_us: u64, index: u64, hz: u64) -> u64 {
+    t0_us + index * 1_000_000 / hz
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub(super) struct Decision {
+    #[serde(flatten)]
+    pub id: RequestId,
+    pub frame: u64,
+    pub group: u64,
+    pub ref_us: u64,
+    pub cutoff_ms: i32,
+    pub pred_us: Option<u64>,
+}
+
+impl Decision {
+    pub fn limit(&self) -> u64 {
+        self.ref_us + self.cutoff_ms as u64 * 1000
+    }
+
+    pub fn deadline(&self) -> u64 {
+        self.ref_us + LIFETIME_US
+    }
+
+    pub fn forward(&self) -> bool {
+        self.pred_us.is_none_or(|pred| pred <= self.limit())
+    }
+}
+
+// Only immutable disposition metadata survives a defer. The forecast is
+// fixed, so the bytes can never become eligible. Don't pin a subgroup, a
+// lease or a QUIC stream for this viewer. One timer covers all deadlines.
+pub(super) type Pending = BTreeMap<(u64, u64, &'static str), Decision>;
+
+impl State {
+    pub fn expire(&mut self, now: u64, shutdown: bool) -> Option<u64> {
+        while let Some((&(deadline, ..), _)) = self.pending.first_key_value() {
+            if now <= deadline && !shutdown {
+                return Some(deadline);
+            }
+            let (_, object) = self.pending.pop_first().unwrap();
+            if now > deadline {
+                self.audit.decision(object, "skip_expired", "past_deadline");
+            } else {
+                self.audit.decision(object, "error", "shutdown_before_expiry");
+            }
+        }
+        None
+    }
+}
+
+impl Run {
+    pub(crate) async fn expiry_loop(&self) {
+        loop {
+            let next = self.state.lock().unwrap().expire(now_us(), false);
+            match next {
+                Some(deadline) => {
+                    let wait = Duration::from_micros(deadline.saturating_sub(now_us()).saturating_add(1));
+                    tokio::select! {
+                        _ = tokio::time::sleep(wait) => {}
+                        _ = self.wake.notified() => {}
+                    }
+                }
+                None => self.wake.notified().await,
+            }
+        }
+    }
+}
+
+pub(super) struct Admission {
+    pub run: Arc<Run>,
+    pub id: RequestId,
+    pub setting_ms: i32,
+}
+
+impl SingleObjectPolicy for Admission {
+    fn before_open(&self, object: &SubgroupObject) -> Option<Box<dyn ObjectHandoff>> {
+        let frame = object.group_id;
+        let config = &self.run.config;
+        let mut state = self.run.state.lock().unwrap();
+        if !state.claim(self.id, frame) {
+            return None;
+        }
+        let valid = frame < u64::from(u32::MAX) && object.subgroup_id == 0 && object.object_id == 0;
+        if self.id.track != "pc0" {
+            let predicted = match config.policy {
+                Policy::Pass => None,
+                Policy::Pf => config.forecast.get(&(self.id.track, frame)).copied(),
+            };
+            let decision = Decision {
+                id: self.id,
+                frame,
+                group: frame,
+                ref_us: if valid { reference(config.t0_us, frame, 30) } else { 0 },
+                cutoff_ms: self.setting_ms,
+                pred_us: predicted,
+            };
+            if !valid {
+                state.audit.decision(decision, "error", "invalid_object_identity");
+                return None;
+            }
+            if !decision.forward() {
+                state.expire(now_us(), false);
+                if state.pending.len() >= MAX_PENDING {
+                    state.audit.decision(decision, "error", "pending_capacity");
+                } else {
+                    state.audit.decision(decision, "defer", "above_cutoff");
+                    let key = (decision.deadline(), self.id.session, self.id.track);
+                    state.pending.insert(key, decision);
+                    self.run.wake.notify_one();
+                }
+                return None;
+            }
+            let reason = match (config.policy, predicted) {
+                (Policy::Pass, _) => "pass",
+                (_, None) => "no_forecast",
+                (_, Some(_)) => "within_cutoff",
+            };
+            state.audit.decision(decision, "forward", reason);
+        }
+        Some(Box::new(Handoff {
+            run: self.run.clone(), id: self.id, frame, bytes: object.size,
+            first_write_us: None, last_write_us: None, status: "error",
+        }))
+    }
+}
+
+struct Handoff {
+    run: Arc<Run>,
+    id: RequestId,
+    frame: u64,
+    bytes: usize,
+    first_write_us: Option<u64>,
+    last_write_us: Option<u64>,
+    status: &'static str,
+}
+
+impl ObjectHandoff for Handoff {
+    fn first_write(&mut self) {
+        self.first_write_us = Some(now_us());
+    }
+
+    fn last_write(&mut self) {
+        self.last_write_us = Some(now_us());
+    }
+
+    fn finish(mut self: Box<Self>, status: HandoffStatus) {
+        self.status = match status {
+            HandoffStatus::Forwarded => "forwarded",
+            HandoffStatus::Reset => "reset",
+        };
+    }
+}
+
+impl Drop for Handoff {
+    fn drop(&mut self) {
+        let final_us = match self.status {
+            "forwarded" => self.last_write_us.unwrap_or_else(now_us),
+            _ => now_us(),
+        };
+        self.run.state.lock().unwrap().audit.emit(Event::MvHandoff {
+            id: self.id, frame: self.frame, group: self.frame, bytes: self.bytes,
+            first_write_us: self.first_write_us, final_us, status: self.status,
+        });
+    }
+}

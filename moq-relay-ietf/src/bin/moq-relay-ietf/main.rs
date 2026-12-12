@@ -20,6 +20,9 @@ use moq_relay_ietf::{
 
 #[derive(Parser, Clone)]
 pub struct Cli {
+    #[command(flatten)]
+    pub mv: moq_relay_ietf::mv::MvArgs,
+
     /// Listen on this address
     #[arg(long, default_value = "[::]:443")]
     pub bind: net::SocketAddr,
@@ -247,7 +250,8 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
-    if cli.object_trace.is_none() && cli.live_counters_out.is_none() {
+    let mv = cli.mv.start()?;
+    if mv.is_none() && cli.object_trace.is_none() && cli.live_counters_out.is_none() {
         return relay.run().await;
     }
     // Only the opt-in verification modes intercept SIGTERM. The harness
@@ -267,12 +271,21 @@ async fn main() -> anyhow::Result<()> {
             path, std::time::Duration::from_millis(cli.live_counters_period_ms), registry)?),
         _ => None,
     };
-    object_trace::install(recorder.clone())?;
+    if trace.is_some() || writer.is_some() {
+        object_trace::install(recorder.clone())?;
+    }
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let run = async {
+        match &mv {
+            Some(mv) => relay.run_mv(mv.clone()).await,
+            None => relay.run().await,
+        }
+    };
     let (ending, result) = tokio::select! {
-        result = relay.run() => ("relay_returned", result),
+        result = run => ("relay_returned", result),
         _ = terminate.recv() => ("sigterm", Ok(())),
     };
+    let mv_result = mv.map(|run| run.finish()).transpose();
     // One admission cut for both: the final counters and the trace rows
     // cover exactly the same callbacks.
     recorder.close_admission()?;
@@ -282,12 +295,34 @@ async fn main() -> anyhow::Result<()> {
     if let Some(trace) = trace {
         trace.finish(ending)?;
     }
+    mv_result?;
     result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mv_requires_a_complete_explicit_run() {
+        let args = [
+            "moq-relay-ietf", "--mv-run-dir", "run", "--mv-run-id", "test",
+            "--mv-namespace", "skew-mv-test", "--mv-t0-us", "1000000000000",
+            "--mv-policy", "pf", "--mv-fixture", "fixture.json", "--mv-expect-viewers", "3",
+        ];
+        assert!(Cli::try_parse_from([args[0]]).unwrap().mv.start().unwrap().is_none());
+        assert!(Cli::try_parse_from(args).is_ok());
+        for missing in (1..args.len()).step_by(2) {
+            let mut partial = args.to_vec();
+            partial.drain(missing..=missing + 1);
+            assert!(Cli::try_parse_from(partial).is_err());
+        }
+        for count in ["0", "9"] {
+            let mut invalid = args;
+            invalid[14] = count;
+            assert!(Cli::try_parse_from(invalid).is_err());
+        }
+    }
 
     #[test]
     fn object_trace_is_opt_in_and_requires_identity() {
