@@ -21,6 +21,19 @@ pub(super) struct Receipt {
     pub partial: Option<String>,
 }
 
+/// A receipt and the separate outcome of waiting for object termination.
+/// end_us is the completion stamp for a full receipt, or the failure stamp.
+pub(super) struct Capture {
+    pub receipt: Receipt,
+    pub terminal: &'static str,
+    pub final_us: Option<u64>,
+}
+
+impl std::ops::Deref for Capture {
+    type Target = Receipt;
+    fn deref(&self) -> &Receipt { &self.receipt }
+}
+
 impl Receipt {
     fn new(kind: Kind, group: &SubgroupReader, object: u64) -> Self {
         Self {
@@ -37,43 +50,49 @@ impl Receipt {
         }
     }
 
-    async fn capture(&mut self, mut object: SubgroupObjectReader, max_bytes: usize, stop_us: u64) {
+    async fn capture(mut self, mut object: SubgroupObjectReader, max_bytes: usize, stop_us: u64) -> Capture {
         self.data.reserve(object.size.min(max_bytes));
-        loop {
+        let mut complete = false;
+        let (terminal, final_us) = loop {
             let part = tokio::select! {
                 biased;
-                _ = until(stop_us) => {
-                    self.end_us = now_us();
-                    self.partial = Some("read horizon".into());
-                    return;
-                }
-                part = object.read() => part,
+                _ = until(stop_us) => None,
+                part = object.read() => Some(part),
             };
-            // A clean end, including exactly the announced bytes, is the full
-            // read. A reset may follow a prefix, even on a single stream.
             let stamp = now_us();
-            match part {
+            if stamp >= stop_us || part.is_none() {
+                if !complete {
+                    self.end_us = stamp;
+                    self.partial = Some("read horizon".into());
+                }
+                break ("unconfirmed", None);
+            }
+            match part.unwrap() {
                 Ok(Some(chunk)) => {
-                    if !chunk.is_empty() {
-                        self.first_byte_us.get_or_insert(stamp);
-                        self.last_byte_us = Some(stamp);
-                    }
+                    if chunk.is_empty() { continue; }
+                    self.first_byte_us.get_or_insert(stamp);
+                    self.last_byte_us = Some(stamp);
                     self.bytes += chunk.len();
                     let keep = chunk.len().min(max_bytes - self.data.len());
                     self.data.extend_from_slice(&chunk[..keep]);
+                    if self.bytes == object.size {
+                        self.end_us = stamp;
+                        complete = true;
+                    }
                 }
                 terminal => {
-                    self.end_us = stamp;
-                    self.partial = match terminal {
-                        Err(error) => Some(error.to_string()),
-                        _ if stamp >= stop_us => Some("read horizon".into()),
-                        _ if self.bytes != object.size => Some("short object".into()),
-                        _ => None,
-                    };
-                    return;
+                    if !complete {
+                        self.end_us = stamp;
+                        self.partial = Some(match &terminal {
+                            Err(error) => error.to_string(),
+                            _ => "short or empty object".into(),
+                        });
+                    }
+                    break (if terminal.is_err() { "reset" } else { "end" }, Some(stamp));
                 }
             }
-        }
+        };
+        Capture { receipt: self, terminal, final_us }
     }
 }
 
@@ -82,7 +101,7 @@ async fn read_group(
     mut group: SubgroupReader,
     max_bytes: usize,
     stop_us: u64,
-    output: Sender<Receipt>,
+    output: Sender<Capture>,
 ) -> Result<()> {
     loop {
         let next = tokio::select! {
@@ -92,9 +111,7 @@ async fn read_group(
         };
         let receipt = match next {
             Ok(Some(object)) => {
-                let mut receipt = Receipt::new(kind, &group, object.object_id);
-                receipt.capture(object, max_bytes, stop_us).await;
-                receipt
+                Receipt::new(kind, &group, object.object_id).capture(object, max_bytes, stop_us).await
             }
             Ok(None) if group.pos() > 0 => return Ok(()),
             ended => {
@@ -102,7 +119,7 @@ async fn read_group(
                 receipt.end_us = now_us();
                 let reason = ended.err().map_or_else(|| "empty subgroup".into(), |e| e.to_string());
                 receipt.partial = Some(reason);
-                receipt
+                Capture { receipt, terminal: "unconfirmed", final_us: None }
             }
         };
         let partial = receipt.partial.is_some();
@@ -121,7 +138,7 @@ pub(super) async fn read_track(
     track: TrackReader,
     max_bytes: usize,
     stop_us: u64,
-    output: Sender<Receipt>,
+    output: Sender<Capture>,
 ) -> Result<()> {
     let mode = tokio::select! {
         _ = until(stop_us) => return Ok(()),

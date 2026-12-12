@@ -165,3 +165,50 @@ async fn reset_is_partial_and_the_next_group_still_completes() {
     assert!(full.first_byte_us.unwrap() <= full.last_byte_us.unwrap());
     assert!(full.last_byte_us.unwrap() <= full.end_us);
 }
+
+async fn held_receipt(hold_past_stop: bool, reset: bool) {
+    let (w, r) = Track::new(TrackNamespace::from_utf8_path("unit"), "tick").produce();
+    let mut groups = w.subgroups().unwrap();
+    let mut group = groups.create(Subgroup { group_id: 0, subgroup_id: 0, priority: 0 }).unwrap();
+    let mut object = group.create(4, None).unwrap();
+    object.write(Bytes::from_static(b"abcd")).unwrap();
+    drop(group);
+    drop(groups);
+    let stop = now_us() + if hold_past_stop { 50_000 } else { 1_000_000 };
+    let (tx, mut rx) = tokio::sync::mpsc::channel(2);
+    let task = tokio::spawn(read_track(Kind::Tick, r, 4, stop, tx));
+    super::until(if hold_past_stop { stop + 20_000 } else { now_us() + 30_000 }).await;
+    if reset {
+        object.abort(ServeError::Closed(2)).unwrap();
+    } else {
+        drop(object);
+    }
+    task.await.unwrap().unwrap();
+    let r = rx.recv().await.unwrap();
+    assert_eq!(r.data, b"abcd");
+    let last = r.last_byte_us.unwrap();
+    println!("last={last} completion={} horizon={stop} partial={:?}", r.end_us, r.partial);
+    assert!(last < stop && r.partial.is_none());
+    assert_eq!(r.end_us, last);
+    if hold_past_stop {
+        assert_eq!((r.terminal, r.final_us), ("unconfirmed", None));
+    } else {
+        assert_eq!(r.terminal, if reset { "reset" } else { "end" });
+        assert!(r.final_us.unwrap() > last);
+    }
+}
+
+#[tokio::test]
+async fn held_writer_cannot_move_completion() {
+    held_receipt(false, false).await;
+}
+
+#[tokio::test]
+async fn terminal_after_horizon_preserves_full_object() {
+    held_receipt(true, false).await;
+}
+
+#[tokio::test]
+async fn reset_after_last_byte_is_full() {
+    held_receipt(false, true).await;
+}

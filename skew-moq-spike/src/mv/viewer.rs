@@ -1,6 +1,6 @@
 use super::{
     plan::{hash, Kind, Ledger, Opportunity, Plan, DEADLINE_US, TRACKS},
-    receive::{read_track, Receipt},
+    receive::{read_track, Capture, Receipt},
     until, Common, Log,
 };
 use crate::{now_us, unpack_header, HDR};
@@ -174,7 +174,8 @@ impl Recorder<'_> {
         self.log.row(row)
     }
 
-    fn record(&mut self, receipt: Receipt) -> Result<()> {
+    fn record(&mut self, capture: Capture) -> Result<()> {
+        let Capture { receipt, terminal, final_us } = capture;
         let kind = receipt.kind;
         let group = receipt.group;
         let mut row = json!({
@@ -206,6 +207,8 @@ impl Recorder<'_> {
         }
         row["rec"] = json!("mv_rx");
         row["completed_us"] = json!(arrival);
+        row["terminal"] = json!(terminal);
+        row["final_us"] = json!(final_us);
         row["hash_ok"] = json!(checks.hash_ok);
         row["header_ok"] = json!(checks.header_ok);
         row["dup"] = json!(checks.dup);
