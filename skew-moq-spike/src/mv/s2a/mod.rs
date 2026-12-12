@@ -211,6 +211,8 @@ type Joined = Result<(tokio::task::Id, TaskEnd), tokio::task::JoinError>;
 /// One task set's stop and join, collected in bounded memory before any
 /// evidence is written (T5).
 struct Drained {
+    started_us: u64,
+    finished_us: u64,
     set: &'static str,
     stop_us: Option<u64>,
     bound_us: u64,
@@ -375,7 +377,7 @@ impl Tasks {
         let start = now_us();
         let deadline = start + bound_us;
         let abort_deadline = deadline + bound_us;
-        let mut d = Drained { set: if network { "network" } else { "serve" },
+        let mut d = Drained { started_us: start, finished_us: start, set: if network { "network" } else { "serve" },
             stop_us: if network { self.net_stop_us } else { self.serve_stop_us }, bound_us, joined: Vec::new(),
             overflow: 0, timed_out: false, abort_timed_out: false, unjoined: Vec::new(), elapsed_us: 0 };
         let set = if network { &mut self.network } else { &mut self.servers };
@@ -392,6 +394,10 @@ impl Tasks {
                 set.abort_all();
             }
             loop {
+                if now_us() > limit {
+                    if aborting { d.abort_timed_out = true } else { d.timed_out = true }
+                    break;
+                }
                 if set.is_empty() {
                     break;
                 }
@@ -417,7 +423,9 @@ impl Tasks {
         d.unjoined = self.names.iter()
             .filter(|(id, (_, net, _))| *net == network && !seen.contains(id) && !self.joined_ids.contains(id))
             .map(|(_, (name, _, _))| name.clone()).collect();
-        d.elapsed_us = now_us().saturating_sub(start);
+        d.finished_us = now_us();
+        d.elapsed_us = d.finished_us.saturating_sub(start);
+        d.timed_out |= d.finished_us > deadline;
         d
     }
 
@@ -451,7 +459,7 @@ impl Tasks {
             }
             rows.push(json!({"rec":"s2a_task_drain", "set":d.set, "stop_us":d.stop_us, "bound_us":d.bound_us,
                 "members":members, "joined":n, "overflow":d.overflow, "timed_out":d.timed_out, "abort_timed_out":d.abort_timed_out,
-                "unjoined":d.unjoined, "elapsed_us":d.elapsed_us}));
+                "unjoined":d.unjoined, "elapsed_us":d.elapsed_us, "started_us":d.started_us, "finished_us":d.finished_us}));
         }
         for row in rows {
             if let Err(error) = sidecar.row(row) {
@@ -923,6 +931,9 @@ async fn drive(
         }
     };
     let closed_us = now_us();
+    if shutdown_us.is_some_and(|sent| rel(closed_us) > sent.saturating_add(drain_us)) {
+        failures.record(closed_us, "drain", "confirmation deadline exceeded".to_owned());
+    }
     if failed_closed {
         failures.record(closed_us, "drain", format!("drain failed closed: {} permits outstanding after teardown",
             owner.journal.state().outstanding()));

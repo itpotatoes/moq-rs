@@ -245,6 +245,7 @@ impl Subscribe {
         };
 
         let recv = SubscribeRecv {
+            name: track.name.clone(),
             state: recv,
             writer: Some(track.into()),
             retained: false,
@@ -386,6 +387,7 @@ impl ops::Deref for Subscribe {
 }
 
 pub(super) struct SubscribeRecv {
+    pub(super) name: TrackName,
     state: State<SubscribeState>,
     writer: Option<TrackWriterMode>,
     pub(super) retained: bool,

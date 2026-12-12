@@ -32,7 +32,7 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
         && start["t0_us"] == t0 && bound["horizon_us"] == horizon && bound["caps"] == json!(v.caps)
         && pre["horizon_us"] == horizon && bound["plan_sha256"] == v.plan_sha256
         && shutdown["reason"] == "horizon" && records(side, "s2a_early_stop").is_empty()
-        && t0.checked_add(horizon).is_some_and(|due|due<=shut) && shut<=closed && closed<=done,
+        && t0.checked_add(horizon).is_some_and(|due|due<=shut) && shut<=closed && closed-shut<=v.caps.drain_us && closed<=done,
         "prelaunch time, horizon or shutdown mismatch");
 
     let transport = one(side,"s2a_transport")?;
@@ -172,6 +172,11 @@ fn tasks(side:&Lines,v:&Verification,t0:u64,closed:u64,done:u64)->Result<()> {
     for (set,mut members) in [("serve",serve),("network",vec!["session".into()])] {
         let drain=drains.iter().find(|r|r["set"]==set).context("missing drain")?;
         let stop=number(drain,"stop_us")?;
+        let start=number(drain,"started_us")?;
+        let finish=number(drain,"finished_us")?;
+        ensure!(stop<=start && start<=finish && finish<=done
+            && finish-start==number(drain,"elapsed_us")? && finish-start<=v.caps.drain_us,
+            "D4 invalid {set} interval");
         members.sort();
         ensure!(drain["members"]==json!(members) && drain["joined"]==members.len() && drain["overflow"]==0
             && drain["bound_us"]==v.caps.drain_us && drain["unjoined"]==json!([])
@@ -181,10 +186,10 @@ fn tasks(side:&Lines,v:&Verification,t0:u64,closed:u64,done:u64)->Result<()> {
             let end=ends.iter().find(|r|r["task"]==task).context("missing join")?;
             let at=number(end,"end_us")?;
             let join=number(end,"joined_us")?;
-            ensure!(end["stop_us"]==stop && stop<=at && at<=join && join<=done && end["how"]=="stopped"
+            ensure!(end["stop_us"]==stop && stop<=at && at<=join && start<=join && join<=finish && end["how"]=="stopped"
                 && end["class"]=="excused" && end.get("result")==Some(&Value::Null)
                 && end.get("normal")==Some(&Value::Null), "bad {task} end");
-            previous=previous.max(join);
+            previous=finish;
         }
     }
     Ok(())

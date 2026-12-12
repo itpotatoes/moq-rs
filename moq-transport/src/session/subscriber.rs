@@ -845,7 +845,7 @@ impl Subscriber {
             // Track Aliases are session-scoped (§10.1).  The SUBSCRIBE_OK alias
             // must not collide with any alias already bound by a SUBSCRIBE or a
             // PUBLISH subscription.
-            let name = self.audit_track(TrackOrigin::Subscribe(msg.id)).ok_or(SessionError::Internal)?;
+            let name = subscribe.name.clone();
             let resolved = {
                 let mut aliases = self
                     .track_alias_map
@@ -1313,6 +1313,9 @@ impl Subscriber {
     }
 
     fn audit_track(&self, origin: TrackOrigin) -> Option<TrackName> {
+        if let TrackOrigin::Subscribe(id) = origin {
+            return self.subscribes.lock().ok()?.get(&id).map(|sub| sub.name.clone());
+        }
         self.subscriber_names.lock().ok()?.by_request_id
             .get(&origin.request_id()).map(|t| t.name.clone())
     }
@@ -2467,5 +2470,19 @@ mod tests {
                               (Some(10),Some("tick".into())),(Some(99),None)]);
         assert_eq!(*a.2.lock().unwrap(),vec![1,2,3]);
         assert_eq!(obs.track_alias_map.lock().unwrap().waiters.len(),1);
+    }
+
+    #[tokio::test]
+    async fn rvlast_retained() {
+        for retained in [false,true] {
+            let mut s=subscriber();
+            let (w,_r)=Track::new(TrackNamespace::from_utf8_path("test"),"tick").produce();
+            let mut sub=s.prepare_subscribe_with_params(w,Default::default()).unwrap();
+            sub.send_request_checked().unwrap();
+            if retained { sub.unsubscribe_retain_route(); }
+            let result=s.recv_subscribe_ok(&message::SubscribeOk{id:0,track_alias:10,params:Default::default(),track_extensions:Default::default()});
+            assert!(result.is_ok()); assert_eq!(sub.accepted_alias(), Some(10));
+            println!("RVLAST pending retained={retained} result={result:?} response={:?} alias={:?}",sub.response_now(),sub.accepted_alias());
+        }
     }
 }

@@ -66,6 +66,8 @@ struct SubgroupsState {
     latest: Option<SubgroupReader>,
     closed: Result<(), ServeError>,
     closed_at: Option<std::time::Instant>,
+    clock: Option<fn() -> u64>,
+    close_us: Option<u64>,
 }
 
 impl Default for SubgroupsState {
@@ -75,7 +77,7 @@ impl Default for SubgroupsState {
             first_index: 0,
             latest: None,
             closed: Ok(()),
-            closed_at: None,
+            closed_at: None, clock: None, close_us: None,
         }
     }
 }
@@ -89,6 +91,10 @@ pub struct SubgroupsWriter {
 }
 
 impl SubgroupsWriter {
+    pub(super) fn set_clock(&self, clock: Option<fn() -> u64>) {
+        if let Some(mut state) = self.state.lock_mut() { state.clock = clock; }
+    }
+
     fn new(state: State<SubgroupsState>, track: Arc<Track>) -> Self {
         Self {
             info: track,
@@ -179,6 +185,7 @@ impl SubgroupsWriter {
 
         let mut state = state.into_mut().ok_or(ServeError::Cancel)?;
         state.closed_at = Some(std::time::Instant::now());
+        state.close_us = state.clock.map(|clock| clock());
         state.closed = Err(err);
 
         Ok(())
@@ -201,6 +208,11 @@ pub struct SubgroupsReader {
 }
 
 impl SubgroupsReader {
+    pub(super) fn close_observation(&self) -> Option<(u64, ServeError)> {
+        let state = self.state.lock();
+        Some((state.close_us?, state.closed.clone().err()?))
+    }
+
     /// First explicit close, sampled under the writer lock. Inspection never
     /// advances a cursor, even if unread groups precede the terminal.
     pub fn terminal(&self) -> Option<(std::time::Instant, ServeError)> {

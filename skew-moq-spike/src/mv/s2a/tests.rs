@@ -111,13 +111,24 @@ fn faults(owner: &Owner<'_>) -> Vec<String> {
 
 enum PeerCmd { Freeze(u64), Close }
 
+struct Peer(mpsc::UnboundedSender<PeerCmd>, Option<std::thread::JoinHandle<()>>);
+impl Peer {
+    fn send(&self, cmd: PeerCmd) -> Result<(), mpsc::error::SendError<PeerCmd>> { self.0.send(cmd) }
+}
+impl Drop for Peer {
+    fn drop(&mut self) {
+        let _ = self.send(PeerCmd::Close);
+        if let Some(thread) = self.1.take() { thread.join().unwrap(); }
+    }
+}
+
 /// A subscriber peer on its own thread and runtime. It subscribes to the
 /// named tracks (optionally with a delivery timeout) and drains everything.
 fn spawn_peer(port: u16, uni: Option<u32>, tracks: Vec<&'static str>, timeout_ms: Option<u64>)
-    -> mpsc::UnboundedSender<PeerCmd> {
+    -> Peer {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let thread = std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         rt.block_on(async move {
             let mut cfg = quic::Config::new(format!("127.0.0.1:{port}").parse().unwrap(), None, fixture_tls()).unwrap();
@@ -130,14 +141,19 @@ fn spawn_peer(port: u16, uni: Option<u32>, tracks: Vec<&'static str>, timeout_ms
             let mut subscriber = subscriber.unwrap();
             tokio::spawn(session.run());
             let ns = TrackNamespace::from_utf8_path("skew-mv-s2a-test");
+            let mut readers = tokio::task::JoinSet::new();
             let mut handles = Vec::new();
             for name in tracks {
                 let (w, r) = Track::new(ns.clone(), name).produce();
                 let mut params = KeyValuePairs::default();
                 if let Some(ms) = timeout_ms { params.set_delivery_timeout(ms); }
                 handles.push(subscriber.subscribe_open_with_params(w, params).await.unwrap());
-                tokio::spawn(async move {
-                    let TrackReaderMode::Subgroups(mut groups) = r.mode().await.unwrap() else { return };
+                readers.spawn(async move {
+                    let mut groups = match r.mode().await {
+                        Ok(TrackReaderMode::Subgroups(g)) => g,
+                        Err(moq_transport::serve::ServeError::Done) => return,
+                        _ => return,
+                    };
                     while let Ok(Some(mut group)) = groups.next().await {
                         tokio::spawn(async move {
                             while let Ok(Some(mut o)) = group.next().await { let _ = o.read_all().await; }
@@ -152,10 +168,14 @@ fn spawn_peer(port: u16, uni: Option<u32>, tracks: Vec<&'static str>, timeout_ms
                 }
             }
             drop(handles);
+            readers.abort_all();
+            while let Some(r) = readers.join_next().await {
+                if let Err(e) = r { assert!(e.is_cancelled(), "{e}"); }
+            }
         });
     });
     ready_rx.recv().unwrap();
-    tx
+    Peer(tx, Some(thread))
 }
 
 /// Our publisher side: explicit profile, raw QUIC, announce, accept and
@@ -1565,4 +1585,25 @@ async fn rvs_failed_flush_then_late_writer() {
     assert!(persisted.contains("injected audit failure on the drive path"));
     assert!(persisted.contains("LocalFailure for"));
     assert_eq!(o.outstanding_keys()[0]["terminal_seen"],"LocalFailure");
+}
+
+#[tokio::test]
+async fn rvlast_late_join() {
+    use super::{Tasks,TaskEnd,Ended,Failures};
+    let dir=sidecar_dir("rvlast-drain");
+    let mut s=Sidecar::new("test",&dir.join("events"),&dir.join("inputs")).unwrap();
+    let mut tasks=Tasks::new();
+    let mut stop=tasks.serve_stop.subscribe();
+    tasks.spawn_in(false,"serve pc2".into(),async move {
+        stop.wait_for(|x|*x).await.unwrap();
+        // Same executor, so the next poll observes both join and expired timer.
+        std::thread::sleep(Duration::from_millis(40));
+        TaskEnd{name:"serve pc2".into(),end_us:now_us(),how:Ended::Stopped}
+    });
+    let mut f=Failures::new();
+    let status=tasks.finish(5_000,&mut f,&mut s).await;
+    s.flush().unwrap();
+    let persisted=std::fs::read_to_string(dir.join("events")).unwrap();
+    assert!(f.count>0 && persisted.contains("serve pc2"));
+    println!("RVLAST drain result={status:?} faults={} dir={}\n{}",f.count,dir.display(),persisted);
 }

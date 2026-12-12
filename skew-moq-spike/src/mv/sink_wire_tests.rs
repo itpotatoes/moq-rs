@@ -413,8 +413,8 @@ async fn sink_cr_wire_faults_are_run_faults_and_outcomes_keep_their_end() {
             && one(rx("pc0", 1))["terminal"] == "end" && one(rx("pc1", 3))["terminal"] == "end"
             && one(rx("pc2", 0))["terminal"] == "end", String::new()),
         ("cr2_truncated_object_is_a_fault", d["wire_end"] == "truncated" && d["class"] == "fault", format!("{d}")),
-        ("cr2_reset_code_2_is_an_outcome", e["wire_end"] == "reset" && e["reset_code"] == 2 && e["class"] == "outcome"
-            && e2["terminal"] == "reset" && e2["reset_code"] == 2 && e2["class"] == "outcome",
+        ("cr2_reset_without_timeout_is_a_fault", e["wire_end"] == "reset" && e["reset_code"] == 2 && e["class"] == "fault"
+            && e2["terminal"] == "reset" && e2["reset_code"] == 2 && e2["class"] == "fault",
             format!("{e} {e2}")),
         ("cr2_other_reset_code_is_a_fault", e3["wire_end"] == "reset" && e3["reset_code"] == 7 && e3["class"] == "fault",
             format!("{e3}")),
@@ -671,11 +671,11 @@ async fn rvs_edges() {
         let foot=footer(&rows);
         assert_eq!(torn,0);
         assert!(rows.iter().any(|r|r["rec"]=="s2a_rx" && r["group"]==1 && r["terminal"]=="end"));
-        assert_eq!(result.is_ok(),case=="resetonly");
+        assert!(result.is_err());
         match case {
             "emptybody" => assert!(rows.iter().any(|r|r["rec"]=="s2a_rx_error"
                 && r["declared_bytes"]==0 && r["planned_bytes"]==210)),
-            "resetonly" => assert!(rows.iter().any(|r|r["reset_code"]==2 && r["class"]=="outcome")),
+            "resetonly" => assert!(rows.iter().any(|r|r["reset_code"]==2 && r["class"]=="fault")),
             _ => {
                 let err=rows.iter().find(|r|r["reason"]=="nonzero object").unwrap();
                 let discard=rows.iter().find(|r|r["rec"]=="s2a_discard" && r["stream"]==err["stream"]).unwrap();

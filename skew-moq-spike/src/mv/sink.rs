@@ -199,14 +199,9 @@ impl End {
         Self { kind, code, detail, t_us }
     }
 
-    /// A run fault when it happened before the local stop. Only a confirmed
-    /// FIN and a DELIVERY_TIMEOUT reset (code 2) are outcomes.
+    /// This fixed profile requests no delivery timeout, including for code 2.
     fn faulty(&self) -> bool {
-        match self.kind {
-            "fin" => false,
-            "reset" | "before_object" => self.code != Some(2),
-            _ => true,
-        }
+        self.kind != "fin"
     }
 }
 
@@ -243,7 +238,7 @@ struct AuditState {
     admitted: u64,
     rejected: u64,
     duplicate_ends: u64,
-    /// Pre-object outcomes (DELIVERY_TIMEOUT resets and ends after the stop).
+    /// Pre-object outcomes after the stop.
     outcomes: Vec<Value>,
     outcome_cap: usize,
     outcomes_dropped: u64,
@@ -606,13 +601,12 @@ enum ReaderEnd {
 }
 
 // Look through the mode into its subgroup source without taking any queued
-// group. Map the writer's monotonic Instant to this host's µs epoch.
+// group. Cause and timestamp share the first writer transition.
 fn track_terminal(track: &TrackReader, fallback: ReaderEnd) -> (ReaderEnd, u64) {
-    let Some((at, error)) = track.terminal() else { return (fallback, now_us()) };
-    let elapsed = at.elapsed().as_micros() as u64;
-    let stamp = now_us().saturating_sub(elapsed);
+    let Some((stamp, error, mode)) = track.close_observation() else { return (fallback, now_us()) };
     let end = match error {
-        ServeError::Done => fallback,
+        ServeError::Done if mode => ReaderEnd::TrackEnded,
+        ServeError::Done => ReaderEnd::Empty,
         other => ReaderEnd::Failed(other.to_string()),
     };
     (end, stamp)
@@ -627,7 +621,7 @@ async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cuto
         mode = track.mode() => mode,
     };
     let mut groups = match mode {
-        Err(ServeError::Done) => return (ReaderEnd::Empty, now_us()),
+        Err(ServeError::Done) => return track_terminal(&track, ReaderEnd::Empty),
         Err(error) => return track_terminal(&track, ReaderEnd::Failed(error.to_string())),
         Ok(TrackReaderMode::Subgroups(groups)) => groups,
         Ok(_) => return (ReaderEnd::Failed("expected a subgroup track".into()), now_us()),
@@ -654,7 +648,7 @@ async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cuto
                         guards.insert(id, guard);
                     }
                 }
-                Ok(None) | Err(ServeError::Done) => break (ReaderEnd::TrackEnded, now_us()),
+                Ok(None) | Err(ServeError::Done) => break track_terminal(&track, ReaderEnd::TrackEnded),
                 Err(error) => break track_terminal(&track, ReaderEnd::Failed(error.to_string())),
             }
         }
@@ -765,6 +759,10 @@ impl Tasks {
                 set.abort_all();
             }
             while !set.is_empty() {
+                if now_us() > limit {
+                    if aborting { abort_timed_out = true } else { timed_out = true }
+                    break;
+                }
                 let next = tokio::select! {
                     biased;
                     joined = set.join_next_with_id() => joined,
@@ -792,11 +790,13 @@ impl Tasks {
             .map(|(_, (name, _, _))| name.clone()).collect();
         members.sort();
         self.joined.extend(got);
+        let finished = now_us();
+        timed_out |= finished > deadline;
         self.drains.push(json!({"rec":"s2a_sink_task_drain", "set":if network { "network" } else { "readers" },
             "members":members, "joined":members.len(), "overflow":0, "started_us":start,
             "stop_us":if network { self.net_stop_us } else { self.reader_stop_us }, "bound_us":DRAIN_BOUND_US,
             "timed_out":timed_out, "abort_timed_out":abort_timed_out, "unjoined":unjoined,
-            "elapsed_us":now_us().saturating_sub(start)}));
+            "finished_us":finished, "elapsed_us":finished.saturating_sub(start)}));
     }
 
     /// The one classifier for every join (CR1). A stop-observed end is
@@ -874,6 +874,7 @@ async fn subscribe(subscriber: &mut Subscriber, namespace: &TrackNamespace, kind
     -> Result<(Subscribe, TrackReader)> {
     loop {
         let (writer, reader) = Track::new(namespace.clone(), kind.name()).produce();
+        let writer = writer.with_close_clock(now_us);
         let result = tokio::select! {
             biased;
             _ = until(deadline) => bail!("{} SUBSCRIBE deadline passed", kind.name()),
@@ -1498,10 +1499,12 @@ async fn an_empty_track_is_recorded_and_an_error_close_still_fails() {
     let (_cancel, cutoff) = Cutoff::new(horizon);
     let (ctx, _rx) = unit_ctx(4);
     let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc2").produce();
+        let writer = writer.with_close_clock(now_us);
     drop(writer);
     let (got, _) = read_sink_track(Kind::Pc2, reader, ctx.clone(), cutoff.clone()).await;
     assert!(matches!(got, ReaderEnd::Empty));
     let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc1").produce();
+        let writer = writer.with_close_clock(now_us);
     writer.close(ServeError::Internal("malformed".into())).unwrap();
     let (got, _) = read_sink_track(Kind::Pc1, reader, ctx, cutoff).await;
     assert!(matches!(got, ReaderEnd::Failed(_)));
@@ -1547,6 +1550,7 @@ async fn rvs_queued_track_error() {
         let (ctx, _rx) = unit_ctx(4);
         let mut tasks = Tasks::new();
         let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"),"pc1").produce();
+        let writer = writer.with_close_clock(now_us);
         let (w, g) = if mode { (None,Some(writer.subgroups().unwrap())) } else { (Some(writer),None) };
         let horizon=now_us()+40_000;
         let (cancel,cutoff)=Cutoff::new(horizon);
@@ -1579,6 +1583,7 @@ async fn rvs_group_failure_then_valid() {
     use bytes::Bytes;
     let (ctx,mut rx)=unit_ctx(4);
     let (writer,reader)=Track::new(TrackNamespace::from_utf8_path("unit"),"pc1").produce();
+        let writer = writer.with_close_clock(now_us);
     let mut groups=writer.subgroups().unwrap();
     let fail=groups.create(Subgroup{group_id:0,subgroup_id:0,priority:1}).unwrap();
     fail.close(ServeError::Internal("injected group close".into())).unwrap();
@@ -1643,4 +1648,31 @@ fn rvs_declarations_and_late_alias_use_reserved_storage() {
     let good = audit.accepted();
     assert!(audit.admit_declared(good,&tick,2,0,0,true,210,true));
     assert_eq!(lock(&audit.state).by_key.len(),1);
+}
+
+#[tokio::test]
+async fn rvlast_queued_done() {
+    for (mode, delayed) in [(false,false),(true,false),(false,true),(true,true)] {
+        let (ctx, _rx) = unit_ctx(4);
+        let mut tasks = Tasks::new();
+        let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"),"pc1").produce();
+        let writer = writer.with_close_clock(now_us);
+        let (w, g) = if mode { (None,Some(writer.subgroups().unwrap())) } else { (Some(writer),None) };
+        let horizon=now_us()+40_000;
+        let (cancel,cutoff)=Cutoff::new(horizon);
+        tasks.spawn_reader(Kind::Pc1,reader,ctx.clone(),cutoff);
+        tokio::task::yield_now().await;
+        if let Some(w)=w { w.close(ServeError::Done).unwrap(); } else { g.unwrap().close(ServeError::Done).unwrap(); }
+        assert!(now_us()<horizon);
+        tasks.reader_stop_us=Some(horizon);
+        if delayed {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            cancel.send_replace(true);
+        }
+        tasks.drain(false).await;
+        let (rows,empty)=tasks.classify(&ctx.faults,0);
+        let f=lock(&ctx.faults);
+        assert_eq!(f.count, 0); assert_eq!(empty.len(), usize::from(!mode));
+        println!("RVLAST Done groups={mode} delayed={delayed} empty={} faults={} first={:?} row={}",empty.len(),f.count,f.first,rows[0]);
+    }
 }

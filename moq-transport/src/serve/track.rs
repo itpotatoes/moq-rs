@@ -60,6 +60,8 @@ struct TrackState {
     /// Watchable closed state
     closed: Result<(), ServeError>,
     closed_at: Option<std::time::Instant>,
+    clock: Option<fn() -> u64>,
+    close_us: Option<u64>,
 }
 
 impl Default for TrackState {
@@ -67,7 +69,7 @@ impl Default for TrackState {
         Self {
             reader_mode: None,
             closed: Ok(()),
-            closed_at: None,
+            closed_at: None, clock: None, close_us: None,
         }
     }
 }
@@ -79,6 +81,12 @@ pub struct TrackWriter {
 }
 
 impl TrackWriter {
+    /// Supply the audit clock before the writer becomes visible to the session.
+    pub fn with_close_clock(self, clock: fn() -> u64) -> Self {
+        if let Some(mut state) = self.state.lock_mut() { state.clock = Some(clock); }
+        self
+    }
+
     /// Create a track with the given name (info/Track)
     fn new(state: State<TrackState>, info: Arc<Track>) -> Self {
         Self { state, info }
@@ -127,6 +135,7 @@ impl TrackWriter {
         })?;
 
         // Set the Stream mode to TrackReaderMode::Subgroups
+        writer.set_clock(state.clock);
         state.reader_mode = Some(reader.into());
         Ok(writer)
     }
@@ -172,6 +181,7 @@ impl TrackWriter {
             ServeError::Cancel
         })?;
         state.closed_at = Some(std::time::Instant::now());
+        state.close_us = state.clock.map(|clock| clock());
         state.closed = Err(err);
         Ok(())
     }
@@ -193,6 +203,15 @@ pub struct TrackReader {
 }
 
 impl TrackReader {
+    /// First terminal, in the configured audit epoch, without advancing the mode.
+    pub fn close_observation(&self) -> Option<(u64, ServeError, bool)> {
+        let state = self.state.lock();
+        if let Some(TrackReaderMode::Subgroups(groups)) = state.reader_mode.as_ref() {
+            return groups.close_observation().map(|(at, cause)| (at, cause, true));
+        }
+        Some((state.close_us?, state.closed.clone().err()?, state.reader_mode.is_some()))
+    }
+
     /// First explicit close, sampled under the writer lock. Inspection never
     /// advances a cursor, even if unread groups precede the terminal.
     pub fn terminal(&self) -> Option<(std::time::Instant, ServeError)> {
