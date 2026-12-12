@@ -537,14 +537,17 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
 /// slack. The complete journal must match, including timers and all ordinals.
 fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<usize>{
     use crate::mv::rpath::{broker::Table,origin::Received};
-    use anyhow::ensure;
+    use anyhow::{ensure,Context};
     v.check_literals()?;
     let mut table=Table::new(v.crate_profile.initial.p0);
     let mut replay=audit::Journal::new(&p.header).map_err(anyhow::Error::msg)?;
     let wakes:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="s2a_wake").collect();
     let origin:Vec<_>=side.rows.iter().filter(|r|r["rec"]=="rpath_origin_v1").collect();
     ensure!(origin.len()==1 && origin[0]["ok"]==true && origin[0]["count"]==120 &&
-        origin[0]["late"]==json!([]) && wakes.len()==p.batches.len(),"feedback or wake gaps");
+        origin[0]["active"]==0 && origin[0]["expired"]==json!([]) && origin[0]["late"]==json!([]) && wakes.len()==p.batches.len(),"feedback or wake gaps");
+    let receipts=origin[0]["receipts"].as_array().context("missing receipt history")?;
+    ensure!(receipts.len()==120,"physical receipt count");
+    let (mut last_enqueue,mut last_cut)=(0,0);
     let (mut order,mut poisoned,mut installs)=(0,0,0);
     let mut shutting=false;
     for (b,w) in p.batches.iter().zip(wakes){
@@ -553,7 +556,13 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
         let o=&w["observations"][0];
         ensure!(o["kind"]=="feedback_v1","foreign observation");
         let mut cut:Vec<Received>=serde_json::from_value(o["cut"].clone())?;
+        let cut_us=o["cut_us"].as_u64().context("cut stamp")?;
+        ensure!(last_cut<=cut_us && cut_us<=b.input.now_us && o["through"]==order+cut.len() as u64,
+            "unconsumed receipt at queue cut");
         for x in &mut cut{
+            ensure!(receipts.get(order as usize)==Some(&json!(x)) && last_enqueue<=x.enqueued
+                && last_cut<=x.enqueued && x.enqueued<=cut_us,"receipt differs or delayed detach");
+            last_enqueue=x.enqueued;
             order+=1;
             ensure!(order==x.order && x.packet.encode()?.as_slice()==x.wire,"enqueue order or packet");
             if x.packet.measured(){
@@ -565,6 +574,7 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
                 x.wire=x.packet.encode()?.to_vec();poisoned+=1;
             }
         }
+        last_cut=cut_us;
         shutting|=b.input.events.contains(&Event::Shutdown);
         let (pair,state)=table.apply(&cut,b.input.now_us,shutting)?;
         ensure!(state==o["state"],"disposition mismatch in batch {}",b.transition.batch);

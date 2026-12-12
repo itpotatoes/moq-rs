@@ -18,13 +18,13 @@ pub(in crate::mv) struct Received{
 struct Stream{key:Option<(usize,u64,u64)>,bytes:Vec<u8>,read:Option<u64>}
 struct Intake{
     attempts:u64,active:usize,peak:usize,streams:BTreeMap<u64,Stream>,routes:Vec<(u64,u64,u64)>,
-    queue:Vec<Received>,count:u64,faults:usize,errors:Vec<(u64,String)>,
+    queue:Vec<Received>,expired:Vec<Received>,receipts:Vec<Received>,count:u64,faults:usize,errors:Vec<(u64,String)>,
     seen:[[bool;3];SLOTS]
 }
 impl Default for Intake{
     fn default()->Self{
         Self{attempts:0,active:0,peak:0,streams:BTreeMap::new(),routes:Vec::with_capacity(3),
-            queue:Vec::with_capacity(120),count:0,faults:0,errors:Vec::with_capacity(128),
+            queue:Vec::with_capacity(120),expired:Vec::with_capacity(120),receipts:Vec::with_capacity(120),count:0,faults:0,errors:Vec::with_capacity(128),
             seen:[[false;3];SLOTS]}
     }
 }
@@ -33,8 +33,21 @@ impl Intake{
         self.faults+=1;
         if self.errors.len()<128 {self.errors.push((now_us(),msg));}
     }
+    fn receive(&mut self, mut row:Received) {
+        // Keep the physical receipt even after the decision owner closes.
+        // The half-open receipt interval covers validation and publication.
+        if row.enqueued >= RECEIPT {
+            self.expired.push(row);
+            self.fault("receipt horizon".into());
+            return;
+        }
+        self.count += 1;
+        row.order = self.count;
+        self.receipts.push(row.clone());
+        self.queue.push(row);
+    }
     fn complete(&self)->bool{
-        self.faults==0 && self.active==0 && self.routes.len()==3 && self.streams.is_empty()
+        self.faults==0 && self.active==0 && self.queue.is_empty() && self.expired.is_empty() && self.routes.len()==3 && self.streams.is_empty()
             && self.attempts==120 && self.count==120 && self.seen.iter().flatten().all(|x|*x)
     }
 }
@@ -75,17 +88,20 @@ impl Origin{
         drop(retained);Ok(())
     }
     pub fn ready(&self)->bool{self.state.lock().unwrap().routes.len()==3}
-    pub fn take(&self)->Vec<Received>{
+    pub fn take(&self)->(u64,u64,Vec<Received>){
         let mut s=self.state.lock().unwrap();
-        if s.queue.is_empty(){return Vec::new();}
-        std::mem::replace(&mut s.queue,Vec::with_capacity(120))
+        let cut=now_us().saturating_sub(self.t0);
+        let queue=if s.queue.is_empty(){Vec::new()}else{
+            std::mem::replace(&mut s.queue,Vec::with_capacity(120))
+        };
+        (cut,s.count,queue)
     }
     pub fn finish(&self)->(bool,Value){
         let s=self.state.lock().unwrap();
         (s.complete(),json!({"rec":"rpath_origin_v1","session":self.session,"routes":s.routes,
             "tracks":self.tracks.iter().map(|(ns,n)|(ns.to_utf8_path(),n)).collect::<Vec<_>>(),
             "attempts":s.attempts,"peak":s.peak,"active":s.active,"pending":s.streams.keys().collect::<Vec<_>>(),
-            "faults":s.faults,"errors":s.errors,"late":s.queue,"count":s.count,"ok":s.complete()}))
+            "faults":s.faults,"errors":s.errors,"late":s.queue,"expired":s.expired,"receipts":s.receipts,"count":s.count,"ok":s.complete()}))
     }
     fn validate_end(&self,s:&mut Intake,r:&StreamReport<'_>,fin:u64)->Result<()>{
         let stream=s.streams.remove(&r.serial).context("unreserved report")?;
@@ -98,9 +114,9 @@ impl Origin{
         ensure!(read<=fin && fin<=validated && s.count<120,"receive time or budget");
         let entry=&mut s.seen[seq as usize][k];
         ensure!(!*entry,"second physical report");
-        *entry=true;s.count+=1;
+        *entry=true;
         let enqueued=now_us()-self.t0;
-        s.queue.push(Received{packet,serial:r.serial,wire:stream.bytes,read,fin,validated,enqueued,order:s.count,alias});
+        s.receive(Received{packet,serial:r.serial,wire:stream.bytes,read,fin,validated,enqueued,order:0,alias});
         Ok(())
     }
 }
@@ -226,8 +242,39 @@ fn validate_route_before_registration_and_require_the_final_fin() {
             o.reader_released(serial);
         }
     }
+    assert!(!o.finish().0);
+    assert_eq!(o.take().2.len(), 120);
     assert!(o.finish().0);
-    assert_eq!(o.take().len(), 120);
     o.try_accept();
     assert!(!o.finish().0);
+}
+
+#[test]
+fn receipt_boundary_is_independent_of_writer_and_owner_lifetime() {
+    use super::broker::Table;
+    for closed in [false, true] {
+        for delta in [-1_i64, 0, 1] {
+            let t=RECEIPT.checked_add_signed(delta).unwrap();
+            let mut s=Intake::default();
+            // Hold the final stream through the horizon, then finish its
+            // read. An omitted final stream cannot satisfy completeness.
+            assert!(!s.complete());
+            for k in 0..3 {
+                let packet=Packet{seq:39,slot:k,rate8:8,generation:3_900_000,
+                    flags:RETAINED,ahead:0};
+                s.receive(Received{serial:1+k as u64,wire:packet.encode().unwrap().to_vec(),
+                    packet,read:t-1,fin:t,validated:t,enqueued:t,order:0,alias:2});
+            }
+            let mut table=Table::new(Rate::integer(100000));
+            if !closed {
+                let (events,state)=table.apply(&s.queue,t,true).unwrap();
+                assert!(events.is_empty());
+                if delta < 0 {assert_eq!(state["disposition"],json!(vec!["shutdown"; 3]));}
+            }
+            assert_eq!(s.count,if delta<0 {3}else{0});
+            assert_eq!(s.expired.len(),if delta<0 {0}else{3});
+            assert_eq!(s.queue.len(),s.count as usize);
+            println!("owner_closed={closed} receipt_delta={delta} ontime={} late={}",s.count,s.expired.len());
+        }
+    }
 }

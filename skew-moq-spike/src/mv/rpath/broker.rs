@@ -6,14 +6,17 @@ use std::sync::Arc;
 
 pub(in crate::mv) struct Broker{
     pub source:Arc<Origin>,pub pending:Vec<Received>,
-    pub table:Table
+    pub cut_us:u64, pub through:u64, pub table:Table
 }
 impl Broker{
     pub fn new(source:Arc<Origin>,p0:Rate)->Self{
-        Self{source,pending:Vec::with_capacity(120),table:Table::new(p0)}
+        Self{source,cut_us:0,through:0,pending:Vec::with_capacity(120),table:Table::new(p0)}
     }
     pub fn detach(&mut self){
-        self.pending.extend(self.source.take());
+        let (cut,through,rows)=self.source.take();
+        self.cut_us=cut;
+        self.through=through;
+        self.pending.extend(rows);
     }
 }
 pub(in crate::mv) struct Table{
@@ -35,7 +38,7 @@ impl Table{
             let seq=packet.seq as usize;
             ensure!(Packet::decode(&input.wire,k,packet.seq,input.read)?==*packet &&
                 input.read<=input.fin && input.fin<=input.validated && input.validated<=input.enqueued &&
-                input.enqueued<=now,"foreign packet or time inversion");
+                input.enqueued<=now && input.enqueued<RECEIPT,"foreign packet or time inversion");
             let entry=&mut self.slots[seq][k];
             if let Some(old)=entry{
                 ensure!(old.wire==input.wire && old.serial==input.serial,"conflict or physical duplicate");

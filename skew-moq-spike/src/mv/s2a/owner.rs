@@ -522,7 +522,7 @@ impl Owner<'_> {
         if let Some(b)=&mut self.broker {
             let arrivals=std::mem::take(&mut b.pending);
             let (pair,disposition)=b.table.apply(&arrivals,now,due_shutdown || self.shutdown_sent)?;
-            observations.push(json!({"kind":"feedback_v1","cut":arrivals,"state":disposition,"assembled":now_us()}));
+            observations.push(json!({"kind":"feedback_v1","cut_us":b.cut_us,"through":b.through,"cut":arrivals,"state":disposition,"assembled":now_us()}));
             if !pair.is_empty(){
                 events.extend(pair);
                 let mut preview=self.journal.state().clone();

@@ -64,10 +64,20 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
     let mut history = 0u64;
     let mut pending = BTreeMap::new();
     let (mut high_queue,mut high_writers,mut high_bytes,mut settled) = (0,0,0,0usize);
+    let mut previous_commit = t0;
     for ((b,w),state) in p.batches.iter().zip(wakes).zip(states) {
         let n = b.transition.batch;
         let now = b.input.now_us;
         let abs = t0.checked_add(now).context("batch time overflow")?;
+        ensure!(previous_commit<=abs, "commit after next batch");
+        if v.live.is_some() {
+            let o=&w["observations"][0];
+            let cut=t0.checked_add(number(o,"cut_us")?).context("cut overflow")?;
+            let assembled=number(o,"assembled")?;
+            ensure!(previous_commit<=cut && cut<=abs && abs<=assembled
+                && assembled<=number(state,"commit_execution_us")?, "noncausal queue cut");
+        }
+        previous_commit=number(state,"commit_execution_us")?;
         let target = [replay.state().next_wake(), rates.peek().map(|x|x.at_us),
                       reports.peek().map(|x|x.at_us), (!shutdown_sent).then_some(horizon)]
             .into_iter().flatten().min();
@@ -174,7 +184,7 @@ fn tasks(side:&Lines,v:&Verification,t0:u64,closed:u64,done:u64)->Result<()> {
             ensure!(end["stop_us"]==stop && stop<=at && at<=join && join<=done && end["how"]=="stopped"
                 && end["class"]=="excused" && end.get("result")==Some(&Value::Null)
                 && end.get("normal")==Some(&Value::Null), "bad {task} end");
-            previous=previous.max(at);
+            previous=previous.max(join);
         }
     }
     Ok(())
