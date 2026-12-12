@@ -146,6 +146,13 @@ impl fmt::Display for CongestionChoice {
 /// This is used both for the base endpoint config and when creating
 /// per-connection configs with qlog enabled.
 fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Option<bool>, max_uni: Option<u32>) -> quinn::TransportConfig {
+    build_transport_config_limits(congestion, segmentation_offload, max_uni, None)
+}
+
+/// [`build_transport_config`] plus an optional peer-initiated bidi stream
+/// limit (opt-in; `None` keeps quinn's default exactly as before).
+fn build_transport_config_limits(congestion: CongestionChoice, segmentation_offload: Option<bool>, max_uni: Option<u32>,
+                                 max_bidi: Option<u32>) -> quinn::TransportConfig {
     let mut transport = quinn::TransportConfig::default();
     transport.max_idle_timeout(Some(time::Duration::from_secs(10).try_into().unwrap()));
     transport.keep_alive_interval(Some(time::Duration::from_secs(4))); // TODO make this smarter
@@ -160,6 +167,7 @@ fn build_transport_config(congestion: CongestionChoice, segmentation_offload: Op
         transport.enable_segmentation_offload(enabled);
     }
     if let Some(limit) = max_uni { transport.max_concurrent_uni_streams(limit.into()); }
+    if let Some(limit) = max_bidi { transport.max_concurrent_bidi_streams(limit.into()); }
     transport
 }
 
@@ -306,6 +314,8 @@ pub struct Config {
     /// This is deliberately not an argument in [`Args`].
     pub segmentation_offload: Option<bool>,
     pub max_concurrent_uni_streams: Option<u32>,
+    /// Opt-in peer-initiated bidi stream limit; `None` keeps quinn's default.
+    pub max_concurrent_bidi_streams: Option<u32>,
     /// Opt-in explicit profile; `None` keeps every endpoint as before.
     pub transport_profile: Option<TransportProfile>,
     telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
@@ -333,6 +343,7 @@ impl Config {
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
             max_concurrent_uni_streams: None,
+            max_concurrent_bidi_streams: None,
             transport_profile: None,
             telemetry: None,
             client_qlog: false,
@@ -363,6 +374,7 @@ impl Config {
             congestion: CongestionChoice::default(),
             segmentation_offload: None,
             max_concurrent_uni_streams: None,
+            max_concurrent_bidi_streams: None,
             transport_profile: None,
             telemetry: None,
             client_qlog: false,
@@ -404,6 +416,14 @@ impl Config {
     /// Opt-in initial credit; all other callers retain the library default.
     pub fn with_max_concurrent_uni_streams(mut self, limit: u32) -> Self {
         self.max_concurrent_uni_streams = Some(limit);
+        self
+    }
+
+    /// Opt-in peer-initiated bidi stream limit (with the uni setter above,
+    /// the ingress stream limits a server advertises to every connection).
+    /// Unlike [`Config::with_transport_profile`] it changes nothing else.
+    pub fn with_max_concurrent_bidi_streams(mut self, limit: u32) -> Self {
+        self.max_concurrent_bidi_streams = Some(limit);
         self
     }
 
@@ -466,7 +486,8 @@ impl Endpoint {
                 anyhow::ensure!(config.qlog_dir.is_none(), "a transport profile excludes qlog rebuilds");
                 profiled_transport_config(profile)
             }
-            None => build_transport_config(config.congestion, config.segmentation_offload, config.max_concurrent_uni_streams),
+            None => build_transport_config_limits(config.congestion, config.segmentation_offload,
+                config.max_concurrent_uni_streams, config.max_concurrent_bidi_streams),
         });
 
         let mut server_config = None;
@@ -526,6 +547,7 @@ impl Endpoint {
             congestion: config.congestion,
             segmentation_offload: config.segmentation_offload,
             max_concurrent_uni_streams: config.max_concurrent_uni_streams,
+            max_concurrent_bidi_streams: config.max_concurrent_bidi_streams,
             telemetry: config.telemetry.clone(),
         });
 
@@ -538,6 +560,7 @@ impl Endpoint {
             congestion: config.congestion,
             segmentation_offload: config.segmentation_offload,
             max_concurrent_uni_streams: config.max_concurrent_uni_streams,
+            max_concurrent_bidi_streams: config.max_concurrent_bidi_streams,
             telemetry: config.telemetry.clone(),
         };
 
@@ -559,6 +582,7 @@ pub struct Server {
     congestion: CongestionChoice,
     segmentation_offload: Option<bool>,
     max_concurrent_uni_streams: Option<u32>,
+    max_concurrent_bidi_streams: Option<u32>,
     telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
 }
 
@@ -572,7 +596,7 @@ impl Server {
                     let base_server_config = self.base_server_config.clone();
                     let congestion = self.congestion;
                     let segmentation_offload = self.segmentation_offload;
-                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion, segmentation_offload, self.max_concurrent_uni_streams, self.telemetry.clone()).boxed());
+                    self.accept.push(Self::accept_session(conn, qlog_dir, base_server_config, congestion, segmentation_offload, self.max_concurrent_uni_streams, self.max_concurrent_bidi_streams, self.telemetry.clone()).boxed());
                 },
                 res = self.accept.next(), if !self.accept.is_empty() => {
                     match res? {
@@ -594,6 +618,7 @@ impl Server {
         congestion: CongestionChoice,
         segmentation_offload: Option<bool>,
         max_concurrent_uni_streams: Option<u32>,
+        max_concurrent_bidi_streams: Option<u32>,
         telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
     ) -> anyhow::Result<(web_transport::Session, String, Transport)> {
         // Capture the original destination connection ID BEFORE accepting
@@ -607,7 +632,8 @@ impl Server {
             let qlog_path = qlog_dir.join(format!("{}_server.qlog", connection_id_hex));
 
             // Create transport config with our standard settings plus qlog
-            let mut transport = build_transport_config(congestion, segmentation_offload, max_concurrent_uni_streams);
+            let mut transport = build_transport_config_limits(congestion, segmentation_offload, max_concurrent_uni_streams,
+                max_concurrent_bidi_streams);
 
             let file = File::create(&qlog_path).context("failed to create qlog file")?;
             let writer = BufWriter::new(file);
@@ -712,6 +738,26 @@ impl Server {
             .local_addr()
             .context("failed to get local address")
     }
+
+    /// Debug rendering of the exact transport config this server hands to
+    /// quinn for every accepted connection without qlog (see
+    /// [`Client::transport_debug`]); the source of an applied-limit record.
+    pub fn transport_debug(&self) -> String {
+        format!("{:?}", self.base_server_config.transport)
+    }
+}
+
+/// One `name: value` field of a quinn `TransportConfig` Debug rendering.
+pub fn applied_transport_field(debug: &str, key: &str) -> Option<String> {
+    let needle = format!(" {key}: ");
+    let at = debug.find(&needle)?;
+    let rest = &debug[at + needle.len()..];
+    let mut depth = 0i32;
+    let end = rest.char_indices().find(|&(_, c)| {
+        match c { '(' | '{' | '[' => depth += 1, ')' | '}' | ']' => depth -= 1, _ => {} }
+        (c == ',' && depth == 0) || depth < 0
+    }).map_or(rest.len(), |(i, _)| i);
+    Some(rest[..end].trim().to_owned())
 }
 
 #[derive(Clone)]
@@ -725,6 +771,7 @@ pub struct Client {
     congestion: CongestionChoice,
     segmentation_offload: Option<bool>,
     max_concurrent_uni_streams: Option<u32>,
+    max_concurrent_bidi_streams: Option<u32>,
     telemetry: Option<tokio::sync::mpsc::Sender<telemetry::Telemetry>>,
 }
 
@@ -803,7 +850,8 @@ impl Client {
                         self.congestion, start_mono_us
                     )))
                     .start_time(start);
-                let mut transport = build_transport_config(self.congestion, self.segmentation_offload, self.max_concurrent_uni_streams);
+                let mut transport = build_transport_config_limits(self.congestion, self.segmentation_offload,
+                    self.max_concurrent_uni_streams, self.max_concurrent_bidi_streams);
                 transport.qlog_stream(qlog.into_stream());
                 config.transport_config(Arc::new(transport));
                 tracing::info!(
@@ -1046,6 +1094,26 @@ mod tests {
             args.key = vec![fixture("localhost-test-only.key")];
         }
         args.load().expect("test TLS config")
+    }
+
+    /// T9: the opt-in ingress limits reach the server's own transport config
+    /// (uni and bidi, nothing else); without them the server's config is the
+    /// historical default byte for byte.
+    #[tokio::test]
+    async fn ingress_stream_limits_are_opt_in_and_the_default_is_untouched() {
+        let bind: net::SocketAddr = "127.0.0.1:0".parse().unwrap();
+        let limited = Endpoint::new(Config::new(bind, None, test_tls(true)).unwrap()
+            .with_max_concurrent_uni_streams(7).with_max_concurrent_bidi_streams(9)).unwrap();
+        let debug = limited.server.as_ref().unwrap().transport_debug();
+        assert_eq!(applied_transport_field(&debug, "max_concurrent_uni_streams").as_deref(), Some("7"));
+        assert_eq!(applied_transport_field(&debug, "max_concurrent_bidi_streams").as_deref(), Some("9"));
+        let expected = format!("{:?}", build_transport_config_limits(CongestionChoice::Bbr, None, Some(7), Some(9)));
+        assert_eq!(debug, expected, "nothing but the two limits changes");
+        let default = Endpoint::new(Config::new(bind, None, test_tls(true)).unwrap()).unwrap();
+        let debug = default.server.as_ref().unwrap().transport_debug();
+        assert_eq!(debug, format!("{:?}", build_transport_config(CongestionChoice::Bbr, None, None)));
+        assert_eq!(applied_transport_field(&debug, "max_concurrent_uni_streams").as_deref(), Some("100"));
+        assert_eq!(applied_transport_field(&debug, "max_concurrent_bidi_streams").as_deref(), Some("100"));
     }
 
     /// The opt-in profile reaches every setter; the default builder keeps

@@ -35,6 +35,23 @@ pub struct Cli {
     #[arg(long)]
     pub qlog_dir: Option<PathBuf>,
 
+    /// Opt-in (stage-2a census bed): the peer-initiated unidirectional
+    /// stream limit this relay advertises to every connection, i.e. its
+    /// ingress. Absent: the library default applies, exactly as before.
+    /// Changes no relay policy. Requires the two flags below.
+    #[arg(long, requires_all = ["ingress_max_bidi_streams", "transport_attestation"])]
+    pub ingress_max_uni_streams: Option<u32>,
+
+    /// Opt-in: the peer-initiated bidirectional stream limit (ingress).
+    #[arg(long, requires_all = ["ingress_max_uni_streams", "transport_attestation"])]
+    pub ingress_max_bidi_streams: Option<u32>,
+
+    /// Create-only JSON record of the requested and applied ingress stream
+    /// limits, read from the server's own transport configuration and
+    /// written before the relay accepts any connection.
+    #[arg(long, requires_all = ["ingress_max_uni_streams", "ingress_max_bidi_streams"])]
+    pub transport_attestation: Option<PathBuf>,
+
     /// Directory to write mlog files (one per connection)
     #[arg(long)]
     pub mlog_dir: Option<PathBuf>,
@@ -128,6 +145,33 @@ pub struct Cli {
     pub metrics_addr: Option<net::SocketAddr>,
 }
 
+/// The relay's own record of its ingress stream limits (stage 2a, T9):
+/// requested values and the values in the transport config the server hands
+/// to quinn, with this process's PID so the launcher can bind it to the
+/// process it started. Create-only.
+fn write_transport_attestation(path: &std::path::Path, bind: net::SocketAddr, uni: u32, bidi: u32,
+                               debug: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    let field = |key| moq_native_ietf::quic::applied_transport_field(debug, key);
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: clock_gettime writes into the timespec we own.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    let record = serde_json::json!({
+        "rec": "relay_transport", "pid": std::process::id(), "bind": bind.to_string(),
+        "requested": {"max_concurrent_uni_streams": uni, "max_concurrent_bidi_streams": bidi},
+        "applied": {"max_concurrent_uni_streams": field("max_concurrent_uni_streams"),
+                    "max_concurrent_bidi_streams": field("max_concurrent_bidi_streams")},
+        "applied_config_debug": debug,
+        "scope": "ingress stream limits only; relay policy and every other transport setting unchanged",
+        "t_monotonic_us": (ts.tv_sec as u64) * 1_000_000 + (ts.tv_nsec as u64) / 1_000,
+    });
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(&serde_json::to_vec(&record)?)?;
+    file.write_all(b"\n")?;
+    file.sync_all()?;
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize tracing with env filter (respects RUST_LOG environment variable)
@@ -219,11 +263,29 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(FileCoordinator::new(&cli.coordinator_file, relay_url))
     };
 
+    // Opt-in ingress stream limits (stage 2a): the endpoint is built here
+    // with only the two limits changed, and its applied values are recorded
+    // before anything is accepted. Without the flags the relay builds its
+    // endpoint itself, unchanged.
+    let (bind, endpoints) = match (cli.ingress_max_uni_streams, cli.ingress_max_bidi_streams, &cli.transport_attestation) {
+        (Some(uni), Some(bidi), Some(path)) => {
+            let config = moq_native_ietf::quic::Config::new(cli.bind, qlog_dir_for_relay.clone(), tls.clone())?
+                .with_max_concurrent_uni_streams(uni)
+                .with_max_concurrent_bidi_streams(bidi);
+            let endpoint = moq_native_ietf::quic::Endpoint::new(config)?;
+            let server = endpoint.server.as_ref().ok_or_else(|| anyhow::anyhow!("relay endpoint without a server"))?;
+            write_transport_attestation(path, cli.bind, uni, bidi, &server.transport_debug())?;
+            (None, vec![endpoint])
+        }
+        (None, None, None) => (Some(cli.bind), vec![]),
+        _ => anyhow::bail!("--ingress-max-uni-streams, --ingress-max-bidi-streams and --transport-attestation go together"),
+    };
+
     // Create a QUIC server for media.
     let relay = Relay::new(RelayConfig {
         tls: tls.clone(),
-        bind: Some(cli.bind),
-        endpoints: vec![],
+        bind,
+        endpoints,
         qlog_dir: qlog_dir_for_relay,
         mlog_dir: mlog_dir_for_relay,
         node: cli.node,
@@ -331,6 +393,42 @@ mod tests {
         assert!(Cli::try_parse_from(["moq-relay-ietf", "--object-trace-run-id", "run"]).is_err());
         assert!(Cli::try_parse_from(["moq-relay-ietf", "--object-trace", "/tmp/trace",
                                     "--object-trace-run-id", "run"]).is_ok());
+    }
+
+    /// T9: the ingress stream limits are opt-in, go together with their
+    /// attestation, and leave the default CLI unchanged.
+    #[test]
+    fn ingress_stream_limits_are_opt_in_and_go_together() {
+        let default_cli = Cli::try_parse_from(["moq-relay-ietf"]).unwrap();
+        assert!(default_cli.ingress_max_uni_streams.is_none() && default_cli.ingress_max_bidi_streams.is_none()
+            && default_cli.transport_attestation.is_none());
+        let all = ["moq-relay-ietf", "--ingress-max-uni-streams", "100", "--ingress-max-bidi-streams", "100",
+                   "--transport-attestation", "/nonexistent/relay_transport.json"];
+        let cli = Cli::try_parse_from(all).unwrap();
+        assert_eq!((cli.ingress_max_uni_streams, cli.ingress_max_bidi_streams), (Some(100), Some(100)));
+        for missing in [1usize, 3, 5] {
+            let mut partial = all.to_vec();
+            partial.drain(missing..=missing + 1);
+            assert!(Cli::try_parse_from(partial).is_err(), "missing {}", all[missing]);
+        }
+    }
+
+    /// The attestation records requested and applied values, create-only.
+    #[test]
+    fn transport_attestation_is_create_only_and_reads_the_applied_config() {
+        let dir = std::env::temp_dir().join(format!("relay-attest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("relay_transport.json");
+        let _ = std::fs::remove_file(&path);
+        let debug = "TransportConfig { max_concurrent_bidi_streams: 9, max_concurrent_uni_streams: 7, send_window: 1, .. }";
+        write_transport_attestation(&path, "127.0.0.1:1".parse().unwrap(), 7, 9, debug).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(v["applied"]["max_concurrent_uni_streams"], "7");
+        assert_eq!(v["applied"]["max_concurrent_bidi_streams"], "9");
+        assert_eq!(v["requested"]["max_concurrent_uni_streams"], 7);
+        assert_eq!(v["pid"], std::process::id());
+        assert!(write_transport_attestation(&path, "127.0.0.1:1".parse().unwrap(), 7, 9, debug).is_err());
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
