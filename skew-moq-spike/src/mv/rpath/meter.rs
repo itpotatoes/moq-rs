@@ -167,3 +167,40 @@ mod tests{
         assert_eq!(r.v,0);
     }
 }
+
+#[tokio::test]
+async fn read_marker_precedes_actual_fin_and_recorder() {
+    use crate::mv::{receive::Cutoff, s2a::content::opportunity};
+    use moq_transport::{coding::TrackNamespace, serve::{Track, Subgroup, TrackReaderMode}};
+    let t0 = now_us();
+    let row = opportunity("unit", Kind::Tick, 0, t0, 208, 17).unwrap();
+    let mut data = row.header(row.ref_us).to_vec();
+    data.extend(row.payload(17));
+    let key = (Kind::Tick, 0);
+    let planned: Row = serde_json::from_value(serde_json::to_value(&row).unwrap()).unwrap();
+    let meter = Arc::new(Meter::new(Arc::new(BTreeMap::from([(key, planned)])), t0));
+    let (track, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "tick").produce();
+    let mut groups = track.subgroups().unwrap();
+    let mut group = groups.create(Subgroup { group_id: 0, subgroup_id: 0, priority: 0 }).unwrap();
+    let mut writer = group.create(data.len(), None).unwrap();
+    meter.start(key, now_us());
+    writer.write(data.into()).unwrap();
+    let TrackReaderMode::Subgroups(mut subs) = reader.mode().await.unwrap() else { panic!() };
+    let mut sub = subs.next().await.unwrap().unwrap();
+    let obj = sub.next().await.unwrap().unwrap();
+    let receipt = Receipt::new(Kind::Tick, &sub, obj.object_id);
+    let (_stop, mut cutoff) = Cutoff::new(t0 + 2_000_000);
+    cutoff.meter = Some(meter.clone());
+    let capture = receipt.capture(obj, 208, &mut cutoff, None);
+    tokio::pin!(capture);
+    tokio::select! {
+        _ = &mut capture => panic!("reader ended before FIN"),
+        _ = crate::mv::until(t0 + BIN) => (),
+    }
+    let sample = meter.close(1, 125, 20_000).await.unwrap().unwrap();
+    assert_eq!(sample.u, 208);
+    assert!(!sample.d);
+    drop(writer);
+    let r = capture.await;
+    assert!(r.end_us < t0 + BIN && r.final_us.unwrap() >= t0 + BIN);
+}

@@ -163,3 +163,60 @@ fn missing_final_subgroup_and_read_limit(){
     s.attempts=120;s.count=120;assert!(!s.complete());
     s.seen[39][2]=true;assert!(s.complete());
 }
+
+#[test]
+fn validate_route_before_registration_and_require_the_final_fin() {
+    use moq_transport::{
+        coding::TrackName,
+        data::SubgroupHeader,
+        serve::FullTrackName,
+    };
+    let t0 = now_us() - 4_000_000;
+    let o = Origin::new(t0, "case", &"d".repeat(64), 41, super::config()).unwrap();
+    o.state.lock().unwrap().routes = (1..4).map(|i| (2*i, i+31, t0-1)).collect();
+    for seq in 0..40 {
+        for k in 0..3 {
+            let serial = o.accepted();
+            let alias = 32 + k as u64;
+            let track = FullTrackName {
+                namespace: o.tracks[k].0.clone(),
+                name: TrackName::new(o.tracks[k].1.as_bytes().to_vec()),
+            };
+            let header = SubgroupHeader {
+                header_type: StreamHeaderType::SubgroupIdExt, group_id: seq,
+                subgroup_id: Some(0), publisher_priority: 1, track_alias: alias,
+            };
+            let request = 2 * (1 + k as u64);
+            let object = |session, request_id| IncomingObject {
+                session, request_id, track: &track, header: &header, object_id: 0, bytes: 64, duplicate: false,
+            };
+            assert!(!o.bound_header(serial, object(42, request), false));
+            assert!(!o.bound_header(serial, object(41, request + 2), false));
+            assert!(!o.bound_header(serial, object(41, request), true));
+            assert!(o.bound_header(serial, object(41, request), false));
+            assert!(!o.bound_header(serial, object(41, request), false));
+            let target = (BIN * seq) as i32 - 1000 * i32::from(Z[k]);
+            let packet = Packet {
+                seq, slot: k as u8, rate8: 800000, generation: seq * BIN,
+                ahead: if seq == 0 { 0 } else { -target },
+                flags: RETAINED | if target < 0 { STARTUP } else { 0 },
+            };
+            let wire = packet.encode().unwrap();
+            o.payload(serial, &wire[..63]);
+            o.payload(serial, &wire[63..]);
+            if serial == 120 {
+                // A control-plane end here would overtake the FIN.
+                assert_eq!(o.state.lock().unwrap().count, 119);
+                assert!(!o.finish().0);
+            }
+            o.stream_end(&StreamReport {
+                serial, alias: Some(alias), track: Some(&track.name),
+                group: Some(seq), subgroup: Some(0), objects: 1, end: &WireEnd::Fin,
+            });
+        }
+    }
+    assert!(o.finish().0);
+    assert_eq!(o.take().len(), 120);
+    o.accepted();
+    assert!(!o.finish().0);
+}
