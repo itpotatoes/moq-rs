@@ -1,6 +1,6 @@
 use super::{
     plan::{hash, Kind, Ledger, Opportunity, Plan, DEADLINE_US, TRACKS},
-    receive::{read_track, Capture, Receipt},
+    receive::{read_track_live, Capture, Receipt},
     until, Common, Log,
 };
 use crate::{now_us, unpack_header, HDR};
@@ -194,14 +194,45 @@ impl Totals {
     }
 }
 
+/// Only tick readers can arm timers. They do so before waiting for object
+/// termination, the recorder or any other track. The session audit has
+/// already excluded repeated identities before publishing the object.
+pub(super) struct TickPath {
+    ledger: Ledger,
+    hold_ms: u32,
+    owned: std::ops::Range<u64>,
+    markers: Mutex<JoinSet<Value>>,
+}
+
+impl TickPath {
+    pub(super) fn arm(&self, tick: &Receipt) {
+        let group = tick.group;
+        let Some(entry) = self.ledger.get(&(Kind::Tick, group)) else { return };
+        let arrival = tick.end_us;
+        let Some(target) = marker_target(entry.ref_us, arrival, self.hold_ms) else { return };
+        if !self.owned.contains(&entry.ref_us) || !tick.hdr_ok(entry) || !tick.hash_ok(entry) {
+            return;
+        }
+        let mut markers = self.markers.lock().unwrap();
+        let armed = now_us();
+        markers.spawn(async move {
+            until(target).await;
+            let wake = now_us();
+            json!({
+                "rec":"mv_marker", "tick":group, "arrival_us":arrival,
+                "target_us":target, "armed_us":armed, "wake_us":wake,
+            })
+        });
+    }
+}
+
 struct Recorder<'a> {
     args: &'a Viewer,
     log: Log,
-    ledger: Ledger,
+    ticks: Arc<TickPath>,
     stop_us: u64,
     totals: Totals,
     audit: Arc<Audit>,
-    markers: JoinSet<Value>,
 }
 
 impl Recorder<'_> {
@@ -228,23 +259,11 @@ impl Recorder<'_> {
             return self.row(row);
         }
         let arrival = receipt.end_us;
-        let expected = self.ledger.get(&(kind, group));
+        let expected = self.ticks.ledger.get(&(kind, group));
         let checks = self.totals.check_full(&receipt, expected);
         let hdr_ok = expected.is_some_and(|entry| receipt.hdr_ok(entry));
         // Count a generation-only fault once alongside the legacy diagnostics.
         self.totals.invalid += usize::from(checks.hash_ok && checks.header_ok && !hdr_ok);
-        if let Some(entry) = expected.filter(|_| kind == Kind::Tick && hdr_ok && checks.hash_ok && !checks.dup) {
-            if let Some(target) = marker_target(entry.ref_us, arrival, self.args.hold_ms) {
-                self.markers.spawn(async move {
-                    until(target).await;
-                    let wake = now_us();
-                    json!({
-                        "rec":"mv_marker", "tick":group, "arrival_us":arrival,
-                        "target_us":target, "wake_us":wake,
-                    })
-                });
-            }
-        }
         row["rec"] = json!("mv_rx");
         row["completed_us"] = json!(arrival);
         row["terminal"] = json!(terminal);
@@ -264,7 +283,7 @@ impl Recorder<'_> {
         subscriber.audit_subgroups(self.audit.clone())?;
         let mut network = JoinSet::new();
         network.spawn(session.run());
-        let (tx, mut rx) = mpsc::channel(self.ledger.len() + TRACKS.len());
+        let (tx, mut rx) = mpsc::channel(self.ticks.ledger.len() + TRACKS.len());
         let mut readers = JoinSet::new();
         let mut handles = Vec::new();
         until(join_us).await;
@@ -272,7 +291,8 @@ impl Recorder<'_> {
             let (handle, reader) = args.subscribe(&mut subscriber, &namespace, kind, stop_us).await?;
             let stamp = now_us();
             handles.push(handle);
-            readers.spawn(read_track(kind, reader, plan.bytes[&kind] as usize, stop_us, tx.clone()));
+            let ticks = (kind == Kind::Tick).then(|| self.ticks.clone());
+            readers.spawn(read_track_live(kind, reader, plan.bytes[&kind] as usize, stop_us, tx.clone(), ticks));
             self.row(json!({"rec":"mv_sub_ok", "track":kind, "t_us":stamp}))?;
             self.log.flush()?;
         }
@@ -286,7 +306,6 @@ impl Recorder<'_> {
                     failure = Some(format!("relay session ended early: {result:?}"));
                     break;
                 }
-                Some(result) = self.markers.join_next(), if !self.markers.is_empty() => self.row(result?)?,
                 Some(receipt) = rx.recv() => self.record(receipt)?,
             }
         }
@@ -307,7 +326,8 @@ impl Recorder<'_> {
     async fn finish(&mut self) -> Result<()> {
         // Membership has ended. Ticks captured just before an early leave can
         // have outstanding targets. Preserve their actual wake timestamps.
-        while let Some(result) = self.markers.join_next().await {
+        let mut markers = std::mem::take(&mut *self.ticks.markers.lock().unwrap());
+        while let Some(result) = markers.join_next().await {
             self.row(result?)?;
         }
         let faults = std::mem::take(&mut *self.audit.faults.lock().unwrap());
@@ -349,11 +369,15 @@ pub async fn view(args: Viewer) -> Result<()> {
     let mut recorder = Recorder {
         args: &args,
         log: Log::new(common, &name)?,
-        ledger,
+        ticks: Arc::new(TickPath {
+            ledger,
+            hold_ms: args.hold_ms,
+            owned: args.join_rel_us.map_or(common.t0_us, |_| join_us)..stop_us,
+            markers: Mutex::new(JoinSet::new()),
+        }),
         stop_us,
         totals: Totals::default(),
         audit: Arc::default(),
-        markers: JoinSet::new(),
     };
     let result = recorder.receive(&plan, namespace, join_us).await;
     recorder.finish().await?;

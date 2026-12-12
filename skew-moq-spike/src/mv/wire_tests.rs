@@ -41,12 +41,15 @@ async fn peer(case: &str, port: u16) -> (bool, Vec<Value>) {
         .unwrap().server.unwrap();
     let t0 = now_us() + 120_000;
     let rows = plan.write_ledger(t0, fs::File::create_new(dir.join("ledger.jsonl")).unwrap()).unwrap();
-    let args = Viewer::try_parse_from([
+    let args = [
         "mv_sub", "--relay-url", &format!("https://{addr}"), "--bind", &format!("127.0.0.1:{}",port+1),
         "--namespace", "skew-mv-unit", "--run-id", case, "--run-dir", dir.to_str().unwrap(),
         "--plan", plan_file.to_str().unwrap(), "--t0-us", &t0.to_string(), "--viewer", "1",
-        "--incarnation", "2", "--setting-ms", "150", "--hold-ms", "0", "--join-rel-us", "0",
-    ]).unwrap();
+        "--incarnation", "2", "--setting-ms", "150", "--hold-ms", if case == "leave" { "300" } else { "0" }, "--join-rel-us", "0",
+    ].into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let mut argv = args;
+    if case == "leave" { argv.extend(["--leave-rel-us".to_owned(), "160000".to_owned()]); }
+    let args = Viewer::try_parse_from(argv).unwrap();
     let viewer = tokio::spawn(view(args));
     let (raw, _, transport) = server.accept().await.unwrap();
     let (session, publisher, _) = Session::accept(raw.clone(), None, transport).await.unwrap();
@@ -162,4 +165,31 @@ async fn corrupt_tick_has_no_marker() {
     assert!(rows.iter().any(|r| r["rec"]=="mv_rx" && r["hdr_ok"]==true && r["hash_ok"]==false));
     assert_eq!(rows.last().unwrap()["invalid"], 1);
     assert!(!ok);
+}
+
+#[tokio::test]
+async fn marker_armed_before_slow_fourth_track() {
+    let (ok, rows) = exercise("lag", 46720).await;
+    let ack = rows.iter().find(|r| r["rec"]=="mv_sub_ok" && r["track"]=="pc2").unwrap();
+    let marker = rows.iter().find(|r| r["rec"]=="mv_marker").unwrap();
+    let wake = marker["wake_us"].as_u64().unwrap();
+    assert!(wake < ack["t_us"].as_u64().unwrap());
+    let armed = marker["armed_us"].as_u64().unwrap();
+    assert!(marker["arrival_us"].as_u64().unwrap() <= armed && armed <= wake);
+    assert!(ok);
+}
+
+#[tokio::test]
+async fn owned_marker_drains_after_exclusive_leave() {
+    let (ok, rows) = exercise("leave", 46726).await;
+    let marker = rows.iter().find(|r| r["rec"]=="mv_marker").unwrap();
+    let end = rows.last().unwrap();
+    let horizon = end["read_horizon_us"].as_u64().unwrap();
+    assert!(marker["arrival_us"].as_u64().unwrap() < horizon);
+    assert!(marker["armed_us"].as_u64().unwrap() < horizon);
+    assert!(horizon < marker["target_us"].as_u64().unwrap());
+    assert!(marker["target_us"].as_u64().unwrap() <= marker["wake_us"].as_u64().unwrap());
+    assert!(marker["wake_us"].as_u64().unwrap() <= end["t_us"].as_u64().unwrap());
+    assert_eq!(count(&rows, "mv_marker"), 1);
+    assert!(ok);
 }

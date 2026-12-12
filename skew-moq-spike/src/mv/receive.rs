@@ -1,6 +1,7 @@
-//! Capture at the application reader. Verification, file I/O, and marker
-//! waits are deliberately absent from these tasks.
-use super::{plan::Kind, until};
+//! Capture at the application reader. Only a tick verifies and arms its
+//! own marker here. No reader waits for a timer or writes to a log.
+use super::{plan::Kind, until, viewer::TickPath};
+use std::sync::Arc;
 use crate::now_us;
 use anyhow::{bail, Result};
 use moq_transport::serve::{
@@ -50,7 +51,7 @@ impl Receipt {
         }
     }
 
-    async fn capture(mut self, mut object: SubgroupObjectReader, max_bytes: usize, stop_us: u64) -> Capture {
+    async fn capture(mut self, mut object: SubgroupObjectReader, max_bytes: usize, stop_us: u64, ticks: Option<&TickPath>) -> Capture {
         self.data.reserve(object.size.min(max_bytes));
         let mut complete = false;
         let (terminal, final_us) = loop {
@@ -78,6 +79,9 @@ impl Receipt {
                     if self.bytes == object.size {
                         self.end_us = stamp;
                         complete = true;
+                        if let Some(path) = ticks {
+                            path.arm(&self);
+                        }
                     }
                 }
                 terminal => {
@@ -102,6 +106,7 @@ async fn read_group(
     max_bytes: usize,
     stop_us: u64,
     output: Sender<Capture>,
+    ticks: Option<Arc<TickPath>>,
 ) -> Result<()> {
     loop {
         let next = tokio::select! {
@@ -111,7 +116,7 @@ async fn read_group(
         };
         let receipt = match next {
             Ok(Some(object)) => {
-                Receipt::new(kind, &group, object.object_id).capture(object, max_bytes, stop_us).await
+                Receipt::new(kind, &group, object.object_id).capture(object, max_bytes, stop_us, ticks.as_deref()).await
             }
             Ok(None) if group.pos() > 0 => return Ok(()),
             ended => {
@@ -133,12 +138,20 @@ async fn read_group(
     }
 }
 
+#[cfg(test)]
 pub(super) async fn read_track(
+    kind: Kind, track: TrackReader, max_bytes: usize, stop_us: u64, output: Sender<Capture>,
+) -> Result<()> {
+    read_track_live(kind, track, max_bytes, stop_us, output, None).await
+}
+
+pub(super) async fn read_track_live(
     kind: Kind,
     track: TrackReader,
     max_bytes: usize,
     stop_us: u64,
     output: Sender<Capture>,
+    ticks: Option<Arc<TickPath>>,
 ) -> Result<()> {
     let mode = tokio::select! {
         _ = until(stop_us) => return Ok(()),
@@ -155,7 +168,7 @@ pub(super) async fn read_track(
             Some(result) = tasks.join_next(), if !tasks.is_empty() => result??,
             next = groups.next() => match next {
                 Ok(Some(group)) => {
-                    tasks.spawn(read_group(kind, group, max_bytes, stop_us, output.clone()));
+                    tasks.spawn(read_group(kind, group, max_bytes, stop_us, output.clone(), ticks.clone()));
                 }
                 Ok(None) | Err(ServeError::Done) => break Ok(()),
                 Err(error) => break Err(error),
