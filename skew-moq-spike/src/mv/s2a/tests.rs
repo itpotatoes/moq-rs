@@ -19,6 +19,7 @@ use mv_chooser::{
     audit::{Header, Journal}, json_bytes, sha256, Action, Arm, Context, Declared, Event, Item, Part,
     Plan, Pool, Profile, Rate, Rates, Terminal,
 };
+use clap::Parser;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     path::Path,
@@ -487,5 +488,91 @@ async fn a_connection_lost_during_open_is_an_open_error() {
         let rows = run_until(&mut owner, &mut t, |o| o.journal.state().outstanding() == 0).await;
         let done: Vec<_> = rows.iter().flat_map(completions).collect();
         assert_eq!(done, [(361, Terminal::OpenError, 0)]);
+    }).await.unwrap();
+}
+
+/// A stand-in for the default relay on its own thread: acknowledge the
+/// namespace, subscribe parameter-free to the four tracks, drain, then close
+/// the connection at `close_at_us` (absolute monotonic µs).
+fn spawn_relay_peer(port: u16, close_at_us: u64) {
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async move {
+            let cfg = quic::Config::new(format!("127.0.0.1:{port}").parse().unwrap(), None, fixture_tls()).unwrap();
+            let mut server = quic::Endpoint::new(cfg).unwrap().server.unwrap();
+            ready_tx.send(()).unwrap();
+            let (raw, _, transport) = server.accept().await.unwrap();
+            let keep = raw.clone();
+            let (session, _, subscriber) = Session::accept(raw, None, transport).await.unwrap();
+            let mut subscriber = subscriber.unwrap();
+            tokio::spawn(session.run());
+            let mut announced = subscriber.published_namespace().await.unwrap();
+            announced.ok().unwrap();
+            let mut handles = Vec::new();
+            for name in ["tick", "pc0", "pc1", "pc2"] {
+                let (w, r) = Track::new(announced.info.namespace.clone(), name).produce();
+                handles.push(subscriber.subscribe_open(w).await.unwrap());
+                tokio::spawn(async move {
+                    let TrackReaderMode::Subgroups(mut groups) = r.mode().await.unwrap() else { return };
+                    while let Ok(Some(mut group)) = groups.next().await {
+                        tokio::spawn(async move {
+                            while let Ok(Some(mut o)) = group.next().await { let _ = o.read_all().await; }
+                        });
+                    }
+                });
+            }
+            super::super::until(close_at_us).await;
+            keep.close(1, "peer closed before the horizon");
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            drop((handles, announced));
+        });
+    });
+    ready_rx.recv().unwrap();
+}
+
+/// R7 / CR1 end to end: a connection lost before the horizon is recorded as
+/// the first fatal failure, kept through shutdown, and every permit still
+/// settles (no fail-closed drain) with the decision log completed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_lost_before_the_horizon_is_kept_as_the_first_failure_end_to_end() {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let s2a = Path::new("/home/yjlee/바탕화면/Skew/analysis_workspace/20261212_mv_bed/cutb/s2a/profile");
+        let source = s2a.join(format!("verification_profile_PR {}.json", super::LABEL));
+        let mut profile: serde_json::Value = serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
+        profile["horizon_us"] = serde_json::json!(2_000_000);
+        let dir = std::env::temp_dir().join(format!("s2a-e2e-{}-{}", std::process::id(), now_us()));
+        std::fs::create_dir(&dir).unwrap();
+        let profile_path = dir.join("profile.json");
+        std::fs::write(&profile_path, serde_json::to_vec(&profile).unwrap()).unwrap();
+        let plan = dir.join("plan.json");
+        std::fs::write(&plan, serde_json::json!({"run_id":"e2e","frames":120,"fps":30,"tick_hz":90,
+            "bytes":{"pc0":11000,"pc1":30000,"pc2":50000,"tick":210},"seed":20261212,"drain_us":1500000})
+            .to_string()).unwrap();
+        let t0 = now_us() + 1_500_000;
+        spawn_relay_peer(47244, t0 + 500_000);
+        let common = super::super::Common::try_parse_from([
+            "mv_pub", "--relay-url", "https://127.0.0.1:47244", "--namespace", "skew-mv-e2e",
+            "--run-dir", dir.to_str().unwrap(), "--run-id", "e2e", "--plan", plan.to_str().unwrap(),
+            "--t0-us", &t0.to_string(), "--bind", "127.0.0.1:47245",
+        ]).unwrap();
+        let result = super::publish_s2a(common, profile_path).await;
+        assert!(result.is_err(), "a lost connection must fail the run");
+        let events = std::fs::read_to_string(super::Files::new(&dir).events).unwrap();
+        let rows: Vec<serde_json::Value> = events.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let mut failures: Vec<_> = rows.iter().filter(|r| r["rec"] == "s2a_failure").collect();
+        failures.sort_by_key(|r| r["t_us"].as_u64().unwrap());
+        let first = failures.first().expect("failure rows");
+        assert_eq!(first["fatal"], true);
+        assert_eq!(first["before_horizon"], true);
+        assert!(first["t_us"].as_u64().unwrap() >= t0 + 500_000);
+        let done = rows.iter().rfind(|r| r["rec"] == "s2a_done").unwrap();
+        assert_eq!(done["status"], "error");
+        assert_eq!(done["first_failure"], first["what"]);
+        assert_eq!(done["summary"]["outstanding"], 0, "every permit settled");
+        assert_eq!(done["summary"]["replay_exact"], true);
+        assert!(!events.contains("drain failed closed"));
+        assert!(rows.iter().any(|r| r["rec"] == "s2a_shutdown"));
+        assert!(super::Files::new(&dir).decisions.exists());
     }).await.unwrap();
 }
