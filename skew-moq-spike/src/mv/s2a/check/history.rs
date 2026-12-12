@@ -16,6 +16,17 @@ fn one<'a>(side: &'a Lines, name: &str) -> Result<&'a Value> {
     Ok(found[0])
 }
 
+pub(super) fn callbacks(side:&Lines)->Result<BTreeMap<u64,Vec<Event>>> {
+    let mut out=BTreeMap::<u64,Vec<Event>>::new();
+    for row in records(side,"s2a_callback") {
+        if row["forward"]==true {
+            let n=number(row,"before_batch")?;
+            out.entry(n).or_default().push(serde_json::from_value(row["event"].clone())?);
+        }
+    }
+    Ok(out)
+}
+
 pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) -> Result<()> {
     let pre: Value = serde_json::from_slice(ev.prelaunch.context("prelaunch missing")?)?;
     let t0 = number(&pre, "t0_us")?;
@@ -65,6 +76,12 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
     let mut pending = BTreeMap::new();
     let (mut high_queue,mut high_writers,mut high_bytes,mut settled) = (0,0,0,0usize);
     let mut previous_commit = t0;
+    let mut inputs=callbacks(side)?;
+    let mut exposures=records(side,"s2a_expose").into_iter();
+    let mut previous=None;
+    let mut table=crate::mv::rpath::broker::Table::new(v.crate_profile.initial.p0);
+    let mut by_id=BTreeMap::new();
+    for x in &p.header.plan.objects { by_id.insert(x.part.id,x); }
     for ((b,w),state) in p.batches.iter().zip(wakes).zip(states) {
         let n = b.transition.batch;
         let now = b.input.now_us;
@@ -92,18 +109,40 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
             && w["shutdown"]==json!(due.then_some("horizon"))
             && b.input.events.iter().filter(|e|matches!(e,Event::Shutdown)).count()==usize::from(due)
             && (!due || (shutdown["batch"]==n && abs<=shut)), "wrong wake or shutdown at batch {n}");
+        let mut authorized=inputs.remove(&n).unwrap_or_default();
+        ensure!(w["cancels"]==json!([]), "B5 unauthorized cancellation");
+        let missed:BTreeSet<_>=replay.state().wakes_until(now).map_err(anyhow::Error::msg)?
+            .into_iter().filter(|&t|t<now).collect();
+        let expired:BTreeSet<_>=by_id.values().filter(|x|x.release_us<now &&
+            previous.is_none_or(|prev|x.release_us>prev)).map(|x|x.part.expiry.saturating_add(1))
+            .filter(|&t|t<now).collect();
+        ensure!(w["missed_boundaries"]==json!(missed) && w["missed_release_expiries"]==json!(expired),
+            "B7 false missed boundaries at {n}");
+        previous=Some(now);
         shutdown_sent |= due;
         if v.live.is_none() {
             let mut expected = Vec::new();
             while let Some(x) = rates.next_if(|x|x.at_us<=now) {
+                authorized.push(Event::Rates(x.rates));
                 expected.push(json!({"kind":"rates","at_us":x.at_us,"late_us":now-x.at_us}));
             }
             while let Some(x) = reports.next_if(|x|x.at_us<=now) {
+                authorized.push(Event::Report(x.snapshot.clone()));
                 expected.push(json!({"kind":"report","seq":x.snapshot.seq,"at_us":x.at_us,"late_us":now-x.at_us}));
             }
             ensure!(w["observations"] == Value::Array(expected),"script observations at {n}");
+        } else {
+            let arrivals=serde_json::from_value::<Vec<crate::mv::rpath::origin::Received>>(w["observations"][0]["cut"].clone())?;
+            let (pair,_) = table.apply(&arrivals,now,shutdown_sent)?;
+            authorized.extend(pair);
         }
-        let (batch, grants) = replay.batch(&b.input).map_err(anyhow::Error::msg)?;
+        if due {authorized.push(Event::Shutdown);}
+        ensure!(authorized==b.input.events, "B5 unauthorized input at {n}");
+        ensure!(!authorized.is_empty() || target.is_some_and(|t|t<=now)
+            || w["observations"][0]["cut"].as_array().is_some_and(|x|!x.is_empty()),"B1 no-op batch");
+        let input=Input{events:authorized,now_us:now,trigger:b.input.trigger.clone()};
+        let (batch, grants) = replay.batch(&input).map_err(anyhow::Error::msg)?;
+        ensure!(state["journal_bytes"]==replay.record_len(),"B14 journal length");
         for action in batch.actions {
             match action {
                 Action::Enqueue(id) => { queue.insert(id); }
@@ -116,10 +155,26 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
             }
         }
         for a in grants {
+            let x=exposures.next().context("B9 missing exposure")?;
+            ensure!(x["batch"]==n && x["token"]==json!(a.token) && x["grant_us"]==now
+                && x["enqueue_wait_us"]==a.enqueue_wait_us && x["release_wait_us"]==a.release_wait_us
+                && x["bytes"]==a.bytes && x["class"]==format!("{:?}",a.class)
+                && previous_commit<=number(x,"expose_us")?,"B9 grant order at {n}");
+            previous_commit=number(x,"expose_done_us")?;
             queue.remove(&a.token.id);
             ensure!(pending.insert(a.token,a.bytes).is_none(),"duplicate token");
             history+=u64::from(a.bytes);
         }
+        let finish=number(state,"finished_us")?;
+        ensure!(previous_commit<=finish && finish<=closed && (!due || finish<=shut),"B4 inverted work at {n}");
+        previous_commit=if due { shut } else { finish };
+        let mut depths=[0;3];
+        for id in &queue {
+            depths[match by_id.get(id).context("B7 unknown key")?.part.class() {
+                Class::Tick=>0,Class::Base=>1,Class::Optional=>2
+            }]+=1;
+        }
+        ensure!(state["queue"]==json!({"tick":depths[0],"base":depths[1],"optional":depths[2]}),"B7 depths at {n}");
         let bytes = pending.values().map(|&x|u64::from(x)).sum::<u64>();
         high_queue=high_queue.max(queue.len());
         high_writers=high_writers.max(pending.len());
@@ -130,6 +185,7 @@ pub(super) fn verify(p: &Parsed, side: &Lines, v: &Verification, ev: &Evidence) 
             && state["balances"]==json!(replay.state().balances())
             && (abs..=closed).contains(&number(state,"commit_execution_us")?), "state mismatch at {n}");
     }
+    ensure!(exposures.next().is_none() && inputs.is_empty(),"B5/B9 surplus input or exposure");
     ensure!(shutdown_sent && rates.next().is_none() && reports.next().is_none(), "incomplete execution");
     let summary = p.summary.as_ref().context("summary")?;
     let expected = json!({"decisions":summary.decisions,"opportunities":summary.census.opportunities,

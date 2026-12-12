@@ -80,6 +80,9 @@ pub(in crate::mv) struct Callback {
     pub seq: u32,
     pub t_us: u64,
     pub note: Note,
+    pub inserted: u64,
+    pub detached: u64,
+    pub interval: u64,
 }
 
 /// The writer half of one permit's return channel and its local evidence.
@@ -88,6 +91,7 @@ pub(in crate::mv) struct Ticket {
     pub kind: Kind,
     pub group: u64,
     pub w: u32,
+    cut: Arc<Mutex<(u64,u32)>>,
     tx: mpsc::UnboundedSender<Callback>,
     wake: Arc<Notify>,
     stop: Arc<AtomicU8>,
@@ -101,6 +105,7 @@ pub(in crate::mv) struct Ticket {
 
 /// The owner half: the receiver bound to this owner and the stop handle.
 pub(in crate::mv) struct Return {
+    pub cut: Arc<Mutex<(u64,u32)>>,
     pub rx: mpsc::UnboundedReceiver<Callback>,
     pub stop: Arc<AtomicU8>,
     pub stop_tx: Option<oneshot::Sender<()>>,
@@ -110,16 +115,21 @@ pub(in crate::mv) fn pair(token: PermitId, kind: Kind, group: u64, w: u32, wake:
     let (tx, rx) = mpsc::unbounded_channel();
     let (stop_tx, stop_rx) = oneshot::channel();
     let stop = Arc::new(AtomicU8::new(STOP_NONE));
-    let ticket = Ticket {
+    let cut = Arc::new(Mutex::new((0,0)));
+    let ticket = Ticket { cut: cut.clone(),
         token, kind, group, w, tx, wake, stop: stop.clone(), stop_rx: Some(stop_rx),
         seq: 0, opened: false, first_write: false, accepted: 0, done: false,
     };
-    (ticket, Return { rx, stop, stop_tx: Some(stop_tx) })
+    (ticket, Return { cut, rx, stop, stop_tx: Some(stop_tx) })
 }
 
 impl Ticket {
     fn send(&mut self, note: Note) {
-        let cb = Callback { token: self.token, seq: self.seq, t_us: now_us(), note };
+        let t_us = now_us();
+        let mut cut = self.cut.lock().unwrap();
+        let cb = Callback { token: self.token, seq: self.seq, t_us, note, inserted: now_us(),
+            detached: 0, interval: cut.0 };
+        cut.1 += 1;
         self.seq += 1;
         // A closed receiver means the owner is gone; nothing else can settle.
         let _ = self.tx.send(cb);

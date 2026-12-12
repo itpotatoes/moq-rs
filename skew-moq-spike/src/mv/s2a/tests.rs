@@ -89,7 +89,7 @@ fn owner_for<'a>(parts: &[(Part, Kind)], optional_bytes: u64, sidecar: &'a mut S
         rates: VecDeque::new(), reports: VecDeque::new(), horizon_us: 10_000_000, early_stop_us: None,
         shutdown_sent: false, cancels: BTreeSet::new(), queue: BTreeMap::new(), buffered: Vec::new(),
         last_batch_us: None, high_queue: 0, high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0,
-        anomalies: 0, batches: 0, faults: Vec::new(), orphans: Vec::new(), t0_us: T0,
+        anomalies: 0, batches: 0, poll: 0, watermarks: Vec::new(), faults: Vec::new(), orphans: Vec::new(), t0_us: T0,
         carry: None, outstanding_persisted: false,
     }
 }

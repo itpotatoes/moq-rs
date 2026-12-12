@@ -117,6 +117,8 @@ pub(in crate::mv) struct Owner<'a> {
     pub anomalies: u64,
     /// Batches successfully applied (equals the crate's batch number).
     pub batches: u64,
+    pub poll: u64,
+    pub watermarks: Vec<(u64,u32,u64)>,
     /// Faults found while applying batches; drained by the driver.
     pub faults: Vec<Fault>,
     /// Committed admissions without a writer record (only if staging
@@ -168,10 +170,20 @@ impl Owner<'_> {
         if !self.closed(){
             if let Some(b)=&mut self.broker{ b.detach(); }
         }
-        for (_, w) in self.writers.iter_mut().chain(self.settled.iter_mut()) {
-            while let Ok(cb) = w.ret.rx.try_recv() {
+        self.watermarks.clear();
+        for (k, w) in &mut self.writers {
+            let mut cut = w.ret.cut.lock().unwrap();
+            let stamp = now_us();
+            while let Ok(mut cb) = w.ret.rx.try_recv() {
+                cb.detached = stamp;
                 self.buffered.push(cb);
             }
+            self.watermarks.push((k.serial,cut.1,stamp));
+            cut.0 = self.poll;
+        }
+        // A settled sender is consumed. Any further observation is a fault.
+        for w in self.settled.values_mut() {
+            while let Ok(cb) = w.ret.rx.try_recv() { self.buffered.push(cb); }
         }
     }
 
@@ -221,7 +233,9 @@ impl Owner<'_> {
                 faults.push((cb.t_us, format!("callback for a permit this owner never issued: {k:?} (note {:?})", cb.note)));
                 self.anomalies += 1;
                 rows.push(json!({"rec":"s2a_callback", "forward":false, "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
-                    "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
+                    "poll":self.poll,"inserted":cb.inserted,"inserted_last":cb.inserted,"detached":cb.detached,
+                "after_poll":cb.interval,"header_seq":(cb.note==Note::Accepted(32)).then_some(cb.seq),
+                "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
                     "event":null, "forwarded":null, "anomaly":"callback for a permit this owner never issued",
                     "class":null, "open_attempt_us":null}));
                 continue;
@@ -355,6 +369,8 @@ impl Owner<'_> {
                         let merged = Event::Prefix(k, *cum);
                         let r = &mut rows[i];
                         r["last_observation"] = json!(cb.note);
+                        r["inserted_last"] = json!(cb.inserted);
+                        if cb.note==Note::Accepted(32) { r["header_seq"]=json!(cb.seq); }
                         r["event"] = serde_json::to_value(&merged).unwrap_or(Value::Null);
                         r["forwarded"] = json!(format!("{merged:?}"));
                         r["seq_end"] = json!(cb.seq);
@@ -372,6 +388,8 @@ impl Owner<'_> {
             }
             rows.push(json!({
                 "rec":"s2a_callback", "forward":forward.is_some(), "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
+                "poll":self.poll,"inserted":cb.inserted,"inserted_last":cb.inserted,"detached":cb.detached,
+                "after_poll":cb.interval,"header_seq":(cb.note==Note::Accepted(32)).then_some(cb.seq),
                 "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note), "observation":cb.note, "last_observation":cb.note,
                 "event":forward.as_ref().map(|e| serde_json::to_value(e).ok()),
                 "forwarded":forward.as_ref().map(|e| format!("{e:?}")), "anomaly":anomaly, "class":class,
@@ -431,12 +449,23 @@ impl Owner<'_> {
     /// clock; that sample is the batch time. `armed` is the target the
     /// driver waited for, kept apart from the trigger (M-1).
     pub fn wake_now(&mut self, trigger: &str, armed: Option<u64>, requested: Option<u64>) -> Result<Option<Applied>> {
+        if trigger == "after_close" {
+            self.collect();
+            return self.apply(now_us().saturating_sub(self.t0_us), trigger, armed, requested, None);
+        }
+        ensure!(self.poll < 32768, "poll evidence exhausted");
+        self.poll += 1;
+        let begin = now_us();
         self.collect();
         let abs = now_us();
-        if abs < self.t0_us {
-            return Ok(None);
-        }
-        self.apply(abs - self.t0_us, trigger, armed, requested, Some(abs))
+        let cut = self.broker.as_ref().map(|b| (b.cut_us,b.through));
+        let applied = if abs < self.t0_us { None } else {
+            self.apply(abs - self.t0_us, trigger, armed, requested, Some(abs))?
+        };
+        self.sidecar.row(json!({"rec":"s2a_poll","ordinal":self.poll,"begin":begin,
+            "selected":trigger,"armed":armed,"requested":requested,"cut":cut,"queues":self.watermarks,
+            "sample":abs,"batch":applied.as_ref().map(|a|a.batch),"finished":now_us()}))?;
+        Ok(applied)
     }
 
     /// Test wake: detach, then apply at the given crate time.
@@ -670,7 +699,7 @@ impl Owner<'_> {
         self.high_writers = self.high_writers.max(self.writers.len());
         self.high_unsettled_bytes = self.high_unsettled_bytes.max(unsettled);
         self.sidecar.row(json!({
-            "rec":"s2a_state", "batch":batch, "t_us":now,"commit_execution_us":committed, "queue":{"tick":depth[0], "base":depth[1], "optional":depth[2]},
+            "rec":"s2a_state","finished_us":now_us(), "batch":batch, "t_us":now,"commit_execution_us":committed, "queue":{"tick":depth[0], "base":depth[1], "optional":depth[2]},
             "outstanding":s.outstanding(), "balances":s.balances(), "unsettled_writer_bytes":unsettled,
             "track_history_bytes":self.history_bytes, "unsettled_writers":self.writers.len(),
             "settled_records":self.settled.len(), "unclaimed":self.claims.len(),

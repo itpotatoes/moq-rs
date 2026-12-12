@@ -139,7 +139,7 @@ pub async fn publish_s2a(common: Common, profile: PathBuf, expected_sha256: Stri
     ensure!(common.run_dir.is_dir(), "missing run directory");
     let files = Files::new(&common.run_dir);
     let mut sidecar = sidecar::Sidecar::new(&common.run_id, &files.events, &files.inputs)?;
-    sidecar.row(json!({"rec":"s2a_start", "t_us":now_us(), "t0_us":common.t0_us, "profile":profile,
+    sidecar.row(json!({"rec":"s2a_start", "evidence_version":8, "t_us":now_us(), "t0_us":common.t0_us, "profile":profile,
         "expected_profile_sha256":expected_sha256, "mode":"verification", "network_result":false,
         "score_eligible":false}))?;
     sidecar.flush()?;
@@ -631,7 +631,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, member
         reports: script.reports.iter().filter(|r|r.at_us<=v.horizon_us).map(|r| (r.at_us, r.snapshot.clone())).collect(),
         horizon_us: v.horizon_us, early_stop_us: None, shutdown_sent: false, cancels: BTreeSet::new(),
         queue: BTreeMap::new(), buffered: Vec::new(), last_batch_us: None, high_queue: 0,
-        high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0, anomalies: 0, batches: 0,
+        high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0, anomalies: 0, batches: 0, poll: 0, watermarks: Vec::new(),
         faults: Vec::new(), orphans: Vec::new(), t0_us: common.t0_us, carry: None,
         outstanding_persisted: false,
     };

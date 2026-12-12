@@ -243,6 +243,7 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
     let (mut opportunities, mut fresh_checked, mut fresh_mismatch) = (0u64, 0u64, 0u64);
     let mut first_fresh_mismatch = Value::Null;
     let mut reeval_mismatch = 0u64;
+    let mut coverage = BTreeMap::<String,u64>::new();
     let mut poison: BTreeMap<String, (u64, u64)> = ARMS.iter().map(|a| (format!("{a:?}"), (0, 0))).collect();
     let (mut pos_support, mut pos_changes) = (0u64, 0u64);
     let mut reversed = Counts::default();
@@ -354,10 +355,10 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
                             let entry = poison.get_mut(&format!("{arm:?}")).unwrap();
                             match eval(arm, d.t_us, &parts, available, signals) {
                                 Ok(p) => {
+                                    *coverage.entry(format!("{arm:?}/{s:?}/{}",if arrived {"installed"} else {"startup"})).or_default() += 1;
                                     entry.0 += 1;
                                     if !same(&logged.choice, &p.choice) ||
-                                        !logged.candidates.iter().map(|c|(c.part.id,c.eligible)).eq(
-                                            p.candidates.iter().map(|c|(c.part.id,c.eligible))) {
+                                        logged.candidates != p.candidates {
                                         entry.1 += 1;
                                     }
                                 }
@@ -430,7 +431,7 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
         poison_trials += trials;
         by_arm.insert(arm.clone(), json!({"trials":trials, "changes":changes, "status":st}));
     }
-    r.insert("poison".into(), json!({"table":"fixed: startup fast only; after the first report PR,B2 fast; GS opening,cuts; GI,N2 live,cuts; SN fast,live,cuts (p0 always)",
+    r.insert("poison".into(), json!({"coverage":coverage,"table":"fixed: startup fast only; after the first report PR,B2 fast; GS opening,cuts; GI,N2 live,cuts; SN fast,live,cuts (p0 always)",
         "trial_rule":"counted only when the poison changes an input actually present", "by_arm":by_arm}));
     vs.set("poison", if poison_fail { "fail" } else { status(poison_trials > 0, true) }, &mut r);
     r.insert("evaluation_errors".into(), json!({"count":errors.count, "by_purpose":errors.by_purpose,
@@ -528,7 +529,7 @@ pub fn check_with(ev: &Evidence, eval: &Evaluator) -> Report {
     }
     let qualifying = vs.failed.is_empty() && vs.unsupported.is_empty();
     r.insert("qualifying".into(), json!(qualifying));
-    r.insert("recount_role".into(), json!(if qualifying { "qualifying" } else {
+    r.insert("recount_role".into(), json!(if qualifying { "publisher only" } else {
         "diagnostic only: a failed or unsupported check keeps this run out of qualification" }));
     finish(r, vs)
 }
@@ -550,6 +551,7 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
     let (mut last_enqueue,mut last_cut)=(0,0);
     let (mut order,mut poisoned,mut installs)=(0,0,0);
     let mut shutting=false;
+    let mut callbacks=history::callbacks(side)?;
     for (b,w) in p.batches.iter().zip(wakes){
         ensure!(w["batch"]==b.transition.batch && w["observations"].as_array().is_some_and(|o|o.len()==1),
             "wrong cut");
@@ -560,8 +562,8 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
         ensure!(last_cut<=cut_us && cut_us<=b.input.now_us && o["through"]==order+cut.len() as u64,
             "unconsumed receipt at queue cut");
         for x in &mut cut{
-            ensure!(receipts.get(order as usize)==Some(&json!(x)) && last_enqueue<=x.enqueued
-                && last_cut<=x.enqueued && x.enqueued<=cut_us,"receipt differs or delayed detach");
+            ensure!(receipts.get(order as usize)==Some(&json!(x)) && last_enqueue<=x.validated
+                && last_cut<=x.validated && x.enqueued<=cut_us,"receipt differs or delayed detach");
             last_enqueue=x.enqueued;
             order+=1;
             ensure!(order==x.order && x.packet.encode()?.as_slice()==x.wire,"enqueue order or packet");
@@ -578,10 +580,11 @@ fn live_replay(p:&Parsed,side:&Lines,v:&Verification,log:&[u8])->anyhow::Result<
         shutting|=b.input.events.contains(&Event::Shutdown);
         let (pair,state)=table.apply(&cut,b.input.now_us,shutting)?;
         ensure!(state==o["state"],"disposition mismatch in batch {}",b.transition.batch);
-        let mut input=b.input.clone();
-        input.events.retain(|e|!matches!(e,Event::Report(_)|Event::Rates(_)));
+        let mut input=Input { now_us:b.input.now_us, trigger:b.input.trigger.clone(),
+            events:callbacks.remove(&b.transition.batch).unwrap_or_default() };
         installs+=usize::from(!pair.is_empty());
         input.events.extend(pair);
+        if w["shutdown"]=="horizon" {input.events.push(Event::Shutdown);}
         ensure!(input==b.input,"wrong rates, snapshot or install batch");
         replay.batch(&input).map_err(anyhow::Error::msg)?;
     }
@@ -625,7 +628,7 @@ fn parse_lines(text: &str) -> Lines {
 }
 
 /// Records the publisher writes. Anything else is a gap in the evidence.
-const KNOWN_RECORDS: [&str; 22] = ["s2a_start", "s2a_bound", "s2a_transport", "s2a_announce_ok", "s2a_subscribed",
+const KNOWN_RECORDS: [&str; 23] = ["s2a_poll", "s2a_start", "s2a_bound", "s2a_transport", "s2a_announce_ok", "s2a_subscribed",
     "s2a_refused", "s2a_route", "s2a_route_lost", "s2a_wake", "s2a_state", "s2a_expose", "s2a_callback",
     "s2a_stop_request", "s2a_shutdown", "s2a_early_stop", "s2a_teardown", "s2a_task_end", "s2a_task_drain",
     "s2a_failure", "s2a_outstanding", "s2a_rejected_batch", "s2a_done"];
@@ -931,13 +934,12 @@ fn sidecar_checks(p: &Parsed, side: &Lines, mirror: Option<&Lines>, profile: Opt
     // and every completion matches one of them.
     let (mut lifecycle_mismatch, mut completion_unmatched) = (0u64, 0u64);
     for b in &p.batches {
-        let mut want: Vec<String> = b.input.events.iter()
+        let want: Vec<String> = b.input.events.iter()
             .filter(|e| matches!(e, Event::Open(_) | Event::Start(_) | Event::Prefix(..) | Event::Finish(..)))
             .map(|e| serde_json::to_string(e).unwrap()).collect();
-        let mut got: Vec<String> = forwarded.get(&b.transition.batch).map(|v| v.iter().map(|e| e.to_string()).collect())
+        let got: Vec<String> = forwarded.get(&b.transition.batch).map(|v| v.iter().map(|e| e.to_string()).collect())
             .unwrap_or_default();
-        want.sort();
-        got.sort();
+
         if want != got {
             lifecycle_mismatch += 1;
         }

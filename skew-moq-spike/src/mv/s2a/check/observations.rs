@@ -60,6 +60,12 @@ impl Writer {
             Note::Accepted(a) if self.started && self.prefix<a => {
                 let Note::Accepted(z)=final_note else { bail!("progress ended with a different note") };
                 ensure!(z<=self.bytes && u64::from(a)+count-1<=u64::from(z), "invalid progress interval");
+                if self.prefix<32 && z>=32 {
+                    let seq=number(row,"header_seq")?;
+                    ensure!(a<=32 && self.next<=seq && seq<=last && seq-self.next<=u64::from(32-a)
+                        && (seq==self.next)==(a==32) && (seq==last)==(z==32)
+                        && last-seq<=u64::from(z-32), "B11 impossible header boundary");
+                } else { ensure!(row["header_seq"].is_null(),"B11 extra boundary"); }
                 self.prefix=z;
                 Some(Event::Prefix(k,z))
             }
@@ -140,7 +146,7 @@ pub(super) fn verify(p:&Parsed, side:&Lines) -> Result<()> {
                 let time=number(row,"t_us")?;
                 let revoked=row["path"]=="revoked_unclaimed";
                 ensure!(batch==n && row["batch"]==n && row["why"]==format!("{why:?}") && !w.finished
-                    && time>=*cuts.get(&n).context("stop batch")? && time>=w.time
+                    && why==Stop::Shutdown && time>=*commits.get(&n).context("stop batch")? && time>=w.time
                     && cuts.get(&(n+1)).is_some_and(|&t|time<=t), "invalid stop time or reason");
                 ensure!((revoked && !w.claimed && row.get("delivered")==Some(&Value::Null))
                     || (row["path"]=="signalled" && row["delivered"]==true), "unconfirmed stop path");
