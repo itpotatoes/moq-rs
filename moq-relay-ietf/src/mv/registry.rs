@@ -309,13 +309,9 @@ impl Request {
                 return Err(err.into());
             }
             self.rejection = Some("accept_failed");
-            sub.accept_live_with(&reader, |_| {
+            sub.accept_live_with(&reader, |largest| {
                 self.rejection = None;
-                let mut state = run.state.lock().unwrap();
-                // The OK message was prepared before the dequeue wait.
-                // Sample the local cache at binding for the audit instead.
-                let cached_high = reader.largest_location().map(|loc| loc.group_id);
-                state.activate(&self, reader.info.clone(), cached_high)
+                run.state.lock().unwrap().activate(&self, reader.info.clone(), largest.map(|loc| loc.group_id))
             }).await?
         };
         let policy = Arc::new(Admission {
