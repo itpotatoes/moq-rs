@@ -8,7 +8,10 @@ mod tests;
 /// Stage 2a (opt-in, `mv_pub --s2a-profile`): commitment point and census.
 pub mod s2a;
 mod sink;
+/// EMULATION ONLY: a fault peer that plays the relay for one plain sink.
+pub mod fault_peer;
 
+pub use fault_peer::{fault_peer, FaultPeer};
 pub use publisher::publish;
 pub use s2a::publish_s2a;
 pub use sink::{sink, Sink};
