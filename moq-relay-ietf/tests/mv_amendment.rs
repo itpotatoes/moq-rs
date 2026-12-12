@@ -637,3 +637,74 @@ async fn r7_not_found_is_not_accepted() {
         assert_eq!(decls[1]["status"], "accepted");
     }).await;
 }
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r8_reannounce_suppressed_copy(){probe(async{
+    let mut b=Bed::start("reconnect",2).await;
+    let mut o=Origin::new(&mut b).await;
+    let (mut first,h)=all(&mut b,0,1,false).await;
+    let _second=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    o.accept(4).await;
+    settle().await;
+    o.send("pc1",0); o.send("pc0",0);
+    assert_eq!(get(&mut groups(&h[2]).await).await.0,0);
+    settle().await;
+    o._peer.raw.close(0,"origin exiting");
+    let _=(&mut o._peer.task).await;
+    drop(o);
+    let old=timeout(Duration::from_secs(1),h[2].0.closed()).await;
+    eprintln!("RECONNECT original pc1 closed={old:?}");
+    assert!(old.is_ok());
+    drop(h);
+    settle().await;
+    let mut o2=Origin::new(&mut b).await;
+    assert!(timeout(Duration::from_millis(180),o2.ns.subscribed()).await.is_err());
+    let h2=sub(&b,&mut first,"pc1",param(0,1)).await;
+    o2.accept(1).await;
+    o2.send("pc1",0);
+    settle().await;
+    o2.send("pc1",1);
+    assert_eq!(get(&mut groups(&h2).await).await.0,1);
+    settle().await;
+    b.stop().await;
+    let pc1=rows(&b,"mv_decision").into_iter().filter(|r|r["viewer"]==0&&r["track"]=="pc1").map(|r|(r["request_id"].as_u64().unwrap(),r["frame"].as_u64().unwrap())).collect::<Vec<_>>();
+    eprintln!("RECONNECT no automatic request, same-session retry (request,group)={pc1:?}, footer={}",rows(&b,"mv_relay_done")[0]);
+    let lost=rows(&b,"mv_source_lost").into_iter().filter(|r|r["track"]=="pc1").count();
+    let repeats=rows(&b,"mv_duplicate").into_iter().filter(|r|r["track"]=="pc1" && r["group"]==0 && r["viewer"]==0).count();
+    eprintln!("SOURCE pc1 losses={lost} duplicates={repeats}");
+    assert_eq!((pc1.len(),repeats),(2,1));
+    assert_eq!(lost,2);
+    let opens=rows(&b,"mv_source_open").into_iter().filter(|r|r["track"]=="pc1").collect::<Vec<_>>();
+    assert_eq!(opens.len(),2);
+    assert_ne!(opens[0]["source_id"],opens[1]["source_id"]);
+    let log = audit(&b.dir);
+    let first_end = log.iter().position(|r|r["rec"]=="mv_source_lost"&&r["source_id"]==opens[0]["source_id"]).unwrap();
+    let second_start = log.iter().position(|r|r["rec"]=="mv_source_open"&&r["source_id"]==opens[1]["source_id"]).unwrap();
+    assert!(first_end < second_start);
+}).await;}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r8_repeated_upstream_subgroup() {
+    probe(async {
+        let mut b = Bed::start("repeat",1).await;
+        let o = Origin::new(&mut b).await;
+        let mut p = b.peer().await;
+        let h = sub(&b, &mut p, "pc1", param(0,1)).await;
+        let mut s = o.ns.subscribed().await.unwrap().unwrap();
+        let (_w, r) = Track::new(b.namespace.clone(), "pc1").produce();
+        s.accept(&r).await.unwrap();
+        raw_group(&o._peer.raw, s.id, 0, 48).await;
+        assert_eq!(get(&mut groups(&h).await).await.2, 48);
+        raw_group(&o._peer.raw, s.id, 0, 64).await;
+        settle().await;
+        b.stop().await;
+        let repeats = rows(&b, "mv_source_duplicate");
+        eprintln!("REPEAT {repeats:?}");
+        assert_eq!(repeats.len(), 1);
+        assert_eq!(repeats[0]["group"], 0);
+        assert_eq!(repeats[0]["bytes"], 64);
+        assert_eq!(rows(&b,"mv_decision").len(), 1);
+        assert_eq!(rows(&b,"mv_handoff").len(), 1);
+    }).await;
+}

@@ -85,6 +85,13 @@ impl Run {
         let subgroup = incoming.header.subgroup_id.unwrap_or(0);
         let object = incoming.object_id;
         let bytes = incoming.bytes;
+        if incoming.duplicate {
+            self.state.lock().unwrap().audit.emit(Event::MvSourceDuplicate {
+                session: incoming.session, request_id: incoming.request_id,
+                track, group, subgroup, object, bytes,
+            });
+            return false;
+        }
         if let Some(reason) = self.invalid(track, group, subgroup, object, bytes) {
             self.state.lock().unwrap().audit.emit(Event::MvIdentityError {
                 side: "upstream", session: incoming.session, request_id: incoming.request_id,

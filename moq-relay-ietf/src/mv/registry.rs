@@ -102,6 +102,7 @@ pub(super) struct Registry {
     // Only this fixed-size high-water mark survives disconnect.
     highest: [u32; VIEWERS],
     upstream: Vec<Arc<Track>>,
+    source_id: u64,
     ready: bool,
 }
 
@@ -204,10 +205,13 @@ impl State {
     }
 
     pub fn claim(&mut self, id: RequestId, frame: u64) -> bool {
-        self.registry.sessions.get_mut(&id.session).is_some_and(|s| {
-            s.accepted.get(id.track).is_some_and(|active| active.request_id == id.request_id)
-                && s.seen.insert((id.track, frame))
-        })
+        let Some(binding) = self.registry.sessions.get_mut(&id.session) else { return false; };
+        if !binding.accepted.get(id.track).is_some_and(|active| active.request_id == id.request_id) {
+            return false;
+        }
+        let fresh = binding.seen.insert((id.track, frame));
+        if !fresh { self.audit.emit(Event::MvDuplicate { id, group: frame }); }
+        fresh
     }
 }
 
@@ -340,15 +344,23 @@ impl Drop for Request {
 pub(crate) struct Upstream {
     run: Arc<Run>,
     track: Arc<Track>,
+    name: &'static str,
+    source_id: u64,
+    request_id: u64,
+    pub(crate) reason: &'static str,
 }
 
 impl Run {
-    pub(crate) fn upstream(self: &Arc<Self>, track: Arc<Track>) -> Option<Upstream> {
+    pub(crate) fn upstream(self: &Arc<Self>, track: Arc<Track>, request_id: u64) -> Option<Upstream> {
         if track.namespace != self.config.namespace { return None; }
+        let name = TRACKS.into_iter().find(|&t| t == track.name.to_string_lossy())?;
         let mut state = self.state.lock().unwrap();
+        state.registry.source_id += 1;
+        let source_id = state.registry.source_id;
+        state.audit.emit(Event::MvSourceOpen { source_id, request_id, track: name });
         state.registry.upstream.push(track.clone());
         state.maybe_ready(self.config.viewers);
-        Some(Upstream { run: self.clone(), track })
+        Some(Upstream { run: self.clone(), track, name, source_id, request_id, reason: "task_dropped" })
     }
 }
 
@@ -356,6 +368,9 @@ impl Drop for Upstream {
     fn drop(&mut self) {
         let mut state = self.run.state.lock().unwrap();
         state.registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+        state.audit.emit(Event::MvSourceLost {
+            source_id: self.source_id, request_id: self.request_id, track: self.name, reason: self.reason,
+        });
         state.maybe_ready(self.run.config.viewers);
     }
 }

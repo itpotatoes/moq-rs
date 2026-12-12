@@ -327,6 +327,10 @@ fn check(bed: &Bed, case: &str, received: &HashMap<Key, u64>, expected: &HashSet
                 }
                 _ => panic!("unexpected declaration {row}"),
             },
+            "mv_source_open" | "mv_source_lost" => {
+                assert!(row["source_id"].is_u64());
+                assert!(TRACKS.iter().any(|&track| row["track"] == track));
+            }
             "mv_session_limits" => {
                 assert_eq!(row["initial_max_streams_uni"], 100);
                 assert_eq!(row["peer_uni_source"], "mv_a_default");

@@ -72,6 +72,31 @@ pub(super) enum Event {
     MvReadyLost {
         expected_viewers: usize,
     },
+    MvSourceOpen {
+        source_id: u64,
+        request_id: u64,
+        track: &'static str,
+    },
+    MvSourceLost {
+        source_id: u64,
+        request_id: u64,
+        track: &'static str,
+        reason: &'static str,
+    },
+    MvSourceDuplicate {
+        session: u64,
+        request_id: u64,
+        track: &'static str,
+        group: u64,
+        subgroup: u64,
+        object: u64,
+        bytes: usize,
+    },
+    MvDuplicate {
+        #[serde(flatten)]
+        id: RequestId,
+        group: u64,
+    },
     MvIdentityError {
         side: &'static str,
         session: u64,
@@ -127,6 +152,7 @@ pub(super) struct Totals {
     handoffs_ok: u64,
     handoffs_failed: u64,
     open_errors: u64,
+    duplicates: u64,
     overflow: u64,
 }
 
@@ -179,6 +205,10 @@ impl Audit {
                 self.totals.open_errors += 1;
                 // Each failed PC attempt is counted through its handoff.
                 if id.track == "tick" { self.totals.errors += 1; }
+            }
+            Event::MvSourceDuplicate { .. } | Event::MvDuplicate { .. } => {
+                self.totals.duplicates += 1;
+                self.totals.errors += 1;
             }
             Event::MvIdentityError { .. } => self.totals.errors += 1,
             Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
