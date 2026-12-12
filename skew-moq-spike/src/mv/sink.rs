@@ -228,6 +228,9 @@ struct StreamRec {
 #[derive(Default)]
 struct AuditState {
     accepted: u64,
+    // Fixed scratch slots cover acceptance until the first header or
+    // interruption. A rejected excess identity never enters a permanent map.
+    pending: Vec<(u64, u64, Option<Kind>)>,
     streams: BTreeMap<u64, StreamRec>,
     record_cap: usize,
     records_dropped: u64,
@@ -244,6 +247,25 @@ struct AuditState {
     outcomes: Vec<Value>,
     outcome_cap: usize,
     outcomes_dropped: u64,
+}
+
+impl AuditState {
+    fn promote(&mut self, serial: u64, planned: bool) -> bool {
+        if self.streams.contains_key(&serial) { return true; }
+        let Some(i) = self.pending.iter().position(|p| p.0 == serial) else { return false };
+        let (_, accepted_us, track) = self.pending.swap_remove(i);
+        // Repeats and pre-object faults cannot spend the remaining planned slots.
+        let reserved = self.planned.len().saturating_sub(self.groups.len());
+        if self.streams.len() >= self.record_cap.saturating_sub(if planned { 0 } else { reserved }) {
+            self.records_dropped += 1;
+            return false;
+        }
+        self.streams.insert(serial, StreamRec {
+            accepted_us, alias: None, track, group: None, admitted_us: None, end: None, discard: None,
+            disposed: false, receipt_without_end: false,
+        });
+        true
+    }
 }
 
 /// The sink's subgroup audit (explicit stream ends). Its callbacks run on the
@@ -289,11 +311,8 @@ impl SubgroupAudit for SinkAudit {
         let mut s = lock(&self.state);
         s.accepted += 1;
         let serial = s.accepted;
-        if s.streams.len() < s.record_cap {
-            s.streams.insert(serial, StreamRec {
-                accepted_us: t, alias: None, track: None, group: None, admitted_us: None, end: None, discard: None,
-                disposed: false, receipt_without_end: false,
-            });
+        if s.pending.len() < s.pending.capacity() {
+            s.pending.push((serial, t, None));
         } else {
             s.records_dropped += 1;
             drop(s);
@@ -316,20 +335,25 @@ impl SubgroupAudit for SinkAudit {
         let t = now_us();
         let kind = kind_of(track);
         let mut s = lock(&self.state);
-        if !s.streams.contains_key(&serial) {
-            s.rejected += 1;
-            return false;
-        }
         let planned = kind.and_then(|k| s.planned.get(&(k,group)).copied());
         if first && planned.is_none() && s.exceptional.len() >= OOP_CAP {
             // Release the temporary acceptance slot before transport creates
             // any subgroup, object, meter entry, reader or payload storage.
-            s.streams.remove(&serial);
-            s.records_dropped += 1;
+            if let Some(i) = s.pending.iter().position(|p| p.0 == serial) {
+                s.pending.swap_remove(i);
+                s.records_dropped += 1;
+            }
             s.excess += 1;
             s.rejected += 1;
             drop(s);
             lock(&self.faults).note(t, "out-of-plan identity bound");
+            return false;
+        }
+        let reserved = kind.is_some_and(|k| planned.is_some() && !s.groups.contains(&(k,group)));
+        if !s.promote(serial, reserved) {
+            s.rejected += 1;
+            drop(s);
+            lock(&self.faults).note(t, "no stream evidence slot");
             return false;
         }
         let reason = match kind {
@@ -378,6 +402,8 @@ impl SubgroupAudit for SinkAudit {
         if let Some(rec) = s.streams.get_mut(&serial) {
             rec.alias.get_or_insert(alias);
             rec.track = rec.track.or_else(|| kind_of(track));
+        } else if let Some(slot) = s.pending.iter_mut().find(|p| p.0 == serial) {
+            slot.2 = slot.2.or_else(|| kind_of(track));
         }
     }
 
@@ -390,6 +416,7 @@ impl SubgroupAudit for SinkAudit {
         let end = End::new(report.end, t);
         let kind = report.track.and_then(kind_of);
         let mut s = lock(&self.state);
+        if !s.promote(report.serial, false) { return; }
         let Some(rec) = s.streams.get_mut(&report.serial) else { return };
         if rec.end.is_some() {
             // CR5: the first report is kept; a repeat is a fault.
@@ -1156,6 +1183,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         meter: meter.clone(),
         sink: args.sink,
         state: Mutex::new(AuditState {
+            pending: Vec::with_capacity(256),
             planned: planned.clone(),
             record_cap: 2 * ledger.len() + OOP_CAP + FAULT_CAP + 256,
             outcome_cap: ledger.len(),
@@ -1299,7 +1327,7 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     // CR4 cross-check: every accepted stream is accounted by exactly one
     // disposition row (a receipt, an error, a pre-object end or a row here).
     let mut s = lock(&audit.state);
-    let (mut no_receipt, mut late, mut unaccounted) = (0u64, 0u64, 0u64);
+    let (mut no_receipt, mut late, mut unaccounted) = (0u64, 0u64, s.pending.len() as u64);
     let mut stream_rows = Vec::new();
     for (serial, rec) in s.streams.iter_mut() {
         let end = rec.end.as_ref();
@@ -1564,11 +1592,12 @@ async fn rvs_group_failure_then_valid() {
 
 #[test]
 fn rvs_map_size() {
-    let a=SinkAudit{meter:None,sink:0,state:Mutex::new(AuditState{planned:BTreeMap::from([((Kind::Tick,0),210)]),record_cap:1976,outcome_cap:720,..Default::default()}),
+    let a=SinkAudit{meter:None,sink:0,state:Mutex::new(AuditState{pending:Vec::with_capacity(1),planned:BTreeMap::from([((Kind::Tick,0),210)]),record_cap:1976,outcome_cap:720,..Default::default()}),
         faults:Arc::new(Mutex::new(Faults::new(256))),stop_us:AtomicU64::new(u64::MAX)};
     let track: TrackName="tick".into();
     for g in 1000..51000 {
         let serial=a.accepted();
+        if g>=1016 { assert_eq!(lock(&a.state).streams.len(),OOP_CAP); }
         assert_eq!(a.admit_stream(serial,&track,g,0,0,true),g<1016);
         a.stream_end(&StreamReport{serial,alias:Some(0),track:Some(&track),group:Some(g),
             subgroup:Some(0),objects:1,end:&WireEnd::Fin});
@@ -1582,4 +1611,30 @@ fn rvs_map_size() {
     let s=lock(&a.state);
     assert_eq!((s.groups.len(),s.by_key.len(),s.exceptional.len()),(1,1,OOP_CAP));
     assert_eq!((s.streams.len(),s.excess),(OOP_CAP+1,50_000-OOP_CAP as u64));
+}
+
+#[test]
+fn rvs_declarations_and_late_alias_use_reserved_storage() {
+    let audit = SinkAudit {
+        meter: None, sink: 0, stop_us: AtomicU64::new(u64::MAX),
+        faults: Arc::new(Mutex::new(Faults::new(8))),
+        state: Mutex::new(AuditState {
+            planned: (0..3).map(|g| ((Kind::Tick,g),210)).collect(),
+            pending: Vec::with_capacity(2), record_cap: 5, ..Default::default()
+        }),
+    };
+    let tick: TrackName = "tick".into();
+    for (group, bytes, normal) in [(0,209,true),(1,210,false)] {
+        let id = audit.accepted();
+        assert!(!audit.admit_declared(id,&tick,group,0,0,true,bytes,normal));
+    }
+    let early = audit.accepted();
+    audit.stream_end(&StreamReport { serial: early, alias: Some(10), track: None, group: None,
+        subgroup: None, objects: 0, end: &WireEnd::BeforeObject {reason:"interrupted".into(),reset_code:None} });
+    audit.alias_bound(early,10,&tick);
+    audit.alias_bound(early,10,&"pc2".into());
+    assert_eq!(lock(&audit.state).streams[&early].track, Some(Kind::Tick));
+    let good = audit.accepted();
+    assert!(audit.admit_declared(good,&tick,2,0,0,true,210,true));
+    assert_eq!(lock(&audit.state).by_key.len(),1);
 }
