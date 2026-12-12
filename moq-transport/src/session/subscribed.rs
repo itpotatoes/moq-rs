@@ -98,18 +98,21 @@ pub trait SingleObjectPolicy: Send + Sync {
     fn before_open(&self, object: &serve::SubgroupObject) -> Option<Box<dyn ObjectHandoff>>;
 }
 
-/// One admitted object. An abandoned guard (open/write error, cancellation
-/// or teardown) is dropped without finish. No acknowledgement is implied.
+/// One admitted object. Cancellation or teardown drops the guard without
+/// finish. No acknowledgement is implied.
 pub trait ObjectHandoff: Send {
-    /// Immediately before the first payload write attempt.
+    /// Immediately after the stream open returns successfully.
+    fn opened(&mut self);
+    /// Before each nonempty payload chunk. Latch only the first attempt.
     fn first_write(&mut self);
-    /// The final payload byte was accepted. Reader completion or reset
-    /// can still arrive later.
-    fn last_write(&mut self);
+    /// Bytes accepted by one successful payload write.
+    fn accepted(&mut self, bytes: usize);
     fn finish(self: Box<Self>, status: HandoffStatus);
 }
 
 pub enum HandoffStatus {
+    OpenTimeout,
+    Error,
     Forwarded,
     Reset,
 }
@@ -374,6 +377,16 @@ impl Subscribed {
     /// Subscription-scoped producers use this barrier to ensure they do not
     /// generate objects before the peer has received an accepted track alias.
     pub async fn accept(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
+        self.accept_inner(track, false).await
+    }
+
+    /// For relay replacement, require successful dequeue and a live request.
+    /// This is a local barrier and does not establish peer receipt.
+    pub async fn accept_live(&mut self, track: &serve::TrackReader) -> Result<(), SessionError> {
+        self.accept_inner(track, true).await
+    }
+
+    async fn accept_inner(&mut self, track: &serve::TrackReader, live: bool) -> Result<(), SessionError> {
         if self.ok {
             return Err(SessionError::Duplicate);
         }
@@ -385,9 +398,7 @@ impl Subscribed {
         let largest_location = track.largest_location();
         self.forwarder.set_largest_location(largest_location)?;
 
-        // Send SubscribeOk using send_message_and_wait to ensure it is sent at least to the QUIC stack before
-        // we start serving the track.  If a subscriber gets the stream before SubscribeOk
-        // then they won't recognize the track_alias in the stream header.
+        // Dequeue SUBSCRIBE_OK before forwarding objects for the new alias.
         let mut params = KeyValuePairs::default();
         if let Some(largest) = largest_location {
             params
@@ -398,19 +409,28 @@ impl Subscribed {
             params.set_delivery_timeout(timeout_ms);
         }
 
-        self.forwarder
-            .publisher
-            .send_message_and_wait(message::SubscribeOk {
-                id: self.info.id,
-                track_alias: self.info.id,
-                params,
-                track_extensions: Default::default(),
-            })
-            .await;
+        let ok = message::SubscribeOk {
+            id: self.info.id,
+            track_alias: self.info.id,
+            params,
+            track_extensions: Default::default(),
+        };
+        if live {
+            self.forwarder.publisher.checked_subscribe_ok(ok).await?;
+            self.forwarder.state.lock().closed.clone()?;
+        } else {
+            self.forwarder.publisher.send_message_and_wait(ok).await;
+        }
 
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);
         Ok(())
+    }
+
+    /// Snapshot used for this request's SUBSCRIBE_OK, even if newer groups
+    /// reach the cache while the control message is being dequeued.
+    pub fn accepted_largest(&self) -> Option<Location> {
+        self.accepted_largest.flatten()
     }
 
     /// Forward an already accepted subscription. [`Self::accept`] must have
@@ -666,7 +686,7 @@ impl ObjectForwarder {
             return Ok(());
         };
 
-        let handoff = match policy {
+        let mut handoff = match policy {
             Some(policy) => match policy.before_open(&first_object.info) {
                 Some(handoff) => Some(handoff),
                 None => return Ok(()),
@@ -674,10 +694,13 @@ impl ObjectForwarder {
             None => None,
         };
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
-        let mut send_stream = match first_deadline {
+        let opened = match first_deadline {
             Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
-                Ok(result) => result?,
+                Ok(result) => result,
                 Err(_) => {
+                    if let Some(observer) = handoff {
+                        observer.finish(HandoffStatus::OpenTimeout);
+                    }
                     Self::record_delivery_timeout(
                         &state,
                         &mlog,
@@ -689,7 +712,21 @@ impl ObjectForwarder {
                     return Ok(());
                 }
             },
-            None => publisher.open_uni().await?,
+            None => publisher.open_uni().await,
+        };
+        let mut send_stream = match opened {
+            Ok(stream) => {
+                if let Some(observer) = &mut handoff {
+                    observer.opened();
+                }
+                stream
+            }
+            Err(error) => {
+                if let Some(observer) = handoff {
+                    observer.finish(HandoffStatus::Error);
+                }
+                return Err(error);
+            }
         };
         tracing::trace!("[PUBLISHER] serve_subgroup: opened unidirectional stream");
 
@@ -918,16 +955,11 @@ impl ObjectForwarder {
                         chunk.len()
                     );
                     bytes_sent += chunk.len();
-                    if chunks_sent == 0 {
-                        if let Some(observer) = &mut handoff {
-                            observer.first_write();
+                    match (&mut *output, handoff.as_deref_mut()) {
+                        (SubgroupOutput::Stream(writer), Some(observer)) => {
+                            writer.write_observed(&chunk, observer).await?;
                         }
-                    }
-                    output.write(&chunk).await?;
-                    if bytes_sent == subgroup_object.payload_length {
-                        if let Some(observer) = &mut handoff {
-                            observer.last_write();
-                        }
+                        (out, _) => out.write(&chunk).await?,
                     }
                     chunks_sent += 1;
                 }
@@ -943,7 +975,7 @@ impl ObjectForwarder {
                     )
                     .await
                     {
-                        Ok(result) => result?,
+                        Ok(result) => result,
                         Err(_) => {
                             let reset = output.reset(DELIVERY_TIMEOUT_RESET_CODE);
                             if let Some(observer) = handoff.take() {
@@ -964,9 +996,17 @@ impl ObjectForwarder {
                         }
                     }
                 }
-                None => send_object.await?,
+                None => send_object.await,
             };
-            let (bytes_sent, chunks_sent) = sent;
+            let (bytes_sent, chunks_sent) = match sent {
+                Ok(counts) => counts,
+                Err(error) => {
+                    if let Some(observer) = handoff.take() {
+                        observer.finish(HandoffStatus::Error);
+                    }
+                    return Err(error);
+                }
+            };
             if let Some(observer) = handoff.take() {
                 observer.finish(HandoffStatus::Forwarded);
             }

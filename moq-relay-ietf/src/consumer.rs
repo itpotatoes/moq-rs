@@ -38,6 +38,10 @@ impl Consumer {
         forward: Option<Producer>,
         scope: Option<String>,
     ) -> Self {
+        if let Some(run) = locals.mv.clone() {
+            subscriber.check_incoming_objects(Arc::new(move |object| run.check_wire(object)))
+                .expect("one MV consumer per session");
+        }
         Self {
             subscriber,
             locals,
@@ -221,10 +225,16 @@ impl Consumer {
                             }
                         };
                         // Count only a publisher-acknowledged, still held handle.
-                        let _live = mv.and_then(|(run, identity)| run.upstream(identity));
+                        let mut live = mv.and_then(|(run, identity)| run.upstream(identity, subscribe.id));
                         let result = tokio::select! {
-                            result = subscribe.closed() => result,
+                            result = subscribe.closed() => {
+                                if let Some(source) = &mut live {
+                                    source.reason = if result.is_ok() { "source_ended" } else { "source_error" };
+                                }
+                                result
+                            }
                             _ = cancelled.wait_for(|cancelled| *cancelled) => {
+                                if let Some(source) = &mut live { source.reason = "lease_released"; }
                                 drop(subscribe);
                                 return Ok(());
                             }

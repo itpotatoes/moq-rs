@@ -74,7 +74,17 @@ struct Entry {
     pred_offset_us: i64,
 }
 
+#[derive(Deserialize)]
+struct Plan {
+    run_id: String,
+    frames: u32,
+    fps: u32,
+    tick_hz: u32,
+}
+
 struct Config {
+    frames: u64,
+    pending_per_track: usize,
     namespace: TrackNamespace,
     viewers: usize,
     t0_us: u64,
@@ -94,6 +104,10 @@ impl MvArgs {
         let t0_us = self.mv_t0_us.context("missing mv-t0-us")?;
         let max_epoch = u64::MAX - reference(0, u32::MAX.into(), 30) - LIFETIME_US;
         ensure!(t0_us <= max_epoch, "MV epoch overflows frame clock");
+        let plan: Plan = serde_json::from_reader(File::open(dir.join("plan.json"))
+            .context("read MV opportunity horizon")?)?;
+        ensure!(plan.run_id == run_id && plan.fps == 30 && plan.tick_hz == 90
+            && plan.frames > 0 && plan.frames.checked_mul(3).is_some(), "invalid MV plan");
         let fixture: Fixture = serde_json::from_reader(File::open(
             self.mv_fixture.as_ref().context("missing mv-fixture")?,
         )?)?;
@@ -113,6 +127,11 @@ impl MvArgs {
                     "duplicate fixture entry");
         }
         let config = Config {
+            frames: plan.frames.into(),
+            // Largest number of plan releases in a closed lifetime window.
+            // Before t0 or with future input, exceeding it is a local error.
+            pending_per_track: (plan.frames as usize)
+                .min((1 + u64::from(plan.fps) * LIFETIME_US / 1_000_000) as usize),
             namespace: TrackNamespace::from_utf8_path(ns),
             viewers: self.mv_expect_viewers.context("missing mv-expect-viewers")?.into(),
             t0_us,
@@ -128,6 +147,7 @@ impl MvArgs {
                 audit,
             }),
             wake: Notify::new(),
+            accepting: Default::default(),
         })))
     }
 }
@@ -136,6 +156,7 @@ pub struct Run {
     config: Config,
     state: Mutex<State>,
     wake: Notify,
+    accepting: [tokio::sync::Mutex<()>; VIEWERS],
 }
 
 // The relay and timer only hold this lock for in-memory bookkeeping and
@@ -147,6 +168,33 @@ struct State {
 }
 
 impl Run {
+    /// The native MV endpoints use the pinned Quinn profile in
+    /// moq-native-ietf/src/quic/telemetry.rs (AppliedTransport). The public
+    /// session API does not expose negotiated peer parameters. Preserve that
+    /// distinction and accept an explicit peer report for the only override
+    /// available in quic::Config. This metadata never changes transport policy.
+    pub(crate) fn session_limits(&self, session: u64, url: &url::Url) {
+        let mut reports = url.query_pairs().filter(|(key, _)| key == "mv_initial_max_streams_uni");
+        let uni = match (reports.next(), reports.next()) {
+            (None, _) => Some((100, "mv_a_default")),
+            (Some((_, value)), None) => value.parse::<u32>().ok().map(|n| (n, "connect_report")),
+            _ => None,
+        };
+        self.state.lock().unwrap().audit.emit(audit::Event::MvSessionLimits {
+            session,
+            initial_max_streams_uni: uni.map(|(value, _)| value),
+            initial_max_streams_bidi: 100,
+            initial_max_data: (1_u64 << 62) - 1,
+            initial_max_stream_data_uni: 1_250_000,
+            initial_max_stream_data_bidi_local: 1_250_000,
+            initial_max_stream_data_bidi_remote: 1_250_000,
+            send_window: 10_000_000,
+            peer_uni_source: uni.map_or("invalid_report", |(_, source)| source),
+            profile: "mv_a_quinn_0.11.9",
+            peer_limits_observed: false,
+        });
+    }
+
     /// Called once, after dropping the relay and all its in-task futures.
     pub fn finish(&self) -> anyhow::Result<()> {
         let mut state = self.state.lock().unwrap();

@@ -37,10 +37,76 @@ pub(super) enum Event {
         status: &'static str,
         reason: &'static str,
     },
+    MvSessionLimits {
+        session: u64,
+        initial_max_streams_uni: Option<u32>,
+        initial_max_streams_bidi: u32,
+        initial_max_data: u64,
+        initial_max_stream_data_uni: u64,
+        initial_max_stream_data_bidi_local: u64,
+        initial_max_stream_data_bidi_remote: u64,
+        send_window: u64,
+        peer_uni_source: &'static str,
+        profile: &'static str,
+        peer_limits_observed: bool,
+    },
+    MvOpenError {
+        #[serde(flatten)]
+        id: RequestId,
+        group: u64,
+        waited_us: u64,
+        reason: &'static str,
+    },
+    MvSubBound {
+        #[serde(flatten)]
+        id: RequestId,
+        first_group: u64,
+        last_group: Option<u64>,
+        cached_high: Option<u64>,
+    },
     MvReady {
         viewers: usize,
         downstream_subs: usize,
         upstream_subs: usize,
+    },
+    MvReadyLost {
+        expected_viewers: usize,
+    },
+    MvSourceOpen {
+        source_id: u64,
+        request_id: u64,
+        track: &'static str,
+    },
+    MvSourceLost {
+        source_id: u64,
+        request_id: u64,
+        track: &'static str,
+        reason: &'static str,
+    },
+    MvSourceDuplicate {
+        session: u64,
+        request_id: u64,
+        track: &'static str,
+        group: u64,
+        subgroup: u64,
+        object: u64,
+        bytes: usize,
+    },
+    MvDuplicate {
+        #[serde(flatten)]
+        id: RequestId,
+        group: u64,
+    },
+    MvIdentityError {
+        side: &'static str,
+        session: u64,
+        request_id: u64,
+        track: &'static str,
+        group: u64,
+        subgroup: u64,
+        object: u64,
+        bytes: usize,
+        reason: &'static str,
     },
     MvDecision {
         ordinal: u64,
@@ -55,6 +121,8 @@ pub(super) enum Event {
         frame: u64,
         group: u64,
         bytes: usize,
+        bytes_written: usize,
+        open_wait_us: Option<u64>,
         first_write_us: Option<u64>,
         final_us: u64,
         status: &'static str,
@@ -63,6 +131,10 @@ pub(super) enum Event {
         dropped: u64,
     },
     MvRelayDone {
+        // Original MV counters remain available with their original meanings.
+        forwarded: u64,
+        handoffs: u64,
+        handoff_errors: u64,
         #[serde(flatten)]
         totals: Totals,
     },
@@ -72,12 +144,15 @@ pub(super) enum Event {
 pub(super) struct Totals {
     decisions: u64,
     decision_events: u64,
-    forwarded: u64,
+    forward_decisions: u64,
     skipped: u64,
+    omitted: u64,
     errors: u64,
     rejected: u64,
-    handoffs: u64,
-    handoff_errors: u64,
+    handoffs_ok: u64,
+    handoffs_failed: u64,
+    open_errors: u64,
+    duplicates: u64,
     overflow: u64,
 }
 
@@ -123,28 +198,45 @@ impl Audit {
         Ok(Self { tx: Some(tx), writer: Some(writer), totals: Totals::default() })
     }
 
-    pub fn emit(&mut self, event: Event) {
+    pub fn emit(&mut self, event: Event) -> u64 {
         match &event {
+            Event::MvSessionLimits { initial_max_streams_uni: None, .. } => self.totals.errors += 1,
+            Event::MvOpenError { id, .. } => {
+                self.totals.open_errors += 1;
+                // Each failed PC attempt is counted through its handoff.
+                if id.track == "tick" { self.totals.errors += 1; }
+            }
+            Event::MvSourceDuplicate { .. } | Event::MvDuplicate { .. } => {
+                self.totals.duplicates += 1;
+                self.totals.errors += 1;
+            }
+            Event::MvIdentityError { .. } => self.totals.errors += 1,
             Event::MvDecl { status: "rejected", .. } => self.totals.rejected += 1,
-            Event::MvHandoff { status: "forwarded", .. } => self.totals.handoffs += 1,
+            Event::MvHandoff { status: "ok", .. } => self.totals.handoffs_ok += 1,
             Event::MvHandoff { .. } => {
-                self.totals.handoff_errors += 1;
+                self.totals.handoffs_failed += 1;
                 self.totals.errors += 1;
             }
             _ => {}
         }
-        let row = Row { t_us: now_us(), event };
+        let t_us = now_us();
+        let row = Row { t_us, event };
         if self.tx.as_ref().expect("audit open").try_send(row).is_err() {
             self.totals.overflow += 1;
             self.totals.errors += 1;
         }
+        t_us
     }
 
-    pub fn decision(&mut self, object: Decision, decision: &'static str, reason: &'static str) {
+    pub fn decision(&mut self, object: Decision, decision: &'static str, reason: &'static str) -> u64 {
         self.totals.decision_events += 1;
         match decision {
-            "forward" => self.totals.forwarded += 1,
+            "forward" => self.totals.forward_decisions += 1,
             "skip_expired" => self.totals.skipped += 1,
+            "omitted" => {
+                self.totals.omitted += 1;
+                self.totals.errors += 1;
+            }
             "error" => self.totals.errors += 1,
             "defer" => {}
             _ => unreachable!(),
@@ -154,7 +246,7 @@ impl Audit {
         }
         self.emit(Event::MvDecision {
             ordinal: self.totals.decision_events, object, decision, reason,
-        });
+        })
     }
 
     // Only teardown may wait for queue space. Joining propagates write errors
@@ -167,7 +259,12 @@ impl Audit {
         }
         let sent = tx.send(Row {
             t_us: now_us(),
-            event: Event::MvRelayDone { totals: self.totals },
+            event: Event::MvRelayDone {
+                forwarded: self.totals.forward_decisions,
+                handoffs: self.totals.handoffs_ok,
+                handoff_errors: self.totals.handoffs_failed,
+                totals: self.totals,
+            },
         });
         drop(tx);
         self.writer.take().unwrap().join().map_err(|_| anyhow::anyhow!("MV writer panicked"))??;

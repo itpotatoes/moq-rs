@@ -172,7 +172,8 @@ impl Publisher {
         self.trace_session = trace_session;
     }
 
-    pub(super) fn trace_session(&self) -> u64 {
+    /// Stable local session ordinal shared by publisher and subscriber roles.
+    pub fn trace_session(&self) -> u64 {
         self.trace_session
     }
 
@@ -863,6 +864,13 @@ impl Publisher {
             .push_and_wait_until_popped(msg.into())
             .await
             .ok();
+    }
+
+    /// An opt-in relay must not retire a previous subscription if its
+    /// replacement's OK could not even be dequeued by the control task.
+    pub(super) async fn checked_subscribe_ok(&mut self, msg: message::SubscribeOk) -> Result<(), SessionError> {
+        let msg = self.act_on_message_to_send(msg);
+        self.outgoing.push_and_wait_until_popped(msg.into()).await.map_err(|_| SessionError::Internal)
     }
 
     pub(super) fn drop_subscribe(&mut self, id: u64) {

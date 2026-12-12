@@ -6,15 +6,19 @@ use std::{
 };
 
 use moq_transport::{
-    coding::{KeyValuePairs, Value},
-    message::SubscriptionFilter,
+    coding::{KeyValuePairs, Location, Value},
+    message::{FilterType, SubscriptionFilter},
     serve::{ServeError, Track, TrackReader},
     session::{SessionError, SingleObjectPolicy, Subscribed},
 };
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
-use super::{audit::Event, policy::Admission, Run, State, TRACKS, VIEWERS};
+use super::{
+    audit::{now_us, Event},
+    policy::{reference, Admission, Decision},
+    Config, Run, State, TRACKS, VIEWERS,
+};
 
 const DECL_KEY: u64 = 0xE2A3;
 
@@ -71,10 +75,23 @@ fn decl_event(session: u64, request_id: u64, track: &str, decl: Option<Declarati
     }
 }
 
-struct Binding {
-    decl: Declaration,
+struct Window {
+    id: RequestId,
+    first: u64,
+    last: u64,
+    cached_high: Option<u64>,
+}
+
+struct Active {
+    request_id: u64,
+    source: Arc<Track>,
     cancel: CancellationToken,
-    accepted: HashMap<&'static str, (u64, Arc<Track>)>,
+}
+
+struct Binding {
+    windows: Vec<Window>,
+    decl: Declaration,
+    accepted: HashMap<&'static str, Active>,
     // Retained only for this session, across same-session resubscriptions.
     seen: HashSet<(&'static str, u64)>,
 }
@@ -85,71 +102,128 @@ pub(super) struct Registry {
     // Only this fixed-size high-water mark survives disconnect.
     highest: [u32; VIEWERS],
     upstream: Vec<Arc<Track>>,
+    source_id: u64,
     ready: bool,
 }
 
 impl State {
-    fn bind(&mut self, session: &ViewerSession, decl: Declaration) -> Result<(), &'static str> {
-        if session.cancel.is_cancelled() { return Err("superseded"); }
-        let registry = &mut self.registry;
-        if let Some(existing) = registry.sessions.get(&session.id) {
-            return if decl == existing.decl { Ok(()) } else { Err("conflict") };
-        }
-        let highest = &mut registry.highest[usize::from(decl.viewer)];
-        if decl.incarnation <= *highest { return Err("stale_incarnation"); }
-        *highest = decl.incarnation;
-        if let Some(id) = registry.sessions.iter().find_map(|(&id, s)|
-            (s.decl.viewer == decl.viewer).then_some(id)) {
-            let old = registry.sessions.remove(&id).unwrap();
-            old.cancel.cancel();
-            for (track, (request_id, _)) in old.accepted {
-                self.audit.emit(decl_event(id, request_id, track, Some(old.decl),
-                                           "replaced", "higher_incarnation"));
+    // A retry on the same session may still fill an earlier hole. Close the
+    // union of the accepted windows only on final retirement. Deferred copies
+    // have already claimed their slot and are finalized by the deadline queue.
+    fn close_gaps(&mut self, binding: &mut Binding, config: &Config) {
+        for window in &binding.windows {
+            let id = window.id;
+            for frame in window.first..=window.last {
+                if binding.seen.insert((id.track, frame)) {
+                    let reason = if window.cached_high.is_some_and(|high| frame <= high) {
+                        "not_cached"
+                    } else {
+                        "subscription_ended"
+                    };
+                    self.audit.decision(Decision {
+                        id, frame, group: frame, ref_us: reference(config.t0_us, frame, 30),
+                        cutoff_ms: binding.decl.setting_ms, pred_us: None,
+                    }, "omitted", reason);
+                }
             }
         }
-        registry.sessions.insert(session.id, Binding {
-            decl, cancel: session.cancel.clone(), accepted: HashMap::new(), seen: HashSet::new(),
-        });
+    }
+
+    fn validate(&self, session: u64, decl: Declaration) -> Result<(), &'static str> {
+        let highest = self.registry.highest[usize::from(decl.viewer)];
+        if let Some(existing) = self.registry.sessions.get(&session) {
+            if decl != existing.decl { return Err("conflict"); }
+            if decl.incarnation == highest { return Ok(()); }
+        }
+        if decl.incarnation <= highest { return Err("stale_incarnation"); }
         Ok(())
+    }
+
+    fn activate(&mut self, request: &Request, source: Arc<Track>, cached_high: Option<u64>) -> CancellationToken {
+        let id = request.id;
+        let decl = request.decl;
+        self.registry.highest[usize::from(id.viewer)] = id.incarnation;
+        self.audit.emit(decl_event(id.session, id.request_id, id.track, Some(decl), "accepted", "valid"));
+        self.audit.emit(Event::MvSubBound {
+            id, first_group: request.first, last_group: request.last, cached_high,
+        });
+        // Cancel just this track, even if a succession of partial replacements
+        // left the other three tracks distributed across older sessions.
+        for (&session, old) in &mut self.registry.sessions {
+            if old.decl.viewer == id.viewer && old.decl.incarnation < id.incarnation {
+                if let Some(active) = old.accepted.remove(id.track) {
+                    active.cancel.cancel();
+                    self.audit.emit(decl_event(session, active.request_id, id.track,
+                        Some(old.decl), "replaced", "higher_incarnation"));
+                }
+            }
+        }
+        let binding = self.registry.sessions.entry(id.session).or_insert_with(|| Binding {
+            decl, windows: Vec::new(), accepted: HashMap::new(), seen: HashSet::new(),
+        });
+        let cancel = CancellationToken::new();
+        binding.accepted.insert(id.track, Active {
+            request_id: id.request_id, source, cancel: cancel.clone(),
+        });
+        let config = &request.session.run.config;
+        if matches!(id.track, "pc1" | "pc2") {
+            binding.windows.push(Window {
+                id, first: request.first, last: request.last.unwrap_or(config.frames - 1), cached_high,
+            });
+        }
+        self.maybe_ready(config.viewers);
+        cancel
     }
 
     fn maybe_ready(&mut self, viewers: usize) {
         let reg = &mut self.registry;
-        if reg.ready || reg.upstream.len() != TRACKS.len() || reg.sessions.len() != viewers {
-            return;
-        }
-        // Match cache *incarnations*, not just names or the number of
-        // downstream OKs. A request in flight is not a live upstream.
-        if reg.sessions.values().all(|session| {
-            session.accepted.len() == TRACKS.len() &&
-            session.accepted.values().all(|(_, track)| {
-                reg.upstream.iter().any(|source| Arc::ptr_eq(source, track))
+        // Each expected viewer must have a single complete binding, and
+        // all of them must refer to the same four live cache incarnations.
+        let first = reg.sessions.values().find(|s| s.decl.viewer == 0 && s.accepted.len() == TRACKS.len());
+        let ready = first.is_some_and(|first| {
+            first.accepted.values().all(|active| {
+                reg.upstream.iter().any(|source| Arc::ptr_eq(source, &active.source))
+            }) && (1..viewers).all(|viewer| {
+                reg.sessions.values().any(|s| {
+                    usize::from(s.decl.viewer) == viewer && TRACKS.iter().all(|name| {
+                        s.accepted.get(name).is_some_and(|active| {
+                            Arc::ptr_eq(&active.source, &first.accepted[name].source)
+                        })
+                    })
+                })
             })
-        }) {
-            reg.ready = true;
+        });
+        if reg.ready == ready { return; }
+        reg.ready = ready;
+        if ready {
             self.audit.emit(Event::MvReady {
-                viewers, downstream_subs: viewers * TRACKS.len(), upstream_subs: reg.upstream.len(),
+                viewers, downstream_subs: viewers * TRACKS.len(), upstream_subs: TRACKS.len(),
             });
+        } else {
+            self.audit.emit(Event::MvReadyLost { expected_viewers: viewers });
         }
     }
 
     pub fn claim(&mut self, id: RequestId, frame: u64) -> bool {
-        self.registry.sessions.get_mut(&id.session).is_some_and(|s| {
-            s.accepted.get(id.track).is_some_and(|(req, _)| *req == id.request_id)
-                && s.seen.insert((id.track, frame))
-        })
+        let Some(binding) = self.registry.sessions.get_mut(&id.session) else { return false; };
+        if !binding.accepted.get(id.track).is_some_and(|active| active.request_id == id.request_id) {
+            return false;
+        }
+        let fresh = binding.seen.insert((id.track, frame));
+        if !fresh { self.audit.emit(Event::MvDuplicate { id, group: frame }); }
+        fresh
     }
 }
 
 pub(crate) struct ViewerSession {
     run: Arc<Run>,
     id: u64,
-    cancel: CancellationToken,
+    accepting: tokio::sync::Mutex<()>,
 }
 
 impl ViewerSession {
     pub fn new(run: Arc<Run>, id: u64) -> Self {
-        Self { run, id, cancel: CancellationToken::new() }
+        Self { run, id, accepting: Default::default() }
     }
 
     pub fn declare(self: &Arc<Self>, sub: &Subscribed) -> Result<Request, ServeError> {
@@ -159,19 +233,29 @@ impl ViewerSession {
         let result = decl.and_then(|decl| {
             if sub.track_namespace != self.run.config.namespace { return Err("namespace"); }
             let track = TRACKS.into_iter().find(|&t| t == name).ok_or("track")?;
-            state.bind(self, decl)?;
+            if !sub.forward { return Err("forward_disabled"); }
+            // An unfiltered initial request owns the whole plan. After t0 a
+            // late join must explicitly name its first owned opportunity.
+            let first = match sub.start_location {
+                Some(location) if location.object_id == 0 => location.group_id,
+                None if sub.filter.is_none() && now_us() < self.run.config.t0_us => 0,
+                None => return Err("missing_start"),
+                _ => return Err("start_object"),
+            };
+            let count = self.run.config.frames * if track == "tick" { 3 } else { 1 };
+            if first >= count || sub.end_group_id.is_some_and(|last| last < first || last >= count) {
+                return Err("invalid_range");
+            }
+            state.validate(self.id, decl)?;
             Ok(Request {
-                session: self.clone(),
+                session: self.clone(), first, last: sub.end_group_id,
                 id: RequestId { session: self.id, request_id: sub.id, track,
                                 viewer: decl.viewer, incarnation: decl.incarnation },
-                setting_ms: decl.setting_ms,
+                decl, rejection: Some("request_abandoned"),
             })
         });
         match result {
-            Ok(request) => {
-                state.audit.emit(decl_event(self.id, sub.id, &name, decl.ok(), "accepted", "valid"));
-                Ok(request)
-            }
+            Ok(request) => Ok(request),
             Err(reason) => {
                 state.audit.emit(decl_event(self.id, sub.id, &name, decl.ok(), "rejected", reason));
                 Err(ServeError::NotImplemented(format!("MV declaration: {reason}")))
@@ -182,42 +266,60 @@ impl ViewerSession {
 
 impl Drop for ViewerSession {
     fn drop(&mut self) {
-        self.run.state.lock().unwrap().registry.sessions.remove(&self.id);
+        let mut state = self.run.state.lock().unwrap();
+        if let Some(mut binding) = state.registry.sessions.remove(&self.id) {
+            state.maybe_ready(self.run.config.viewers);
+            state.close_gaps(&mut binding, &self.run.config);
+        }
     }
 }
 
 pub(crate) struct Request {
     session: Arc<ViewerSession>,
+    first: u64,
+    last: Option<u64>,
     id: RequestId,
-    setting_ms: i32,
+    decl: Declaration,
+    rejection: Option<&'static str>,
 }
 
 impl Request {
-    pub async fn serve(self, mut sub: Subscribed, reader: TrackReader) -> Result<(), SessionError> {
+    pub fn not_found(mut self) {
+        self.rejection = Some("not_found");
+    }
+
+    pub async fn serve(mut self, mut sub: Subscribed, reader: TrackReader) -> Result<(), SessionError> {
         let run = &self.session.run;
-        // Late live joins with no explicit range must not replay the cache.
-        // Preserve a viewer-specified filter, including explicit start bounds.
-        if sub.info.filter.is_none() {
-            sub.info.filter = Some(SubscriptionFilter::largest_object());
-        }
+        sub.info.filter = Some(SubscriptionFilter {
+            filter_type: if self.last.is_some() { FilterType::AbsoluteRange } else { FilterType::AbsoluteStart },
+            start_location: Some(Location::new(self.first, 0)),
+            end_group_id: self.last,
+        });
+        // Validate again after lookup. Serialize competing commits only for
+        // this session and viewer. Never hold the registry over an await.
+        let cancel = {
+            let _session = self.session.accepting.lock().await;
+            let _viewer = run.accepting[usize::from(self.id.viewer)].lock().await;
+            let validation = run.state.lock().unwrap().validate(self.id.session, self.decl);
+            if let Err(reason) = validation {
+                self.rejection = Some(reason);
+                let err = ServeError::NotImplemented(format!("MV declaration: {reason}"));
+                sub.close(err.clone())?;
+                return Err(err.into());
+            }
+            self.rejection = Some("accept_failed");
+            sub.accept_live(&reader).await?;
+            let cached_high = sub.accepted_largest().map(|loc| loc.group_id);
+            self.rejection = None;
+            run.state.lock().unwrap().activate(&self, reader.info.clone(), cached_high)
+        };
+        let policy = Arc::new(Admission {
+            run: run.clone(), id: self.id, setting_ms: self.decl.setting_ms,
+        }) as Arc<dyn SingleObjectPolicy>;
         tokio::select! {
             biased;
-            _ = self.session.cancel.cancelled() => Err(ServeError::Cancel.into()),
-            result = async {
-                sub.accept(&reader).await?;
-                if sub.forward {
-                    let mut state = run.state.lock().unwrap();
-                    let binding = state.registry.sessions.get_mut(&self.id.session)
-                        .ok_or(ServeError::Cancel)?;
-                    binding.accepted.insert(self.id.track, (self.id.request_id, reader.info.clone()));
-                    state.maybe_ready(run.config.viewers);
-                }
-                let policy = (self.id.track != "tick").then(|| {
-                    Arc::new(Admission { run: run.clone(), id: self.id, setting_ms: self.setting_ms })
-                        as Arc<dyn SingleObjectPolicy>
-                });
-                sub.serve_accepted_live(reader, policy).await
-            } => result,
+            _ = cancel.cancelled() => Err(ServeError::Cancel.into()),
+            result = sub.serve_accepted_live(reader, Some(policy)) => result,
         }
     }
 }
@@ -225,9 +327,15 @@ impl Request {
 impl Drop for Request {
     fn drop(&mut self) {
         let mut state = self.session.run.state.lock().unwrap();
+        if let Some(reason) = self.rejection {
+            state.audit.emit(decl_event(self.id.session, self.id.request_id, self.id.track,
+                Some(self.decl), "rejected", reason));
+            return;
+        }
         if let Some(binding) = state.registry.sessions.get_mut(&self.id.session) {
-            if binding.accepted.get(self.id.track).is_some_and(|(req, _)| *req == self.id.request_id) {
+            if binding.accepted.get(self.id.track).is_some_and(|active| active.request_id == self.id.request_id) {
                 binding.accepted.remove(self.id.track);
+                state.maybe_ready(self.session.run.config.viewers);
             }
         }
     }
@@ -236,20 +344,33 @@ impl Drop for Request {
 pub(crate) struct Upstream {
     run: Arc<Run>,
     track: Arc<Track>,
+    name: &'static str,
+    source_id: u64,
+    request_id: u64,
+    pub(crate) reason: &'static str,
 }
 
 impl Run {
-    pub(crate) fn upstream(self: &Arc<Self>, track: Arc<Track>) -> Option<Upstream> {
+    pub(crate) fn upstream(self: &Arc<Self>, track: Arc<Track>, request_id: u64) -> Option<Upstream> {
         if track.namespace != self.config.namespace { return None; }
+        let name = TRACKS.into_iter().find(|&t| t == track.name.to_string_lossy())?;
         let mut state = self.state.lock().unwrap();
+        state.registry.source_id += 1;
+        let source_id = state.registry.source_id;
+        state.audit.emit(Event::MvSourceOpen { source_id, request_id, track: name });
         state.registry.upstream.push(track.clone());
         state.maybe_ready(self.config.viewers);
-        Some(Upstream { run: self.clone(), track })
+        Some(Upstream { run: self.clone(), track, name, source_id, request_id, reason: "task_dropped" })
     }
 }
 
 impl Drop for Upstream {
     fn drop(&mut self) {
-        self.run.state.lock().unwrap().registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+        let mut state = self.run.state.lock().unwrap();
+        state.registry.upstream.retain(|t| !Arc::ptr_eq(t, &self.track));
+        state.audit.emit(Event::MvSourceLost {
+            source_id: self.source_id, request_id: self.request_id, track: self.name, reason: self.reason,
+        });
+        state.maybe_ready(self.run.config.viewers);
     }
 }
