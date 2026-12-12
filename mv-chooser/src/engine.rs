@@ -374,6 +374,38 @@ impl State {
         let purge = self.waiting.values().map(|w|w.item.part.expiry+1).min();
         due.into_iter().chain(purge).chain(self.flip).min()
     }
+    /// Diagnostic, side-effect free: every wake instant up to `until`
+    /// (inclusive) that the parked state already implies — scheduled
+    /// releases, strict purges and the time-only flips of the counted parts
+    /// at the current instant. Boundaries that only a missed boundary itself
+    /// would create (e.g. flips of a part it releases) are not listed. Used
+    /// to log missed boundaries; it never feeds a decision.
+    pub fn wakes_until(&self, until: u64) -> Result<Vec<u64>> {
+        let mut wakes: BTreeSet<u64> = self.scheduled.keys().map(|k|k.0).filter(|&t|t<=until).collect();
+        wakes.extend(self.waiting.values().map(|w|w.item.part.expiry+1).filter(|&t|t<=until));
+        let mandatory = self.waiting.values().any(|w|w.item.part.layer<=0);
+        if !self.closing && !mandatory {
+            let free = self.balance[Class::Optional as usize].available();
+            for w in self.waiting.values() {
+                let p = w.item.part;
+                if !p.ready || p.w as u64>free {continue}
+                let mut checks = vec![(self.rates.fast,p.deadline)];
+                if let Some(r) = &self.report {
+                    for (&z,(&live,&open)) in r.cuts.iter().zip(r.live.iter().zip(&self.profile.opening8)) {
+                        let edge = p.r.checked_add(1000*z as u64).ok_or("edge overflow")?;
+                        checks.push((Rate::eighths(live),edge));
+                        checks.push((Rate::eighths(open),edge));
+                    }
+                }
+                for (rate,edge) in checks {
+                    if let Some(last) = last_passing_us(p,self.rates.p0,rate,edge)? {
+                        if self.now<=last && last<until { wakes.insert(last+1); }
+                    }
+                }
+            }
+        }
+        Ok(wakes.into_iter().collect())
+    }
     pub fn outstanding(&self) -> usize { self.pending.len() }
     pub fn balances(&self) -> Pools { self.balance }
     pub fn retired(&self) -> usize { self.retired }

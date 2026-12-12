@@ -83,6 +83,8 @@ impl Journal {
         Ok(())
     }
     pub fn state(&self) -> &State { &self.state }
+    /// Bytes buffered so far (for an external storage cap).
+    pub fn record_len(&self) -> usize { self.record.len() }
 
     /// Returns only actual commitments for the owning connection to expose.
     pub fn batch(&mut self, input: &Input) -> Result<(Batch,Vec<Admission>)> {
