@@ -93,6 +93,10 @@ pub trait SubgroupAudit: Send + Sync {
     fn bound_header(&self, _serial: u64, _object: IncomingObject<'_>, _extensions: bool) -> bool { true }
     fn payload(&self, _serial: u64, _chunk: &[u8]) {}
 
+    /// A previously unknown alias was registered, possibly after stream_end.
+    fn alias_bound(&self, _serial: u64, _alias: u64, _track: &TrackName) {}
+    fn unresolved_overflow(&self, _serial: u64) {}
+
     /// Explicit mode: the stream's end, reported exactly once.
     fn stream_end(&self, _report: &StreamReport<'_>) {}
 
@@ -139,19 +143,10 @@ pub struct StreamReport<'a> {
 /// Bound on the bytes discarded from one refused stream (explicit mode).
 pub const AUDIT_DISCARD_LIMIT: u64 = 262_144;
 
-/// Late alias resolution for a stream guard (CR3).
-#[derive(Clone)]
-struct AliasNames {
-    aliases: Arc<Mutex<TrackAliasRegistry>>,
-    names: Arc<Mutex<SubscriberNameRegistry>>,
-}
-
-impl AliasNames {
-    fn lookup(&self, alias: u64) -> Option<TrackName> {
-        let origin = self.aliases.lock().ok()?.get(alias)?;
-        self.names.lock().ok()?.by_request_id.get(&origin.request_id()).map(|t| t.name.clone())
-    }
-}
+// Subgroup streams can beat SUBSCRIBE_OK. Reserve one bounded entry per
+// unresolved serial, including interruptions whose guard has already gone.
+const MAX_ALIAS_WAITERS: usize = 2048;
+type FrozenTrack = Arc<OnceLock<TrackName>>;
 
 /// Also covers cancellation of an accepted stream during session shutdown.
 /// Disarm once the application has an object or an explicit identity error.
@@ -165,7 +160,8 @@ pub(super) struct StreamAudit {
     /// The stream's task has started reading (false: still queued).
     polled: bool,
     alias: Option<u64>,
-    names: AliasNames,
+    aliases: Arc<Mutex<TrackAliasRegistry>>,
+    frozen: FrozenTrack,
     explicit: bool,
     serial: u64,
     subgroup: Option<u64>,
@@ -174,11 +170,22 @@ pub(super) struct StreamAudit {
 }
 
 impl StreamAudit {
+    fn observe_alias(&mut self, alias: u64) {
+        self.alias = Some(alias);
+        let mut registry = self.aliases.lock().unwrap();
+        if let Some(track) = registry.bound.get(&alias) {
+            self.track = Some(track.clone());
+        } else if registry.waiters.len() < MAX_ALIAS_WAITERS {
+            registry.waiters.push((alias, self.serial, self.frozen.clone()));
+        } else {
+            drop(registry);
+            self.sink.unresolved_overflow(self.serial);
+        }
+    }
+
     fn resolve(&mut self) {
         if self.track.is_none() {
-            if let Some(alias) = self.alias {
-                self.track = self.names.lookup(alias);
-            }
+            self.track = self.frozen.get().cloned();
         }
     }
 
@@ -332,6 +339,8 @@ impl TrackOrigin {
 #[derive(Default)]
 struct TrackAliasRegistry {
     by_alias: HashMap<u64, TrackOrigin>,
+    bound: HashMap<u64, TrackName>,
+    waiters: Vec<(u64, u64, FrozenTrack)>,
     by_request_id: HashMap<u64, u64>,
 }
 
@@ -344,20 +353,30 @@ impl TrackAliasRegistry {
         self.by_alias.get(&alias).copied()
     }
 
-    fn insert(&mut self, alias: u64, origin: TrackOrigin) -> Result<(), ()> {
+    fn insert(&mut self, alias: u64, origin: TrackOrigin, name: TrackName) -> Result<Vec<u64>, ()> {
         if self.by_alias.contains_key(&alias) {
             return Err(());
         }
 
         if let Some(old_alias) = self.by_request_id.insert(origin.request_id(), alias) {
             self.by_alias.remove(&old_alias);
+            self.bound.remove(&old_alias);
         }
         self.by_alias.insert(alias, origin);
-        Ok(())
+        let mut resolved = Vec::new();
+        self.waiters.retain(|(a, serial, slot)| {
+            if *a != alias { return true; }
+            let _ = slot.set(name.clone());
+            resolved.push(*serial);
+            false
+        });
+        self.bound.insert(alias, name);
+        Ok(resolved)
     }
 
     fn remove_by_request_id(&mut self, request_id: u64) -> Option<TrackOrigin> {
         let alias = self.by_request_id.remove(&request_id)?;
+        self.bound.remove(&alias);
         self.by_alias.remove(&alias)
     }
 
@@ -806,7 +825,8 @@ impl Subscriber {
             // Track Aliases are session-scoped (§10.1).  The SUBSCRIBE_OK alias
             // must not collide with any alias already bound by a SUBSCRIBE or a
             // PUBLISH subscription.
-            {
+            let name = self.audit_track(TrackOrigin::Subscribe(msg.id)).ok_or(SessionError::Internal)?;
+            let resolved = {
                 let mut aliases = self
                     .track_alias_map
                     .lock()
@@ -815,8 +835,11 @@ impl Subscriber {
                     return Err(SessionError::Duplicate);
                 }
                 aliases
-                    .insert(msg.track_alias, TrackOrigin::Subscribe(msg.id))
-                    .map_err(|_| SessionError::Duplicate)?;
+                    .insert(msg.track_alias, TrackOrigin::Subscribe(msg.id), name.clone())
+                    .map_err(|_| SessionError::Duplicate)?
+            };
+            if let Some(audit) = self.subgroup_audit.get() {
+                for serial in resolved { audit.alias_bound(serial, msg.track_alias, &name); }
             }
 
             // Notify waiting tasks that the alias map has been updated.
@@ -952,7 +975,7 @@ impl Subscriber {
                     Err(SessionError::Duplicate)
                 } else {
                     aliases
-                        .insert(msg.track_alias, TrackOrigin::Publish(msg.id))
+                        .insert(msg.track_alias, TrackOrigin::Publish(msg.id), msg.track_name.clone())
                         .map_err(|_| SessionError::Duplicate)
                 }
             }
@@ -963,6 +986,10 @@ impl Subscriber {
                 names.remove_by_request_id(msg.id);
             }
             return Err(err);
+        }
+
+        if let (Ok(resolved), Some(audit)) = (alias_result, self.subgroup_audit.get()) {
+            for serial in resolved { audit.alias_bound(serial, msg.track_alias, &msg.track_name); }
         }
 
         // Allocate the track.  The transport owns the writer; the application
@@ -1260,7 +1287,7 @@ impl Subscriber {
         Some(StreamAudit {
             sink, track: None, group: None, pending: true, reason: "incomplete subgroup header", polled: false,
             alias: None,
-            names: AliasNames { aliases: self.track_alias_map.clone(), names: self.subscriber_names.clone() },
+            aliases: self.track_alias_map.clone(), frozen: Arc::default(),
             explicit, serial, subgroup: None, objects: 0, reported: false,
         })
     }
@@ -1282,10 +1309,7 @@ impl Subscriber {
         let track_alias = reader.decode().await?;
         // Keep the alias: when it is not known yet, the guard resolves it
         // again at the time it reports (CR3).
-        audit.alias = Some(track_alias);
-        if let Some(origin) = self.get_track_origin_by_alias(track_alias, None).await? {
-            audit.track = self.audit_track(origin);
-        }
+        audit.observe_alias(track_alias);
         let group_id = reader.decode().await?;
         audit.group = Some(group_id);
         let subgroup_id = if header_type.has_subgroup_id() {
@@ -1428,8 +1452,9 @@ impl Subscriber {
             })?;
 
         if let Some(a) = audit.as_mut() {
-            if a.track.is_none() {
-                a.track = self.audit_track(origin);
+            a.resolve();
+            if a.track != self.audit_track(origin) {
+                return Err(ServeError::NotFound.into());
             }
         }
         self.recv_subgroup(stream_header_type, subgroup_header, origin, reader, mlog, audit)
@@ -2325,5 +2350,55 @@ mod tests {
 
         assert!(observer.subscribes.lock().unwrap().is_empty());
         assert!(observer.track_alias_map.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rvs_alias_around_report() {
+        #[derive(Default)]
+        struct Seen(Mutex<Vec<(Option<u64>,Option<String>)>>, Mutex<u64>, Mutex<Vec<u64>>);
+        impl SubgroupAudit for Seen {
+            fn admit(&self,_:&TrackName,_:u64,_:u64,_:u64,_:bool)->bool {true}
+            fn interrupted(&self,_:Option<&TrackName>,_:Option<u64>,_:&str){unreachable!()}
+            fn explicit_stream_ends(&self)->bool {true}
+            fn accepted(&self)->u64 { let mut n=self.1.lock().unwrap(); *n+=1; *n }
+            fn alias_bound(&self,serial:u64,alias:u64,track:&TrackName) {
+                assert_eq!(alias,10);
+                assert_eq!(track.to_string_lossy(),"tick");
+                self.2.lock().unwrap().push(serial);
+            }
+            fn stream_end(&self,r:&StreamReport<'_>){
+                self.0.lock().unwrap().push((r.alias,r.track.map(|n| n.to_string_lossy().to_string())));
+            }
+        }
+        let mut s=subscriber();
+        let a=Arc::new(Seen::default());
+        s.audit_subgroups(a.clone()).unwrap();
+        let mut obs=s.clone();
+        let (w,_r)=Track::new(TrackNamespace::from_utf8_path("test"),"tick").produce();
+        let sub=s.subscribe_open(w);
+        futures::pin_mut!(sub);
+        assert!(matches!(futures::poll!(&mut sub),Poll::Pending));
+        let guard=||{
+            let mut g=obs.stream_audit().unwrap();
+            g.polled=true;
+            g.observe_alias(10);
+            g
+        };
+        let (early,during,late)=(guard(),guard(),guard());
+        drop(early);
+        obs.recv_subscribe_ok(&message::SubscribeOk{id:0,track_alias:10,params:Default::default(),track_extensions:Default::default()}).unwrap();
+        let handle=match futures::poll!(&mut sub){Poll::Ready(Ok(sub))=>sub,_=>panic!()};
+        drop(during);
+        drop(handle);
+        drop(late);
+        let mut never=obs.stream_audit().unwrap();
+        never.observe_alias(99);
+        drop(never);
+        let rows=a.0.lock().unwrap();
+        println!("RVS alias BEFORE/DURING/AFTER binding {:?}",rows);
+        assert_eq!(*rows,vec![(Some(10),None),(Some(10),Some("tick".into())),
+                              (Some(10),Some("tick".into())),(Some(99),None)]);
+        assert_eq!(*a.2.lock().unwrap(),vec![1,2,3]);
+        assert_eq!(obs.track_alias_map.lock().unwrap().waiters.len(),1);
     }
 }

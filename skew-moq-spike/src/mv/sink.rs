@@ -16,7 +16,7 @@
 //!   an unexpected reset code are run faults; a DELIVERY_TIMEOUT reset (code
 //!   2) is a recorded outcome.
 //! - CR3. The stream guard exists from acceptance; the track of a pre-object
-//!   end is resolved from its alias at the time of the report.
+//!   end is frozen at binding and reconciled by serial before writing.
 //! - CR4. Capture storage (a reserved slot of the receipt queue) is claimed
 //!   per planned key before its group is read; out-of-plan keys and fault
 //!   rows have their own bounds with dropped counts; rows are counted only
@@ -336,6 +336,18 @@ impl SubgroupAudit for SinkAudit {
             json!({"rec":"s2a_rx_error", "sink":self.sink, "track":track.to_string_lossy(), "group":group,
                 "object":object, "reason":reason, "stream":serial, "t_us":t, "class":"fault"}));
         false
+    }
+
+    fn alias_bound(&self, serial: u64, alias: u64, track: &TrackName) {
+        let mut s = lock(&self.state);
+        if let Some(rec) = s.streams.get_mut(&serial) {
+            rec.alias.get_or_insert(alias);
+            rec.track = rec.track.or_else(|| kind_of(track));
+        }
+    }
+
+    fn unresolved_overflow(&self, serial: u64) {
+        lock(&self.faults).note(now_us(), format!("unresolved alias budget exhausted at {serial}"));
     }
 
     fn stream_end(&self, report: &StreamReport<'_>) {
@@ -1329,7 +1341,16 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
     let pending: Vec<Value> = extra.into_iter().chain(interrupts).chain(stream_rows).chain(fault_rows).collect();
     // After a failed write every remaining row is refused and counted.
     let mut write_error = None;
-    for row in pending {
+    for mut row in pending {
+        // Interruptions stay in bounded storage through network join. Resolve
+        // them by serial here, before their first and only write.
+        if row["rec"] == "s2a_rx_interrupt" {
+            let state = lock(&audit.state);
+            let track = row["stream"].as_u64().and_then(|n| state.streams.get(&n)).and_then(|r| r.track);
+            row["kind"] = json!(track);
+            row["track"] = json!(track);
+            row["resolution"] = json!(if track.is_some() { "bound" } else { "unresolved" });
+        }
         if let Err(error) = recorder.rows.put(row) {
             write_error.get_or_insert(error);
         }
