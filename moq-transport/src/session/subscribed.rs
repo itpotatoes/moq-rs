@@ -117,6 +117,13 @@ pub trait ObjectHandoff: Send {
     fn take_stop(&mut self) -> Option<tokio::sync::oneshot::Receiver<()>> {
         None
     }
+    /// Transport acknowledgement of an opt-in owner stop: called by the
+    /// forwarder on its stop branch, immediately before it drops the handoff
+    /// without `finish`. `reset_requested` is true when an opened stream was
+    /// reset with [`STOP_RESET_CODE`] (requested, not confirmed by the peer).
+    /// It is never called on any other path, so a drop without it is not a
+    /// confirmed stop. The default does nothing.
+    fn stop_observed(&mut self, _reset_requested: bool) {}
 }
 
 /// Draft-16 §10.4.3 RESET_STREAM code CANCELLED, used only by an opt-in
@@ -734,6 +741,9 @@ impl ObjectForwarder {
                 biased;
                 _ = stopped => {
                     // Stopped before any stream exists: nothing to reset.
+                    if let Some(observer) = handoff.as_mut() {
+                        observer.stop_observed(false);
+                    }
                     drop(handoff);
                     return Ok(());
                 }
@@ -1037,6 +1047,9 @@ impl ObjectForwarder {
             };
             let Some(timed) = timed else {
                 output.reset(STOP_RESET_CODE);
+                if let Some(observer) = handoff.as_mut() {
+                    observer.stop_observed(true);
+                }
                 // Dropped without finish: the owner's guard reports the stop.
                 drop(handoff.take());
                 forward_trace.disarm();
