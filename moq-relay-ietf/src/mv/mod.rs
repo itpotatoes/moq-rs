@@ -84,6 +84,7 @@ struct Plan {
 
 struct Config {
     frames: u64,
+    pending_per_track: usize,
     namespace: TrackNamespace,
     viewers: usize,
     t0_us: u64,
@@ -127,6 +128,10 @@ impl MvArgs {
         }
         let config = Config {
             frames: plan.frames.into(),
+            // Largest number of plan releases in a closed lifetime window.
+            // Before t0 or with future input, exceeding it is a local error.
+            pending_per_track: (plan.frames as usize)
+                .min((1 + u64::from(plan.fps) * LIFETIME_US / 1_000_000) as usize),
             namespace: TrackNamespace::from_utf8_path(ns),
             viewers: self.mv_expect_viewers.context("missing mv-expect-viewers")?.into(),
             t0_us,

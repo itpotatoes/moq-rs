@@ -11,8 +11,6 @@ use serde::Serialize;
 use super::{audit::{now_us, Event}, registry::RequestId, Policy, Run, State};
 
 pub(super) const LIFETIME_US: u64 = 250_000;
-// Extra bound for a producer offering arbitrarily far-future groups.
-const MAX_PENDING: usize = 4096;
 
 pub(super) fn reference(t0_us: u64, index: u64, hz: u64) -> u64 {
     t0_us + index * 1_000_000 / hz
@@ -46,22 +44,27 @@ impl Decision {
 // Only immutable disposition metadata survives a defer. The forecast is
 // fixed, so the bytes can never become eligible. Don't pin a subgroup, a
 // lease or a QUIC stream for this viewer. One timer covers all deadlines.
-pub(super) type Pending = BTreeMap<(u64, u64, &'static str), Decision>;
+pub(super) type Pending = BTreeMap<(u64, &'static str), BTreeMap<u64, Decision>>;
 
 impl State {
     pub fn expire(&mut self, now: u64, shutdown: bool) -> Option<u64> {
-        while let Some((&(deadline, ..), _)) = self.pending.first_key_value() {
-            if now <= deadline && !shutdown {
-                return Some(deadline);
+        let mut next: Option<u64> = None;
+        self.pending.retain(|_, pool| {
+            while let Some((&deadline, _)) = pool.first_key_value() {
+                if now <= deadline && !shutdown {
+                    next = Some(next.map_or(deadline, |d| d.min(deadline)));
+                    return true;
+                }
+                let (_, object) = pool.pop_first().unwrap();
+                if now > deadline {
+                    self.audit.decision(object, "skip_expired", "past_deadline");
+                } else {
+                    self.audit.decision(object, "error", "shutdown_before_expiry");
+                }
             }
-            let (_, object) = self.pending.pop_first().unwrap();
-            if now > deadline {
-                self.audit.decision(object, "skip_expired", "past_deadline");
-            } else {
-                self.audit.decision(object, "error", "shutdown_before_expiry");
-            }
-        }
-        None
+            false
+        });
+        next
     }
 }
 
@@ -148,12 +151,12 @@ impl SingleObjectPolicy for Admission {
             };
             if !decision.forward() {
                 state.expire(now_us(), false);
-                if state.pending.len() >= MAX_PENDING {
+                let pool = state.pending.entry((self.id.session, self.id.track)).or_default();
+                if pool.len() >= config.pending_per_track {
                     state.audit.decision(decision, "error", "pending_capacity");
                 } else {
+                    pool.insert(decision.deadline(), decision);
                     state.audit.decision(decision, "defer", "above_cutoff");
-                    let key = (decision.deadline(), self.id.session, self.id.track);
-                    state.pending.insert(key, decision);
                     self.run.wake.notify_one();
                 }
                 return None;

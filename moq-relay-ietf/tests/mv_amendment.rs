@@ -528,3 +528,26 @@ async fn r4_wire_id_does_not_poison_cache() {
         assert_eq!(rows(&b, "mv_decision").len(), 1);
     }).await;
 }
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn r5_exhaust_only_viewer_track(){probe(async{let mut b=Bed::start("capacity",9).await;
+    let mut o=Origin::new(&mut b).await;
+    let (_first,h)=all(&mut b,0,1,false).await;
+    let _second=all(&mut b,1,1,false).await;
+    let _third=all(&mut b,2,1,false).await;
+    o.accept(4).await;
+    for i in 0..9{o.send("pc1",i);}
+    settle().await;
+    o.send("pc2",5);
+    o.send("pc0",5);
+    assert_eq!(get(&mut groups(&h[1]).await).await.0,5);
+    until(b.t0+650_000).await;
+    b.stop().await;
+    let decisions=rows(&b,"mv_decision");
+    let errors: Vec<_>=decisions.iter().filter(|r|r["reason"]=="pending_capacity").collect();
+    let others=decisions.iter().filter(|r|r["viewer"]!=0&&r["decision"]=="forward").count();
+    let pc2=decisions.iter().filter(|r|r["track"]=="pc2"&&r["decision"]=="skip_expired").count();
+    eprintln!("POOL exhausted={errors:?} other forwards={others} pc2 skips={pc2}");
+    assert_eq!((errors.len(),others,pc2),(1,20,1));
+    assert!(errors[0]["viewer"]==0 && errors[0]["track"]=="pc1" && errors[0]["decision"]=="error");
+    assert_eq!(decisions.iter().filter(|r|r["decision"]=="skip_expired").count(),9);}).await;}

@@ -88,7 +88,7 @@ fn golden_pf_limits_equality_and_strict_expiry() {
         pending: Pending::default(),
         audit: Audit::start(std::io::sink(), "expiry".into(), 4).unwrap(),
     };
-    state.pending.insert((d, 1, "pc1"), object);
+    state.pending.entry((1, "pc1")).or_default().insert(d, object);
     assert_eq!(state.expire(d, false), Some(d));
     assert_eq!(state.expire(d + 1, false), None);
     assert!(state.pending.is_empty());
