@@ -48,7 +48,11 @@ fn declaration_bytes_on_every_track() {
     assert_eq!(hex, "4d5641310102000001000000dc0000008f00000000000000");
     for kind in TRACKS {
         let params = args.params(kind).unwrap();
-        assert_eq!(params.0.len(), 1);
+        assert_eq!(params.0.len(), 2);
+        let filter = params.subscription_filter().unwrap().unwrap();
+        assert_eq!(filter.start_location.unwrap().group_id, 0);
+        assert_eq!(filter.start_location.unwrap().object_id, 0);
+        assert_eq!(filter.end_group_id, None);
         assert_eq!(params.get(0xE2A3).unwrap().value, Value::BytesValue(decl.to_vec()));
     }
 }

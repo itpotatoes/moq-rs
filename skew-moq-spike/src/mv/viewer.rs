@@ -34,6 +34,9 @@ pub struct Viewer {
     hold_ms: u32,
     #[arg(long, allow_negative_numbers = true)]
     join_rel_us: Option<i64>,
+    /// Advance only the request, never the reference-time ownership interval.
+    #[arg(long, default_value_t = 300_000)]
+    subscription_lead_us: u64,
     #[arg(long, allow_negative_numbers = true)]
     leave_rel_us: Option<i64>,
     #[arg(long)]
@@ -64,18 +67,11 @@ impl Viewer {
         };
         let start = first_at(self.join_rel_us.unwrap_or(0));
         let end = self.leave_rel_us.map(first_at).and_then(|i| i.checked_sub(1));
-        if start > 0 || end.is_some() {
-            let filter_type = if end.is_some() {
-                FilterType::AbsoluteRange
-            } else {
-                FilterType::AbsoluteStart
-            };
-            params.set_subscription_filter(&SubscriptionFilter {
-                filter_type,
-                start_location: Some(Location::new(start, 0)),
-                end_group_id: end,
-            })?;
-        }
+        params.set_subscription_filter(&SubscriptionFilter {
+            filter_type: if end.is_some() { FilterType::AbsoluteRange } else { FilterType::AbsoluteStart },
+            start_location: Some(Location::new(start, 0)),
+            end_group_id: end,
+        })?;
         Ok(params)
     }
 
@@ -283,7 +279,7 @@ impl Recorder<'_> {
         self.row(row)
     }
 
-    async fn receive(&mut self, plan: &Plan, namespace: TrackNamespace, join_us: u64) -> Result<()> {
+    async fn receive(&mut self, plan: &Plan, namespace: TrackNamespace, subscribe_us: u64) -> Result<()> {
         let args = self.args;
         let stop_us = self.stop_us;
         let setup_end = args.setup_deadline(stop_us);
@@ -299,7 +295,7 @@ impl Recorder<'_> {
         // All exits after spawning a task fall through the same cleanup.
         let mut result: Result<()> = async {
             tokio::select! {
-                _ = until(join_us) => (),
+                _ = until(subscribe_us) => (),
                 end = network.join_next() => bail!("relay session ended before join: {end:?}"),
             }
             for stage in TRACKS.map(Some).into_iter().chain([None]) {
@@ -411,7 +407,13 @@ pub async fn view(args: Viewer) -> Result<()> {
             totals: &mut totals,
             audit: Arc::default(),
         };
-        let result = recorder.receive(&plan, namespace, join_us).await;
+        let subscribe_us = match args.join_rel_us {
+            Some(offset) if offset > 0 => join_us.checked_sub(args.subscription_lead_us)
+                .context("subscription lead exceeds monotonic epoch")?,
+            Some(0) => now_us(),
+            _ => join_us,
+        };
+        let result = recorder.receive(&plan, namespace, subscribe_us).await;
         recorder.finish(result).await
     }.await;
     let result = result.and(log.flush());
