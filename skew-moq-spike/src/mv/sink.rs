@@ -15,7 +15,7 @@ use clap::Parser;
 use moq_transport::{
     coding::{KeyValuePairs, Location, TrackName, TrackNamespace},
     message::{FilterType, SubscriptionFilter},
-    serve::{Track, TrackReader},
+    serve::{ServeError, Track, TrackReader},
     session::{SubgroupAudit, Subscribe, Subscriber},
 };
 use serde::Deserialize;
@@ -139,6 +139,28 @@ struct Totals {
     out_of_plan: usize,
     errors: usize,
     interrupts: usize,
+    /// Tracks that ended before their first subgroup (S4); reconciled
+    /// against the publisher's actual exposures (zero) after the run.
+    empty_tracks: usize,
+}
+
+/// S4: a track that ends before its first subgroup is recorded as an empty
+/// track (the publisher's exposures for it must be zero, checked after the
+/// run). A track closed with an error, or ended after its first subgroup
+/// with an error, stays a failure through the shared capture code.
+async fn read_sink_track(kind: Kind, track: TrackReader, caps: Caps, cutoff: Cutoff,
+                         output: mpsc::Sender<Capture>, horizon: u64) -> Result<Option<(Kind, u64)>> {
+    let mode = tokio::select! {
+        biased;
+        _ = until(horizon) => return Ok(None),
+        mode = track.mode() => mode,
+    };
+    match mode {
+        Err(ServeError::Done) => return Ok(Some((kind, now_us()))),
+        Err(error) => return Err(error.into()),
+        Ok(_) => {}
+    }
+    read_track_caps(kind, track, caps, cutoff, output, None).await.map(|()| None)
 }
 
 pub async fn sink(args: Sink) -> Result<()> {
@@ -188,14 +210,22 @@ pub async fn sink(args: Sink) -> Result<()> {
                     "request_id":handle.info.id, "t_us":now_us()}))?;
                 log.flush()?;
                 handles.push(handle);
-                readers.spawn(read_track_caps(kind, reader, caps[&kind].clone(), cutoff.clone(), tx.clone(), None));
+                readers.spawn(read_sink_track(kind, reader, caps[&kind].clone(), cutoff.clone(), tx.clone(), horizon));
             }
             loop {
                 tokio::select! {
                     biased;
                     _ = until(horizon) => break Ok(()),
                     end = network.join_next() => break Err(anyhow::anyhow!("relay session ended: {end:?}")),
-                    Some(task) = readers.join_next(), if !readers.is_empty() => task??,
+                    Some(task) = readers.join_next(), if !readers.is_empty() => {
+                        if let Some((kind, at)) = task?? {
+                            totals.empty_tracks += 1;
+                            log.row(json!({"rec":"s2a_empty_track", "sink":args.sink, "track":kind, "t_us":at,
+                                "meaning":"ended before its first subgroup; legitimate only if the publisher exposed nothing on this track",
+                                "label":super::s2a::LABEL}))?;
+                            log.flush()?;
+                        }
+                    }
                     Some(capture) = rx.recv() => record(&mut log, &mut totals, &ledger, args.sink, capture)?,
                 }
             }
@@ -205,7 +235,16 @@ pub async fn sink(args: Sink) -> Result<()> {
         network.shutdown().await;
         drop(handles);
         while let Some(task) = readers.join_next().await {
-            result = result.and(task.map_err(anyhow::Error::from).and_then(|r| r));
+            match task.map_err(anyhow::Error::from).and_then(|r| r) {
+                Ok(Some((kind, at))) => {
+                    totals.empty_tracks += 1;
+                    result = result.and(log.row(json!({"rec":"s2a_empty_track", "sink":args.sink, "track":kind,
+                        "t_us":at, "meaning":"ended before its first subgroup; legitimate only if the publisher exposed nothing on this track",
+                        "label":super::s2a::LABEL})));
+                }
+                Ok(None) => {}
+                Err(error) => result = result.and(Err(error)),
+            }
         }
         while let Some(capture) = rx.recv().await {
             result = result.and(record(&mut log, &mut totals, &ledger, args.sink, capture));
@@ -257,4 +296,21 @@ fn record(log: &mut Log, totals: &mut Totals, ledger: &BTreeMap<(Kind, u64), Row
     row["hash_ok"] = json!(hash_ok);
     row["ref_us"] = json!(expected.map(|r| r.ref_us));
     log.row(row)
+}
+
+/// S4: a track that ends before its first subgroup is an empty track; a
+/// track closed with an error before its first subgroup stays a failure.
+#[tokio::test]
+async fn an_empty_track_is_recorded_and_an_error_close_still_fails() {
+    use moq_transport::coding::TrackNamespace;
+    let horizon = now_us() + 2_000_000;
+    let (tx, _rx) = mpsc::channel(4);
+    let (_cancel, cutoff) = Cutoff::new(horizon);
+    let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc2").produce();
+    drop(writer);
+    let got = read_sink_track(Kind::Pc2, reader, Caps::Uniform(64), cutoff.clone(), tx.clone(), horizon).await.unwrap();
+    assert_eq!(got.map(|g| g.0), Some(Kind::Pc2));
+    let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc1").produce();
+    writer.close(ServeError::Internal("malformed".into())).unwrap();
+    assert!(read_sink_track(Kind::Pc1, reader, Caps::Uniform(64), cutoff, tx, horizon).await.is_err());
 }
