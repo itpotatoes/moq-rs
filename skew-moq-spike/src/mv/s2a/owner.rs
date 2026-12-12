@@ -43,6 +43,22 @@ pub(in crate::mv) struct Writer {
     claimed: bool,
     /// Absolute time at which the owner requested a local stop (S3).
     stop_us: Option<u64>,
+    /// Stamp of the transport's acknowledgement of that stop (T4): the
+    /// forwarder observed it on its stop branch. Kept apart from the drop.
+    stop_ack_us: Option<u64>,
+    /// The terminal's own callback stamp and the transport return that
+    /// produced it, kept in memory before any audit write (T6).
+    terminal_us: Option<u64>,
+    returned: Option<String>,
+}
+
+/// Callback rows and crate events translated from a detached buffer whose
+/// rows could not be written: the writer state is already updated; rows and
+/// events are carried into the next batch (T6).
+pub(in crate::mv) struct Carry {
+    rows: Vec<Value>,
+    events: Vec<Event>,
+    terminal: BTreeSet<PermitId>,
 }
 
 /// A terminal, input or internal state outside the expected set of this
@@ -107,6 +123,10 @@ pub(in crate::mv) struct Owner<'a> {
     pub orphans: Vec<PermitId>,
     /// Absolute t0 (µs).
     pub t0_us: u64,
+    /// Translated callbacks whose rows were not written yet (T6).
+    pub carry: Option<Carry>,
+    /// The outstanding keys were persisted (S7, T6).
+    pub outstanding_persisted: bool,
 }
 
 fn class_index(c: Class) -> usize {
@@ -163,17 +183,45 @@ impl Owner<'_> {
     /// Translate buffered callbacks into crate events and classify every
     /// terminal (S3). Duplicates, zero writes and anything after a terminal
     /// stay in the sidecar only.
-    fn translate(&mut self, batch: u64, batch_abs: Option<u64>) -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
-        let mut events = Vec::new();
-        let mut terminal = BTreeSet::new();
+    ///
+    /// T6: two phases. First the whole detached buffer is applied to the
+    /// writer records in memory (terminal identity, stamp, prefix and the
+    /// transport return), every fault is recorded and the rows are built,
+    /// with progress coalesced per key and anomalies per key and kind, so the
+    /// rows of one batch are bounded by the keys it touches, not by the
+    /// number of callbacks. Then the rows are sized and written all or
+    /// nothing. If they cannot be written, nothing already applied is lost:
+    /// rows and events are carried into the next batch.
+    pub(in crate::mv) fn translate(&mut self, batch: u64, batch_abs: Option<u64>)
+        -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
+        self.absorb(batch_abs);
+        self.emit(batch)
+    }
+
+    /// Phase 1 of [`Self::translate`]: apply every detached callback to the
+    /// writer records and record every fault, without any write. Rows and
+    /// events accumulate in `carry`.
+    pub(in crate::mv) fn absorb(&mut self, batch_abs: Option<u64>) {
+        let (mut rows, mut events, mut terminal) = match self.carry.take() {
+            Some(c) => (c.rows, c.events, c.terminal),
+            None => (Vec::new(), Vec::new(), BTreeSet::new()),
+        };
         let buffered = std::mem::take(&mut self.buffered);
         let mut faults = Vec::new();
+        let mut last_row: BTreeMap<PermitId, usize> = BTreeMap::new();
+        let mut last_event: BTreeMap<PermitId, usize> = BTreeMap::new();
+        let mut anomaly_row: BTreeMap<(PermitId, &'static str), usize> = BTreeMap::new();
         for cb in buffered {
             let k = cb.token;
             let in_settled = self.settled.contains_key(&k);
-            let w = match self.writers.get_mut(&k).or_else(|| self.settled.get_mut(&k)) {
-                Some(w) => w,
-                None => bail!("callback for a permit this owner never issued: {k:?}"),
+            let Some(w) = self.writers.get_mut(&k).or_else(|| self.settled.get_mut(&k)) else {
+                faults.push((cb.t_us, format!("callback for a permit this owner never issued: {k:?} (note {:?})", cb.note)));
+                self.anomalies += 1;
+                rows.push(json!({"rec":"s2a_callback", "forward":false, "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
+                    "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note),
+                    "event":null, "forwarded":null, "anomaly":"callback for a permit this owner never issued",
+                    "class":null, "open_attempt_us":null}));
+                continue;
             };
             let mut forward = None;
             let mut anomaly: Option<&'static str> = None;
@@ -199,6 +247,17 @@ impl Owner<'_> {
                     Note::Accepted(_) => anomaly = Some("non-increasing or oversize prefix"),
                     Note::AcceptedZero => anomaly = Some("zero-byte write"),
                     Note::Duplicate(_) => anomaly = Some("duplicate callback, first kept"),
+                    Note::StopAck { .. } => {
+                        let requested = w.ret.stop.load(Ordering::SeqCst) != STOP_NONE
+                            && w.stop_us.is_some_and(|s| s <= cb.t_us);
+                        if !requested {
+                            anomaly = Some("stop acknowledged without a prior local stop request");
+                        } else if w.stop_ack_us.is_some() {
+                            anomaly = Some("duplicate stop acknowledgement, first kept");
+                        } else {
+                            w.stop_ack_us = Some(cb.t_us);
+                        }
+                    }
                     Note::Finish(status) => {
                         let t = match status {
                             Status::Forwarded if w.opened && w.started && w.prefix == w.w => Terminal::Success,
@@ -211,12 +270,10 @@ impl Owner<'_> {
                             Status::OpenTimeout => Terminal::Timeout,
                             Status::Reset => Terminal::Reset,
                         };
-                        w.terminal = Some(t);
                         forward = Some(Event::Finish(k, t));
                     }
                     Note::Dropped { stop } => {
                         let t = if stop == STOP_SHUTDOWN { Terminal::Shutdown } else { Terminal::TaskDrop };
-                        w.terminal = Some(t);
                         forward = Some(Event::Finish(k, t));
                     }
                     Note::Revoked(why) => {
@@ -228,26 +285,39 @@ impl Owner<'_> {
                             Revoke::Teardown | Revoke::Cleanup => Terminal::TaskDrop,
                             Revoke::Expose | Revoke::Identity => Terminal::LocalFailure,
                         };
-                        w.terminal = Some(t);
                         forward = Some(Event::Finish(k, t));
                     }
                 }
                 if let Some(Event::Finish(_, t)) = &forward {
+                    // Preserved before any write (T6).
+                    w.terminal = Some(*t);
+                    w.terminal_us = Some(cb.t_us);
+                    w.returned = Some(format!("{:?}", cb.note));
                     // S3: expected terminals of this fixed topology. A stop
-                    // excuses a terminal only if the owner requested it first.
+                    // excuses a terminal only if the owner requested it first;
+                    // a writer that dropped its handoff is excused only if the
+                    // transport acknowledged the stop before the drop (T4).
+                    // A revocation under the claim-table lock is the owner's
+                    // own act and needs no acknowledgement.
                     let stop = w.ret.stop.load(Ordering::SeqCst);
                     let prior = w.stop_us.is_some_and(|s| s <= cb.t_us);
+                    let dropped = matches!(cb.note, Note::Dropped { .. });
+                    let acked = !dropped || w.stop_ack_us.is_some_and(|a| a <= cb.t_us);
                     let c = match t {
                         Terminal::Success => "expected",
                         Terminal::Skip if stop == STOP_CANCEL && prior => "expected",
-                        Terminal::Shutdown if stop == STOP_SHUTDOWN && prior => "expected",
-                        Terminal::TaskDrop if stop == STOP_CANCEL && prior => "expected",
+                        Terminal::Shutdown if stop == STOP_SHUTDOWN && prior && acked => "expected",
+                        Terminal::TaskDrop if stop == STOP_CANCEL && prior && acked => "expected",
                         Terminal::TaskDrop if stop == STOP_CLEANUP && prior => "cleanup",
                         _ => "fault",
                     };
                     class = Some(c);
                     if c == "fault" {
                         let why = match t {
+                            Terminal::Shutdown if prior && stop == STOP_SHUTDOWN =>
+                                "Shutdown by a dropped handoff without a transport acknowledgement of the stop",
+                            Terminal::TaskDrop if prior && stop == STOP_CANCEL =>
+                                "TaskDrop by a dropped handoff without a transport acknowledgement of the stop",
                             Terminal::Shutdown => "Shutdown before the requested teardown",
                             Terminal::TaskDrop => "TaskDrop without a prior local stop",
                             Terminal::Skip => "Skip without a prior local cancel",
@@ -258,31 +328,85 @@ impl Owner<'_> {
                 }
             }
             // S1 guard: a consumed callback is never stamped after its batch.
-            let after_batch = batch_abs.is_some_and(|b| forward.is_some() && cb.t_us > b);
-            if after_batch {
+            if batch_abs.is_some_and(|b| forward.is_some() && cb.t_us > b) {
                 faults.push((cb.t_us, format!("callback for {k:?} stamped after its batch time {batch_abs:?}")));
-            }
-            if matches!(forward, Some(Event::Finish(..))) {
-                terminal.insert(k);
             }
             if anomaly.is_some() {
                 self.anomalies += 1;
             }
-            self.sidecar.row(json!({
-                "rec":"s2a_callback", "batch":forward.as_ref().map(|_| batch), "before_batch":batch,
-                "token":key(k), "seq":cb.seq, "t_us":cb.t_us,
-                "note":format!("{:?}", cb.note), "event":forward.as_ref().map(|e| serde_json::to_value(e).ok()),
+            // Bounded evidence: an anomaly without a forwarded event is
+            // coalesced per key and kind; progress per key.
+            if let (Some(kind), None) = (anomaly, &forward) {
+                if let Some(&i) = anomaly_row.get(&(k, kind)) {
+                    let r = &mut rows[i];
+                    r["seq_end"] = json!(cb.seq);
+                    r["t_us"] = json!(cb.t_us);
+                    r["coalesced"] = json!(r["coalesced"].as_u64().unwrap_or(1) + 1);
+                    continue;
+                }
+                anomaly_row.insert((k, kind), rows.len());
+            }
+            if let Some(Event::Prefix(_, cum)) = &forward {
+                if let (Some(&i), Some(&e)) = (last_row.get(&k), last_event.get(&k)) {
+                    if rows[i]["event"].get("Prefix").is_some() {
+                        let merged = Event::Prefix(k, *cum);
+                        let r = &mut rows[i];
+                        r["event"] = serde_json::to_value(&merged).unwrap_or(Value::Null);
+                        r["forwarded"] = json!(format!("{merged:?}"));
+                        r["seq_end"] = json!(cb.seq);
+                        r["t_us"] = json!(cb.t_us);
+                        r["coalesced"] = json!(r["coalesced"].as_u64().unwrap_or(1) + 1);
+                        events[e] = merged;
+                        continue;
+                    }
+                }
+            }
+            if let Some(e) = &forward {
+                if matches!(e, Event::Finish(..)) {
+                    terminal.insert(k);
+                }
+            }
+            rows.push(json!({
+                "rec":"s2a_callback", "forward":forward.is_some(), "token":key(k), "seq":cb.seq, "seq_end":cb.seq,
+                "coalesced":1, "t_us":cb.t_us, "t_first_us":cb.t_us, "note":format!("{:?}", cb.note),
+                "event":forward.as_ref().map(|e| serde_json::to_value(e).ok()),
                 "forwarded":forward.as_ref().map(|e| format!("{e:?}")), "anomaly":anomaly, "class":class,
                 "open_attempt_us":(cb.note == Note::Claimed).then_some(cb.t_us),
-            }))?;
+            }));
+            if anomaly.is_none() || forward.is_some() {
+                last_row.insert(k, rows.len() - 1);
+            }
             if let Some(e) = forward {
                 events.push(e);
+                last_event.insert(k, events.len() - 1);
             }
         }
+        // Faults are recorded before any write (T6).
         for (t, what) in faults {
             self.fault(t, "terminal", what);
         }
-        Ok((events, terminal))
+        self.carry = Some(Carry { rows, events, terminal });
+    }
+
+    /// Phase 2 of [`Self::translate`]: size the absorbed rows and write them
+    /// all or nothing; on failure they stay carried (with their events).
+    fn emit(&mut self, batch: u64) -> Result<(Vec<Event>, BTreeSet<PermitId>)> {
+        let Some(Carry { mut rows, events, terminal }) = self.carry.take() else {
+            return Ok((Vec::new(), BTreeSet::new()));
+        };
+        for r in rows.iter_mut() {
+            let fwd = r["forward"] == json!(true);
+            r["batch"] = if fwd { json!(batch) } else { Value::Null };
+            r["before_batch"] = json!(batch);
+        }
+        match self.sidecar.rows_all_or_nothing(&rows) {
+            Ok(()) => Ok((events, terminal)),
+            Err(error) => {
+                let n = rows.len();
+                self.carry = Some(Carry { rows, events, terminal });
+                Err(error.context(format!("{n} callback rows not written; writer state kept, rows and events carried to the next batch")))
+            }
+        }
     }
 
     /// First-order missed boundaries at a batch (M-1): the parked state's
@@ -340,7 +464,7 @@ impl Owner<'_> {
         let due_reports = self.reports.front().is_some_and(|r| r.0 <= now);
         let due_shutdown = !self.shutdown_sent && now >= self.stop_target();
         let due = due_internal || due_rates || due_reports || due_shutdown || !self.cancels.is_empty();
-        if self.buffered.is_empty() && !due {
+        if self.buffered.is_empty() && self.carry.is_none() && !due {
             return Ok(None);
         }
         // S7/S8: reserve audit space for this batch before applying it.
@@ -457,6 +581,9 @@ impl Owner<'_> {
             }
         }
         // Stop responses only after every return of this batch is known.
+        // Every stop request gets its own row (T2/T4 stop evidence), written
+        // after all state changes of this batch.
+        let mut stop_rows = Vec::new();
         for action in &b.actions {
             if let Action::StopRequested(k, why) = *action {
                 let Some(w) = self.writers.get_mut(&k) else {
@@ -464,20 +591,26 @@ impl Owner<'_> {
                     continue;
                 };
                 w.ret.stop.store(if why == Stop::Shutdown { STOP_SHUTDOWN } else { STOP_CANCEL }, Ordering::SeqCst);
-                w.stop_us.get_or_insert(now_us());
+                let stop_us = *w.stop_us.get_or_insert(now_us());
                 let revoke = if why == Stop::Shutdown { Revoke::Teardown } else { Revoke::Skip };
-                if !self.claims.revoke(w.kind, w.group, revoke) {
-                    if let Some(tx) = w.ret.stop_tx.take() {
-                        // A writer that already finished has dropped its
-                        // receiver; its own terminal is in its channel.
-                        let delivered = tx.send(()).is_ok();
-                        self.sidecar.row(json!({"rec":"s2a_stop", "batch":batch, "token":key(k),
-                            "why":format!("{why:?}"), "delivered":delivered,
-                            "scope":"reset 0x1 only if the stream was already open; before open the attempt is dropped"}))?;
-                    }
-                }
+                let (path, delivered) = if self.claims.revoke(w.kind, w.group, revoke) {
+                    ("revoked_unclaimed", None)
+                } else if let Some(tx) = w.ret.stop_tx.take() {
+                    // A writer that already finished has dropped its
+                    // receiver; its own terminal is in its channel.
+                    ("signalled", Some(tx.send(()).is_ok()))
+                } else {
+                    ("already_signalled", None)
+                };
+                stop_rows.push(json!({"rec":"s2a_stop_request", "batch":batch, "token":key(k),
+                    "why":format!("{why:?}"), "t_us":stop_us, "path":path, "delivered":delivered,
+                    "scope":"reset 0x1 only if the stream was already open; before open the attempt is dropped; \
+                             a delivered signal is not an acknowledgement (see the writer's StopAck)"}));
                 applied.stops_forwarded.push((k, why));
             }
+        }
+        for row in stop_rows {
+            self.sidecar.row(row)?;
         }
         // S7: guards for the whole returned batch before any fallible exposure.
         let mut staged = VecDeque::new();
@@ -554,7 +687,8 @@ impl Owner<'_> {
             "enqueue_wait_us":a.enqueue_wait_us, "payload_sha256":e.row.payload_sha256,
             "source_sha256":e.source_sha256});
         let writer = Writer { kind: e.row.kind, group: e.row.group, w: e.row.bytes, ret,
-            opened: false, started: false, prefix: 0, terminal: None, claimed: false, stop_us: None };
+            opened: false, started: false, prefix: 0, terminal: None, claimed: false, stop_us: None,
+            stop_ack_us: None, terminal_us: None, returned: None };
         ensure!(self.writers.insert(k, writer).is_none(), "duplicate permit");
         Ok((ticket, row))
     }
@@ -562,13 +696,17 @@ impl Owner<'_> {
     /// A staged admission that will not be exposed because an earlier
     /// exposure of its batch failed: stop it locally and retire it.
     fn retire_unexposed(&mut self, (ticket, mut row): (Ticket, Value)) -> Result<()> {
-        if let Some(w) = self.writers.get_mut(&ticket.token) {
+        let k = ticket.token;
+        let mut stop_us = None;
+        if let Some(w) = self.writers.get_mut(&k) {
             w.ret.stop.store(STOP_CLEANUP, Ordering::SeqCst);
-            w.stop_us = Some(now_us());
+            stop_us = Some(*w.stop_us.insert(now_us()));
         }
         ticket.revoke(Revoke::Cleanup);
         row["result"] = json!("not exposed: retired by cleanup after an earlier exposure of this batch failed");
-        self.sidecar.row(row)
+        self.sidecar.row(row)?;
+        self.sidecar.row(json!({"rec":"s2a_stop_request", "batch":null, "token":key(k), "why":"Cleanup",
+            "t_us":stop_us, "path":"revoked_unclaimed", "delivered":null}))
     }
 
     /// Reserve-then-expose: the crate has already committed the permit and
@@ -628,23 +766,42 @@ impl Owner<'_> {
         self.sidecar.row(row)
     }
 
-    /// Full keys still unsettled (for a failed drain, S7).
+    /// Full keys still unsettled (for a failed drain, S7), with the
+    /// terminal identity, stamp, prefix and transport return preserved in
+    /// memory independently of audit writes (T6).
     pub fn outstanding_keys(&self) -> Vec<Value> {
         let mut out: Vec<Value> = self.writers.iter().map(|(k, w)| json!({"token":key(*k), "kind":w.kind,
-            "group":w.group, "claimed":w.claimed, "opened":w.opened, "prefix":w.prefix,
-            "terminal_seen":w.terminal.map(|t| format!("{t:?}")),
-            "stop":w.ret.stop.load(Ordering::SeqCst), "stop_us":w.stop_us})).collect();
+            "group":w.group, "claimed":w.claimed, "opened":w.opened, "started":w.started, "prefix":w.prefix,
+            "terminal_seen":w.terminal.map(|t| format!("{t:?}")), "terminal_us":w.terminal_us,
+            "returned":w.returned, "stop":w.ret.stop.load(Ordering::SeqCst), "stop_us":w.stop_us,
+            "stop_ack_us":w.stop_ack_us})).collect();
         out.extend(self.orphans.iter().map(|k| json!({"token":key(*k), "orphan":"committed without a writer record"})));
         out
+    }
+
+    /// Persist the outstanding full keys from the audit reserve (S7, T6).
+    /// Pending callbacks are detached and applied to the writer records first
+    /// (their rows are carried, not lost) so the row shows every terminal seen.
+    pub fn persist_outstanding(&mut self, t_us: u64, why: &str) -> Result<()> {
+        self.collect();
+        self.absorb(None);
+        self.sidecar.enter_reserve();
+        let keys = self.outstanding_keys();
+        let carried = self.carry.as_ref().map_or(0, |c| c.rows.len());
+        self.sidecar.row(json!({"rec":"s2a_outstanding", "t_us":t_us, "why":why,
+            "crate_outstanding":self.journal.state().outstanding(), "keys":keys,
+            "callbacks_not_forwarded_to_the_crate":carried}))?;
+        self.outstanding_persisted = true;
+        self.sidecar.flush()
     }
 
     /// Stop every unsettled writer locally for the bounded cleanup of an
     /// error exit (S7): unclaimed tickets are revoked at once, claimed
     /// writers get their stop signal. Keys already stopped keep their stop.
-    pub fn stop_all_for_cleanup(&mut self) -> usize {
-        let mut stopped = 0;
+    pub fn stop_all_for_cleanup(&mut self) -> Result<usize> {
         let now = now_us();
-        for w in self.writers.values_mut() {
+        let mut rows = Vec::new();
+        for (k, w) in self.writers.iter_mut() {
             if w.terminal.is_some() {
                 continue;
             }
@@ -652,14 +809,22 @@ impl Owner<'_> {
                 w.ret.stop.store(STOP_CLEANUP, Ordering::SeqCst);
                 w.stop_us = Some(now);
             }
-            if !self.claims.revoke(w.kind, w.group, Revoke::Cleanup) {
-                if let Some(tx) = w.ret.stop_tx.take() {
-                    let _ = tx.send(());
-                }
-            }
-            stopped += 1;
+            let (path, delivered) = if self.claims.revoke(w.kind, w.group, Revoke::Cleanup) {
+                ("revoked_unclaimed", None)
+            } else if let Some(tx) = w.ret.stop_tx.take() {
+                ("signalled", Some(tx.send(()).is_ok()))
+            } else {
+                ("already_signalled", None)
+            };
+            rows.push(json!({"rec":"s2a_stop_request", "batch":null, "token":key(*k), "why":"Cleanup",
+                "t_us":w.stop_us, "path":path, "delivered":delivered}));
         }
-        stopped
+        // Every stop is in effect before the first row is written (T6).
+        let stopped = rows.len();
+        for row in rows {
+            self.sidecar.row(row)?;
+        }
+        Ok(stopped)
     }
 }
 

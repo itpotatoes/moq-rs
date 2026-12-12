@@ -16,6 +16,10 @@ struct Args {
     /// from its own canonical bytes (never from the offered file).
     #[arg(long, requires = "s2a_profile")]
     s2a_profile_sha256: Option<String>,
+    /// The launched topology's members in slot order, comma-separated (L2);
+    /// the profile's lanes must name exactly these.
+    #[arg(long, requires = "s2a_profile", value_delimiter = ',')]
+    s2a_members: Vec<String>,
 }
 
 #[tokio::main(worker_threads = 2)]
@@ -23,6 +27,7 @@ async fn main() -> ExitCode {
     let args = Args::parse();
     match args.s2a_profile {
         None => exit(publish(args.common).await),
-        Some(profile) => exit(publish_s2a(args.common, profile, args.s2a_profile_sha256.unwrap_or_default()).await),
+        Some(profile) => exit(publish_s2a(args.common, profile, args.s2a_profile_sha256.unwrap_or_default(),
+            args.s2a_members).await),
     }
 }

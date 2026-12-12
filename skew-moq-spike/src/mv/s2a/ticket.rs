@@ -59,6 +59,10 @@ pub(in crate::mv) enum Note {
     Revoked(Revoke),
     /// A repeated callback that must not happen twice; the first is kept.
     Duplicate(&'static str),
+    /// The transport observed the owner's stop on its stop branch, before
+    /// dropping the handoff (T4). `reset` = a reset of an opened stream was
+    /// requested. Recorded apart from the drop that follows it.
+    StopAck { reset: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +174,10 @@ impl ObjectHandoff for Ticket {
 
     fn take_stop(&mut self) -> Option<oneshot::Receiver<()>> {
         self.stop_rx.take()
+    }
+
+    fn stop_observed(&mut self, reset_requested: bool) {
+        self.send(Note::StopAck { reset: reset_requested });
     }
 }
 

@@ -98,8 +98,32 @@ impl Sidecar {
         Ok(())
     }
 
+    /// Size every row first and write them all or none (T6): a batch's
+    /// callback rows never leave a partial prefix behind.
+    pub fn rows_all_or_nothing(&mut self, rows: &[Value]) -> Result<()> {
+        let mut lines = Vec::with_capacity(rows.len());
+        let mut total = 0u64;
+        for row in rows {
+            let mut row = row.clone();
+            row["run_id"] = json!(self.run_id);
+            row["label"] = json!(super::LABEL);
+            let line = serde_json::to_vec(&row)?;
+            total += line.len() as u64 + 1;
+            lines.push(line);
+        }
+        self.admit(total)?;
+        for line in lines {
+            self.events.write_all(&line)?;
+            self.events.write_all(b"\n")?;
+            self.bytes += line.len() as u64 + 1;
+        }
+        Ok(())
+    }
+
+    /// One mirror row per submitted batch input, carrying the run identity
+    /// (T1: every evidence file names its run).
     pub fn input(&mut self, batch: u64, input: &Input) -> Result<()> {
-        let line = serde_json::to_vec(&json!({"batch":batch, "input":input}))?;
+        let line = serde_json::to_vec(&json!({"batch":batch, "run_id":self.run_id, "input":input}))?;
         self.admit(line.len() as u64 + 1)?;
         self.inputs.write_all(&line)?;
         self.inputs.write_all(b"\n")?;

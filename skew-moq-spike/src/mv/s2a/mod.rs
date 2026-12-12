@@ -131,7 +131,9 @@ impl Failures {
     }
 }
 
-pub async fn publish_s2a(common: Common, profile: PathBuf, expected_sha256: String) -> Result<()> {
+/// `members`: the launched topology's members in slot order (L2), checked
+/// against the profile's lanes before anything else is bound.
+pub async fn publish_s2a(common: Common, profile: PathBuf, expected_sha256: String, members: Vec<String>) -> Result<()> {
     ensure!(common.run_dir.is_dir(), "missing run directory");
     let files = Files::new(&common.run_dir);
     let mut sidecar = sidecar::Sidecar::new(&common.run_id, &files.events, &files.inputs)?;
@@ -140,7 +142,7 @@ pub async fn publish_s2a(common: Common, profile: PathBuf, expected_sha256: Stri
         "score_eligible":false}))?;
     sidecar.flush()?;
     let mut failures = Failures::new();
-    let result = run(&common, &profile, &expected_sha256, &files, &mut sidecar, &mut failures).await;
+    let result = run(&common, &profile, &expected_sha256, &members, &files, &mut sidecar, &mut failures).await;
     if let Err(error) = &result {
         failures.record(now_us(), "exit", format!("{error:#}"));
     }
@@ -153,7 +155,7 @@ pub async fn publish_s2a(common: Common, profile: PathBuf, expected_sha256: Stri
         "first_failure":failures.first.as_ref().map(|f| &f.2),
         "first_failure_at":failures.first.as_ref().map(|f| json!({"t_us":f.0, "kind":f.1})),
         "faults":failures.count, "fault_rows_dropped":failures.dropped, "summary":summary,
-        "audit_bytes":sidecar.total()}))?;
+        "audit_bytes_before_footer":sidecar.total()}))?;
     sidecar.flush()?;
     match (result, failures.first) {
         (Ok(_), None) => Ok(()),
@@ -176,6 +178,51 @@ struct TaskEnd {
     how: Ended,
 }
 
+/// Witness of an exceptional exit (T4): a guard inside every task stamps the
+/// instant its future is dropped without returning (panic unwind or abort).
+#[derive(Clone, Copy, Debug)]
+struct GuardEnd {
+    end_us: u64,
+    panicking: bool,
+}
+
+type GuardSlot = Arc<std::sync::Mutex<Option<GuardEnd>>>;
+
+struct TaskGuard {
+    slot: GuardSlot,
+    returned: bool,
+}
+
+impl Drop for TaskGuard {
+    fn drop(&mut self) {
+        if !self.returned {
+            let end = GuardEnd { end_us: now_us(), panicking: std::thread::panicking() };
+            if let Ok(mut slot) = self.slot.lock() {
+                slot.get_or_insert(end);
+            }
+        }
+    }
+}
+
+type Joined = Result<(tokio::task::Id, TaskEnd), tokio::task::JoinError>;
+
+/// One task set's stop and join, collected in bounded memory before any
+/// evidence is written (T5).
+struct Drained {
+    set: &'static str,
+    stop_us: Option<u64>,
+    bound_us: u64,
+    joined: Vec<Joined>,
+    overflow: u64,
+    timed_out: bool,
+    abort_timed_out: bool,
+    unjoined: Vec<String>,
+    elapsed_us: u64,
+}
+
+/// At most this many join results are kept per set; the rest are counted.
+const MAX_JOIN_RESULTS: usize = 64;
+
 /// The network/session task and the serve tasks, each with a local stop
 /// signal whose issue time is recorded before it is sent (S2).
 struct Tasks {
@@ -185,18 +232,37 @@ struct Tasks {
     serve_stop_us: Option<u64>,
     net_stop: watch::Sender<bool>,
     net_stop_us: Option<u64>,
-    names: BTreeMap<tokio::task::Id, String>,
+    /// Every spawned task: name, set (true = network) and its guard.
+    names: BTreeMap<tokio::task::Id, (String, bool, GuardSlot)>,
+    joined_ids: BTreeSet<tokio::task::Id>,
 }
 
 impl Tasks {
     fn new() -> Self {
         Self { servers: JoinSet::new(), network: JoinSet::new(), serve_stop: watch::channel(false).0,
-            serve_stop_us: None, net_stop: watch::channel(false).0, net_stop_us: None, names: BTreeMap::new() }
+            serve_stop_us: None, net_stop: watch::channel(false).0, net_stop_us: None, names: BTreeMap::new(),
+            joined_ids: BTreeSet::new() }
+    }
+
+    /// Spawn one task with its exit guard (T4).
+    fn spawn_in(&mut self, network: bool, name: String,
+                work: impl std::future::Future<Output = TaskEnd> + Send + 'static) {
+        let slot: GuardSlot = Arc::default();
+        let guard_slot = slot.clone();
+        let task = async move {
+            let mut guard = TaskGuard { slot: guard_slot, returned: false };
+            let end = work.await;
+            guard.returned = true;
+            end
+        };
+        let set = if network { &mut self.network } else { &mut self.servers };
+        let handle = set.spawn(task);
+        self.names.insert(handle.id(), (name, network, slot));
     }
 
     fn spawn_network(&mut self, session: Session) {
         let mut stop = self.net_stop.subscribe();
-        let handle = self.network.spawn(async move {
+        self.spawn_in(true, "session".into(), async move {
             tokio::select! {
                 biased;
                 result = session.run() => TaskEnd { name: "session".into(), end_us: now_us(),
@@ -204,7 +270,6 @@ impl Tasks {
                 _ = stop.wait_for(|s| *s) => TaskEnd { name: "session".into(), end_us: now_us(), how: Ended::Stopped },
             }
         });
-        self.names.insert(handle.id(), "session".into());
     }
 
     fn spawn_serve(&mut self, kind: Kind, sub: moq_transport::session::Subscribed,
@@ -213,13 +278,16 @@ impl Tasks {
         let mut stop = self.serve_stop.subscribe();
         let name = format!("serve {}", kind.name());
         let task_name = name.clone();
-        let handle = self.servers.spawn(async move {
+        self.spawn_in(false, name, async move {
             let run = async {
                 let mut sub = sub;
                 sub.accept(&reader).await?;
                 let _ = route_tx.send((kind, now_us()));
                 sub.serve_accepted_live(reader, Some(policy)).await
             };
+            // The task's own work is polled first, so a result that is ready
+            // when the stop arrives is reported as its own end, never hidden
+            // behind the stop (T4).
             tokio::select! {
                 biased;
                 result = run => {
@@ -230,7 +298,6 @@ impl Tasks {
                 _ = stop.wait_for(|s| *s) => TaskEnd { name: task_name, end_us: now_us(), how: Ended::Stopped },
             }
         });
-        self.names.insert(handle.id(), name);
     }
 
     /// Record the stop time, then signal (never the other way round).
@@ -248,93 +315,151 @@ impl Tasks {
         }
     }
 
-    /// The one classifier for every join (S2): a task end is excused only as
-    /// a confirmed response to a prior local stop; anything else is a fault
-    /// stamped with the task's own end.
-    fn classify(&self, joined: Result<TaskEnd, tokio::task::JoinError>, failures: &mut Failures) -> Value {
+    /// The one classifier for every join (S2, T4). A task end is excused
+    /// only on the explicit stop-observed branch at or after a recorded local
+    /// stop. A task whose own work ended is never excused, even after the
+    /// stop: its result may have been ready before the stop was observed. An
+    /// exceptional exit (panic, abort) is stamped by the task's guard.
+    fn classify(&mut self, joined: Joined, failures: &mut Failures) -> Value {
         let joined_us = now_us();
         match joined {
-            Ok(end) => {
+            Ok((id, end)) => {
+                self.joined_ids.insert(id);
                 let stop_us = if end.name == "session" { self.net_stop_us } else { self.serve_stop_us };
-                let after_stop = stop_us.is_some_and(|s| end.end_us >= s);
-                let (how, result, excused) = match &end.how {
-                    Ended::Stopped => ("stopped", None, after_stop),
-                    Ended::Own { normal, result } => ("own", Some(result.clone()), after_stop && *normal),
+                let (how, result, normal, excused) = match &end.how {
+                    Ended::Stopped => ("stopped", None, None, stop_us.is_some_and(|s| end.end_us >= s)),
+                    Ended::Own { normal, result } => ("own", Some(result.clone()), Some(*normal), false),
                 };
                 if !excused {
                     let why = match (&end.how, stop_us) {
-                        (_, None) => "without a prior local stop".to_owned(),
                         (_, Some(s)) if end.end_us < s => format!("before the local stop at {s}"),
+                        (Ended::Own { .. }, Some(s)) =>
+                            format!("by its own work, not on the stop-observed branch (local stop at {s})"),
+                        (_, None) => "without a prior local stop".to_owned(),
                         _ => "abnormally after the local stop".to_owned(),
                     };
                     failures.record(end.end_us, "task", format!("{} ended at {} {why}: {}", end.name, end.end_us,
                         result.as_deref().unwrap_or("stopped")));
                 }
                 json!({"rec":"s2a_task_end", "task":end.name, "end_us":end.end_us, "stop_us":stop_us,
-                    "how":how, "result":result, "class":if excused {"excused"} else {"fault"}, "joined_us":joined_us})
+                    "how":how, "result":result, "normal":normal, "class":if excused {"excused"} else {"fault"},
+                    "joined_us":joined_us})
             }
             Err(join) => {
-                let name = self.names.get(&join.id()).cloned().unwrap_or_else(|| "unknown task".into());
-                failures.record(joined_us, "task", format!("{name} did not end by itself: {join}"));
-                json!({"rec":"s2a_task_end", "task":name, "end_us":null, "how":format!("{join}"),
-                    "class":"fault", "joined_us":joined_us})
+                self.joined_ids.insert(join.id());
+                let (name, guard) = match self.names.get(&join.id()) {
+                    Some((name, _, slot)) => (name.clone(), slot.lock().ok().and_then(|g| *g)),
+                    None => ("unknown task".to_owned(), None),
+                };
+                let how = if join.is_panic() { "panic" } else if join.is_cancelled() { "aborted" } else { "join_error" };
+                let stamp = guard.map_or(joined_us, |g| g.end_us);
+                failures.record(stamp, "task", format!("{name} did not end by itself ({how}): {join}; guard stamp {:?}",
+                    guard.map(|g| g.end_us)));
+                json!({"rec":"s2a_task_end", "task":name, "end_us":guard.map(|g| g.end_us),
+                    "guard":guard.map(|g| json!({"end_us":g.end_us, "panicking":g.panicking})),
+                    "how":how, "result":format!("{join}"), "class":"fault", "joined_us":joined_us})
             }
         }
     }
 
-    /// Stop and join one set under a deadline; abort and record what is left.
-    async fn finish_set(&mut self, network: bool, bound_us: u64, failures: &mut Failures,
-                        sidecar: &mut sidecar::Sidecar) -> Result<()> {
+    /// Stop one set and join it under an absolute deadline, then abort and
+    /// collect under a second absolute deadline; no evidence is written here
+    /// and nothing here can fail (T5).
+    async fn drain_set(&mut self, network: bool, bound_us: u64) -> Drained {
         if network { self.stop_network() } else { self.stop_servers() }
-        let deadline = now_us() + bound_us;
-        loop {
-            let set = if network { &mut self.network } else { &mut self.servers };
-            if set.is_empty() {
-                return Ok(());
-            }
-            let joined = tokio::select! {
-                biased;
-                joined = set.join_next() => joined,
-                _ = until(deadline) => None,
-            };
-            match joined {
-                Some(joined) => {
-                    let row = self.classify(joined, failures);
-                    sidecar.row(row)?;
+        let start = now_us();
+        let deadline = start + bound_us;
+        let abort_deadline = deadline + bound_us;
+        let mut d = Drained { set: if network { "network" } else { "serve" },
+            stop_us: if network { self.net_stop_us } else { self.serve_stop_us }, bound_us, joined: Vec::new(),
+            overflow: 0, timed_out: false, abort_timed_out: false, unjoined: Vec::new(), elapsed_us: 0 };
+        let set = if network { &mut self.network } else { &mut self.servers };
+        let mut seen = BTreeSet::new();
+        let mut take = |d: &mut Drained, j: Joined| {
+            seen.insert(match &j { Ok((id, _)) => *id, Err(e) => e.id() });
+            if d.joined.len() < MAX_JOIN_RESULTS { d.joined.push(j) } else { d.overflow += 1 }
+        };
+        for (limit, aborting) in [(deadline, false), (abort_deadline, true)] {
+            if aborting {
+                if !d.timed_out {
+                    break;
                 }
-                None => {
-                    let set = if network { &mut self.network } else { &mut self.servers };
-                    failures.record(now_us(), "task", format!("{} task(s) did not end within {bound_us} µs of the local stop",
-                        set.len()));
-                    set.abort_all();
-                    let mut rest = Vec::new();
-                    while let Some(joined) = set.join_next().await {
-                        rest.push(joined);
+                set.abort_all();
+            }
+            loop {
+                if set.is_empty() {
+                    break;
+                }
+                let next = tokio::select! {
+                    biased;
+                    joined = set.join_next_with_id() => Some(joined),
+                    _ = until(limit) => None,
+                };
+                match next {
+                    Some(Some(j)) => take(&mut d, j),
+                    Some(None) => break,
+                    None => {
+                        if aborting { d.abort_timed_out = true } else { d.timed_out = true }
+                        break;
                     }
-                    for joined in rest {
-                        let row = self.classify(joined, failures);
-                        sidecar.row(row)?;
-                    }
-                    return Ok(());
                 }
             }
         }
+        if !set.is_empty() {
+            // Tasks that did not yield to the abort: detach them and name them.
+            set.detach_all();
+        }
+        d.unjoined = self.names.iter()
+            .filter(|(id, (_, net, _))| *net == network && !seen.contains(id) && !self.joined_ids.contains(id))
+            .map(|(_, (name, _, _))| name.clone()).collect();
+        d.elapsed_us = now_us().saturating_sub(start);
+        d
     }
 
-    /// Every task is stopped and joined under a deadline before success
-    /// can be written: serve tasks first, then the session.
+    /// Every task is stopped and joined under deadlines before success can
+    /// be written: serve tasks first, then the session. Both sets are drained
+    /// whatever happens to evidence writes; rows are written afterwards, and
+    /// any timeout, unjoined task or write failure vetoes success (T5).
     async fn finish(&mut self, bound_us: u64, failures: &mut Failures, sidecar: &mut sidecar::Sidecar) -> Result<()> {
-        self.finish_set(false, bound_us, failures, sidecar).await?;
-        self.finish_set(true, bound_us, failures, sidecar).await
+        let serve = self.drain_set(false, bound_us).await;
+        let network = self.drain_set(true, bound_us).await;
+        let mut rows = Vec::new();
+        for d in [serve, network] {
+            let n = d.joined.len();
+            for j in d.joined {
+                rows.push(self.classify(j, failures));
+            }
+            let now = now_us();
+            if d.overflow > 0 {
+                failures.record(now, "task", format!("{} join results of the {} set beyond the bound were counted only",
+                    d.overflow, d.set));
+            }
+            if d.timed_out {
+                failures.record(now, "task", format!("the {} set did not end within {} µs of its local stop", d.set, d.bound_us));
+            }
+            if d.abort_timed_out || !d.unjoined.is_empty() {
+                failures.record(now, "task", format!("the {} set left tasks unjoined after abort: {:?}", d.set, d.unjoined));
+            }
+            rows.push(json!({"rec":"s2a_task_drain", "set":d.set, "stop_us":d.stop_us, "bound_us":d.bound_us,
+                "joined":n, "overflow":d.overflow, "timed_out":d.timed_out, "abort_timed_out":d.abort_timed_out,
+                "unjoined":d.unjoined, "elapsed_us":d.elapsed_us}));
+        }
+        for row in rows {
+            if let Err(error) = sidecar.row(row) {
+                failures.record(now_us(), "audit", format!("task-end rows not written: {error:#}"));
+                return Err(error.context("task-end rows"));
+            }
+        }
+        Ok(())
     }
 }
 
-async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, files: &Files,
+async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, members: &[String], files: &Files,
              sidecar: &mut sidecar::Sidecar, failures: &mut Failures) -> Result<Value> {
     // 1. Bind every immutable input once, before anything else (S5): the raw
     //    profile against the launcher's digest, then validation and the cap
     //    preflight. A refusal here happens before any connection.
-    let bound = profile::bind(profile_path, expected_sha256, &common.run_id, 1)?;
+    let bound = profile::bind(profile_path, expected_sha256, &common.run_id, 1, members)?;
     let v = &bound.v;
     sidecar.set_budget(sidecar::Budget { cap: v.caps.audit_bytes, final_reserve: profile::AUDIT_FINAL_RESERVE });
     failures.horizon_abs = Some(common.t0_us + v.horizon_us);
@@ -357,7 +482,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, files:
         "plan_sha256":bound.plan_bytes_sha256, "ledger_sha256":ledger_sha256, "seed":v.seed, "driver":v.driver,
         "stale_report_policy":v.stale_report_policy, "stale_report_policy_status":v.stale_report_policy_status,
         "startup_rule":v.startup_rule, "first_report_policy":v.first_report_policy, "wake_rule":v.wake_rule,
-        "lanes":v.lanes, "caps":v.caps, "horizon_us":v.horizon_us, "pools":v.crate_profile.pools,
+        "lanes":v.lanes, "members":members, "relay_ingress":v.relay_ingress, "caps":v.caps, "horizon_us":v.horizon_us, "pools":v.crate_profile.pools,
         "control_pool":v.crate_profile.control, "control_pool_status":v.control_pool_status,
         "plan_application_bytes":bound.plan_bytes, "plan_live_key_bound":bound.live_key_bound,
         "audit_reserves":{"batch":profile::AUDIT_BATCH_RESERVE, "final":profile::AUDIT_FINAL_RESERVE},
@@ -433,7 +558,7 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, files:
         tokio::select! {
             result = announcement.ok() => result.context("announce refused")?,
             _ = until(common.t0_us) => bail!("announcement missed release"),
-            ended = tasks.network.join_next() => {
+            ended = tasks.network.join_next_with_id() => {
                 if let Some(joined) = ended {
                     let row = tasks.classify(joined, failures);
                     sidecar.row(row)?;
@@ -449,8 +574,11 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, files:
     }.await;
     if let Err(error) = announced {
         failures.record(now_us(), "setup", format!("{error:#}"));
-        failures.flush_into(sidecar)?;
-        tasks.finish(drain_us, failures, sidecar).await?;
+        // Join first, whatever the evidence writes do (T5).
+        let finished = tasks.finish(drain_us, failures, sidecar).await;
+        let flushed = failures.flush_into(sidecar);
+        finished?;
+        flushed?;
         return Err(error);
     }
 
@@ -466,15 +594,28 @@ async fn run(common: &Common, profile_path: &Path, expected_sha256: &str, files:
         horizon_us: v.horizon_us, early_stop_us: None, shutdown_sent: false, cancels: BTreeSet::new(),
         queue: BTreeMap::new(), buffered: Vec::new(), last_batch_us: None, high_queue: 0,
         high_writers: 0, high_unsettled_bytes: 0, history_bytes: 0, anomalies: 0, batches: 0,
-        faults: Vec::new(), orphans: Vec::new(), t0_us: common.t0_us,
+        faults: Vec::new(), orphans: Vec::new(), t0_us: common.t0_us, carry: None,
+        outstanding_persisted: false,
     };
     let driven = drive(common, drain_us, &mut owner, &announcement, &mut readers, claims, &mut tasks, failures).await;
+    // T6: a driver error that left permits outstanding persists their full
+    // keys, with every terminal seen so far, from the audit reserve.
+    if driven.is_err() && !owner.closed() && !owner.outstanding_persisted {
+        if let Err(error) = owner.persist_outstanding(now_us(), "the driver loop ended with an error") {
+            failures.record(now_us(), "audit", format!("outstanding keys not persisted: {error:#}"));
+        }
+    }
+    for f in std::mem::take(&mut owner.faults) {
+        failures.record(f.t_us, f.kind, f.what);
+    }
     let owner::Owner { journal, batches, high_queue, high_writers, high_unsettled_bytes, history_bytes,
         anomalies, settled, sidecar, .. } = owner;
-    // Every task is joined under a deadline before success can be written.
-    failures.flush_into(sidecar)?;
-    tasks.finish(drain_us, failures, sidecar).await?;
-    failures.flush_into(sidecar)?;
+    // Every task is joined under deadlines before success can be written,
+    // whatever the evidence writes do (T5).
+    let finished = tasks.finish(drain_us, failures, sidecar).await;
+    let flushed = failures.flush_into(sidecar);
+    finished?;
+    flushed?;
     let drained = driven?;
 
     // 4. The crate must close cleanly; only then is the journal complete.
@@ -503,8 +644,8 @@ enum Woke {
     Timer,
     Route((Kind, u64)),
     Subscribed(Result<Option<moq_transport::session::Subscribed>, ServeError>),
-    Served(Result<TaskEnd, tokio::task::JoinError>),
-    Session(Result<TaskEnd, tokio::task::JoinError>),
+    Served(Joined),
+    Session(Joined),
 }
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
@@ -554,7 +695,13 @@ async fn drive(
         if to_teardown {
             phase = Phase::Teardown;
             // Stop flags and stop times first, then revoke what is unclaimed.
-            let stopped = owner.stop_all_for_cleanup();
+            let stopped = match owner.stop_all_for_cleanup() {
+                Ok(n) => Some(n),
+                Err(error) => {
+                    failures.record(now_us(), "audit", format!("cleanup stop rows not written: {error:#}"));
+                    None
+                }
+            };
             let revoked = claims.revoke_all(ticket::Revoke::Teardown);
             tasks.stop_servers();
             owner.sidecar.row(json!({"rec":"s2a_teardown", "t_us":now_us(), "revoked":revoked.len(),
@@ -584,8 +731,8 @@ async fn drive(
             _ = wake.notified() => Woke::Writer,
             Some(route) = route_rx.recv() => Woke::Route(route),
             request = announcement.subscribed(), if phase == Phase::Running && namespace_open => Woke::Subscribed(request),
-            Some(joined) = tasks.servers.join_next(), if !tasks.servers.is_empty() => Woke::Served(joined),
-            Some(joined) = tasks.network.join_next(), if !tasks.network.is_empty() => Woke::Session(joined),
+            Some(joined) = tasks.servers.join_next_with_id(), if !tasks.servers.is_empty() => Woke::Served(joined),
+            Some(joined) = tasks.network.join_next_with_id(), if !tasks.network.is_empty() => Woke::Session(joined),
             _ = timer => Woke::Timer,
         };
         let trigger = match woke {
@@ -647,6 +794,8 @@ async fn drive(
             }
             if failures.any() && owner.early_stop_us.is_none() {
                 owner.early_stop_us = Some(0);
+                owner.sidecar.row(json!({"rec":"s2a_early_stop", "at_rel_us":0, "horizon_us":owner.horizon_us,
+                    "first_failure":failures.first.as_ref().map(|f| &f.2), "cause":"route check at t0"}))?;
             }
         }
         let requested_for_row = (trigger == "timer").then_some(requested).flatten();
@@ -680,9 +829,7 @@ async fn drive(
         failures.record(closed_us, "drain", format!("drain failed closed: {} permits outstanding after teardown",
             owner.journal.state().outstanding()));
         failures.flush_into(owner.sidecar)?;
-        owner.sidecar.row(json!({"rec":"s2a_outstanding", "t_us":closed_us,
-            "crate_outstanding":owner.journal.state().outstanding(), "keys":owner.outstanding_keys()}))?;
-        owner.sidecar.flush()?;
+        owner.persist_outstanding(closed_us, "drain failed closed after teardown")?;
         bail!("drain failed closed: {} permits outstanding after teardown", owner.journal.state().outstanding());
     }
     // Late callbacks after close are recorded as anomalies.

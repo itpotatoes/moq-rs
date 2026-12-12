@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub(in crate::mv) const PROFILE_LABEL: &str = "STAGE-2A VERIFICATION PROFILE — not a registration";
-pub(in crate::mv) const SCHEMA: &str = "mv-s2a-profile-2";
+pub(in crate::mv) const SCHEMA: &str = "mv-s2a-profile-3";
 /// The crate's control pool is declared and validated only: no application
 /// or transport reservation exists (S8, CR18).
 pub(in crate::mv) const CONTROL_STATUS: &str = "declared, not enforced";
@@ -70,6 +70,19 @@ pub(in crate::mv) struct Transport {
     pub max_concurrent_bidi_streams: u32,
     pub segmentation_offload: bool,
     pub priority_mapping: String,
+}
+
+/// The relay's ingress stream limits (T9, CR6 part): the peer-initiated
+/// stream limits the default-mode relay advertises to every connection,
+/// configured with its opt-in flags and attested by the relay's own
+/// transport file. Relay policy stays default. The publisher only records
+/// them; the launcher configures the relay and the census binds the
+/// attestation to the run.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(in crate::mv) struct RelayIngress {
+    pub max_concurrent_uni_streams: u32,
+    pub max_concurrent_bidi_streams: u32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -134,6 +147,7 @@ pub(in crate::mv) struct Verification {
     /// Crate time of the single Shutdown event.
     pub horizon_us: u64,
     pub transport: Transport,
+    pub relay_ingress: RelayIngress,
     pub caps: Caps,
 }
 
@@ -250,6 +264,17 @@ impl Verification {
         ensure!(c.queue_keys > 0 && c.unsettled_writers > 0 && c.unsettled_writer_bytes > 0
             && c.track_history_bytes > 0 && c.audit_bytes > 0 && c.drain_us > 0, "caps must be positive");
         self.transport.native()?;
+        ensure!(self.relay_ingress.max_concurrent_uni_streams > 0 && self.relay_ingress.max_concurrent_bidi_streams > 0,
+            "relay ingress stream limits must be positive");
+        Ok(())
+    }
+
+    /// L2: the lanes' members, in slot order, must be exactly the launched
+    /// topology's members (uniqueness alone does not prove membership).
+    pub fn check_members(&self, members: &[String]) -> Result<()> {
+        let lanes: Vec<&str> = self.lanes.iter().map(|l| l.member.as_str()).collect();
+        let launched: Vec<&str> = members.iter().map(String::as_str).collect();
+        ensure!(lanes == launched, "lane members {lanes:?} differ from the launched topology {launched:?}");
         Ok(())
     }
 
@@ -304,7 +329,8 @@ fn read(path: &Path) -> Result<Vec<u8>> {
 /// plan is validated against the literal pin, the regenerated ledger, the
 /// stage boundary and `State::new` on the same immutable values, and every
 /// cap is preflighted.
-pub(in crate::mv) fn bind(path: &Path, expected_sha256: &str, run: &str, attempt: u32) -> Result<Bound> {
+pub(in crate::mv) fn bind(path: &Path, expected_sha256: &str, run: &str, attempt: u32, members: &[String])
+    -> Result<Bound> {
     ensure!(hex_ok(expected_sha256), "expected profile digest must be a lowercase SHA-256 literal");
     let raw = read(path)?;
     let profile_sha256 = sha256(&raw);
@@ -312,6 +338,7 @@ pub(in crate::mv) fn bind(path: &Path, expected_sha256: &str, run: &str, attempt
         "profile bytes differ from the launcher's expected digest ({profile_sha256} != {expected_sha256})");
     let v: Verification = serde_json::from_slice(&raw).context("parse verification profile")?;
     v.check_literals()?;
+    v.check_members(members)?;
     let plan_raw = read(&v.plan_path)?;
     let plan_bytes_sha256 = sha256(&plan_raw);
     ensure!(plan_bytes_sha256 == v.plan_sha256, "plan file differs from the pinned literal");
