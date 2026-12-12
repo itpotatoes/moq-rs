@@ -1282,7 +1282,10 @@ async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut
         extra.push(json!({"rec":"rpath_sink_v1","sink":args.sink,"digest":args.live_sha256,"t0":common.t0_us,
             "markers":m.evidence(),"history":&*h,"stats":stats,"label":super::s2a::LABEL}));
     }
-    extra.extend(tasks.drains.iter().cloned());
+    for mut drain in tasks.drains.iter().cloned() {
+        drain["sink"] = json!(args.sink);
+        extra.push(drain);
+    }
     for d in &tasks.drains {
         if d["timed_out"] == true || d["abort_timed_out"] == true || d["unjoined"].as_array().is_some_and(|u| !u.is_empty()) {
             lock(faults).note(now_us(), format!("task drain incomplete: {d}"));

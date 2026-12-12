@@ -8,7 +8,7 @@
 //! pass). Each check is printed before the final assertion, so a run shows
 //! every check, not only the first failure.
 //!
-//! Ports (127.0.0.1 only): 47200–47209 and 47215–47218, two per test.
+//! Ports (127.0.0.1 only): 47200–47209 and 47215–47218 and 47280–47285, two per test.
 //! Hooks are process-global, so the tests take one lock and reset them.
 use super::{
     plan::{Kind, Opportunity, Plan, TRACKS},
