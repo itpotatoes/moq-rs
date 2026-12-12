@@ -690,7 +690,7 @@ struct Tasks {
     net_stop_us: Option<u64>,
     /// The readers' local stop: the horizon, or an earlier stop decision.
     reader_stop_us: Option<u64>,
-    joined: Vec<Joined>,
+    joined: Vec<(u64, Joined)>,
     drains: Vec<Value>,
 }
 
@@ -745,7 +745,7 @@ impl Tasks {
     }
 
     fn keep(&mut self, joined: Joined) {
-        self.joined.push(joined);
+        self.joined.push((now_us(), joined));
     }
 
     /// Signal one set (the caller records the stop first), join it under an
@@ -774,7 +774,7 @@ impl Tasks {
                     }
                 };
                 match next {
-                    Some(j) => got.push(j),
+                    Some(j) => got.push((now_us(), j)),
                     None => break,
                 }
             }
@@ -783,12 +783,17 @@ impl Tasks {
             set.detach_all();
         }
         let seen: BTreeSet<tokio::task::Id> = got.iter().chain(self.joined.iter())
-            .map(|j| match j { Ok((id, _)) => *id, Err(e) => e.id() }).collect();
+            .map(|(_,j)| match j { Ok((id, _)) => *id, Err(e) => e.id() }).collect();
         let unjoined: Vec<String> = self.names.iter()
             .filter(|(id, (_, net, _))| *net == network && !seen.contains(id))
             .map(|(_, (name, _, _))| name.clone()).collect();
+        let mut members: Vec<_> = self.names.iter()
+            .filter(|(id, (_, net, _))| *net == network && seen.contains(id))
+            .map(|(_, (name, _, _))| name.clone()).collect();
+        members.sort();
         self.joined.extend(got);
         self.drains.push(json!({"rec":"s2a_sink_task_drain", "set":if network { "network" } else { "readers" },
+            "members":members, "joined":members.len(), "overflow":0, "started_us":start,
             "stop_us":if network { self.net_stop_us } else { self.reader_stop_us }, "bound_us":DRAIN_BOUND_US,
             "timed_out":timed_out, "abort_timed_out":abort_timed_out, "unjoined":unjoined,
             "elapsed_us":now_us().saturating_sub(start)}));
@@ -801,8 +806,8 @@ impl Tasks {
     fn classify(&self, faults: &SharedFaults, sink: u8) -> (Vec<Value>, Vec<(Kind, u64)>) {
         let mut rows = Vec::new();
         let mut empty = Vec::new();
-        for joined in &self.joined {
-            let joined_us = now_us();
+        for (joined_us, joined) in &self.joined {
+            let joined_us = *joined_us;
             match joined {
                 Ok((_, end)) => {
                     let stop = match end.how {
@@ -827,7 +832,8 @@ impl Tasks {
                         }
                         How::Reader(ReaderEnd::TrackEnded) if before_stop =>
                             ("own", Some("track ended by the peer".to_owned()), "outcome", None),
-                        How::Reader(_) => ("own", Some("ended at the stop".to_owned()), "excused", None),
+                        How::Reader(_) => ("own", Some("ended at the stop".to_owned()), "fault",
+                            Some("reader ended without observing stop".to_owned())),
                     };
                     if let Some(why) = why {
                         lock(faults).note(end.end_us, format!("{} at {}: {why}", end.name, end.end_us));

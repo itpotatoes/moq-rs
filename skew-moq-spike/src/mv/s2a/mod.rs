@@ -214,7 +214,7 @@ struct Drained {
     set: &'static str,
     stop_us: Option<u64>,
     bound_us: u64,
-    joined: Vec<Joined>,
+    joined: Vec<(u64,Joined)>,
     overflow: u64,
     timed_out: bool,
     abort_timed_out: bool,
@@ -323,7 +323,10 @@ impl Tasks {
     /// stop: its result may have been ready before the stop was observed. An
     /// exceptional exit (panic, abort) is stamped by the task's guard.
     fn classify(&mut self, joined: Joined, failures: &mut Failures) -> Value {
-        let joined_us = now_us();
+        self.classify_at(joined, failures, now_us())
+    }
+
+    fn classify_at(&mut self, joined: Joined, failures: &mut Failures, joined_us: u64) -> Value {
         match joined {
             Ok((id, end)) => {
                 self.joined_ids.insert(id);
@@ -379,7 +382,7 @@ impl Tasks {
         let mut seen = BTreeSet::new();
         let mut take = |d: &mut Drained, j: Joined| {
             seen.insert(match &j { Ok((id, _)) => *id, Err(e) => e.id() });
-            if d.joined.len() < MAX_JOIN_RESULTS { d.joined.push(j) } else { d.overflow += 1 }
+            if d.joined.len() < MAX_JOIN_RESULTS { d.joined.push((now_us(),j)) } else { d.overflow += 1 }
         };
         for (limit, aborting) in [(deadline, false), (abort_deadline, true)] {
             if aborting {
@@ -429,8 +432,8 @@ impl Tasks {
         for d in [serve, network] {
             let n = d.joined.len();
             let mut members = Vec::with_capacity(n);
-            for j in d.joined {
-                let row = self.classify(j, failures);
+            for (at,j) in d.joined {
+                let row = self.classify_at(j, failures, at);
                 members.push(row["task"].as_str().unwrap_or_default().to_owned());
                 rows.push(row);
             }
