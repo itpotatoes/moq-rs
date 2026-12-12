@@ -1,7 +1,7 @@
 //! Capture at the application reader. Only a tick verifies and arms its
 //! own marker here. No reader waits for a timer or writes to a log.
 use super::{plan::Kind, until, viewer::TickPath};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 use crate::now_us;
 use anyhow::{bail, Result};
 use moq_transport::serve::{
@@ -28,7 +28,7 @@ impl Cutoff {
         })
     }
 
-    async fn reached(&mut self) {
+    pub(super) async fn reached(&mut self) {
         // Simulate a contended timer cancellation only in the E1 regression.
         #[cfg(test)]
         let _delay = self.delay_drop.then_some(()).map(|_| DelayDrop);
@@ -66,7 +66,7 @@ impl std::ops::Deref for Capture {
 }
 
 impl Receipt {
-    fn new(kind: Kind, group: &SubgroupReader, object: u64) -> Self {
+    pub(super) fn new(kind: Kind, group: &SubgroupReader, object: u64) -> Self {
         Self {
             kind,
             group: group.group_id,
@@ -81,7 +81,7 @@ impl Receipt {
         }
     }
 
-    async fn capture(
+    pub(super) async fn capture(
         mut self, mut object: SubgroupObjectReader, max_bytes: usize,
         cutoff: &mut Cutoff, ticks: Option<&TickPath>,
     ) -> Capture {
@@ -141,19 +141,17 @@ impl Receipt {
     }
 }
 
-/// Retained-byte cap per object: one size per track (first step), or the
-/// exact ledger size per group with a validated hard maximum (stage 2a).
+/// Retained-byte cap per object: one size per track (first step). The
+/// stage-2a sink claims an exact per-key cap itself (sink.rs).
 #[derive(Clone)]
 pub(super) enum Caps {
     Uniform(usize),
-    PerGroup(Arc<BTreeMap<u64, usize>>, usize),
 }
 
 impl Caps {
-    pub(super) fn of(&self, group: u64) -> usize {
+    pub(super) fn of(&self, _group: u64) -> usize {
         match self {
             Self::Uniform(max) => *max,
-            Self::PerGroup(sizes, hard) => sizes.get(&group).copied().unwrap_or(*hard),
         }
     }
 }

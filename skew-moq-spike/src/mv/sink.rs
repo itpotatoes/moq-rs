@@ -3,10 +3,35 @@
 //! and logs per-object completion with the first step's capture code. The
 //! retained-byte cap is the exact ledger size of each key, with the
 //! largest planned size of the track as the hard maximum (no 50,000 B cap).
+//!
+//! Carried requirements, sink part (`cutb/CARRIED_REQUIREMENTS.md`):
+//! - CR1. Every task (the relay session and one reader per track) stamps its
+//!   own end inside the task, under a guard that also stamps a panic or an
+//!   abort. Results are kept in bounded memory through the local stop and the
+//!   join; a stop-observed end is told apart from an own end; a session end
+//!   is never excused; the earliest fault is kept and named in the footer.
+//! - CR2. The transport reports every audited stream's end explicitly (opt-in
+//!   `explicit_stream_ends`). A receipt's terminal is `end` only for a
+//!   confirmed FIN; a malformed or truncated suffix, a truncated object and
+//!   an unexpected reset code are run faults; a DELIVERY_TIMEOUT reset (code
+//!   2) is a recorded outcome.
+//! - CR3. The stream guard exists from acceptance; the track of a pre-object
+//!   end is resolved from its alias at the time of the report.
+//! - CR4. Capture storage (a reserved slot of the receipt queue) is claimed
+//!   per planned key before its group is read; out-of-plan keys and fault
+//!   rows have their own bounds with dropped counts; rows are counted only
+//!   after a successful write and a failed write ends the file's use; every
+//!   accepted stream is cross-checked against the rows before the footer;
+//!   concurrent stream tasks are bounded and an excess is refused, never
+//!   waited for. The plain sink arms no marker.
+//! - CR5. The first observation is kept on repeats; a refused object is
+//!   discarded to its stream's end (bounded) and does not end observation of
+//!   its track; a failing group never ends its track.
+//!
 //! localhost, unshaped — wiring check, not a result.
 use super::{
     plan::{hash, Kind, TRACKS},
-    receive::{read_track_caps, Capture, Caps, Cutoff},
+    receive::{Capture, Cutoff, Receipt},
     until, Common, Log,
 };
 use crate::{now_us, pack_header, HAPTIC_TIER_FULL, HDR, TRACK_HAPTIC, TRACK_PC};
@@ -15,17 +40,21 @@ use clap::Parser;
 use moq_transport::{
     coding::{KeyValuePairs, Location, TrackName, TrackNamespace},
     message::{FilterType, SubscriptionFilter},
-    serve::{ServeError, Track, TrackReader},
-    session::{SubgroupAudit, Subscribe, Subscriber},
+    serve::{ServeError, SubgroupReader, Track, TrackReader, TrackReaderMode},
+    session::{Session, StreamReport, SubgroupAudit, Subscribe, Subscriber, WireEnd, AUDIT_DISCARD_LIMIT},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Arc, Mutex, MutexGuard},
 };
-use tokio::{sync::mpsc, task::JoinSet};
+use tokio::{
+    sync::{mpsc, watch},
+    task::JoinSet,
+};
 
 #[derive(Parser, Debug)]
 pub struct Sink {
@@ -71,31 +100,659 @@ impl Row {
     }
 }
 
-#[derive(Default)]
-struct Audit {
-    groups: Mutex<BTreeSet<(Kind, u64)>>,
-    faults: Mutex<Vec<Value>>,
+/// Out-of-plan keys whose receipts are stored; later ones are dropped and counted.
+const OOP_CAP: usize = 16;
+/// Fault rows kept; later ones are dropped and counted (the count stays exact).
+const FAULT_CAP: usize = 256;
+/// Each task set is joined within this bound after its stop, then aborted and
+/// collected within the same bound again.
+const DRAIN_BOUND_US: u64 = 2_000_000;
+const EMPTY_MEANING: &str =
+    "ended before its first subgroup; legitimate only if the publisher exposed nothing on this track";
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-impl SubgroupAudit for Audit {
-    fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool {
-        let kind = TRACKS.into_iter().find(|k| k.name().as_bytes() == track.as_ref());
-        let reason = match kind {
-            None => "unexpected track",
-            Some(_) if !first => "second object",
-            Some(k) if !self.groups.lock().unwrap().insert((k, group)) => "repeated group",
-            Some(_) if object != 0 => "nonzero object",
-            Some(_) if subgroup != 0 => "nonzero subgroup",
-            _ => return true,
+fn fault_cap() -> usize {
+    #[cfg(test)]
+    {
+        let cap = test_hooks::FAULT_CAP.load(Ordering::SeqCst);
+        if cap > 0 {
+            return cap;
+        }
+    }
+    FAULT_CAP
+}
+
+/// Twice the stream credit this endpoint grants: a run within its own credit
+/// cannot reach it, and an excess is refused as a fault (CR4).
+fn stream_task_bound(limits: &Value) -> usize {
+    #[cfg(test)]
+    {
+        let bound = test_hooks::STREAM_TASK_BOUND.load(Ordering::SeqCst);
+        if bound > 0 {
+            return bound;
+        }
+    }
+    let uni = limits["initial_max_streams_uni"].as_u64().unwrap_or(100).max(1);
+    2 * uni as usize
+}
+
+/// Every fault: an exact count, the earliest by its own stamp, and rows in
+/// bounded storage with a dropped count (CR1, CR4).
+struct Faults {
+    count: u64,
+    first: Option<(u64, String)>,
+    rows: Vec<Value>,
+    cap: usize,
+    dropped: u64,
+}
+
+impl Faults {
+    fn new(cap: usize) -> Self {
+        Self { count: 0, first: None, rows: Vec::new(), cap, dropped: 0 }
+    }
+
+    fn note(&mut self, t_us: u64, what: impl Into<String>) {
+        self.count += 1;
+        if self.first.as_ref().is_none_or(|(t, _)| t_us < *t) {
+            self.first = Some((t_us, what.into()));
+        }
+    }
+
+    fn row(&mut self, t_us: u64, what: impl Into<String>, row: Value) {
+        self.note(t_us, what);
+        if self.rows.len() < self.cap {
+            self.rows.push(row);
+        } else {
+            self.dropped += 1;
+        }
+    }
+}
+
+type SharedFaults = Arc<Mutex<Faults>>;
+
+/// The transport's report of one stream's end (CR2), stamped on arrival.
+#[derive(Clone, Debug)]
+struct End {
+    kind: &'static str,
+    code: Option<u32>,
+    detail: Option<String>,
+    t_us: u64,
+}
+
+impl End {
+    fn new(end: &WireEnd, t_us: u64) -> Self {
+        let (kind, code, detail) = match end {
+            WireEnd::Fin => ("fin", None, None),
+            WireEnd::Reset { code, in_object } => ("reset", Some(*code), Some(format!("in_object={in_object}"))),
+            WireEnd::MalformedSuffix(d) => ("malformed_suffix", None, Some(d.clone())),
+            WireEnd::TruncatedObject { remaining } => ("truncated", None, Some(format!("{remaining} bytes missing"))),
+            WireEnd::Rejected { object, first } => ("rejected", None, Some(format!("object {object}, first={first}"))),
+            WireEnd::Error(d) => ("error", None, Some(d.clone())),
+            WireEnd::BeforeObject { reason, reset_code } => ("before_object", *reset_code, Some(reason.clone())),
+            WireEnd::Dropped => ("dropped", None, None),
         };
-        self.faults.lock().unwrap().push(json!({"rec":"s2a_rx_error", "track":track.to_string_lossy(),
-            "group":group, "object":object, "reason":reason, "t_us":now_us()}));
-        false
+        Self { kind, code, detail, t_us }
+    }
+
+    /// A run fault when it happened before the local stop. Only a confirmed
+    /// FIN and a DELIVERY_TIMEOUT reset (code 2) are outcomes.
+    fn faulty(&self) -> bool {
+        match self.kind {
+            "fin" => false,
+            "reset" | "before_object" => self.code != Some(2),
+            _ => true,
+        }
+    }
+}
+
+/// One accepted stream, from acceptance (CR3) to its disposition (CR4).
+struct StreamRec {
+    accepted_us: u64,
+    alias: Option<u64>,
+    track: Option<Kind>,
+    group: Option<u64>,
+    admitted_us: Option<u64>,
+    end: Option<End>,
+    discard: Option<(u64, String)>,
+    /// Accounted by a written (or counted-and-dropped) row.
+    disposed: bool,
+    /// A receipt row was written before the end was known.
+    receipt_without_end: bool,
+}
+
+#[derive(Default)]
+struct AuditState {
+    accepted: u64,
+    streams: BTreeMap<u64, StreamRec>,
+    record_cap: usize,
+    records_dropped: u64,
+    /// First admitted stream of each key (CR5: the first is kept).
+    by_key: BTreeMap<(Kind, u64), u64>,
+    groups: BTreeSet<(Kind, u64)>,
+    admitted: u64,
+    rejected: u64,
+    duplicate_ends: u64,
+    /// Pre-object outcomes (DELIVERY_TIMEOUT resets and ends after the stop).
+    outcomes: Vec<Value>,
+    outcome_cap: usize,
+    outcomes_dropped: u64,
+}
+
+/// The sink's subgroup audit (explicit stream ends). Its callbacks run on the
+/// session's tasks; every stamp is taken inside the callback.
+struct SinkAudit {
+    sink: u8,
+    state: Mutex<AuditState>,
+    faults: SharedFaults,
+    /// The local stop instant (0 until set); ends at or after it are excused.
+    stop_us: AtomicU64,
+}
+
+fn kind_of(track: &TrackName) -> Option<Kind> {
+    TRACKS.into_iter().find(|k| k.name().as_bytes() == track.as_ref())
+}
+
+impl SinkAudit {
+    fn after_stop(&self, t_us: u64) -> bool {
+        let stop = self.stop_us.load(Ordering::SeqCst);
+        stop != 0 && t_us >= stop
+    }
+}
+
+impl SubgroupAudit for SinkAudit {
+    fn admit(&self, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool) -> bool {
+        self.admit_stream(0, track, group, subgroup, object, first)
     }
 
     fn interrupted(&self, track: Option<&TrackName>, group: Option<u64>, reason: &str) {
-        self.faults.lock().unwrap().push(json!({"rec":"s2a_rx_interrupt",
-            "track":track.map(|t| t.to_string_lossy()), "group":group, "reason":reason, "t_us":now_us()}));
+        // Not called in explicit mode; kept as a fault should it ever be.
+        let t = now_us();
+        lock(&self.faults).row(t, format!("interrupt: {reason}"), json!({"rec":"s2a_rx_interrupt", "sink":self.sink,
+            "track":track.map(|t| t.to_string_lossy()), "group":group, "reason":reason, "t_us":t, "class":"fault"}));
+    }
+
+    fn explicit_stream_ends(&self) -> bool {
+        true
+    }
+
+    fn accepted(&self) -> u64 {
+        let t = now_us();
+        let mut s = lock(&self.state);
+        s.accepted += 1;
+        let serial = s.accepted;
+        if s.streams.len() < s.record_cap {
+            s.streams.insert(serial, StreamRec {
+                accepted_us: t, alias: None, track: None, group: None, admitted_us: None, end: None, discard: None,
+                disposed: false, receipt_without_end: false,
+            });
+        } else {
+            s.records_dropped += 1;
+            drop(s);
+            lock(&self.faults).note(t, format!("stream record storage exhausted at stream {serial}"));
+        }
+        serial
+    }
+
+    fn admit_stream(&self, serial: u64, track: &TrackName, group: u64, subgroup: u64, object: u64, first: bool)
+        -> bool {
+        let t = now_us();
+        let kind = kind_of(track);
+        let mut s = lock(&self.state);
+        let reason = match kind {
+            None => "unexpected track",
+            Some(_) if !first => "second object",
+            Some(k) if !s.groups.insert((k, group)) => "repeated group",
+            Some(_) if object != 0 => "nonzero object",
+            Some(_) if subgroup != 0 => "nonzero subgroup",
+            Some(k) => {
+                s.admitted += 1;
+                s.by_key.entry((k, group)).or_insert(serial);
+                if let Some(rec) = s.streams.get_mut(&serial) {
+                    rec.admitted_us = Some(t);
+                    rec.track = Some(k);
+                    rec.group = Some(group);
+                }
+                return true;
+            }
+        };
+        s.rejected += 1;
+        if let Some(rec) = s.streams.get_mut(&serial) {
+            rec.track = kind;
+            rec.group = Some(group);
+            // A refused first object: its error row is the stream's disposition.
+            // A refused later object: the first object's receipt is.
+            rec.disposed |= first;
+        }
+        drop(s);
+        lock(&self.faults).row(t, format!("{reason}: {} group {group} object {object}", track.to_string_lossy()),
+            json!({"rec":"s2a_rx_error", "sink":self.sink, "track":track.to_string_lossy(), "group":group,
+                "object":object, "reason":reason, "stream":serial, "t_us":t, "class":"fault"}));
+        false
+    }
+
+    fn stream_end(&self, report: &StreamReport<'_>) {
+        let t = now_us();
+        let end = End::new(report.end, t);
+        let kind = report.track.and_then(kind_of);
+        let mut s = lock(&self.state);
+        let Some(rec) = s.streams.get_mut(&report.serial) else { return };
+        if rec.end.is_some() {
+            // CR5: the first report is kept; a repeat is a fault.
+            s.duplicate_ends += 1;
+            drop(s);
+            lock(&self.faults).note(t, format!("second end report for stream {}", report.serial));
+            return;
+        }
+        rec.alias = report.alias;
+        rec.track = rec.track.or(kind);
+        rec.group = rec.group.or(report.group);
+        rec.end = Some(end.clone());
+        if !matches!(report.end, WireEnd::BeforeObject { .. }) {
+            return;
+        }
+        rec.disposed = true;
+        let accepted_us = rec.accepted_us;
+        let outcome = !end.faulty() || self.after_stop(t);
+        let row = json!({"rec":"s2a_rx_interrupt", "sink":self.sink, "kind":kind, "track":kind,
+            "group":report.group, "alias":report.alias, "reason":end.detail, "reset_code":end.code,
+            "stream":report.serial, "accepted_us":accepted_us, "t_us":t,
+            "class":if outcome { "outcome" } else { "fault" }});
+        if outcome {
+            if s.outcomes.len() < s.outcome_cap {
+                s.outcomes.push(row);
+            } else {
+                s.outcomes_dropped += 1;
+            }
+        } else {
+            drop(s);
+            lock(&self.faults).row(t, format!("stream {} ended before its object: {}", report.serial,
+                end.detail.as_deref().unwrap_or("")), row);
+        }
+    }
+
+    fn stream_discarded(&self, serial: u64, bytes: u64, outcome: &str) {
+        let t = now_us();
+        if let Some(rec) = lock(&self.state).streams.get_mut(&serial) {
+            rec.discard = Some((bytes, outcome.to_owned()));
+        }
+        if outcome == "bound" || outcome.starts_with("error") {
+            lock(&self.faults).note(t, format!("refused stream {serial} discard ended by {outcome} after {bytes} B"));
+        }
+    }
+}
+
+/// What a group's key holds (CR4).
+#[derive(Default)]
+struct Slots {
+    claimed: BTreeMap<(Kind, u64), &'static str>,
+    oop_stored: usize,
+    oop_dropped: u64,
+    refused: u64,
+}
+
+/// Shared by the readers: per-key claims with reserved queue slots, the
+/// out-of-plan bound and the concurrent stream task bound (CR4).
+struct Ctx {
+    sink: u8,
+    planned: BTreeMap<(Kind, u64), usize>,
+    hard: BTreeMap<Kind, usize>,
+    slots: Mutex<Slots>,
+    tx: mpsc::Sender<Capture>,
+    live: AtomicUsize,
+    peak: AtomicUsize,
+    bound: usize,
+    faults: SharedFaults,
+}
+
+impl Ctx {
+    fn fault_row(&self, t_us: u64, reason: &str, key: (Kind, u64), detail: String) {
+        lock(&self.faults).row(t_us, format!("{reason}: {} group {}", key.0.name(), key.1),
+            json!({"rec":"s2a_sink_fault", "sink":self.sink, "kind":key.0, "group":key.1, "reason":reason,
+                "detail":detail, "t_us":t_us, "class":"fault"}));
+    }
+
+    /// Claim the key and a queue slot before the group is read; refuse (and
+    /// count) instead of waiting when a bound is reached.
+    fn spawn_group(self: &Arc<Self>, tasks: &mut JoinSet<()>, kind: Kind, group: SubgroupReader, cutoff: Cutoff)
+        -> Option<(tokio::task::Id, GuardSlot)> {
+        let key = (kind, group.group_id);
+        let t = now_us();
+        let planned = self.planned.get(&key).copied();
+        let mut slots = lock(&self.slots);
+        if slots.claimed.contains_key(&key) {
+            drop(slots);
+            self.fault_row(t, "second group for a claimed key", key, "the first observation is kept".into());
+            return None;
+        }
+        if planned.is_none() && slots.oop_stored >= OOP_CAP {
+            slots.oop_dropped += 1;
+            slots.claimed.insert(key, "oop_dropped");
+            drop(slots);
+            self.fault_row(t, "out-of-plan storage bound", key, format!("{OOP_CAP} out-of-plan receipts already stored"));
+            return None;
+        }
+        let live = self.live.fetch_add(1, Ordering::SeqCst) + 1;
+        if live > self.bound {
+            self.live.fetch_sub(1, Ordering::SeqCst);
+            slots.refused += 1;
+            slots.claimed.insert(key, "refused");
+            drop(slots);
+            self.fault_row(t, "stream task bound", key, format!("{} concurrent stream tasks", self.bound));
+            return None;
+        }
+        self.peak.fetch_max(live, Ordering::SeqCst);
+        let Ok(permit) = self.tx.clone().try_reserve_owned() else {
+            self.live.fetch_sub(1, Ordering::SeqCst);
+            slots.claimed.insert(key, "no_storage");
+            drop(slots);
+            self.fault_row(t, "capture storage exhausted", key, String::new());
+            return None;
+        };
+        if planned.is_none() {
+            slots.oop_stored += 1;
+        }
+        slots.claimed.insert(key, "claimed");
+        drop(slots);
+        let cap = planned.unwrap_or(self.hard[&kind]);
+        let ctx = self.clone();
+        let guard = GuardSlot::default();
+        let stamp = guard.clone();
+        let handle = tasks.spawn(async move {
+            let mut g = TaskGuard { slot: stamp, returned: false };
+            read_one_group(ctx, kind, group, cap, permit, cutoff).await;
+            g.returned = true;
+        });
+        Some((handle.id(), guard))
+    }
+}
+
+/// One group: at most one object (the transport refuses a second one).
+async fn read_one_group(ctx: Arc<Ctx>, kind: Kind, mut group: SubgroupReader, cap: usize,
+                        permit: mpsc::OwnedPermit<Capture>, mut cutoff: Cutoff) {
+    struct Live(Arc<Ctx>);
+    impl Drop for Live {
+        fn drop(&mut self) {
+            self.0.live.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    let _live = Live(ctx.clone());
+    let key = (kind, group.group_id);
+    let next = tokio::select! {
+        biased;
+        _ = cutoff.reached() => None,
+        next = group.next() => Some(next),
+    };
+    match next {
+        None => {
+            lock(&ctx.slots).claimed.insert(key, "unacquired");
+        }
+        Some(Ok(Some(object))) => {
+            let capture = Receipt::new(kind, &group, object.object_id).capture(object, cap, &mut cutoff, None).await;
+            permit.send(capture);
+        }
+        Some(Ok(None)) => ctx.fault_row(now_us(), "subgroup ended without an object", key, String::new()),
+        // CR5: a failing group is recorded; its track keeps being read.
+        Some(Err(error)) => ctx.fault_row(now_us(), "subgroup error", key, error.to_string()),
+    }
+}
+
+/// Exceptional exit witness: stamps a drop without return (panic, abort).
+type GuardSlot = Arc<Mutex<Option<(u64, bool)>>>;
+
+struct TaskGuard {
+    slot: GuardSlot,
+    returned: bool,
+}
+
+impl Drop for TaskGuard {
+    fn drop(&mut self) {
+        if !self.returned {
+            lock(&self.slot).get_or_insert((now_us(), std::thread::panicking()));
+        }
+    }
+}
+
+/// How a reader's own work ended.
+enum ReaderEnd {
+    /// Observed the cutoff (horizon or local stop).
+    Stopped,
+    /// The track ended before its first subgroup (S4).
+    Empty,
+    /// The track ended after subgroups (the peer ended it).
+    TrackEnded,
+    Failed(String),
+}
+
+/// One track's reader. `end_us` is stamped when its own work ends, inside
+/// the task; the group tasks are joined afterwards.
+async fn read_sink_track(kind: Kind, track: TrackReader, ctx: Arc<Ctx>, mut cutoff: Cutoff) -> (ReaderEnd, u64) {
+    let mode = tokio::select! {
+        biased;
+        _ = cutoff.reached() => return (ReaderEnd::Stopped, now_us()),
+        mode = track.mode() => mode,
+    };
+    let mut groups = match mode {
+        Err(ServeError::Done) => return (ReaderEnd::Empty, now_us()),
+        Err(error) => return (ReaderEnd::Failed(error.to_string()), now_us()),
+        Ok(TrackReaderMode::Subgroups(groups)) => groups,
+        Ok(_) => return (ReaderEnd::Failed("expected a subgroup track".into()), now_us()),
+    };
+    let mut tasks = JoinSet::new();
+    let mut guards: BTreeMap<tokio::task::Id, GuardSlot> = BTreeMap::new();
+    // A group task that panics or is aborted is stamped by its own guard.
+    let joined_fault = |guards: &mut BTreeMap<tokio::task::Id, GuardSlot>, joined: Result<(tokio::task::Id, ()), tokio::task::JoinError>| {
+        let id = match &joined { Ok((id, ())) => *id, Err(e) => e.id() };
+        let guard = guards.remove(&id);
+        if let Err(join) = joined {
+            let stamp = guard.and_then(|g| *lock(&g)).map_or_else(now_us, |g| g.0);
+            lock(&ctx.faults).note(stamp, format!("{} group task did not end by itself: {join}", kind.name()));
+        }
+    };
+    let end = loop {
+        tokio::select! {
+            biased;
+            _ = cutoff.reached() => break (ReaderEnd::Stopped, now_us()),
+            Some(joined) = tasks.join_next_with_id(), if !tasks.is_empty() => joined_fault(&mut guards, joined),
+            next = groups.next() => match next {
+                Ok(Some(group)) => {
+                    if let Some((id, guard)) = ctx.spawn_group(&mut tasks, kind, group, cutoff.clone()) {
+                        guards.insert(id, guard);
+                    }
+                }
+                Ok(None) | Err(ServeError::Done) => break (ReaderEnd::TrackEnded, now_us()),
+                Err(error) => break (ReaderEnd::Failed(error.to_string()), now_us()),
+            }
+        }
+    };
+    while let Some(joined) = tasks.join_next_with_id().await {
+        joined_fault(&mut guards, joined);
+    }
+    end
+}
+
+enum How {
+    Stopped,
+    Session(String),
+    Reader(ReaderEnd),
+}
+
+struct TaskEnd {
+    name: String,
+    end_us: u64,
+    exit_us: u64,
+    how: How,
+}
+
+type Joined = Result<(tokio::task::Id, TaskEnd), tokio::task::JoinError>;
+
+/// The session task and the readers, each spawned with its guard (CR1).
+struct Tasks {
+    network: JoinSet<TaskEnd>,
+    readers: JoinSet<TaskEnd>,
+    names: BTreeMap<tokio::task::Id, (String, bool, GuardSlot)>,
+    net_stop: watch::Sender<bool>,
+    net_stop_us: Option<u64>,
+    /// The readers' local stop: the horizon, or an earlier stop decision.
+    reader_stop_us: Option<u64>,
+    joined: Vec<Joined>,
+    drains: Vec<Value>,
+}
+
+impl Tasks {
+    fn new() -> Self {
+        Self { network: JoinSet::new(), readers: JoinSet::new(), names: BTreeMap::new(),
+            net_stop: watch::channel(false).0, net_stop_us: None, reader_stop_us: None, joined: Vec::new(),
+            drains: Vec::new() }
+    }
+
+    fn spawn_in(&mut self, network: bool, name: String,
+                work: impl std::future::Future<Output = TaskEnd> + Send + 'static) {
+        let slot = GuardSlot::default();
+        let stamp = slot.clone();
+        let task = async move {
+            let mut guard = TaskGuard { slot: stamp, returned: false };
+            let end = work.await;
+            guard.returned = true;
+            end
+        };
+        let set = if network { &mut self.network } else { &mut self.readers };
+        let handle = set.spawn(task);
+        self.names.insert(handle.id(), (name, network, slot));
+    }
+
+    /// The session's own work is polled first, so a result that is ready
+    /// when the stop arrives is reported as its own end.
+    fn spawn_session(&mut self, session: Session) {
+        let mut stop = self.net_stop.subscribe();
+        self.spawn_in(true, "session".into(), async move {
+            let how = tokio::select! {
+                biased;
+                result = session.run() => How::Session(format!("{result:?}")),
+                _ = stop.wait_for(|s| *s) => How::Stopped,
+            };
+            let now = now_us();
+            TaskEnd { name: "session".into(), end_us: now, exit_us: now, how }
+        });
+    }
+
+    fn spawn_reader(&mut self, kind: Kind, track: TrackReader, ctx: Arc<Ctx>, cutoff: Cutoff) {
+        let name = format!("reader {}", kind.name());
+        let task_name = name.clone();
+        self.spawn_in(false, name, async move {
+            let (end, end_us) = read_sink_track(kind, track, ctx, cutoff).await;
+            let how = match end {
+                ReaderEnd::Stopped => How::Stopped,
+                other => How::Reader(other),
+            };
+            TaskEnd { name: task_name, end_us, exit_us: now_us(), how }
+        });
+    }
+
+    fn keep(&mut self, joined: Joined) {
+        self.joined.push(joined);
+    }
+
+    /// Signal one set (the caller records the stop first), join it under an
+    /// absolute deadline, abort and collect under a second one; nothing here
+    /// writes evidence or can fail (CR1).
+    async fn drain(&mut self, network: bool) {
+        let start = now_us();
+        let deadline = start + DRAIN_BOUND_US;
+        let set = if network { &mut self.network } else { &mut self.readers };
+        let (mut timed_out, mut abort_timed_out) = (false, false);
+        let mut got = Vec::new();
+        for (limit, aborting) in [(deadline, false), (deadline + DRAIN_BOUND_US, true)] {
+            if aborting {
+                if !timed_out {
+                    break;
+                }
+                set.abort_all();
+            }
+            while !set.is_empty() {
+                let next = tokio::select! {
+                    biased;
+                    joined = set.join_next_with_id() => joined,
+                    _ = until(limit) => {
+                        if aborting { abort_timed_out = true } else { timed_out = true }
+                        break;
+                    }
+                };
+                match next {
+                    Some(j) => got.push(j),
+                    None => break,
+                }
+            }
+        }
+        if !set.is_empty() {
+            set.detach_all();
+        }
+        let seen: BTreeSet<tokio::task::Id> = got.iter().chain(self.joined.iter())
+            .map(|j| match j { Ok((id, _)) => *id, Err(e) => e.id() }).collect();
+        let unjoined: Vec<String> = self.names.iter()
+            .filter(|(id, (_, net, _))| *net == network && !seen.contains(id))
+            .map(|(_, (name, _, _))| name.clone()).collect();
+        self.joined.extend(got);
+        self.drains.push(json!({"rec":"s2a_sink_task_drain", "set":if network { "network" } else { "readers" },
+            "stop_us":if network { self.net_stop_us } else { self.reader_stop_us }, "bound_us":DRAIN_BOUND_US,
+            "timed_out":timed_out, "abort_timed_out":abort_timed_out, "unjoined":unjoined,
+            "elapsed_us":now_us().saturating_sub(start)}));
+    }
+
+    /// The one classifier for every join (CR1). A stop-observed end is
+    /// excused only at or after its recorded stop; a session's own end never
+    /// is; a reader's own end is an outcome before the stop (S4 empty track,
+    /// or a track the peer ended) unless it failed.
+    fn classify(&self, faults: &SharedFaults, sink: u8) -> (Vec<Value>, Vec<(Kind, u64)>) {
+        let mut rows = Vec::new();
+        let mut empty = Vec::new();
+        for joined in &self.joined {
+            let joined_us = now_us();
+            match joined {
+                Ok((_, end)) => {
+                    let stop = if end.name == "session" { self.net_stop_us } else { self.reader_stop_us };
+                    let before_stop = stop.is_none_or(|s| end.end_us < s);
+                    let (how, result, class, why) = match &end.how {
+                        How::Stopped if !before_stop => ("stopped", None, "excused", None),
+                        How::Stopped => ("stopped", None, "fault", Some("ended on the stop branch before the local stop".to_owned())),
+                        How::Session(r) => ("own", Some(r.clone()), "fault",
+                            Some(format!("the relay session ended by itself: {r}"))),
+                        How::Reader(ReaderEnd::Failed(e)) => ("own", Some(e.clone()), "fault",
+                            Some(format!("track reader failed: {e}"))),
+                        How::Reader(ReaderEnd::Empty) if before_stop => {
+                            if let Some(kind) = TRACKS.into_iter().find(|k| end.name == format!("reader {}", k.name())) {
+                                empty.push((kind, end.end_us));
+                            }
+                            ("own", Some("empty track".to_owned()), "outcome", None)
+                        }
+                        How::Reader(ReaderEnd::TrackEnded) if before_stop =>
+                            ("own", Some("track ended by the peer".to_owned()), "outcome", None),
+                        How::Reader(_) => ("own", Some("ended at the stop".to_owned()), "excused", None),
+                    };
+                    if let Some(why) = why {
+                        lock(faults).note(end.end_us, format!("{} at {}: {why}", end.name, end.end_us));
+                    }
+                    rows.push(json!({"rec":"s2a_sink_task_end", "sink":sink, "task":end.name, "end_us":end.end_us,
+                        "exit_us":end.exit_us, "stop_us":stop, "how":how, "result":result, "class":class,
+                        "joined_us":joined_us}));
+                }
+                Err(join) => {
+                    let (name, guard) = match self.names.get(&join.id()) {
+                        Some((name, _, slot)) => (name.clone(), *lock(slot)),
+                        None => ("unknown task".to_owned(), None),
+                    };
+                    let how = if join.is_panic() { "panic" } else if join.is_cancelled() { "aborted" } else { "join_error" };
+                    let stamp = guard.map_or(joined_us, |g| g.0);
+                    lock(faults).note(stamp, format!("{name} did not end by itself ({how}): {join}"));
+                    rows.push(json!({"rec":"s2a_sink_task_end", "sink":sink, "task":name, "end_us":guard.map(|g| g.0),
+                        "guard_panicking":guard.map(|g| g.1), "how":how, "result":join.to_string(), "class":"fault",
+                        "joined_us":joined_us}));
+                }
+            }
+        }
+        (rows, empty)
     }
 }
 
@@ -142,166 +799,457 @@ struct Totals {
     /// Tracks that ended before their first subgroup (S4); reconciled
     /// against the publisher's actual exposures (zero) after the run.
     empty_tracks: usize,
+    /// Receipts that reached the recorder but were not written (CR4).
+    not_written: usize,
 }
 
-/// S4: a track that ends before its first subgroup is recorded as an empty
-/// track (the publisher's exposures for it must be zero, checked after the
-/// run). A track closed with an error, or ended after its first subgroup
-/// with an error, stays a failure through the shared capture code.
-async fn read_sink_track(kind: Kind, track: TrackReader, caps: Caps, cutoff: Cutoff,
-                         output: mpsc::Sender<Capture>, horizon: u64) -> Result<Option<(Kind, u64)>> {
-    let mode = tokio::select! {
-        biased;
-        _ = until(horizon) => return Ok(None),
-        mode = track.mode() => mode,
-    };
-    match mode {
-        Err(ServeError::Done) => return Ok(Some((kind, now_us()))),
-        Err(error) => return Err(error.into()),
-        Ok(_) => {}
+/// The only writer of the sink's file (CR4): a row is counted only after it
+/// was handed to the file without error; after one failure nothing else is
+/// written except the footer, on a line of its own.
+struct Rows<'a> {
+    log: &'a mut Log,
+    written: u64,
+    /// Rows that failed or were refused after the first failure.
+    unwritten: u64,
+    failed: Option<String>,
+}
+
+impl Rows<'_> {
+    fn put(&mut self, row: Value) -> Result<()> {
+        if let Some(failure) = &self.failed {
+            self.unwritten += 1;
+            bail!("sink log unusable after an earlier write failure: {failure}");
+        }
+        #[cfg(test)]
+        if row["rec"] == "s2a_rx" || row["rec"] == "s2a_rx_partial" {
+            if let Err(error) = test_hooks::fail_row() {
+                self.unwritten += 1;
+                self.failed = Some(format!("{error:#}"));
+                return Err(error);
+            }
+        }
+        match self.log.row(row) {
+            Ok(()) => {
+                self.written += 1;
+                Ok(())
+            }
+            Err(error) => {
+                self.unwritten += 1;
+                self.failed = Some(format!("{error:#}"));
+                Err(error)
+            }
+        }
     }
-    read_track_caps(kind, track, caps, cutoff, output, None).await.map(|()| None)
+
+    fn flush(&mut self) -> Result<()> {
+        if self.failed.is_some() {
+            return Ok(());
+        }
+        self.log.flush().inspect_err(|error| self.failed = Some(format!("{error:#}")))
+    }
+}
+
+struct Recorder<'a, 'b> {
+    rows: &'b mut Rows<'a>,
+    totals: Totals,
+    ledger: &'b BTreeMap<(Kind, u64), Row>,
+    audit: Arc<SinkAudit>,
+    faults: SharedFaults,
+    sink: u8,
+}
+
+impl Recorder<'_, '_> {
+    /// Write one receipt with its explicit stream end (CR2). Faults are
+    /// counted whether or not the row can be written; totals only after it was.
+    fn record(&mut self, capture: Capture) -> Result<()> {
+        let Capture { receipt, terminal: reader_terminal, final_us } = capture;
+        #[cfg(test)]
+        test_hooks::stall(receipt.kind, receipt.group);
+        let key = (receipt.kind, receipt.group);
+        let expected = self.ledger.get(&key);
+        let (serial, accepted_us, admitted_us, end) = {
+            let s = lock(&self.audit.state);
+            let serial = s.by_key.get(&key).copied();
+            let rec = serial.and_then(|n| s.streams.get(&n));
+            (serial, rec.map(|r| r.accepted_us), rec.and_then(|r| r.admitted_us), rec.and_then(|r| r.end.clone()))
+        };
+        let stop = self.audit.stop_us.load(Ordering::SeqCst);
+        let before_stop = |t: u64| stop == 0 || t < stop;
+        let mut faults: Vec<(u64, String)> = Vec::new();
+        let full = receipt.partial.is_none();
+        let terminal: String = match (full, reader_terminal, end.as_ref()) {
+            (true, "end", Some(e)) if e.kind == "fin" => "end".into(),
+            (true, "reset", Some(e)) if e.kind == "reset" => "reset".into(),
+            (true, "reset", Some(e)) if e.kind == "rejected" => "rejected_suffix".into(),
+            (true, _, Some(e)) if e.kind == "malformed_suffix" => "malformed_suffix".into(),
+            (true, "unconfirmed", _) => "unconfirmed".into(),
+            (true, "end", None) => "eof_unconfirmed".into(),
+            (true, "reset", None) => "reset_unreported".into(),
+            (true, _, Some(e)) => e.kind.into(),
+            (false, _, Some(e)) => e.kind.into(),
+            (false, _, None) => "partial".into(),
+            (true, other, None) => other.into(),
+        };
+        match end.as_ref() {
+            Some(e) if e.faulty() && before_stop(e.t_us) => faults.push((e.t_us,
+                format!("stream end {}{}", e.kind, e.code.map(|c| format!(" code {c}")).unwrap_or_default()))),
+            Some(_) => {}
+            None if full && reader_terminal != "unconfirmed" => faults.push((final_us.unwrap_or(receipt.end_us),
+                format!("object terminal {reader_terminal} without a reported stream end"))),
+            None if !full && before_stop(receipt.end_us) =>
+                faults.push((receipt.end_us, "partial object without a reported stream end".to_owned())),
+            None => {}
+        }
+        if serial.is_none() {
+            faults.push((receipt.end_us, "receipt of a key without an admitted stream".to_owned()));
+        }
+        let mut row = json!({"sink":self.sink, "kind":receipt.kind, "group":receipt.group, "subgroup":receipt.subgroup,
+            "object":receipt.object, "bytes":receipt.bytes, "first_byte_us":receipt.first_byte_us,
+            "last_byte_us":receipt.last_byte_us, "t_us":receipt.end_us, "label":super::s2a::LABEL,
+            "stream":serial, "accepted_us":accepted_us, "admitted_us":admitted_us,
+            "wire_end":end.as_ref().map(|e| e.kind), "wire_end_us":end.as_ref().map(|e| e.t_us),
+            "wire_end_detail":end.as_ref().and_then(|e| e.detail.clone()),
+            "reset_code":end.as_ref().and_then(|e| e.code), "reader_terminal":reader_terminal,
+            "planned":expected.is_some()});
+        let mut content_ok = false;
+        if let Some(reason) = &receipt.partial {
+            row["rec"] = json!("s2a_rx_partial");
+            row["reason"] = json!(reason);
+            row["planned_bytes"] = json!(expected.map(|r| r.bytes));
+        } else {
+            let hdr_ok = expected.is_some_and(|r| receipt.object == 0 && receipt.subgroup == 0
+                && receipt.bytes == r.bytes as usize && receipt.data.get(..HDR) == Some(r.header().as_slice()));
+            let hash_ok = expected.is_some_and(|r| receipt.bytes == r.bytes as usize
+                && receipt.data.get(HDR..).is_some_and(|body| hash(body) == r.payload_sha256));
+            content_ok = hdr_ok && hash_ok;
+            if expected.is_none() {
+                faults.push((receipt.end_us, "out-of-plan key".to_owned()));
+            } else if !content_ok {
+                faults.push((receipt.end_us, "receipt does not match its planned header or body".to_owned()));
+            }
+            row["rec"] = json!("s2a_rx");
+            row["completed_us"] = json!(receipt.end_us);
+            row["final_us"] = json!(final_us);
+            row["hdr_ok"] = json!(hdr_ok);
+            row["hash_ok"] = json!(hash_ok);
+            row["ref_us"] = json!(expected.map(|r| r.ref_us));
+        }
+        row["terminal"] = json!(terminal);
+        row["class"] = json!(if faults.is_empty() { "outcome" } else { "fault" });
+        row["fault"] = json!(if faults.is_empty() { None } else {
+            Some(faults.iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>().join("; ")) });
+        for (stamp, what) in &faults {
+            lock(&self.faults).note(*stamp, format!("{} group {}: {what}", receipt.kind.name(), receipt.group));
+        }
+        if let Err(error) = self.rows.put(row) {
+            self.totals.not_written += 1;
+            return Err(error);
+        }
+        if let Some(n) = serial {
+            if let Some(rec) = lock(&self.audit.state).streams.get_mut(&n) {
+                rec.disposed = true;
+                rec.receipt_without_end = end.is_none();
+            }
+        }
+        self.totals.rx += 1;
+        if receipt.partial.is_some() {
+            self.totals.partials += 1;
+        } else {
+            self.totals.invalid += usize::from(!content_ok);
+            self.totals.complete_ok += usize::from(content_ok);
+        }
+        self.totals.out_of_plan += usize::from(expected.is_none());
+        Ok(())
+    }
+}
+
+/// Everything the footer reports beyond the totals.
+#[derive(Default)]
+struct Report {
+    stop_us: Option<u64>,
+    stop_cause: Option<String>,
+    oop: Value,
+    stream_tasks: Value,
+    streams: Value,
 }
 
 pub async fn sink(args: Sink) -> Result<()> {
     let common = &args.common;
     let mut log = Log::new(common, &args.out)?;
+    let mut rows = Rows { log: &mut log, written: 0, unwritten: 0, failed: None };
     let mut totals = Totals::default();
+    let mut report = Report::default();
     let mut ledger_sha256 = None;
     let horizon = common.t0_us + args.horizon_rel_us;
-    let result: Result<()> = async {
-        let namespace = common.validate()?;
-        let raw = std::fs::read(&args.ledger).with_context(|| format!("read {}", args.ledger.display()))?;
-        ledger_sha256 = Some(hash(&raw));
-        let mut ledger = BTreeMap::new();
-        for line in raw.split(|&b| b == b'\n').filter(|l| !l.is_empty()) {
-            let row: Row = serde_json::from_slice(line)?;
-            ensure!(row.bytes as usize >= HDR && row.group == u64::from(row.index), "invalid ledger row");
-            ensure!(ledger.insert((row.kind, row.group), row).is_none(), "duplicate ledger key");
-        }
-        ensure!(ledger.len() == 720, "expected 720 planned keys, found {}", ledger.len());
-        let caps: BTreeMap<Kind, Caps> = TRACKS.into_iter().map(|kind| {
-            let sizes: BTreeMap<u64, usize> = ledger.iter().filter(|(k, _)| k.0 == kind)
-                .map(|(k, r)| (k.1, r.bytes as usize)).collect();
-            let hard = sizes.values().copied().max().unwrap_or(HDR);
-            (kind, Caps::PerGroup(Arc::new(sizes), hard))
-        }).collect();
-        log.row(json!({"rec":"s2a_sink_start", "sink":args.sink, "t_us":now_us(), "ledger_sha256":ledger_sha256,
-            "caps":"exact ledger size per key; hard maximum = largest planned size of the track",
-            "hard_max":TRACKS.map(|k| caps[&k].of(u64::MAX))}))?;
-        log.flush()?;
-        let deadline = common.t0_us.checked_add_signed(args.subscribe_deadline_rel_us).context("deadline")?;
-        let (_endpoint, session, _, mut subscriber) = common.connect(deadline, &mut log).await?;
-        let audit = Arc::new(Audit::default());
-        subscriber.audit_subgroups(audit.clone())?;
-        let mut network = JoinSet::new();
-        network.spawn(session.run());
-        let (tx, mut rx) = mpsc::channel::<Capture>(ledger.len() + 64);
-        let (cancel, cutoff) = Cutoff::new(horizon);
-        let mut readers = JoinSet::new();
-        let mut handles = Vec::new();
-        let mut result: Result<()> = async {
-            for kind in TRACKS {
-                let (handle, reader) = tokio::select! {
-                    end = network.join_next() => bail!("relay session ended before subscribe: {end:?}"),
-                    accepted = subscribe(&mut subscriber, &namespace, kind, deadline) => accepted?,
-                };
-                log.row(json!({"rec":"s2a_sub_ok", "sink":args.sink, "track":kind,
-                    "request_id":handle.info.id, "t_us":now_us()}))?;
-                log.flush()?;
-                handles.push(handle);
-                readers.spawn(read_sink_track(kind, reader, caps[&kind].clone(), cutoff.clone(), tx.clone(), horizon));
-            }
-            loop {
-                tokio::select! {
-                    biased;
-                    _ = until(horizon) => break Ok(()),
-                    end = network.join_next() => break Err(anyhow::anyhow!("relay session ended: {end:?}")),
-                    Some(task) = readers.join_next(), if !readers.is_empty() => {
-                        if let Some((kind, at)) = task?? {
-                            totals.empty_tracks += 1;
-                            log.row(json!({"rec":"s2a_empty_track", "sink":args.sink, "track":kind, "t_us":at,
-                                "meaning":"ended before its first subgroup; legitimate only if the publisher exposed nothing on this track",
-                                "label":super::s2a::LABEL}))?;
-                            log.flush()?;
-                        }
-                    }
-                    Some(capture) = rx.recv() => record(&mut log, &mut totals, &ledger, args.sink, capture)?,
-                }
-            }
-        }.await;
-        cancel.send_replace(true);
-        drop(tx);
-        network.shutdown().await;
-        drop(handles);
-        while let Some(task) = readers.join_next().await {
-            match task.map_err(anyhow::Error::from).and_then(|r| r) {
-                Ok(Some((kind, at))) => {
-                    totals.empty_tracks += 1;
-                    result = result.and(log.row(json!({"rec":"s2a_empty_track", "sink":args.sink, "track":kind,
-                        "t_us":at, "meaning":"ended before its first subgroup; legitimate only if the publisher exposed nothing on this track",
-                        "label":super::s2a::LABEL})));
-                }
-                Ok(None) => {}
-                Err(error) => result = result.and(Err(error)),
-            }
-        }
-        while let Some(capture) = rx.recv().await {
-            result = result.and(record(&mut log, &mut totals, &ledger, args.sink, capture));
-        }
-        for row in std::mem::take(&mut *audit.faults.lock().unwrap()) {
-            if row["rec"] == "s2a_rx_interrupt" { totals.interrupts += 1 } else { totals.errors += 1 }
-            result = result.and(log.row(row));
-        }
-        result
-    }.await;
-    let reason = result.as_ref().err().map(|e| format!("{e:#}"));
-    log.row(json!({"rec":"s2a_sink_done", "sink":args.sink, "status":if result.is_ok() {"ok"} else {"error"},
-        "reason":reason, "totals":totals, "ledger_sha256":ledger_sha256, "read_horizon_us":horizon,
-        "configured_limits":log.configured_limits, "label":super::s2a::LABEL, "t_us":now_us()}))?;
-    log.flush()?;
-    result
+    let faults: SharedFaults = Arc::new(Mutex::new(Faults::new(fault_cap())));
+    let mut configured_limits = Value::Null;
+    let result = run(&args, &mut rows, &mut totals, &mut report, &mut ledger_sha256, &faults, horizon,
+        &mut configured_limits).await;
+    if let Err(error) = &result {
+        lock(&faults).note(now_us(), format!("{error:#}"));
+    }
+    let flushed = rows.flush();
+    let f = lock(&faults);
+    let status = if result.is_ok() && f.count == 0 && rows.failed.is_none() && flushed.is_ok() { "ok" } else { "error" };
+    let reason = match (&result, &f.first, &rows.failed) {
+        (_, Some((_, what)), _) => Some(what.clone()),
+        (Err(error), None, _) => Some(format!("{error:#}")),
+        (Ok(()), None, Some(failure)) => Some(format!("sink log write failure: {failure}")),
+        _ => None,
+    };
+    let footer = json!({"rec":"s2a_sink_done", "sink":args.sink, "status":status, "reason":reason,
+        "first_fault":f.first.as_ref().map(|(t, what)| json!({"t_us":t, "what":what})),
+        "faults":f.count, "fault_rows_dropped":f.dropped, "rows_written":rows.written, "rows_unwritten":rows.unwritten,
+        "write_failure":rows.failed, "totals":totals, "ledger_sha256":ledger_sha256, "read_horizon_us":horizon,
+        "stop_us":report.stop_us, "stop_cause":report.stop_cause, "out_of_plan":report.oop,
+        "stream_tasks":report.stream_tasks, "streams":report.streams, "explicit_stream_ends":true,
+        "configured_limits":configured_limits, "label":super::s2a::LABEL, "t_us":now_us()});
+    let reason_text = reason.clone();
+    drop(f);
+    // The footer goes on a line of its own even after a failed write.
+    if rows.failed.is_some() {
+        let _ = rows.log.file.write_all(b"\n");
+    }
+    rows.log.row(footer)?;
+    rows.log.flush()?;
+    match (result, status) {
+        (Err(error), _) => Err(error),
+        (Ok(()), "ok") => Ok(()),
+        (Ok(()), _) => bail!("{}", reason_text.unwrap_or_else(|| "sink fault".into())),
+    }
 }
 
-fn record(log: &mut Log, totals: &mut Totals, ledger: &BTreeMap<(Kind, u64), Row>, sink: u8, capture: Capture)
-    -> Result<()> {
-    let Capture { receipt, terminal, final_us } = capture;
-    #[cfg(test)]
-    test_hooks::stall(receipt.kind, receipt.group);
-    let key = (receipt.kind, receipt.group);
-    let expected = ledger.get(&key);
-    totals.rx += 1;
-    let mut row = json!({"sink":sink, "kind":receipt.kind, "group":receipt.group, "subgroup":receipt.subgroup,
-        "object":receipt.object, "bytes":receipt.bytes, "first_byte_us":receipt.first_byte_us,
-        "last_byte_us":receipt.last_byte_us, "t_us":receipt.end_us, "label":super::s2a::LABEL});
-    if expected.is_none() {
-        totals.out_of_plan += 1;
+#[allow(clippy::too_many_arguments)]
+async fn run(args: &Sink, rows: &mut Rows<'_>, totals: &mut Totals, report: &mut Report,
+             ledger_sha256: &mut Option<String>, faults: &SharedFaults, horizon: u64,
+             configured_limits: &mut Value) -> Result<()> {
+    let common = &args.common;
+    let namespace = common.validate()?;
+    let raw = std::fs::read(&args.ledger).with_context(|| format!("read {}", args.ledger.display()))?;
+    *ledger_sha256 = Some(hash(&raw));
+    let mut ledger = BTreeMap::new();
+    for line in raw.split(|&b| b == b'\n').filter(|l| !l.is_empty()) {
+        let row: Row = serde_json::from_slice(line)?;
+        ensure!(row.bytes as usize >= HDR && row.group == u64::from(row.index), "invalid ledger row");
+        ensure!(ledger.insert((row.kind, row.group), row).is_none(), "duplicate ledger key");
     }
-    if let Some(reason) = receipt.partial {
-        totals.partials += 1;
-        row["rec"] = json!("s2a_rx_partial");
-        row["reason"] = json!(reason);
-        row["planned_bytes"] = json!(expected.map(|r| r.bytes));
-        #[cfg(test)]
-        test_hooks::fail_row()?;
-        return log.row(row);
+    ensure!(ledger.len() == 720, "expected 720 planned keys, found {}", ledger.len());
+    let planned: BTreeMap<(Kind, u64), usize> = ledger.iter().map(|(k, r)| (*k, r.bytes as usize)).collect();
+    let hard: BTreeMap<Kind, usize> = TRACKS.into_iter().map(|kind| {
+        (kind, planned.iter().filter(|(k, _)| k.0 == kind).map(|(_, b)| *b).max().unwrap_or(HDR))
+    }).collect();
+    rows.put(json!({"rec":"s2a_sink_start", "sink":args.sink, "t_us":now_us(), "ledger_sha256":ledger_sha256,
+        "caps":"exact ledger size per key; hard maximum = largest planned size of the track",
+        "hard_max":TRACKS.map(|k| hard[&k]), "out_of_plan_cap":OOP_CAP, "fault_row_cap":lock(faults).cap,
+        "discard_limit_bytes":AUDIT_DISCARD_LIMIT, "explicit_stream_ends":true,
+        "stream_task_bound":"twice the applied initial_max_streams_uni (footer)", "label":super::s2a::LABEL}))?;
+    rows.flush()?;
+    let deadline = common.t0_us.checked_add_signed(args.subscribe_deadline_rel_us).context("deadline")?;
+    let (_endpoint, session, _, mut subscriber) = common.connect(deadline, &mut *rows.log).await?;
+    *configured_limits = rows.log.configured_limits.clone();
+    let bound = stream_task_bound(configured_limits);
+    report.stream_tasks = json!({"bound":bound, "peak":0, "refused":0});
+    let audit = Arc::new(SinkAudit {
+        sink: args.sink,
+        state: Mutex::new(AuditState {
+            record_cap: 2 * ledger.len() + OOP_CAP + FAULT_CAP + 256,
+            outcome_cap: ledger.len(),
+            ..Default::default()
+        }),
+        faults: faults.clone(),
+        stop_us: AtomicU64::new(horizon),
+    });
+    subscriber.audit_subgroups(audit.clone())?;
+    let (tx, mut rx) = mpsc::channel::<Capture>(ledger.len() + OOP_CAP);
+    let ctx = Arc::new(Ctx { sink: args.sink, planned, hard, slots: Mutex::default(), tx, live: AtomicUsize::new(0),
+        peak: AtomicUsize::new(0), bound, faults: faults.clone() });
+    let mut tasks = Tasks::new();
+    tasks.spawn_session(session);
+    let (cancel, cutoff) = Cutoff::new(horizon);
+    let mut handles = Vec::new();
+    let mut recorder = Recorder { rows, totals: Totals::default(), ledger: &ledger, audit: audit.clone(),
+        faults: faults.clone(), sink: args.sink };
+    // Subscribe, then observe until the horizon. An own end of the session or
+    // a failed write stops intake early; every result is kept for the join.
+    let early: Result<Option<(u64, String)>> = async {
+        for kind in TRACKS {
+            let (handle, reader) = tokio::select! {
+                Some(joined) = tasks.network.join_next_with_id(), if !tasks.network.is_empty() => {
+                    tasks.keep(joined);
+                    return Ok(Some((now_us(), format!("relay session ended before the {} SUBSCRIBE", kind.name()))));
+                }
+                accepted = subscribe(&mut subscriber, &namespace, kind, deadline) => accepted?,
+            };
+            recorder.rows.put(json!({"rec":"s2a_sub_ok", "sink":args.sink, "track":kind,
+                "request_id":handle.info.id, "t_us":now_us()}))?;
+            recorder.rows.flush()?;
+            handles.push(handle);
+            tasks.spawn_reader(kind, reader, ctx.clone(), cutoff.clone());
+        }
+        loop {
+            tokio::select! {
+                biased;
+                Some(joined) = tasks.network.join_next_with_id(), if !tasks.network.is_empty() => {
+                    tasks.keep(joined);
+                    break Ok(Some((now_us(), "relay session ended".to_owned())));
+                }
+                _ = until(horizon) => break Ok(None),
+                Some(joined) = tasks.readers.join_next_with_id(), if !tasks.readers.is_empty() => tasks.keep(joined),
+                Some(capture) = rx.recv() => {
+                    if let Err(error) = recorder.record(capture) {
+                        let t = now_us();
+                        lock(faults).note(t, format!("{error:#}"));
+                        break Ok(Some((t, "row write failure".to_owned())));
+                    }
+                }
+            }
+        }
+    }.await;
+    // The local stop: recorded before it is signalled. Readers stop at the
+    // horizon on their own; an earlier decision moves their stop forward.
+    let (decided, cause) = match &early {
+        Ok(Some((t, cause))) => (*t, cause.clone()),
+        Ok(None) => (horizon, "read horizon".to_owned()),
+        Err(error) => (now_us(), format!("{error:#}")),
+    };
+    let stop_us = decided.min(horizon);
+    report.stop_us = Some(stop_us);
+    report.stop_cause = Some(cause);
+    audit.stop_us.store(stop_us, Ordering::SeqCst);
+    tasks.reader_stop_us = Some(stop_us);
+    cancel.send_replace(true);
+    tasks.drain(false).await;
+    // Subscriptions stay open until the session is joined, so a stream end
+    // reported during its shutdown still resolves its alias (CR3).
+    tasks.net_stop_us = Some(now_us());
+    tasks.net_stop.send_replace(true);
+    tasks.drain(true).await;
+    drop(handles);
+    let peak = ctx.peak.load(Ordering::SeqCst);
+    let (oop_stored, oop_dropped, refused, claims) = {
+        let slots = lock(&ctx.slots);
+        (slots.oop_stored, slots.oop_dropped, slots.refused, slots.claimed.clone())
+    };
+    drop(ctx);
+    // Receipts already in the queue (their senders are gone or detached).
+    while let Ok(capture) = rx.try_recv() {
+        if recorder.rows.failed.is_some() {
+            recorder.totals.not_written += 1;
+            continue;
+        }
+        if let Err(error) = recorder.record(capture) {
+            lock(faults).note(now_us(), format!("{error:#}"));
+        }
     }
-    let hdr_ok = expected.is_some_and(|r| receipt.object == 0 && receipt.subgroup == 0
-        && receipt.bytes == r.bytes as usize && receipt.data.get(..HDR) == Some(r.header().as_slice()));
-    let hash_ok = expected.is_some_and(|r| receipt.bytes == r.bytes as usize
-        && receipt.data.get(HDR..).is_some_and(|body| hash(body) == r.payload_sha256));
-    totals.invalid += usize::from(!(hdr_ok && hash_ok));
-    totals.complete_ok += usize::from(hdr_ok && hash_ok);
-    row["rec"] = json!("s2a_rx");
-    row["completed_us"] = json!(receipt.end_us);
-    row["terminal"] = json!(terminal);
-    row["final_us"] = json!(final_us);
-    row["hdr_ok"] = json!(hdr_ok);
-    row["hash_ok"] = json!(hash_ok);
-    row["ref_us"] = json!(expected.map(|r| r.ref_us));
-    #[cfg(test)]
-    test_hooks::fail_row()?;
-    log.row(row)
+    let (task_rows, empty) = tasks.classify(faults, args.sink);
+    let mut extra = task_rows;
+    extra.extend(tasks.drains.iter().cloned());
+    for d in &tasks.drains {
+        if d["timed_out"] == true || d["abort_timed_out"] == true || d["unjoined"].as_array().is_some_and(|u| !u.is_empty()) {
+            lock(faults).note(now_us(), format!("task drain incomplete: {d}"));
+        }
+    }
+    for (kind, at) in &empty {
+        recorder.totals.empty_tracks += 1;
+        extra.push(json!({"rec":"s2a_empty_track", "sink":args.sink, "track":kind, "t_us":at,
+            "meaning":EMPTY_MEANING, "label":super::s2a::LABEL}));
+    }
+    // CR4 cross-check: every accepted stream is accounted by exactly one
+    // disposition row (a receipt, an error, a pre-object end or a row here).
+    let mut s = lock(&audit.state);
+    let (mut no_receipt, mut late, mut unaccounted) = (0u64, 0u64, 0u64);
+    let mut stream_rows = Vec::new();
+    for (serial, rec) in s.streams.iter_mut() {
+        let end = rec.end.as_ref();
+        let base = json!({"rec":"s2a_stream_end", "sink":args.sink, "stream":serial, "kind":rec.track,
+            "group":rec.group, "alias":rec.alias, "accepted_us":rec.accepted_us, "admitted_us":rec.admitted_us,
+            "wire_end":end.map(|e| e.kind), "wire_end_us":end.map(|e| e.t_us), "reset_code":end.and_then(|e| e.code),
+            "wire_end_detail":end.and_then(|e| e.detail.clone()),
+            "discarded":rec.discard.as_ref().map(|(b, o)| json!({"bytes":b, "outcome":o}))});
+        let faulty_end = end.is_some_and(|e| e.faulty() && e.t_us < stop_us);
+        if rec.disposed {
+            if rec.receipt_without_end {
+                if let Some(e) = end {
+                    late += 1;
+                    if faulty_end {
+                        lock(faults).note(e.t_us, format!("stream {serial} ended {} after its receipt row", e.kind));
+                    }
+                    let mut row = base;
+                    row["disposition"] = json!("receipt_written_before_end");
+                    row["class"] = json!(if faulty_end { "fault" } else { "outcome" });
+                    stream_rows.push(row);
+                }
+            }
+            continue;
+        }
+        let Some(e) = end else {
+            unaccounted += 1;
+            continue;
+        };
+        let key = rec.track.zip(rec.group);
+        let state = key.and_then(|k| claims.get(&k).copied());
+        let disposition = match (rec.admitted_us, state) {
+            (None, _) => "not_admitted",
+            (Some(_), Some(state)) => state,
+            (Some(_), None) => "not_read",
+        };
+        // refused, oop_dropped, no_storage and a claimed group without an
+        // object were counted when they happened; a stream the reader never
+        // saw before the stop, or one never admitted, is counted here.
+        let counted = matches!(disposition, "refused" | "oop_dropped" | "no_storage" | "claimed");
+        let gap = matches!(disposition, "not_admitted") || (disposition == "not_read" && e.t_us < stop_us);
+        let fault = faulty_end || counted || gap;
+        if (faulty_end || gap) && !counted {
+            lock(faults).note(e.t_us, format!("stream {serial} without a receipt ({disposition}, end {})", e.kind));
+        }
+        no_receipt += 1;
+        rec.disposed = true;
+        let mut row = base;
+        row["disposition"] = json!(disposition);
+        row["class"] = json!(if fault { "fault" } else { "outcome" });
+        stream_rows.push(row);
+    }
+    if unaccounted > 0 {
+        lock(faults).note(now_us(), format!("{unaccounted} accepted stream(s) without a reported end or a row"));
+    }
+    if s.records_dropped > 0 {
+        lock(faults).note(now_us(), format!("{} stream record(s) beyond the record bound", s.records_dropped));
+    }
+    if s.outcomes_dropped > 0 {
+        lock(faults).note(now_us(), format!("{} pre-object outcome row(s) beyond their bound", s.outcomes_dropped));
+    }
+    let interrupts = std::mem::take(&mut s.outcomes);
+    let summary = json!({"accepted":s.accepted, "records":s.streams.len(), "records_dropped":s.records_dropped,
+        "admitted":s.admitted, "rejected":s.rejected, "duplicate_end_reports":s.duplicate_ends,
+        "rows_without_receipt":no_receipt, "late_end_rows":late, "pre_object_outcome_rows":interrupts.len(),
+        "pre_object_outcomes_dropped":s.outcomes_dropped, "unaccounted":unaccounted});
+    drop(s);
+    report.streams = summary;
+    report.oop = json!({"cap":OOP_CAP, "stored":oop_stored, "dropped":oop_dropped});
+    report.stream_tasks = json!({"bound":bound, "peak":peak, "refused":refused});
+    let fault_rows = std::mem::take(&mut lock(faults).rows);
+    for row in &fault_rows {
+        if row["rec"] == "s2a_rx_interrupt" {
+            recorder.totals.interrupts += 1;
+        } else if row["rec"] == "s2a_rx_error" {
+            recorder.totals.errors += 1;
+            recorder.totals.dups += usize::from(row["reason"] == "repeated group");
+        }
+    }
+    recorder.totals.interrupts += interrupts.len();
+    let pending: Vec<Value> = extra.into_iter().chain(interrupts).chain(stream_rows).chain(fault_rows).collect();
+    // After a failed write every remaining row is refused and counted.
+    let mut write_error = None;
+    for row in pending {
+        if let Err(error) = recorder.rows.put(row) {
+            write_error.get_or_insert(error);
+        }
+    }
+    *totals = std::mem::take(&mut recorder.totals);
+    if let Some(error) = write_error {
+        return Err(error.context("sink rows after the stop"));
+    }
+    early.map(|_| ())
 }
 
 /// Test-only instrumentation (sink_wire_tests): a synchronous recorder stall
@@ -343,19 +1291,61 @@ pub(super) mod test_hooks {
     }
 }
 
+#[cfg(test)]
+fn unit_ctx(bound: usize) -> (Arc<Ctx>, mpsc::Receiver<Capture>) {
+    let (tx, rx) = mpsc::channel(8);
+    (Arc::new(Ctx { sink: 0, planned: BTreeMap::new(), hard: TRACKS.into_iter().map(|k| (k, 64)).collect(),
+        slots: Mutex::default(), tx, live: AtomicUsize::new(0), peak: AtomicUsize::new(0), bound,
+        faults: Arc::new(Mutex::new(Faults::new(8))) }), rx)
+}
+
 /// S4: a track that ends before its first subgroup is an empty track; a
 /// track closed with an error before its first subgroup stays a failure.
 #[tokio::test]
 async fn an_empty_track_is_recorded_and_an_error_close_still_fails() {
-    use moq_transport::coding::TrackNamespace;
     let horizon = now_us() + 2_000_000;
-    let (tx, _rx) = mpsc::channel(4);
     let (_cancel, cutoff) = Cutoff::new(horizon);
+    let (ctx, _rx) = unit_ctx(4);
     let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc2").produce();
     drop(writer);
-    let got = read_sink_track(Kind::Pc2, reader, Caps::Uniform(64), cutoff.clone(), tx.clone(), horizon).await.unwrap();
-    assert_eq!(got.map(|g| g.0), Some(Kind::Pc2));
+    let (got, _) = read_sink_track(Kind::Pc2, reader, ctx.clone(), cutoff.clone()).await;
+    assert!(matches!(got, ReaderEnd::Empty));
     let (writer, reader) = Track::new(TrackNamespace::from_utf8_path("unit"), "pc1").produce();
     writer.close(ServeError::Internal("malformed".into())).unwrap();
-    assert!(read_sink_track(Kind::Pc1, reader, Caps::Uniform(64), cutoff, tx, horizon).await.is_err());
+    let (got, _) = read_sink_track(Kind::Pc1, reader, ctx, cutoff).await;
+    assert!(matches!(got, ReaderEnd::Failed(_)));
+}
+
+/// CR1: one classifier. A queued own end of the session is a fault even
+/// after the stop; a stop-observed end is excused only at or after the stop.
+#[tokio::test]
+async fn the_classifier_never_excuses_an_own_session_end_or_an_early_stop() {
+    let mut tasks = Tasks::new();
+    let faults: SharedFaults = Arc::new(Mutex::new(Faults::new(8)));
+    tasks.net_stop_us = Some(1_000);
+    tasks.reader_stop_us = Some(1_000);
+    let mut set = JoinSet::new();
+    let ends = [
+        TaskEnd { name: "session".into(), end_us: 1_500, exit_us: 1_500, how: How::Session("Err(x)".into()) },
+        TaskEnd { name: "reader tick".into(), end_us: 999, exit_us: 999, how: How::Stopped },
+        TaskEnd { name: "reader pc0".into(), end_us: 1_000, exit_us: 1_000, how: How::Stopped },
+        TaskEnd { name: "reader pc1".into(), end_us: 500, exit_us: 900, how: How::Reader(ReaderEnd::TrackEnded) },
+        TaskEnd { name: "reader pc2".into(), end_us: 700, exit_us: 700, how: How::Reader(ReaderEnd::Failed("e".into())) },
+    ];
+    for end in ends {
+        set.spawn(async move { end });
+    }
+    while let Some(j) = set.join_next_with_id().await {
+        tasks.keep(j);
+    }
+    let (rows, _) = tasks.classify(&faults, 0);
+    let class = |task: &str| rows.iter().find(|r| r["task"] == task).unwrap()["class"].clone();
+    assert_eq!(class("session"), "fault");
+    assert_eq!(class("reader tick"), "fault");
+    assert_eq!(class("reader pc0"), "excused");
+    assert_eq!(class("reader pc1"), "outcome");
+    assert_eq!(class("reader pc2"), "fault");
+    let f = lock(&faults);
+    assert_eq!(f.count, 3);
+    assert_eq!(f.first.as_ref().unwrap().0, 700);
 }
