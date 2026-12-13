@@ -33,7 +33,17 @@ struct Plan {
     controls: bool,
     policies: BTreeMap<String, Policy>,
     ports: Ports,
+    /// The relay sees the forwarding socket as v0. The real client binds separately.
+    slow_bind_port: Option<u16>,
+    /// Extend only the loopback fixture and its drain windows. Leave the journal unchanged.
+    extra_seconds: Option<u64>,
     objects: Vec<Opportunity>,
+}
+
+impl Plan {
+    fn media_end(&self) -> u64 {
+        self.t0_us + (1 + self.extra_seconds.unwrap_or(0)) * 1_000_000
+    }
 }
 
 #[derive(Deserialize)]
@@ -118,14 +128,14 @@ async fn publish(plan: &Plan, dir: &Path, mut publisher: Publisher, link: &Link)
     drop(ticks);
     // Leave room for the last scheduled visual plus its 350 ms timeout.
     // TrackEnded propagates through the relay and lets validators reach EOF.
-    until(plan.t0_us + 1_450_000).await;
+    until(plan.media_end() + 450_000).await;
     for (track, writer) in writers {
         // Stamp the close before drop can wake the track forwarder.
         link.record(json!({"kind":"producer_close", "track":track}));
         drop(writer);
     }
     while let Some(result) = tasks.join_next().await { result??; }
-    until(plan.t0_us + 2_000_000).await;
+    until(plan.media_end() + 1_000_000).await;
     Ok(())
 }
 
@@ -180,16 +190,22 @@ async fn view(plan: &Plan, dir: &Path, role: &str, mut subscriber: Subscriber, l
         });
     }
     ready(dir, role, plan, link)?;
-    until(plan.t0_us + 1_700_000).await;
+    until(plan.media_end() + 700_000).await;
     while let Some(result) = tasks.join_next().await { result??; }
     drop(handles);
     Ok(())
 }
 
 async fn run(plan: &Plan, dir: &Path, role: &str, journal: Journal) -> Result<()> {
-    let bind = plan.ports.address(role).context("invalid local port")?;
+    let mut bind = plan.ports.address(role).context("invalid local port")?;
     let policy = plan.policies.get(role).context("unplanned role")?;
-    let relay = plan.ports.address("relay").context("invalid relay port")?;
+    let mut relay = plan.ports.address("relay").context("invalid relay port")?;
+    if let ("v0", Some(local)) = (role, plan.slow_bind_port) {
+        ensure!(local != 0 && local != relay.port(), "invalid slow bind");
+        relay = bind;
+        bind.set_port(local);
+        ensure!(plan.ports.peer(bind).is_none(), "slow bind collides with proxy or client");
+    }
     let url = format!("https://{relay}/").parse()?;
     let tls = tls::Args { root: vec![dir.join("loopback.pem")], ..Default::default() }.load()?;
     let config = quic::Config::new(bind, None, tls)?;
@@ -224,7 +240,9 @@ async fn main() -> Result<()> {
     let dir = args.plan.parent().context("plan directory")?;
     let plan: Plan = serde_json::from_reader(File::open(&args.plan)?)?;
     let journal = Journal::new(plan.run.clone(), plan.t0_us, args.role.clone(), now);
-    let result = tokio::time::timeout(Duration::from_secs(10),
+    let extra = plan.extra_seconds.unwrap_or(0);
+    ensure!(extra <= 13, "fixture exceeds diagnostic journal budget");
+    let result = tokio::time::timeout(Duration::from_secs(10 + extra),
         run(&plan, dir, &args.role, journal.clone())).await
         .unwrap_or_else(|_| Err(anyhow::anyhow!("diagnostic drain timeout")));
     journal.seal(&dir.join(format!("{}.jsonl", args.role)), result.is_ok())?;
