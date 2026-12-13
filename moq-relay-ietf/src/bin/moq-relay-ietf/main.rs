@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2024-2026 Cloudflare Inc., Luke Curley, Mike English and contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+mod a5;
 mod api_coordinator;
 mod file_coordinator;
 mod live_counters;
@@ -23,6 +24,17 @@ pub struct Cli {
     /// Listen on this address
     #[arg(long, default_value = "[::]:443")]
     pub bind: net::SocketAddr,
+
+    /// Listener-wide choice, including each server qlog transport rebuild.
+    #[arg(long, value_enum, default_value = "bbr")]
+    pub quic_cc: moq_native_ietf::quic::CongestionChoice,
+
+    /// Loopback-only diagnostic plan. Enables connection and forward records.
+    #[arg(long)]
+    pub a5_plan: Option<PathBuf>,
+
+    #[arg(long, requires = "a5_plan")]
+    pub a5_prebuilt: bool,
 
     /// The TLS configuration.
     #[command(flatten)]
@@ -138,6 +150,14 @@ async fn main() -> anyhow::Result<()> {
 
     let cli = Cli::parse();
 
+    if cli.a5_plan.is_some() {
+        anyhow::ensure!(cli.bind == a5::LISTENER.into() && !cli.dev && cli.announce.is_none()
+            && cli.api.is_none() && cli.api_url.is_none() && cli.node.is_none()
+            && cli.metrics_addr.is_none() && cli.mlog_dir.is_none()
+            && cli.object_trace.is_none() && cli.live_counters_out.is_none(),
+            "invalid loopback diagnostic configuration");
+    }
+
     // Initialize Prometheus metrics exporter if --metrics-addr is provided
     #[cfg(feature = "metrics-prometheus")]
     if let Some(metrics_addr) = cli.metrics_addr {
@@ -217,10 +237,18 @@ async fn main() -> anyhow::Result<()> {
     };
 
     // Create a QUIC server for media.
-    let relay = Relay::new(RelayConfig {
+    let (bind, endpoints) = if cli.a5_prebuilt {
+        use moq_native_ietf::quic;
+        let config = quic::Config::new(cli.bind, qlog_dir_for_relay.clone(), tls.clone())?
+            .with_congestion(cli.quic_cc);
+        (None, vec![quic::Endpoint::new(config)?])
+    } else {
+        (Some(cli.bind), vec![])
+    };
+    let relay = Relay::new_with_congestion(RelayConfig {
         tls: tls.clone(),
-        bind: Some(cli.bind),
-        endpoints: vec![],
+        bind,
+        endpoints,
         qlog_dir: qlog_dir_for_relay,
         mlog_dir: mlog_dir_for_relay,
         node: cli.node,
@@ -232,7 +260,11 @@ async fn main() -> anyhow::Result<()> {
             handoff_limit: None,
             ..SessionConfig::default()
         },
-    })?;
+    }, cli.quic_cc)?;
+
+    if let Some(path) = cli.a5_plan {
+        return a5::run(relay, &path).await;
+    }
 
     if cli.dev {
         // Create a web server too.

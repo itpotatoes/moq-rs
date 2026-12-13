@@ -1,0 +1,144 @@
+"""One bounded development run. The default acceptance criterion requires controls."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+from fixture import OUT, PORT, WORK, digest, make_plan, require
+
+START_DELAY_US = 2_500_000
+DEADLINE_US = 25_000_000
+BIN = WORK / "target/debug"
+ENV = {"PATH": "/usr/bin:/bin", "RUST_LOG": "warn", "TOKIO_WORKER_THREADS": "2"}
+
+
+def now():
+    return time.clock_gettime_ns(time.CLOCK_MONOTONIC) // 1000
+
+
+def save(path, value):
+    with path.open("x") as output:
+        json.dump(value, output, indent=2, sort_keys=True)
+        output.write("\n")
+
+
+def launch(args):
+    require(re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.run), "invalid run name")
+    folder = OUT / "runs" / args.run
+    folder.mkdir(mode=0o700)
+    relay = BIN / "moq-relay-ietf"
+    client = BIN / "a5_client"
+    sources = [relay, client, *sorted(Path(__file__).parent.glob("*.py")),
+               OUT / "DESIGN.md", OUT / "DESIGN_ADDENDUM.md"]
+    hashes = {str(p): digest(p) for p in sources}
+    rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=WORK, text=True).strip()
+    diff = subprocess.check_output(["git", "status", "--porcelain", "--", "moq-native-ietf",
+                                    "moq-transport", "moq-relay-ietf", "skew-moq-spike"],
+                                   cwd=WORK, text=True)
+    start = now()
+    end = start + DEADLINE_US
+    children = {}
+    commands = {}
+    cert = folder / "loopback.pem"
+    # Disposable child-only TLS material. No existing credentials, disk key
+    # or key log. The client trusts only the run's self-signed certificate.
+    fd = os.memfd_create("loopback-tls")
+    ephemeral = f"/proc/self/fd/{fd}"
+    planfile = folder / "plan.json"
+
+    def remaining():
+        left = end - now()
+        require(left > 0, "run deadline")
+        return left / 1_000_000
+
+    def spawn(role, command, fds=()):
+        commands[role] = list(map(str, command))
+        with (folder / f"{role}.log").open("xb") as log:
+            children[role] = subprocess.Popen(command, cwd=folder, env=ENV, pass_fds=fds,
+                                               stdout=log, stderr=subprocess.STDOUT)
+
+    def wait_ready(*roles):
+        while not all((folder / f"{role}.ready").is_file() for role in roles):
+            for name, child in children.items():
+                require(child.poll() is None, f"{name} ended before {roles}")
+            require(now() < plan["t0_us"], f"late startup {roles}")
+            time.sleep(0.005)
+
+    try:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
+                        "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+                        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                        "-addext", "basicConstraints=critical,CA:FALSE", "-keyout", ephemeral,
+                        "-out", cert], check=True, env=ENV, pass_fds=(fd,), timeout=remaining(),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        plan = make_plan(args.run, now() + START_DELAY_US, args.n, args.allocation, args.cc,
+                         not args.off, args.expiry, args.path, args.qlog)
+        save(planfile, plan)
+        save(folder / "manifest.json", dict(head=rev, worktree_changes=diff, sha256=hashes,
+             plan_sha256=digest(planfile), started_us=start, command=sys.argv, seed=plan["seed"]))
+        cmd = [relay, "--bind", f"127.0.0.1:{PORT['relay']}", "--a5-plan", planfile,
+               "--coordinator-file", folder / "coordinator.json", "--tls-cert", cert,
+               "--tls-root", cert, "--tls-key", ephemeral]
+        if plan["controls"]:
+            cmd.extend(["--quic-cc", args.cc])
+        if args.path == "prebuilt":
+            cmd.append("--a5-prebuilt")
+        if args.qlog:
+            (folder / "qlog").mkdir()
+            cmd.extend(["--qlog-dir", folder / "qlog"])
+        spawn("relay", cmd, (fd,))
+        os.close(fd)
+        fd = None
+        wait_ready("relay")
+        spawn("shared", [client, planfile, "shared"])
+        wait_ready("announced")
+        for viewer in plan["ledger"]:
+            if viewer != "shared":
+                spawn(viewer, [client, planfile, viewer])
+        wait_ready(*plan["ledger"])
+        ready = now()
+        require(ready < plan["t0_us"], "late barrier")
+        for role in plan["ledger"]:
+            require(children[role].wait(timeout=remaining()) == 0, f"{role} failed")
+        require(children["relay"].poll() is None, "early relay exit")
+        children["relay"].terminate()
+        require(children["relay"].wait(timeout=remaining()) == 0, "relay seal failed")
+    finally:
+        if fd is not None:
+            os.close(fd)
+        for child in children.values():
+            if child.poll() is None:
+                child.terminate()
+        for child in children.values():
+            try:
+                child.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        save(folder / "processes.json", dict(commands=commands, ready_us=locals().get("ready"),
+             exits={role: child.returncode for role, child in children.items()},
+             start_us=start, stop_us=now()))
+    return folder
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run")
+    parser.add_argument("--n", required=True, type=int, choices=(1, 3))
+    parser.add_argument("--allocation", choices=("fixed", "swap"), default="fixed")
+    parser.add_argument("--path", choices=("bind", "prebuilt"), default="bind")
+    parser.add_argument("--cc", choices=("bbr", "cubic"), default="bbr")
+    parser.add_argument("--off", action="store_true")
+    parser.add_argument("--qlog", action="store_true")
+    parser.add_argument("--expiry", action="store_true")
+    folder = launch(parser.parse_args())
+    from check import verdict
+    return verdict(folder)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

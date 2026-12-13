@@ -24,6 +24,7 @@ struct State {
 pub(crate) struct Limiter { limit: HandoffLimit, state: Mutex<State> }
 impl Limiter {
     pub fn new(limit: HandoffLimit) -> Arc<Self> { Arc::new(Self { limit, state: Mutex::new(State::default()) }) }
+    pub(super) fn maximum(&self) -> u64 { self.limit.max_outstanding_bytes }
     fn selected(&self, s: &State) -> Option<u64> {
         match self.limit.order {
             HandoffOrder::Fifo => s.waiters.keys().next().copied(),
@@ -103,6 +104,10 @@ impl Registration {
 impl Drop for Registration { fn drop(&mut self) { self.remove(None); } }
 pub(crate) struct Permit { limiter: Arc<Limiter>, ev: HandoffEvent, charged: u64, active: bool }
 impl Permit {
+    /// Snapshot taken under the admission lock, before the stream opened.
+    pub(super) fn admission(&self) -> (HandoffLimit, u64, u64) {
+        (self.limiter.limit, self.charged, self.ev.outstanding_bytes)
+    }
     pub fn charge(&mut self, bytes: u64) {
         let mut s = self.limiter.state.lock().unwrap();
         s.bytes += bytes; self.charged += bytes;

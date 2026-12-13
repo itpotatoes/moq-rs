@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2023-2024 Luke Curley and contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+pub mod diagnostic;
 mod error;
 mod handoff;
 pub use handoff::{HandoffLimit, HandoffOrder};

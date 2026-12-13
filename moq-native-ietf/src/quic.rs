@@ -159,8 +159,8 @@ fn build_transport_config(congestion: CongestionChoice) -> quinn::TransportConfi
 }
 
 /// CLOCK_MONOTONIC in µs, the clock of the skew logs (`t_gen`/`t_recv`).
-/// Used only to anchor a client qlog's relative event times.
-fn clock_monotonic_us() -> u64 {
+/// Shared with the diagnostic launcher and used to anchor client qlog.
+pub fn clock_monotonic_us() -> u64 {
     let mut ts = libc::timespec {
         tv_sec: 0,
         tv_nsec: 0,
@@ -458,7 +458,7 @@ impl Endpoint {
 pub struct Server {
     quic: quinn::Endpoint,
     accept: FuturesUnordered<
-        BoxFuture<'static, anyhow::Result<(web_transport::Session, String, Transport)>>,
+        BoxFuture<'static, anyhow::Result<(web_transport_quinn::Session, String, Transport)>>,
     >,
     qlog_dir: Option<Arc<PathBuf>>,
     base_server_config: Arc<quinn::ServerConfig>,
@@ -467,6 +467,12 @@ pub struct Server {
 
 impl Server {
     pub async fn accept(&mut self) -> Option<(web_transport::Session, String, Transport)> {
+        let (session, cid, transport) = self.accept_native().await?;
+        Some((session.into(), cid, transport))
+    }
+
+    /// Retain the native WT handle for live controller and stream readback.
+    pub async fn accept_native(&mut self) -> Option<(web_transport_quinn::Session, String, Transport)> {
         loop {
             tokio::select! {
                 res = self.quic.accept() => {
@@ -494,7 +500,7 @@ impl Server {
         qlog_dir: Option<Arc<PathBuf>>,
         base_server_config: Arc<quinn::ServerConfig>,
         congestion: CongestionChoice,
-    ) -> anyhow::Result<(web_transport::Session, String, Transport)> {
+    ) -> anyhow::Result<(web_transport_quinn::Session, String, Transport)> {
         // Capture the original destination connection ID BEFORE accepting
         // This is the actual QUIC CID that can be used for qlog/mlog correlation
         let orig_dst_cid = conn.orig_dst_cid();
@@ -598,7 +604,7 @@ impl Server {
             anyhow::bail!("unsupported ALPN: {}", alpn)
         };
 
-        Ok((session.into(), connection_id_hex, transport))
+        Ok((session, connection_id_hex, transport))
     }
 
     pub fn local_addr(&self) -> anyhow::Result<net::SocketAddr> {
@@ -651,6 +657,16 @@ impl Client {
         url: &Url,
         socket_addr: Option<net::SocketAddr>,
     ) -> anyhow::Result<(web_transport::Session, String, Transport)> {
+        let (session, cid, transport) = self.connect_native(url, socket_addr).await?;
+        Ok((session.into(), cid, transport))
+    }
+
+    /// Use the same handshake and initial DCID as connect().
+    pub async fn connect_native(
+        &self,
+        url: &Url,
+        socket_addr: Option<net::SocketAddr>,
+    ) -> anyhow::Result<(web_transport_quinn::Session, String, Transport)> {
         let mut config = self.config.clone();
 
         // TODO support connecting to both ALPNs at the same time
@@ -767,7 +783,7 @@ impl Client {
             _ => unreachable!(),
         };
 
-        Ok((session.into(), connection_id_hex, transport))
+        Ok((session, connection_id_hex, transport))
     }
 
     /// Default DNS resolution logic that filters results by address family.

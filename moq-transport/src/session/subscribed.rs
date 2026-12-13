@@ -263,6 +263,8 @@ impl ObjectForwarder {
 
 enum SubgroupOutput {
     Stream(Writer),
+    // Same WebTransport session, with access to setter errors and priority().
+    Native(web_transport::quinn::SendStream),
     #[cfg(test)]
     Buffer(bytes::BytesMut),
 }
@@ -271,6 +273,12 @@ impl SubgroupOutput {
     async fn encode<T: Encode>(&mut self, msg: &T) -> Result<(), SessionError> {
         match self {
             Self::Stream(writer) => writer.encode(msg).await,
+            Self::Native(stream) => {
+                let mut buf = bytes::BytesMut::new();
+                msg.encode(&mut buf)?;
+                stream.write_chunk(buf.freeze()).await.map_err(web_transport::Error::from)?;
+                Ok(())
+            }
             #[cfg(test)]
             Self::Buffer(buffer) => {
                 msg.encode(buffer)?;
@@ -282,6 +290,10 @@ impl SubgroupOutput {
     async fn write(&mut self, buf: &[u8]) -> Result<(), SessionError> {
         match self {
             Self::Stream(writer) => writer.write(buf).await,
+            Self::Native(stream) => {
+                stream.write_chunk(bytes::Bytes::copy_from_slice(buf)).await.map_err(web_transport::Error::from)?;
+                Ok(())
+            }
             #[cfg(test)]
             Self::Buffer(buffer) => {
                 buffer.extend_from_slice(buf);
@@ -296,6 +308,7 @@ impl SubgroupOutput {
                 writer.reset(code);
                 true
             }
+            Self::Native(stream) => stream.reset(code).is_ok(),
             #[cfg(test)]
             Self::Buffer(_) => false,
         }
@@ -305,7 +318,7 @@ impl SubgroupOutput {
     fn into_buffer(self) -> bytes::BytesMut {
         match self {
             Self::Buffer(buffer) => buffer,
-            Self::Stream(_) => unreachable!("test output should use a buffer"),
+            Self::Stream(_) | Self::Native(_) => unreachable!("test output should use a buffer"),
         }
     }
 }
@@ -377,6 +390,9 @@ impl Subscribed {
             })
             .await;
 
+        if let Some(diag) = &self.forwarder.publisher.diagnostic {
+            diag.link.binding("binding", &track.info, self.info.id);
+        }
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);
         Ok(())
@@ -616,19 +632,58 @@ impl ObjectForwarder {
             return Ok(());
         };
 
-        let delivery_timeout = super::publisher::effective_delivery_timeout(
-            &publisher.publisher_delivery_timeouts, &subgroup_reader.track.name, delivery_timeout);
+        let diagnostic = publisher.diagnostic.clone();
+        let tick = diagnostic.is_some() && subgroup_reader.track.name.as_ref() == b"tick";
+        let delivery_timeout = if tick { None } else {
+            super::publisher::effective_delivery_timeout(
+                &publisher.publisher_delivery_timeouts, &subgroup_reader.track.name, delivery_timeout)
+        };
         let first_deadline = delivery_timeout.map(|timeout| first_object.received_at + timeout);
+        let entered = diagnostic.as_ref().map(|d| d.link.now());
+        // Deliberate loopback fault before admission. The actual gate must
+        // reject it, without allocating a stream or changing the clock.
+        if diagnostic.as_ref().is_some_and(|d| d.expire_base == Some(header.group_id))
+            && subgroup_reader.track.name.as_ref() == b"pc.base" {
+            tokio::time::sleep_until(first_deadline.ok_or(SessionError::Internal)?).await;
+        }
+        // P's ordinary gate allows an oversize first admission. A diagnostic
+        // subgroup must be bounded even on an idle connection.
+        if diagnostic.is_some() {
+            super::diagnostic::check_charge(tick, 0, first_object.size,
+                publisher.handoff_limiter.as_ref().map(|l| l.maximum()))?;
+        }
         let mut permit = match Self::handoff_gate(
             publisher.handoff_limiter.as_ref(), &header, &subgroup_reader, &first_object,
             &state, &mlog, delivery_timeout,
         ).await {
             Ok(permit) => permit,
-            Err(()) => return Ok(()),
+            Err(()) => {
+                if let Some(d) = &diagnostic {
+                    d.link.record(serde_json::json!({"kind":"wait_expired",
+                        "request":header.track_alias, "incarnation":d.link.incarnation(&subgroup_reader.track),
+                        "track":subgroup_reader.name.to_string_lossy(), "group":header.group_id,
+                        "subgroup":subgroup_reader.subgroup_id, "object":first_object.object_id,
+                        "entered_us":entered, "timeout_us":delivery_timeout.map(|t| t.as_micros() as u64)}));
+                }
+                return Ok(());
+            }
         };
         let result = async {
-            let mut send_stream = match first_deadline {
-                Some(deadline) => match tokio::time::timeout_at(deadline, publisher.open_uni()).await {
+            let mapping = publisher.data_priority_mapping();
+            let quinn_priority = mapping.to_quinn(subgroup_reader.priority);
+            let opening = diagnostic.as_ref().map(|d| d.link.now());
+            let open = async {
+                if let Some(diag) = &diagnostic {
+                    let stream = diag.native.open_uni().await.map_err(web_transport::Error::from)?;
+                    Ok::<_, SessionError>(SubgroupOutput::Native(stream))
+                } else {
+                    let mut stream = publisher.open_uni().await?;
+                    stream.set_priority(quinn_priority);
+                    Ok(SubgroupOutput::Stream(Writer::new(stream)))
+                }
+            };
+            let mut output = match first_deadline {
+                Some(deadline) => match tokio::time::timeout_at(deadline, open).await {
                     Ok(result) => result?,
                     Err(_) => {
                         Self::record_delivery_timeout(
@@ -642,8 +697,9 @@ impl ObjectForwarder {
                         return Ok(());
                     }
                 },
-                None => publisher.open_uni().await?,
+                None => open.await?,
             };
+            let opened = diagnostic.as_ref().map(|d| d.link.now());
             tracing::trace!("[PUBLISHER] serve_subgroup: opened unidirectional stream");
 
             state
@@ -651,17 +707,33 @@ impl ObjectForwarder {
                 .ok_or_else(|| forwarder_state_vanished(&state))?
                 .record_stream_opened();
 
-            let mapping = publisher.data_priority_mapping();
-            let quinn_priority = mapping.to_quinn(subgroup_reader.priority);
             tracing::trace!(
                 publisher_priority = subgroup_reader.priority,
                 quinn_priority,
                 data_priority_mapping = mapping.as_str(),
                 "mapped MoQT publisher priority to quinn send-stream priority"
             );
-            send_stream.set_priority(quinn_priority);
+            let evidence = if let (SubgroupOutput::Native(stream), Some(diag)) = (&output, &diagnostic) {
+                stream.set_priority(quinn_priority).map_err(|_| SessionError::Internal)?;
+                let installed = stream.priority().map_err(|_| SessionError::Internal)?;
+                let priority_us = diag.link.now();
+                let gate = permit.as_ref().map(|held| {
+                    let (limit, charged, outstanding) = held.admission();
+                    serde_json::json!({"limit":limit.max_outstanding_bytes, "order":limit.order.as_str(),
+                        "charged":charged, "outstanding":outstanding})
+                });
+                let row = serde_json::json!({"kind":"forward", "track":subgroup_reader.name.to_string_lossy(),
+                    "incarnation":diag.link.incarnation(&subgroup_reader.track), "request":header.track_alias,
+                    "entered_us":entered, "opening_us":opening, "opened_us":opened, "priority_us":priority_us,
+                    "tick_exempt":tick, "pre_priority_wait_possible":true,
+                    "group":subgroup_reader.group_id, "subgroup":subgroup_reader.subgroup_id,
+                    "object":first_object.object_id, "alias":header.track_alias,
+                    "stream":u64::from(stream.quic_id()), "wire":subgroup_reader.priority,
+                    "installed":installed, "mapping":mapping.as_str(),
+                    "timeout_us":delivery_timeout.map(|d| d.as_micros() as u64), "gate":gate});
+                Some((&diag.link, row))
+            } else { None };
 
-            let mut output = SubgroupOutput::Stream(Writer::new(send_stream));
             Self::serve_subgroup_objects(
                 header,
                 subgroup_reader,
@@ -672,13 +744,27 @@ impl ObjectForwarder {
                 delivery_filter,
                 delivery_timeout,
                 &mut permit,
+                evidence.as_ref(),
             )
             .await?;
             if let Some(held) = permit.as_mut() {
-                match &mut output {
-                    SubgroupOutput::Stream(writer) => held.release(writer.finish_closed().await),
+                let outcome = match &mut output {
+                    SubgroupOutput::Stream(writer) => writer.finish_closed().await,
+                    SubgroupOutput::Native(stream) => {
+                        if stream.finish().is_err() { "error" } else {
+                            match stream.stopped().await {
+                                Ok(None) => "acked", Ok(Some(_)) => "stopped", Err(_) => "error",
+                            }
+                        }
+                    }
                     #[cfg(test)]
                     SubgroupOutput::Buffer(_) => unreachable!(),
+                };
+                held.release(outcome);
+                if let Some((link, mut row)) = evidence {
+                    row["kind"] = serde_json::json!("release");
+                    row["outcome"] = serde_json::json!(outcome);
+                    link.record(row);
                 }
             }
             Ok(())
@@ -801,6 +887,7 @@ impl ObjectForwarder {
         delivery_filter: DeliveryFilter,
         delivery_timeout: Option<std::time::Duration>,
         permit: &mut Option<super::handoff::Permit>,
+        evidence: Option<&(&super::diagnostic::Link, serde_json::Value)>,
     ) -> Result<(), SessionError> {
         let mut object_count = 0;
         let mut next_object = Some(first_object);
@@ -846,6 +933,11 @@ impl ObjectForwarder {
             let deadline =
                 delivery_timeout.map(|timeout| subgroup_object_reader.received_at + timeout);
             if object_count > 0 {
+                // No ungated second charge on the diagnostic path.
+                if evidence.is_some() {
+                    let bypass = subgroup_reader.name.as_ref() == b"tick" && permit.is_none();
+                    super::diagnostic::check_charge(bypass, object_count, subgroup_object_reader.size, None)?;
+                }
                 if let Some(held) = permit.as_mut() { held.charge(subgroup_object_reader.size as u64); }
             }
             let send_object = async {
@@ -945,6 +1037,16 @@ impl ObjectForwarder {
                 None => send_object.await?,
             };
             let (bytes_sent, chunks_sent) = sent;
+            if let Some((link, template)) = evidence {
+                let mut row = template.clone();
+                row["object"] = serde_json::json!(subgroup_object_reader.object_id);
+                row["bytes"] = serde_json::json!(bytes_sent);
+                row["visual_charge"] = serde_json::json!(permit.as_ref().map_or(0, |p| p.admission().1));
+                if let SubgroupOutput::Native(stream) = output {
+                    row["priority"] = serde_json::json!(stream.priority().map_err(|_| SessionError::Internal)?);
+                }
+                link.record(row);
+            }
             crate::object_trace::emit(
                 crate::object_trace::Boundary::ForwardAccepted,
                 &subgroup_object_reader.info, header.track_alias,
@@ -1032,6 +1134,7 @@ impl ObjectForwarder {
             delivery_filter,
             delivery_timeout,
             &mut None,
+            None,
         )
         .await?;
 
@@ -2028,7 +2131,7 @@ mod tests {
         let group_id = subgroup.group_id;
         let mut output = SubgroupOutput::Buffer(bytes::BytesMut::new());
         ObjectForwarder::serve_subgroup_objects(header, subgroup, first, &mut output,
-            state, None, filter, timeout, &mut permit).await?;
+            state, None, filter, timeout, &mut permit, None).await?;
         let (tx,rx) = tokio::sync::oneshot::channel();
         admitted.send((group_id,tx)).unwrap();
         if let Some(mut held) = permit { let _ = rx.await; held.release("acked"); }

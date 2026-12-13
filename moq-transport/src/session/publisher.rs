@@ -130,8 +130,9 @@ pub struct Publisher {
     mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
 
     /// Local mapping from MoQT publisher priority to quinn stream priority.
-    data_priority_mapping: DataPriorityMapping,
+    pub(super) data_priority_mapping: DataPriorityMapping,
     pub(super) publisher_delivery_timeouts: Vec<(String, std::num::NonZeroU64)>,
+    pub(super) diagnostic: Option<Arc<super::diagnostic::Sender>>,
     pub(super) handoff_limiter: Option<Arc<super::handoff::Limiter>>,
 
     /// The owning session's `object_trace` ordinal (0 outside a `Session`);
@@ -179,6 +180,7 @@ impl Publisher {
             mlog,
             data_priority_mapping,
             trace_session: 0,
+            diagnostic: None,
             handoff_limiter: None,
             publisher_delivery_timeouts: Vec::new(),
         }

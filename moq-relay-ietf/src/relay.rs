@@ -7,7 +7,7 @@ use anyhow::Context;
 
 use futures::{stream::FuturesUnordered, FutureExt, StreamExt};
 use moq_native_ietf::quic::{self, Endpoint};
-use moq_transport::session::SessionConfig;
+use moq_transport::session::{diagnostic::Link, SessionConfig};
 use url::Url;
 
 use crate::{metrics::GaugeGuard, Consumer, Coordinator, Locals, Producer, RemoteManager, Session};
@@ -18,7 +18,7 @@ type ServerFuture = Pin<
         dyn Future<
             Output = (
                 anyhow::Result<(
-                    web_transport::Session,
+                    web_transport::quinn::Session,
                     String,
                     moq_transport::session::Transport,
                 )>,
@@ -66,15 +66,25 @@ impl RelayConfig {
     }
 }
 
+type SessionHook = Arc<dyn Fn(&mut moq_transport::session::Session,
+    web_transport::quinn::Session, String) -> anyhow::Result<Link> + Send + Sync>;
+
 /// MoQ Relay server.
 pub struct Relay {
     config: RelayConfig,
+    hook: Option<SessionHook>,
     locals: Locals,
     remotes: RemoteManager,
 }
 
 impl Relay {
-    pub fn new(mut config: RelayConfig) -> anyhow::Result<Self> {
+    pub fn new(config: RelayConfig) -> anyhow::Result<Self> {
+        Self::new_with_congestion(config, quic::CongestionChoice::default())
+    }
+
+    /// The listener policy applies to every connection. Prebuilt endpoints
+    /// already have their transport configured by the caller.
+    pub fn new_with_congestion(mut config: RelayConfig, cc: quic::CongestionChoice) -> anyhow::Result<Self> {
         if config.bind.is_some() && !config.endpoints.is_empty() {
             anyhow::bail!("cannot specify both bind and endpoints");
         }
@@ -84,7 +94,7 @@ impl Relay {
                 bind,
                 config.qlog_dir.clone(),
                 config.tls.clone(),
-            )?)?;
+            )?.with_congestion(cc))?;
             config.endpoints = vec![endpoint];
         }
 
@@ -121,15 +131,24 @@ impl Relay {
 
         Ok(Self {
             config,
+            hook: None,
             locals,
             remotes,
         })
+    }
+
+    /// Called after setup and before the first inbound message is processed.
+    pub fn on_diagnostic_session(mut self, hook: impl Fn(&mut moq_transport::session::Session,
+        web_transport::quinn::Session, String) -> anyhow::Result<Link> + Send + Sync + 'static) -> Self {
+        self.hook = Some(Arc::new(hook));
+        self
     }
 
     /// Run the relay server.
     pub async fn run(self) -> anyhow::Result<()> {
         let Self {
             config,
+            hook,
             locals,
             remotes,
         } = self;
@@ -229,7 +248,7 @@ impl Relay {
                 // Create a future, box it, and push it to the collection.
                 accepts.push(
                     async move {
-                        let conn = server.accept().await.context("accept failed");
+                        let conn = server.accept_native().await.context("accept failed");
                         (conn, server)
                     }
                     .boxed(),
@@ -244,7 +263,7 @@ impl Relay {
                         // First, immediately queue up the next accept() call for this server.
                         accepts.push(
                             async move {
-                                let conn = server.accept().await.context("accept failed");
+                                let conn = server.accept_native().await.context("accept failed");
                                 (conn, server)
                             }
                             .boxed(),
@@ -264,6 +283,7 @@ impl Relay {
                         let coordinator = coordinator.clone();
 
                         let session_config = session_config.clone();
+                        let hook = hook.clone();
                         // Spawn a new task to handle the connection
                         tasks.push(async move {
                             // Track active connections - decrements when task completes
@@ -271,10 +291,10 @@ impl Relay {
 
                             // Clone the raw connection so we can close it with a proper
                             // error code if scope resolution fails after the MoQ handshake.
-                            let raw_conn = conn.clone();
+                            let raw_conn: web_transport::Session = conn.clone().into();
 
                             // Create the MoQ session over the connection (setup handshake etc)
-                            let (session, publisher, subscriber) = match moq_transport::session::Session::accept_with_config(conn, mlog_path, transport, session_config).await {
+                            let (mut session, publisher, subscriber) = match moq_transport::session::Session::accept_with_config(raw_conn.clone(), mlog_path, transport, session_config).await {
                                 Ok(session) => session,
                                 Err(err) => {
                                     tracing::warn!(error = %err, "failed to accept MoQ session: {}", err);
@@ -284,6 +304,9 @@ impl Relay {
                                     return Ok(());
                                 }
                             };
+
+                            let diagnostic = hook.map(|hook| hook(&mut session, conn, connection_id))
+                                .transpose()?;
 
                             // Create our MoQ relay session
                             let moq_session = session;
@@ -354,7 +377,12 @@ impl Relay {
                                 reject_subscribes,
                             };
 
-                            match session.run().await {
+                            let terminal = session.run().await;
+                            if let Some(link) = diagnostic {
+                                let clean = terminal.as_ref().err().is_none_or(|e| e.is_graceful_close());
+                                link.record(serde_json::json!({"kind":"terminal", "clean":clean}));
+                            }
+                            match terminal {
                                 Ok(()) => {
                                     // Session ended cleanly (uncommon - usually ends via close)
                                     metrics::counter!("moq_relay_connections_closed_total").increment(1);
