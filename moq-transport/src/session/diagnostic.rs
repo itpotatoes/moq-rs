@@ -113,6 +113,12 @@ pub struct Task {
 }
 
 impl Task {
+    pub(super) fn finish_forward(mut self, success: bool, timeouts: u64, resets: u64) {
+        self.row["delivery_timeouts"] = json!(timeouts);
+        self.row["delivery_timeout_resets"] = json!(resets);
+        self.finish(success);
+    }
+
     pub fn finish(mut self, success: bool) {
         self.row["outcome"] = json!(if success { "completed" } else { "failed" });
     }
@@ -125,6 +131,12 @@ impl Drop for Task {
 }
 
 impl Link {
+    #[cfg(test)]
+    pub(super) fn for_test() -> Self {
+        Self { journal: Journal::new("test".into(), 1, "relay".into(), || 2),
+            session: 1, cid: "test".into(), viewer: "v0".into() }
+    }
+
     pub fn task(&self, work: &str, id: Value) -> Task {
         Task { link: self.clone(), row: json!({"kind":"task","work":work,"id":id,"outcome":"aborted"}) }
     }
@@ -238,10 +250,10 @@ impl Session {
             if let Some(policy) = policy {
                 publisher.data_priority_mapping = DataPriorityMapping::MoqtV2;
                 publisher.publisher_delivery_timeouts = policy.deadlines();
-                publisher.handoff_limiter = Some(handoff::Limiter::new(HandoffLimit {
+                publisher.handoff_limiter = Some(handoff::Limiter::diagnostic(HandoffLimit {
                     order: HandoffOrder::Fifo,
                     max_outstanding_bytes: policy.limit_bytes.get(),
-                }));
+                }, link.journal.clock));
             }
             publisher.diagnostic = Some(Arc::new(Sender { native, link: link.clone(),
                 expire_base:policy.and_then(|p| p.expire_base),

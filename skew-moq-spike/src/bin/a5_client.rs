@@ -119,7 +119,11 @@ async fn publish(plan: &Plan, dir: &Path, mut publisher: Publisher, link: &Link)
     // Leave room for the last scheduled visual plus its 350 ms timeout.
     // TrackEnded propagates through the relay and lets validators reach EOF.
     until(plan.t0_us + 1_450_000).await;
-    drop(writers);
+    for (track, writer) in writers {
+        // Stamp the close before drop can wake the track forwarder.
+        link.record(json!({"kind":"producer_close", "track":track}));
+        drop(writer);
+    }
     while let Some(result) = tasks.join_next().await { result??; }
     until(plan.t0_us + 2_000_000).await;
     Ok(())

@@ -20,10 +20,34 @@ struct Waiting { need: u64, group: u64, subgroup: u64, waker: Option<Waker> }
 #[derive(Default)]
 struct State {
     bytes: u64, subgroups: u64, next: u64, waiters: BTreeMap<u64, Waiting>,
+    sequence: u64,
 }
-pub(crate) struct Limiter { limit: HandoffLimit, state: Mutex<State> }
+
+/// Only the diagnostic limiter samples a clock. Capture both edges in the
+/// same critical section as the balance, without running a logger under lock.
+#[derive(Clone, Copy)]
+pub(super) struct Change {
+    pub sequence: u64,
+    pub at_us: u64,
+    pub balance: u64,
+}
+pub(crate) struct Limiter {
+    limit: HandoffLimit,
+    state: Mutex<State>,
+    clock: Option<fn() -> u64>,
+}
 impl Limiter {
-    pub fn new(limit: HandoffLimit) -> Arc<Self> { Arc::new(Self { limit, state: Mutex::new(State::default()) }) }
+    pub fn new(limit: HandoffLimit) -> Arc<Self> {
+        Arc::new(Self { limit, state: Mutex::default(), clock: None })
+    }
+    pub(super) fn diagnostic(limit: HandoffLimit, clock: fn() -> u64) -> Arc<Self> {
+        Arc::new(Self { limit, state: Mutex::default(), clock: Some(clock) })
+    }
+    fn change(&self, state: &mut State) -> Option<Change> {
+        let clock = self.clock?;
+        state.sequence += 1;
+        Some(Change { sequence: state.sequence, at_us: clock(), balance: state.bytes })
+    }
     pub(super) fn maximum(&self) -> u64 { self.limit.max_outstanding_bytes }
     fn selected(&self, s: &State) -> Option<u64> {
         match self.limit.order {
@@ -60,6 +84,7 @@ impl Limiter {
         };
         if let Some(w) = wake { w.wake(); }
         let mut registration = Registration { limiter: self.clone(), id, active: true };
+        let mut change = None;
         let admitted = tokio::select! {
             biased;
             _ = tokio::time::sleep_until(deadline) => false,
@@ -71,6 +96,7 @@ impl Limiter {
                 if tokio::time::Instant::now() >= deadline { return Poll::Ready(false); }
                 s.waiters.remove(&id);
                 s.bytes += ev.need; s.subgroups += 1;
+                change = self.change(&mut s);
                 Self::snapshot(&s, &mut ev);
                 let wake = self.wake(&s);
                 drop(s);
@@ -81,7 +107,7 @@ impl Limiter {
         if admitted {
             registration.active = false;
             ev.event = "admit"; emit(&ev);
-            Some(Permit { limiter: self.clone(), charged: ev.need, ev, active: true })
+            Some(Permit { limiter: self.clone(), charged: ev.need, ev, active: true, change })
         } else {
             registration.remove(Some(&mut ev));
             ev.event = "wait_expired"; emit(&ev);
@@ -102,7 +128,10 @@ impl Registration {
     }
 }
 impl Drop for Registration { fn drop(&mut self) { self.remove(None); } }
-pub(crate) struct Permit { limiter: Arc<Limiter>, ev: HandoffEvent, charged: u64, active: bool }
+pub(crate) struct Permit {
+    limiter: Arc<Limiter>, ev: HandoffEvent, charged: u64, active: bool,
+    pub(super) change: Option<Change>,
+}
 impl Permit {
     /// Snapshot taken under the admission lock, before the stream opened.
     pub(super) fn admission(&self) -> (HandoffLimit, u64, u64) {
@@ -117,6 +146,7 @@ impl Permit {
         self.active = false;
         let mut s = self.limiter.state.lock().unwrap();
         s.bytes -= self.charged; s.subgroups -= 1;
+        self.change = self.limiter.change(&mut s);
         Limiter::snapshot(&s, &mut self.ev);
         let wake = self.limiter.wake(&s); drop(s);
         self.ev.event = "closed"; self.ev.charged = self.charged; self.ev.outcome = outcome;
@@ -158,6 +188,23 @@ mod tests {
         assert_eq!(l.state.lock().unwrap().bytes, 0);
     }
     #[tokio::test(start_paused = true)] async fn fifo() { ordering(HandoffOrder::Fifo).await; }
+    #[tokio::test(start_paused = true)]
+    async fn diagnostic_changes_order_equal_clock_samples_and_reverse_releases() {
+        let limit = HandoffLimit { max_outstanding_bytes: 10, order: HandoffOrder::Fifo };
+        let limiter = Limiter::diagnostic(limit, || 42);
+        let stamp = |p: &Permit| {
+            let c = p.change.unwrap();
+            (c.sequence, c.at_us, c.balance)
+        };
+        let mut a = limiter.acquire(event(0,0,6), deadline()).await.unwrap();
+        let mut b = limiter.acquire(event(1,0,4), deadline()).await.unwrap();
+        assert_eq!(stamp(&a), (1,42,6));
+        assert_eq!(stamp(&b), (2,42,10));
+        b.release("acked");
+        a.release("acked");
+        assert_eq!(stamp(&b), (3,42,6));
+        assert_eq!(stamp(&a), (4,42,0));
+    }
     #[tokio::test(start_paused = true)] async fn newest_including_new_arrival() { ordering(HandoffOrder::NewestFirst).await; }
     #[tokio::test(start_paused = true)] async fn newest_ties_register_last() {
         let l = limiter(HandoffOrder::NewestFirst);

@@ -8,11 +8,11 @@ import subprocess
 import sys
 import time
 
-from fixture import DEFAULT_RANGE, OUT, WORK, digest, make_plan, port_map, require
+from fixture import DEFAULT_RANGE, OUT, digest, make_plan, port_map, require
+from provenance import BIN, HARNESS, TRACKED, pinned_build
 
 START_DELAY_US = 2_500_000
 DEADLINE_US = 25_000_000
-BIN = WORK / "target/debug"
 ENV = {"PATH": "/usr/bin:/bin", "RUST_LOG": "warn", "TOKIO_WORKER_THREADS": "2"}
 
 
@@ -35,21 +35,30 @@ def ephemeral_tls(cert, fd, timeout):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def commands_for(folder, plan, fd):
+    """Exact child argv, including the run-local TLS and endpoint paths."""
+    require(type(fd) is int and fd >= 3, "invalid disposable descriptor")
+    cert, planfile = folder/"loopback.pem", folder/"plan.json"
+    cmd = [BIN/"moq-relay-ietf", "--bind", f"127.0.0.1:{plan['ports']['relay']}",
+           "--a5-plan", planfile, "--coordinator-file", folder/"coordinator.json",
+           "--tls-cert", cert, "--tls-root", cert, "--tls-key", f"/proc/self/fd/{fd}"]
+    if plan["controls"]:
+        cmd.extend(["--quic-cc", plan["cc"]])
+    if plan["path"] == "prebuilt":
+        cmd.append("--a5-prebuilt")
+    if plan["qlog"]:
+        cmd.extend(["--qlog-dir", folder/"qlog"])
+    return {"relay": list(map(str, cmd)), **{
+        role: [str(BIN/"a5_client"), str(planfile), role] for role in plan["ledger"]}}
+
+
 def launch(args):
     require(re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.run), "invalid run name")
     ports = port_map(args.n, args.port_range, args.ports)
-    folder = OUT / "fix1_runs" / args.run
+    build = pinned_build()
+    folder = OUT / "fix2_runs" / args.run
     folder.parent.mkdir(exist_ok=True)
     folder.mkdir(mode=0o700)
-    relay = BIN / "moq-relay-ietf"
-    client = BIN / "a5_client"
-    sources = [relay, client, *sorted(Path(__file__).parent.glob("*.py")),
-               OUT / "DESIGN.md", OUT / "DESIGN_ADDENDUM.md"]
-    hashes = {str(p): digest(p) for p in sources}
-    rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=WORK, text=True).strip()
-    diff = subprocess.check_output(["git", "status", "--porcelain", "--", "moq-native-ietf",
-                                    "moq-transport", "moq-relay-ietf", "skew-moq-spike"],
-                                   cwd=WORK, text=True)
     start = now()
     end = start + DEADLINE_US
     launcher_error = None
@@ -59,7 +68,6 @@ def launch(args):
     # Disposable child-only TLS material. No existing credentials, disk key
     # or key log. The client trusts only the run's self-signed certificate.
     fd = os.memfd_create("loopback-tls")
-    ephemeral = f"/proc/self/fd/{fd}"
     planfile = folder / "plan.json"
 
     def remaining():
@@ -85,27 +93,20 @@ def launch(args):
         plan = make_plan(args.run, now() + START_DELAY_US, args.n, args.allocation, args.cc,
                          not args.off, args.fault, args.path, args.qlog, ports)
         save(planfile, plan)
-        save(folder / "manifest.json", dict(head=rev, worktree_changes=diff, sha256=hashes,
-             plan_sha256=digest(planfile), started_us=start, command=sys.argv, seed=plan["seed"]))
-        cmd = [relay, "--bind", f"127.0.0.1:{ports['relay']}", "--a5-plan", planfile,
-               "--coordinator-file", folder / "coordinator.json", "--tls-cert", cert,
-               "--tls-root", cert, "--tls-key", ephemeral]
-        if plan["controls"]:
-            cmd.extend(["--quic-cc", args.cc])
-        if args.path == "prebuilt":
-            cmd.append("--a5-prebuilt")
+        save(folder / "manifest.json", dict(**build, tls_fd=fd, plan_sha256=digest(planfile),
+             started_us=start, command=[str(Path(sys.argv[0]).resolve()), *sys.argv[1:]], seed=plan["seed"]))
+        argv = commands_for(folder, plan, fd)
         if args.qlog:
             (folder / "qlog").mkdir()
-            cmd.extend(["--qlog-dir", folder / "qlog"])
-        spawn("relay", cmd, (fd,))
+        spawn("relay", argv["relay"], (fd,))
         os.close(fd)
         fd = None
         wait_ready("relay")
-        spawn("shared", [client, planfile, "shared"])
+        spawn("shared", argv["shared"])
         wait_ready("announced")
         for viewer in plan["ledger"]:
             if viewer != "shared":
-                spawn(viewer, [client, planfile, viewer])
+                spawn(viewer, argv[viewer])
         wait_ready(*plan["ledger"])
         ready = now()
         require(ready < plan["t0_us"], "late barrier")
@@ -137,8 +138,8 @@ def launch(args):
     return folder
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("run")
     parser.add_argument("--n", required=True, type=int, choices=(1, 3))
     parser.add_argument("--allocation", choices=("fixed", "swap"), default="fixed")
@@ -152,7 +153,32 @@ def main():
     faults = parser.add_mutually_exclusive_group()
     for fault in ("expiry", "late_open", "reset_up", "reset_down"):
         faults.add_argument("--" + fault.replace("_", "-"), dest="fault", action="store_const", const=fault)
-    folder = launch(parser.parse_args())
+    return parser
+
+
+def check_launch(folder, plan, manifest, processes):
+    build = pinned_build()
+    require(all(manifest[k] == value for k, value in build.items())
+            and type(manifest["seed"]) is int and manifest["seed"] == plan["seed"],
+            "source, binary, harness or seed mismatch")
+    argv = manifest["command"]
+    require(type(argv) is list and argv and all(type(s) is str for s in argv)
+            and argv[0] in {str(d/"launch.py") for d in (HARNESS, TRACKED)}, "launcher path")
+    try:
+        args = arguments().parse_args(argv[1:])
+    except SystemExit as exc:
+        raise ValueError("invalid launch arguments") from exc
+    require(folder.name == plan["run"] == args.run and
+            (args.n, args.allocation, args.path, args.cc, not args.off, args.qlog, args.fault,
+             port_map(args.n, args.port_range, args.ports)) ==
+            tuple(plan[k] for k in ("n", "allocation", "path", "cc", "controls", "qlog", "fault", "ports")),
+            "launch arguments differ from plan")
+    require(processes["commands"] == commands_for(folder.resolve(), plan, manifest["tls_fd"]),
+            "child commands differ from plan")
+
+
+def main():
+    folder = launch(arguments().parse_args())
     from check import verdict
     return verdict(folder)
 

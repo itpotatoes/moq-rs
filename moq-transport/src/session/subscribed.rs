@@ -460,7 +460,10 @@ impl Subscribed {
         let task = self.forwarder.publisher.diagnostic.as_ref().map(|d|
             d.link.task("forward", serde_json::json!(track.name.to_string_lossy())));
         let result = self.forwarder.serve(track, delivery_filter, delivery_timeout).await;
-        if let Some(task) = task { task.finish(result.is_ok()); }
+        if let Some(task) = task {
+            let counts = self.forwarder.state.lock();
+            task.finish_forward(result.is_ok(), counts.delivery_timeouts, counts.delivery_timeout_resets);
+        }
         result
     }
 
@@ -717,7 +720,8 @@ impl ObjectForwarder {
             }
         };
         let result = async {
-            let admitted = permit.as_ref().and_then(|_| diagnostic.as_ref().map(|d| d.link.now()));
+            let admission = permit.as_ref().and_then(|p| p.change);
+            let admitted = admission.map(|c| c.at_us);
             let mapping = publisher.data_priority_mapping();
             let quinn_priority = mapping.to_quinn(subgroup_reader.priority);
             let opening = diagnostic.as_ref().map(|d| d.link.now());
@@ -806,7 +810,8 @@ impl ObjectForwarder {
                 let row = serde_json::json!({"kind":"forward", "track":subgroup_reader.name.to_string_lossy(),
                     "incarnation":diag.link.incarnation(&subgroup_reader.track), "request":header.track_alias,
                     "entered_us":entered, "opening_us":opening, "opened_us":opened, "priority_us":priority_us,
-                    "admitted_us":admitted, "deadline_us":deadline_us, "origin_us":origin,
+                    "admitted_us":admitted, "admit_seq":admission.map(|c| c.sequence),
+                    "deadline_us":deadline_us, "origin_us":origin,
                     "tick_exempt":tick, "pre_priority_wait_possible":true,
                     "group":subgroup_reader.group_id, "subgroup":subgroup_reader.subgroup_id,
                     "object":first_object.object_id, "alias":header.track_alias,
@@ -838,6 +843,10 @@ impl ObjectForwarder {
                 };
                 held.release(outcome);
                 if let Some(ForwardEvidence { link, mut row, .. }) = evidence {
+                    let release = held.change.ok_or(SessionError::Internal)?;
+                    row["released_us"] = serde_json::json!(release.at_us);
+                    row["release_seq"] = serde_json::json!(release.sequence);
+                    row["remaining"] = serde_json::json!(release.balance);
                     row["kind"] = serde_json::json!("release");
                     row["outcome"] = serde_json::json!(outcome);
                     row["stop_code"] = serde_json::json!(stop_code);
@@ -1099,6 +1108,11 @@ impl ObjectForwarder {
                     written = evidence.map(|e| e.link.now());
                     bytes_sent += chunk.len();
                     chunks_sent += 1;
+                    // Diagnostic handoff ends at the last promised payload byte.
+                    // The writer may remain alive well beyond this deadline.
+                    if evidence.is_some() && bytes_sent == subgroup_object.payload_length {
+                        break;
+                    }
                 }
 
                 Ok::<(usize, usize), SessionError>((bytes_sent, chunks_sent))
@@ -1108,16 +1122,21 @@ impl ObjectForwarder {
                 Some(end) => tokio::time::timeout_at(end, send_object).await.ok(),
                 None => Some(send_object.await),
             };
-            // timeout_at polls a ready future first, even after its deadline.
-            // Never turn that result into a successful diagnostic handoff.
-            let late = evidence.is_some() && (deadline.is_some_and(|d| tokio::time::Instant::now() >= d)
-                || written.zip(end_us).is_some_and(|(at, end)| at >= end));
-            let partial = evidence.is_some() && subgroup_reader.name.as_ref() != b"tick"
-                && matches!(sent, Some(Err(SessionError::Serve(ServeError::Closed(2)))));
-            if sent.is_none() || late || partial {
+            // timeout_at polls a ready future first. Preserve ready errors even
+            // when observed late, and judge success by the sampled handoff.
+            let partial = matches!(sent, Some(Err(SessionError::Serve(ServeError::Closed(2)))))
+                && evidence.is_some() && subgroup_reader.name.as_ref() != b"tick";
+            let sent = match sent {
+                Some(Err(_)) if partial => None,
+                Some(Err(err)) => return Err(err),
+                Some(Ok(_)) if written.zip(end_us).is_some_and(|(at, end)| at >= end) => None,
+                Some(Ok(counts)) => Some(counts),
+                None => None,
+            };
+            let Some((bytes_sent, chunks_sent)) = sent else {
                 let reset = output.reset(DELIVERY_TIMEOUT_RESET_CODE);
                 if let Some(mut held) = permit.take() { held.release("reset"); }
-                if let Some(timeout) = delivery_timeout {
+                if let Some(timeout) = delivery_timeout.filter(|_| !partial) {
                     Self::record_delivery_timeout(&state, &mlog, &header, &subgroup_object_reader, timeout, reset);
                 }
                 if let Some(ForwardEvidence { link, row:template, .. }) = evidence {
@@ -1132,9 +1151,13 @@ impl ObjectForwarder {
                 forward_trace.disarm();
                 // Only this visual subgroup ends. Do not cancel sibling groups.
                 return Ok(());
-            }
-            let (bytes_sent, chunks_sent) = sent.expect("timeout handled")?;
+            };
             if let Some(ForwardEvidence { link, row:template, .. }) = evidence {
+                // Observe termination separately, still propagating reader faults.
+                if bytes_sent != subgroup_object.payload_length
+                    || subgroup_object_reader.read().await.map_err(subgroup_reader_error)?.is_some() {
+                    return Err(SessionError::WrongSize);
+                }
                 let mut row = template.clone();
                 row["object"] = serde_json::json!(subgroup_object_reader.object_id);
                 row["origin_us"] = serde_json::json!(origin);
@@ -2118,6 +2141,51 @@ mod tests {
         match reader.mode().await.unwrap() {
             TrackReaderMode::Subgroups(subgroups) => (object, subgroups),
             _ => panic!("subgroups expected"),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn diagnostic_only_local_expiry_counts_as_timeout() {
+        use std::time::Duration;
+        for case in ["local", "upstream", "injected", "delayed_eof", "ready_error", "eof_error"] {
+            let (mut writer, mut groups) = pending_object_track().await;
+            let mut group = groups.next().await.unwrap().unwrap();
+            let first = group.next().await.unwrap().unwrap();
+            let header = data::SubgroupHeader { header_type: data::StreamHeaderType::SubgroupIdExt,
+                track_alias: 42, group_id: group.group_id, subgroup_id: Some(group.subgroup_id),
+                publisher_priority: group.priority };
+            let state = State::<ObjectForwarderState>::default();
+            let mut output = SubgroupOutput::Buffer(bytes::BytesMut::new());
+            let link = super::super::diagnostic::Link::for_test();
+            let evidence = ForwardEvidence { link: &link, row: serde_json::json!({}),
+                inject_reset: case == "injected" };
+            let mut permit = None;
+            let budget = Duration::from_millis(50);
+            let send = ObjectForwarder::serve_subgroup_objects(header, group, first, &mut output,
+                state.clone(), None, DeliveryFilter { forward: true, start_location: None,
+                    end_group_id: None }, Some(budget), &mut permit, Some(&evidence));
+            tokio::pin!(send);
+            assert!(futures::poll!(&mut send).is_pending());
+            if matches!(case, "delayed_eof" | "eof_error") {
+                writer.write(bytes::Bytes::from_static(b"llo")).unwrap();
+                assert!(futures::poll!(&mut send).is_pending());
+            }
+            tokio::time::advance(budget * 2).await;
+            match case {
+                "ready_error" | "eof_error" => writer.abort(ServeError::Size).unwrap(),
+                "upstream" => writer.abort(ServeError::Closed(2)).unwrap(),
+                "delayed_eof" => drop(writer),
+                _ => (),
+            }
+            let result = send.await;
+            if matches!(case, "ready_error" | "eof_error") {
+                assert!(matches!(result, Err(SessionError::Serve(ServeError::Size))), "{case}");
+            } else {
+                result.unwrap();
+            }
+            let counts = state.lock();
+            assert_eq!(counts.delivery_timeouts, u64::from(case == "local"), "{case}");
+            assert_eq!(counts.delivery_timeout_resets, 0); // Buffer has no native stream.
         }
     }
 

@@ -1,0 +1,67 @@
+"""Create a separate clean-build pin before any launch. Never trust paths in a run."""
+from hashlib import file_digest
+import json
+from pathlib import Path
+import subprocess
+
+from fixture import OUT, WORK, digest, require
+
+BIN = WORK / "target/debug"
+HARNESS = OUT / "harness"
+TRACKED = WORK / "skew-moq-spike/a5_harness"
+DESIGNS = {
+    "DESIGN.md": "c431e6c97470950e8bd2ab6b46411526b48355a5ea689bed9f663cd3e88b4773",
+    "DESIGN_ADDENDUM.md": "093d58560488a0c425317a483028f6899bf555f21bac7cff7534f43d98e06d1f",
+}
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=WORK, text=True).strip()
+
+
+def clean_head():
+    require(not git("status", "--porcelain"), "dirty source tree")
+    return git("rev-parse", "HEAD")
+
+
+def hashes():
+    sources = sorted(HARNESS.glob("*.py"))
+    tracked = git("ls-files", "--", "skew-moq-spike/a5_harness/*.py").splitlines()
+    require([p.name for p in sources] == sorted(Path(name).name for name in tracked),
+            "harness inventory")
+    result = {}
+    for path in sources:
+        result[str(path)] = digest(path)
+        require(result[str(path)] == digest(TRACKED/path.name), "harness differs from source")
+    for name, expected in DESIGNS.items():
+        require(digest(OUT/name) == expected, "design freeze mismatch")
+        result[str(OUT/name)] = expected
+    for path in (BIN/"moq-relay-ietf", BIN/"a5_client"):
+        with path.open("rb") as source:
+            result[str(path)] = file_digest(source, "sha256").hexdigest()
+    return result
+
+
+def pin_path(head):
+    return OUT / "fix2_pins" / (head + ".json")
+
+
+def pinned_build():
+    head = clean_head()
+    pin = json.loads(pin_path(head).read_text())
+    require(pin == dict(head=head, worktree_changes="", sha256=hashes()),
+            "build or harness differs from pin")
+    return pin
+
+
+if __name__ == "__main__":
+    revision = clean_head()
+    subprocess.run(["cargo", "build", "--offline", "--locked"], cwd=WORK, check=True)
+    receipt = dict(head=revision, worktree_changes="", sha256=hashes())
+    require(clean_head() == revision, "source changed during build")
+    target = pin_path(revision)
+    target.parent.mkdir(exist_ok=True)
+    with target.open("x") as output:
+        json.dump(receipt, output, indent=2, sort_keys=True)
+        output.write("\n")
+    print("Pinned", target, digest(target))

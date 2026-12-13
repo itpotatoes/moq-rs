@@ -3,9 +3,11 @@ from collections import defaultdict
 from pathlib import Path
 import json
 import struct
+import subprocess
 import sys
 
 from fixture import (EXPIRE, FRAMES, HEADER, HORIZON_US, PUBLISHER_HORIZON_US, digest, make_plan, require)
+from launch import check_launch
 
 
 def key(row):
@@ -27,16 +29,22 @@ def load(folder):
     plan = json.loads((folder/"plan.json").read_text())
     manifest = json.loads((folder/"manifest.json").read_text())
     require(manifest["plan_sha256"] == digest(folder/"plan.json"), "plan changed")
-    require(plan == make_plan(*(plan[k] for k in ("run", "t0_us", "n", "allocation", "cc",
-                                                  "controls", "fault", "path", "qlog", "ports"))),
+    expected = make_plan(*(plan[k] for k in ("run", "t0_us", "n", "allocation", "cc",
+                                             "controls", "fault", "path", "qlog", "ports")))
+    require(type(plan["controls"]) is type(plan["qlog"]) is bool and
+            type(plan["n"]) is type(plan["t0_us"]) is int and
+            json.dumps(plan, sort_keys=True) == json.dumps(expected, sort_keys=True),
             "ledger differs from fixture")
     processes = json.loads((folder/"processes.json").read_text())
+    check_launch(folder, plan, manifest, processes)
     require(processes.get("launcher_error") is None, "launcher error")
     start, stop = processes["start_us"], processes["stop_us"]
-    require(type(processes["ready_us"]) is int and start == manifest["started_us"] <= processes["ready_us"] < plan["t0_us"] < stop
+    require(all(type(v) is int for v in (start, stop, manifest["started_us"], processes["ready_us"]))
+            and start == manifest["started_us"] <= processes["ready_us"] < plan["t0_us"] < stop
             and stop-start <= 60_000_000, "process clock or run bound")
     roles = {"relay", *plan["ledger"]}
-    require(processes["exits"] == dict.fromkeys(roles, 0), "child exit")
+    require(processes["exits"] == dict.fromkeys(roles, 0)
+            and all(type(code) is int for code in processes["exits"].values()), "child exit")
     logs = {}
     for role in roles:
         with (folder/f"{role}.jsonl").open() as source:
@@ -132,14 +140,15 @@ def check_forward(row, item, policy, controls, releases):
             "object write time")
     require(row["tick_exempt"] is tick, "tick exemption")
     if tick or not controls:
-        require(row["timeout_us"] is row["deadline_us"] is row["admitted_us"] is None
+        require(row["timeout_us"] is row["deadline_us"] is row["admitted_us"] is row["admit_seq"] is None
                 and row["gate"] is None and row["visual_charge"] == 0
                 and key(row) not in releases,
                 "unexpected timeout or admission")
         return
     cap = policy["limit_bytes"]
     gate = row["gate"]
-    require(gate["limit"] == cap and gate["order"] == "fifo" and
+    require(all(type(gate[k]) is int for k in ("limit", "charged", "outstanding")) and
+            gate["limit"] == cap and gate["order"] == "fifo" and
             row["bytes"] == row["visual_charge"] == gate["charged"] <= gate["outstanding"] <= cap, "permit snapshot")
     release = releases[key(row)]
     require(release["outcome"] == "acked" and release["stop_code"] is None
@@ -148,6 +157,44 @@ def check_forward(row, item, policy, controls, releases):
                 ("kind", "at_us", "bytes", "visual_charge", "priority", "first_priority",
                  "prefix_us", "write_started_us", "written_us")),
             "wrong visual release")
+
+
+def check_budget(forward, releases, cap):
+    """One session, all visual tracks. Never infer unlock time from a log append."""
+    events = []
+    for k, release in releases.items():
+        f = forward[k]
+        for seq, at, balance, entering in (
+                (f["admit_seq"], f["admitted_us"], f["gate"]["outstanding"], True),
+                (release["release_seq"], release["released_us"], release["remaining"], False)):
+            require(all(type(x) is int for x in (seq, at, balance)), "invalid limiter transition")
+            events.append((seq, at, balance, entering, k))
+
+    # Independent minimum from known-live intervals. FIN follows the forward
+    # record. Equal-us ends are ambiguous, resolved by the lock sequence below.
+    live_until = []
+    for f in sorted((forward[k] for k in releases), key=lambda r: (r["admitted_us"], r["admit_seq"])):
+        live_until = [(end, n) for end, n in live_until if end > f["admitted_us"]]
+        live_until.append((f["at_us"], f["bytes"]))
+        require(sum(n for _, n in live_until) <= f["gate"]["outstanding"] <= cap,
+                "overlapping visual charges")
+
+    held = {}
+    previous = balance = peak = 0
+    for expected, (seq, at, snapshot, entering, k) in enumerate(sorted(events), 1):
+        require(seq == expected and previous <= at, "limiter sequence or clock")
+        previous = at
+        if entering:
+            held[k] = forward[k]["bytes"]
+            balance += held[k]
+        else:
+            require(k in held and forward[k]["at_us"] <= at <= releases[k]["at_us"],
+                    "unlock outside forward and release logs")
+            balance -= held.pop(k)
+        require(0 <= balance == snapshot <= cap, "limiter balance mismatch")
+        peak = max(peak, balance)
+    require(not held and balance == 0, "undrained visual permits")
+    return peak
 
 
 def pairs(plan, viewer, observed):
@@ -174,8 +221,17 @@ def audit(plan, logs, controls):
     sides, conns = sessions(plan, logs)
     generated = unique(sides["shared", "shared"]["generated"], lambda r: (r["track"], r["seq"]), "gen")
     require(generated.keys() == {(r["track"], r["seq"]) for r in plan["objects"]}, "generation gap")
+    closes = unique(sides["shared", "shared"]["producer_close"], lambda r: r["track"], "producer close")
+    require(closes.keys() == set(plan["policies"]["shared"]["tracks"]), "producer closure coverage")
+    last_gen = plan["t0_us"]
+    for item in plan["objects"]:
+        event = generated[item["track"], item["seq"]]
+        require(last_gen <= event["gen_us"] <= event["at_us"], "publisher generation order")
+        last_gen = event["at_us"]
+    require(all(r["at_us"] >= max(last_gen, plan["t0_us"] + 1_450_000) for r in closes.values()),
+            "premature producer close")
     summary, joined, paired = {}, [], []
-    upstream_inc, ingress = {}, {}
+    upstream_inc, ingress, shared_done = {}, {}, {}
     for v in ["shared", *(x for x in plan["ledger"] if x != "shared")]:
         up = v == "shared"
         src, dst = (v, "relay") if up else ("relay", v)
@@ -183,7 +239,7 @@ def audit(plan, logs, controls):
         require(not tx.get("late_open") and not tx.get("open_timeout") and not tx.get("late_write"), f"late open or write {v}")
         require(not tx.get("partial_reset"), f"partial visual reset {v}")
         require(tx.keys() <= {"connection", "task", "binding", "forward", "release", "wait_expired"} |
-                ({"ready", "generated", "drained"} if up else {"terminal"}), f"unexpected tx {v}")
+                ({"ready", "generated", "producer_close", "drained"} if up else {"terminal"}), f"unexpected tx {v}")
         require(rx.keys() <= {"connection", "task", "request", "receipt"} |
                 ({"terminal"} if up else {"ready", "validated", "drained"}), f"unexpected rx {v}")
         policy = plan["policies"][v]
@@ -218,10 +274,21 @@ def audit(plan, logs, controls):
         writers = task_index(tx, {("forward", name) for name in names})
         readers = task_index(rx, {("receive", r["stream"]) for r in receipt.values()} |
                              ({("validate", name) for name in names} if not up else set()))
+        for name in names:
+            task = writers["forward", name]
+            require(type(task["delivery_timeouts"]) is type(task["delivery_timeout_resets"]) is int
+                    and task["delivery_timeouts"] == sum(k[0] == name for k in expired)
+                    and task["delivery_timeout_resets"] == 0, "local timeout counters")
+            if up:
+                require(closes[name]["at_us"] <= task["at_us"], "forward completed before producer close")
+                shared_done[name] = task["at_us"]
+            else:
+                require(shared_done[name] <= task["at_us"] <= readers["validate", name]["at_us"],
+                        "task completed before upstream track end")
         tick_times = {tuple(r[k] for k in ("entered_us", "opening_us", "opened_us", "priority_us", "prefix_us"))
                       for r in forward.values() if r["track"] == "tick"}
         require(len(tick_times) == 1, "persistent tick opening changed")
-        streams, observed, peaks = defaultdict(set), {}, []
+        streams, observed = defaultdict(set), {}
         previous_tick, previous_write, previous_validation = 0, 0, 0
         for k, item in planned.items():
             name = item["track"]
@@ -229,11 +296,14 @@ def audit(plan, logs, controls):
             bind, req = bindings[name], requests[name]
             require(send["request"] == bind["request"] and send["incarnation"] == bind["incarnation"],
                     f"foreign track {v} {k}")
-            gen = generated[name, item["seq"]]["gen_us"]
+            creation = generated[name, item["seq"]]
+            gen = creation["gen_us"]
             require(item["ref_us"] <= gen <= send["origin_us"] <= send["at_us"]
                     and (item["object"] > 0 or send["origin_us"] <= send["entered_us"]),
                     "clock or generation")
-            if not up:
+            if up:
+                require(send["origin_us"] <= creation["at_us"], "publisher origin after generation log")
+            else:
                 require(send["origin_us"] == ingress[k]["origin_us"], "wrong relay timeout origin")
             forward_end = writers["forward", name]["at_us"]
             require(send["at_us"] <= forward_end, "forward after task completion")
@@ -248,7 +318,8 @@ def audit(plan, logs, controls):
             if k in expired:
                 require("stream" not in send and send["timeout_us"] == policy["timeout_ms"]*1000
                         and send["deadline_us"] == send["origin_us"] + send["timeout_us"]
-                        and send["at_us"] >= send["deadline_us"] and send["visual_charge"] == 0
+                        and send["at_us"] >= max(send["deadline_us"], send["entered_us"])
+                        and send["visual_charge"] == 0 and "admit_seq" not in send
                         and all(send[f] is None for f in ("gate", "admitted_us", "opening_us", "opened_us"))
                         and not {"priority_us", "write_started_us", "written_us", "prefix_us"} & send.keys(),
                         "fault did not expire before admission")
@@ -264,8 +335,6 @@ def audit(plan, logs, controls):
             if k in releases:
                 require(releases[k]["at_us"] <= forward_end, "release after forward completion")
             streams[name].add(send["stream"])
-            if send["gate"] is not None:
-                peaks.append(send["gate"]["outstanding"])
             require(send["alias"] == recv["alias"] == req["request"]
                     and recv["incarnation"] == req["incarnation"] and recv["wire"] == send["wire"]
                     and recv["boundary"] == "receive_complete" and recv["received"] == send["bytes"],
@@ -274,14 +343,17 @@ def audit(plan, logs, controls):
             if up:
                 ingress[k] = recv
             else:
-                require(ingress[k]["receipt_us"] <= min(at, send["written_us"]),
+                require(ingress[k]["at_us"] <= min(at, send["written_us"]),
                         "viewer or handoff before ingress completion")
+            # The receive task observes stream FIN after the forward record.
+            # Individual data streams can end well before their track closes.
+            receive_end = readers["receive", recv["stream"]]["at_us"]
             require(max(send["write_started_us"], send["prefix_us"]) <= recv["origin_us"] <= at
-                    <= recv["at_us"] <= readers["receive", recv["stream"]]["at_us"], "impossible L1 time")
+                    <= recv["at_us"] <= receive_end and send["at_us"] <= receive_end, "impossible L1 time")
             if name == "tick":
-                require(previous_tick <= at and previous_write <= send["write_started_us"],
+                require(previous_tick <= recv["origin_us"] and previous_write <= send["write_started_us"],
                         "persistent tick order")
-                previous_tick, previous_write = at, send["written_us"]
+                previous_tick, previous_write = recv["at_us"], send["at_us"]
             require(at <= plan["t0_us"]+HORIZON_US, "after observation horizon")
             if not up:
                 data = validated[k]
@@ -290,12 +362,16 @@ def audit(plan, logs, controls):
                 if name == "tick":
                     require(previous_validation <= data["at_us"], "tick validation order")
                     previous_validation = data["at_us"]
-                h = HEADER.unpack(bytes(data["header"]))
+                header = data["header"]
+                require(type(header) is list and len(header) == HEADER.size
+                        and all(type(b) is int and 0 <= b <= 255 for b in header), "invalid header bytes")
+                h = HEADER.unpack(bytes(header))
                 require(data["valid"] is True and h == (1, int(name == "tick"), item["tier"], item["seq"],
                         item["pts_us"], item["event"], gen, item["size"]), f"header or filler {v} {k}")
             record.update(receipt_us=at, age_us=at-item["ref_us"], generation_age_us=at-gen,
                           priority_us=send["priority_us"], outcome="complete")
             observed[name, item["seq"]] = record
+        peak = check_budget(forward, releases, policy["limit_bytes"])
         require(len(streams["tick"]) == 1 and
                 len(set.union(*streams.values())) == 1 + sum(k[0] != "tick" for k in delivered),
                 "stream reuse or tick fragmentation")
@@ -323,7 +399,7 @@ def audit(plan, logs, controls):
             offered_bytes=sum(i["size"]+HEADER.size for i in planned.values()),
             tick_open_us=first["opened_us"]-first["opening_us"],
             tick_installed_us=first["priority_us"], tick_visual_charge=sum(r["visual_charge"]
-                for r in forward.values() if r["track"] == "tick"), peak_visual=max(peaks, default=0),
+                for r in forward.values() if r["track"] == "tick"), peak_visual=peak,
             acked=len(releases))
     require(plan["fault"] in (None, "expiry"), "negative injection missing")
     return summary, joined, paired
@@ -358,7 +434,7 @@ def preserve_failure(folder, reason):
 def verdict(folder, write=True):
     try:
         return checked_verdict(folder, write)
-    except (OSError, KeyError, ValueError, TypeError, IndexError, struct.error) as exc:
+    except (OSError, KeyError, ValueError, TypeError, IndexError, struct.error, subprocess.SubprocessError) as exc:
         if write:
             preserve_failure(folder, str(exc))
         print(f"ALL-ON REJECTED {exc}")
@@ -379,6 +455,7 @@ def checked_verdict(folder, write):
             failure = str(exc)
         require(failure, "negative control accepted")
     result = dict(run=plan["run"], expected_arm_valid=True, all_on=not failure, rejection=failure,
+                  manifest_sha256=digest(folder/"manifest.json"), processes_sha256=digest(folder/"processes.json"),
                   layer="L1", relay_scope="listener-wide", wall_us=elapsed,
                   sealed_rows={r:len(rows) for r,rows in logs.items()}, unexpected_gaps=0, links=summary)
     if write:
