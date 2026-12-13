@@ -146,6 +146,9 @@ impl fmt::Display for CongestionChoice {
 /// per-connection configs with qlog enabled.
 fn build_transport_config(congestion: CongestionChoice) -> quinn::TransportConfig {
     let mut transport = quinn::TransportConfig::default();
+    // A6 branch: above even the lifetime stream count per connection.
+    transport.max_concurrent_uni_streams(16384u32.into());
+    transport.max_concurrent_bidi_streams(16384u32.into());
     transport.max_idle_timeout(Some(time::Duration::from_secs(10).try_into().unwrap()));
     transport.keep_alive_interval(Some(time::Duration::from_secs(4))); // TODO make this smarter
     match congestion {

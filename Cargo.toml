@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2023-2024 Luke Curley and contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
+[patch.crates-io]
+quinn-proto = { path = "target/quinn-proto-0.11.13" }
+
 [workspace]
 members = [
 	"moq-transport",

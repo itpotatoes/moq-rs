@@ -53,12 +53,13 @@ pub struct Journal {
     clock: fn() -> u64,
     rows: Arc<Mutex<Vec<Value>>>,
     tracks: Arc<Mutex<Vec<Arc<Track>>>>,
+    endpoints: Arc<Mutex<Vec<(String, quinn::Session)>>>,
 }
 
-const MAX_ROWS: usize = 16384;
+const MAX_ROWS: usize = 262144;
 impl Journal {
     pub fn new(run: String, t0_us: u64, role: String, clock: fn() -> u64) -> Self {
-        Self { run, t0_us, role, clock, rows: Default::default(), tracks: Default::default() }
+        Self { run, t0_us, role, clock, rows: Default::default(), tracks: Default::default(), endpoints: Default::default() }
     }
 
     pub fn record(&self, mut row: Value) {
@@ -89,7 +90,13 @@ impl Journal {
             r["kind"] == "task" && r["outcome"] == outcome).count();
         let completed = tasks("completed");
         let drained = success && completed > 0 && tasks("aborted") == 0 && tasks("failed") == 0;
-        writeln!(out, "{}", json!({"sealed": rows.len(), "capacity": MAX_ROWS, "overflow": false,
+        // ConnectionStats reads Quinn state after session teardown, including on failed drains.
+        let mut credits = std::collections::BTreeMap::new();
+        for (viewer, native) in self.endpoints.lock().unwrap().iter() {
+            let stats = quinn::quinn::Connection::stats(native);
+            credits.insert(viewer.clone(), stats.a6);
+        }
+        writeln!(out, "{}", json!({"credits":credits, "sealed": rows.len(), "capacity": MAX_ROWS, "overflow": false,
             "completed":completed, "aborted":tasks("aborted"), "failed":tasks("failed"), "drained":drained}))?;
         out.flush()?;
         if success && !drained { return Err(io::Error::other("incomplete diagnostic tasks")); }
@@ -163,7 +170,7 @@ impl Link {
     pub(super) fn incarnation(&self, track: &Arc<Track>) -> usize {
         let mut tracks = self.journal.tracks.lock().unwrap();
         if let Some(i) = tracks.iter().position(|t| Arc::ptr_eq(t, track)) { return i + 1; }
-        if tracks.len() == 32 { return 0; }
+        if tracks.len() == 128 { return 0; }
         tracks.push(track.clone());
         tracks.len()
     }
@@ -239,6 +246,7 @@ impl Session {
             return Err(SessionError::Internal);
         }
         let link = Link { journal, cid, session: self.trace_session, viewer };
+        link.journal.endpoints.lock().unwrap().push((link.viewer.clone(), native.clone()));
         let state = native.congestion_state().into_any();
         let cc = if state.is::<congestion::Bbr>() { "bbr" }
             else if state.is::<congestion::Cubic>() { "cubic" } else { "unknown" };

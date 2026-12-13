@@ -68,7 +68,7 @@ fn packet(row: &Opportunity, seed: u8, gen: u64) -> Result<Bytes> {
     } else { row.seq + 1 };
     let pts = timestamp_us(row.seq.into(), if tick { 90 } else { 30 });
     ensure!(row.event == event && row.pts_us == pts, "invalid anchor");
-    ensure!((1..=65536).contains(&row.size), "invalid fixture length");
+    ensure!((1..=262144).contains(&row.size), "invalid fixture length");
     let mut bytes = Vec::with_capacity(HDR + row.size as usize);
     bytes.extend_from_slice(&pack_header(id, row.tier, row.seq, pts, event, gen, row.size));
     bytes.resize(HDR + row.size as usize, fill(seed, id, row.tier, row.seq));
@@ -119,14 +119,17 @@ async fn publish(plan: &Plan, dir: &Path, mut publisher: Publisher, link: &Link)
         if row.track == "tick" {
             link.write(&mut ticks, payload)?;
         } else {
-            let mut group = writers.get_mut(&row.track).context("unknown track")?.append(1)?;
+            // A6 base is the leading half of an occupied tile. A5's coarse
+            // whole-scene pc.base does not participate. Skip absent tile IDs.
+            let mut group = writers.get_mut(&row.track).context("unknown track")?.create(
+                moq_transport::serve::Subgroup { group_id: row.seq.into(), subgroup_id: 0, priority: 1 })?;
             ensure!(group.group_id == u64::from(row.seq), "non-sequential picture");
             link.write(&mut group, payload)?;
         }
         link.record(json!({"kind":"generated", "track":row.track, "seq":row.seq, "gen_us":gen}));
     }
     drop(ticks);
-    // Leave room for the last scheduled visual plus its 350 ms timeout.
+    // Preserve A5 close timing even with all delivery timeouts disabled.
     // TrackEnded propagates through the relay and lets validators reach EOF.
     until(plan.media_end() + 450_000).await;
     for (track, writer) in writers {

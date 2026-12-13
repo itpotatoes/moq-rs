@@ -156,7 +156,13 @@ fn main()->Result<()> {
     let socket=UdpSocket::bind((Ipv4Addr::LOCALHOST,args.port))?;
     socket.set_nonblocking(true)?;
     let fd=socket.as_raw_fd();
+    let requested: libc::c_int = 4_194_304;
+    let mut rcvbuf: libc::c_int = 0;
+    let mut len: libc::socklen_t = 4;
     unsafe {
+        ensure!(libc::setsockopt(fd,libc::SOL_SOCKET,libc::SO_RCVBUF,(&requested as *const i32).cast(),4)==0,"SO_RCVBUF");
+        ensure!(libc::getsockopt(fd,libc::SOL_SOCKET,libc::SO_RCVBUF,(&mut rcvbuf as *mut i32).cast(),&mut len)==0,"read buffer");
+        ensure!(rcvbuf == 2 * requested,"unexpected Linux SO_RCVBUF {rcvbuf}");
         let one:libc::c_int=1;
         ensure!(libc::setsockopt(fd,libc::SOL_SOCKET,libc::SO_RXQ_OVFL,(&one as *const i32).cast(),4)==0,"SO_RXQ_OVFL");
         ensure!(libc::signal(libc::SIGTERM,stop as *const () as usize)!=libc::SIG_ERR,"SIGTERM");
@@ -241,7 +247,7 @@ fn main()->Result<()> {
             s.sent_bytes_per_100ms.entry(bin).or_default();
         }
         ensure!(s.in_datagrams==s.out_datagrams+s.queue_dropped_datagrams && s.in_bytes==s.out_bytes+s.queue_dropped_bytes,"drain mismatch");
-        writeln!(out,"{}",json!({"direction":dir,"t0_us":args.t0_us,"start_us":start,"end_us":end,
+        writeln!(out,"{}",json!({"direction":dir,"receive_requested":requested,"receive_readback":rcvbuf,"t0_us":args.t0_us,"start_us":start,"end_us":end,
             "delay_us":args.delay_us,"initial_bps":args.bps,"queue_bound":limit,"bucket_bytes":args.bucket_bytes,
             "steps_planned_applied_bps_backlog":bucket.edges,"stats":s}))?;
     }
