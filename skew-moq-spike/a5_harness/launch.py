@@ -56,8 +56,8 @@ def launch(args):
     require(re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.run), "invalid run name")
     ports = port_map(args.n, args.port_range, args.ports)
     build = pinned_build()
-    folder = OUT / "fix2_runs" / args.run
-    folder.parent.mkdir(exist_ok=True)
+    folder = OUT / "fix2_runs" / build["head"] / args.run
+    folder.parent.mkdir(parents=True, exist_ok=True)
     folder.mkdir(mode=0o700)
     start = now()
     end = start + DEADLINE_US

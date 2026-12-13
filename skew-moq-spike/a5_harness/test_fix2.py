@@ -94,7 +94,7 @@ class Replay(unittest.TestCase):
         self.reject("before ingress")
         # Isolate each final-chunk bound, while allowing the other to pass.
         for viewer_first in (False, True):
-            logs = self.fresh()
+            logs = self.fresh("on1")
             f, receipt = send_tick(logs, 3), tick(logs, 3)
             ingress = tick(logs, 3, "relay")
             if viewer_first:
@@ -161,6 +161,11 @@ class Replay(unittest.TestCase):
             writer(self.fresh())[k] = 1
             self.reject("local timeout counters")
 
+    def test_positive_e_one_local_wait_expiry(self):
+        task = writer(self.fresh("control_e_local"))
+        self.assertEqual((task["delivery_timeouts"], task["delivery_timeout_resets"]), (1, 0))
+        self.assertEqual(self.accept()["v0"]["expired"], 1)
+
     def test_f_header_bytes(self):
         for byte in (True, False, 1.0, "1", -1, 256, None):
             header = tick(self.fresh(), 89, kind="validated")["header"]
@@ -226,8 +231,12 @@ class Replay(unittest.TestCase):
         self.accept()
         f = send_tick(logs, 3)
         ingress = tick(logs, 3, "relay")
-        ingress["at_us"] = min(f["written_us"], tick(logs, 3)["receipt_us"])
-        self.assertLessEqual(f["write_started_us"], ingress["at_us"])
+        # A common relay publication has to precede *every* viewer's final chunk.
+        viewers = [v for v in self.plan["ledger"] if v != "shared"]
+        sends = [send_tick(logs, 3, viewer=v) for v in viewers]
+        ingress["at_us"] = min(min(s["written_us"] for s in sends),
+                               min(tick(logs, 3, v)["receipt_us"] for v in viewers))
+        self.assertLessEqual(min(s["write_started_us"] for s in sends), ingress["at_us"])
         f["at_us"] = send_tick(logs, 4)["write_started_us"]
         r = tick(logs, 3)
         r["at_us"] = tick(logs, 4)["origin_us"]
