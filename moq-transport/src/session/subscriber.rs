@@ -984,10 +984,9 @@ impl Subscriber {
     /// Handle reception of a new stream from the QUIC session.
     pub(super) async fn recv_stream(
         mut self,
-        stream: web_transport::RecvStream,
+        mut reader: Reader,
     ) -> Result<(), SessionError> {
         tracing::trace!("[SUBSCRIBER] recv_stream: new stream received, decoding header");
-        let mut reader = Reader::new(stream);
 
         // Decode the stream header
         let stream_header: data::StreamHeader = reader.decode().await?;
@@ -1198,6 +1197,10 @@ impl Subscriber {
             // DELIVERY_TIMEOUT starts when this hop receives the object
             // header, not from sender generation time or after payload
             // completion. Capture it before opening/writing the local object.
+            let stamp = reader.stream_id().map(|stream| serve::ObjectStamp {
+                origin_us: crate::object_trace::timestamp().expect("diagnostic observer installed"),
+                wire: Some((stream, current_object_id)),
+            });
             let object_received_at = tokio::time::Instant::now();
 
             // Open the subgroup writer on the first object.
@@ -1248,10 +1251,11 @@ impl Subscriber {
             // Capture before create_at publishes the reader to forwarding tasks.
             // This is buffer registration, not the first byte on the wire.
             let trace_registered = crate::object_trace::timestamp();
-            let mut object_writer = subgroup_writer.create_at(
+            let mut object_writer = subgroup_writer.create_stamped(
                 remaining_bytes,
                 extension_headers,
                 object_received_at,
+                stamp,
             )?;
             crate::object_trace::emit_at(
                 crate::object_trace::Boundary::ReceiveRegistered,

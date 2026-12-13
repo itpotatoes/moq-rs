@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from fixture import OUT, PORT, WORK, digest, make_plan, require
+from fixture import DEFAULT_RANGE, OUT, WORK, digest, make_plan, port_map, require
 
 START_DELAY_US = 2_500_000
 DEADLINE_US = 25_000_000
@@ -26,9 +26,20 @@ def save(path, value):
         output.write("\n")
 
 
+def ephemeral_tls(cert, fd, timeout):
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
+                    "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+                    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                    "-addext", "basicConstraints=critical,CA:FALSE", "-keyout", f"/proc/self/fd/{fd}",
+                    "-out", cert], check=True, env=ENV, pass_fds=(fd,), timeout=timeout,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def launch(args):
     require(re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.run), "invalid run name")
-    folder = OUT / "runs" / args.run
+    ports = port_map(args.n, args.port_range, args.ports)
+    folder = OUT / "fix1_runs" / args.run
+    folder.parent.mkdir(exist_ok=True)
     folder.mkdir(mode=0o700)
     relay = BIN / "moq-relay-ietf"
     client = BIN / "a5_client"
@@ -41,6 +52,7 @@ def launch(args):
                                    cwd=WORK, text=True)
     start = now()
     end = start + DEADLINE_US
+    launcher_error = None
     children = {}
     commands = {}
     cert = folder / "loopback.pem"
@@ -69,18 +81,13 @@ def launch(args):
             time.sleep(0.005)
 
     try:
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
-                        "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-                        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
-                        "-addext", "basicConstraints=critical,CA:FALSE", "-keyout", ephemeral,
-                        "-out", cert], check=True, env=ENV, pass_fds=(fd,), timeout=remaining(),
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ephemeral_tls(cert, fd, remaining())
         plan = make_plan(args.run, now() + START_DELAY_US, args.n, args.allocation, args.cc,
-                         not args.off, args.expiry, args.path, args.qlog)
+                         not args.off, args.fault, args.path, args.qlog, ports)
         save(planfile, plan)
         save(folder / "manifest.json", dict(head=rev, worktree_changes=diff, sha256=hashes,
              plan_sha256=digest(planfile), started_us=start, command=sys.argv, seed=plan["seed"]))
-        cmd = [relay, "--bind", f"127.0.0.1:{PORT['relay']}", "--a5-plan", planfile,
+        cmd = [relay, "--bind", f"127.0.0.1:{ports['relay']}", "--a5-plan", planfile,
                "--coordinator-file", folder / "coordinator.json", "--tls-cert", cert,
                "--tls-root", cert, "--tls-key", ephemeral]
         if plan["controls"]:
@@ -103,10 +110,15 @@ def launch(args):
         ready = now()
         require(ready < plan["t0_us"], "late barrier")
         for role in plan["ledger"]:
-            require(children[role].wait(timeout=remaining()) == 0, f"{role} failed")
+            children[role].wait(timeout=remaining())
         require(children["relay"].poll() is None, "early relay exit")
         children["relay"].terminate()
-        require(children["relay"].wait(timeout=remaining()) == 0, "relay seal failed")
+        children["relay"].wait(timeout=remaining())
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        if not planfile.exists():
+            raise
+        launcher_error = str(exc)
+        print(f"launcher failed: {exc}", file=sys.stderr)
     finally:
         if fd is not None:
             os.close(fd)
@@ -121,7 +133,7 @@ def launch(args):
                 child.wait()
         save(folder / "processes.json", dict(commands=commands, ready_us=locals().get("ready"),
              exits={role: child.returncode for role, child in children.items()},
-             start_us=start, stop_us=now()))
+             start_us=start, stop_us=now(), launcher_error=launcher_error))
     return folder
 
 
@@ -134,7 +146,12 @@ def main():
     parser.add_argument("--cc", choices=("bbr", "cubic"), default="bbr")
     parser.add_argument("--off", action="store_true")
     parser.add_argument("--qlog", action="store_true")
-    parser.add_argument("--expiry", action="store_true")
+    ports = parser.add_mutually_exclusive_group()
+    ports.add_argument("--port-range", type=int, nargs=2, default=DEFAULT_RANGE, metavar=("LOW", "HIGH"))
+    ports.add_argument("--ports", type=int, nargs="+", help="relay shared v0 [v1 v2]")
+    faults = parser.add_mutually_exclusive_group()
+    for fault in ("expiry", "late_open", "reset_up", "reset_down"):
+        faults.add_argument("--" + fault.replace("_", "-"), dest="fault", action="store_const", const=fault)
     folder = launch(parser.parse_args())
     from check import verdict
     return verdict(folder)

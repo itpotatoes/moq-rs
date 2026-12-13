@@ -17,6 +17,24 @@ pub struct Policy {
     pub timeout_ms: NonZeroU64,
     pub limit_bytes: NonZeroU64,
     pub expire_base: Option<u64>,
+    pub late_open_base: Option<u64>,
+    pub reset_base: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub struct Ports(std::collections::BTreeMap<String, std::num::NonZeroU16>);
+
+impl Ports {
+    pub fn address(&self, role: &str) -> Option<std::net::SocketAddr> {
+        let distinct: std::collections::BTreeSet<_> = self.0.values().collect();
+        if distinct.len() != self.0.len() { return None; }
+        Some((std::net::Ipv4Addr::LOCALHOST, self.0.get(role)?.get()).into())
+    }
+
+    pub fn peer(&self, addr: std::net::SocketAddr) -> Option<&str> {
+        self.0.keys().find(|r| *r != "relay" && self.address(r) == Some(addr)).map(String::as_str)
+    }
 }
 
 impl Policy {
@@ -53,7 +71,13 @@ impl Journal {
         if rows.len() <= MAX_ROWS { rows.push(row); }
     }
 
-    pub fn seal(&self, path: &Path) -> io::Result<()> {
+    fn media_complete(&self) -> bool {
+        let rows = self.rows.lock().unwrap();
+        let mut tasks = rows.iter().filter(|row| row["kind"] == "task").peekable();
+        tasks.peek().is_some() && tasks.all(|row| row["outcome"] == "completed")
+    }
+
+    pub fn seal(&self, path: &Path, success: bool) -> io::Result<()> {
         let rows = self.rows.lock().unwrap();
         if rows.len() > MAX_ROWS { return Err(io::Error::other("diagnostic overflow")); }
         let mut out = BufWriter::new(File::create_new(path)?);
@@ -61,8 +85,15 @@ impl Journal {
             serde_json::to_writer(&mut out, row)?;
             writeln!(out)?;
         }
-        writeln!(out, "{}", json!({"sealed": rows.len(), "capacity": MAX_ROWS, "overflow": false, "drained": true}))?;
-        out.flush()
+        let tasks = |outcome: &str| rows.iter().filter(|r|
+            r["kind"] == "task" && r["outcome"] == outcome).count();
+        let completed = tasks("completed");
+        let drained = success && completed > 0 && tasks("aborted") == 0 && tasks("failed") == 0;
+        writeln!(out, "{}", json!({"sealed": rows.len(), "capacity": MAX_ROWS, "overflow": false,
+            "completed":completed, "aborted":tasks("aborted"), "failed":tasks("failed"), "drained":drained}))?;
+        out.flush()?;
+        if success && !drained { return Err(io::Error::other("incomplete diagnostic tasks")); }
+        Ok(())
     }
 }
 
@@ -74,7 +105,45 @@ pub struct Link {
     viewer: String,
 }
 
+/// Own this guard inside each media task, including futures in FuturesUnordered.
+/// Dropping the future without observing its result is never a successful drain.
+pub struct Task {
+    link: Link,
+    row: Value,
+}
+
+impl Task {
+    pub fn finish(mut self, success: bool) {
+        self.row["outcome"] = json!(if success { "completed" } else { "failed" });
+    }
+}
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        self.link.record(self.row.take());
+    }
+}
+
 impl Link {
+    pub fn task(&self, work: &str, id: Value) -> Task {
+        Task { link: self.clone(), row: json!({"kind":"task","work":work,"id":id,"outcome":"aborted"}) }
+    }
+
+    pub fn drained(&self) -> io::Result<()> {
+        if !self.journal.media_complete() {
+            return Err(io::Error::other("missing, aborted or failed media tasks"));
+        }
+        self.record(json!({"kind":"drained"}));
+        Ok(())
+    }
+
+    pub fn write(&self, group: &mut crate::serve::SubgroupWriter, data: bytes::Bytes)
+        -> Result<(), crate::serve::ServeError> {
+        let stamp = crate::serve::ObjectStamp { origin_us:self.now(), wire:None };
+        let mut object = group.create_stamped(data.len(), None, tokio::time::Instant::now(), Some(stamp))?;
+        object.write(data)
+    }
+
     pub(super) fn now(&self) -> u64 { (self.journal.clock)() }
 
     // Assign bounded process-local ordinals. Holding metadata only prevents
@@ -119,9 +188,13 @@ impl Observer for Link {
         if !matches!(boundary, Boundary::ReceiveComplete | Boundary::ReceiveTimeout |
             Boundary::ReceiveInterrupted) { return; }
         let sg = &object.group;
+        let stamp = object.stamp;
+        let wire = stamp.and_then(|s| s.wire);
         self.record(json!({"kind":"receipt", "boundary":boundary.as_str(), "receipt_us":at,
             "track":sg.track.name.to_string_lossy(), "incarnation":self.incarnation(&sg.track),
             "group":sg.group_id, "subgroup":sg.subgroup_id, "object":object.object_id,
+            "origin_us":stamp.map(|s| s.origin_us), "stream":wire.map(|w| w.0),
+            "decoded_object":wire.map(|w| w.1),
             "alias":alias, "received":received, "wire":sg.priority}));
     }
 }
@@ -138,6 +211,8 @@ pub(super) fn check_charge(tick: bool, ordinal: usize, size: usize, cap: Option<
 
 pub(super) struct Sender {
     pub expire_base: Option<u64>,
+    pub late_open_base: Option<u64>,
+    pub reset_base: Option<u64>,
     pub native: quinn::Session,
     pub link: Link,
 }
@@ -147,7 +222,8 @@ impl Session {
     /// Subscribed clones it with its own session's policy and limiter.
     pub fn diagnose(&mut self, native: quinn::Session, cid: String, viewer: String,
         journal: Journal, sending: bool, policy: Option<&Policy>) -> Result<Link, SessionError> {
-        if self.webtransport != web_transport::Session::from(native.clone()) {
+        if self.transport != super::Transport::WebTransport ||
+            self.webtransport != web_transport::Session::from(native.clone()) {
             return Err(SessionError::Internal);
         }
         let link = Link { journal, cid, session: self.trace_session, viewer };
@@ -168,9 +244,12 @@ impl Session {
                 }));
             }
             publisher.diagnostic = Some(Arc::new(Sender { native, link: link.clone(),
-                expire_base:policy.and_then(|p| p.expire_base) }));
+                expire_base:policy.and_then(|p| p.expire_base),
+                late_open_base:policy.and_then(|p| p.late_open_base),
+                reset_base:policy.and_then(|p| p.reset_base) }));
         } else {
             object_trace::install(Arc::new(link.clone())).map_err(|_| SessionError::Duplicate)?;
+            self.diagnostic_receiver = Some((native, link.clone()));
         }
         Ok(link)
     }
@@ -181,6 +260,24 @@ mod tests {
     use super::*;
     use crate::session::publisher::effective_delivery_timeout;
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn diagnostic_aborted_guard_is_not_completion() {
+        let journal = Journal::new("test".into(), 1, "v0".into(), || 2);
+        let link = Link { journal:journal.clone(), session:1, cid:"test".into(), viewer:"v0".into() };
+        let guard = link.task("validate", json!("pc.base"));
+        let task = tokio::spawn(async move {
+            std::future::pending::<()>().await;
+            guard.finish(true);
+        });
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        link.task("validate", json!("pc.a")).finish(false);
+        assert!(link.drained().is_err());
+        let rows = journal.rows.lock().unwrap();
+        assert_eq!(rows[0]["outcome"], "aborted");
+        assert_eq!(rows[1]["outcome"], "failed");
+    }
 
     #[test]
     fn diagnostic_charge_bound_and_persistent_tick() {

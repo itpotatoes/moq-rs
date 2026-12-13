@@ -171,6 +171,7 @@ impl Default for SessionConfig {
 /// Session object for managing all communications in a single QUIC connection.
 #[must_use = "run() must be called"]
 pub struct Session {
+    diagnostic_receiver: Option<(web_transport::quinn::Session, diagnostic::Link)>,
     webtransport: web_transport::Session,
 
     /// Control Stream Reader and Writer (QUIC bi-directional stream)
@@ -589,6 +590,7 @@ impl Session {
         let subscriber = Some(subscriber);
 
         let session = Self {
+            diagnostic_receiver: None,
             webtransport,
             sender,
             recver,
@@ -841,7 +843,7 @@ impl Session {
         tokio::select! {
             res = Self::run_recv(self.recver, self.publisher.clone(), self.subscriber.clone(), self.mlog.clone(), self.request_id.clone(), self.pending_requests.clone(), self.trace_session) => res,
             res = Self::run_send(self.sender, self.outgoing, self.mlog.clone(), self.trace_session) => res,
-            res = Self::run_streams(self.webtransport.clone(), self.subscriber.clone()) => res,
+            res = Self::run_streams(self.webtransport.clone(), self.subscriber.clone(), self.diagnostic_receiver) => res,
             res = Self::run_datagrams(self.webtransport, self.subscriber.clone()) => res,
             res = Self::run_pending_timeouts(self.publisher, self.subscriber, self.pending_requests) => res,
         }
@@ -1201,19 +1203,29 @@ impl Session {
     async fn run_streams(
         webtransport: web_transport::Session,
         subscriber: Option<Subscriber>,
+        diagnostic: Option<(web_transport::quinn::Session, diagnostic::Link)>,
     ) -> Result<(), SessionError> {
         let mut tasks = FuturesUnordered::new();
-
         loop {
+            let accept = async {
+                if let Some((native, link)) = &diagnostic {
+                    let stream = native.accept_uni().await.map_err(web_transport::Error::from)?;
+                    let task = link.task("receive", serde_json::json!(u64::from(stream.quic_id())));
+                    Ok::<_, web_transport::Error>((Reader::native(stream), Some(task)))
+                } else {
+                    Ok((Reader::new(webtransport.accept_uni().await?), None))
+                }
+            };
             tokio::select! {
-                res = webtransport.accept_uni() => {
-                    let stream = res?;
+                res = accept => {
+                    let (reader, task) = res?;
                     let subscriber = subscriber.clone().ok_or(SessionError::RoleViolation)?;
-
                     tasks.push(async move {
-                        if let Err(err) = Subscriber::recv_stream(subscriber, stream).await {
+                        let result = Subscriber::recv_stream(subscriber, reader).await;
+                        if let Some(task) = task { task.finish(result.is_ok()); }
+                        if let Err(err) = result {
                             tracing::warn!("failed to serve stream: {}", err);
-                        };
+                        }
                     });
                 },
                 _ = tasks.next(), if !tasks.is_empty() => {},

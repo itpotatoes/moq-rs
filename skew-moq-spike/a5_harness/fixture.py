@@ -14,7 +14,8 @@ SEED = 19
 FRAMES = 30
 CYCLE = [(60, 1, 5), (160, 15, 22), (180, 14, 20), (200, 51, 64), (220, 21, 59)]
 TIER = {"tick": 0, "pc.base": 0, "pc.a": 1, "pc.b": 2}
-PORT = {"relay": 47400, "shared": 47401, "v0": 47402, "v1": 47403, "v2": 47404}
+DEFAULT_RANGE = (47400, 47499)
+PUBLISHER_HORIZON_US = 2_000_000
 # Distinct values expose a silently shared or default policy.
 BUDGET = {"shared": (350, 64000), "v0": (180, 24000),
           "v1": (230, 32000), "v2": (280, 40000)}
@@ -53,7 +54,23 @@ def assignment(n, allocation):
     return {"shared": [t for t in TIER if any(t in names for names in tracks.values())], **tracks}
 
 
-def make_plan(run, t0_us, n, allocation, cc, controls, fault, path, qlog):
+def port_map(n, bounds=DEFAULT_RANGE, explicit=None):
+    roles = ["relay", *assignment(n, "fixed")]
+    if explicit is None:
+        lo, hi = bounds
+        require(1 <= lo <= hi <= 65535 and hi-lo+1 >= len(roles), "invalid port range")
+        explicit = range(lo, lo+len(roles))
+    require(len(explicit) == len(set(explicit)) == len(roles) and
+            all(type(p) is int and 1 <= p <= 65535 for p in explicit), "invalid role ports")
+    return dict(zip(roles, explicit))
+
+
+def make_plan(run, t0_us, n, allocation, cc, controls, fault, path, qlog, ports=None):
+    roles = port_map(n)
+    if ports is None:
+        ports = roles
+    require(ports == port_map(n, explicit=[ports[k] for k in roles]), "wrong peer list")
+    require(fault in (None, "expiry", "late_open", "reset_up", "reset_down"), "unknown fault")
     require(cc in ("bbr", "cubic") and path in ("bind", "prebuilt"), "invalid relay")
     require(not fault or (controls and n == 1), "fault requires positive N=1")
     require(controls or cc == "bbr", "off uses the historical listener default")
@@ -63,7 +80,10 @@ def make_plan(run, t0_us, n, allocation, cc, controls, fault, path, qlog):
     for viewer, names in tracks.items():
         ms, limit = BUDGET[viewer]
         policies[viewer] = dict(tracks=names, timeout_ms=ms, limit_bytes=limit,
-                                expire_base=EXPIRE if fault and viewer == "v0" else None)
+                                expire_base=EXPIRE if fault == "expiry" and viewer == "v0" else None,
+                                late_open_base=EXPIRE if fault == "late_open" and viewer == "v0" else None,
+                                reset_base=EXPIRE if (fault, viewer) in
+                                (("reset_up", "shared"), ("reset_down", "v0")) else None)
     rows = []
 
     def add(track, seq, size, event, source=None, tile=None, partition=None):
@@ -92,5 +112,5 @@ def make_plan(run, t0_us, n, allocation, cc, controls, fault, path, qlog):
     ledger = {v: [i for i, row in enumerate(rows) if row["track"] in names]
               for v, names in tracks.items()}
     return dict(run=run, seed=SEED, t0_us=t0_us, clock="CLOCK_MONOTONIC", n=n, allocation=allocation,
-                cc=cc, controls=controls, fault=fault, path=path, qlog=qlog,
+                cc=cc, controls=controls, fault=fault, path=path, qlog=qlog, ports=ports,
                 table_sha256=CSV_HASH, policies=policies, objects=rows, ledger=ledger)

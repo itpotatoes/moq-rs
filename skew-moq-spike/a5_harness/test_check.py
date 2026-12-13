@@ -11,7 +11,7 @@ RUN = None
 
 class FixtureTests(unittest.TestCase):
     def plan(self, n, allocation):
-        return make_plan("test", 123, n, allocation, "bbr", True, False, "bind", False)
+        return make_plan("test", 123, n, allocation, "bbr", True, None, "bind", False)
 
     def test_equal_offers_different_tiles(self):
         for n in (1, 3):

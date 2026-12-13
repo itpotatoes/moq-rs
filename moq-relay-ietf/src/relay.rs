@@ -146,6 +146,13 @@ impl Relay {
 
     /// Run the relay server.
     pub async fn run(self) -> anyhow::Result<()> {
+        self.run_until(std::future::pending()).await
+    }
+
+    /// Stop accepting peers, then observe every existing session's terminal
+    /// result before shutting down the remote manager.
+    pub async fn run_until(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
+        tokio::pin!(stop);
         let Self {
             config,
             hook,
@@ -257,6 +264,11 @@ impl Relay {
 
             loop {
                 tokio::select! {
+                    _ = &mut stop => {
+                        drop(accepts);
+                        while let Some(result) = tasks.next().await { result?; }
+                        return Ok(());
+                    }
                     // This branch polls all the `accept` futures concurrently.
                     Some((conn_result, mut server)) = accepts.next() => {
                         // An accept operation has completed.
@@ -297,6 +309,7 @@ impl Relay {
                             let (mut session, publisher, subscriber) = match moq_transport::session::Session::accept_with_config(raw_conn.clone(), mlog_path, transport, session_config).await {
                                 Ok(session) => session,
                                 Err(err) => {
+                                    if hook.is_some() { return Err(err.into()); }
                                     tracing::warn!(error = %err, "failed to accept MoQ session: {}", err);
                                     metrics::counter!("moq_relay_connection_errors_total", "stage" => "session_accept").increment(1);
                                     // Maintain invariant: connections_total - connections_closed_total == active_connections
@@ -381,6 +394,7 @@ impl Relay {
                             if let Some(link) = diagnostic {
                                 let clean = terminal.as_ref().err().is_none_or(|e| e.is_graceful_close());
                                 link.record(serde_json::json!({"kind":"terminal", "clean":clean}));
+                                anyhow::ensure!(clean, "unclean diagnostic session");
                             }
                             match terminal {
                                 Ok(()) => {

@@ -5,15 +5,15 @@ use clap::Parser;
 use moq_native_ietf::{quic::{self, clock_monotonic_us as now}, tls};
 use moq_transport::{
     coding::TrackNamespace,
-    serve::{TrackReader, TrackReaderMode, Tracks},
-    session::{diagnostic::{Journal, Link, Policy}, Publisher, Session, Subscriber},
+    serve::{ServeError, TrackReader, TrackReaderMode, Tracks},
+    session::{diagnostic::{Journal, Link, Policy, Ports}, Publisher, Session, Subscriber},
 };
 use serde::Deserialize;
 use serde_json::json;
 use skew_moq::{pack_header, timestamp_us, unpack_header, HDR};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::File, net::{Ipv4Addr, SocketAddr}, path::{Path, PathBuf}, time::Duration,
+    fs::File, path::{Path, PathBuf}, time::Duration,
 };
 use tokio::{task::JoinSet, time::sleep};
 
@@ -32,6 +32,7 @@ struct Plan {
     t0_us: u64,
     controls: bool,
     policies: BTreeMap<String, Policy>,
+    ports: Ports,
     objects: Vec<Opportunity>,
 }
 
@@ -97,10 +98,7 @@ async fn publish(plan: &Plan, dir: &Path, mut publisher: Publisher, link: &Link)
         ensure!(served.insert(request.track_name.to_string_lossy().into_owned()), "duplicate request");
         let track = reader.get_track_reader(&ns, &request.track_name).context("unknown track")?;
         request.accept(&track).await?;
-        tasks.spawn(async move {
-            let result = request.serve_accepted(track).await;
-            (now(), result)
-        });
+        tasks.spawn(request.serve_accepted(track));
     }
     ready(dir, "shared", plan, link)?;
     let mut ticks = writers.get_mut("tick").context("missing tick")?.append(0)?;
@@ -109,28 +107,21 @@ async fn publish(plan: &Plan, dir: &Path, mut publisher: Publisher, link: &Link)
         let gen = now();
         let payload = packet(row, plan.seed, gen)?;
         if row.track == "tick" {
-            ticks.write(payload)?;
+            link.write(&mut ticks, payload)?;
         } else {
             let mut group = writers.get_mut(&row.track).context("unknown track")?.append(1)?;
             ensure!(group.group_id == u64::from(row.seq), "non-sequential picture");
-            group.write(payload)?;
+            link.write(&mut group, payload)?;
         }
         link.record(json!({"kind":"generated", "track":row.track, "seq":row.seq, "gen_us":gen}));
     }
-    // End the tick stream after all ticks. Keep the tracks and connection
-    // alive for forwarding, FIN/ACK and the viewer observation horizon.
     drop(ticks);
+    // Leave room for the last scheduled visual plus its 350 ms timeout.
+    // TrackEnded propagates through the relay and lets validators reach EOF.
+    until(plan.t0_us + 1_450_000).await;
+    drop(writers);
+    while let Some(result) = tasks.join_next().await { result??; }
     until(plan.t0_us + 2_000_000).await;
-    while let Some(result) = tasks.try_join_next() {
-        use moq_transport::{serve::ServeError, session::SessionError};
-        let (at, terminal) = result?;
-        ensure!(at >= plan.t0_us + 1_700_000, "premature subscription termination");
-        // The final viewer unsubscribes at the end of its observation window.
-        if !matches!(terminal, Err(SessionError::Serve(ServeError::Cancel))) {
-            terminal?;
-        }
-    }
-    tasks.shutdown().await;
     Ok(())
 }
 
@@ -138,9 +129,22 @@ async fn drain(reader: TrackReader, link: Link, seed: u8) -> Result<()> {
     let TrackReaderMode::Subgroups(mut groups) = reader.mode().await? else {
         bail!("expected subgroups");
     };
-    while let Some(mut group) = groups.next().await? {
+    loop {
+        let mut group = match groups.next().await {
+            Ok(Some(group)) => group,
+            Ok(None) | Err(ServeError::Done) => return Ok(()),
+            Err(err) => return Err(err.into()),
+        };
         while let Some(mut object) = group.next().await? {
-            let data = object.read_all().await?;
+            let data = match object.read_all().await {
+                Ok(data) => data,
+                Err(ServeError::Closed(2)) if reader.name.as_ref() != b"tick" => {
+                    link.record(json!({"kind":"discarded", "track":reader.name.to_string_lossy(),
+                        "group":group.group_id, "subgroup":group.subgroup_id, "object":object.object_id}));
+                    break;
+                }
+                Err(err) => return Err(err.into()),
+            };
             let h = unpack_header(&data).context("short header")?;
             let filler = fill(seed, h.track_id, h.tier, h.seq);
             let valid = data.len() == h.payload_len as usize + HDR
@@ -152,7 +156,6 @@ async fn drain(reader: TrackReader, link: Link, seed: u8) -> Result<()> {
                 "header":&data[..HDR], "valid":valid}));
         }
     }
-    Ok(())
 }
 
 async fn view(plan: &Plan, dir: &Path, role: &str, mut subscriber: Subscriber, link: &Link) -> Result<()> {
@@ -164,24 +167,28 @@ async fn view(plan: &Plan, dir: &Path, role: &str, mut subscriber: Subscriber, l
         let writer = tracks.create(name).context("viewer track")?;
         let reader = readers.get_track_reader(&ns, name).context("viewer reader")?;
         handles.push(subscriber.subscribe_open(writer).await?);
-        tasks.spawn(drain(reader, link.clone(), plan.seed));
+        let validator = drain(reader, link.clone(), plan.seed);
+        let task = link.task("validate", json!(name));
+        tasks.spawn(async move {
+            let result = validator.await;
+            task.finish(result.is_ok());
+            result
+        });
     }
     ready(dir, role, plan, link)?;
     until(plan.t0_us + 1_700_000).await;
-    while let Some(result) = tasks.try_join_next() { result??; }
-    tasks.shutdown().await;
+    while let Some(result) = tasks.join_next().await { result??; }
     drop(handles);
     Ok(())
 }
 
 async fn run(plan: &Plan, dir: &Path, role: &str, journal: Journal) -> Result<()> {
-    let port = match role { "shared" => 47401, "v0" => 47402, "v1" => 47403,
-        "v2" => 47404, _ => bail!("unregistered role") };
+    let bind = plan.ports.address(role).context("invalid local port")?;
     let policy = plan.policies.get(role).context("unplanned role")?;
-    let relay = SocketAddr::from((Ipv4Addr::LOCALHOST, 47400));
+    let relay = plan.ports.address("relay").context("invalid relay port")?;
     let url = format!("https://{relay}/").parse()?;
     let tls = tls::Args { root: vec![dir.join("loopback.pem")], ..Default::default() }.load()?;
-    let config = quic::Config::new((Ipv4Addr::LOCALHOST, port).into(), None, tls)?;
+    let config = quic::Config::new(bind, None, tls)?;
     let endpoint = quic::Endpoint::new(config.with_congestion(quic::CongestionChoice::Bbr))?;
     let (native, cid, transport) = endpoint.client.connect_native(&url, Some(relay)).await?;
     let raw: web_transport::Session = native.clone().into();
@@ -199,9 +206,11 @@ async fn run(plan: &Plan, dir: &Path, role: &str, journal: Journal) -> Result<()
         result = &mut io => bail!("session ended early: {result:?}"),
         result = work => result?,
     }
-    link.record(json!({"kind":"drained"}));
     raw.close(0, "diagnostic complete");
-    sleep(Duration::from_millis(50)).await;
+    if let Err(err) = io.await {
+        ensure!(err.is_graceful_close(), "session close failed: {err}");
+    }
+    link.drained()?;
     Ok(())
 }
 
@@ -211,8 +220,10 @@ async fn main() -> Result<()> {
     let dir = args.plan.parent().context("plan directory")?;
     let plan: Plan = serde_json::from_reader(File::open(&args.plan)?)?;
     let journal = Journal::new(plan.run.clone(), plan.t0_us, args.role.clone(), now);
-    let result = run(&plan, dir, &args.role, journal.clone()).await;
-    journal.seal(&dir.join(format!("{}.jsonl", args.role)))?;
+    let result = tokio::time::timeout(Duration::from_secs(10),
+        run(&plan, dir, &args.role, journal.clone())).await
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("diagnostic drain timeout")));
+    journal.seal(&dir.join(format!("{}.jsonl", args.role)), result.is_ok())?;
     result
 }
 

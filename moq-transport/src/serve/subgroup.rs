@@ -382,7 +382,18 @@ impl SubgroupWriter {
         extension_headers: Option<crate::data::ExtensionHeaders>,
         received_at: tokio::time::Instant,
     ) -> Result<SubgroupObjectWriter, ServeError> {
+        self.create_stamped(size, extension_headers, received_at, None)
+    }
+
+    pub(crate) fn create_stamped(
+        &mut self,
+        size: usize,
+        extension_headers: Option<crate::data::ExtensionHeaders>,
+        received_at: tokio::time::Instant,
+        stamp: Option<ObjectStamp>,
+    ) -> Result<SubgroupObjectWriter, ServeError> {
         let (writer, reader) = SubgroupObject {
+            stamp,
             group: self.info.clone(),
             object_id: self.next_object_id,
             status: ObjectStatus::NormalObject,
@@ -528,6 +539,14 @@ pub struct SubgroupObject {
     /// Monotonic instant at which this forwarding hop received/created the
     /// object header. Used only for hop-local DELIVERY_TIMEOUT enforcement.
     pub received_at: tokio::time::Instant,
+    pub(crate) stamp: Option<ObjectStamp>,
+}
+
+/// Captured before publishing the reader. Local creations have no wire identity.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ObjectStamp {
+    pub origin_us: u64,
+    pub wire: Option<(u64, u64)>,
 }
 
 impl SubgroupObject {

@@ -150,8 +150,8 @@ async fn main() -> anyhow::Result<()> {
 
     let cli = Cli::parse();
 
-    if cli.a5_plan.is_some() {
-        anyhow::ensure!(cli.bind == a5::LISTENER.into() && !cli.dev && cli.announce.is_none()
+    if let Some(path) = &cli.a5_plan {
+        anyhow::ensure!(cli.bind == a5::listener(path)? && !cli.dev && cli.announce.is_none()
             && cli.api.is_none() && cli.api_url.is_none() && cli.node.is_none()
             && cli.metrics_addr.is_none() && cli.mlog_dir.is_none()
             && cli.object_trace.is_none() && cli.live_counters_out.is_none(),

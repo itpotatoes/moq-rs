@@ -2,13 +2,16 @@
 from collections import defaultdict
 from pathlib import Path
 import json
+import struct
 import sys
 
-from fixture import (EXPIRE, FRAMES, HEADER, HORIZON_US, PORT, digest, make_plan, require)
+from fixture import (EXPIRE, FRAMES, HEADER, HORIZON_US, PUBLISHER_HORIZON_US, digest, make_plan, require)
 
 
 def key(row):
-    return tuple(row[k] for k in ("track", "group", "subgroup", "object"))
+    identity = tuple(row[k] for k in ("track", "group", "subgroup", "object"))
+    require(all(type(n) is int and n >= 0 for n in identity[1:]), "invalid object identity")
+    return identity
 
 
 def unique(rows, identify, name):
@@ -25,11 +28,12 @@ def load(folder):
     manifest = json.loads((folder/"manifest.json").read_text())
     require(manifest["plan_sha256"] == digest(folder/"plan.json"), "plan changed")
     require(plan == make_plan(*(plan[k] for k in ("run", "t0_us", "n", "allocation", "cc",
-                                                  "controls", "fault", "path", "qlog"))),
+                                                  "controls", "fault", "path", "qlog", "ports"))),
             "ledger differs from fixture")
     processes = json.loads((folder/"processes.json").read_text())
+    require(processes.get("launcher_error") is None, "launcher error")
     start, stop = processes["start_us"], processes["stop_us"]
-    require(start == manifest["started_us"] <= processes["ready_us"] < plan["t0_us"] < stop
+    require(type(processes["ready_us"]) is int and start == manifest["started_us"] <= processes["ready_us"] < plan["t0_us"] < stop
             and stop-start <= 60_000_000, "process clock or run bound")
     roles = {"relay", *plan["ledger"]}
     require(processes["exits"] == dict.fromkeys(roles, 0), "child exit")
@@ -38,8 +42,10 @@ def load(folder):
         with (folder/f"{role}.jsonl").open() as source:
             rows = [json.loads(line) for line in source]
         seal = rows.pop()
-        require(seal == dict(sealed=len(rows), capacity=16384, overflow=False, drained=True)
-                and len(rows) <= 16384, f"unsealed or overflow {role}")
+        completed = sum(r["kind"] == "task" and r["outcome"] == "completed" for r in rows)
+        require(seal == dict(sealed=len(rows), capacity=16384, overflow=False, drained=True,
+                             completed=completed, failed=0, aborted=0) and seal["drained"] is True
+                and 0 < completed <= len(rows) <= 16384, f"unsealed or overflow {role}")
         for row in rows:
             require(all(type(value) is int for name, value in row.items()
                         if name.endswith("_us") and value is not None), "non-integer clock")
@@ -63,7 +69,7 @@ def sessions(plan, logs):
         for viewer, c in by_peer.items():
             server = role == "relay"
             peer = viewer if server else "relay"
-            require(c["session"] > 0 and c["connection"] and c["peer"] == f"127.0.0.1:{PORT[peer]}",
+            require(c["session"] > 0 and c["connection"] and c["peer"] == f"127.0.0.1:{plan['ports'][peer]}",
                     f"ambiguous peer {role} {viewer}")
             require(c["scope"] == ("listener-wide" if server else "client") and
                     c["cc"] == (plan["cc"] if server else "bbr"), f"controller {role} {viewer}")
@@ -75,16 +81,19 @@ def sessions(plan, logs):
                     and row["hop"] == ("up" if v == "shared" else "down")
                     and row["at_us"] >= c["at_us"], f"wrong final session {role} {v}")
             sides[role, v][row["kind"]].append(row)
-        if role == "relay":
-            for peer in peers:
-                terminal = sides[role, peer]["terminal"]
-                require(len(terminal) == 1 and terminal[0]["clean"] is True and
-                        terminal[0]["at_us"] >= plan["t0_us"] + HORIZON_US, f"relay drain {peer}")
-        else:
-            side = sides[role, role]
-            require(len(side["ready"]) == len(side["drained"]) == 1
-                    and side["ready"][0]["at_us"] < plan["t0_us"]
-                    and side["drained"][0]["at_us"] >= plan["t0_us"]+HORIZON_US, "readiness/drain")
+        for peer in peers:
+            side = sides[role, peer]
+            horizon = PUBLISHER_HORIZON_US if peer == "shared" else HORIZON_US
+            if role == "relay":
+                end = side["terminal"]
+                require(len(end) == 1 and end[0]["clean"] is True, f"relay drain {peer}")
+            else:
+                end = side["drained"]
+                require(len(side["ready"]) == len(end) == 1
+                        and side["ready"][0]["at_us"] < plan["t0_us"], "readiness/drain")
+            require(end[0]["at_us"] >= plan["t0_us"] + horizon and
+                    all(r["at_us"] <= end[0]["at_us"] for group in side.values() for r in group),
+                    f"premature drain {role} {peer}")
     ids = set()
     for v in plan["ledger"]:
         cid = connections[v, v]["connection"]
@@ -93,32 +102,51 @@ def sessions(plan, logs):
     return sides, connections
 
 
+def task_index(side, expected):
+    tasks = unique(side["task"], lambda r: (r["work"], r["id"]), "task")
+    require(tasks.keys() == expected and all(t["outcome"] == "completed" for t in tasks.values()),
+            "missing, failed or aborted task")
+    return tasks
+
+
 def check_forward(row, item, policy, controls, releases):
     tick = item["track"] == "tick"
     wire = 0 if tick else 1
     require(row["bytes"] == HEADER.size + item["size"] and row["wire"] == wire,
             "size/wire priority")
     require(row["mapping"] == ("moqt-v2" if controls else "legacy-v1") and
-            row["installed"] == row["priority"] == (255-wire if controls else wire), "installed priority mismatch")
+            row["first_priority"] == row["installed"] == row["priority"] == (255-wire if controls else wire),
+            "installed priority mismatch")
+    if controls and not tick:
+        require(row["timeout_us"] == 1000 * policy["timeout_ms"] and row["gate"] is not None,
+                "missing effective timeout or gate")
+        require(row["entered_us"] <= row["admitted_us"] <= row["opening_us"]
+                and row["deadline_us"] == row["origin_us"] + row["timeout_us"], "admission or deadline")
+        require(row["opened_us"] < row["deadline_us"], "late open")
+        require(row["written_us"] < row["deadline_us"], "late write")
     require(row["entered_us"] <= row["opening_us"] <= row["opened_us"] <=
-            row["priority_us"] <= row["at_us"] and row["pre_priority_wait_possible"] is True,
-            "priority application time")
+            row["priority_us"] <= row["prefix_us"] <= row["written_us"] <= row["at_us"]
+            and row["pre_priority_wait_possible"] is True, "priority application time")
+    require(max(row["origin_us"], row["priority_us"]) <= row["write_started_us"] <= row["written_us"]
+            and (item["object"] != 0 or row["write_started_us"] <= row["prefix_us"]),
+            "object write time")
     require(row["tick_exempt"] is tick, "tick exemption")
     if tick or not controls:
-        require(row["timeout_us"] is None and row["gate"] is None and row["visual_charge"] == 0
+        require(row["timeout_us"] is row["deadline_us"] is row["admitted_us"] is None
+                and row["gate"] is None and row["visual_charge"] == 0
                 and key(row) not in releases,
                 "unexpected timeout or admission")
         return
     cap = policy["limit_bytes"]
     gate = row["gate"]
-    require(row["timeout_us"] == 1000 * policy["timeout_ms"] and gate is not None,
-            "missing effective timeout or gate")
     require(gate["limit"] == cap and gate["order"] == "fifo" and
             row["bytes"] == row["visual_charge"] == gate["charged"] <= gate["outstanding"] <= cap, "permit snapshot")
     release = releases[key(row)]
-    require(release["outcome"] == "acked" and release["at_us"] >= row["at_us"] and
+    require(release["outcome"] == "acked" and release["stop_code"] is None
+            and release["at_us"] >= row["at_us"] and
             all(release[k] == row[k] for k in row if k not in
-                ("kind", "at_us", "bytes", "visual_charge", "priority")),
+                ("kind", "at_us", "bytes", "visual_charge", "priority", "first_priority",
+                 "prefix_us", "write_started_us", "written_us")),
             "wrong visual release")
 
 
@@ -147,14 +175,16 @@ def audit(plan, logs, controls):
     generated = unique(sides["shared", "shared"]["generated"], lambda r: (r["track"], r["seq"]), "gen")
     require(generated.keys() == {(r["track"], r["seq"]) for r in plan["objects"]}, "generation gap")
     summary, joined, paired = {}, [], []
-    upstream_inc = {}
+    upstream_inc, ingress = {}, {}
     for v in ["shared", *(x for x in plan["ledger"] if x != "shared")]:
         up = v == "shared"
         src, dst = (v, "relay") if up else ("relay", v)
         tx, rx = sides[src, v], sides[dst, v]
-        require(tx.keys() <= {"connection", "binding", "forward", "release", "wait_expired"} |
+        require(not tx.get("late_open") and not tx.get("open_timeout") and not tx.get("late_write"), f"late open or write {v}")
+        require(not tx.get("partial_reset"), f"partial visual reset {v}")
+        require(tx.keys() <= {"connection", "task", "binding", "forward", "release", "wait_expired"} |
                 ({"ready", "generated", "drained"} if up else {"terminal"}), f"unexpected tx {v}")
-        require(rx.keys() <= {"connection", "request", "receipt"} |
+        require(rx.keys() <= {"connection", "task", "request", "receipt"} |
                 ({"terminal"} if up else {"ready", "validated", "drained"}), f"unexpected rx {v}")
         policy = plan["policies"][v]
         names = set(policy["tracks"])
@@ -172,7 +202,7 @@ def audit(plan, logs, controls):
             else:
                 require(upstream_inc[name] == bindings[name]["incarnation"], "relay track replaced")
         planned = unique((plan["objects"][i] for i in plan["ledger"][v]), key, "opportunity")
-        expired = {("pc.base", EXPIRE, 0, 0)} if plan["fault"] and v == "v0" else set()
+        expired = {("pc.base", EXPIRE, 0, 0)} if plan["fault"] == "expiry" and v == "v0" else set()
         forward = unique(tx["forward"], key, "forward")
         receipt = unique(rx["receipt"], key, "receipt")
         validated = unique(rx["validated"], key, "validation")
@@ -185,10 +215,14 @@ def audit(plan, logs, controls):
         require(releases.keys() == {k for k in delivered if controls and k[0] != "tick"},
                 f"visual gate release coverage {v}")
         require(up or validated.keys() == delivered, f"validation gap {v}")
-        tick_times = {tuple(r[k] for k in ("entered_us", "opening_us", "opened_us", "priority_us"))
+        writers = task_index(tx, {("forward", name) for name in names})
+        readers = task_index(rx, {("receive", r["stream"]) for r in receipt.values()} |
+                             ({("validate", name) for name in names} if not up else set()))
+        tick_times = {tuple(r[k] for k in ("entered_us", "opening_us", "opened_us", "priority_us", "prefix_us"))
                       for r in forward.values() if r["track"] == "tick"}
         require(len(tick_times) == 1, "persistent tick opening changed")
         streams, observed, peaks = defaultdict(set), {}, []
+        previous_tick, previous_write, previous_validation = 0, 0, 0
         for k, item in planned.items():
             name = item["track"]
             send = forward.get(k) or misses[k]
@@ -196,23 +230,39 @@ def audit(plan, logs, controls):
             require(send["request"] == bind["request"] and send["incarnation"] == bind["incarnation"],
                     f"foreign track {v} {k}")
             gen = generated[name, item["seq"]]["gen_us"]
-            # entered_us belongs to the first object of a persistent stream.
-            require(item["ref_us"] <= gen <= send["at_us"] and
-                    (item["object"] > 0 or gen <= send["entered_us"]), "clock or generation")
+            require(item["ref_us"] <= gen <= send["origin_us"] <= send["at_us"]
+                    and (item["object"] > 0 or send["origin_us"] <= send["entered_us"]),
+                    "clock or generation")
+            if not up:
+                require(send["origin_us"] == ingress[k]["origin_us"], "wrong relay timeout origin")
+            forward_end = writers["forward", name]["at_us"]
+            require(send["at_us"] <= forward_end, "forward after task completion")
             record = dict(item, run=plan["run"], hop=send["hop"], viewer=v, connection=send["connection"],
                           sender_session=send["session"], receiver_session=conns[dst,v]["session"],
                           request=bind["request"], sender_incarnation=bind["incarnation"],
                           receiver_incarnation=req["incarnation"], stream=send.get("stream"), gen_us=gen,
-                          layer="L1", receipt_us=None, age_us=None, generation_age_us=None, priority_us=None)
+                          origin_us=send["origin_us"], deadline_us=send["deadline_us"],
+                          written_us=send.get("written_us"), layer="L1", receipt_us=None,
+                          age_us=None, generation_age_us=None, priority_us=None)
             joined.append(record)
             if k in expired:
                 require("stream" not in send and send["timeout_us"] == policy["timeout_ms"]*1000
-                        and send["at_us"] >= gen+send["timeout_us"], "fault did not expire")
+                        and send["deadline_us"] == send["origin_us"] + send["timeout_us"]
+                        and send["at_us"] >= send["deadline_us"] and send["visual_charge"] == 0
+                        and all(send[f] is None for f in ("gate", "admitted_us", "opening_us", "opened_us"))
+                        and not {"priority_us", "write_started_us", "written_us", "prefix_us"} & send.keys(),
+                        "fault did not expire before admission")
                 record["outcome"] = "wait_expired"
                 continue
             check_forward(send, item, policy, controls, releases)
             recv = receipt[k]
-            require(send["stream"] % 4 == (2 if up else 3), "unexpected stream direction")
+            require(type(send["stream"]) is int and 0 <= send["stream"] < 2**62
+                    and send["stream"] % 4 == (2 if up else 3)
+                    and type(recv["stream"]) is int and recv["stream"] == send["stream"]
+                    and type(recv["decoded_object"]) is int and recv["decoded_object"] == item["object"],
+                    "stream or decoded object mismatch")
+            if k in releases:
+                require(releases[k]["at_us"] <= forward_end, "release after forward completion")
             streams[name].add(send["stream"])
             if send["gate"] is not None:
                 peaks.append(send["gate"]["outstanding"])
@@ -221,12 +271,27 @@ def audit(plan, logs, controls):
                     and recv["boundary"] == "receive_complete" and recv["received"] == send["bytes"],
                     f"receipt binding {v} {k}")
             at = recv["receipt_us"]
-            require(max(gen, send["priority_us"]) <= at <= recv["at_us"], "impossible L1 time")
+            if up:
+                ingress[k] = recv
+            else:
+                require(ingress[k]["receipt_us"] <= min(at, send["written_us"]),
+                        "viewer or handoff before ingress completion")
+            require(max(send["write_started_us"], send["prefix_us"]) <= recv["origin_us"] <= at
+                    <= recv["at_us"] <= readers["receive", recv["stream"]]["at_us"], "impossible L1 time")
+            if name == "tick":
+                require(previous_tick <= at and previous_write <= send["write_started_us"],
+                        "persistent tick order")
+                previous_tick, previous_write = at, send["written_us"]
             require(at <= plan["t0_us"]+HORIZON_US, "after observation horizon")
             if not up:
                 data = validated[k]
+                require(recv["at_us"] <= data["at_us"] <= readers["validate", name]["at_us"],
+                        "validation before receipt or after drain")
+                if name == "tick":
+                    require(previous_validation <= data["at_us"], "tick validation order")
+                    previous_validation = data["at_us"]
                 h = HEADER.unpack(bytes(data["header"]))
-                require(data["valid"] and h == (1, int(name == "tick"), item["tier"], item["seq"],
+                require(data["valid"] is True and h == (1, int(name == "tick"), item["tier"], item["seq"],
                         item["pts_us"], item["event"], gen, item["size"]), f"header or filler {v} {k}")
             record.update(receipt_us=at, age_us=at-item["ref_us"], generation_age_us=at-gen,
                           priority_us=send["priority_us"], outcome="complete")
@@ -260,10 +325,47 @@ def audit(plan, logs, controls):
             tick_installed_us=first["priority_us"], tick_visual_charge=sum(r["visual_charge"]
                 for r in forward.values() if r["track"] == "tick"), peak_visual=max(peaks, default=0),
             acked=len(releases))
+    require(plan["fault"] in (None, "expiry"), "negative injection missing")
     return summary, joined, paired
 
 
+def preserve_failure(folder, reason):
+    """Inventory all planned rows, even when a child failed. Never certify partial data."""
+    plan = json.loads((folder / "plan.json").read_text())
+    with (folder / "failed_ledger.jsonl").open("x") as out:
+        for viewer, indices in plan["ledger"].items():
+            dst = "relay" if viewer == "shared" else viewer
+            events = defaultdict(list)
+            journal = folder / f"{dst}.jsonl"
+            if journal.exists():
+                with journal.open() as source:
+                    for line in source:
+                        try:
+                            row = json.loads(line)
+                            if row.get("viewer") == viewer and row.get("kind") in (
+                                    "receipt", "validated", "discarded"):
+                                events[key(row)].append(row.get("boundary", row["kind"]))
+                        except (KeyError, TypeError, AttributeError, ValueError):
+                            continue
+            for i in indices:
+                item = plan["objects"][i]
+                print(json.dumps(dict(item, run=plan["run"], viewer=viewer, verified=False,
+                                      observed=events[key(item)])), file=out)
+    with (folder / "verdict.json").open("x") as out:
+        json.dump(dict(run=plan["run"], expected_arm_valid=False, all_on=False, rejection=reason), out)
+
+
 def verdict(folder, write=True):
+    try:
+        return checked_verdict(folder, write)
+    except (OSError, KeyError, ValueError, TypeError, IndexError, struct.error) as exc:
+        if write:
+            preserve_failure(folder, str(exc))
+        print(f"ALL-ON REJECTED {exc}")
+        return 1
+
+
+def checked_verdict(folder, write):
     plan, logs, elapsed = load(folder)
     summary, objects, anchors = audit(plan, logs, plan["controls"])
     if plan["qlog"]:
