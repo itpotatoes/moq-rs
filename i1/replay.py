@@ -1,9 +1,13 @@
-"""Offline decision and gate checks. No imports from the generator or controller."""
+"""Offline decision and gate checks. Only the provenance audit uses private masks."""
 from collections import Counter
 
 from i1.gate_replay import Source, ViewerReplay, reconcile, same, tier, without
 from i1.common import D, TIMELY, g
 from i1.report_audit import projection_matches, report_faults
+
+
+def integers(values):
+    return all(type(x) is int for x in values)
 
 
 def ages(t0, count, j, generation, read, commit, i=None, freeze=None, activation=None,
@@ -178,12 +182,15 @@ def decision_versions(script, records):
     first, flags = history(events, run, v, t0, len(rows))
     scope = script.get("scope", {})
     covered = scope.get("covered") is True and scope.get("kind") in ("episode", "fixture")
+    if (not integers((t0, run, v)) or not integers(rows)
+            or not integers(e["at"] for e in events)):
+        flags.append("invalid_integer")
     if scope.get("kind") == "episode":
         flags.extend(report_faults((e["report"] for e in events if "report" in e), run, v))
     count = len(rows)
     if scope.get("kind") == "fixture":
         count = scope.get("count", 0)
-        if not 1 <= count <= len(rows) or any(e["at"] > t0+g(count) for e in events):
+        if type(count) is not int or not 1 <= count <= len(rows) or any(e["at"] > t0+g(count) for e in events):
             flags.append("fixture_scope")
     elif len(rows) != (30 if scope.get("schedule") == "lifecycle" else 420):
         flags.append("schedule_length")
@@ -254,6 +261,8 @@ def fixture_occupancy(ledger, planned, decisions, journal, errors):
     sharing that picture must agree, regardless of which clones they exercise.
     """
     masks = dict(ledger.get("occupied", {}))
+    if not integers(masks) or not integers(masks.values()):
+        errors.append("invalid_integer")
     pictures = {(v, k[0]) for v, k, _ in planned}
     if journal is not None:
         for p in journal.pictures:
@@ -286,7 +295,7 @@ def viewer_channels(channels, errors, *, reports=False):
     for index, channel in enumerate(channels):
         item = (channel[0] if channel else None) if reports else channel
         v = item.get("viewer" if reports else "v", index) if isinstance(item, dict) else index
-        if not isinstance(v, int) or v not in range(3) or slots[v] is not None:
+        if type(v) is not int or v not in range(3) or slots[v] is not None:
             errors.append("report_inventory" if reports else "log_identity")
         else:
             slots[v] = channel
@@ -307,7 +316,7 @@ def audit_gates(script, observed, *, journal=None):
         errors.append("scope")
     if "binding" in script:
         ledger, decisions = script["binding"]
-        if (run, t0) != (ledger["run"], ledger["t0"]):
+        if not same((run, t0), (ledger["run"], ledger["t0"])):
             errors.append("run_identity")
         planned = [(v,tuple(k),size) for v,k,size in ledger["clones"]]
         if Counter(planned) != Counter(catalogue):
@@ -328,6 +337,9 @@ def audit_gates(script, observed, *, journal=None):
         if scope.get("kind") != "gate_fixture":
             errors.extend(["missing_binding", "unknown_coverage"])
         planned, versions = catalogue, None
+    if (not integers((t0, run, drain)) or
+            any(not integers((v, *key, size)) for v, key, size in planned+catalogue)):
+        errors.append("invalid_integer")
     if drain != t0+D or len({(v,k) for v,k,_ in planned}) != len(planned):
         errors.append("scope")
     viewers = [ViewerReplay(run, v, t0, drain, {k:n for w,k,n in planned if v == w})
@@ -337,12 +349,15 @@ def audit_gates(script, observed, *, journal=None):
         errors.append("source_size")
     if observed.get("errors"):
         errors.append("adapter_rejection")
-    if observed.get("stores") != len({k for _,k,_ in planned}):
+    if not same(observed.get("stores"), len(stores)):
         errors.append("copies")
     steps = observed.get("steps") or []
     if len(steps) != len(script["events"]):
         errors.append("unknown_coverage")
     for idx, e in enumerate(script["events"]):
+        if not integers((e["v"], e["at"], *e["key"], *e.get("layers", ()),
+                         e.get("end", 0), e.get("n", 0))):
+            errors.append("invalid_integer")
         expected = viewers[e["v"]].step(e, stores, versions)
         if idx >= len(steps) or expected is None:
             continue
@@ -352,7 +367,7 @@ def audit_gates(script, observed, *, journal=None):
             errors.append("step_evidence")
     logs = viewer_channels(observed.get("logs"), errors)
     rows = observed.get("final") or []
-    if len(rows) != len(planned) or any(r.get("v") not in range(3) for r in rows):
+    if any(type(r.get("v")) is not int or r["v"] not in range(3) for r in rows):
         errors.append("clone_inventory")
     for v, checker in enumerate(viewers):
         errors.extend(checker.verify([r for r in rows if r.get("v") == v], logs[v], journal))
@@ -378,9 +393,9 @@ def visual_inventory(ledger, table, phase, t0):
     sizes = [(i,t,n,None if t%2 else f"b{(t-1)//2:x}")
              for i, layers in enumerate(offers) for t,n in layers]
     clones = [(r["source_id"], r["viewer"]) for r in ledger["clones"]]
-    if (ledger["kind"] != "smoke" or pictures != expected or sources != sizes or len(sizes) != 11816
+    if (ledger["kind"] != "smoke" or not same(pictures, expected) or not same(sources, sizes) or len(sizes) != 11816
             or len(ledger["source"]) != 13076
-            or clones != [(i,v) for i in range(13076) for v in range(3)]):
+            or not same(clones, [(i,v) for i in range(13076) for v in range(3)])):
         raise ValueError("opportunity inventory")
     planned = [{} for _ in range(3)]
     for idx, v in clones:
@@ -421,7 +436,7 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
         flags.append("journal_truth")
     scope = script.get("scope", {})
     covered = scope.get("kind") == "episode" and scope.get("covered") is True
-    if (script["run"], script["t0"]) != (run, t0):
+    if not same((script["run"], script["t0"]), (run, t0)):
         flags.append("run_identity")
     if (not same(script["rows"], occupied) or observed.get("sources") != len(planned[0]) or
             not same([[tuple(pair) for pair in pic] for pic in script["offers"]], offers)):

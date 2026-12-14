@@ -57,7 +57,7 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
                               else "fence_order")
         elif op in ("D", "read_at_D"):
             stamp = drain
-        in_scope = not fence if timestamps is None else stamp <= drain
+        in_scope = not fence if stamp is None else stamp <= drain
         point = (stamp, seq, in_scope)
         if op in OPEN:
             if closed or retired or k in opened or k in suppressed:

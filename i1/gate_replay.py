@@ -439,7 +439,8 @@ class ViewerReplay:
             elif p["accepted"]:
                 actions.append(physical(p))
         counts = reconcile(self.states, claims, actions)
-        errors.extend(name for name, count in counts.items() if count)
+        for name, count in counts.items():
+            errors.extend([name]*count)
 
     def verify_receipts(self, receipts, journal):
         """Join every raw visual completion (including shutdown races) to

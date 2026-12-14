@@ -292,6 +292,24 @@ class Linked(unittest.TestCase):
         self.assertIn("version_join", faults)
         self.assertIn("raw_poll_inventory", faults)
 
+    def test_N8_boolean_inputs_cannot_validate_each_other(self):
+        script, shots = decision(0)
+        script["rows"][15] = shots[-1]["occupied"] = True
+        with self.subTest(source="decision"):
+            self.assertIn("invalid_integer", replay.audit_snapshots(script, shots))
+        gate = bound([event(0, 10, "visual")]+polls(0), (0,))
+        out = self.clean(gate)
+        for source in ("clone", "declaration", "event"):
+            with self.subTest(source=source):
+                bad = deepcopy(gate)
+                if source == "clone":
+                    bad["binding"][0]["clones"] = ((0, (15, True), SIZE),)
+                elif source == "declaration":
+                    bad["binding"][0]["occupied"] = {15: True}
+                else:
+                    bad["events"][0]["key"] = (15, True)
+                self.assertIn("invalid_integer", replay.audit_gates(bad, out))
+
     def test_N9_join_receipt_once_even_with_missing_channels(self):
         script = bound([event(0, 10, "visual")]+polls(0), (0,))
         out = self.clean(script)
@@ -333,6 +351,9 @@ class Reductions(unittest.TestCase):
             verdict, faults, n = check(["D", "forward(5)"], [D, D])
             self.assertEqual((verdict, n), ("FAULT", 1))
             self.assertIn("read_order", faults)
+        with self.subTest(case="token with exact read stamp"):
+            events = ["D", "read_at_D(5)", "validate(5)"]+tail
+            self.assertEqual(terminal.terminal("visual", events), ("FAULT", ["read_order"], 1))
         tokens = ["forward(5)"]+tail
         self.assertEqual(terminal.terminal("visual", tokens, timestamps=[D]*6), ("CLEAN", [], 1))
         self.assertEqual(terminal.terminal("visual", tokens, timestamps=[D]*3+[D+1]*3),
