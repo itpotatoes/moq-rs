@@ -109,6 +109,10 @@ pub async fn source(p:Arc<Plan>,sink:Sink,tracks:Arc<Mutex<Tracks>>,barrier:Opti
         for j in 0..3*count{
             let obj=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:t};
             until(obj.scheduled()).await;
+            #[cfg(test)]
+            if super::TEST_SCHEDULE.get().is_some(){
+                while j>=super::TEST_TICKS.get(){tokio::task::yield_now().await;}
+            }
             let stamp=record.now();
             plan.generation(&record,None,"tick",j,stamp);
             retain(&mut status,media::emit(&ticks,obj,stamp));
@@ -156,6 +160,8 @@ pub async fn report(relay:&Mutex<Relay>,v:u8,wire:u64,local:u64,bytes:&[u8],read
 /// for a previous anchor's computation. There is at most one queued item
 /// per scheduled picture per viewer. Join all owners, including on error.
 pub struct TickDriver {
+    #[cfg(test)]
+    siblings:Vec<Arc<Mutex<Relay>>>,
     input:Arc<Mutex<Ticks>>,
     queues:Vec<tokio::sync::mpsc::Sender<(usize,Registration)>>,
     tasks:tokio::task::JoinSet<Result<()>>,
@@ -166,21 +172,31 @@ impl TickDriver {
         let input=hub.tick_input();
         let mut tasks=tokio::task::JoinSet::new();
         let mut queues=Vec::new();
-        for _ in 0..3{
+        for _viewer in 0..3{
             let (tx,mut rx)=tokio::sync::mpsc::channel::<(usize,Registration)>(420);
             queues.push(tx);
             tasks.spawn(async move{
                 let mut status=Ok(());
                 while let Some((i,registration))=rx.recv().await{
+                    #[cfg(test)]
+                    while _viewer>=super::TEST_ANCHORS.get(){tokio::task::yield_now().await;}
                     retain(&mut status,continue_anchor(i,registration).await);
                 }
                 status
             });
         }
-        Self{input,queues,tasks,status:Ok(())}
+        Self{input,queues,tasks,status:Ok(()),
+            #[cfg(test)]
+            siblings:(0..3).map(|v|hub.viewer(v).unwrap()).collect(),
+        }
     }
     pub fn tick(&mut self,j:usize,bytes:Bytes,wire:u64,local:u64,read:Read,
         forward:impl FnMut(u8,usize,Bytes)->i1::Result<()>)->Result<()>{
+        // Exercise the real try_lock miss. Release contention before
+        // queuing the deferred registrations, without holding across await.
+        #[cfg(test)]
+        let _busy=self.siblings.iter().skip(super::TEST_ANCHORS.get())
+            .map(|s|s.lock().unwrap()).collect::<Vec<_>>();
         let (work,writers)=checked(self.input.lock().unwrap().submit(j,bytes,wire,local,read,forward))?;
         retain(&mut self.status,checked(writers));
         for (v,registration) in work.into_iter().enumerate(){
@@ -222,15 +238,25 @@ pub async fn relay(p:Arc<Plan>,owner:Arc<Mutex<Relay>>,covered:impl Fn(usize)->O
         events.push((p.due(i)+150_001,i,true));
     }
     events.sort_unstable();
+    let mut unresolved=Vec::new();
     for (at,i,expiry) in events{
         until(at).await;
         if !expiry{checked(owner.lock().unwrap().scheduled(i))?;}
         else if a1{
             let proof=covered(i);
-            checked(owner.lock().unwrap().shadow(i,proof))?;
+            let mut gate=owner.lock().unwrap();
+            if checked(gate.shadow(i,proof))?.is_none() && !gate.activated(i) && gate.intent(i).is_none(){
+                unresolved.push(i);
+            }
         }else{checked(owner.lock().unwrap().advance())?;}
     }
     until(p.drain()+1).await;
+    // A late diagnostic anchor or continuous receive coverage can arrive
+    // after the expiry callback. Never backdate or execute a missed choice.
+    for i in unresolved{
+        let proof=covered(i);
+        checked(owner.lock().unwrap().shadow(i,proof))?;
+    }
     checked(owner.lock().unwrap().advance())?;
     Ok(())
 }

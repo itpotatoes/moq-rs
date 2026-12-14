@@ -314,6 +314,11 @@ async fn monitor_grid(start:u64,epoch:u64,mut stop:tokio::sync::oneshot::Receive
     let mut slot=start+(epoch%GRID+GRID-start%GRID)%GRID;
     loop {
         let delay=slot.saturating_sub(clock());
+        #[cfg(all(debug_assertions,feature="i2-offline"))]
+        if delay!=0 && super::offline::active() && stop.is_empty(){
+            tokio::task::yield_now().await;
+            continue;
+        }
         let terminal=tokio::select!{
             biased;
             result=&mut stop=>Some(result.map_err(|_|SessionError::Internal)?),

@@ -22,6 +22,7 @@ name = "moq_receiver"
 path = "src/bin/moq_receiver.rs"
 
 [features]
+i2-offline = ["i1", "moq-transport/i2-offline"]
 default = []
 i1 = ["moq-native-ietf/i1", "moq-transport/i1"]
 

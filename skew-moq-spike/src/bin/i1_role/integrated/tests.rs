@@ -402,3 +402,6 @@ fn selector_probe(log:&Rows,arm:d::Arm,p:&d::Plan)->Result<Option<(Rows,Vec<Valu
     })));
     Ok(Some((calls,cached)))
 }
+
+#[cfg(all(debug_assertions,feature="i2-offline"))]
+mod joined;

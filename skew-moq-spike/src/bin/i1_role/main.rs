@@ -22,6 +22,10 @@ mod network;
 fn checked<T>(r:i1::Result<T>)->Result<T>{r.map_err(|e|anyhow!(e))}
 #[cfg(test)]
 thread_local!{static TEST_SCHEDULE:std::cell::Cell<Option<u64>>=const{std::cell::Cell::new(None)};}
+#[cfg(test)]
+thread_local!{static TEST_ANCHORS:std::cell::Cell<usize>=const{std::cell::Cell::new(3)};}
+#[cfg(test)]
+thread_local!{static TEST_TICKS:std::cell::Cell<usize>=const{std::cell::Cell::new(usize::MAX)};}
 async fn until(target:u64){
     #[cfg(test)]
     if TEST_SCHEDULE.get().is_some(){

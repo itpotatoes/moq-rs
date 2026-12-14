@@ -872,3 +872,32 @@ async fn w2_driver_seals_outside_owner(){
     assert_eq!(sink.2.rows("DecisionTrigger").len(),3);
     assert!(sink.2.rows("Intent").iter().all(|x|x["decision"]["at_us"]==t+1));
 }
+
+#[tokio::test]
+async fn late_shadow_recheck(){
+    use std::cell::Cell;
+    let mut frame=[[0,0];16];
+    frame[0]=[2,1];
+    let plan=d::Plan::new(26,1,"a".repeat(64),d::Fixture::Comparison,Some(d::Arm::Fresh),&[frame;15],10).unwrap();
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let saved=rows.clone();
+    let clock:d::Sink=Arc::new(controller::Recorder(Arc::new(move |_,row|{
+        let mut r=saved.lock().unwrap();
+        r.push(row);
+        d::Ref{role:"relay".into(),seq:r.len() as u64}
+    })));
+    let owner=Arc::new(Mutex::new(d::Relay::new(plan.clone(),0,clock).unwrap()));
+    let attempts=Cell::new(0);
+    controller::relay(plan.clone(),owner.clone(),|i|{
+        if i!=96{return None}
+        attempts.set(attempts.get()+1);
+        (attempts.get()==2).then_some(plan.due(i)+150_000)
+    }).await.unwrap();
+    let log=rows.lock().unwrap();
+    let intents:Vec<_>=log.iter().filter(|x|x["kind"]=="Intent").collect();
+    assert_eq!(intents.len(),1,"exactly one late proof");
+    assert_eq!(intents[0]["version"]["picture"],96);
+    assert_eq!(intents[0]["shadow_only"],true);
+    assert_eq!(intents[0]["executed"],false);
+    assert!(!owner.lock().unwrap().activated(96));
+}

@@ -118,7 +118,9 @@ impl Output {
             #[cfg(test)]
             let hold = alias == 20 && key == Some((147,13)) && stage != Stage::Open
                 && sub::tests::meters::stop_at() == Some(self.offset);
-            #[cfg(not(test))]
+            #[cfg(all(not(test),debug_assertions,feature="i2-offline"))]
+            let hold = stage!=Stage::Open && super::offline::limit(alias,key)==Some(self.offset);
+            #[cfg(all(not(test),not(all(debug_assertions,feature="i2-offline"))))]
             let hold = false;
             let res=if hold { Poll::Pending } else { raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut())) };
             let end=link.now();
@@ -214,7 +216,12 @@ impl Output {
                 let n=sub::tests::meters::stop_at().unwrap_or(usize::MAX).saturating_sub(self.offset);
                 if n>0{&b[..b.len().min(n)]}else{b}
             }else{b};
-            #[cfg(not(test))]
+            #[cfg(all(not(test),debug_assertions,feature="i2-offline"))]
+            let offered=match super::offline::limit(self.alias,self.key){
+                Some(limit) if limit>self.offset=>&b[..b.len().min(limit-self.offset)],
+                _=>b
+            };
+            #[cfg(all(not(test),not(all(debug_assertions,feature="i2-offline"))))]
             let offered=b;
             let n=poll_fn(|cx|self.poll_live(stage,offered.len(),Some(cx.waker().clone()),|s|{
                 match Pin::new(s.unwrap()).poll_write(cx,offered){
@@ -353,6 +360,10 @@ impl Link{
         while let Some(mut obj)=next{
             wire::check_id(obj.object_id,out.ordinal,tier==0).map_err(|_|SessionError::WrongSize)?;
             if out.ordinal!=0{self.begin_output((alias,id_group,out.ordinal),out.class,obj.size,Some(id))?;}
+            #[cfg(all(debug_assertions,feature="i2-offline"))]
+            if report && self.viewer==Some(0) {
+                while super::offline::DRIVER.get().is_some_and(|p|p.fifo){tokio::task::yield_now().await;}
+            }
             let frame=framing(alias,id_group,priority,obj.size,out.ordinal==0)?;
             out.write(Stage::Framing,&frame).await?;
             let mut remain=obj.size;

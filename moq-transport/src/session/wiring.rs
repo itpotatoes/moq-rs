@@ -2,6 +2,9 @@
 //! both external handles and both IO handles. No process-global "current peer".
 use super::*;
 mod output;
+#[cfg(all(debug_assertions,feature="i2-offline"))]
+#[doc(hidden)]
+pub mod offline;
 pub mod sub;
 mod meter;
 mod interlock;
@@ -664,6 +667,12 @@ impl Session {
         branch!("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
         let mut error=None;
         let end=tokio::time::sleep(std::time::Duration::from_micros(l.drain.saturating_sub(l.now())+1));
+        #[cfg(all(debug_assertions,feature="i2-offline"))]
+        let end=async {
+            if offline::active(){
+                while l.now()<=l.drain{tokio::task::yield_now().await;}
+            }else{end.await;}
+        };
         tokio::pin!(end);
         loop{
             tokio::select!{

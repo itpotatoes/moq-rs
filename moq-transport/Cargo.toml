@@ -39,6 +39,7 @@ moq-native-ietf = { path = "../moq-native-ietf" }
 url = "2"
 
 [features]
+i2-offline = ["i1"]
 default = []
 i1 = ["moq-native-ietf/i1"]
 

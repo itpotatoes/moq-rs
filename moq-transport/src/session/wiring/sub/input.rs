@@ -36,6 +36,9 @@ impl MediaReader {
     }
     async fn fill(&mut self)->Result<bool>{
         let Self::Native{stream,link,buffer,cursor,last}=self else{return Err(SessionError::Internal);};
+        #[cfg(all(debug_assertions,feature="i2-offline"))]
+        let result=super::super::offline::read(link,stream.id().into(),stream.read_chunk(8192,true)).await;
+        #[cfg(not(all(debug_assertions,feature="i2-offline")))]
         let result=stream.read_chunk(8192,true).await;
         *last=link.now();
         let id=u64::from(stream.id());

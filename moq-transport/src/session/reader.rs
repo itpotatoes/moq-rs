@@ -106,6 +106,10 @@ impl Reader {
         -> (Result<Option<usize>,SessionError>,u64) {
         let result=self.fill_inner().await;
         let link=control.or(self.trace.as_deref());
+        #[cfg(all(debug_assertions,feature="i2-offline"))]
+        if let Some(l)=control {
+            super::wiring::offline::ready(l).await;
+        }
         let read_at=link.map_or(0,|l|l.now());
         if let Some(link)=link {
             if let Some(id)=self.stream_id().filter(|_|control.is_none()) {
@@ -165,6 +169,8 @@ impl Reader {
                 return Ok(None);
             }
         }
+        #[cfg(all(debug_assertions,feature="i2-offline"))]
+        super::wiring::offline::ready(link).await;
         let decoded=self.decode().await;
         if decoded.is_err() && link.request_limit()==8192{
             // Decode leaves an incomplete message untouched. Only the
