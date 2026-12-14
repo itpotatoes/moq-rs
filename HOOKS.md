@@ -898,7 +898,7 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 ## I2 readiness hooks
 
-Retained 756 historical I1 sites. The 1550 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
+Retained 756 historical I1 sites. The 1558 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
 
 Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. Run named Python IDs with `python -I -B i1/hooks.py NEW_DIRECTORY ID ...`. The JSON register carries the complete dependency table.
 
@@ -908,6 +908,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `int2a_burst` | INT2A | i2/integration.py:128 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst` |
 | `int2a_caps` | INT2A | i2/capture/storage.py:32 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_caps` |
 | `int2a_carrier` | INT2A | i2/integration.py:110 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_carrier` |
+| `int2a_closed` | INT2A | i2/capture/integrate.py:877 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_cost` | INT2A | i2/integration.py:221 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_cost` |
 | `int2a_cut` | INT2A | i2/capture/integrate.py:694 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_coverage` |
 | `int2a_denial` | INT2A | i2/integration.py:155 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
@@ -915,7 +916,9 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `int2a_first` | INT2A | i2/integration.py:283 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_first` |
 | `int2a_handoff` | INT2A | i2/capture/integrate.py:812 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
 | `int2a_ingress` | INT2A | moq-transport/src/session/wiring.rs:708 | engineering_acceptance | `integrated::tests::all_arms` |
+| `int2a_io_join` | INT2A | i2/capture/integrate.py:874 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_leases` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:252 | engineering_acceptance | `integrated::tests::all_arms` |
+| `int2a_lookup` | INT2A | i2/capture/integrate.py:903 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_meter` | INT2A | i2/integration.py:163 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
 | `int2a_monitor` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:421 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_owner` | INT2A | i2/capture/integrate.py:771 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
@@ -931,9 +934,14 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `int2a_report_fifo` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:116 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_report_id` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:104 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_report_join` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/data.rs:51 | engineering_acceptance | `integrated::tests::all_arms` |
+| `int2a_setup` | INT2A | i2/capture/integrate.py:868 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_socket` | INT2A | i2/integration.py:93 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket` |
+| `int2a_span` | INT2A | i2/capture/integrate.py:900 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_sub_job` | INT2A | i2/capture/integrate.py:821 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
+| `int2a_terminal` | INT2A | i2/capture/integrate.py:893 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_tick` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/data.rs:81 | engineering_acceptance | `integrated::tests::all_arms` |
+| `int2a_validator` | INT2A | i2/capture/integrate.py:881 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_visible` | INT2A | i2/capture/integrate.py:908 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `w1_absence` | W1 | i2/contracts/evidence.py:381 | endpoint_availability | `i2.tests.contract.test_contract.Contract.test_cut_and_settlement` |
 | `w1_attribution` | W1 | i2/contracts/evidence.py:376 | endpoint_availability | `i2.tests.contract.test_contract.Contract.test_sub_and_shadow` |
 | `w1_barrier` | W1 | i2/schema.py:92 | treatment_validity | `i2.tests.contract.test_contract.Contract.test_evidence` |

@@ -176,3 +176,22 @@ class Integrated(TestCase):
         self.assertFalse(any(p.presence == "unknown" for p in replay.proofs))
         self.assertIn("transport", {x.witness for x in replay.checks})
         self.assertFalse({"missing_accept", "missing_job", "schedule_missing"} & {x.witness for x in replay.checks})
+
+    def test_reader_links(self):
+        from collections import defaultdict
+        cap = load(self.root, "AbsoluteStart")
+        for kind, edits, message in [
+            ("lookup", dict(inc=90000), "reader lookup"),
+            ("input_span", dict(read_at=0), "reader span"),
+            ("rx_terminal", dict(cursor=0), "terminal cursor"),
+            ("io_join", dict(work="missing"), "IO joins"),
+            ("i2_monitor_end", dict(terminal=1), "monitor terminal"),
+            ("setup", dict(limit=8193), "setup identity"),
+            ("drained", dict(id=90000), "validator drain"),
+            ("visible", dict(object=90000), "object visibility"),
+        ]:
+            grouped = defaultdict(list)
+            for seq, at, tag, x in cap.links["v0", 1]:
+                grouped[tag].append((seq, at, dict(x, **edits) if kind == tag else x))
+            with self.assertRaisesRegex(ValueError, message):
+                cap.check_readers("v0", 1, grouped)

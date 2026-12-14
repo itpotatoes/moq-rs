@@ -851,3 +851,75 @@ class Capture:
             require(not waiting, "unsettled waits")
             self.lifecycle[role, n] = dict(tasks=tasks, leases=leases, opens=len(opened),
                                            resets=len(resets), joins=len(kinds["join"]))
+            self.check_readers(role, n, kinds)
+
+    def check_readers(self, role, n, kinds):
+        """Cross-check the wire markers against the independent raw ordinal stream.
+        A cancel can end an accepted stream before an alias or a header exists.
+        """
+        def records(k):
+            return (x for _, _, x in kinds[k])
+
+        def streams(k):
+            return indexed(((x["stream"], x) for x in records(k)), "duplicate "+k)
+
+        side, peer = ("server", "client") if role == "relay" else ("client", "server")
+        limits, = records("limits")
+        setup = [(x["side"], x["stage"], x["limit"], x["priority"]) for x in records("setup")]
+        priority = 2147483647
+        require(Counter(setup) == Counter([(side, "encode_start", limits["local"], priority),
+            (side, "encoded", limits["local"], priority), (peer, "decoded", limits["peer_limit"], priority)]),
+            "setup identity")
+        require(Counter(x["work"] for x in records("io_start")) ==
+                Counter(x["work"] for x in records("io_join")), "IO joins")
+        closed, = records("connection_end")
+        monitor, = records("i2_monitor_end")
+        require(closed["closed"] and closed["terminal"] == monitor["terminal"], "monitor terminal")
+        incoming = direction(n, role != "relay")
+        expected = Counter(b.alias for b in self.bindings.values()
+                           if b.session.connection == n and b.data_direction == incoming)
+        require(expected == Counter(x["id"] for x in records("drained")), "validator drain")
+        accepted, finished, aborted = streams("raw_accept"), streams("rx_end"), streams("rx_aborted")
+        done, lookup = streams("rx_terminal"), streams("lookup")
+        require(accepted.keys() == finished.keys() | aborted.keys() and not finished.keys() & aborted.keys()
+                and done.keys() == finished.keys(), "reader lifetime")
+        if aborted:
+            self.issues.append((role, n, "aborted readers", tuple(sorted(aborted))))
+        raw = list(records("i2_raw"))
+        require(Counter(x["stream"] for x in raw if x["action"] == "accept") == Counter(accepted.keys()),
+                "accept inventory")
+        ends = indexed(((x["stream"], x) for x in raw if x["action"] in ("reset", "abort", "eof")),
+                       "repeated reader terminal")
+        require(ends.keys() == accepted.keys() and all(ends[sid]["cursor"] == x["cursor"]
+                for sid, x in done.items()), "terminal cursor")
+        spans = [x for x in records("input_span") if x["stream"] is not None]
+        observed = [(x["stream"], x["cursor"], x["read_at"], x["read"] or 0, x["error"]) for x in spans]
+        actual = [(x["stream"], x["cursor"], x["actual"], x["length"], x["action"] in ("abort", "reset"))
+                  for x in raw if x["action"] in ("read", "eof", "reset") or x["result"] == "read_error"]
+        # Distinct reader tasks can interleave after the meter lock is released.
+        require(Counter(observed) == Counter(actual), "reader span")
+        for sid, x in lookup.items():
+            b = self.bindings[n, x["alias"]]
+            require(sid in accepted and b.data_direction == incoming and b.incarnation == x["inc"]
+                    and b.track.startswith("view.") == x["report"], "reader lookup")
+        declared = indexed((((x["stream"], x["object"]), x) for x in records("header")), "duplicate header")
+        for (sid, _), h in declared.items():
+            require((h["alias"], h["group"]) == (lookup[sid]["alias"], lookup[sid]["group"]), "reader group")
+        shown = Counter((x["stream"], x["object"]) for x in records("visible"))
+        require(all(k in declared and count == 1 for k, count in shown.items()) and
+                all((x["stream"], x["object"]) in shown for x in records("receipt")), "object visibility")
+        for sid, x in streams("sub_reset").items():
+            require(n == 1 and role == "v0" and self.attempt.slot.arm == c.Arm.SUB
+                    and x["code"] == 0x10e and lookup.get(sid, {}).get("alias") != 0
+                    and done[sid]["peer_reset"] and any(s["stream"] == sid and s.get("reset_code") == 0x10e
+                    for s in spans), "SUB reset provenance")
+        for k in ("sub_duplicate", "sub_cancel", "sub_writer_terminal"):
+            for seq, _, x in kinds[k]:
+                if k == "sub_duplicate":
+                    require(role == "v0" and n == 1 and self.attempt.slot.arm == c.Arm.SUB, "duplicate scope")
+                    self.issues.append((role, n, k, seq, x["key"]))
+                    continue
+                w = self.work[n, (x["id"], x["key"][0], 0)]
+                require(role == "relay" and n == 1 and w.logical.tier == x["key"][1], "terminal work")
+                if k == "sub_writer_terminal":
+                    self.issues.append((role, n, k, seq, w, x["class"], x["stop"], x["withdrawn"]))

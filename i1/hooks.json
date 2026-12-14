@@ -11943,6 +11943,39 @@
       "owner": "INT2A"
     },
     {
+      "id": "int2a_closed",
+      "path": "i2/capture/integrate.py",
+      "line": 877,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "permit the monitor to close at another time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "permit the monitor to close at another time",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
       "id": "int2a_cost",
       "path": "i2/integration.py",
       "line": 221,
@@ -12167,6 +12200,39 @@
       "owner": "INT2A"
     },
     {
+      "id": "int2a_io_join",
+      "path": "i2/capture/integrate.py",
+      "line": 874,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
+      "after": "Counter(x[\"work\"] for x in records(\"io_start\"))",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "accept missing session child joins",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "accept missing session child joins",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
       "id": "int2a_leases",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
       "line": 252,
@@ -12190,6 +12256,39 @@
         ],
         "next_action": "hold_readiness"
       },
+      "owner": "INT2A"
+    },
+    {
+      "id": "int2a_lookup",
+      "path": "i2/capture/integrate.py",
+      "line": 903,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and b.incarnation == x[\"inc\"]",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "ignore reader incarnation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "ignore reader incarnation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
       "owner": "INT2A"
     },
     {
@@ -12684,6 +12783,39 @@
       "owner": "INT2A"
     },
     {
+      "id": "int2a_setup",
+      "path": "i2/capture/integrate.py",
+      "line": 868,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
+      "after": "x[\"stage\"], limits[\"local\"], x[\"priority\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "ignore the local setup request limit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "ignore the local setup request limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
       "id": "int2a_socket",
       "path": "i2/integration.py",
       "line": 93,
@@ -12711,6 +12843,39 @@
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket",
           "i2/tests/integration/test_capture_bridge.py:55",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
+      "id": "int2a_span",
+      "path": "i2/capture/integrate.py",
+      "line": 900,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Counter(observed) == Counter(actual)",
+      "after": "len(observed) == len(actual)",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "admit a span with a different read clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "admit a span with a different read clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
           "ValueError not raised"
         ]
       ],
@@ -12750,6 +12915,39 @@
       "owner": "INT2A"
     },
     {
+      "id": "int2a_terminal",
+      "path": "i2/capture/integrate.py",
+      "line": 893,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
+      "after": "sid in ends",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "omit the final stream cursor comparison",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "omit the final stream cursor comparison",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
       "id": "int2a_tick",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/data.rs",
       "line": 81,
@@ -12773,6 +12971,72 @@
         ],
         "next_action": "hold_readiness"
       },
+      "owner": "INT2A"
+    },
+    {
+      "id": "int2a_validator",
+      "path": "i2/capture/integrate.py",
+      "line": 881,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "skip the actual per-alias drain check",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "skip the actual per-alias drain check",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
+      "owner": "INT2A"
+    },
+    {
+      "id": "int2a_visible",
+      "path": "i2/capture/integrate.py",
+      "line": 908,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
+      "after": "(x[\"stream\"], x[\"object\"]) for x in records(\"receipt\")",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "drop object visibility evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "drop object visibility evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ],
       "owner": "INT2A"
     },
     {
@@ -60883,7 +61147,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "9204834608de0f1993934bcd5aeb02ea74b62db7749624ffd642c924d71c9a47",
+  "inventory_sha256": "4935c8ee0fb0ad1fc3b801fc0240687d84380ed274e30d1cc1b6f98b86d27d10",
   "i2_source_sha256": {
     "i1/hooks.py": "271af2d03213fc7acb565a88650b8a30483729c7878c8dedc45278f0162865fc",
     "i2/analysis/adapter.py": "6db927d45ae8b2bb53ff36cef2659eab93f4bb5ddc8468a1aa117f4c94264d5c",
@@ -60893,7 +61157,7 @@
     "i2/analysis/pairs.py": "cfd88c0d06db50363836f0983db54feb76a2c35637b64d0ab5d236cde85618c1",
     "i2/analysis/report.py": "84444de3d3d5724788ab6fb3ec5d801ea2e7a1897137284440c1a4f59f00b55e",
     "i2/analysis/score.py": "8c4afb71df7f07704163754631f3003e4209c44010dc83cba2bb202a7f9cd4e2",
-    "i2/capture/integrate.py": "bc8a7be14622c2a33170bc4f061e7eb675a4b8fb463c98c7069b9285fca2a4af",
+    "i2/capture/integrate.py": "61c09f38bb9739593820427b21544f93fb587727d58671cbb9ca777bfc6dc15c",
     "i2/capture/native.py": "035a3073863ca6ab4d1e3b2db7581ca14385f6f71994aec0cd59b7d6bcfeee63",
     "i2/capture/quinn.py": "c5fd595594e389ea4a6b2410dfde2fac34aecad676d728cee1a75f1c32b18a01",
     "i2/capture/receiver.py": "ab38a8e740ba0974ebfd3e3a17eeabaff6f122e4bad9576670b9bcdc48587b77",
@@ -60940,7 +61204,7 @@
     "i2/tests/contract/test_contract.py": "e19994e2be7331bc4f69c91638d507b093056be920dde65eb64ccf55a334fddf",
     "i2/tests/integration/test_accounting.py": "062d6dc0e11161ad4973fd141fccc790d9fbc7e530f5e4532c557486ecb6cb36",
     "i2/tests/integration/test_capture_bridge.py": "277bc1a448cfb7ca82c65c1bed515475e1c5999a554a36ed39a3a7607487a102",
-    "i2/tests/integration/test_join.py": "90a0495b9087c130fd2fe611dd22f8cc7d8f46ce394b3a876e01b913a8c6d922",
+    "i2/tests/integration/test_join.py": "0a12e9ae6f1203ece38f16f8987acb72ec3cd422cd338047664a5e512bb75623",
     "i2/tests/integration/test_link.py": "3afdfdd9047c7439f6c6b37fa453dafb55f58d1f785cded5f82c3ae8c01005b0",
     "i2/tests/link/__init__.py": "4dcccda88327025f815e30907bafae12690aae7edf9b2482fd03d4b90d33f367",
     "i2/tests/link/fixtures.py": "f625f4af5da6285ef8380d51bb52dac3b18d9825794c0369be5976bf98b203aa",

@@ -936,6 +936,262 @@
           "0 != 1"
         ]
       ]
+    },
+    {
+      "id": "int2a_lookup",
+      "path": "i2/capture/integrate.py",
+      "line": 903,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and b.incarnation == x[\"inc\"]",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "ignore reader incarnation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "ignore reader incarnation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_span",
+      "path": "i2/capture/integrate.py",
+      "line": 900,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Counter(observed) == Counter(actual)",
+      "after": "len(observed) == len(actual)",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "admit a span with a different read clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "admit a span with a different read clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_terminal",
+      "path": "i2/capture/integrate.py",
+      "line": 893,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
+      "after": "sid in ends",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "omit the final stream cursor comparison",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "omit the final stream cursor comparison",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_io_join",
+      "path": "i2/capture/integrate.py",
+      "line": 874,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
+      "after": "Counter(x[\"work\"] for x in records(\"io_start\"))",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "accept missing session child joins",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "accept missing session child joins",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_closed",
+      "path": "i2/capture/integrate.py",
+      "line": 877,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "permit the monitor to close at another time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "permit the monitor to close at another time",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_validator",
+      "path": "i2/capture/integrate.py",
+      "line": 881,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "skip the actual per-alias drain check",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "skip the actual per-alias drain check",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_visible",
+      "path": "i2/capture/integrate.py",
+      "line": 908,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
+      "after": "(x[\"stream\"], x[\"object\"]) for x in records(\"receipt\")",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "drop object visibility evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "drop object visibility evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_setup",
+      "path": "i2/capture/integrate.py",
+      "line": 868,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
+      "after": "x[\"stage\"], limits[\"local\"], x[\"priority\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reader_links",
+      "reason": "ignore the local setup request limit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reader_links",
+        "input_or_action": "ignore the local setup request limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reader_links",
+          "i2/tests/integration/test_join.py:196",
+          "ValueError not raised"
+        ]
+      ]
     }
   ]
 }
