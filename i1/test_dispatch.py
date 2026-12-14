@@ -2,16 +2,18 @@
 import copy
 import subprocess
 import unittest
+from pathlib import Path
 
 from i1.common import D, decode, encode, g, layers, occupancy
 from i1.oracle import compare, csv_rows, json_cases
 from i1.pins import REPO
-from i1.plan import read_table, truth
-from i1.replay import (ages, audit_gates, audit_snapshots, clone_flags, history,
+from i1.plan import opportunities, read_table, truth
+from i1.schema import Context
+from i1.replay import (ages, audit_catalogue, audit_gates, audit_snapshots, clone_flags, history,
                        reconstruct, reconcile, report_rows, snapshot_flags)
 from i1.terminal import expand, terminal
 
-T0, RUN = 1_000_000, 42
+T0, RUN = 20_000_000, 42
 DRIVER = REPO/"target/debug/examples/i1_driver"
 
 
@@ -117,6 +119,16 @@ def inputs(row, names):
     return {name:row[name] for name in names}
 
 
+def catalogue(table, phase, masks):
+    rows = [table[(phase+i)%15] for i in range(420)]
+    offers = [[(1+2*t+int(layer=="enh"),size+32)
+               for t,layer,size,_ in layers(i,row)] for i,row in enumerate(rows)]
+    reports = [[report(v,j,bits,T0+g(j)+1,T0+g(j)+2)["report"]
+                for j,bits in enumerate(raw)] for v,raw in enumerate(masks)]
+    return dict(mode="Catalogue", run=RUN, t0=T0, rows=list(map(occupancy, rows)),
+                offers=offers, reports=reports, scope=dict(kind="episode", covered=True))
+
+
 class Dispatch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -197,16 +209,26 @@ class Dispatch(unittest.TestCase):
             self.assertEqual(audit_snapshots(script,result),[])
             return result
         slow = exercise(0,masks[0])
-        fast = [exercise(v,masks[v]) for v in (1,2)]
+        for v in (1,2):
+            exercise(v, masks[v])
         changed = exercise(0,masks[0][:80]+masks[0][80:][::-1])
         self.assertEqual(slow[:83],changed[:83])
         self.assertNotEqual(slow[83:],changed[83:])
-        self.assertEqual(fast, [exercise(v,masks[v]) for v in (1,2)])
+        # C03 changes only v0's suffix in a shared three-viewer run.
+        original = run(catalogue(rows, phase, masks))["viewers"]
+        alternate = [masks[0][:80]+masks[0][80:][::-1], masks[1], masks[2]]
+        other = run(catalogue(rows, phase, alternate))["viewers"]
+        self.assertEqual(len(original), 3)
+        self.assertEqual(sum(len(log["snapshots"]) for log in original[1:]), 840)
+        self.assertTrue(original[1:] == other[1:], "fast evidence changed with slow reports")
+        self.assertEqual(original[0]["snapshots"][:83], other[0]["snapshots"][:83])
+        self.assertNotEqual(original[0]["snapshots"][83:], other[0]["snapshots"][83:])
         self.assertIn(7,slow[3]["layers"])
         missing = exercise(0,[])
         self.assertEqual(missing[419]["reason"],"missing")
 
     def checked_gates(self, script):
+        script["scope"] = dict(kind="gate_fixture", covered=True)
         result = run(script)
         self.assertEqual(audit_gates(script,result),[])
         return result
@@ -296,7 +318,7 @@ class Dispatch(unittest.TestCase):
         checks = 0
         for case in self.replay["clone_cases"]:
             errors = [] if case["source_copies"]==1 else ["copies"]
-            catalogue, events = [], []
+            catalogue, events, decisions_to_bind = [], [], []
             complete, valid = case["ingress_complete"],case["ingress_valid"]
             for v, name in enumerate(("slow","fast")):
                 if name not in case:
@@ -309,7 +331,9 @@ class Dispatch(unittest.TestCase):
                 key, origin = (i,tier), T0+g(i)
                 script = decisions(**inp)
                 expected, _ = rebuild(script,i)
-                layers = run(script)["snapshots"][-1]["layers"]
+                snaps = run(script)["snapshots"]
+                decisions_to_bind.append((script, snaps))
+                layers = snaps[-1]["layers"]
                 self.assertEqual(expected["layers"],layers)
                 selected = tier in expected["layers"]
                 errors += clone_flags(selected,5,case["anchor"],complete,valid,logged,D-g(i))
@@ -325,7 +349,9 @@ class Dispatch(unittest.TestCase):
                     action(logged["open"],"open",n=1)
                     action(logged["first_byte"],"write",n=1)
                 action(D-g(i)+1,"timer")
-            out = self.checked_gates(gates(catalogue,events))
+            joined = gates(catalogue, events)
+            joined["binding"] = dict(run=RUN, t0=T0, clones=tuple(catalogue)), decisions_to_bind
+            out = self.checked_gates(joined)
             self.assertEqual(out["stores"],1)
             self.assertIsNone(out["final"][0]["state"]["open"])
             if "fast" in case:
@@ -358,30 +384,23 @@ class Dispatch(unittest.TestCase):
     def test_catalogue(self):
         phase, masks, _ = truth()
         table = read_table()
-        rows = [table[(phase+i)%15] for i in range(420)]
-        offers = [[(1+2*t+int(layer=="enh"),size+32)
-                   for t,layer,size,_ in layers(i,row)] for i,row in enumerate(rows)]
-        occupied = list(map(occupancy,rows))
-        scripts, reports = [], []
-        for v in range(3):
-            events = []
-            for j, bits in enumerate(masks[v]):
-                events.append(report(v,j,bits,T0+g(j)+1,T0+g(j)+2))
-                events.append(dict(at=T0+g(j)+5))
-            scripts.append(dict(run=RUN,viewer=v,t0=T0,rows=occupied,events=events))
-            reports.append([e["report"] for e in events if "report" in e])
-        result = run(dict(mode="Catalogue",run=RUN,t0=T0,rows=occupied,offers=offers,reports=reports))
+        script = catalogue(table, phase, masks)
+        run_id = f"{RUN:016x}"
+        ctx = Context("smoke", "direct", run_id, T0, Path("/offline")/run_id)
+        ledger = opportunities(ctx, table, phase)
+        result = run(script)
+        self.assertEqual(audit_catalogue(ledger, table, phase, script, result), [])
         self.assertEqual(result["sources"],11816)
         self.assertEqual(len(result["viewers"]),3)
+        offers, occupied = script["offers"], script["rows"]
         for v, log in enumerate(result["viewers"]):
-            self.assertEqual(log["balance"],[0,[0,0],0])
-            self.assertEqual(audit_snapshots(scripts[v],log["snapshots"]),[])
-            planned, actual, actions = [], [], []
-            wanted_polls = []
-            first, _ = history(scripts[v]["events"],RUN,v,T0,420)
+            self.assertEqual((log["jobs"],log["waiting"],log["inversions"]), (0,[0,0],0))
+            planned, wanted_polls = [], []
+            events = [dict(report=r, at=T0+g(i)+2) for i,r in enumerate(script["reports"][v])]
+            first, _ = history(events,RUN,v,T0,420)
             reports = {j:(rec["report"]["generation_us"], rec["report"]["generation_us"],
                           rec["report"]["read_us"], rec["at"]) for j, rec in first.items()}
-            active = {row[0]:row[4] for row in log["inventory"]}
+            active = {row["key"][0]:row["join"]["activation"] for row in log["inventory"]}
             samples = list(report_rows(T0,420,reports,log["snapshots"],active))
             self.assertEqual(sum(r["miss"] is not None for r in samples),417)
             self.assertEqual([r["j"] for r in samples if r["non_use"]],[417,418,419])
@@ -397,14 +416,13 @@ class Dispatch(unittest.TestCase):
                     if chosen:
                         wanted_polls.extend([[[i,tier],kind,n] for kind,n in
                                             (("Open",1),("Prefix",1),("Framing",4),("Application",size))])
-            self.assertEqual(log["inventory"],planned)
-            self.assertEqual(log["polls"],wanted_polls)
+            actual = []
             for row in log["inventory"]:
-                actual.append(dict(key=tuple(row[:2]),selected=row[2],admit=row[5],open=row[6]))
-            for key, kind, _ in log["polls"]:
-                actions.append((tuple(key),"open" if kind=="Open" else "write"))
-            self.assertEqual(reconcile([tuple(r[:2]) for r in planned],actual,actions),
-                             dict(unexpected=0,missing=0,unexplained=0))
+                c = row["state"]
+                actual.append([*row["key"], c["selected"], c["valid"], row["join"]["activation"],
+                               c["admit"], c["open"], c["first"], c["application"], c["job_releases"]])
+            self.assertTrue(actual == planned)
+            self.assertTrue([[p["key"], p["kind"], p["accepted"]] for p in log["polls"]] == wanted_polls)
         print("11816 shared visuals, 35448 clone records, 1260 snapshots independently checked",flush=True)
 
     def test_crossing_poll(self):

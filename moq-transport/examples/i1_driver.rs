@@ -106,7 +106,7 @@ fn final_row(gate: &Gate, v: usize, key: Key) -> Result<Value> {
 }
 
 fn log(run: u64, v: usize, gate: &Gate) -> Value {
-    json!({"run":run,"v":v,"charges":gate.charges,"polls":gate.polls,
+    json!({"run":run,"v":v,"charges":gate.charges,"polls":gate.polls,"receives":[],
            "jobs":gate.jobs(),"waiting":gate.waiting(),"inversions":gate.inversions})
 }
 

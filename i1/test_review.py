@@ -23,6 +23,7 @@ def event(dt, op, key=K, **kw):
 
 def gate(events, key=K):
     script = d.gates([(0, key, 10071)], events + [d.event(T+D+1, key, "timer")])
+    script["scope"] = dict(kind="gate_fixture", covered=True)
     return script, d.run(script)
 
 

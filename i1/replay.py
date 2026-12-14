@@ -1,5 +1,7 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
-from collections import Counter
+from collections import Counter, defaultdict
+
+from i1.gate_replay import ViewerReplay, reconcile
 from i1.common import D, TIMELY, g
 
 
@@ -227,127 +229,150 @@ def clone_flags(selected, freeze, anchor, complete, valid, logged, drain, cancel
     return faults
 
 
-def reconcile(planned, rows, actions):
-    """Bidirectional audit. Inputs use canonical (viewer,picture,tier) keys."""
-    expected, observed = set(planned), Counter(r["key"] for r in rows)
-    actual = {r["key"]:r for r in rows}
-    unexpected = sum(n for k,n in observed.items() if k not in expected)
-    unexplained = sum(n-1 for n in observed.values())
-    for key, kind in actions:
-        if key not in expected:
-            unexpected += 1
-        elif key not in actual or not actual[key]["selected"] or actual[key]["admit"] is None:
-            unexplained += 1
-        elif kind in ("write", "receive") and actual[key]["open"] is None:
-            unexplained += 1
-    return dict(unexpected=unexpected, unexplained=unexplained, missing=len(expected-observed.keys()))
-
-
-def audit_gates(script, observed):
-    """Replay a normalized virtual journal from inputs and actual poll results.
-
-    Tuple order (time, sequence) resolves ties. Rebuild the inclusive join and
-    the pre-anchor charge intervals independently of reported activation.
+def audit_gates(script, observed, *, journal=None):
+    """Bound replay of injected gate events. Only explicitly isolated §3.4
+    gate fixtures can supply pre-frozen layers without decision evidence.
     """
-    errors = []
-    t0, drain = script["t0"], script["drain"]
-    rows = {(r["v"], tuple(r["key"])):r for r in observed["final"]}
-    events = list(enumerate(script["events"]))
-    planned = {(v, tuple(k)):size for v,k,size in script["catalogue"]}
-    if rows.keys() != planned.keys() or len(rows) != len(observed["final"]):
-        errors.append("clone_inventory")
-    expected_charges = [Counter() for _ in range(3)]
-    expected_polls = [dict() for _ in range(3)]
-    for (v, key), size in planned.items():
-        if (v,key) not in rows:
+    errors, versions = [], {}
+    t0, run, drain = script["t0"], script["run"], script["drain"]
+    scope = script.get("scope", {})
+    if scope.get("covered") is not True:
+        errors.append("unknown_coverage")
+    catalogue = [(v,tuple(k),size) for v,k,size in script["catalogue"]]
+    if "binding" in script:
+        ledger, decisions = script["binding"]
+        if (run, t0) != (ledger["run"], ledger["t0"]):
+            errors.append("run_identity")
+        planned = [(v,tuple(k),size) for v,k,size in ledger["clones"]]
+        if Counter(planned) != Counter(catalogue):
+            errors.append("clone_inventory")
+        for decision, records in decisions:
+            expected, flags = decision_versions(decision, records)
+            errors.extend(flags)
+            if (decision["run"], decision["t0"]) != (run, t0):
+                errors.append("run_identity")
+            for snap in expected:
+                key = snap["run"], snap["viewer"], snap["index"]
+                if key in versions:
+                    errors.append("duplicate_version")
+                versions[key] = snap
+    elif scope.get("kind") == "gate_fixture":
+        planned, versions = catalogue, None
+    else:
+        return errors + ["missing_binding"]
+    if drain != t0+D or len({(v,k) for v,k,_ in planned}) != len(planned):
+        errors.append("scope")
+    viewers = [ViewerReplay(run, v, t0, drain, {k:n for w,k,n in planned if v == w})
+               for v in range(3)]
+    stores = defaultdict(dict)
+    if observed.get("stores") != len({k for _,k,_ in planned}):
+        errors.append("copies")
+    steps = observed.get("steps", [])
+    if len(steps) != len(script["events"]):
+        errors.append("unknown_coverage")
+    for idx, e in enumerate(script["events"]):
+        expected = viewers[e["v"]].step(e, stores, versions)
+        if idx >= len(steps) or expected is None:
             continue
-        row = rows[v,key]
-        c, join = row["state"], row["join"]
-        origin = t0+g(key[0])
-        timeline = [(idx,e) for idx,e in events if e["v"] == v and
-                    (tuple(e["key"]) == key or e["op"] == "timer" or
-                     (e["op"] in ("anchor","freeze") and e["key"][0] == key[0]))]
-        def when(*ops):
-            return next(((e["at"],idx) for idx,e in timeline if e["op"] in ops), None)
-        f, a, valid = when("freeze"), when("anchor"), when("visual","validate","attach")
-        cancel, reset = when("cancel"), when("reset")
-        deadline = origin+TIMELY
-        selected = None if f is None else key[1] in script["events"][f[1]]["layers"]
-        activation = max(f,a) if f and a and max(f,a)[0] <= deadline else None
-        ready = max(activation,valid) if activation and valid and selected else None
-        admission = ready if ready and ready[0] <= drain and (not cancel or ready < cancel) else None
-        if f and f[0] <= origin:
-            errors.append("freeze")
-        if selected and valid and max(f,valid)[0] <= deadline and (not activation or max(f,valid)<activation) and (
-                not cancel or max(f,valid)<cancel):
-            for add in (True,False):
-                expected_charges[v][key, add, size] += 1
-        for field, stamp in (("freeze",f),("anchor",a),("activation",activation)):
-            if join[field] != (stamp[0] if stamp else None):
-                errors.append(field)
-        if c["selected"] != selected or c["valid"] != (valid[0] if valid else None):
-            errors.append("inputs")
-        if any(c[name] != (admission[0] if admission else None) for name in ("earliest","admit")):
-            errors.append("admission")
-        opened = first = None
-        total = 0
-        for idx, e in timeline:
-            if e["op"] not in ("open","write","frame","application"):
-                continue
-            point = (e["at"],idx)
-            allowed = bool(admission and point >= admission and e["at"] <= drain and
-                           (not cancel or point < cancel) and ((e["op"] == "open") == (opened is None))
-                           and total < size)
-            if observed["steps"][idx]["polled"] != allowed:
-                errors.append("poll_authority")
-            if allowed:
-                kind = {"open":"Open","write":"Prefix","frame":"Framing","application":"Application"}
-                end = e.get("end", e["at"])
-                expected_polls[v][idx] = (key, kind[e["op"]], e["at"], end, e.get("n",0), end>drain)
-            if allowed and e.get("n"):
-                if e["op"] == "open":
-                    opened = e.get("end",e["at"])
-                else:
-                    first = first or e.get("end",e["at"])
-                    if e["op"] == "application":
-                        total += e["n"]
-        if (c["open"], c["first"], c["application"]) != (opened, first, total):
-            errors.append("poll_result")
-        if f and f[0] > deadline:
-            result = "missed_decision"
-        elif cancel and cancel[0] <= drain and total < size:
-            result = ("cancelled" if not admission else "cancel_open" if opened is None
-                      else "cancel_write" if first is None else "cancel_partial")
-        elif reset and not valid:
-            result = "ingress_incomplete"
-        elif selected is False:
-            result = "suppress"
-        elif activation is None:
-            result = "anchor_late" if a and a[0] <= drain else "anchor_missing"
-        else:
-            result = "drain_stop" if total < size else "admit"
-        if row["result"] != result or c["job_releases"] != int(bool(admission)):
-            errors.append("terminal")
-    for v, log in enumerate(observed["logs"]):
-        polls = [(tuple(p["key"]), p["kind"], p["start"], p["end"], p["accepted"], p["crossing"])
-                 for p in log["polls"]]
-        if polls != [p for _, p in sorted(expected_polls[v].items())]:
-            errors.append("raw_poll_inventory")
-        if any(a["seq"] >= b["seq"] for a,b in zip(log["polls"],log["polls"][1:])):
-            errors.append("poll_sequence")
-        charges = Counter()
-        active = {}
-        for item in log["charges"]:
-            key = tuple(item["key"])
-            charges[key,item["add"],item["size"]] += 1
-            if item["add"] == (key in active):
-                errors.append("reference_lifetime")
-            if item["add"]:
-                active[key] = item["size"]
-            else:
-                active.pop(key, None)
-            if (item["refs"],item["bytes"]) != (len(active),sum(active.values())):
-                errors.append("reference_accounting")
-        if active or charges != expected_charges[v] or log["jobs"] or log["waiting"] != [0,0]:
-            errors.append("balance")
+        if steps[idx].get("polled") != expected["polled"]:
+            errors.append("poll_authority")
+        if steps[idx] != expected:
+            errors.append("step_evidence")
+    logs = observed.get("logs", [])
+    rows = observed.get("final", [])
+    if len(logs) != len(viewers):
+        errors.append("unknown_coverage")
+    if len(rows) != len(planned) or any(r["v"] not in range(3) for r in rows):
+        errors.append("clone_inventory")
+    for v, checker in enumerate(viewers):
+        errors.extend(checker.verify([r for r in rows if r["v"] == v], logs[v] if v < len(logs) else None, journal))
     return errors
+
+
+def visual_inventory(ledger, table, phase, t0):
+    """Rebuild the smoke offer from public size rows and the pinned ledger.
+
+    The controller's offer and occupancy arrays never define the universe.
+    """
+    occupied, offers = [], []
+    for i in range(420):
+        row = table[(phase+i) % 15]
+        tiles = sorted((t for t in range(16) if row[t][0]), key=lambda t:(t-i) % 16)
+        occupied.append(sum(1 << t for t in tiles))
+        offers.append([(1+2*t+m, 32+(row[t][0]+m)//2) for t in tiles for m in (0, 1)])
+    pictures = [(r["viewer"], r["index"], r["occupied"], r["schedule_us"])
+                for r in ledger["pictures"]]
+    expected = [(v,i,mask,t0+g(i)) for i,mask in enumerate(occupied) for v in range(3)]
+    sources = [(r["index"], r["tier"], r["app_B"], r["dependency"])
+               for r in ledger["source"] if r["kind"] == "visual"]
+    sizes = [(i,t,n,None if t%2 else f"b{(t-1)//2:x}")
+             for i, layers in enumerate(offers) for t,n in layers]
+    clones = [(r["source_id"], r["viewer"]) for r in ledger["clones"]]
+    if (ledger["kind"] != "smoke" or pictures != expected or sources != sizes or len(sizes) != 11816
+            or len(ledger["source"]) != 13076
+            or clones != [(i,v) for i in range(13076) for v in range(3)]):
+        raise ValueError("opportunity inventory")
+    planned = [{} for _ in range(3)]
+    for idx, v in clones:
+        obj = ledger["source"][idx]
+        if obj["kind"] == "visual":
+            planned[v][obj["index"], obj["tier"]] = obj["app_B"]
+    return occupied, offers, planned
+
+
+def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
+    """Combined §3.4 audit of the three-viewer Catalogue adapter.
+
+    Its external virtual clock fixes validated commits, reads, callbacks and
+    timer inputs. Derive each lock sequence from those inputs and the ledger,
+    including the unsuccessful next due check after a wake. Never consume
+    logged layers, membership or admissions as inputs to a later check.
+    """
+    run = int(ledger["run"], 16)
+    t0 = ledger["pictures"][0]["schedule_us"]
+    occupied, offers, planned = visual_inventory(ledger, table, phase, t0)
+    flags = []
+    scope = script.get("scope", {})
+    covered = scope.get("kind") == "episode" and scope.get("covered") is True
+    if (script["run"], script["t0"]) != (run, t0):
+        flags.append("run_identity")
+    if (script["rows"] != occupied or observed.get("sources") != len(planned[0]) or
+            [[tuple(pair) for pair in pic] for pic in script["offers"]] != offers):
+        flags.append("source_inventory")
+    logs = observed.get("viewers", [])
+    if len(logs) != 3 or len(script["reports"]) != 3:
+        return flags + ["unknown_coverage"]
+    for v, log in enumerate(logs):
+        events = [dict(report=r, at=t0+g(i)+2) for i,r in enumerate(script["reports"][v])]
+        first, errors = history(events, run, v, t0, 420)
+        flags.extend(errors)
+        if [e["report"]["j"] for e in events] != list(range(420)) or errors:
+            flags.append("report_inventory")
+            continue
+        checker = ViewerReplay(run, v, t0, t0+D, planned[v])
+        sequences, versions = {}, []
+        for i, picture in enumerate(offers):
+            origin = t0+g(i)
+            sequences[i] = checker.advance(origin+2)
+            freeze_seq = checker.advance(origin+5)
+            version = expected_snapshot(t0, run, v, i, occupied[i], first, sequences,
+                                        origin+5, freeze_seq, sequences[i])
+            versions.append(version)
+            checker.join(i, "freeze", origin+5, version["layers"])
+            if i < 419:
+                checker.advance(origin+5)
+            for tier, _ in picture:
+                checker.advance(origin+10)
+                checker.ingress((i,tier), origin+9, origin+10)
+            checker.advance(origin+20)
+            checker.join(i, "anchor", origin+20)
+            for tier in version["layers"]:
+                key = (i, tier)
+                length = planned[v][key]
+                for op, n in (("open", 1), ("write", 1), ("frame", 4), ("application", length)):
+                    checker.advance(origin+21)
+                    checker.poll(key, op, origin+21, origin+21, n)
+        checker.advance(t0+D+1)
+        flags.extend(compare_snapshots(versions, log.get("snapshots", []), 420, covered))
+        flags.extend(checker.verify(log.get("inventory", []), log, journal))
+    return flags
