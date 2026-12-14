@@ -122,12 +122,14 @@ class Journal:
 
     @classmethod
     def from_plan(cls, master, ledger, truth, selections):
-        """Use a hash-verified smoke inventory. No selections means unknown membership."""
+        """Functional replay borrows only the 30-picture schedule, never a smoke denominator."""
+        short = master.get("slot") == "functional" and master.get("series") == "I1-LITE"
+        count = 30 if short else 420
         for obj in (master, ledger, truth):
             require(obj["schema"] == SCHEMA and obj["run"] == master["run"]
-                    and obj["kind"] == "smoke", "smoke identity")
-        require(len(ledger["pictures"]) == 1260 and len(ledger["ticks"]) == 3780 and
-                len(truth["masks"]) == 3 and all(len(m) == 420 for m in truth["masks"]), "scope")
+                    and obj["kind"] == ("lifecycle" if short else "smoke"), "smoke identity")
+        require(len(ledger["pictures"]) == 3*count and len(ledger["ticks"]) == 9*count and
+                len(truth["masks"]) == 3 and all(len(m) == count for m in truth["masks"]), "scope")
         pictures, ticks = [], []
         for row in ledger["pictures"]:
             v, i = row["viewer"], row["index"]
@@ -141,7 +143,8 @@ class Journal:
             ticks.append(m)
         obj = cls(master["run"], master["t0_us"], pictures, ticks)
         require({(k.viewer, k.index) for k in obj.ticks} ==
-                {(v,j) for v in range(3) for j in range(1260)}, "tick inventory")
+                {(v,j) for v in range(3) for j in range(3*count)}, "tick inventory")
+        obj.drain = g(count)+3000000
         return obj
 
     def read(self, decoded):
@@ -173,7 +176,7 @@ class Journal:
                 data.through = max(data.through, age)
             elif e.kind == "ReceiveComplete":
                 pending[ident] = key
-                if e.time_us > self.t0+D:
+                if e.time_us > self.t0+getattr(self, "drain", D):
                     self.audit.append(e)
             elif e.kind == "stage":
                 require(e.stage in ("generated", "partial", "ingress", "join", "admitted",

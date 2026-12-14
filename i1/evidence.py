@@ -594,35 +594,40 @@ class Evidence:
             if c and role=="relay" and tag not in self.report_ends:
                 n.gaps.append((tag,"missing report suffix"))
             if tag in self.socket and peer in self.socket:
-                a,b=self.socket[tag],self.socket[peer]
-                for unit in ("bytes","datagrams"):
-                    try:
-                        if c==1 and "proxy" in n.port:
-                            direction="down" if role=="relay" else "up"
-                            counts=self.proxy[direction]
-                            leg=self.proxy["sockets"][direction]
-                            entry=("inputs" if direction=="down" else "in") if unit=="bytes" else "input_n"
-                            exit_key="out" if unit=="bytes" else "out_n"
-                            require(a["dest_cut"]==leg["cutoff"] and a["dest_arm"]==leg["armed"] and
-                                    leg["dest_cut"]==b["cutoff"] and leg["dest_arm"]==b["armed"],"proxy fences")
-                            require(a["active"][unit]==counts.get(entry,0)+leg["unread"][unit] and
-                                    counts.get(exit_key,0)==sum(leg[k][unit] for k in ("active","pre","post")),
-                                    "proxy carrier")
-                            source=leg
-                        else:
-                            require(a["dest_cut"]==b["cutoff"] and a["dest_arm"]==b["armed"],"socket fence mismatch")
-                            source=a
-                        require(integer(source["active"][unit])==integer(b["read"][unit])+integer(b["unread"][unit]),
-                                "carrier residual")
-                        tx,rx=(7,9) if unit=="bytes" else (8,10)
-                        require(a["produced"][unit]==n.samples[tag][tx] and
-                                a["read"][unit]==n.samples[tag][rx]+a["undispatched"][unit],"transport queues")
-                        require(integer(a["produced"][unit])+integer(a["endpoint"][unit])==
-                                sum(integer(a[k][unit]) for k in ("active","pre","post","failed","pending")),"socket output")
-                    except (KeyError,TypeError):
-                        n.gaps.append((tag,"socket evidence"))
-                    except ValueError as error:
-                        n.faults.append((tag,None,str(error)))
+                self.carrier(tag,peer)
+
+    def carrier(self,tag,peer):
+        n=self.n
+        role,c=tag
+        a,b=self.socket[tag],self.socket[peer]
+        for unit in ("bytes","datagrams"):
+            try:
+                if c==1 and "proxy" in n.port:
+                    direction="down" if role=="relay" else "up"
+                    counts=self.proxy[direction]
+                    leg=self.proxy["sockets"][direction]
+                    entry=("inputs" if direction=="down" else "in") if unit=="bytes" else "input_n"
+                    exit_key="out" if unit=="bytes" else "out_n"
+                    require(a["dest_cut"]==leg["cutoff"] and a["dest_arm"]==leg["armed"] and
+                            leg["dest_cut"]==b["cutoff"] and leg["dest_arm"]==b["armed"],"proxy fences")
+                    require(a["active"][unit]==counts.get(entry,0)+leg["unread"][unit] and
+                            counts.get(exit_key,0)==sum(leg[k][unit] for k in ("active","pre","post")),
+                            "proxy carrier")
+                    source=leg
+                else:
+                    require(a["dest_cut"]==b["cutoff"] and a["dest_arm"]==b["armed"],"socket fence mismatch")
+                    source=a
+                require(integer(source["active"][unit])==integer(b["read"][unit])+integer(b["unread"][unit]),
+                        "carrier residual")
+                tx,rx=(7,9) if unit=="bytes" else (8,10)
+                require(a["produced"][unit]==n.samples[tag][tx] and
+                        a["read"][unit]==n.samples[tag][rx]+a["undispatched"][unit],"transport queues")
+                require(integer(a["produced"][unit])+integer(a["endpoint"][unit])==
+                        sum(integer(a[k][unit]) for k in ("active","pre","post","failed","pending")),"socket output")
+            except (KeyError,TypeError):
+                n.gaps.append((tag,"socket evidence"))
+            except ValueError as error:
+                n.faults.append((tag,None,str(error)))
 
     def covered(self,tag,aliases,raw):
         x=self.observed.get(tag)

@@ -235,6 +235,12 @@ impl Relay {
         }
         Ok(())
     }
+    /// Close early only if every scheduled input has a durable result.
+    pub fn finish_complete(&mut self)->Result<bool>{
+        if self.ticks.len()!=3*self.count || self.store.len()!=self.table.len(){return Ok(false);}
+        self.finish()?;
+        Ok(true)
+    }
     pub fn finish(&mut self)->Result<()>{
         for c in self.viewers.values_mut(){
             c.owner.with(|s|{s.gate().advance((self.clock)())?;Ok(())})?;

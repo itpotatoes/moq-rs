@@ -21,6 +21,15 @@ path = "src/bin/moq_sender.rs"
 name = "moq_receiver"
 path = "src/bin/moq_receiver.rs"
 
+[features]
+default = []
+i1 = ["moq-native-ietf/i1", "moq-transport/i1"]
+
+[[bin]]
+name = "i1_role"
+path = "src/bin/i1_role/main.rs"
+required-features = ["i1"]
+
 [dependencies]
 moq-transport = { path = "../moq-transport", version = "0.15" }
 moq-native-ietf = { path = "../moq-native-ietf", version = "0.9" }

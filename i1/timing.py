@@ -141,7 +141,9 @@ def anchor_row(n,master,v,i,row):
 
 
 def derive(n,master,rows):
-    require(n.ctx.kind=="smoke" and master["run"]==n.ctx.run,"smoke identity")
+    short = master.get("slot")=="functional" and master.get("series")=="I1-LITE"
+    require(n.ctx.kind==("lifecycle" if short else "smoke") and master["run"]==n.ctx.run,"smoke identity")
+    count = 30 if short else 420
     lookup={}
     for row in rows:
         if row["key"][1] in (1,66):
@@ -151,7 +153,7 @@ def derive(n,master,rows):
     for v in range(3):
         history=[]
         totals={k:Counter() for k in (1,2)}
-        for i in range(420):
+        for i in range(count):
             report=report_row(n,master,v,i,lookup[v+1,66,0,i])
             reports.append(report)
             history.append(report)
@@ -168,7 +170,7 @@ def derive(n,master,rows):
                            lag={k:dict(totals[k]) for k in totals},
                            joined=sum(r["reason"] is None for r in history),
                            compared=sum(a["reason"] is None and any(x["available"] in ("yes","no")
-                                        for x in a["lags"]) for a in pictures[-420:])))
+                                        for x in a["lags"]) for a in pictures[-count:])))
     return dict(reports=reports,pictures=pictures,counts=counts)
 
 

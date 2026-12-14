@@ -185,7 +185,8 @@ def object_rows(journal):
         row = dict(viewer=k.viewer, index=k.index, member=k.token, selected=selected,
                    receipts=data.receipts, invalid=data.invalid, duplicates=data.duplicates,
                    stages=journal.stages.get(k, []))
-        for label, limit in (("closure", TIMELY), ("O", O-k.pts), ("D", D-k.pts)):
+        for label, limit in (("closure", TIMELY), ("O", getattr(journal,"drain",D)-(D-O)-k.pts),
+                             ("D", getattr(journal,"drain",D)-k.pts)):
             value = earliest(data, limit)
             row[label] = dict(age=value.exact, **inventory([value]),
                               last_stage=journal.stage_at(k, journal.t0+k.pts+limit))
@@ -198,7 +199,7 @@ def reduce_viewer(journal, viewer):
         pictures=[picture(journal, p, g(p.index)+TIMELY)
                   for p in journal.pictures if p.viewer == viewer],
         ticks=[tick(journal, k, k.pts+TIMELY) for k in journal.ticks if k.viewer == viewer])}
-    for label, cutoff in (("O", O), ("D", D)):
+    for label, cutoff in (("O", getattr(journal,"drain",D)-(D-O)), ("D", getattr(journal,"drain",D))):
         pics = [picture(journal, p, cutoff) for p in journal.pictures if p.viewer == viewer]
         ticks = [tick(journal, k, cutoff) for k in journal.ticks if k.viewer == viewer]
         groups = {}
