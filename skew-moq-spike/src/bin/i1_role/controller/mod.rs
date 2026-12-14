@@ -44,6 +44,7 @@ impl Setup{
 /// Queuing never awaits an OK. E includes pending names and excludes terminals.
 pub trait ViewerWire:Send+'static{
     fn names(&self)->Names;
+    fn enqueue(&mut self,_id:u64,_j:usize,_bytes:&Bytes,_fifo:&mut SubgroupWriter)->Option<i1::Result<()>>{None}
     fn controls(&mut self,intent:&Intent,next:&mut dyn FnMut()->i1::Result<Order>)->i1::Result<()>;
     fn meter(&mut self,publish:u64,j:usize,length:usize)->i1::Result<()>;
 }
@@ -53,6 +54,7 @@ pub struct Viewer<W> {
 impl<W:ViewerWire> Viewer<W>{
     pub fn sample(&mut self,j:usize,mask:u16)->i1::Result<()>{
         self.local.sample(j,mask,|id,j,bytes|{
+            if let Some(result)=self.wire.enqueue(id,j,&bytes,&mut self.fifo){return result;}
             self.wire.meter(id,j,bytes.len())?;
             self.fifo.write(bytes).map_err(|_|"FIFO")
         })

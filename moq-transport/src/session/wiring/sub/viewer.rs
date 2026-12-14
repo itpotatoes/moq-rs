@@ -29,6 +29,7 @@ pub struct Change {
 }
 
 impl Viewer {
+    pub(super) fn names(&self)->BTreeMap<u8,u64>{self.active.clone()}
     fn desired(&self,i:usize,occupied:u16,usable:Option<u16>)->Result<Vec<u8>>{
         let bit=|t:u8|1u16<<((t-1)/2);
         match usable {
@@ -117,6 +118,9 @@ impl Subscriber {
             self.i1_retire(id)?;
             let r=l.rx.lock().unwrap().remove(&id).ok_or(SessionError::InvalidRequestId)?;
             entry.observed=r.life.ids.len() as u64;
+            let order=l.control_order()?.ok_or(SessionError::Internal)?;
+            l.event(json!({"kind":"sub_tombstone","id":id,"target":entry.target,
+                "order":order,"observed":entry.observed,"done":entry.done}));
         }
         s.viewer.active.clear();
         s.viewer.sealed=true;
@@ -218,7 +222,7 @@ impl Link {
         let id=self.report_alias();
         let record=report.encode();
         if self.relay || self.viewer!=Some(report.viewer) || report.run!=self.observer.run ||
-            report.j!=s.reports || report.j>=420 || report.mask.count_ones()!=3 ||
+            report.j!=s.reports || report.j>=self.i2.get().unwrap().count || report.mask.count_ones()!=3 ||
             report.sample_us!=g(self.t0(),report.j) || report.generation_us<report.sample_us ||
             report.generation_us>self.now() || group.group_id!=0 || group.subgroup_id!=0 ||
             group.priority!=0 || group.len()!=report.j || !self.report_writer(group) ||

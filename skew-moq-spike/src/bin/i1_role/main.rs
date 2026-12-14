@@ -15,6 +15,7 @@ use web_transport::quinn::{self,quinn as raw};
 
 #[cfg(test)] mod tests;
 pub mod controller;
+pub mod integrated;
 mod media;
 mod network;
 

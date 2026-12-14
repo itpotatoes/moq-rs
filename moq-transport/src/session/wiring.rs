@@ -36,7 +36,7 @@ impl Observer {
         Ok(Arc::new(Link{
             #[cfg(test)]
             pause_writers:OnceLock::new(),
-            tasks:Default::default(),barrier:OnceLock::new(),i2:OnceLock::new(),observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
+            serving:OnceLock::new(),dispatch:OnceLock::new(),tasks:Default::default(),barrier:OnceLock::new(),i2:OnceLock::new(),observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
@@ -90,6 +90,8 @@ pub(super) struct Receiver{
 pub struct Link{
     #[cfg(test)]
     pause_writers:OnceLock<tokio::sync::Notify>,
+    serving:OnceLock<std::sync::Weak<Link>>,
+    dispatch:OnceLock<Arc<Mutex<crate::i1::dispatch::Relay>>>,
     i2:OnceLock<sub::Port>,
     barrier:OnceLock<sub::Barrier>,
     tasks:Mutex<sub::Tasks>,
@@ -139,6 +141,12 @@ impl Link {
     }
     pub(super) fn reserve_visual(&self,key:crate::i1::gate::Key,n:usize)->Result<()>{
         if self.catalogue.get().and_then(|t|t.get(&key))!=Some(&n){return Err(SessionError::WrongSize);}
+        if let Some(port)=self.serving.get(){
+            let port=port.upgrade().ok_or(SessionError::Internal)?;
+            port.sub_publish(key,sub::Publish::IngressRegistered)?;
+            port.sub_publish(key,sub::Publish::Empty)?;
+            port.sub_publish(key,sub::Publish::Visible)?;
+        }
         let mut store=self.declared.lock().unwrap();
         if self.dynamic().is_some() && store.0.contains(&key){
             self.event(json!({"kind":"sub_duplicate","key":key,"stage":"header"}));
@@ -149,7 +157,7 @@ impl Link {
         self.event(json!({"kind":"declared","key":key,"bytes":n,"total":store.1,"objects":store.0.len()}));
         Ok(())
     }
-    pub(crate) fn drained(&self,id:u64)->Result<()>{
+    pub fn drained(&self,id:u64)->Result<()>{
         let mut map=self.rx.lock().unwrap();
         let r=map.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
         if !r.life.closed || r.validated {return Err(SessionError::Internal);}
@@ -202,7 +210,7 @@ impl Link {
             "timeouts":cfg.publisher_delivery_timeouts.len()}));
         if native.remote_address()!=self.peer || !self.treatment(wt.url().path(),wt.url().query(),wt.protocol(),cc) {return Err(SessionError::RoleViolation);}
         self.native.set(native).map_err(|_|SessionError::Duplicate)?;
-        self.sample(self.now(),true)?;
+        if !self.i2_meter(){self.sample(self.now(),true)?;}
         let (session,p,s)=SETUP.scope(self.clone(),async{
             if self.relay {
                 let (session,p,s)=Session::accept_with_config(wt,None,Transport::WebTransport,cfg).await?;
@@ -221,7 +229,7 @@ impl Link {
     pub(super) fn control_at(&self,stage:&str,msg:&Message,order:Option<sub::Order>){
         // A pre-production terminal can invalidate a ready generation even
         // after the last readback. Revoke under the owner's interlock first.
-        let lost_setup=order.is_some_and(|o|o.at_us<self.drain-17_000_000) && match msg {
+        let lost_setup=order.is_some_and(|o|if self.request_limit()==8192 {o.at_us<self.drain-17_000_000}else{o.at_us<self.i2_epoch()}) && match msg {
             Message::PublishDone(d)=>self.dynamic().is_none() || d.id<=self.report_alias(),
             Message::RequestError(e)=>self.dynamic().is_none() || e.id<=self.report_alias(),
             Message::Unsubscribe(u)=>self.dynamic().is_none() || u.id<=self.report_alias(),
@@ -234,7 +242,17 @@ impl Link {
         let hex:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
         let done=if let Message::PublishDone(d)=msg {Some((d.id,d.stream_count,d.status_code))}else{None};
         let mut row=json!({"kind":"control","stage":stage,"name":msg.name(),"hex":hex,"encodable":ok,"done":done});
-        if let Some(o)=order {row["order"]=json!(o);}
+        if let Some(o)=order {
+            row["order"]=json!(o);
+            row["request"]=json!(match msg {
+                Message::SubscribeOk(x)=>Some(x.id),Message::PublishOk(x)=>Some(x.id),
+                Message::RequestOk(x)=>Some(x.id),Message::RequestError(x)=>Some(x.id),
+                Message::Unsubscribe(x)=>Some(x.id),Message::PublishDone(x)=>Some(x.id),
+                Message::PublishNamespaceDone(x)=>Some(x.id),Message::PublishNamespaceCancel(x)=>Some(x.id),
+                Message::RequestsBlocked(x)=>Some(x.max_request_id),
+                _=>msg.sequenced_request_id(),
+            });
+        }
         self.event(row);
         self.setup_control(stage,msg);
         let local=self.sub_control(msg) || self.i2.get().is_some() &&
@@ -327,7 +345,7 @@ impl Link {
         self.completion.lock().unwrap().insert((stream,id),read);
         self.event(json!({"kind":"receipt","stream":stream,"object":id,"read":read}));
     }
-    pub(crate) fn attested(&self){self.counts.lock().unwrap().1+=1;}
+    pub fn attested(&self){self.counts.lock().unwrap().1+=1;}
     pub fn balances(&self)->[usize;3]{
         let aliases=self.rx.lock().unwrap().values().filter(|r|!r.life.retired).count();
         let readers=self.active.lock().unwrap().len();
@@ -438,6 +456,7 @@ fn error_class(e:&SessionError)->&'static str{
 struct RawGuard(Arc<Link>,u64,bool);
 impl Drop for RawGuard{
     fn drop(&mut self){
+        if !self.2 && self.0.abort_unfinished(self.1,"cancel").is_err(){self.0.revoke("raw abort");}
         self.0.active.lock().unwrap().remove(&self.1);
         self.0.event(json!({"kind":if self.2{"rx_end"}else{"rx_aborted"},"stream":self.1}));
     }
@@ -452,6 +471,11 @@ impl Link{
     }
     pub(super) fn raw_progress(&self,id:u64,cursor:usize){
         self.cursors.lock().unwrap().insert(id,cursor);
+    }
+    pub fn close_i2_inputs(&self)->Result<()>{
+        if !self.i2_meter() || self.now()<=self.drain{return Err(SessionError::RoleViolation);}
+        self.signal_drain();
+        Ok(())
     }
     fn signal_drain(&self){
         self.draining.send_replace(true);
@@ -496,6 +520,7 @@ impl Link{
                 other=>(other,false,false)
             }
         };
+        self.abort_unfinished(id,if drained{"drain"}else{"cancel"})?;
         let cursor=self.cursors.lock().unwrap().remove(&id).unwrap_or_default();
         self.event(json!({"kind":"rx_terminal","stream":id,"cursor":cursor,"drain_stop":drained,"peer_reset":peer_reset,
             "class":result.as_ref().err().map(error_class),"error":result.as_ref().err().map(|e|e.to_string())}));
@@ -511,17 +536,28 @@ impl Link{
         while accepting || !tasks.is_empty(){
             tokio::select!{
                 biased;
-                _=Self::wait(&self.draining),if accepting=>{accepting=false;}
+                _=Self::wait(&self.draining),if accepting=>{
+                    accepting=false;
+                    if self.i2_meter(){self.i2_accept_stop(self.now(),"drain")?;}
+                }
                 res=raw::Connection::accept_uni(native),if accepting=>{
                     let Ok(stream)=res else {
                         accepting=false;
+                        if self.i2_meter(){self.i2_accept_stop(self.now(),if native.close_reason().is_some(){"closed"}else{"error"})?;}
                         self.revoke("accept failed");
                         first.get_or_insert(SessionError::Internal);
                         continue;
                     };
                     let id=u64::from(stream.id());
+                    self.i2_raw(id,"accept",self.now(),0,0,"ok")?;
                     self.event(json!({"kind":"raw_accept","stream":id}));
-                    if !self.reserve_reader(tasks.len(),id){return Err(SessionError::TooManyRequests);}
+                    if !self.reserve_reader(tasks.len(),id){
+                        self.abort_unfinished(id,"cancel")?;
+                        if self.i2_meter(){self.i2_accept_stop(self.now(),"error")?;}
+                        accepting=false;
+                        first.get_or_insert(SessionError::TooManyRequests);
+                        continue;
+                    }
                     tasks.push(self.clone().raw_task(s.clone(),id,sub::MediaReader::new(self.clone(),stream)));
                 }
                 Some(result)=tasks.next(),if !tasks.is_empty()=>{
@@ -615,8 +651,10 @@ impl Session {
             let output=l.clone();
             branch!("sub_output",async move{output.run_sub_output().await});
         }
-        let meter=l.clone();
-        branch!("meter",async move{meter.monitor().await});
+        if !l.i2_meter(){
+            let meter=l.clone();
+            branch!("meter",async move{meter.monitor().await});
+        }
         branch!("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
         branch!("datagrams",Self::run_datagrams(self.webtransport,self.subscriber.clone()));
         branch!("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
@@ -625,7 +663,9 @@ impl Session {
         tokio::pin!(end);
         loop{
             tokio::select!{
+                biased;
                 _=&mut end=>break,
+                _=Link::wait(&l.draining)=>break,
                 event=set.join_next()=>match event{
                     Some(Ok((kind,res)))=>{
                         if l.dynamic().is_some() && l.relay {
@@ -665,9 +705,12 @@ impl Session {
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
         drop(set);
+        if l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}
         l.cancel_queued(None);
         if let Err(e)=l.join_observers().await{error.get_or_insert(e);}
-        if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
+        if !l.i2_meter(){
+            if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
+        }
         l.event(json!({"kind":"io_stopped","active":l.active.lock().unwrap().len()}));
         error.map_or(Ok(()),Err)
     }

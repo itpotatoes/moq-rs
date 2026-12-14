@@ -101,6 +101,9 @@ impl Reports {
         self.next+=1;
         Ok(report)
     }
+    pub fn identity(&self,peer:u8,b:&[u8],read:u64)->Result<Report>{
+        self.rejected_identity(peer,b,read)
+    }
     /// Diagnostic identity after a sequence fault. Never advances the
     /// decoder or authorizes insertion of a new logical sample.
     pub(super) fn rejected_identity(&self,peer:u8,b:&[u8],read:u64)->Result<Report>{

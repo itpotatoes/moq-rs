@@ -2,6 +2,7 @@ use super::*;
 use choice::{Choice,Site,Slice};
 use output::Output;
 use reports::History;
+use crate::session::wiring::{Link,sub::JoinInput};
 
 #[derive(Default)]
 struct Picture {
@@ -14,6 +15,7 @@ impl Picture {
     }
 }
 pub struct Relay {
+    serving:Option<std::sync::Weak<Link>>,
     plan:Arc<Plan>,v:u8,arm:Option<Arm>,line:Line,history:History,wire:wire::Reports,
     pub(super) tick_live:Arc<std::sync::Mutex<bool>>,
     ready:Option<(usize,u64)>,fence:Option<u64>,next:usize,expiry:usize,held:Option<Slice>,
@@ -27,13 +29,29 @@ impl Relay {
         let history=History::new(plan.clone(),v)?;
         let wire=wire::Reports::new(plan.run,v,plan.t0,plan.count())?;
         let pictures=(0..if arm.is_some(){plan.count()}else{0}).map(|_|Picture::default()).collect();
-        Ok(Self{plan,v,arm,line:Line::new(sink,"relay"),history,wire,fence:None,ready:None,tick_live:Arc::new(std::sync::Mutex::new(true)),
+        Ok(Self{serving:None,plan,v,arm,line:Line::new(sink,"relay"),history,wire,fence:None,ready:None,tick_live:Arc::new(std::sync::Mutex::new(true)),
             next:0,expiry:0,held:None,pictures,video:BTreeMap::new(),out:Output::default()})
+    }
+    pub fn attach_sub(&mut self,link:&Arc<Link>)->Result<()>{
+        if self.arm!=Some(Arm::Sub) || self.v!=0 || !link.relay || link.viewer!=Some(0)
+            || self.serving.is_some() || self.next!=0 {return Err("SUB owner")}
+        self.serving=Some(Arc::downgrade(link));
+        Ok(())
+    }
+    fn register_sub(&mut self,i:usize,input:JoinInput)->Result<()>{
+        if let Some(weak)=&self.serving{
+            let link=weak.upgrade().ok_or("SUB detached")?;
+            self.flush_anchor()?;
+            let stamp=link.sub_join(i,input).map_err(|_|"SUB registration")?;
+            if self.activated(i) && stamp.at_us>self.plan.due(i)+150_000{return Err("SUB latch crossed J")}
+        }
+        Ok(())
     }
     pub fn dated(&self)->impl Iterator<Item=Dated>+'_{self.history.dated()}
     pub fn intent(&self,i:usize)->Option<&Intent>{self.pictures.get(i)?.intent.as_ref()}
     pub fn activated(&self,i:usize)->bool{self.pictures.get(i).is_some_and(|p|p.join.is_some())}
     pub fn waiting(&self)->(usize,usize){self.out.waiting()}
+    pub fn disconnected(&self)->bool{self.out.closed}
     pub fn jobs(&self)->usize{self.out.jobs()}
     /// Subscribe before inspecting next_open. A pending writer also checks
     /// work(id) after changes, so a fence or D wakes a blocked open.
@@ -115,7 +133,7 @@ impl Relay {
         let at=self.advance()?;
         if at.at_us<=self.plan.due(i){return Err("unsealed")}
         self.next+=1;
-        if arm.public(self.v){
+        let result=if arm.public(self.v){
             let order=self.advance()?;
             self.pictures[i].catalogue=Some(self.line.emit(order.at_us,json!({"kind":"CatalogueCommit",
                 "viewer":0,"picture":i,"scheduled_us":self.plan.due(i),"occupied":self.plan.row(i)?.occupied,"order":order})));
@@ -123,7 +141,9 @@ impl Relay {
         }else{
             let c=Choice::capture(&self.history,&mut self.line,i,Site::Scheduled,&mut self.held)?;
             self.decide(i,c)
-        }
+        };
+        result?;
+        self.register_sub(i,JoinInput::Catalogue)
     }
     fn decide(&mut self,i:usize,c:Choice)->Result<()>{
         let mut intent=c.decide(&mut self.line,self.plan.row(i)?,None)?;
@@ -156,13 +176,17 @@ impl Relay {
         if arm.anchor() && !self.pictures[i].closed {
             // First entries are immutable. The order fixes both eligibility
             // and high water without serializing any history.
-            self.pictures[i].pending=Some((anchor,order));
+            // Reserve a distinct trigger ordinal in this same critical section.
+            self.line.last.seq=self.line.sink.trigger_sequence(order.seq);
+            let trigger=self.line.last;
+            self.pictures[i].pending=Some((anchor,trigger));
             return Ok(true)
         }
         let p=&self.pictures[i];
         if !p.closed && (p.intent.is_some() || p.catalogue.is_some()){
             self.ready=Some((i,order.at_us));
         }
+        self.register_sub(i,JoinInput::Anchor)?;
         Ok(false)
     }
     /// Caller must release the owner before awaiting this inclusive cut.

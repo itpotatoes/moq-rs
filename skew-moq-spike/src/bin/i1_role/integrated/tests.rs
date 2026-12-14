@@ -1,0 +1,190 @@
+use super::*;
+use super::super::tests::{disposable,plan};
+use std::cell::Cell;
+
+const T:u64=20_000_000;
+const RUN:u64=0x1234567890abcdef;
+thread_local!{ static TIME:Cell<u64>=const{Cell::new(T-100_000)}; }
+fn clock()->u64{TIME.get()}
+type Rows=Arc<Mutex<Vec<Value>>>;
+fn count(rows:&Rows,kind:&str)->usize{rows.lock().unwrap().iter().filter(|r|r["kind"]==kind).count()}
+async fn wait(rows:&Rows,kind:&str,n:usize){
+    if tokio::time::timeout(Duration::from_secs(2),async{
+        while count(rows,kind)<n{tokio::task::yield_now().await;}
+    }).await.is_err(){
+        let rows=rows.lock().unwrap();
+        let mut counts=BTreeMap::new();
+        for row in rows.iter(){
+            *counts.entry(row["kind"].as_str().unwrap()).or_insert(0)+=1;
+            if row["error"].is_string() || row["kind"]=="revoke" || row["kind"]=="task_end"{eprintln!("{row}");}
+        }
+        panic!("missing {kind} {n}: {counts:?}")
+    }
+}
+
+struct Budget(u64);
+impl Reservations for Budget{
+    fn reserve_native(&mut self,_:&str,n:u64)->Result<()>{ensure!(self.0==0,"duplicate");self.0=n;Ok(())}
+    fn extend_native(&mut self,_:&str,n:u64)->Result<()>{ensure!(n>self.0 && n<=16<<20,"quota");self.0=n;Ok(())}
+}
+
+#[tokio::test]
+async fn all_arms()->Result<()>{
+    use d::Arm::*;
+    let (cert,key)=disposable()?;
+    let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
+    let root=std::env::var_os("INT2A_SYNTHETIC").map(std::path::PathBuf::from);
+    for (arm,branch) in [Full,AllBase,Blind,L1,L6,L30,Relay,Fresh,Sub,Sub].into_iter()
+        .zip([None,None,None,None,None,None,None,None,Some(Start::AbsoluteStart),Some(Start::LargestObject)]){
+        TIME.set(T-100_000);
+        let name=branch.map_or_else(||format!("{arm:?}"),|s|format!("{s:?}"));
+        let dir=root.as_ref().map(|r|r.join(&name));
+        let slot=match &dir{Some(p)=>fs::read_to_string(p.join("slot"))?,None=>"d".repeat(64)};
+        let mut rows=[[[0usize;2];16];15];
+        for row in &mut rows{row[..4].fill([8,2]);}
+        let roles=["relay","shared","v0","v1","v2"];
+        let mut journals=vec![];
+        let logs:Vec<Rows>=(0..5).map(|_|Rows::default()).collect();
+        let mut owners=vec![];
+        for (i,role) in roles.into_iter().enumerate(){
+            let log=logs[i].clone();
+            let journal=if let Some(dir)=&dir{
+                let mut b=Budget(0);
+                let journal=JournalOwner::open(&dir.join(role),RUN,role,2<<20,&mut b)?;
+                journal.extend(16<<20,&mut b)?;
+                let sink=journal.sink();
+                journals.push(journal);
+                Some(sink)
+            }else{None};
+            let emit=Arc::new(move|v:Value|{
+                if let Some(s)=&journal{s(v.clone());}
+                log.lock().unwrap().push(v);
+            });
+            let dynamic=arm==Sub && role=="v0";
+            let mut projection=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":role,
+                "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+                "phase":0,"rows":rows,"transport":{"max_request_id":8192}});
+            if role=="relay"{projection["policy"]=json!(arm);}
+            if role.starts_with('v'){
+                projection["dynamic"]=json!(dynamic);
+                projection["report_id"]=json!(if dynamic{18}else{66});
+            }
+            if let Some(p)=dir.as_ref().map(|d|d.join(format!("{role}.json"))).filter(|p|p.is_file()){
+                projection=serde_json::from_slice(&fs::read(p)?)?;
+            }
+            owners.push(Role::prepare(&projection,slot.clone(),role,if dynamic||role=="relay"{branch}else{None},emit,clock,None)?);
+        }
+        let (head,clients)=owners.split_first_mut().unwrap();
+        let no_log:Sink=Arc::new(|_|{});
+        let (server,_socket)=network::endpoint(&plan("relay"),&key.as_raw_fd().to_string(),Path::new(&path),&no_log)?;
+        let mut server=server.server.context("listener")?;
+        let addr=server.local_addr()?;
+        let url=format!("https://{addr}/").parse()?;
+        let mut endpoints=vec![];
+        for client in clients.iter_mut(){
+            let v=viewer(client.role)?;
+            let (endpoint,socket)=network::endpoint(&plan(client.role),"-1",Path::new(&path),&no_log)?;
+            let peer=endpoint.client.local_addr()?;
+            let (a,b)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
+            tokio::time::timeout(Duration::from_secs(4),async{
+                tokio::try_join!(client.paired(a?.0,v,addr),head.paired(b.context("peer")?.0,v,peer))
+            }).await.context("paired setup")??;
+            endpoints.push((endpoint,socket));
+        }
+        assert_eq!(head.legs[0].leases.len(),33);
+        assert_eq!(count(&logs[0],"sub_readback"),4);
+        let graph=head.hub.as_ref().unwrap();
+        for v in 0..3{
+            let l=&clients[v+1].legs[0].link;
+            assert_eq!(l.report_alias(),if arm==Sub && v==0{18}else{66});
+            assert_eq!(count(&logs[v+2],"sub_readback"),1);
+        }
+        // A synthetic prefix only. No go signal or controller release.
+        TIME.set(T+1);
+        for (v,client) in clients[1..].iter().enumerate(){
+            let mut viewer=client.state.as_ref().unwrap().lock().unwrap();
+            checked(viewer.sample(0,7))?;
+            if arm==Sub && v==0{checked(viewer.decision(0))?;}
+            if !matches!(arm,Relay|Fresh){
+                checked(graph.lock().unwrap().viewer(v as u8).unwrap().lock().unwrap().scheduled(0))?;
+            }
+        }
+        wait(&logs[0],"ReportCommit",3).await;
+        let source=&clients[0];
+        let tracks=source.source.as_ref().unwrap();
+        for (tier,length) in [(0,wire::tick_len(0)),(1,36)]{
+            let stamp=clock();
+            source.plan.generation(&source.sink,None,if tier==0{"tick"}else{"picture"},0,stamp);
+            media::emit(tracks,wire::Media{tier,index:0,length,t0:T},stamp)?;
+        }
+        wait(&logs[0],"Join",3).await;
+        wait(&logs[0],"GateInput",3).await;
+        for (i,log) in logs[2..].iter().enumerate(){
+            wait(log,"receipt",2).await;
+            if arm==Sub && i==0{wait(log,"sub_validation",1).await;}
+            else{wait(log,"attestation",2).await;}
+            assert_eq!(count(log,"sub_fifo"),1);
+            assert_eq!(count(log,"ReportCommit"),1);
+            assert_eq!(count(log,"i2_report_binding"),1);
+        }
+        assert_eq!(count(&logs[0],"Admission")+count(&logs[0],"sub_admission"),3);
+        assert_eq!(count(&logs[0],"Anchor"),3);
+        for l in &logs{
+            assert!(count(l,"i2_raw")>0 || count(l,"open")>=2);
+            assert_eq!(count(l,"i2_monitor_start"),count(l,"sub_readback"));
+        }
+        // A terminal writer is an intentional negative control. Sampling must
+        // continue with a distinct failure proof for each later opportunity.
+        for client in &clients[1..]{
+            client.state.as_ref().unwrap().lock().unwrap().local.terminal();
+        }
+        for j in 1..420{
+            TIME.set(head.plan.due(j)+1);
+            for (v,client) in clients[1..].iter().enumerate(){
+                let mut viewer=client.state.as_ref().unwrap().lock().unwrap();
+                assert_eq!(viewer.sample(j,7),Err("terminal"));
+                if j<=3 && arm==Sub && v==0{checked(viewer.decision(j))?;}
+                if j<=3 && !matches!(arm,Relay|Fresh){
+                    checked(graph.lock().unwrap().viewer(v as u8).unwrap().lock().unwrap().scheduled(j))?;
+                }
+            }
+            if j==3 && arm==Sub{
+                wait(&logs[0],"sub_removal",2).await;
+                wait(&logs[2],"sub_response",10).await;
+            }
+        }
+        for client in &mut clients[1..]{client.state.take();}
+        clients[0].source.as_ref().unwrap().lock().unwrap().finish();
+        for out in head.outputs.lock().unwrap().values(){out.lock().unwrap().finish();}
+        wait(&logs[0],"fin",6).await;
+        for log in &logs[2..]{wait(log,"fin",1).await;}
+        wait(&logs[1],"fin",2).await;
+        TIME.set(head.plan.drain()+1);
+        let mut tasks=tokio::task::JoinSet::new();
+        let ready=Arc::new(tokio::sync::Barrier::new(owners.len()));
+        for role in owners{
+            let fence=ready.clone();
+            tasks.spawn(role.finish(async move{fence.wait().await;}));
+        }
+        let mut result=Ok(());
+        while let Some(res)=tasks.join_next().await{retain(&mut result,res?);}
+        if result.is_err(){
+            for (i,log) in logs.iter().enumerate(){
+                for r in log.lock().unwrap().iter().filter(|r|r["kind"]=="task_end" && r["result"]!="completed" || r["kind"]=="revoke" || r["error"].is_string()).take(4){
+                    eprintln!("{}: {r}",roles[i]);
+                }
+            }
+        }
+        result?;
+        for l in &logs{
+            assert_eq!(count(l,"receiver_inventory"),count(l,"sub_readback"));
+            assert_eq!(count(l,"i2_ingress_end"),count(l,"sub_readback"));
+            assert_eq!(count(l,"i2_monitor_end"),count(l,"sub_readback"));
+        }
+        for j in journals{
+            assert!(!j.lost());
+            j.seal(clock(),json!({}),"closed")?;
+        }
+    }
+    Ok(())
+}

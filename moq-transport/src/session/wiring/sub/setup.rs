@@ -55,6 +55,24 @@ impl Link {
             _=>return,
         };
         setup.duplicate|=!inserted;
+        p.ready.notify_waiters();
+    }
+
+    pub async fn await_i2_readback(&self,prebind:&[u8])->Result<()>{
+        let p=self.i2.get().ok_or(SessionError::RoleViolation)?;
+        loop{
+            let wake=p.ready.notified();
+            let complete={
+                let s=p.setup.lock().unwrap();
+                s.duplicate || (s.media.len()>=if p.start.is_some(){9}else{33} &&
+                    if self.viewer.is_some(){!s.report.is_empty()}else{!s.namespace.is_empty()})
+            };
+            if complete || !self.live(){return self.i2_readback(prebind);}
+            tokio::select!{
+                _=wake=>{},
+                _=Self::wait(&self.draining)=>return Err(SessionError::Internal),
+            }
+        }
     }
 
     /// Invoke after the setup OKs, before dynamic turns. Only SUB v0
@@ -88,7 +106,7 @@ impl Link {
         let rx=self.rx.lock().unwrap();
         let finished=self.finished.lock().unwrap();
         let setup=p.setup.lock().unwrap();
-        let valid=self.live() && setup.limits==Some([8192;2]) && grants[..4]==[16384;4] &&
+        let valid=self.live() && setup.limits==Some([self.request_limit();2]) && grants[..4]==[16384;4] &&
             !setup.duplicate && setup.media==media && setup.report==report && setup.namespace==namespace &&
             setup.bindings==expected && expected.iter().all(|(id,(incoming,_))|{
                 if *incoming {

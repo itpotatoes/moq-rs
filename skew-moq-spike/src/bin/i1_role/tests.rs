@@ -3,7 +3,7 @@
 use super::*;
 use std::process::{Command,Stdio};
 
-fn plan(role:&str)->Plan{
+pub(super) fn plan(role:&str)->Plan{
     Plan{role:role.into(),kind:"lifecycle".into(),profile:"direct".into(),t0_us:now()+20_000_000,
         run:"000000000000001a".into(),pictures:30,ports:BTreeMap::from([(role.into(),0)]),
         peers:BTreeMap::new(),rows:Some(vec![[[5,2];16];15]),phase:Some(10)}
@@ -130,7 +130,7 @@ fn anonymous(name:&std::ffi::CStr)->File{
     assert!(fd>=3);
     unsafe{File::from_raw_fd(fd)}
 }
-async fn setup(role:&str,pressure:bool)->Result<()>{
+pub(super) fn disposable()->Result<(File,File)> {
     let cert=anonymous(c"i1-test-cert");
     let key=anonymous(c"i1-test-tls");
     let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
@@ -139,6 +139,12 @@ async fn setup(role:&str,pressure:bool)->Result<()>{
         "-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:FALSE",
         "-keyout",&format!("/proc/self/fd/{}",key.as_raw_fd()),"-out",&path])
         .stderr(Stdio::null()).status()?.success(),"disposable TLS");
+    Ok((cert,key))
+}
+
+async fn setup(role:&str,pressure:bool)->Result<()>{
+    let (cert,key)=disposable()?;
+    let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
     let logs=Log::default();
     let sink=collect(&logs);
     let mut a=plan(role);

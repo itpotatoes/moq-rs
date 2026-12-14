@@ -1357,7 +1357,7 @@ impl Subscriber {
                     let tier=crate::i1::wire::tier(binding.track.name.as_ref()).map_err(|_|SessionError::RoleViolation)?;
                     l.reserve_visual((subgroup_header.group_id as usize,tier),remaining_bytes)?;
                 }
-                l.event(serde_json::json!({"kind":"header","stream":raw,"object":current_object_id,"length":remaining_bytes,
+                l.event(serde_json::json!({"kind":"header","stream":raw,"object":current_object_id,"length":remaining_bytes,"body_start":reader.consumed(),
                     "alias":subgroup_header.track_alias,"group":subgroup_header.group_id,"priority":subgroup_header.publisher_priority}));
             }
             previous_object_id = Some(current_object_id);
@@ -1491,7 +1491,7 @@ impl Subscriber {
                 if let Some(l)=&link{
                     let stream=reader.stream_id().ok_or(SessionError::Internal)?;
                     if remaining_bytes==0 {l.complete(stream,current_object_id,read.unwrap());}
-                    else if !chunk.is_empty(){l.barrier_read(subgroup_header.track_alias,subgroup_header.group_id,true);}
+                    else if !chunk.is_empty(){l.barrier_read_partial(subgroup_header.track_alias,subgroup_header.group_id,object_writer.size-remaining_bytes);}
                     {
                         l.event(serde_json::json!({"kind":"payload","stream":stream,"object":current_object_id,"read":read,
                             "bytes":object_writer.size-remaining_bytes,"remaining":remaining_bytes}));

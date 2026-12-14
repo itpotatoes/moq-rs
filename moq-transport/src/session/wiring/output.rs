@@ -25,6 +25,11 @@ struct Output{
 impl Drop for Output{
     fn drop(&mut self){
         self.summary();
+        if let (Some(key),Some(owner))=(self.key,self.link.dispatch.get()){
+            let mut gate=owner.lock().unwrap();
+            let job=(key,self.alias+1);
+            if gate.work(job).is_some() && gate.cancel(job).is_err(){self.link.revoke("dispatch cancellation");}
+        }
         if let (Some(key),Some(gate))=(self.key,self.link.gate.get()){
             if gate.with(|s|{
                 let g=s.gate();
@@ -61,6 +66,11 @@ impl Drop for Output{
             meter.abandon(key,None,false);
             self.link.event(json!({"kind":"open_cancel","job":key,"wait":self.waiting}));
         }
+        if self.key.is_some() && self.link.i2.get().is_some(){
+            let order=self.link.control_order().ok().flatten();
+            self.link.event(json!({"kind":"writer_charge","alias":self.alias,"group":self.group,
+                "action":"release","order":order}));
+        }
     }
 }
 impl Output {
@@ -85,8 +95,14 @@ impl Output {
         self.poll_live(stage,offered,None,op)
     }
     fn poll_live<T>(&mut self,stage:Stage,offered:usize,waker:Option<std::task::Waker>,op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
+        self.poll_physical(stage,offered,waker,None,op)
+    }
+    fn poll_physical<T>(&mut self,stage:Stage,offered:usize,waker:Option<std::task::Waker>,
+        acquired:Option<&std::sync::OnceLock<u64>>,
+        op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
         let link=self.link.clone();
         let mut result=Poll::Pending;
+        let failed=std::cell::Cell::new(false);
         let mut cursor_fault=false;
         let alias=self.alias;
         let key=self.key;
@@ -101,6 +117,7 @@ impl Output {
                 Poll::Ready(Err(e))=>{result=Poll::Ready(Err(e));(0,"error")},
                 Poll::Pending=>(0,"pending")
             };
+            failed.set(state=="error");
             if stage!=Stage::Open{
                 self.totals.add(poll,start,end,accepted as u64,state,link.drain);
                 let class=match self.class{"visual"=>0,"tick"=>1,_=>2};
@@ -135,6 +152,22 @@ impl Output {
         if let Some(key)=key.filter(|_|link.dynamic().is_some() && link.relay) {
             let issued=link.sub_poll(alias,key,waker,|order,meter|drive(order.at_us,meter,Some(order)));
             if let Err(e)=issued{return Poll::Ready(Err(e));}
+        }else if let (Some(key),Some(owner))=(key,link.dispatch.get()){
+            use crate::i1::dispatch::PollResult;
+            let mut issued=false;
+            let mut owner=owner.lock().unwrap();
+            let result=owner.poll_b((key,alias+1),stage,|order,_work|{
+                issued=true;
+                let mut meter=link.meter.lock().unwrap();
+                let (n,_)=drive(order.at_us,&mut meter,Some(sub::Order{at_us:order.at_us,seq:order.seq}));
+                if failed.get(){PollResult::Reset}
+                else if n==0{PollResult::Pending}
+                else if stage==Stage::Open{
+                    PollResult::Acquired(acquired.and_then(|c|c.get().copied()).expect("successful raw open"))
+                }else{PollResult::Progress(n)}
+            },|id|link.acquired_v1(id.0).map_err(|_|"B cancellation"));
+            if result.is_err(){return Poll::Ready(Err(SessionError::Internal));}
+            if !issued{return Poll::Ready(Err(serve::ServeError::Cancel.into()));}
         }else if let (Some(key),Some(gate))=(self.key,link.gate.get()){
             let issued=gate.with(|s|{
                 let mut meter=link.meter.lock().unwrap();
@@ -152,9 +185,10 @@ impl Output {
             if issued!=Ok(true){return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
         }else{
             let mut meter=link.meter.lock().unwrap();
-            let start=link.now();
+            let order=link.control_order()?;
+            let start=order.map_or_else(||link.now(),|o|o.at_us);
             if start>link.drain{return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
-            drive(start,&mut meter,None);
+            drive(start,&mut meter,order);
         }
         if cursor_fault{link.revoke("cursor");}
         result
@@ -217,6 +251,7 @@ impl Link{
     fn reset_code(&self,issued:u64)->u32{
         if issued>self.drain && *self.draining.borrow(){DRAIN_RESET}else{0x10c}
     }
+    pub fn has_observers(&self)->bool{!self.acks.lock().unwrap().is_empty()}
     pub async fn join_observers(&self)->Result<()>{
         let mut tasks=std::mem::take(&mut *self.acks.lock().unwrap());
         let mut failed=false;
@@ -257,15 +292,21 @@ impl Link{
         }else{self.begin_output((alias,group.group_id,0),class,first.size,None)?;}
         let mut out=Output{totals:Default::default(),link:self.clone(),alias,stream:None,offset:0,waiting:None,ordinal:0,
             key:(tier>0).then_some((group.group_id as usize,tier)),group:group.group_id,class};
+        if tier>0 && self.i2.get().is_some(){
+            self.event(json!({"kind":"writer_charge","alias":alias,"group":group.group_id,"size":first.size,
+                "action":"acquire","order":self.control_order()?}));
+        }
         let open=raw::Connection::open_uni(native);
         tokio::pin!(open);
         let id_group=group.group_id;
-        let stream=poll_fn(|cx|out.poll_live(Stage::Open,1,Some(cx.waker().clone()),|_|{
+        let acquired=std::sync::OnceLock::new();
+        let stream=poll_fn(|cx|out.poll_physical(Stage::Open,1,Some(cx.waker().clone()),Some(&acquired),|_|{
             match open.as_mut().poll(cx){
                 Poll::Pending=>Poll::Pending,
                 Poll::Ready(Err(_))=>Poll::Ready(Err(SessionError::Internal)),
                 Poll::Ready(Ok(s))=>{
                     self.opened(alias,u64::from(s.id()),id_group)?;
+                    acquired.set(u64::from(s.id())).map_err(|_|SessionError::Internal)?;
                     Poll::Ready(Ok((1,s)))
                 }
             }

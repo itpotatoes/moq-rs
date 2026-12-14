@@ -54,6 +54,7 @@ impl Start {
 
 pub(super) struct Port {
     start: Option<Start>,
+    count:usize,
     state: Mutex<State>,
     clock: Mutex<Clock>,
     setup:Mutex<setup::Setup>,
@@ -61,7 +62,7 @@ pub(super) struct Port {
 }
 
 #[derive(Default)]
-struct Clock { sequence:u64, last_us:u64 }
+struct Clock { sequence:u64, last_us:u64, shared:Option<crate::i1::dispatch::Sink> }
 
 #[derive(Default)]
 pub(super) struct State {
@@ -81,7 +82,7 @@ impl Clock {
     fn next(&mut self,at_us:u64)->Result<Order>{
         if at_us<self.last_us{return Err(SessionError::Internal);}
         self.last_us=at_us;
-        self.sequence+=1;
+        if let Some(s)=&self.shared {self.sequence=s.sequence(self.sequence);}else{self.sequence+=1;}
         Ok(Order{at_us,seq:self.sequence})
     }
 }
@@ -103,7 +104,7 @@ impl Link {
             (Profile::Sub(s),Some(0))=>Some(s),
             _=>None,
         };
-        self.i2.set(Port{start,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+        self.i2.set(Port{start,count:420,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
     }
 
     // Queue, FIFO and gate operations take this short endpoint order at
@@ -137,7 +138,7 @@ impl Link {
         self.port(true).ok().map(|p|p.state.lock().unwrap())
     }
 
-    pub fn request_limit(&self)->u64 {if self.i2.get().is_some(){8192}else{100}}
+    pub fn request_limit(&self)->u64 {if self.i2.get().is_some_and(|p|p.count==420){8192}else{100}}
     pub fn report_alias(&self)->u64 {if self.dynamic().is_some(){18}else{66}}
 
     pub fn namespace(&self,report:bool)->TrackNamespace {
@@ -149,7 +150,48 @@ impl Link {
     fn port(&self,relay:bool)->Result<&Port>{
         self.i2.get().filter(|p|p.start.is_some() && self.relay==relay).ok_or(SessionError::RoleViolation)
     }
-    fn t0(&self)->u64 {self.drain-17_000_000}
+    pub fn sub_destination(&self)->Option<Arc<Link>>{self.serving.get()?.upgrade()}
+    pub fn i2_count(&self)->usize{self.i2.get().unwrap().count}
+    pub fn i2_epoch(&self)->u64 {self.t0()}
+    fn t0(&self)->u64 {self.drain-(self.i2.get().map_or(420,|p|p.count) as u64*1_000_000/30+3_000_000)}
+
+    pub fn prepare_i2(&self,plan:&crate::i1::dispatch::Plan,start:Option<Start>)->Result<()>{
+        use crate::i1::dispatch::Arm;
+        if self.observer.run!=plan.run || self.drain!=plan.drain() || self.native.get().is_some()
+            || self.viewer.is_some_and(|v|v>=plan.viewer_count()) ||
+            (plan.arm()==Some(Arm::Sub))!=start.is_some(){return Err(SessionError::RoleViolation);}
+        if plan.count()==420{
+            self.configure_i2(start.map_or(Profile::Persistent,Profile::Sub))?;
+        }else{
+            self.i2.set(Port{start:None,count:plan.count(),clock:Default::default(),setup:Default::default(),
+                state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)?;
+        }
+        self.install_catalogue(Arc::new(plan.table().clone()))?;
+        self.enable_i2_meter()
+    }
+
+    pub fn attach_i2_gate(&self,gate:Arc<Mutex<crate::i1::dispatch::Relay>>)->Result<()>{
+        if !self.relay || self.viewer.is_none() || self.dynamic().is_some() || self.i2.get().is_none(){
+            return Err(SessionError::RoleViolation);
+        }
+        self.dispatch.set(gate).map_err(|_|SessionError::Duplicate)
+    }
+    pub fn share_dispatch_order(&self,sink:crate::i1::dispatch::Sink)->Result<()>{
+        let mut clock=self.i2.get().ok_or(SessionError::RoleViolation)?.clock.lock().unwrap();
+        if clock.sequence!=0 || clock.shared.is_some(){return Err(SessionError::Duplicate);}
+        clock.shared=Some(sink);
+        Ok(())
+    }
+    pub fn attach_sub_publication(&self,down:&Arc<Link>)->Result<()>{
+        if !self.relay || self.viewer.is_some() || !Arc::ptr_eq(&self.observer,&down.observer){
+            return Err(SessionError::RoleViolation);
+        }
+        down.port(true)?;
+        self.serving.set(Arc::downgrade(down)).map_err(|_|SessionError::Duplicate)
+    }
+    pub fn sub_names(&self)->Result<BTreeMap<u8,u64>>{
+        Ok(self.port(false)?.state.lock().unwrap().viewer.names())
+    }
 
     /// Synchronous W2 order port. Callbacks must not suspend or re-enter.
     pub fn i2_ordered<T>(&self,apply:impl FnOnce(Order)->Result<T>)->Result<T>{

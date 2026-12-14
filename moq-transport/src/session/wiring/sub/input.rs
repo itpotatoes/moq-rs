@@ -28,6 +28,9 @@ impl MediaReader {
     pub(in crate::session) fn stream_id(&self)->Option<u64>{
         match self{Self::Legacy(r)=>r.stream_id(),Self::Native{stream,..}=>Some(stream.id().into())}
     }
+    pub(in crate::session) fn consumed(&self)->Option<usize>{
+        match self{Self::Legacy(_)=>None,Self::Native{cursor,buffer,..}=>Some(cursor-buffer.len())}
+    }
     pub(in crate::session) fn read_return(&self,l:&Link)->u64{
         match self{Self::Legacy(_)=>l.now(),Self::Native{last,..}=>*last}
     }
@@ -38,6 +41,13 @@ impl MediaReader {
         let id=u64::from(stream.id());
         let n=result.as_ref().ok().and_then(|r|r.as_ref()).map(|c|c.bytes.len());
         let code=match &result{Err(raw::ReadError::Reset(c))=>Some(c.into_inner()),_=>None};
+        let (action,reason)=match (&result,code) {
+            (Ok(Some(_)),_)=>("read","ok"),
+            (Ok(None),_)=>("eof","fin"),
+            (_,Some(c)) if c==DRAIN_RESET as u64 && *last>link.drain=>("reset","drain"),
+            _=>("abort","read_error"),
+        };
+        link.i2_raw(id,action,*last,*cursor,n.unwrap_or(0),reason)?;
         link.event(json!({"kind":"input_span","stream":id,"cursor":*cursor,"read_at":*last,
             "buffered":buffer.len(),"read":n,"error":result.is_err(),"reset_code":code}));
         match result {

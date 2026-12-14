@@ -160,10 +160,17 @@ impl Link {
         Ok(())
     }
     pub(super) fn offer(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
+        // Source visuals have no relay gate. Stamp before taking the meter,
+        // which is also used under the dynamic relay's order lock.
+        let order=if class=="visual" && self.i2.get().is_some() && (!self.relay || self.i2_count()==120){
+            self.control_order()?
+        }else{None};
         let mut meter=self.meter.lock().unwrap();
         let kind=match class{"visual"=>0,"tick"=>1,"report"=>2,_=>return Err(SessionError::RoleViolation)};
         meter.register(key,kind,n as u64,stream)?;
-        self.event(json!({"kind":"offer","job":key,"class":class,"n":n,"stream":stream}));
+        let mut row=json!({"kind":"offer","job":key,"class":class,"n":n,"stream":stream});
+        if let Some(order)=order{row["order"]=json!(order);}
+        self.event(row);
         Ok(())
     }
     /// Recover the generation ledger when a producer fails before close.
@@ -595,5 +602,17 @@ mod w4 {
         m.abandon(k,None,false);
         assert_eq!(m.pending(&[[3,10,60,12,8]]).unwrap()[0],[0,12,8,20,1]);
         assert!(m.accepted(k,3,60,1).is_err());
+    }
+}
+
+impl Link {
+    // A parser return or a dropped future may leave a live read boundary.
+    // Read errors already recorded by the reader must never be counted twice.
+    pub(super) fn abort_unfinished(&self,id:u64,reason:&str)->Result<()> {
+        let state=self.meter.lock().unwrap().ingress.get(&id).copied();
+        if let Some((cursor,_,false))=state{
+            self.i2_raw(id,"abort",self.now(),cursor,0,reason)?;
+        }
+        Ok(())
     }
 }

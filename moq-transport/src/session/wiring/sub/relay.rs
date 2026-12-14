@@ -146,7 +146,9 @@ impl State {
         }
         r.ready.push_back(Work{id,key:(i,t),group});
         l.event(json!({"kind":"sub_offer","state":"offered","id":id,"group":i,"tier":t,"order":order}));
+        let order=clock.next(at)?;
         l.event(json!({"kind":"sub_admission","id":id,"key":[i,t],"attempt":attempt,"install":reader.install,"order":order}));
+        let order=clock.next(at)?;
         l.event(json!({"kind":"sub_charge","action":"acquire","id":id,"group":i,"attempt":attempt,
             "bytes":n,"order":order,"jobs":r.jobs.len(),"total":r.outstanding}));
         l.port(true)?.ready.notify_one();
@@ -206,9 +208,18 @@ impl Link {
         let track=r.tracks.get_mut(&tier).unwrap();
         track.active=Some(m.id);
         r.readers.insert(m.id,ReaderState{tier,filter,install:order,fence:None,removed:false,opens:0,admitted:Default::default()});
-        let install=json!({"kind":"sub_install","id":m.id,"tier":tier,"start":start,
+        let mut install=json!({"kind":"sub_install","id":m.id,"tier":tier,"start":start,
             "requested":location(info.start_location),"high":location(high),"lower":location(filter.start_location),
             "track_seq":track.next(),"order":order,"available":available,"skipped":skipped});
+        // At late re-entry 420 decimal group numbers can overflow the
+        // native line. Preserve the exact partition as two fixed bitmaps.
+        if available.len()+skipped.len()>300 {
+            for (name,groups) in [("available",&available),("skipped",&skipped)] {
+                let mut bits=[0u32;14];
+                for &i in groups { bits[i/32]|=1<<(i%32); }
+                install[name]=json!({"bits":bits});
+            }
+        }
         for i in available {s.admit(self,(i,tier),order.at_us,&mut clock)?;}
         self.event(install);
         Ok(message::SubscribeOk{id:m.id,track_alias:m.id,params,track_extensions:Default::default()})
@@ -256,7 +267,8 @@ impl Link {
         if label=="visible" {
             if let Some(id)=track.active {
                 let allowed=s.relay.readers[&id].filter.allows(i as u64,0);
-                self.event(json!({"kind":"sub_offer","id":id,"group":i,"order":order,
+                let available=clock.next(order.at_us)?;
+                self.event(json!({"kind":"sub_offer","id":id,"group":i,"order":available,
                     "state":if allowed{"available"}else{"skipped"}}));
             }
         }
@@ -391,7 +403,11 @@ impl Link {
         s.relay.closed=true;
         s.relay.expire(self,order);
         let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();
-        for id in active {s.withdraw(self,id,cause,clock.next(at)?)?;}
+        for id in active {
+            let terminal=clock.next(at)?;
+            self.event(json!({"kind":"sub_terminal","id":id,"cause":cause,"order":terminal}));
+            s.withdraw(self,id,cause,clock.next(at)?)?;
+        }
         if revoke{self.event(json!({"kind":"revoke","cause":cause,"order":order}));}
         Ok(())
     }

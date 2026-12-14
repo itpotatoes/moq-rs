@@ -156,7 +156,12 @@ impl RequestId {
                 Ok(id)
             }
             blocked @ RequestIdAllocation::Blocked { max_request_id,.. } => {
-                if let Some(link)=self.link(){link.event(serde_json::json!({"kind":"refused","limit":max_request_id}));link.revoke("request_limit");}
+                if let Some(link)=self.link(){
+                    let mut row=serde_json::json!({"kind":"refused","limit":max_request_id});
+                    if let Some(stamp)=order{row["order"]=serde_json::json!(stamp);}
+                    link.event(row);
+                    link.revoke("request_limit");
+                }
                 if let Some(msg)=blocked.requests_blocked(){self.enqueue(queue,msg.into())?;}
                 Err(SessionError::TooManyRequests)
             }
