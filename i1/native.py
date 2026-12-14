@@ -52,6 +52,11 @@ class Native:
         self.coverage = set()
         self.dispositions = {}
         self.history = defaultdict(dict)
+        self.report_reads = defaultdict(set)
+        self.uncertain_commits = defaultdict(set)
+        self.uncommitted = {}
+        self.snapshot_refs = {}
+        self.join_refs = {}
         self.snapshots = {}
         self.occupied = {(p["viewer"], p["index"]): p["occupied"] for p in ledger["pictures"]}
         self.joins = {}
@@ -130,11 +135,13 @@ class Native:
                     and all(integer(n, 0, 2**32-1) >= 0 for n in bitmap), "snapshot identity")
             data["eligible"] = [j for j in range(448) if bitmap[j//32] >> (j % 32) & 1]
             self.snapshots[ident] = data
+            self.snapshot_refs[ident]=seq
             return
         if kind == "join_state":
             ident = x["viewer"], x["index"]
             require(role == "relay" and ident in self.occupied and ident not in self.joins, "join")
             self.joins[ident] = x["data"]
+            self.join_refs[ident]=seq
             return
         if kind == "clone_state":
             i, tier = x["key"]
@@ -173,6 +180,10 @@ class Native:
         if kind == "connection":
             require(tag not in self.identities, "reconnection")
             self.identities.add(tag)
+            if "remote" in x:
+                require(x["remote"]==f"127.0.0.1:{expected_port}","peer tuple")
+            else:
+                self.gaps.append((tag,"remote tuple"))
             require(x["mapping"] == "moqt-v2" and x["cc"] == ("cubic" if role == "relay" else "bbr")
                     and x["protocol"] == "moqt-16" and x["path"] == "/" and not x["timeouts"]
                     and not x["limiter"], "installed")
@@ -227,6 +238,15 @@ class Native:
                 self.opened.add(stream_key)
                 self.stamp(key, "opened", at, seq)
             table[stream_key] = key[:3]
+        elif kind == "report_sample":
+            j=integer(x["ordinal"],0,419)
+            key=c,66,0,j
+            m=self.marks[key]
+            require(key in self.objects and role==self.sender(key) and "sample_ref" not in m and
+                    self.objects[key]["schedule_us"]==integer(x["sample"])<=integer(x["generation"])<=at,
+                    "report sample")
+            require(m.get("generation",x["generation"])==x["generation"],"report generation mismatch")
+            m.update(sample=x["sample"],generation=x["generation"],ordinal=j,sample_ref=seq)
         elif kind == "offer":
             key = (c, *x["job"])
             obj = self.objects[key]
@@ -235,6 +255,7 @@ class Native:
             self.add(role, c, at, "offered", x["n"])
         elif kind == "poll":
             key = c, x["alias"], x["group"], x["object"]
+            require(key in self.objects,"unexpected poll")
             m = self.marks[key]
             start, end, result = x["start"], x["end"], x["result"]
             require(m["offered"] <= start <= end <= at and start <= self.end, "poll time")
@@ -256,6 +277,9 @@ class Native:
             require(stage == prior, "span order")
             if stage == "Application":
                 require(n+m.get("accepted", 0) <= self.objects[key]["app_B"], "overrun")
+                m.setdefault("first_poll",dict(id=x["poll"],start=start,end=end,ref=seq))
+                if n:
+                    m["last_positive"]=[start,end]
                 m["accepted"] = m.get("accepted", 0)+n
                 if n and "first_app" not in m:
                     self.stamp(key, "first_app", end, seq)
@@ -316,11 +340,20 @@ class Native:
                     require(not list(report_faults([x["record"]], int(self.ctx.run, 16), c-1)), "report truth")
                     record=x["record"]
                     require(record["sample_us"]==self.objects[key]["schedule_us"]<=record["generation_us"]<=read
-                            and obj==len(self.history[c-1]),"report sequence or time")
+                            and obj==len(self.report_reads[c-1]),"report sequence or time")
+                    self.report_reads[c-1].add(obj)
+                    require(m.get("generation",record["generation_us"])==record["generation_us"],"report generation mismatch")
+                    m.update(generation=record["generation_us"],sample=record["sample_us"],ordinal=obj)
+                    self.stamp(key,"validated",at,seq)
+                    self.uncertain_commits[c-1].add(obj)
+                    self.uncommitted[c-1,obj]=record
                     if x.get("commit") is not None:
                         commit = x["commit"]
                         require(read <= commit["commit_us"] <= at and commit["record"] == x["record"], "commit")
+                        m["commit_seq"]=integer(commit["seq"],1)
                         self.stamp(key, "commit", commit["commit_us"], seq)
+                        self.uncertain_commits[c-1].discard(obj)
+                        self.uncommitted.pop((c-1,obj))
                         self.history[c-1][obj] = dict(at=commit["commit_us"], report=x["record"], seq=integer(commit["seq"],1))
                     else:
                         self.gaps.append((key,"missing commit"))
@@ -330,7 +363,7 @@ class Native:
                         raise ValueError("invalid content")
                     require(self.objects[key]["schedule_us"] <= x["gen"] <= read, "generation")
                     m["gen"] = x["gen"]
-                self.stamp(key, "validated", at, seq)
+                    self.stamp(key, "validated", at, seq)
         elif kind == "quinn_branch":
             self.branch(tag, x)
         elif kind == "stats":
@@ -372,6 +405,11 @@ class Native:
                 key, start, end, result = self.polls[tag, poll]
                 require((tag,poll) in self.evidence.open_polls and start <= at <= end and result == ("positive" if op == 1 else "pending"), "branch poll")
             else:
+                # WT opens one uni each and the client opens CONNECT and MoQT
+                # control bidi streams. Branches may be flushed after setup.
+                limit=1 if direction else 0 if side else 2
+                if nxt>=limit:
+                    self.gaps.append((tag,"unattributed infrastructure open"))
                 key = ("infra", direction, nxt)
             credit.event(at, "open" if op == 1 else "refused", nxt, maximum, key, poll or fields["seq"])
             if op == 1:
@@ -438,8 +476,9 @@ class Native:
             if "validated" in m and (m.get("bytes") != obj["app_B"] or m.get("read") is None
                     or m.get("attested_read", m["read"]) != m["read"]):
                 self.faults.append((receiver, key, "incomplete validation join"))
-            for label in ("O", "D"):
-                h = self.ctx.t0_us+limits(self.ctx.kind)[label+"_us"]
+            for label in ("deadline","O", "D"):
+                h = (obj["schedule_us"]+150000 if label=="deadline" else
+                     self.ctx.t0_us+limits(self.ctx.kind)[label+"_us"])
                 valid = ("validated" in m and m.get("read", h+1) <= h and m.get("bytes") == obj["app_B"]
                          and m.get("attested_read", m.get("read")) == m.get("read"))
                 tag=receiver,key[0]
@@ -450,13 +489,13 @@ class Native:
                 elif not covered:
                     out[label] = "unknown"
                 elif m.get("read", h+1) > h:
-                    out[label] = "absent"
+                    out[label] = "not_observed_by_cutoff"
                 else:
                     out[label] = "invalid" if "invalid" in m else "unknown"
             yield out
 
 
-    def score_input(self, master, private):
+    def score_input(self, master, private, *, fixture=False):
         """Adapt smoke-only L1 evidence to the frozen Phase A scoring semantics."""
         from i1.common import SCHEMA, digest
         from i1.journal import Journal
@@ -489,14 +528,31 @@ class Native:
                         invalid = "invalid" in m
                         yield dict(**common, seq=seqs[v], ref=seqs[v]-1, kind="invalid" if invalid else "valid",
                                    time_us=m["invalid" if invalid else "validated"])
-                if (role, key[0]) in self.coverage and self.seals[role]["through"] >= obj["schedule_us"]:
+                if fixture and (role, key[0]) in self.coverage and self.seals[role]["through"] >= obj["schedule_us"]:
                     seqs[v] += 1
                     yield dict(**common, seq=seqs[v], time_us=self.seals[role]["through"], kind="seal")
-        return journal.read(frames())
+        journal.read(frames())
+        if not fixture:
+            # A clean observed read bounds its own earliest time. Never seal a negative.
+            for member,data in journal.members.items():
+                if data.receipts and (f"v{member.viewer}",member.viewer+1) in self.coverage:
+                    data.observed_first=True
+        return journal
+
+    def sender_complete(self,c):
+        tag="relay",c
+        e=self.evidence
+        return ("relay" in self.seals and self.seals["relay"]["through"]>=self.end
+                and c-1 in e.balances and all((tag,a) in e.fences for a in range(0,66,2))
+                and all(k in self.dispositions and self.marks.get(k,{}).get("selected") is not None
+                        for k in self.objects if k[0]==c and 0<k[1]<66)
+                and tag in e.observer_joins and tag in e.stopped and tag in e.settlement.watermarks
+                and not self.faults and not self.gaps and not any(k[0]==c for k in e.totals))
 
     def paths(self):
         """Direct exercise witnesses are joined on one actual version and clone."""
         bits = {}
+        complete={c:self.sender_complete(c) for c in (1,2,3)}
         for v in range(3):
             bits[f"v{v}_isolation"] = v in self.evidence.isolation
             bits[f"v{v}_join"] = bits[f"v{v}_tick"] = bits[f"v{v}_suppression"] = False
@@ -511,7 +567,7 @@ class Native:
                 if all(all(stage in k for stage in ("offered","first_app","read","validated","gen")) for k in (upload,m)) and upload["gen"]==m["gen"]:
                     bits[f"v{v}_tick"] = True
                 continue
-            if m.get("selected") is False and "opened" not in m and "header" not in m and (f"v{v}", c) in self.coverage:
+            if m.get("selected") is False and "opened" not in m and "header" not in m and complete[c]:
                 bits[f"v{v}_suppression"] = True
             snap = self.snapshots.get((v, i))
             if not snap or (v, i) not in self.selection or snap.get("winner") is None:
@@ -555,7 +611,7 @@ def summarize(rows, t0, pictures):
                     reasons["available"] += 1
                 elif m.get("read", due+1) <= due:
                     reasons["validation" if "commit" in m else "unknown"] += 1
-                elif m["D"] == "unknown":
+                elif m["D"] in ("unknown","not_observed_by_cutoff"):
                     reasons["unknown"] += 1
                 else:
                     reasons["late" if "read" in m else "absent"] += 1

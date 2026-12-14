@@ -33,11 +33,11 @@ FIXTURES = "e5c2ed0fb3b19667dd7436b9f7bb69d90f038e2fdd5d986c092c1d24a2c18cf3"
 
 
 OBSERVED = {
-    "stats.rs": "582f13980f8a14b6af74a634056c139c2acb0b1958c1c4a442787ac4a36fa249",
+    "stats.rs": "76c1ae5c037829cd52fdeed22d737587acd913ffa89f9671004ae4c930fc9474",
     "send_buffer.rs": "10596a97ddbee8df77c81d1405a8b379853765de1bbe10c3a191d0e3488748fe",
-    "streams/state.rs": "e3f04abc5c9e293473b03252b4b11e792f7c9b0064efa3e32da1d450ea128d15",
-    "streams/mod.rs": "1947af3edae8d314103cff310c3c272e250f5c7d11a5fefc39ae9e53d651f2f2",
-    "mod.rs": "df3e0ff03cc31378a80bf2339d2c4ebad4f48d6f1a0ef050e3867ce35c8c8327",
+    "streams/state.rs": "d306ac5182d0045af5a957fa853d44eb6a79ba1181513298deb9640962224fb9",
+    "streams/mod.rs": "9e3dcbbc77b354434e3aa2bd7446f48f4b99349803235317ff6171dfb4f09525",
+    "mod.rs": "ee3c4d0587b3848bdf043e8c98c9f2fc349c495956a6c4467ee5604e6dd41e11",
 }
 
 

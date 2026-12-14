@@ -36,7 +36,7 @@ def earliest(data: Evidence, horizon):
     observed = data.receipts[0][0] if data.receipts else horizon+1
     bound = min(observed, horizon)
     spans = [(lo, min(hi, bound)) for lo, hi in data.holes if lo <= bound]
-    if data.through < bound:
+    if data.through < bound and not (data.observed_first and observed<=horizon):
         spans.append((data.through+1, bound))
     if observed <= horizon:
         spans.append((observed, observed))

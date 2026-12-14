@@ -177,7 +177,7 @@ def inventory(binaries, commands, features):
     paths = {p for folder in ("i1", "moq-transport", "moq-native-ietf", "moq-relay-ietf")
              for p in (REPO/folder).rglob("*") if p.suffix in (".rs", ".py", ".toml")}
     paths.update(p for p in QUINN.parents[1].rglob("*") if p.is_file())
-    paths.update((REPO/"i1_check.py", REPO/"Cargo.lock", REPO/"Cargo.toml"))
+    paths.update((REPO/"i1_check.py", REPO/"i1/hooks.json", REPO/"HOOKS.md", REPO/"Cargo.lock", REPO/"Cargo.toml"))
     paths.update(binaries.values())
     files = {}
     for path in sorted(paths):
@@ -246,6 +246,7 @@ class Supervisor:
             os.close(fd)
 
     def check(self):
+        require(not self.log.first_loss and self.log.error is None,"launcher recorder loss")
         at = now()
         rss = 0
         for role, child in list(self.children.items()):
@@ -303,6 +304,9 @@ def launch(root, archive, number, series, slot, attempt, kind, profile, binaries
     with exclusive(root/"i1.lock"):
         preflight(root, {})
         require(digest(encode(inventory(binaries, commands, features))) == review_pin, "unreviewed build")
+        from i1.manual import reserve
+        require(kind!="qualification","qualification uses the UDP suite")
+        reserve(root,archive,number,series,slot,attempt,kind,profile,review_pin)
         start = now()
         plan, manifest = create(root, number, start, series, slot, attempt,
                                 [str(binaries[r]) for r in ports(kind, profile)], kind, profile)
@@ -318,6 +322,8 @@ def launch(root, archive, number, series, slot, attempt, kind, profile, binaries
             for role in lock.roles:
                 supervisor.spawn(role)
             while supervisor.check() < start+L["release_from_us"]:
+                if now()>start+L["ready_us"] and not all((ctx.directory/(r+".ready")).exists() for r in lock.roles):
+                    raise TimeoutError("readiness")
                 if len(supervisor.children) != len(lock.roles):
                     ended = set(lock.roles)-supervisor.children.keys()
                     causes = {load(ctx.directory/(role+".closed"))["cause"] for role in ended}

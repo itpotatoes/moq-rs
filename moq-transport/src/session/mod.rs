@@ -650,7 +650,11 @@ impl Session {
         let (mut control_send, control_recv) = control;
         // Keep control messages ahead of any data-stream backlog; see
         // CONTROL_STREAM_PRIORITY. Data subgroup priorities are untouched.
+        #[cfg(feature="i1")]
+        wiring::before_priority();
         control_send.set_priority(CONTROL_STREAM_PRIORITY);
+        #[cfg(feature="i1")]
+        wiring::verify_priority()?;
         let mut sender = Writer::new(control_send);
         let mut recver = Reader::new(control_recv);
 
@@ -767,7 +771,11 @@ impl Session {
         let (mut control_send, control_recv) = control;
         // Keep control messages ahead of any data-stream backlog; see
         // CONTROL_STREAM_PRIORITY. Data subgroup priorities are untouched.
+        #[cfg(feature="i1")]
+        wiring::before_priority();
         control_send.set_priority(CONTROL_STREAM_PRIORITY);
+        #[cfg(feature="i1")]
+        wiring::verify_priority()?;
         let mut sender = Writer::new(control_send);
         let mut recver = Reader::new(control_recv);
 

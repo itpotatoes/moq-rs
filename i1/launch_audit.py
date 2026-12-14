@@ -57,6 +57,9 @@ def audit(lock, issues, entry, inventory):
                 role = data["role"]
                 require(role in active, "unmatched exit")
                 del active[role]
+                require(type(data["status"]) is int and type(data.get("forced",False)) is bool,"exit status")
+                if entry is False and (data["status"]<0 or data.get("forced")):
+                    issue("abnormal exit",at)
                 exits[role] = (at,data["status"])
                 if data["status"] and not data.get("forced") and entry is not False:
                     issue("unclassified exit",at)
@@ -88,7 +91,7 @@ def audit(lock, issues, entry, inventory):
                         issue("readiness before child",at,"fault")
             elif kind=="stop":
                 stops.append(data["error"])
-            elif kind=="watchdog" and not stops:
+            elif kind=="watchdog" and (not stops or entry is False):
                 issue("watchdog",at,"fault")
         except BAD:
             issue("incomplete "+kind,at)
@@ -111,18 +114,18 @@ def audit(lock, issues, entry, inventory):
     if "failure" not in summary or stops != ([failure] if failure else []):
         issue("stop evidence")
     if entry is False:
-        if failure not in ORDINARY:
+        if not isinstance(failure,str) or failure not in ORDINARY:
             issue("unproved setup")
         for role in exits:
             try:
                 end = load(lock.path/(role+".closed"))
                 require(end["run"]==ctx.run and end["role"]==role and first[role]<=integer(end["at"])<=exits[role][0]
                         and end["released"] is False and integer(end["generated"])==0,"closed generator")
-                if exits[role][1] and end["cause"] != failure:
+                if end["cause"] != failure:
                     issue("unproved setup cause")
             except BAD:
                 issue("generator inventory "+role)
-        return failure in ORDINARY and stops==[failure] and bool(exits)
+        return isinstance(failure,str) and failure in ORDINARY and stops==[failure] and set(exits)==set(lock.roles) and not active
     if entry and failure:
         issue("entered stop")
     return False

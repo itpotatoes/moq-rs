@@ -229,7 +229,7 @@ impl Gate {
     pub fn join(&self, i: usize) -> Result<&Join> {self.joins.get(&i).ok_or("unknown picture")}
     pub fn waiting(&self) -> (usize,usize) {(self.waiting.len(),self.bytes)}
     pub fn next_open(&self) -> Option<Key> {self.ready.first().map(|rank|rank.4)}
-    pub(super) fn sequence(&self)->u64{self.seq}
+    pub(crate) fn sequence(&self)->u64{self.seq}
     pub fn jobs(&self) -> usize {self.jobs}
     pub fn data(&self, key: Key) -> Option<&[u8]> {
         self.clones.get(&key)?.data.as_ref().map(|v|v.bytes.as_ref())

@@ -254,7 +254,9 @@ def iterate(path, run, role, cap=None, queue=QUEUE, shard=65536):
                     n = seq
                     h.update(raw)
                     count[kind] += 1
-                    if kind in ("receipt","read","validation","validated","attestation","report","drained","join","retire","receiver_inventory","io_stopped","task_end"):
+                    if kind in ("receipt","read","validation","validated","attestation","report","drained","join","retire","receiver_inventory","io_stopped","task_end",
+                                "rx_terminal","rx_end","rx_aborted","producer_close","io_end","io_join","child_terminal",
+                                "poll","fin","reset","stopped","stats","socket_fence","abandon","owner_join","observer_join","pending_range","open_cancel","writer_cancel","lease","report_sample"):
                         settled = max(settled,at)
                     yield row
         except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError):

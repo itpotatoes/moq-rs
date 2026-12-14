@@ -31,7 +31,7 @@ impl Drop for Output{
                 if g.get(key)?.job_releases==0 {
                     let now=self.link.now();
                     g.cancel(key,now)?;
-                    self.link.event(json!({"kind":"writer_cancel","key":key,"cancel":now}));
+                    self.link.event(json!({"kind":"writer_cancel","key":key,"cancel":now,"seq":g.sequence()}));
                 }
                 Ok(())
             }).is_err(){self.link.revoke("cancel");}
@@ -66,6 +66,8 @@ impl Output {
         let mut result=Poll::Pending;
         let drive=|start,meter:&mut super::meter::Meter|{
             let poll=meter.poll_id();
+            let live=link.live() && link.native().is_ok_and(|s|s.close_reason().is_none())
+                && self.stream.as_ref().is_none_or(|s|s.priority().is_ok());
             let res=raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut()));
             let end=link.now();
             let (accepted,state)=match res{
@@ -92,7 +94,7 @@ impl Output {
             }
             link.event(json!({"kind":"poll","poll":poll,"class":self.class,"alias":self.alias,"group":self.group,
                 "object":self.ordinal,"stream":self.stream.as_ref().map(|s|u64::from(s.id())),
-                "stage":stage,"start":start,"end":end,"cursor":self.offset,"offered":offered,
+                "stage":stage,"live":live,"start":start,"end":end,"cursor":self.offset,"offered":offered,
                 "accepted":accepted,"result":state,"wait":self.waiting}));
             if state=="pending"{self.waiting.get_or_insert(end);}else{self.waiting=None;}
             if stage!=Stage::Open{self.offset+=accepted;}
@@ -135,11 +137,21 @@ impl Output {
         }
         Ok(())
     }
+    fn readback(&self,installed:i32)->Result<i32>{
+        let out=self;
+        let handoff=out.stream.as_ref().unwrap().priority().map_err(|_|SessionError::Internal)?;
+        if handoff!=installed{return Err(SessionError::RoleViolation);}
+        Ok(handoff)
+    }
+    fn send_fin(stream:&mut raw::SendStream)->bool{
+        let finished=stream.finish().is_ok();
+        finished
+    }
     fn finish(&mut self)->Result<()>{
         let _meter=self.link.meter.lock().unwrap();
         let mut stream=self.stream.take().unwrap();
         let id=u64::from(stream.id());
-        let finished=stream.finish().is_ok();
+        let finished=Self::send_fin(&mut stream);
         self.link.event(json!({"kind":"fin","stream":id,"ok":finished,"cursor":self.offset}));
         let stop=stream.stopped();
         let observer=self.link.observer.clone();
@@ -166,7 +178,11 @@ impl Output {
 impl Link{
     pub async fn join_observers(&self)->Result<()>{
         let mut tasks=std::mem::take(&mut *self.acks.lock().unwrap());
-        while let Some(result)=tasks.join_next().await{result.map_err(|_|SessionError::Internal)?;}
+        let mut failed=false;
+        while let Some(result)=tasks.join_next().await{failed|=result.is_err();}
+        let active=self.acks.lock().unwrap().len();
+        self.event(json!({"kind":"observer_join","active":active,"failed":failed}));
+        if failed || active!=0{return Err(SessionError::Internal);}
         Ok(())
     }
     pub(in crate::session) async fn send_group(self:&Arc<Self>,header:data::SubgroupHeader,mut group:serve::SubgroupReader,
@@ -176,11 +192,12 @@ impl Link{
         let tier=if report {0}else{wire::tier(group.track.name.as_ref()).map_err(|_|SessionError::RoleViolation)?};
         let priority=(tier!=0) as u8;
         if group.priority!=priority || group.subgroup_id!=0 || tier==0 && group.group_id!=0 {return Err(SessionError::RoleViolation);}
-        let mut out=Output{totals:Default::default(),link:self.clone(),alias,stream:None,offset:0,waiting:None,ordinal:0,
-            key:(tier>0).then_some((group.group_id as usize,tier)),group:group.group_id,
-            class:if report{"report"}else if tier==0{"tick"}else{"visual"}};
+        let class=if report{"report"}else if tier==0{"tick"}else{"visual"};
         let native=self.native()?;
-        self.begin_output((alias,group.group_id,0),out.class,first.size,None)?;
+        // Do not install a second cancellation owner if a queued job was already abandoned.
+        self.begin_output((alias,group.group_id,0),class,first.size,None)?;
+        let mut out=Output{totals:Default::default(),link:self.clone(),alias,stream:None,offset:0,waiting:None,ordinal:0,
+            key:(tier>0).then_some((group.group_id as usize,tier)),group:group.group_id,class};
         let open=raw::Connection::open_uni(native);
         tokio::pin!(open);
         let id_group=group.group_id;
@@ -216,7 +233,7 @@ impl Link{
                 remain=remain.checked_sub(chunk.len()).ok_or(SessionError::WrongSize)?;
                 out.write(Stage::Application,&chunk).await?;
             }
-            let handoff=out.stream.as_ref().unwrap().priority().map_err(|_|SessionError::Internal)?;
+            let handoff=out.readback(installed)?;
             self.event(json!({"kind":"handoff","stream":id,"object":out.ordinal,"priority":handoff,"length":obj.size}));
             if handoff!=installed{return Err(SessionError::RoleViolation);}
             out.summary();
@@ -330,4 +347,29 @@ fn review_d_crossing_and_drop(){
             Ok(())
         }).unwrap();
     }
+}
+
+#[tokio::test]
+async fn interrupted_native_stream(){
+    let (c,s)=super::loopback::endpoints().await;
+    let l=Observer::new(1,||12,Arc::new(|_|{})).link(false,None,c.remote_address(),100).unwrap();
+    let mut stream=raw::Connection::open_uni(&c).await.unwrap();
+    let id=u64::from(stream.id());
+    stream.set_priority(7).unwrap();
+    stream.write_all(&[42;128]).await.unwrap();
+    let mut rx=raw::Connection::accept_uni(&s).await.unwrap();
+    l.offer((1,0,0),"tick",208,Some(id)).unwrap();
+    let out=Output{totals:Default::default(),link:l.clone(),alias:1,key:None,stream:Some(stream),
+        offset:128,ordinal:0,waiting:None,class:"tick",group:0};
+    assert!(out.readback(255).is_err());
+    drop(out);
+    assert_eq!(l.meter.lock().unwrap().pending(&[]).unwrap()[1],[0;5]);
+    let mut buf=[0;512];
+    let end=tokio::time::timeout(std::time::Duration::from_secs(2),async{
+        loop{match rx.read(&mut buf).await {Ok(Some(_))=>continue,other=>break other}}
+    }).await.unwrap();
+    assert!(matches!(end,Err(raw::ReadError::Reset(code)) if code.into_inner()==0x10c));
+    let mut fin=raw::Connection::open_uni(&c).await.unwrap();
+    assert!(Output::send_fin(&mut fin));
+    assert!(fin.finish().is_err());
 }

@@ -97,6 +97,17 @@ impl fmt::Debug for Link {
     fn fmt(&self,f:&mut fmt::Formatter)->fmt::Result{f.debug_tuple("I1").field(&self.session).finish()}
 }
 tokio::task_local! {pub(super) static SETUP: Arc<Link>;}
+pub(super) fn before_priority(){
+    let _=SETUP.try_with(|_|raw::ConnectionStats::i1_take_priority());
+}
+pub(super) fn verify_priority()->Result<()>{
+    SETUP.try_with(|link|{
+        let installed=raw::ConnectionStats::i1_take_priority();
+        link.event(json!({"kind":"control_priority","installed":installed}));
+        if installed!=Some(CONTROL_STREAM_PRIORITY){return Err(SessionError::RoleViolation);}
+        Ok(())
+    }).unwrap_or(Ok(()))
+}
 pub(super) fn setup(stage:&str,side:&str,limit:u64){
     let _=SETUP.try_with(|l|l.event(json!({"kind":"setup","stage":stage,"side":side,"limit":limit,"priority":CONTROL_STREAM_PRIORITY})));
 }
@@ -147,6 +158,9 @@ impl Link {
         if !self.relay||self.viewer.is_none(){return Err(SessionError::RoleViolation);}
         self.gate.set(gate).map_err(|_|SessionError::Duplicate)
     }
+    fn treatment(&self,path:&str,query:Option<&str>,protocol:Option<&str>,cc:&str)->bool{
+        path=="/" && query.is_none() && protocol==Some("moqt-16") && cc==if self.relay {"cubic"} else {"bbr"}
+    }
     pub async fn establish(self:&Arc<Self>,native:quinn::Session)->Result<(Session,Publisher,Subscriber)> {
         let wt=web_transport::Session::from(native.clone());
         let state=native.congestion_state().into_any();
@@ -157,8 +171,7 @@ impl Link {
             "remote":native.remote_address().to_string(),"cc":cc,"cid":native.stable_id(),
             "mapping":cfg.data_priority_mapping.as_str(),"limiter":cfg.handoff_limit.is_some(),
             "timeouts":cfg.publisher_delivery_timeouts.len()}));
-        if native.remote_address()!=self.peer || wt.url().path()!="/" || wt.url().query().is_some()
-            || wt.protocol()!=Some("moqt-16") || cc!=if self.relay {"cubic"} else {"bbr"} {return Err(SessionError::RoleViolation);}
+        if native.remote_address()!=self.peer || !self.treatment(wt.url().path(),wt.url().query(),wt.protocol(),cc) {return Err(SessionError::RoleViolation);}
         self.native.set(native).map_err(|_|SessionError::Duplicate)?;
         self.sample(self.now(),true)?;
         let (session,p,s)=SETUP.scope(self.clone(),async{
@@ -233,6 +246,8 @@ impl Link {
         let all=self.opened.lock().unwrap();
         self.finished.lock().unwrap().insert(alias);
         let count=all.get(&alias).map_or(0,|s|s.len() as u64);
+        drop(all);
+        self.cancel_queued(Some(alias));
         self.event(json!({"kind":"fence","alias":alias,"count":count}));
         count
     }
@@ -310,6 +325,15 @@ impl Link {
         if groups.next().await?.is_some(){return Err(SessionError::Duplicate);}
         let done=self.rx.lock().unwrap()[&66].life.done;
         self.event(json!({"kind":"report_suffix","received":count,"expected":n,"done":done}));
+        if let Some((_,code))=done {
+            match code {
+                2=>{},
+                3 if self.rx.lock().unwrap()[&66].life.cancelled=>return Err(SessionError::Serve(crate::serve::ServeError::Cancel)),
+                5=>return Err(SessionError::ProtocolViolation("expired".into())),
+                18=>return Err(SessionError::ProtocolViolation("invalid content".into())),
+                _=>return Err(SessionError::ProtocolViolation(format!("unexpected Done {code}"))),
+            }
+        }
         if count!=n && done.is_none_or(|(_,code)|code==message::PublishDoneCode::TrackEnded as u64) {
             return Err(SessionError::ProtocolViolation("short report stream".into()));
         }
@@ -326,6 +350,14 @@ impl Drop for StreamGuard {
         if settled.is_err() || self.0.i1_close(self.1,l.now()>l.drain).is_err(){l.revoke("settle_error");}
     }
 }
+fn error_class(e:&SessionError)->&'static str{
+    match e {
+        SessionError::RoleViolation|SessionError::ProtocolViolation(_)|SessionError::WrongSize|
+        SessionError::Duplicate|SessionError::Decode(_)|SessionError::Encode(_)=>"integrity",
+        SessionError::WebTransport(_)|SessionError::Serve(_)=>"transport",
+        _=>"unresolved",
+    }
+}
 struct RawGuard(Arc<Link>,u64,bool);
 impl Drop for RawGuard{
     fn drop(&mut self){
@@ -337,6 +369,9 @@ impl Link{
     pub(super) fn encoded(&self,msg:&Message,ok:bool){
         self.control(if ok {"encoded"}else{"encode_failed"},msg);
         if !ok{self.revoke("encode_failed");}
+    }
+    fn reserve_reader(&self,count:usize,id:u64)->bool{
+        count<16384 && self.active.lock().unwrap().insert(id)
     }
     pub(super) async fn receive_streams(self:&Arc<Self>,s:Subscriber)->Result<()>{
         let native=self.native()?;
@@ -354,7 +389,7 @@ impl Link{
                     };
                     let id=u64::from(stream.id());
                     self.event(json!({"kind":"raw_accept","stream":id}));
-                    if tasks.len()>=16384 || !self.active.lock().unwrap().insert(id){return Err(SessionError::TooManyRequests);}
+                    if !self.reserve_reader(tasks.len(),id){return Err(SessionError::TooManyRequests);}
                     let mut guard=RawGuard(self.clone(),id,false);
                     let subscriber=s.clone();
                     tasks.push(async move{
@@ -368,7 +403,7 @@ impl Link{
                             guard.0.event(json!({"kind":"prefix_read","stream":id}));
                             subscriber.recv_stream(reader).await
                         }.await;
-                        guard.0.event(json!({"kind":"rx_terminal","stream":id,"error":result.as_ref().err().map(|e|e.to_string())}));
+                        guard.0.event(json!({"kind":"rx_terminal","stream":id,"class":result.as_ref().err().map(error_class),"error":result.as_ref().err().map(|e|e.to_string())}));
                         guard.2=true;drop(guard);
                         result
                     });
@@ -390,6 +425,10 @@ impl Drop for IoGuard{
         if !self.2{self.0.event(json!({"kind":"io_end","work":self.1,"cancelled":true}));}
     }
 }
+fn keep_error(slot:&mut Option<SessionError>,res:Result<()>){
+    let error=slot;
+    if let Err(e)=res{error.get_or_insert(e);}
+}
 impl Session {
     // IO termination is scoped to this connection. A lost control stream
     // revokes readiness immediately, but cannot discard already readable data.
@@ -405,7 +444,7 @@ impl Session {
                     let mut guard=guard;
                     let res=work.await;
                     guard.2=true;drop(guard);
-                    link.event(json!({"kind":"io_end","work":$kind,"error":res.as_ref().err().map(|e|e.to_string())}));
+                    link.event(json!({"kind":"io_end","work":$kind,"class":res.as_ref().err().map(error_class),"error":res.as_ref().err().map(|e|e.to_string())}));
                     ($kind,res)
                 });
             }}
@@ -427,7 +466,7 @@ impl Session {
                 event=set.join_next()=>match event{
                     Some(Ok((kind,res)))=>{
                         l.revoke(kind);
-                        if let Err(e)=res{error.get_or_insert(e);}
+                        keep_error(&mut error,res);
                         if kind=="uni" && l.native()?.close_reason().is_some(){break;}
                     }
                     Some(Err(_))=>{l.revoke("panic");error=Some(SessionError::Internal);}
@@ -441,6 +480,8 @@ impl Session {
             if let Ok((_,Err(e)))=r{error.get_or_insert(e);continue;}
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
+        l.cancel_queued(None);
+        if let Err(e)=l.join_observers().await{error.get_or_insert(e);}
         if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
         l.event(json!({"kind":"io_stopped","active":l.active.lock().unwrap().len()}));
         error.map_or(Ok(()),Err)

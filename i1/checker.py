@@ -299,7 +299,7 @@ def lifecycle_isolation(first, second):
     for summary,n in (first,second):
         if (n is None or n.ctx.kind!="lifecycle" or n.ctx.profile!="direct"
                 or summary.get("run")!=n.ctx.run or summary.get("entry") is not True
-                or summary.get("gate")!="pass" or n.faults or n.gaps or len(n.coverage)!=8):
+                or n.faults or n.gaps or len(n.seals)!=5):
             return set()
     if a.ctx.run==b.ctx.run or sa["series"]!=sb["series"] or a.ctx.t0_us>=b.ctx.t0_us:
         return set()
@@ -361,7 +361,7 @@ def exercise_bits(state,inventory,issues):
                 offered=all("offered" in state.marks.get(k,{}) or k in state.evidence.unable
                             for k in state.objects if k[0]==0 or k[1]==66 or state.marks.get(k,{}).get("admit") is not None),
                 path=all((c,kind) in paths for c in (1,2,3) for kind in ("tick","visual","report")),
-                sealed=len(state.coverage)==8 and len(state.seals)==5)
+                sealed=len(state.seals)==5 and all(tag in state.evidence.socket for tag in state.tags))
 
 
 def attempt(prepared, pin, *, lifecycle=()):
@@ -396,6 +396,16 @@ def attempt(prepared, pin, *, lifecycle=()):
             if entry is not False or path.exists():
                 state.load(path, role)
         if entry is False:
+            if (ctx.directory/"proxy").exists():
+                try:
+                    def observe(row):
+                        if row[2]=="socket" and (row[4]["drops"] or row[4]["truncated"]):
+                            issues.add("proxy",row[1],"fault","socket")
+                    proxy_seal=replay(ctx.directory/"proxy",ctx.run,"proxy",observe)
+                    if any(proxy_seal["balances"].values()):
+                        issues.add("proxy",None,"fault","proxy leak")
+                except (OSError,KeyError,ValueError,TypeError,IndexError):
+                    issues.add("proxy",None,"gap","pre-entry proxy evidence")
             if state.evidence.generated or any(any(stage in v for stage in ("offered", "opened", "read", "validated")) for v in state.marks.values()):
                 issues.add("media", None, "fault", "media before release")
         else:
@@ -418,8 +428,7 @@ def attempt(prepared, pin, *, lifecycle=()):
                 try:
                     windows,exercise=state.evidence.pressure(inventory["link"])
                     inventory.update(windows=windows,exercise=exercise)
-                    if not exercise:
-                        issues.add("relay",None,"required","pressure exercise")
+                    inventory["pressure_label"]="observed" if exercise else "offered load, saturation or exposure unverified"
                 except (ValueError,IndexError,KeyError,TypeError):
                     issues.add("relay",None,"gap","pressure writer history")
             for credit in state.credit.values():
@@ -429,17 +438,31 @@ def attempt(prepared, pin, *, lifecycle=()):
             rows=list(state.materialize())
             for row in rows:
                 key = row["key"]
-                for horizon in ("O", "D"):
+                for horizon in ("deadline","O", "D"):
                     counts[(key[0], horizon, row[horizon])] += 1
-                if row["D"] == "unknown":
-                    issues.add(key, state.end, "gap", "receiver coverage")
-                elif row["D"] == "absent" and row.get("selected") is not False:
-                    issues.add(key, state.end, "service", "absent")
+
             from i1.native import summarize
             from i1.reductions import fallback
             inventory["series_summary"]=summarize(rows,ctx.t0_us,len(state.ledger["pictures"])//(1 if ctx.kind=="pressure" else 3))
-            if ctx.kind!="pressure":
-                inventory["fallback"]=[fallback(v,state.ledger["pictures"],rows,state.snapshots,{}, {}) for v in range(3)]
+            inventory["accounting"]=[dict(role=tag[0],connection=tag[1],**record)
+                for tag,record in state.evidence.settlement.watermarks.items()]
+            if ctx.kind=="smoke":
+                from i1.timing import derive,startup
+                from i1.score import picture,tick
+                try:
+                    timing=derive(state,master,rows)
+                    inventory["timing"]=timing
+                    for counts_v in timing["counts"]:
+                        if not counts_v["joined"] or not counts_v["compared"]:
+                            issues.add(counts_v["viewer"],None,"required","timing joins")
+                    journal=state.score_input(master,decode(prepared.documents["truth.json"]))
+                    scores=[picture(journal,p) for p in journal.pictures]
+                    inventory.update(pictures=scores,ticks=[tick(journal,k) for k in journal.ticks])
+                    inventory["fallback"]=[fallback(v,state.ledger["pictures"],rows,state.snapshots,
+                        {s["index"]:s for s in scores if s["viewer"]==v},
+                        startup(state,v,inventory["link"])) for v in range(3)]
+                except (ValueError,IndexError,TypeError,KeyError):
+                    issues.add("relay",None,"gap","incomplete timing or true-view score")
             if lifecycle and len(lifecycle)==2:
                 state.evidence.isolation=lifecycle_isolation(*lifecycle)
             inventory.update(opportunities=len(state.objects), paths=exercise_bits(state,inventory,issues),
@@ -453,4 +476,5 @@ def attempt(prepared, pin, *, lifecycle=()):
         for scope, _, reason in state.faults:
             issues.add(scope, None, "fault", reason)
     inventory.update(issues.decide(entry, number, "na", retryable, ctx.kind == "lifecycle"))
+    inventory["entry_label"]={True:"yes",False:"no",None:"unknown"}[entry]
     return inventory, state

@@ -22,3 +22,14 @@ pub mod serve;
 pub mod session;
 pub mod setup;
 pub mod watch;
+
+#[cfg(not(feature="i1"))]
+#[test]
+fn observer_size(){
+    use web_transport::quinn::quinn::ConnectionStats as Stats;
+    let dbg=format!("{:?}",Stats::default());
+    println!("N17 feature_off ConnectionStats size={} Debug includes i1={} includes i1_at={}",
+        std::mem::size_of::<Stats>(),dbg.contains("i1:"),dbg.contains("i1_at:"));
+    assert_eq!(std::mem::size_of::<Stats>(),568);
+    assert!(!dbg.contains("i1:") && !dbg.contains("i1_at:"));
+}

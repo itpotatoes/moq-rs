@@ -46,6 +46,11 @@ impl Fence {
         }
         Some(self.peers.entry(addr).or_default())
     }
+    fn close_identity(&mut self,id:u64,drops:u64)->io::Result<()>{
+        if self.inode!=id || drops<self.drops{return Err(io::ErrorKind::InvalidData.into());}
+        self.drops=drops;
+        Ok(())
+    }
     fn receive(&mut self,meta:&[RecvMeta],drain:bool){
         self.sequence+=1;
         self.batches+=1;
@@ -125,8 +130,7 @@ impl Socket {
         s.sequence+=1;
         s.at=now();
         let (id,drops)=identity(&self.io)?;
-        if s.inode!=id || drops<s.drops{return Err(io::ErrorKind::InvalidData.into());}
-        s.drops=drops;
+        s.close_identity(id,drops)?;
         Ok(s.clone())
     }
 }
@@ -214,6 +218,21 @@ mod tests {
         let hard=Transmit{contents:&[1;66000],..t};
         assert!(a.try_send(&hard).is_err());
         assert_eq!(a.snapshot().peers[&destination].failed.bytes,66000);
+    }
+    #[tokio::test]
+    async fn socket_boundaries(){
+        let local=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let peer=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let b=Socket::arm(&peer).unwrap();
+        local.send_to(&[1;8],peer.local_addr().unwrap()).unwrap();
+        let mut buf=[0;8];
+        let mut meta=[RecvMeta::default()];
+        std::future::poll_fn(|cx|b.poll_recv(cx,&mut [IoSliceMut::new(&mut buf)],&mut meta)).await.unwrap();
+        let mut fence=b.cutoff().unwrap();
+        assert_eq!(fence.truncated,1);
+        fence.close_identity(fence.inode,3).unwrap();
+        assert_eq!(fence.drops,3);
+        assert!(fence.close_identity(fence.inode,2).is_err());
     }
     #[test]
     fn segments_and_bounded_peer_identity(){

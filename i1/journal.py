@@ -55,6 +55,7 @@ class Evidence:
     receipts: list = field(default_factory=list)
     holes: list = field(default_factory=list)
     through: int = -1
+    observed_first: bool = False
     invalid: list = field(default_factory=list)
 
     @property

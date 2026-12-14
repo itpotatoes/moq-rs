@@ -134,6 +134,7 @@ impl Relay {
             (self.sink)(json!({"kind":"disconnect","viewer":v,"at":at,"seq":g.sequence()}));
             Ok(())
         })?;
+        if let Some(l)=&clone.tracks.output {l.cancel_queued(None);}
         clone.tracks.finish();
         Ok(())
     }
@@ -219,6 +220,9 @@ impl Relay {
                     }
                 }
                 for (key,data) in g.inventory(){
+                    // Live evidence has no proof of absence. Keep sealed negatives in fixtures only.
+                    let mut data=serde_json::to_value(data).map_err(|_|"clone")?;
+                    if !data["at_d"].is_null(){data["at_d"]["result"]=data["at_d"]["unsealed"].clone();}
                     (self.sink)(json!({"kind":"clone_state","viewer":viewer,"key":key,"at":at,"data":data}));
                 }
                 for charge in &g.charges{
@@ -383,9 +387,10 @@ impl Owner{
     pub async fn shutdown(mut self,deadline:u64)->Result<()>{
         let budget=Duration::from_micros(deadline.saturating_sub((self.clock)()));
         let mut panicked=false;
+        let mut cancelled=false;
         let mut failed=false;
         let joined=tokio::time::timeout(budget,async{
-            while let Some(res)=self.tasks.join_next().await{match res{Ok(bad)=>failed|=bad,Err(e)=>panicked|=e.is_panic()}}
+            while let Some(res)=self.tasks.join_next().await{match res{Ok(bad)=>failed|=bad,Err(e)=>{panicked|=e.is_panic();cancelled|=e.is_cancelled();}}}
         }).await;
         if joined.is_err(){
             self.tasks.abort_all();
@@ -394,8 +399,10 @@ impl Owner{
         for h in self.leases.drain(..){
             (self.sink)(json!({"kind":"lease","id":h.id,"add":false,"at":(self.clock)()}));drop(h);
         }
+        (self.sink)(json!({"kind":"owner_join","at":(self.clock)(),"active":self.active(),
+            "leases":self.leases.len(),"panic":panicked,"cancelled":cancelled,"failed":failed,"timeout":joined.is_err()}));
         if failed{return Err("child failure");}
-        if self.active()!=0||panicked||joined.is_err()||(self.clock)()>deadline{return Err("join budget");}
+        if self.active()!=0||panicked||cancelled||joined.is_err()||(self.clock)()>deadline{return Err("join budget");}
         Ok(())
     }
 }

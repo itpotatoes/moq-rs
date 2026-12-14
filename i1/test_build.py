@@ -532,7 +532,7 @@ class JoinAndScore(unittest.TestCase):
             a.coverage.update({("v0", 1), ("v1", 2)})
             for role in ("v0", "v1"):
                 a.seals[role] = {"through": D}
-            j = a.score_input(master, private)
+            j = a.score_input(master, private, fixture=True)
             self.assertEqual(len(j.ticks), 3780)
             self.assertEqual(len(j.pictures), 1260)
             self.assertEqual([tick(j, Member(v, 0, "a"), 17000000)["received"] for v in (0, 1)], [1, 0])

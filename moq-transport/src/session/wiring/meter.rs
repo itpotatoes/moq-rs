@@ -38,6 +38,7 @@ struct Job {
     start:Option<u64>,
     accepted:u64,
     reset:bool,
+    claimed:bool,
 }
 #[derive(Default)]
 pub(super) struct Meter {
@@ -63,7 +64,7 @@ impl Meter {
             self.media_bytes+=n;
             self.visual_count+=usize::from(class==0);
         }
-        self.jobs.insert(key,Job{class,offered:n,bound:stream,start:None,accepted:0,reset:false});
+        self.jobs.insert(key,Job{class,offered:n,bound:stream,start:None,accepted:0,reset:false,claimed:false});
         Ok(())
     }
     pub(super) fn poll_id(&mut self)->u64{self.poll+=1;self.poll}
@@ -91,7 +92,7 @@ impl Meter {
             [j.bound.unwrap(),a,a+j.accepted,0,0]
         }).collect()
     }
-    fn pending(&self,spans:&[[u64;5]])->Result<[[u64;5];3]>{
+    pub(super) fn pending(&self,spans:&[[u64;5]])->Result<[[u64;5];3]>{
         let mut pending=[[0;5];3];
         let mut spans=spans.iter();
         for j in self.jobs.values().filter(|j|!j.reset){
@@ -113,6 +114,17 @@ impl Meter {
     }
 }
 impl Link {
+    /// Record only timing at the sender. Masks stay in the private report record.
+    pub fn enqueue_report(&self,report:crate::i1::Report)->Result<[u8;32]>{
+        if self.relay || self.viewer!=Some(report.viewer) || report.run!=self.observer.run ||
+           report.generation_us<report.sample_us || report.generation_us>self.now(){
+            return Err(SessionError::RoleViolation);
+        }
+        self.event(json!({"kind":"report_sample","ordinal":report.j,"sample":report.sample_us,
+            "generation":report.generation_us}));
+        self.enqueue_object((66,0,report.j as u64),"report",32)?;
+        Ok(report.encode())
+    }
     /// Register at producer enqueue, before making the object visible to a track reader.
     pub fn enqueue_object(&self,key:Key,class:&str,n:usize)->Result<()>{
         if !self.relay || self.viewer.is_some() && self.gate.get().is_none(){
@@ -123,9 +135,10 @@ impl Link {
     pub(super) fn begin_output(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
         let mut meter=self.meter.lock().unwrap();
         let job=meter.jobs.get_mut(&key).ok_or(SessionError::InvalidRequestId)?;
-        if job.bound.is_some() || job.offered!=n as u64 || ["visual","tick","report"][job.class]!=class {
+        if job.claimed || job.reset || job.bound.is_some() || job.offered!=n as u64 || ["visual","tick","report"][job.class]!=class {
             return Err(SessionError::WrongSize);
         }
+        job.claimed=true;
         job.bound=stream;
         Ok(())
     }
@@ -135,6 +148,17 @@ impl Link {
         meter.register(key,kind,n as u64,stream)?;
         self.event(json!({"kind":"offer","job":key,"class":class,"n":n,"stream":stream}));
         Ok(())
+    }
+    /// Transfer and cancellation share the meter lock. Claimed jobs belong to Output.
+    pub(crate) fn cancel_queued(&self,alias:Option<u64>){
+        let mut meter=self.meter.lock().unwrap();
+        for (&key,j) in &mut meter.jobs{
+            if !j.claimed && j.offered>j.accepted && alias.is_none_or(|a|a==key.0){
+                let remaining=j.offered-j.accepted;
+                j.offered=j.accepted;
+                self.event(json!({"kind":"abandon","job":key,"bytes":remaining}));
+            }
+        }
     }
     /// Called by the connection owner. The inventory grid extends backwards
     /// from D in whole 10 ms slots through setup. Never backfill a missed bin.
@@ -147,13 +171,16 @@ impl Link {
                 tokio::time::sleep(std::time::Duration::from_micros(slot-now)).await;
                 continue;
             }
-            if now>self.drain{break;}
+            if now>self.drain{
+                self.sample(self.drain,true)?;
+                break;
+            }
             if now-slot>=10000{
                 let skipped=(now-slot)/10000;
                 self.event(json!({"kind":"skipped_samples","first":slot,"count":skipped}));
                 slot+=skipped*10000;
             }
-            self.sample(slot,false)?;
+            self.sample(slot,slot==self.drain)?;
             slot+=10000;
         }
         std::future::pending().await
@@ -162,14 +189,14 @@ impl Link {
     pub fn sample(&self,scheduled:u64,fence:bool)->Result<()>{
         let connection=self.native()?;
         let mut meter=self.meter.lock().unwrap();
-        let (stats,spans,rows,lost)=raw::ConnectionStats::i1_sample_at(self.observer.clock,meter.ranges(),||raw::Connection::stats(connection));
-        let actual=stats.i1_at.ok_or(SessionError::Internal)?;
+        let (stats,spans,rows,lost,observed,stamp)=raw::ConnectionStats::i1_sample_at(self.observer.clock,meter.ranges(),||raw::Connection::stats(connection));
+        let actual=stamp.ok_or(SessionError::Internal)?;
         let pending=meter.pending(&spans)?;
         let duplicate=!fence && meter.sample.is_some_and(|prev|scheduled<=prev);
         let missed=if fence{0}else{meter.sample.map_or(0,|prev|scheduled.saturating_sub(prev)/10000).saturating_sub(1)};
         if !fence{meter.sample=Some(scheduled);}
         let mut cumulative=[0;16];
-        cumulative[..7].copy_from_slice(&stats.i1[..7]);
+        cumulative[..7].copy_from_slice(&observed[..7]);
         cumulative[7..].copy_from_slice(&[stats.udp_tx.bytes,stats.udp_tx.datagrams,stats.udp_rx.bytes,
             stats.udp_rx.datagrams,stats.path.lost_packets,stats.path.lost_bytes,stats.frame_tx.data_blocked,
             stats.frame_tx.stream_data_blocked,stats.frame_tx.ping]);
@@ -182,16 +209,35 @@ impl Link {
             meter.branch+=1;
             self.event(json!({"kind":"quinn_branch","seq":meter.branch,"event":row}));
         }
-        self.event(json!({"kind":"stats","scheduled":scheduled,"actual":actual,"inventory":fence,
-            "cumulative":cumulative,"delta":delta,"a6":stats.a6,"flight":stats.i1[7],
+        // Positive range deltas only. The summary closes this ordered set.
+        let mut ranges=0;
+        for span in spans.iter().filter(|s|s[3]+s[4]>0){
+            self.event(json!({"kind":"pending_range","actual":actual,"span":span}));
+            ranges+=1;
+        }
+        self.event(json!({"kind":"stats","ranges":ranges,"scheduled":scheduled,"actual":actual,"inventory":fence,
+            "cumulative":cumulative,"delta":delta,"a6":stats.a6,"flight":observed[7],
             "cwnd":stats.path.cwnd,"rtt_us":stats.path.rtt.as_micros() as u64,"pending":pending,
             "lost":lost,"duplicate":duplicate,"missed":missed,
             "in_bin":actual>=scheduled && actual-scheduled<10000}));
         self.event(json!({"kind":"writer_interval","scheduled":scheduled,"actual":actual,
             "classes":std::mem::take(&mut meter.traffic)}));
-        if stats.a6[..4]!=[16384;4] || lost>0{return Err(SessionError::RoleViolation);}
-        Ok(())
+        check_sample(&stats.a6,lost)
     }
+}
+fn check_sample(grants:&[u64],lost:u64)->Result<()>{
+    if grants[..4]!=[16384;4] || lost>0{return Err(SessionError::RoleViolation);}
+    Ok(())
+}
+#[test]
+fn installed_grant_in_each_direction(){
+    for i in 0..4{
+        let mut a=[16384;4];
+        a[i]=16383;
+        assert!(check_sample(&a,0).is_err());
+    }
+    assert!(check_sample(&[16384;4],1).is_err());
+    check_sample(&[16384;4],0).unwrap();
 }
 
 #[cfg(test)]

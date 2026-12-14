@@ -136,6 +136,7 @@ async fn handle_drop_fence_and_done_audit(){
     let (h,_)=tokio::join!(open.subscribe_open(w),drive);
     l.lookup(0,7,&r.info,0).unwrap();
     drop(h.unwrap());
+    assert!(l.rx.lock().unwrap()[&0].life.cancelled);
     assert!(matches!(q.pop().await,Some(Message::Unsubscribe(_))));
     drop(StreamGuard(s.clone(),0,7));
     s.recv_message(done(0,1).into()).unwrap();
@@ -402,6 +403,7 @@ async fn namespace_leases_partial_latches_and_sparse_resume(){
         viewer.with(|s|{assert_eq!(s.gate().jobs(),0);assert_eq!(s.gate().waiting(),(0,0));Ok(())}).unwrap();
     }
     let rows=rows.lock().unwrap();
+    assert!(rows.iter().any(|e|e["kind"]=="owner_join" && e["active"]==0 && e["leases"]==0));
     assert!(rows.iter().any(|e|e["cause"]=="namespace closed"));
     assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==true).count(),33);
     assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==false).count(),33);
@@ -600,4 +602,180 @@ fn reserved_seal_on_consumer_failure(){
     let seal:Value=serde_json::from_slice(&bytes).unwrap();
     assert_eq!(seal[0]["status"],"failed");
     assert_eq!(seal[0]["attempted"]["receipt"],1);
+}
+
+#[tokio::test]
+async fn reject_short_status_3() {
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap();
+    let(mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    let mut data=output::framing(66,0,0,32,true).unwrap();
+    let framing=data.len();
+    data.extend_from_slice(&record(0,0).encode()[..9]);
+    let (tx,mut reader)=Reader::script(6);
+    reader.observe(l.clone());
+    tx.send(data.into()).await.unwrap();
+    tx.send(record(0,0).encode()[9..].to_vec().into()).await.unwrap();
+    drop(tx);
+    s.clone().recv_stream(reader).await.unwrap();
+    let mut msg=done(66,1); msg.status_code=3; s.recv_message(msg.into()).unwrap();
+    let result=l.drain_reports(r,T,420,None).await;
+    let retire=s.i1_retire(66);
+    let rows=rows.lock().unwrap();
+    let counted=rows.iter().filter(|r|r["kind"]=="input_span").map(|r|r["read"].as_u64().unwrap_or(0)).sum::<u64>();
+    let limits=rows.iter().find(|r|r["kind"]=="limits").unwrap();
+    assert_eq!((result.is_err(),retire.is_err(),counted,limits["peer_limit"].as_u64()),(true,true,(framing+32) as u64,Some(100)));
+}
+
+#[tokio::test]
+async fn reject_short_status_5() {
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap();
+    let(mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    let mut data=output::framing(66,0,0,32,true).unwrap();
+    let framing=data.len();
+    data.extend_from_slice(&record(0,0).encode()[..9]);
+    let (tx,mut reader)=Reader::script(6);
+    reader.observe(l.clone());
+    tx.send(data.into()).await.unwrap();
+    tx.send(record(0,0).encode()[9..].to_vec().into()).await.unwrap();
+    drop(tx);
+    s.clone().recv_stream(reader).await.unwrap();
+    let mut msg=done(66,1); msg.status_code=5; s.recv_message(msg.into()).unwrap();
+    let result=l.drain_reports(r,T,420,None).await;
+    let retire=s.i1_retire(66);
+    let rows=rows.lock().unwrap();
+    let counted=rows.iter().filter(|r|r["kind"]=="input_span").map(|r|r["read"].as_u64().unwrap_or(0)).sum::<u64>();
+    let limits=rows.iter().find(|r|r["kind"]=="limits").unwrap();
+    assert_eq!((result.is_err(),retire.is_err(),counted,limits["peer_limit"].as_u64()),(true,true,(framing+32) as u64,Some(100)));
+}
+
+#[tokio::test]
+async fn reject_short_status_18() {
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap();
+    let(mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    let mut data=output::framing(66,0,0,32,true).unwrap();
+    let framing=data.len();
+    data.extend_from_slice(&record(0,0).encode()[..9]);
+    let (tx,mut reader)=Reader::script(6);
+    reader.observe(l.clone());
+    tx.send(data.into()).await.unwrap();
+    tx.send(record(0,0).encode()[9..].to_vec().into()).await.unwrap();
+    drop(tx);
+    s.clone().recv_stream(reader).await.unwrap();
+    let mut msg=done(66,1); msg.status_code=18; s.recv_message(msg.into()).unwrap();
+    let result=l.drain_reports(r,T,420,None).await;
+    let retire=s.i1_retire(66);
+    let rows=rows.lock().unwrap();
+    let counted=rows.iter().filter(|r|r["kind"]=="input_span").map(|r|r["read"].as_u64().unwrap_or(0)).sum::<u64>();
+    let limits=rows.iter().find(|r|r["kind"]=="limits").unwrap();
+    assert_eq!((result.is_err(),retire.is_err(),counted,limits["peer_limit"].as_u64()),(true,true,(framing+32) as u64,Some(100)));
+}
+
+#[test]
+fn endpoint_guards(){
+    let mut err=None;
+    keep_error(&mut err,Err(SessionError::RoleViolation));
+    keep_error(&mut err,Err(SessionError::Internal));
+    assert!(matches!(err,Some(SessionError::RoleViolation)));
+    let l=link();
+    assert!(l.treatment("/",None,Some("moqt-16"),"cubic"));
+    assert!(!l.treatment("/x",None,Some("moqt-16"),"cubic"));
+    assert!(!l.treatment("/",Some("x"),Some("moqt-16"),"cubic"));
+    assert!(!l.treatment("/",None,Some("other"),"cubic"));
+    assert!(!l.treatment("/",None,Some("moqt-16"),"bbr"));
+    assert!(!l.reserve_reader(16384,6));
+    assert!(l.reserve_reader(16383,6));
+    assert!(!l.reserve_reader(1,6));
+    l.finish_binding(2);
+    assert!(l.opened(2,3,0).is_err());
+    let ids=RequestId::new(1,100,100,0);
+    ids.attach(l.clone()).unwrap();
+    let (mut q,_rx)=Queue::default().split();
+    assert!(ids.enqueue(&mut q,publish(0).into()).is_err() && ids.failed());
+    assert!(!l.live());
+}
+#[tokio::test]
+async fn incoming_route_and_completion(){
+    let l=link();
+    let(mut s,_q)=incoming(&l);
+    let mut b=BytesMut::new();
+    Message::Publish(publish(1)).encode(&mut b).unwrap();
+    let res=Session::run_recv(Reader::fixture(b),None,Some(s.clone()),None,s.request_id.clone(),
+                              PendingRequests::default(),l.session).await;
+    assert!(matches!(res,Err(SessionError::RoleViolation)) && !l.live());
+    let t=Arc::new(Track::new(namespace(RUN,true),"view.v0"));
+    l.bind(66,&t,true,true).unwrap();
+    l.lookup(66,6,&t,0).unwrap();
+    {
+        let mut rx=l.rx.lock().unwrap();
+        let r=rx.get_mut(&66).unwrap();
+        r.life.settle(6).unwrap();
+        r.life.close(true).unwrap();
+        r.validated=true;
+    }
+    l.complete(6,0,T);
+    assert!(s.i1_retire(66).is_err());
+}
+
+#[test]
+fn grants_release_and_reset(){
+    let (events,ranges)=raw::ConnectionStats::i1_credit_probe();
+    assert_eq!(events.iter().map(|e|e[2]).collect::<Vec<_>>(),[3,3,1,4,1,5]);
+    assert_eq!(events[5][6],7);
+    assert_eq!(events[1][5..7],[2,1]);
+    assert_eq!(events[3][3],2);
+    assert_eq!(ranges,vec![[2,0,12,0,0],[6,0,12,0,0]]);
+}
+#[test]
+fn host_epoch(){
+    let clock=moq_native_ietf::quic::clock_monotonic_us;
+    let host=clock();
+    let l=Observer::new(1,clock,Arc::new(|_|{})).link(false,None,"127.0.0.1:47801".parse().unwrap(),host+100).unwrap();
+    assert!(l.now()>=host);
+    println!("I1_CLOCK {}",l.now());
+}
+
+#[test]
+fn lag_is_offline_only(){
+    for delay in 0..=1 {
+        let v=Viewer::new(RUN,0,T,vec![0xffff;30]).unwrap();
+        let cutoff=g(T,4);
+        v.with(|s|{
+            for j in 0..=3 {
+                let mut r=record(0,j);
+                r.read_us=cutoff;
+                s.commit(r,||cutoff+if j==0{0}else{delay})?;
+            }
+            s.wake(||cutoff+2)?;
+            let snap=&s.snapshots()[4];
+            assert_eq!(snap.winner,Some(if delay==0{1}else{0}));
+            assert_eq!(snap.eligible,if delay==0{vec![0,1]}else{vec![0]});
+            Ok(())
+        }).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn cancelled_owner_cannot_clear(){
+    let mut owner=Owner::new(Arc::new(|_|{}),||10);
+    let task=owner.spawn("lease",std::future::pending::<std::result::Result<(),&str>>()).unwrap();
+    task.abort();
+    assert_eq!(owner.shutdown(1000010).await,Err("join budget"));
 }
