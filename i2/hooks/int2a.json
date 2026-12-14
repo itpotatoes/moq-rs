@@ -55,11 +55,11 @@
     {
       "id": "int2a_report_fifo",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 116,
+      "line": 124,
       "matches": 1,
       "occurrence": 0,
-      "before": "|_|committed=true",
-      "after": "|_|committed=false",
+      "before": "committed.ok_or(\"uncommitted FIFO\")",
+      "after": "committed.filter(|_|false).ok_or(\"uncommitted FIFO\")",
       "control_keys": "w2_role",
       "assertion": "integrated::tests::all_arms",
       "reason": "drop the FIFO commit callback",
@@ -75,7 +75,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:110:13",
+      "failure_reason": "assertion `left == right` failed: initial FIFO commitment"
     },
     {
       "id": "int2a_prebind",
@@ -375,7 +377,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst",
-          "i2/tests/integration/test_capture_bridge.py:65",
+          "i2/tests/integration/test_capture_bridge.py:105",
           "ValueError not raised"
         ]
       ]
@@ -407,7 +409,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket",
-          "i2/tests/integration/test_capture_bridge.py:55",
+          "i2/tests/integration/test_capture_bridge.py:95",
           "ValueError not raised"
         ]
       ]
@@ -439,7 +441,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_availability",
-          "i2/tests/integration/test_capture_bridge.py:72",
+          "i2/tests/integration/test_capture_bridge.py:112",
           "ValueError not raised"
         ]
       ]
@@ -535,7 +537,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -567,7 +569,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -599,7 +601,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -631,7 +633,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -663,7 +665,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -695,7 +697,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_raw_joins",
-          "i2/tests/integration/test_join.py:145",
+          "i2/tests/integration/test_join.py:147",
           "ValueError not raised"
         ]
       ]
@@ -727,7 +729,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_coverage",
-          "i2/tests/integration/test_join.py:159",
+          "i2/tests/integration/test_join.py:200",
           "14 != 21"
         ]
       ]
@@ -836,7 +838,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_analysis",
-          "i2/tests/integration/test_join.py:170",
+          "i2/tests/integration/test_join.py:208",
           "ValueError not raised"
         ]
       ]
@@ -868,7 +870,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_cost",
-          "i2/tests/integration/test_accounting.py:63",
+          "i2/tests/integration/test_accounting.py:71",
           "Lists differ: [('down0', 'datagrams', 2400), ('down0', 'B', 2)] != [('down0', 'B', 2400), ('down0', 'datagrams', 2)]"
         ]
       ]
@@ -900,7 +902,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
-          "i2/tests/integration/test_accounting.py:26",
+          "i2/tests/integration/test_accounting.py:34",
           "ValueError not raised"
         ]
       ]
@@ -932,7 +934,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_panel",
-          "i2/tests/integration/test_accounting.py:44",
+          "i2/tests/integration/test_accounting.py:52",
           "0 != 1"
         ]
       ]
@@ -964,7 +966,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -996,7 +998,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1028,7 +1030,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1060,7 +1062,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1092,7 +1094,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1124,7 +1126,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1156,7 +1158,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]
@@ -1188,7 +1190,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:196",
+          "i2/tests/integration/test_join.py:267",
           "ValueError not raised"
         ]
       ]

@@ -19,10 +19,10 @@ DEPENDENCY = {"check_class", "witness", "input_or_action", "direction", "viewer"
 # W1 base registry, excluding refreshable line numbers. A retirement needs
 # explicit review and a corresponding pin change. The two historical pairs
 # sharing I1 edits remain grandfathered in this exact inventory only.
-HISTORICAL = "63922dbd43db54cf52b967be05c87b25ce8e67463611ce301b40087477d759f9"
+HISTORICAL = "0a1098e9c37bb3c607d2185434b03920491891ea65b78659d45dc2cd5f0e13a9"
 
 
-OWNED = "7b868953102f91b3d0e4ec79c53bcad4c1a3f35915b7523f1470bc55dbee850c"
+OWNED = "5d5c5ee103420d49fcb67186de55255f331cf84d58e33cc11904c17a114f7933"
 
 
 def fingerprint(rows, deferred):
@@ -105,7 +105,7 @@ def merge(root=ROOT, check=False):
     for path in sorted((root/"i2/hooks").glob("*.json")):
         fragment = decode(path.read_bytes())
         owner = fragment["owner"]
-        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B|INT2A", owner)
+        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B|INT2A|INT_FIX1", owner)
                 and path.stem == owner.lower(), "fragment version or owner")
         for item in fragment["kept"]:
             key = item["id"]

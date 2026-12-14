@@ -1,0 +1,1972 @@
+{
+  "version": "mv.i2.hooks.1",
+  "owner": "INT_FIX1",
+  "kept": [
+    {
+      "id": "intfix_answers",
+      "path": "i2/capture/integrate.py",
+      "before": "values(\"sub_response\", \"id\") == Counter",
+      "after": "True or values(\"sub_response\", \"id\") == Counter",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 949,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "omit all responses",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "omit all responses",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_attestation",
+      "path": "i2/replay/__init__.py",
+      "before": "all(attested(name, r) for r in evidence)",
+      "after": "True",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 228,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:183",
+          "1 != 2"
+        ]
+      ],
+      "reason": "certify a family from generic evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "certify a family from generic evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_batch",
+      "path": "i2/capture/storage.py",
+      "before": "sessions*(2*ceil(32768/6)",
+      "after": "sessions*(ceil(32768/6)",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_simultaneous",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 71,
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Capture.test_simultaneous",
+          "i2/tests/capture/test_capture.py:556",
+          "27248 != 49096"
+        ]
+      ],
+      "reason": "drop a simultaneous tail producer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_simultaneous",
+        "input_or_action": "drop a simultaneous tail producer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_bin",
+      "path": "i2/analysis/cost.py",
+      "before": "at = r.at_us if r.bin_start_us is None else r.bin_start_us",
+      "after": "at = r.at_us",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_cost",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 250,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_cost",
+          "i2/tests/integration/test_accounting.py:81",
+          "Lists differ: [{'bin': 4, 'observed': 2400}] != [{'bin': 3, 'observed': 2400}]"
+        ]
+      ],
+      "reason": "charge at export instead of acquisition",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_cost",
+        "input_or_action": "charge at export instead of acquisition",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_cap",
+      "path": "i2/capture/storage.py",
+      "before": "self.media, self.setup, 1536*MIB",
+      "after": "self.media, self.setup, ATTEMPT",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 39,
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Capture.test_quota",
+          "i2/tests/capture/test_capture.py:594",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "replace the media ceiling by the attempt ceiling",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_quota",
+        "input_or_action": "replace the media ceiling by the attempt ceiling",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_checks",
+      "path": "i2/integration.py",
+      "before": "checks[address] = item",
+      "after": "pass",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_first",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 229,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_first",
+          "i2/tests/integration/test_accounting.py:30",
+          "Lists differ: ['CLEAN', 'CLEAN', 'CLEAN'] != ['UNKNOWN', 'UNKNOWN', 'UNKNOWN']"
+        ]
+      ],
+      "reason": "discard replay checks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_first",
+        "input_or_action": "discard replay checks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_count",
+      "path": "i2/capture/integrate.py",
+      "before": "x[\"count\"] == live[category] <=",
+      "after": "live[category] <=",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 940,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_native_corruption",
+          "i2/tests/integration/test_join.py:283",
+          "ValueError not raised : sub_task"
+        ]
+      ],
+      "reason": "lose the task count readback",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+        "input_or_action": "lose the task count readback",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_dequeued",
+      "path": "i2/replay/work.py",
+      "before": "stamp(fence.record.order) <= stamp(reservations[1].order)",
+      "after": "stamp(fence.record.order) == stamp(reservations[1].order)",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 193,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:331",
+          "Items in the first set but not the second:"
+        ]
+      ],
+      "reason": "reject a later release of a dequeued lease",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "reject a later release of a dequeued lease",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_derive",
+      "path": "i2/integration.py",
+      "before": "capture.issues.append((role, n, \"missing_meter\"))",
+      "after": "pass",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_analysis",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 305,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_analysis",
+          "i2/tests/integration/test_join.py:214",
+          "1 != 9"
+        ]
+      ],
+      "reason": "omit missing-meter evidence at the production join",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_analysis",
+        "input_or_action": "omit missing-meter evidence at the production join",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_direction",
+      "path": "i2/integration.py",
+      "before": "incoming if action in (\"read\", \"unread\") else hop",
+      "after": "hop",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_cost",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 261,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_cost",
+          "i2/tests/integration/test_accounting.py:74",
+          "Items in the first set but not the second:"
+        ]
+      ],
+      "reason": "assign reads to the sending direction",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_cost",
+        "input_or_action": "assign reads to the sending direction",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_disposal",
+      "path": "i2/capture/integrate.py",
+      "before": "transport_disposal=target",
+      "after": "transport_disposal=disposal.ref",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 858,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+          "i2/tests/integration/test_capture_bridge.py:40",
+          "16 not less than or equal to 11"
+        ]
+      ],
+      "reason": "point at the unrelated disposal ordinal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+        "input_or_action": "point at the unrelated disposal ordinal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_dispose",
+      "path": "i2/replay/work.py",
+      "before": "if dynamic and not disposal:",
+      "after": "if dynamic:",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 315,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:330",
+          "Items in the first set but not the second:"
+        ]
+      ],
+      "reason": "fence the mandatory reset",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "fence the mandatory reset",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_duration",
+      "path": "i2/cursor.py",
+      "before": "d.verdict == \"CLEAN\" and outcome.actual_media_us != 14_000_000",
+      "after": "False",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 163,
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+          "i2/tests/plan/test_cursor.py:169",
+          "None != 'inconsistent_release'"
+        ]
+      ],
+      "reason": "permit a short CLEAN release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "permit a short CLEAN release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_eligible",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "before": "\"state\":\"eligible\",\"id\":id",
+      "after": "\"state\":\"available\",\"id\":id",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:180:13",
+      "failure_reason": "assertion `left == right` failed: eligible re-entry",
+      "line": 147,
+      "reason": "drop the physical re-entry eligibility witness",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "drop the physical re-entry eligibility witness",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_empty",
+      "path": "i2/cursor.py",
+      "before": "outcome.actual_media_us == 0 and not outcome.zero_production",
+      "after": "False",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 165,
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+          "i2/tests/plan/test_cursor.py:169",
+          "None != 'inconsistent_release'"
+        ]
+      ],
+      "reason": "accept no production without a zero proof",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "accept no production without a zero proof",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_facts",
+      "path": "i2/integration.py",
+      "before": "[f for a, f in history if a == first] == [facts]",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_first",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 339,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_first",
+          "i2/tests/integration/test_accounting.py:31",
+          "\"entry history\" does not match \"first entry binding\""
+        ]
+      ],
+      "reason": "detach the first entry from its facts",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_first",
+        "input_or_action": "detach the first entry from its facts",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_fifo_at",
+      "path": "i2/capture/integrate.py",
+      "before": "order(fifo, \"viewer\").as_dict() == x[\"order\"]",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 702,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_native_corruption",
+          "i2/tests/integration/test_join.py:283",
+          "ValueError not raised : sub_fifo"
+        ]
+      ],
+      "reason": "accept a mismatched raw FIFO order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+        "input_or_action": "accept a mismatched raw FIFO order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_fifo_binding",
+      "path": "i2/replay/work.py",
+      "before": "stream is not None and stream == p.stream",
+      "after": "True",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 244,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+          "i2/tests/replay/test_findings.py:116",
+          "'fifo_binding' not found in set"
+        ]
+      ],
+      "reason": "ignore stream mismatch",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+        "input_or_action": "ignore stream mismatch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_fifo_bytes",
+      "path": "i2/capture/integrate.py",
+      "before": "bytes(fifo[\"bytes\"]) == payload",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 702,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_native_corruption",
+          "i2/tests/integration/test_join.py:283",
+          "ValueError not raised : sub_fifo"
+        ]
+      ],
+      "reason": "ignore a corrupted report payload",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+        "input_or_action": "ignore a corrupted report payload",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_fifo_clock",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "before": "at_us:o.at_us,seq:o.seq",
+      "after": "at_us:o.at_us+1,seq:o.seq",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:136:13",
+      "failure_reason": "assertion `left == right` failed: FIFO clock",
+      "line": 123,
+      "reason": "delay the committed FIFO timestamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "delay the committed FIFO timestamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_fifo_order",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "before": "seq:o.seq,domain:\"viewer\"",
+      "after": "seq:o.seq+1,domain:\"viewer\"",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:135:13",
+      "failure_reason": "assertion `left == right` failed: FIFO ordinal",
+      "line": 123,
+      "reason": "alter the commit ordinal at FIFO insertion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "alter the commit ordinal at FIFO insertion",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_generation",
+      "path": "i2/replay/__init__.py",
+      "before": "len(produced) == len(expected) and set(produced) == expected",
+      "after": "True",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 222,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:183",
+          "1 != 2"
+        ]
+      ],
+      "reason": "allow an empty generation inventory",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "allow an empty generation inventory",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_grade",
+      "path": "i2/integration.py",
+      "before": "not summary[status]",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 61,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+          "i2/tests/integration/test_link.py:82",
+          "Lists differ: [] != [('media_pending', 'unknown')]"
+        ]
+      ],
+      "reason": "ignore pending service evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+        "input_or_action": "ignore pending service evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_handed",
+      "path": "i2/capture/integrate.py",
+      "before": "require(Counter((sid, obj, count)",
+      "after": "require(True or Counter((sid, obj, count)",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 986,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "drop every handoff",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "drop every handoff",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_history",
+      "path": "i2/validity/__init__.py",
+      "before": "attempt.number != len(previous)+1",
+      "after": "False",
+      "assertion": "i2.tests.replay.test_validity.Validity.test_setup",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 329,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_setup",
+          "i2/tests/replay/test_validity.py:111",
+          "Attempt(slot=Slot(fixture=<Fixture.COMPARISON: 'comparison.v1'>, arm=<Arm.SUB: 'SUB'>, profile=<Profile.STEP: 'Step'>, speed=<Speed.V2: 'V2' ... sha256=8c3eba6cdd03b66a447f012f71a57bdcf41175e4429f86237e0c4639dbd96824"
+        ]
+      ],
+      "reason": "skip the first attempt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_validity.Validity.test_setup",
+        "input_or_action": "skip the first attempt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_inventory",
+      "path": "i2/capture/integrate.py",
+      "before": "orders(\"sub_permission\") == orders(\"sub_poll_span\")",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 963,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "skip permission inventory",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "skip permission inventory",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_isolate",
+      "path": "i2/validity/__init__.py",
+      "before": "boundary.closed(s.start_us, certified or {})",
+      "after": "True",
+      "assertion": "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 264,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+          "i2/tests/replay/test_validity.py:66",
+          "'CLEAN' != 'FAULT'"
+        ]
+      ],
+      "reason": "accept unproved isolation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+        "input_or_action": "accept unproved isolation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_join_order",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "before": "let order=self.line.at(at)?;",
+      "after": "let order=self.line.stamp()?;",
+      "assertion": "integrated::tests::inclusive_catalogue_latch",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:268:5",
+      "failure_reason": "assertion `left == right` failed: Join retained J",
+      "line": 68,
+      "reason": "restamp the join after the latch",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::inclusive_catalogue_latch",
+        "input_or_action": "restamp the join after the latch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_latch",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "before": "let latched=j.latched;",
+      "after": "let latched=false;",
+      "assertion": "integrated::tests::inclusive_catalogue_latch",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:263:5",
+      "failure_reason": "assertion `left == right` failed: J advanced after latch",
+      "line": 303,
+      "reason": "drop the latched catalogue decision at J",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::inclusive_catalogue_latch",
+        "input_or_action": "drop the latched catalogue decision at J",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_latch_count",
+      "path": "i2/capture/integrate.py",
+      "before": "require(Counter(x[\"group\"] for _, _, x in kinds[\"sub_join\"]",
+      "after": "require(True or Counter(x[\"group\"] for _, _, x in kinds[\"sub_join\"]",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 958,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_native_corruption",
+          "i2/tests/integration/test_join.py:283",
+          "ValueError not raised : sub_join"
+        ]
+      ],
+      "reason": "ignore a missing positive latch",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+        "input_or_action": "ignore a missing positive latch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_lease",
+      "path": "i2/replay/work.py",
+      "before": "stamp(release[0].record.order) < stamp(reservations[1].order)",
+      "after": "True",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 191,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:333",
+          "'physical_charges' not found in set()"
+        ]
+      ],
+      "reason": "accept a reservation ending before the writer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "accept a reservation ending before the writer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_lock",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "before": "let _state=link.output_guard();",
+      "after": "let _state=();",
+      "assertion": "tick_waits_for_meter_inside_admission",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "moq-transport/src/session/wiring/output.rs:816:5",
+      "failure_reason": "tick took meter before admission guard",
+      "line": 195,
+      "reason": "take the meter without the admission guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tick_waits_for_meter_inside_admission",
+        "input_or_action": "take the meter without the admission guard",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_m6",
+      "path": "i2/replay/meter.py",
+      "before": "if not t.check(\"pressure\", bool(bound)",
+      "after": "if not t.check(\"pressure\", True",
+      "assertion": "i2.tests.replay.test_meter.Meter.test_m6",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 60,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:49",
+          "True is not false"
+        ]
+      ],
+      "reason": "skip M6 operand binding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_meter.Meter.test_m6",
+        "input_or_action": "skip M6 operand binding",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_missing_charge",
+      "path": "i2/replay/work.py",
+      "before": "True if unclaimed else None",
+      "after": "True if unclaimed else True",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 196,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:332",
+          "'physical_charges' not found in set"
+        ]
+      ],
+      "reason": "accept missing reservations",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "accept missing reservations",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_observed",
+      "path": "i2/link/suite.py",
+      "before": "dict(completion=signed, at=observed)",
+      "after": "dict(completion=signed, at=completed)",
+      "assertion": "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 315,
+      "failure_sites": [
+        [
+          "i2.tests.link.test_fixes.History.test_post_write_wall",
+          "i2/tests/link/test_fixes.py:284",
+          "20000002 != 20000003"
+        ]
+      ],
+      "reason": "use the earlier completion timestamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_post_write_wall",
+        "input_or_action": "use the earlier completion timestamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_overrun",
+      "path": "i2/cursor.py",
+      "before": "outcome.actual_media_us > 14_000_000",
+      "after": "False",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 164,
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+          "i2/tests/plan/test_cursor.py:169",
+          "None != 'inconsistent_release'"
+        ]
+      ],
+      "reason": "accept an overrun",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "accept an overrun",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_partial",
+      "path": "i2/analysis/cost.py",
+      "before": "r.wire_B-size, app=False",
+      "after": "r.wire_B, app=False",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 380,
+      "failure_sites": [
+        [
+          "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+          "i2/tests/analysis/test_accounting.py:141",
+          "Tuples differ: (9, 16) != (9, 7)"
+        ]
+      ],
+      "reason": "charge the unsent control suffix twice",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "charge the unsent control suffix twice",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_persistent",
+      "path": "i2/capture/integrate.py",
+      "before": "values(\"PersistentInstall\", \"id\") == Counter(range(2, 66, 2))",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 946,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "skip the persistent reader inventory",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "skip the persistent reader inventory",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_physical_limit",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "before": "(!live || start>link.drain)",
+      "after": "(!live)",
+      "assertion": "persistent_visual_permission_after_meter_wait",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "moq-transport/src/session/wiring/output.rs:876:9",
+      "failure_reason": "assertion `left == right` failed: physical permission after meter wait",
+      "line": 113,
+      "reason": "allow a late physical writer to start",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "persistent_visual_permission_after_meter_wait",
+        "input_or_action": "allow a late physical writer to start",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_physical_time",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "before": "drive(order.at_us,&mut meter,Some(order))",
+      "after": "drive(_order.at_us,&mut meter,Some(order))",
+      "assertion": "persistent_visual_permission_after_meter_wait",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "moq-transport/src/session/wiring/output.rs:876:9",
+      "failure_reason": "assertion `left == right` failed: physical permission after meter wait",
+      "line": 168,
+      "reason": "reuse the pre-meter dispatch timestamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "persistent_visual_permission_after_meter_wait",
+        "input_or_action": "reuse the pre-meter dispatch timestamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_post_fence",
+      "path": "i2/replay/work.py",
+      "before": "if dynamic and not disposal:",
+      "after": "if False:",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 315,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:334",
+          "'poll_permission' not found in set()"
+        ]
+      ],
+      "reason": "allow post-fence payload progress",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "allow post-fence payload progress",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_prerequisite",
+      "path": "i2/capture/integrate.py",
+      "before": "expected == Counter((x[\"group\"], x[\"input\"])",
+      "after": "True or expected == Counter((x[\"group\"], x[\"input\"])",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 956,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "\"prerequisite inventory\" does not match \"latch inventory\""
+        ]
+      ],
+      "reason": "ignore missing SUB prerequisites",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "ignore missing SUB prerequisites",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_queued",
+      "path": "i2/replay/work.py",
+      "before": "cancelled if dynamic else",
+      "after": "False if dynamic else",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 194,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+          "i2/tests/replay/test_findings.py:329",
+          "Items in the first set but not the second:"
+        ]
+      ],
+      "reason": "ignore the witnessed queued cancellation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
+        "input_or_action": "ignore the witnessed queued cancellation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_raw_poll",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "before": "(!live || start>link.drain)",
+      "after": "(start>link.drain)",
+      "assertion": "revoked_writer_never_invokes_raw",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "moq-transport/src/session/wiring/output.rs:723:5",
+      "failure_reason": "revoked raw poll",
+      "line": 113,
+      "reason": "allow a revoked writer to poll",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "revoked_writer_never_invokes_raw",
+        "input_or_action": "allow a revoked writer to poll",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_registration",
+      "path": "i2/validity/__init__.py",
+      "before": "s.final_boundary in check.evidence",
+      "after": "False",
+      "assertion": "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 104,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+          "i2/tests/replay/test_validity.py:65",
+          "Tuples differ: ('FAULT', 'stop', 'FAULT') != ('CLEAN', 'stop', 'FAULT')"
+        ]
+      ],
+      "reason": "lose the boundary reference",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_validity.Validity.test_proved_isolation",
+        "input_or_action": "lose the boundary reference",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_requested",
+      "path": "i2/capture/integrate.py",
+      "before": "x[\"requested\"] == expected",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 384,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_native_corruption",
+          "i2/tests/integration/test_join.py:283",
+          "ValueError not raised : sub_install"
+        ]
+      ],
+      "reason": "accept an inconsistent installed start",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_native_corruption",
+        "input_or_action": "accept an inconsistent installed start",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_reservation",
+      "path": "i2/capture/integrate.py",
+      "before": "require(admitted == Counter",
+      "after": "require(True or admitted == Counter",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 966,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "lose reservation acquisitions and releases",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "lose reservation acquisitions and releases",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_reserve",
+      "path": "i2/capture/storage.py",
+      "before": "q.launch_free_min_B+remaining+RESERVE",
+      "after": "remaining+RESERVE",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 223,
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Capture.test_quota",
+          "i2/tests/capture/test_capture.py:613",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "spend the free-space reserve",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_quota",
+        "input_or_action": "spend the free-space reserve",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_response",
+      "path": "i2/capture/integrate.py",
+      "before": "{\"ok\": \"add\", \"error\": \"add\", \"done\": \"remove\"}",
+      "after": "{}",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_reentry",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 339,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_reentry",
+          "i2/tests/integration/test_join.py:248",
+          "False is not true"
+        ]
+      ],
+      "reason": "erase control response targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_reentry",
+        "input_or_action": "erase control response targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_retire",
+      "path": "i2/capture/integrate.py",
+      "before": "len(kinds[\"sub_retire\"]) == 1",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_omissions",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 948,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_omissions",
+          "i2/tests/integration/test_join.py:161",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "omit the retirement result",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_omissions",
+        "input_or_action": "omit the retirement result",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_revoke",
+      "path": "i2/capture/integrate.py",
+      "before": "if terminal is not None and (stop",
+      "after": "if False and (stop",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_writer_end",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 119,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_writer_end",
+          "i2/tests/integration/test_capture_bridge.py:60",
+          "3010000 != 2999999"
+        ]
+      ],
+      "reason": "extend writer liveness after terminal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_writer_end",
+        "input_or_action": "extend writer liveness after terminal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_sticky",
+      "path": "i2/capture/storage.py",
+      "before": "self.failed = True\n            raise ValueError(reason)",
+      "after": "self.failed = False\n            raise ValueError(reason)",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 233,
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Capture.test_reservations",
+          "i2/tests/capture/test_capture.py:635",
+          "False is not true"
+        ]
+      ],
+      "reason": "clear the sticky reservation failure",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "clear the sticky reservation failure",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_stream",
+      "path": "i2/replay/work.py",
+      "before": "by_stream[p.work.binding].append(e)",
+      "after": "by_stream[p.work.binding, p.stream].append(e)",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 233,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+          "i2/tests/replay/test_findings.py:115",
+          "'fifo_stream' not found in set"
+        ]
+      ],
+      "reason": "restart FIFO after a raw stream change",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+        "input_or_action": "restart FIFO after a raw stream change",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_subbin",
+      "path": "i2/analysis/cost.py",
+      "before": "lo <= start and start+BIN_US <= hi",
+      "after": "start < hi and start+BIN_US > lo",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_cost",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 196,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_cost",
+          "i2/tests/integration/test_accounting.py:83",
+          "True is not false"
+        ]
+      ],
+      "reason": "count overlapping partial bins as complete",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_cost",
+        "input_or_action": "count overlapping partial bins as complete",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_subscribe",
+      "path": "i2/capture/integrate.py",
+      "before": "03100110408001",
+      "after": "03100110408101",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 86,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+          "i2/tests/integration/test_capture_bridge.py:51",
+          "'0300[36 chars]6263646566056d656469610a70632e74302e62617365031001104081010102' != '0300[36 chars]6263646566056d656469610a70632e74302e62617365031001104080010102'"
+        ]
+      ],
+      "reason": "alter the canonical SUBSCRIBE options",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+        "input_or_action": "alter the canonical SUBSCRIBE options",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_suffix",
+      "path": "i2/capture/integrate.py",
+      "before": "if k not in (\"abandon\", \"open_cancel\", \"reset\"):",
+      "after": "if k not in (\"open_cancel\", \"reset\"):",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 517,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
+          "i2/tests/integration/test_capture_bridge.py:79",
+          "Lists differ: [] != [(1, Ref(role='v0', seq=6))]"
+        ]
+      ],
+      "reason": "forget queued abandonment",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
+        "input_or_action": "forget queued abandonment",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_target",
+      "path": "i2/capture/integrate.py",
+      "before": "varint(target)+b",
+      "after": "varint(0)+b",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 84,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+          "i2/tests/integration/test_capture_bridge.py:53",
+          "False is not true"
+        ]
+      ],
+      "reason": "hide the start location in the request bytes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_wire_options",
+        "input_or_action": "hide the start location in the request bytes",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_terminal",
+      "path": "i2/cursor.py",
+      "before": "outcome.protocol_terminal is None or outcome.protocol_terminal not in d.checks",
+      "after": "False",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 167,
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+          "i2/tests/plan/test_cursor.py:169",
+          "None != 'inconsistent_release'"
+        ]
+      ],
+      "reason": "accept an unsubstantiated protocol terminal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "accept an unsubstantiated protocol terminal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_transfer",
+      "path": "i2/replay/link.py",
+      "before": "True if event.record.valid else False",
+      "after": "True if True else False",
+      "assertion": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 51,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+          "i2/tests/integration/test_link.py:82",
+          "Lists differ: [] != [('media_pending', 'unknown')]"
+        ]
+      ],
+      "reason": "erase the service grade in replay",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+        "input_or_action": "erase the service grade in replay",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_wire",
+      "path": "i2/capture/integrate.py",
+      "before": "wire == subscription(self.attempt.run, i, b.track, start, target)",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_wire",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 347,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_wire",
+          "i2/tests/integration/test_join.py:178",
+          "ValueError not raised"
+        ]
+      ],
+      "reason": "ignore canonical request bytes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_wire",
+        "input_or_action": "ignore canonical request bytes",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_wire_loss",
+      "path": "i2/replay/sub.py",
+      "before": "event.record.series == \"safety\" and not event.record.valid",
+      "after": "False",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_wire",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 48,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_wire",
+          "i2/tests/integration/test_join.py:186",
+          "True is not false"
+        ]
+      ],
+      "reason": "discard the failed control chain",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_wire",
+        "input_or_action": "discard the failed control chain",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_withdrawal",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "before": "sub::SUB_RESET\n            }else",
+      "after": "DRAIN_RESET\n            }else",
+      "assertion": "sub_cancel_poll_orders",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "failure_at": "moq-transport/src/session/wiring/output.rs:705:13",
+      "failure_reason": "assertion `left == right` failed",
+      "line": 57,
+      "reason": "replace the typed SUB reset with drain",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_cancel_poll_orders",
+        "input_or_action": "replace the typed SUB reset with drain",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix_withdrawal_proof",
+      "path": "i2/capture/receiver.py",
+      "before": "(sid, r.cursor_B, at) in withdrawals",
+      "after": "True",
+      "assertion": "i2.tests.capture.test_capture.Withdrawal.test_partial",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 179,
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Withdrawal.test_partial",
+          "i2/tests/capture/test_capture.py:1245",
+          "'unproved withdrawal' not found in set()"
+        ]
+      ],
+      "reason": "accept a withdrawal without its cursor proof",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Withdrawal.test_partial",
+        "input_or_action": "accept a withdrawal without its cursor proof",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    }
+  ]
+}

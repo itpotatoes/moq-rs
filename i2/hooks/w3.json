@@ -305,7 +305,7 @@
     {
       "id": "w3_join",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 284,
+      "line": 302,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us<=due+150_000",
@@ -325,7 +325,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:544:13",
+      "failure_reason": "assertion `left == right` failed: J and D inclusive"
     },
     {
       "id": "w3_drain",
@@ -1630,11 +1632,11 @@
     {
       "id": "w3_ordered",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 82,
+      "line": 94,
       "matches": 1,
       "occurrence": 0,
-      "before": "if at_us<self.last_us",
-      "after": "if false",
+      "before": "if at_us<self.last_us{return Err(SessionError::Internal);}",
+      "after": "if false{return Err(SessionError::Internal);}",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::ordered_snapshot",
       "reason": "reject regressing local snapshot clock",
@@ -1650,7 +1652,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:838:5",
+      "failure_reason": "assertion failed: l.i2_ordered(Ok).is_err()"
     },
     {
       "id": "w3_port",

@@ -1105,10 +1105,10 @@
     {
       "id": "w2_activation",
       "path": "moq-transport/src/i1/dispatch/relay.rs",
-      "line": 105,
+      "line": 122,
       "matches": 1,
       "occurrence": 0,
-      "before": "self.settle(i,at,true)?;",
+      "before": "self.settle(i,at,at<=self.plan.due(i)+150_000)?;",
       "after": "self.settle(i,at,false)?;",
       "control_keys": "w2_dispatch",
       "assertion": "all_triggers_and_physical_paths",
@@ -1125,7 +1125,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/tests/i2_dispatch.rs:139:13",
+      "failure_reason": "assertion failed: s.activated(3)"
     },
     {
       "id": "w2_expiry",
@@ -2530,11 +2532,11 @@
     {
       "id": "w2_fifo",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 57,
+      "line": 60,
       "matches": 1,
       "occurrence": 0,
-      "before": "self.fifo.write(bytes).map_err(|_|\"FIFO\")",
-      "after": "Ok(())",
+      "before": "self.fifo.write(bytes).map(|_|None).map_err(|_|\"FIFO\")",
+      "after": "Ok(None)",
       "control_keys": "w2_role",
       "assertion": "tests::w2_fifo_terminal_progress",
       "reason": "commit through actual group writer",
@@ -2550,7 +2552,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "skew-moq-spike/src/bin/i1_role/tests.rs:632:9",
+      "failure_reason": "assertion `left == right` failed"
     },
     {
       "id": "w2_meter",
@@ -3030,18 +3034,18 @@
     {
       "id": "w2_local_insert_time",
       "path": "moq-transport/src/i1/dispatch/reports.rs",
-      "line": 154,
+      "line": 161,
       "matches": 1,
       "occurrence": 0,
-      "before": "self.line.stamp()?;\n        h.insert",
-      "after": "h.insert",
+      "before": "h.insert(&self.line,report,generation,sample,None)?;",
+      "after": "self.line.stamp()?;h.insert(&self.line,report,generation,sample,None)?;",
       "control_keys": "w2_dispatch",
-      "assertion": "local_commit_after_sample_record",
+      "assertion": "local_commit_at_fifo_before_sample_record",
       "reason": "stamp local insertion after sample evidence",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "local_commit_after_sample_record",
+        "witness": "local_commit_at_fifo_before_sample_record",
         "input_or_action": "stamp local insertion after sample evidence",
         "direction": "all",
         "viewer": "all",
@@ -3050,7 +3054,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/tests/i2_dispatch.rs:1270:5",
+      "failure_reason": "assertion `left == right` failed"
     },
     {
       "id": "w2_live_duplicate",

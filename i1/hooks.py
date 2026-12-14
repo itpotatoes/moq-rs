@@ -164,6 +164,8 @@ def run(dest, selected):
     def suite(h):
         if "owner" in h and h["path"].endswith(".py"):
             return "overlay"
+        if h["id"] == "intfix_eligible":
+            return "i2_reentry"
         if "owner" in h:
             if h["control_keys"] in ("w2_dispatch", "i2_proxy"):
                 return h["control_keys"]
@@ -171,7 +173,7 @@ def run(dest, selected):
                 return "i2_role"
         ext = h["path"].split(".")[-1]
         return h["control_keys"] if h["control_keys"].startswith("lite_") else ext
-    for group in ("rs", "py", "lite_control", "lite_role", "lite_py", "w2_dispatch", "i2_role", "i2_proxy"):
+    for group in ("rs", "py", "lite_control", "lite_role", "lite_py", "w2_dispatch", "i2_role", "i2_reentry", "i2_proxy"):
         language = "py" if group in ("py","lite_py") else "rs"
         batch = [hooks[n] for n in selected or hooks if suite(hooks[n])==group]
         if not batch:
@@ -182,6 +184,10 @@ def run(dest, selected):
             env = dict(os.environ, TMPDIR=tmp, CARGO_TARGET_DIR=str(Path(tmp)/"target"),
                        CARGO_NET_OFFLINE="true", CARGO_INCREMENTAL="1", CARGO_PROFILE_TEST_DEBUG="0",
                        CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "6"))
+            if group == "i2_reentry":
+                # The ordinary all-arms prefix ends before the second add.
+                # Run this control on the same re-entry fixture as its edit.
+                env["I2_TEST_REENTRY"] = "1"
             previous = None
             for h in [None, *batch, None]:
                 cmd = ["bwrap",*([] if group.startswith("lite_") else ["--unshare-net"]),"--ro-bind","/","/","--dev","/dev","--proc","/proc",
@@ -208,7 +214,7 @@ def run(dest, selected):
                         cmd += ["-p","moq-transport","--test","i2_dispatch"]
                     elif group=="i2_proxy":
                         cmd += ["-p","skew-moq-spike","--bin","i2_proxy"]
-                    elif group in ("lite_role", "i2_role"):
+                    elif group in ("lite_role", "i2_role", "i2_reentry"):
                         cmd += ["-p","skew-moq-spike","--bin","i1_role"]
                     elif group=="lite_control":
                         cmd += ["-p","moq-transport","--lib"]
@@ -220,7 +226,7 @@ def run(dest, selected):
                     if h:
                         cmd += [h["assertion"]]
                     cmd += ["--","--test-threads=1"]
-                    if group in ("lite_control", "i2_role") and not h:
+                    if group in ("lite_control", "i2_role", "i2_reentry") and not h:
                         cmd += sorted({x["assertion"] for x in batch})
                 else:
                     if group=="lite_py":
@@ -241,12 +247,22 @@ def run(dest, selected):
                 else:
                     ok = (rc==1 and "FAIL: "+h["assertion"].split(".")[-1]+" " in data
                           and "AssertionError" in data and "\nERROR:" not in data)
-                if h and h.get("failure_reason"):
+                if h and not (h.get("failure_reason") and h.get("failure_at")):
+                    # Uncalibrated historical assertions cannot count as current kills.
+                    ok = False
+                if h and h.get("failure_reason") and h.get("failure_at"):
                     site = h["failure_at"]
                     if language=="py":
                         path, line = site.split(":")[:2]
                         site = f'{path}", line {line},'
-                    ok = ok and site in data and h["failure_reason"] in data
+                    if language == "rs":
+                        # An intentionally panicking child can precede the
+                        # assertion on its JoinHandle. Require the last panic.
+                        panics = re.findall(r"panicked at ([^\n]+:\d+:\d+):\n([^\n]+)", data)
+                        ok = bool(ok and panics and panics[-1] == (site, h["failure_reason"])
+                                  and not re.search(r"^error\[E", data, re.M))
+                    else:
+                        ok = ok and site in data and h["failure_reason"] in data
                 print(name, "ok" if ok else "ERROR", h["assertion"] if h else "",flush=True)
                 if not ok:
                     failed.append(name)
