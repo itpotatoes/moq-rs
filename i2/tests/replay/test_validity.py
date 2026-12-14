@@ -1,0 +1,141 @@
+from dataclasses import replace
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import sys
+import subprocess
+import unittest
+
+from i2 import schema as c
+from i2.validity import (Audit, Boundary, EntryFacts, FINAL, scope, reduce_attempt, first_entries,
+                         FAMILIES)
+from i2.tests.replay.support import attempt, Events, T
+
+
+def reduce(audit, facts=EntryFacts("yes"), entry=None, l1="valid", **kwargs):
+    checks = {c.Ref("audit", j+1): row for j, row in enumerate(audit.checks)}
+    return reduce_attempt(entry or attempt(), facts, checks, {scope(): l1}, **kwargs)[scope()]
+
+
+class Validity(unittest.TestCase):
+    def test_priority(self):
+        a = Audit()
+        a.check("diagnostic", None, "missing_shadow")
+        r = reduce(a)
+        self.assertEqual((r.verdict, r.diagnostic_gaps, r.permitted), ("CLEAN", ("missing_shadow",), False))
+        a.check("history", None, "missing_eligibility")
+        self.assertEqual((reduce(a).treatment, reduce(a).next_action), ("unknown", "stop"))
+        a.check("leak", False, "task")
+        r = reduce(a, l1="unknown")
+        self.assertEqual((r.verdict, r.l1, len(r.checks)), ("FAULT", "unknown", 3))
+        self.assertRaises(ValueError, reduce, a, registry={})
+        self.assertEqual(reduce(Audit(), outcomes={"slot"}).verdict, "OUTCOME")
+        self.assertEqual(reduce(Audit(), l1="absent").verdict, "OUTCOME")
+        self.assertEqual(reduce(Audit(), l1="unknown").next_action, "next_comparison")
+        self.assertEqual(reduce(Audit(), EntryFacts("unknown")).next_action, "stop")
+
+    def test_dependencies(self):
+        a = Audit()
+        local = scope(0, dependents=("a",), shared=False)
+        other = scope(1, dependents=("b",), shared=False)
+        pair = scope(dependents=("interaction",), shared=False)
+        a.check("coverage", None, "validator", affected=local)
+        check = {c.Ref("a", 1): a.checks[0]}
+        values = {local: "unknown", other: "valid", pair: "NA"}
+        edges = {"a": ["pair"], "pair": ["interaction"]}
+        rows = reduce_attempt(attempt(), EntryFacts("yes"), check, values, edges=edges)
+        self.assertEqual([r.verdict for r in rows.values()], ["UNKNOWN", "CLEAN", "UNKNOWN"])
+        self.assertEqual(rows[other].worst_attempt, "UNKNOWN")
+        a.check("shared", False, "isolation")
+        check[c.Ref("a", 2)] = a.checks[1]
+        rows = reduce_attempt(attempt(), EntryFacts("yes"), check, values, edges=edges)
+        self.assertTrue(all(r.verdict == "FAULT" and r.next_action == "stop" for r in rows.values()))
+
+    def test_observation_scope(self):
+        from i2.replay.evidence import observation_scope, receive_scope
+        k = c.OpportunityKey(attempt().slot.stable_id, 1, "tick", 3)
+        p = observation_scope(k, "O", 100)
+        q = observation_scope(replace(k, index=4), "O", 100)
+        other = observation_scope(replace(k, viewer=0), "O", 100)
+        a = Audit()
+        a.check("coverage", None, "missing_read", affected=p)
+        checks = {c.Ref("audit", 1): a.checks[0]}
+        endpoints = {p: "unknown", q: "valid", other: "valid"}
+        rows = reduce_attempt(attempt(), EntryFacts("yes"), checks, endpoints)
+        self.assertEqual([row.verdict for row in rows.values()], ["UNKNOWN", "CLEAN", "CLEAN"])
+        a.check("coverage", None, "unsealed", affected=receive_scope((2, "relay_to_viewer")))
+        checks[c.Ref("audit", 2)] = a.checks[1]
+        rows = reduce_attempt(attempt(), EntryFacts("yes"), checks, endpoints)
+        self.assertEqual([row.verdict for row in rows.values()], ["UNKNOWN", "UNKNOWN", "CLEAN"])
+
+    def test_final(self):
+        a = Audit()
+        ref = c.Ref("final", 1)
+        a.check("link", False, "timer", affected=scope(start=101, boundary=ref))
+        proofs = {name: c.Ref("audit", i+1) for i, name in enumerate(sorted(FINAL))}
+        certified = {(key, value): 100 for key, value in proofs.items()}
+        b = {ref: Boundary(100, proofs)}
+        self.assertEqual(reduce(a, boundaries=b).verdict, "FAULT")
+        self.assertEqual(reduce(a, boundaries=b, certified=certified).verdict, "CLEAN")
+        self.assertEqual(reduce(a, boundaries={ref: Boundary(101, proofs)}, certified=certified).verdict,
+                         "FAULT")
+        certified.pop(("cleanup", proofs["cleanup"]))
+        self.assertEqual(reduce(a, boundaries=b, certified=certified).verdict, "FAULT")
+
+    def test_setup(self):
+        a = Audit()
+        f = EntryFacts("no", True, True, True, True)
+        for n in range(1, 4):
+            r = reduce(a, f, replace(attempt(), number=n), "NA")
+            self.assertEqual(r.verdict, "SETUP_RETRY" if n < 3 else "SETUP_EXHAUSTED")
+        self.assertEqual(reduce(a, f, attempt("life"), "NA").verdict, "SETUP_EXHAUSTED")
+        for field in ("ordinary_cause", "reaped", "zero_production", "withheld", "possible_release", "veto"):
+            r = reduce(a, replace(f, **{field: not getattr(f, field)}), l1="NA")
+            self.assertEqual(r.next_action, "stop")
+        one = attempt()
+        two = replace(one, number=2)
+        picked, deviations = first_entries([(two, EntryFacts("yes")), (one, EntryFacts("yes"))])
+        self.assertEqual((picked[one.slot], deviations), (one, (two,)))
+        a.check("pressure", False, "M6", pending=True)
+        self.assertEqual(reduce(a, entry=attempt(None)).next_action, "carry_pressure_pending")
+        self.assertEqual(reduce(a, entry=attempt("life")).next_action, "stop")
+
+    def test_inherited(self):
+        # i1.oracle authenticates its inputs under -I -B. No expected field is a reducer input.
+        if not sys.flags.isolated:
+            code = "import sys,unittest;sys.path.insert(0,'.');unittest.main(module=None)"
+            subprocess.run([sys.executable, "-I", "-B", "-c", code,
+                            "i2.tests.replay.test_validity.Validity.test_inherited"], check=True)
+            return
+        from i1.test_build import expand, RUN, T, D, FOCUS, expect, Dispositions, Reductions
+        from i1.checker import adjudicate
+        from i1.oracle import csv_rows
+        rows = csv_rows("dispositions")
+        self.assertEqual(len(rows), 51)
+        for row in rows:
+            with self.subTest(row["case"]), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                expand(root, row["signals"], row["release"])
+                result = adjudicate(root, RUN, int(row["try"]), T, FOCUS, D)
+                expect(self, row, "signals", result)
+                facts = (EntryFacts("yes") if result["entry"] else EntryFacts("unknown")
+                         if result["entry"] is None else EntryFacts("no", True, True, True, True))
+                audit, outcomes = Audit(), set()
+                for _, _, severity, _ in result["issues"]:
+                    if severity == "service":
+                        outcomes.add("slot")
+                    elif severity in ("fault", "gap"):
+                        audit.check("shared", False if severity == "fault" else None, "legacy")
+                    elif severity == "required":
+                        audit.check("exercise", False, "legacy", pending=True)
+                    else:
+                        audit.check("diagnostic", None, "legacy")
+                actual = reduce(audit, facts, replace(attempt(), number=int(row["try"])),
+                                result["focus_L1"].replace("na", "NA"), outcomes=outcomes)
+                gate = ("wait" if actual.verdict == "SETUP_RETRY" else "hold" if actual.verdict
+                        not in ("CLEAN", "OUTCOME") else "pending" if any(
+                            r.status == "pending" for r in audit.checks) else "pass")
+                expect(self, row, "signals", dict(verdict=actual.verdict, gate=gate,
+                    relaunch=int(actual.verdict == "SETUP_RETRY"), focus_L1=actual.l1.lower()))
+        self.assertEqual(len(csv_rows("progression")), 16)
+        Reductions().test_exposure_and_progression()
+        Dispositions().test_no_survivor_pairing()

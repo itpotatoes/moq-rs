@@ -10,13 +10,89 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def isolated_test(hook, tests):
+    """Install a one-module source overlay before importing the named test."""
+    from importlib.abc import MetaPathFinder, SourceLoader
+    from importlib.util import spec_from_file_location
+    import unittest
+
+    if hook:
+        path = ROOT/hook["path"]
+        source = path.read_text()
+        matches = list(re.finditer(re.escape(hook["before"]), source))
+        assert len(matches) == hook["matches"]
+        match = matches[hook["occurrence"]]
+        assert source.count("\n", 0, match.start())+1 == hook["line"]
+        mutant = source[:match.start()]+hook["after"]+source[match.end():]
+        assert mutant != source
+        compile(mutant, str(path), "exec")
+        name = ".".join(path.with_suffix("").relative_to(ROOT).parts).removesuffix(".__init__")
+
+        class Overlay(MetaPathFinder, SourceLoader):
+            loaded = False
+
+            def find_spec(self, fullname, path_arg=None, target=None):
+                if name == fullname:
+                    return spec_from_file_location(name, path, loader=self)
+
+            def get_filename(self, fullname):
+                return str(path)
+
+            def get_code(self, fullname):
+                self.loaded = True
+                return compile(mutant, str(path), "exec")
+
+            def get_data(self, filename):
+                raise OSError(filename)
+
+        overlay = Overlay()
+        sys.meta_path.insert(0, overlay)
+    sys.path.insert(0, str(ROOT))
+    suite = unittest.defaultTestLoader.loadTestsFromNames(tests)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    if result.errors or result.skipped or result.testsRun != len(tests):
+        return 2
+    if hook:
+        if not overlay.loaded or not result.failures or any(
+                "AssertionError" not in trace or not test.id().startswith(tests[0])
+                for test, trace in result.failures):
+            return 2
+        print("ASSERTION_KILL", tests[0])
+        return 1
+    return 0 if result.wasSuccessful() else 2
+
+
+def python_batch(dest, rows):
+    tests = sorted({r["assertion"] for r in rows})
+    failed = []
+    for h in [None, *rows, None]:
+        name = h["id"] if h else ("restore-i2" if (dest/"clean-i2.log").exists() else "clean-i2")
+        log = dest/(name+".log")
+        with log.open("xb") as out:
+            cmd = [sys.executable, "-I", "-B", __file__, "--overlay"]
+            payload = [h, [h["assertion"]] if h else tests]
+            rc = subprocess.run(cmd, input=json.dumps(payload).encode(), cwd=ROOT, stdout=out,
+                                stderr=subprocess.STDOUT, timeout=480).returncode
+        ok = (rc == 1 and "ASSERTION_KILL "+h["assertion"] in log.read_text()) if h else rc == 0
+        print(name, "ok" if ok else "ERROR", flush=True)
+        if not ok:
+            failed.append(name)
+    return failed
+
+
 def run(dest, selected):
     doc = json.loads((ROOT/"i1/hooks.json").read_text())
     hooks = {h["id"]: h for h in doc["kept"]}
     assert len(hooks) == len(doc["kept"]) and set(selected) <= hooks.keys()
     dest.mkdir(mode=0o700)
     failed = []
+    overlay = [hooks[n] for n in selected or hooks if "owner" in hooks[n]
+               and hooks[n]["path"].endswith(".py")]
+    if overlay:
+        failed.extend(python_batch(dest, overlay))
     def suite(h):
+        if "owner" in h and h["path"].endswith(".py"):
+            return "overlay"
         ext = h["path"].split(".")[-1]
         return h["control_keys"] if h["control_keys"].startswith("lite_") else ext
     for group in ("rs", "py", "lite_control", "lite_role", "lite_py"):
@@ -29,7 +105,7 @@ def run(dest, selected):
         with TemporaryDirectory(dir=dest) as tmp:
             env = dict(os.environ, TMPDIR=tmp, CARGO_TARGET_DIR=str(Path(tmp)/"target"),
                        CARGO_NET_OFFLINE="true", CARGO_INCREMENTAL="1", CARGO_PROFILE_TEST_DEBUG="0",
-                       CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS="8")
+                       CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS="6")
             previous = None
             for h in [None, *batch, None]:
                 cmd = ["bwrap",*([] if group.startswith("lite_") else ["--unshare-net"]),"--ro-bind","/","/","--dev","/dev","--proc","/proc",
@@ -101,4 +177,6 @@ def run(dest, selected):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--overlay":
+        sys.exit(isolated_test(*json.load(sys.stdin)))
     sys.exit(run(Path(sys.argv[1]).resolve(),sys.argv[2:]))
