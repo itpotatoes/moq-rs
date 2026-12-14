@@ -1,0 +1,853 @@
+"""Offline join of sealed I2 role journals. No authority or packet-to-media inference."""
+from collections import Counter, defaultdict
+from dataclasses import dataclass, replace
+from hashlib import sha256
+
+from i1.common import digest, encode, integer, require
+from i2 import schema as c
+from i2.replay import Journal
+from i2.replay.sub import binding_digest, TIERS
+from . import native, receiver, storage, telemetry, transport
+
+
+def seal(header, events, through, status="closed"):
+    counts = Counter(e.record.kind for e in events)
+    h = sha256(header.dumps())
+    for event in events:
+        h.update(event.journal_row())
+    n = len(events)
+    s = c.Seal(header, n, n, tuple(c.KindCount(k, v, v) for k, v in sorted(counts.items())),
+               (), through, h.hexdigest(), status)
+    require(s.verify(events), "normalized seal")
+    return Journal(tuple(events), s, digest(s.dumps()))
+
+
+@dataclass(frozen=True)
+class Native:
+    rows: tuple
+    seal: dict
+    pin: str
+
+    @classmethod
+    def load(cls, path, attempt, role, pin, ledger=None):
+        rows = []
+        s = storage.native(path, attempt.run, role, pin, lambda *r: rows.append(r))
+        if ledger is not None:
+            files = []
+            for child in sorted(path.iterdir()):
+                require(child.is_file() and not child.is_symlink(), "native artifact")
+                with child.open("rb") as file:
+                    h = sha256()
+                    while buf := file.read(1 << 20):
+                        h.update(buf)
+                    files.append([child.name, file.tell(), h.hexdigest()])
+            ledger.finish_native(role, sum(f[1] for f in files), digest(encode(files)))
+        return cls(tuple(rows), s, pin)
+
+
+def indexed(items, reason):
+    result = {}
+    for key, value in items:
+        require(key not in result, reason)
+        result[key] = value
+    return result
+
+
+def endpoint(n):
+    return f"v{n-1}" if n else "shared"
+
+
+def direction(n, relay):
+    return (("viewer_to_relay", "relay_to_viewer") if n else
+            ("source_to_relay", "relay_to_source"))[relay]
+
+
+def order(x, domain="relay"):
+    return c.Order(x["order"]["at_us"], x["order"]["seq"], domain)
+
+
+def groups(x):
+    if type(x) is list:
+        return tuple(x)
+    bits = x["bits"]
+    require(len(bits) == 14 and all(0 <= integer(w) < 2**32 for w in bits)
+            and bits[-1] < 16, "availability bitmap")
+    return tuple(i for i in range(420) if bits[i//32] & (1 << (i % 32)))
+
+
+def loc(value):
+    return None if value is None else c.Location(*value)
+
+
+def native_binding(session, x):
+    n = session.connection
+    return c.Incarnation(session, direction(n, not n), direction(n, bool(n and not x["report"])),
+                         x["id"], x["id"], x["inc"], x["track"])
+
+
+class Capture:
+    """Native ordinals address the sealed inputs. Dispatch has a dense prefix
+    in each derivative. All other records have explicit native provenance.
+    """
+
+    def __init__(self, attempt, timeline, sources):
+        self.attempt, self.time, self.sources = attempt, timeline, sources
+        self.spec = c.expectations(attempt.slot.fixture, attempt.slot.arm)
+        self.connections = (1,) if attempt.slot.fixture == c.Fixture.PRESSURE else range(4)
+        require(set(sources) == {"relay", *map(endpoint, self.connections)}, "role inventory")
+        self.headers = {r: c.Header.for_attempt(attempt, r) for r in sources}
+        self.rows, self.addresses, self.sessions, self.bindings = {}, {}, {}, {}
+        self.links, self.native_ref = defaultdict(list), {}
+        self.dispatch, self.samples, self.fifo = [], {}, {}
+        self.controls, self.requests, self.teardown = {}, {}, set()
+        self.jobs, self.receipts, self.work = {}, {}, {}
+        self.meters, self.physical, self.complete = {}, {}, {}
+        self.installs, self.gates, self.joins = {}, {}, {}
+        self.issues = []
+        self.projected = set()
+        for role, source in sources.items():
+            require(source.seal["id"] == ["mv.i2.native.1", attempt.run, role], "source identity")
+            count = 0
+            for seq, at, k, x in source.rows:
+                if "connection" in x:
+                    n = x["connection"]
+                    require(n in self.connections and role in ("relay", endpoint(n)), "connection scope")
+                    self.links[role, n].append((seq, at, k, x))
+                if "dispatch_seq" in x:
+                    count += 1
+                    require(x["dispatch_seq"] == count, "dispatch gap")
+                    self.dispatch.append((role, seq, at, k, x))
+                    if k == "ReportSample":
+                        self.samples[x["viewer"], x["index"]] = x
+                    elif k == "GateInput":
+                        key = x["key"]
+                        self.gates[key["viewer"], key["index"], key["tier"]] = c.Ref(**x["validation"])
+                    elif k == "Join" and x["state"] == "activated":
+                        self.joins[x["viewer"], x["picture"]] = c.Ref(role, count)
+                if k == "sub_fifo":
+                    self.fifo[role, x["ordinal"]] = x
+            self.rows[role] = [None]*count
+        self.pair()
+        self.control_plane()
+        self.serving()
+        self.writers()
+        self.readers()
+        self.decisions()
+        self.audit()
+
+    def put(self, role, native_seq, at, record, seq=None, producer="W3"):
+        rows = self.rows[role]
+        if seq is None:
+            rows.append(None)
+            seq = len(rows)
+        require(rows[seq-1] is None, "derivative collision")
+        rows[seq-1] = c.Event(self.headers[role], seq, at, producer, record)
+        ref = c.Ref(role, seq)
+        self.native_ref[ref] = c.Ref(role, native_seq)
+        return ref
+
+    def journals(self):
+        return {role: seal(self.headers[role], events, self.sources[role].seal["through"],
+                           self.sources[role].seal["status"]) for role, events in self.rows.items()}
+
+    def pair(self):
+        for n in self.connections:
+            ids = []
+            for role in (endpoint(n), "relay"):
+                rows = self.links[role, n]
+                sessions = [x["session"] for _, _, k, x in rows if k == "connection"]
+                require(len(sessions) == 1 and all(x["session"] == sessions[0] for _, _, _, x in rows),
+                        "local session")
+                ids.append(sessions[0])
+            session = self.sessions[n] = c.Session(self.attempt.run, n, *ids)
+            sides = []
+            for role in (endpoint(n), "relay"):
+                self.addresses[role, ids[int(role == "relay")]] = n
+                rows = self.links[role, n]
+                bindings = indexed(((x["id"], native_binding(session, x)) for _, _, k, x in rows
+                                    if k == "bind"), "duplicate incarnation")
+                sides.append(bindings)
+                only = indexed(((k, (seq, at, x)) for seq, at, k, x in rows
+                                if k in ("sub_readback", "limits", "control_priority")), "duplicate setup")
+                seq, at, x = only["sub_readback"]
+                require(x["valid"] and x["relay"] == (role == "relay") and
+                        only["control_priority"][2]["installed"] == 2147483647 and
+                        x["limits"] == [only["limits"][2][k] for k in ("local", "peer_limit")], "readback")
+                live = []
+                for request, (incoming, track) in x["bindings"].items():
+                    b = bindings[int(request)]
+                    require(track == b.track and incoming == (b.data_direction == direction(n, role != "relay")),
+                            "binding readback")
+                    live.append(b)
+                record = c.SessionReadback(session, "relay" if role == "relay" else "client",
+                    *x["limits"], *x["grants"], len(x["namespace"]), len(x["media"]), len(x["publish"]),
+                    binding_digest(live))
+                self.put(role, seq, at, record)
+            require(sides[0] == sides[1], "unpaired binding")
+            self.bindings.update({(n, i): b for i, b in sides[0].items()})
+        transport.readbacks(self.attempt.slot, [e.record for rows in self.rows.values() for e in rows
+                                               if e and isinstance(e.record, c.SessionReadback)])
+
+    def control_plane(self):
+        messages, local, versions, setup = {}, {}, {}, {}
+        for (role, n), rows in self.links.items():
+            cursor = end = 0
+            teardown = False
+            for seq, at, k, x in rows:
+                if k == "control_offer":
+                    require(x["cursor"] == cursor == end, "control offer cursor")
+                    end = cursor+x["length"]
+                    if not cursor:
+                        setup[n, role] = x["length"]
+                elif k == "control_progress":
+                    require(x["cursor"] == cursor and x["offered"] == end-cursor, "control progress")
+                    cursor += integer(x["accepted"], 0, end-cursor)
+                elif k == "sub_target":
+                    teardown = x["teardown"]
+                elif k == "sub_request":
+                    self.requests[n, x["id"], x["action"]] = (x, teardown)
+                elif k == "i2_decision":
+                    versions[n, x["version"]["picture"]] = c.IntentVersion(**x["version"])
+                elif k == "control" and x["stage"] in ("enqueue", "enqueue_failed"):
+                    key = n, role, x["name"], x["request"]
+                    require(key not in messages, "ambiguous control attempt")
+                    messages[key] = (x["order"]["seq"], x["hex"])
+            if cursor != end:
+                self.issues.append((role, n, "partial control", cursor, end))
+        names = dict(Retire="retire", Subscribe="add", Unsubscribe="remove", Publish="publish", RequestError="error",
+                     SubscribeOk="ok", PublishOk="ok", PublishDone="done", RequestOk="namespace",
+                     PublishNamespace="namespace", PublishNamespaceDone="namespace",
+                     PublishNamespaceCancel="namespace", RequestsBlocked="requests_blocked")
+        for (role, n), rows in self.links.items():
+            session = self.sessions[n]
+            relay = role == "relay"
+            for seq, at, k, x in rows:
+                if k == "setup" and x["stage"] in ("encoded", "decoded"):
+                    sender = "relay" if x["side"] == "server" else endpoint(n)
+                    way = direction(n, sender == "relay")
+                    ref = c.ControlRef(session, way, None, way, 1)
+                    event = c.Control(None, None, None, "setup", "decode" if x["stage"] == "decoded" else "encoded",
+                        c.Order(at, seq, "transport"), setup[n, sender], None, None, None, None, None, None, ref)
+                    self.put(role, seq, at, event)
+                    continue
+                if k not in ("control", "allocate", "sub_terminal", "sub_tombstone", "refused"):
+                    continue
+                o = order(x, "relay" if relay else "viewer")
+                if k == "allocate":
+                    i, stage = x["id"], "allocate"
+                    b = self.bindings.get((n, i))
+                    name = "PublishNamespace" if not b else "Publish" if b.track.startswith("view.") else "Subscribe"
+                elif k == "control":
+                    i, name, stage = x["request"], x["name"], x["stage"]
+                    stage = "decode" if stage == "decoded" else stage
+                elif k == "sub_tombstone":
+                    i, name, stage = x["id"], "Retire", "tombstone"
+                elif k == "refused":
+                    i, name, stage = x["limit"], "RequestsBlocked", "blocked"
+                else:
+                    i, name, stage = x["id"], "PublishDone" if x["cause"] == "terminal" else "Cancel", "terminal"
+                sender = (endpoint(n) if relay else "relay") if stage == "decode" else role
+                way = direction(n, sender == "relay")
+                action = "cancel" if name == "Cancel" else names[name]
+                b = None if action in ("namespace", "requests_blocked") else self.bindings[n, i]
+                if stage in ("terminal", "blocked", "tombstone"):
+                    number, wire = o.seq, ""
+                else:
+                    number, wire = messages[n, sender, name, i]
+                    require(x.get("hex", wire) == wire, "control bytes changed")
+                initiator = b.initiator if b else "source_to_relay" if action == "namespace" else way
+                reference = c.ControlRef(session, initiator, i, way, number+1)
+                request, teardown = self.requests.get((n, i, action), ({}, False))
+                target = request.get("target") if not teardown else None
+                if not request and action == "add" and b.track in TIERS:
+                    target = 0
+                version = versions.get((n, target)) if target and not teardown else None
+                start = request.get("start")
+                requested = c.Location(target, 0) if start == "AbsoluteStart" else None
+                if stage == "enqueue" and request:
+                    require(x["order"] == request["order"] and TIERS[b.track] == request["tier"],
+                            "control enqueue binding")
+                if stage == "decode" and action in ("ok", "error", "done"):
+                    stage = "response"
+                event = c.Control(b, target, version, action, stage, o, 0 if stage == "allocate" else len(bytes.fromhex(wire)),
+                    None, start, requested, True if start else None, 128 if start else None,
+                    "publisher" if start else None, reference)
+                ref = self.put(role, seq, o.at_us, event)
+                self.controls[n, i, action, stage] = ref
+                if teardown and stage == "encoded":
+                    self.teardown.add(ref)
+
+    def serving(self):
+        for seq, at, k, x in self.links.get(("relay", 1), ()):
+            if k not in ("sub_publication", "sub_install", "sub_fence", "sub_offer"):
+                continue
+            o = order(x)
+            if k == "sub_publication":
+                group, tier = x["key"]
+                r = c.Publication(self.attempt.run, tier, x["stage"], group, loc(x["location"]),
+                                  loc(x["high"]), x["track_seq"], o)
+            else:
+                i = x["id"]
+                b = self.bindings[1, i]
+                if k == "sub_install":
+                    request, _ = self.requests[1, i, "add"]
+                    require(x["start"] == request["start"] and x["tier"] == TIERS[b.track], "SUB installation")
+                    avail = self.put("relay", seq, o.at_us, c.Availability(b, x["track_seq"],
+                                     groups(x["available"]), groups(x["skipped"])))
+                    r = c.Install(b, request["target"], self.controls[1, i, "add", "decode"], x["start"],
+                                  loc(x["high"]), loc(x["lower"]) or c.Location(0, 0), x["track_seq"], o, avail)
+                elif k == "sub_fence":
+                    cause = x["cause"]
+                    action, stage = (("remove", "decode") if cause == "removal" else
+                                     ("done" if cause == "terminal" else "cancel", "terminal"))
+                    r = c.Fence(b, cause, self.controls[1, i, action, stage], o, x["track_seq"])
+                else:
+                    r = c.GroupOffer(b, x["group"], x["state"], "serving", o)
+            ref = self.put("relay", seq, o.at_us, r)
+            if k == "sub_install":
+                self.installs[x["id"]] = ref
+
+    def key(self, n, job, attempt):
+        alias, group, obj = job
+        b = self.bindings[n, alias]
+        media = "tick" if b.track == "tick" else "visual" if b.track in TIERS else "report"
+        logical = c.OpportunityKey(self.attempt.slot.stable_id, n-1 if n else None, media,
+                                   group if media == "visual" else obj, TIERS.get(b.track))
+        return c.PhysicalKey(logical, b, attempt, c.Location(group, obj))
+
+    def writers(self):
+        attempts = {}
+        for role, _, _, k, x in self.dispatch:
+            if k == "Admission":
+                w = x["work"]
+                n = w["binding"]["session"]["connection"]
+                attempts[n, w["binding"]["alias"], w["location"]["group"]] = w["attempt_seq"]
+        for (role, n), rows in self.links.items():
+            for _, _, k, x in rows:
+                if k == "sub_admission":
+                    attempts[n, x["id"], x["key"][0]] = x["attempt"]
+            spans = indexed(((x["poll"], x) for _, _, k, x in rows if k == "sub_poll_span"
+                             and "poll" in x), "duplicate span")
+            opened = indexed((((x["alias"], x["group"]), x["stream"]) for _, _, k, x in rows
+                              if k == "open"), "repeated stream")
+            offers, polls, abandoned, charges = {}, defaultdict(list), {}, {}
+            # A pending application write is exposed only until the next
+            # physical operation on this stream or a recorded cancellation.
+            following, stops = {}, {}
+            for _, _, kind, fields in reversed(rows):
+                stream = fields.get("stream")
+                if stream is None:
+                    continue
+                if kind == "poll":
+                    following[fields["poll"]] = stops.get(stream)
+                    stops[stream] = fields["start"]
+                elif kind == "sub_poll_span" and fields["stage"] in ("Finish", "Reset"):
+                    stops[stream] = fields["order"]["at_us"]
+            for seq, at, k, x in rows:
+                if k == "offer":
+                    job = tuple(x["job"])
+                    alias, group, obj = job
+                    require(job not in offers, "duplicate offer")
+                    w = self.key(n, job, attempts.get((n, alias, group), seq))
+                    require(w.logical.media == x["class"] and w.binding.data_direction == direction(n, role == "relay"),
+                            "writer route")
+                    offers[job] = at, x["n"], x["lock_order"]
+                    self.work[n, job] = w
+                    if x["class"] == "visual" and (not n or self.spec.fixture == c.Fixture.PRESSURE):
+                        o = order(x, "transport")
+                        self.put(role, seq, o.at_us, c.Admission(w, None, None, None, o))
+                elif k in ("open_cancel", "abandon"):
+                    abandoned[tuple(x["job"])] = at, x["lock_order"]
+                elif k == "sub_admission":
+                    group, tier = x["key"]
+                    w = self.work[n, (x["id"], group, 0)]
+                    install = self.installs[x["id"]]
+                    require(self.rows[role][install.seq-1].record.order == c.Order(**x["install"], domain="relay")
+                            and w.logical.tier == tier, "installation identity")
+                    o = order(x)
+                    self.put(role, seq, o.at_us, c.Admission(w, install, self.joins[n-1, group],
+                                                           self.gates[n-1, group, tier], o))
+                elif k in ("writer_charge", "sub_charge"):
+                    alias = x["alias"] if k == "writer_charge" else x["id"]
+                    job = alias, x["group"], 0
+                    w = self.work[n, job]
+                    resource = "writer" if k == "writer_charge" else "sub_job"
+                    o = order(x, "relay" if role == "relay" else "transport")
+                    tag = resource, job
+                    if x["action"] == "acquire":
+                        require(tag not in charges and x.get("size", x.get("bytes")) == offers[job][1], "charge")
+                        charges[tag] = seq
+                        charge = seq
+                    else:
+                        charge = charges.pop(tag)
+                    self.put(role, seq, o.at_us, c.Charge(w, resource, charge, x["action"], offers[job][1], o))
+                elif k == "poll":
+                    job = x["alias"], x["group"], x["object"]
+                    w = self.work[n, job]
+                    span = spans.pop(x["poll"])
+                    require((span["stage"], span["cursor"], span["end"], span["order"]["at_us"],
+                             span["id"], span["result"]) == (x["stage"], x["cursor"], x["end"], x["start"],
+                              x["alias"], x["result"]), "span identity")
+                    opening = x["stage"] == "Open"
+                    state = x["result"]
+                    if state == "positive":
+                        state = "acquired" if opening else "progress"
+                    sid = opened[job[:2]] if state == "acquired" else x["stream"]
+                    accepted = 0 if opening else x["accepted"]
+                    require(accepted == span["accepted"] and span["offered"] == (0 if opening else x["offered"]),
+                            "span bytes")
+                    if sid is not None:
+                        require(opened[job[:2]] == sid, "acquired stream")
+                        self.physical[n, sid, job[2], w.binding.data_direction] = w
+                    o = order(span, "relay" if role == "relay" else "transport")
+                    crossed = x["start"] <= self.time.drain_us < x["end"]
+                    p = c.Poll(w, x["stage"], sid, o, x["end"], 0 if opening else x["cursor"],
+                               span["offered"], accepted, state, crossed, accepted if crossed else 0)
+                    # W4 consumes raw wire offsets and Quinn lock ordinals.
+                    # W5 consumes the application cursor within this object.
+                    used = sum(p.accepted_B for _, _, p in polls[job] if p.stage == "Application")
+                    if x["stage"] == "Application":
+                        p = replace(p, cursor_B=used)
+                    ref = self.put(role, seq, p.end_us, p)
+                    raw = replace(p, start=c.Order(x["start"], x["lock_order"] or seq, "transport"),
+                                  cursor_B=x["cursor"], offered_B=x["offered"])
+                    polls[job].append((x["poll"], ref, raw))
+                    stop = following.get(x["poll"])
+                    continuous = x["live"] and (p.result != "pending" or stop is not None)
+                    for e in telemetry.exposures(ref, p, x["live"], stop, continuous):
+                        self.put(role, seq, at, e, producer="W4")
+                elif k == "sub_poll_span" and x["stage"] in ("Finish", "Reset"):
+                    obj = x["object"]-int(x["stage"] == "Finish")
+                    job = x["id"], x["group"], max(obj, 0)
+                    if job not in offers and obj > 0:
+                        job = (*job[:2], obj-1)
+                    w = self.work[n, job]
+                    p = c.Poll(w, x["stage"], x["stream"], order(x, "relay" if role == "relay" else "transport"),
+                               x["end"], x["cursor"], 0, 0, x["result"], x["crosses_D"], 0)
+                    self.put(role, seq, p.end_us, p)
+                elif k == "reset":
+                    for job in offers:
+                        if opened.get(job[:2]) == x["stream"] and job[2] == x["object"]:
+                            abandoned[job] = at, x["lock_order"]
+            require(not spans and not charges, "unsettled writers")
+            self.jobs[role, n] = tuple(transport.Job(self.work[n, job], at, size, tuple(polls[job]),
+                abandoned.get(job, (None,))[0], lock, abandoned.get(job, (None, None))[1])
+                for job, (at, size, lock) in offers.items())
+
+    def readers(self):
+        ingress = indexed((((role, x["session"], x["stream"], x["object"]), x["dispatch_seq"])
+                         for role, _, _, k, x in self.dispatch if k == "Ingress"), "repeated ingress")
+        resets = indexed((((role, x["session"], tuple(x["key"])), x["dispatch_seq"])
+                          for role, _, _, k, x in self.dispatch if k == "IngressReset"), "repeated reset")
+        for (role, n), rows in self.links.items():
+            session = self.sessions[n]
+            way = direction(n, role != "relay")
+            offsets, ordinal, previous = Counter(), Counter(), Counter()
+            last, headers, reads = {}, {}, {}
+            for seq, at, k, x in rows:
+                sid = x.get("stream")
+                if sid is None:
+                    continue
+                raw = c.RawStream(session, way, sid)
+                if k == "i2_raw" and x["action"] != "read":
+                    ordinal[sid] += 1
+                    r = c.RawIO(raw, ordinal[sid], x["action"], offsets[sid], 0, None, x["result"])
+                    dest = None
+                    if n == 0 and role == "relay" and x["action"] in ("reset", "abort", "eof"):
+                        h = headers.get((sid, 0))
+                        if h and h["alias"] != 1:
+                            key = h["group"], TIERS[self.bindings[0, h["alias"]].track]
+                            dest = resets.pop((role, x["session"], key), None)
+                    self.put(role, seq, x["actual"], r, dest)
+                elif k == "i2_raw":
+                    reads[sid] = x
+                elif k == "header":
+                    headers[sid, x["object"]] = x
+                elif k == "payload":
+                    obj = x["object"]
+                    h = headers[sid, obj]
+                    w = self.physical[n, sid, obj, way]
+                    require(w.binding.alias == h["alias"] and w.location == c.Location(h["group"], obj)
+                            and h["length"] == x["remaining"]+x["bytes"], "wire object")
+                    length = x["bytes"]-previous[sid, obj]
+                    previous[sid, obj] = x["bytes"]
+                    end = h["body_start"]+x["bytes"]
+                    read = reads[sid]
+                    require(read["actual"] == x["read"] and length > 0 and
+                            read["cursor"] <= end-length < end <= read["cursor"]+read["length"], "raw payload")
+                    ordinal[sid] += 1
+                    event = c.RawIO(raw, ordinal[sid], "payload", offsets[sid], length, w.binding, "ok")
+                    last[sid, obj] = self.put(role, seq, x["read"], event)
+                    offsets[sid] += length
+                elif k == "receipt":
+                    self.complete[role, n, sid, x["object"]] = (seq, x["read"])
+            for (sid, obj), h in headers.items():
+                key = role, n, sid, obj
+                if key not in self.complete:
+                    continue
+                seq, at = self.complete[key]
+                w = self.physical[n, sid, obj, way]
+                read = last[sid, obj]
+                require(previous[sid, obj] == h["length"] and self.rows[role][read.seq-1].at_us == at,
+                        "body suffix")
+                done = c.ReceiveComplete(c.RawStream(session, way, sid), w.location, read, at, h["length"])
+                dest = ingress.pop((role, h["session"], sid, obj), None)
+                ref = self.put(role, seq, at, done, dest)
+                self.receipts[ref] = c.ReceiptRef(w, sid, ref, at)
+                self.complete[key] = ref
+            for seq, at, k, x in rows:
+                if k not in ("attestation", "sub_validation"):
+                    continue
+                ref = self.complete[role, n, x["stream"], x.get("object", 0)]
+                receipt = self.receipts[ref]
+                valid = x["valid"] if k == "sub_validation" else x["error"] is None
+                when = x.get("validated", at)
+                require(receipt.complete_us == x["read"], "validator clock")
+                self.put(role, seq, when, c.Validation(receipt, valid, "attested" if valid else "invalid", when))
+        require(not ingress and not resets, "unjoined dispatch read")
+
+    def decisions(self):
+        commits, triggers = defaultdict(list), {}
+        for role, _, _, k, x in self.dispatch:
+            if k == "ReportCommit" and x["first"] is None:
+                commits[role, x["viewer"]].append(dict(index=x["index"], order=x["order"],
+                    record=dict(role=role, seq=x["dispatch_seq"])))
+            if k == "DecisionTrigger":
+                version = x["version"]
+                triggers[role, version["viewer"], version["picture"]] = x
+        for role, seq, at, k, fields in self.dispatch:
+            x = dict(fields)
+            i = x.pop("dispatch_seq")
+            if k in ("Ingress", "IngressReset"):
+                continue
+            if k == "ReportValidation":
+                rr = self.receipts[c.Ref(**x["receipt"])]
+                valid = x["valid"]
+                if valid:
+                    report = x["record"]
+                    sample = self.samples[x["viewer"], x["index"]]
+                    require(sample["mask"] == report["mask"] and report["read_us"] == rr.complete_us and
+                            report["run"] == int(self.attempt.run, 16), "report join")
+                row = c.Validation(rr, valid, "attested" if valid else "invalid", at)
+            elif k == "Validation":
+                rr = self.receipts[c.Ref(**x["receipt"]["complete"])]
+                require(rr.stream == x["receipt"]["stream"] and rr.complete_us == x["receipt"]["complete_us"],
+                        "validation identity")
+                w = rr.work
+                require(x["receipt"]["work"] == dict(session=w.binding.session.relay_session,
+                    job=[w.binding.alias, w.location.group, w.location.object]), "upstream work identity")
+                row = c.Validation(rr, x["valid"], x["reason"], x["validated_us"])
+            else:
+                if k == "DecisionTrigger" and x["history"] is not None:
+                    # W2 seals the entire immutable refresh prefix. Verify it
+                    # before projecting W5's cutoff slice. Keep eligibility
+                    # words unchanged for independent replay.
+                    v = x["version"]["viewer"]
+                    refresh = triggers[role, v, x["refresh"]]
+                    h = x["history"]
+                    full = sorted((r for r in commits[role, v] if r["order"]["seq"] <
+                                   refresh["order"]["seq"]), key=lambda r: r["index"])
+
+                    def prefix(records):
+                        return dict(high_water_seq=max((r["order"]["seq"] for r in records), default=0),
+                                    slice_sha256=digest(encode(records)))
+
+                    require(h == refresh["history"] and h == dict(h, **prefix(full)), "native history")
+                    filtered = [r for r in full if r["order"]["at_us"] <= x["cutoff_us"]]
+                    x["history"] = dict(h, **prefix(filtered))
+                if k == "Intent":
+                    # Retain the more specific native lag label in the source journal.
+                    reason = x["reason"]
+                    if reason in ("full", "allbase", "blind"):
+                        x["reason"] = reason.upper()
+                    elif reason in ("lag0", "lag1", "lag2", "dated", "dated_recovery"):
+                        x["reason"] = "usable"
+                if k == "Generation":
+                    key = x["schedule"]["key"]
+                    if key["viewer"] is None and (key["media"] == "picture" or
+                                                   self.spec.fixture == c.Fixture.PRESSURE):
+                        # One source generation is shared by the scheduled clones.
+                        for viewer in reversed(range(len(self.connections)-1 or 1)):
+                            schedule = dict(x["schedule"], key=dict(key, viewer=viewer))
+                            row = c.Generation.loads(encode(dict(kind=k, **dict(x, schedule=schedule))))
+                            self.put(role, seq, at, row, i if not viewer else None, "W2")
+                        continue
+                if k in ("Admission", "Charge"):
+                    w = x["work"]
+                    b = w["binding"]
+                    n = b["session"]["connection"]
+                    actual = self.key(n, (b["alias"], w["location"]["group"], 0), w["attempt_seq"])
+                    require(actual.logical.as_dict() == w["logical"] and actual.binding.request == b["request"]
+                            and actual.binding.incarnation == b["incarnation"] and
+                            actual.binding.session.relay_session == b["session"]["relay_session"], "dispatch work")
+                    x["work"] = actual.as_dict()
+                    if k == "Admission":
+                        require(x["install"] == dict(role="persistent", seq=b["request"]+1), "persistent lease")
+                        x["install"] = None
+                if k == "ReportCommit":
+                    sample = self.samples[x["viewer"], x["index"]]
+                    if x["receipt"] is not None:
+                        x["generation"] = sample["generation"]
+                    else:
+                        require(x["validation"] == dict(role=role, seq=sample["dispatch_seq"]) and
+                                self.fifo[role, x["index"]]["id"] == next(b.report_id for b in self.spec.bindings
+                                    if b.viewer == x["viewer"] and b.report_id is not None),
+                                "FIFO proof")
+                require(k in {t.__name__ for t in c.PRODUCERS["W2"]}, "unknown dispatch event")
+                row = getattr(c, k).loads(encode(dict(kind=k, **x)))
+            self.put(role, seq, at, row, i, producer="W2")
+
+    def endpoint(self, role, n, opportunities):
+        """Produce the pin candidate from the W3 parser, never from receive success."""
+        src, rows = self.sources[role], self.links[role, n]
+        way = direction(n, role != "relay")
+        fence = receiver.native_fence(role, rows, src.seal)
+        cursors, parts, offsets = dict(fence.streams), [], Counter()
+        for seq, _, k, x in rows:
+            if k not in ("prefix_read", "header"):
+                continue
+            sid = x["stream"]
+            ref = c.Ref(role, seq)
+            if k == "prefix_read":
+                parts.append(receiver.Part(sid, 0, 3, "prefix", ref))
+                offsets[sid] = 3
+                continue
+            start = x["body_start"]
+            w = self.physical[n, sid, x["object"], way]
+            require(w.binding.alias == x["alias"] and w.location.group == x["group"], "object declaration")
+            frame = receiver.Frame(w, sid, start, x["length"])
+            parts.append(receiver.Part(sid, offsets[sid], start, "header", ref))
+            end = start + frame.size
+            kind = "body" if end <= cursors[sid] else "partial_body"
+            offsets[sid] = min(end, cursors[sid])
+            parts.append(receiver.Part(sid, start, offsets[sid], kind, ref, frame))
+        # Unexplained suffixes cannot prove an absence. Receiver checks all
+        # offsets against the independent raw IO and terminal cursors.
+        return receiver.Endpoint(self.sessions[n], way, fence.through, tuple(parts), tuple(opportunities))
+
+    def receiver(self, role, n, endpoint, pin):
+        """C2 uses raw WT offsets and the native session-wide IO ordinal.
+        The W5 derivative uses per-stream ordinals and application offsets.
+        """
+        rows, src = self.links[role, n], self.sources[role]
+        fence = receiver.native_fence(role, rows, src.seal)
+        way, session = direction(n, role != "relay"), self.sessions[n]
+        events, reads, completions = [], defaultdict(list), {}
+        header = self.headers[role]
+
+        def emit(at, record):
+            events.append(c.Event(header, len(events)+1, at, "W4", record))
+            return c.Ref(role, len(events))
+
+        for _, _, k, x in rows:
+            if k == "i2_raw":
+                at, r = receiver.raw(session, way, x)
+                ref = emit(at, r)
+                if r.action == "read":
+                    reads[r.raw.stream].append((r.cursor_B, r.cursor_B+r.length_B, ref))
+        frames = []
+        for seq, _, k, x in rows:
+            if k != "header":
+                continue
+            sid = x["stream"]
+            w = self.physical[n, sid, x["object"], way]
+            frame = receiver.Frame(w, sid, x["body_start"], x["length"])
+            frames.append(frame)
+            ref = self.complete.get((role, n, sid, x["object"]))
+            if ref is None:
+                continue
+            last, = [r for a, b, r in reads[sid] if a < frame.start+frame.size <= b]
+            row = self.rows[role][ref.seq-1]
+            completions[ref] = emit(row.at_us, replace(row.record, last_read=last))
+        for e in self.rows[role]:
+            r = e.record
+            if isinstance(r, c.Validation) and r.receipt.complete in completions:
+                receipt = replace(r.receipt, complete=completions[r.receipt.complete])
+                emit(e.at_us, replace(r, receipt=receipt))
+        journal = seal(header, events, fence.through, src.seal["status"])
+        bindings = [b for b in self.bindings.values() if b.session == session and b.data_direction == way]
+        return receiver.Receiver(session, way, header, events, journal.seal, fence, frames, bindings, endpoint, pin)
+
+    def coverage(self, role, n, rx, schedules):
+        """Export path-wide coverage only after the complete C2 opportunity join."""
+        from i2.replay.evidence import inventory, path
+        way = direction(n, role != "relay")
+        require((rx.session, rx.direction) == (self.sessions[n], way) and not rx.errors and
+                len(rx.raw_refs) == rx.fence.attempted_io and not rx.irreversible, "receiver proof")
+        planned = [s for s in schedules if s.key.media != "picture" and path(s.key) == (n, way)]
+        require({s.key for s in planned} == rx.opportunities.keys() and planned, "receiver denominator")
+        groups = defaultdict(list)
+        for e in self.rows[role]:
+            r = e.record
+            if isinstance(r, (c.RawIO, c.ReceiveComplete)):
+                session, side = r.raw.session, r.raw.direction
+            elif isinstance(r, c.Validation):
+                b = r.receipt.work.binding
+                session, side = b.session, b.data_direction
+            else:
+                continue
+            if (session, side) == (rx.session, way):
+                groups[type(r)].append(e)
+        io, complete, valid = (groups[k] for k in (c.RawIO, c.ReceiveComplete, c.Validation))
+        require(len(complete) == rx.fence.completed and len(valid) == rx.fence.validated, "C2 inventory")
+        native_seq, = [seq for seq, _, k, _ in self.links[role, n] if k == "receiver_inventory"]
+        for name in ("deadline", "O", "D"):
+            coverage, _, _ = rx.horizon(max(planned, key=lambda s: s.deadline_us), self.time, name)
+            if coverage.contiguous:
+                record = replace(coverage, attempted=len(io), persisted=len(io), raw_inventory=inventory(io),
+                                 object_inventory=inventory(complete), validations=inventory(valid))
+                self.put(role, native_seq, rx.fence.through, record, producer="W4")
+
+    def meter(self, role, n, established, terminal, *, infrastructure=(), cancellations=None,
+              witnesses, balances, proxied):
+        """Replay writer and post-runtime tails. Missing lock or disposal is fatal."""
+        from i2.replay.evidence import inventory
+        require((role, n) not in self.projected, "repeated meter direction")
+        way = direction(n, role == "relay")
+        log = native.MeterLog(self.sessions[n], role, self.time.drain_us, infrastructure=infrastructure,
+                              cancellations=cancellations)
+        for row in self.sources[role].rows:
+            if row[3].get("connection") == n or row[2] in ("i2_tail", "i2_disposal", "i2_disposals"):
+                log.put(*row)
+        jobs = self.jobs[role, n]
+        early = (witnesses.get("terminal_fence"), witnesses.get("irreversible_us"))
+        inv = log.inventory(way, jobs, early if early[1] is not None else None)
+        grid = log.grid(inv, self.time.t0_us, established, terminal)
+        if way != "relay_to_source":
+            self.projected.add((role, n))
+            classes, tail = defaultdict(list), []
+            for delta in inv.deltas():
+                ref = self.put(role, log.disposal.ref.seq, delta.order.at_us, delta, producer="W4")
+                group = tail if delta.order.at_us > self.time.drain_us else classes[delta.work.logical.media]
+                group.append(self.rows[role][ref.seq-1])
+            cuts = {}
+            for media in (("report",) if way == "viewer_to_relay" else ("visual", "tick")):
+                cut = inv.cut(media)
+                # Keep native spans and hash inside MeterLog. W5 independently
+                # hashes its class-specific normalized events, including Refs.
+                projected = replace(cut, ranges_sha256=inventory(classes[media]))
+                ref = self.put(role, log.disposal.ref.seq, self.time.drain_us, projected, producer="W4")
+                cuts[ref] = cut
+            settlement, result = log.settlement(way, jobs, cuts, witnesses, balances, proxied)
+            settlement = replace(settlement, after_D_sha256=inventory(tail))
+            self.put(role, log.end_summary.seq, max(log.disposal.at, self.time.drain_us), settlement, producer="W4")
+        else:
+            require(not jobs, "media on control return")
+            result = None
+        self.meters[role, n] = log, inv, grid, result
+        return self.meters[role, n]
+
+    def writer_prefix(self, role, n):
+        """Salvage directly observed offers/accepts without inferring Quinn
+        occupancy, retry, disposal, D cuts or transport completeness.
+        """
+        require((role, n) not in self.projected, "repeated meter direction")
+        self.projected.add((role, n))
+        by_poll = {pid: ref for job in self.jobs[role, n] for pid, ref, _ in job.polls}
+        serial = 0
+        for seq, at, kind, x in self.links[role, n]:
+            if kind == "offer":
+                w = self.work[n, tuple(x["job"])]
+                args = None, 0, x["n"], "offer", None
+            elif kind == "poll" and x["stage"] == "Application" and x["accepted"]:
+                ref = by_poll[x["poll"]]
+                p = self.rows[role][ref.seq-1].record
+                w, at = p.work, p.end_us
+                args = p.stream, p.cursor_B, p.cursor_B+p.accepted_B, "accept", ref
+            else:
+                continue
+            serial += 1
+            delta = c.RangeDelta(w, c.Order(at, serial, "transport"), *args)
+            self.put(role, seq, at, delta, producer="W4")
+
+    def audit(self):
+        """Reconcile supplemental native evidence without inventing W1 record kinds.
+        Counts describe the full physical path, not just delivered objects.
+        """
+        self.lifecycle = {}
+        for role, src in self.sources.items():
+            starts = Counter(x["id"] for _, _, k, x in src.rows if k == "task_start")
+            ends = Counter(x["id"] for _, _, k, x in src.rows if k == "task_end")
+            require(starts == ends and all(v == 1 for v in starts.values()), "role task join")
+        for (role, n), rows in self.links.items():
+            kinds = defaultdict(list)
+            for seq, at, k, x in rows:
+                kinds[k].append((seq, at, x))
+
+            def values(k, key):
+                return Counter(x[key] for _, _, x in kinds[k])
+
+            def unique(k, key):
+                return indexed(((x[key], x) for _, _, x in kinds[k]), "duplicate "+k)
+
+            def balance(k, field, add):
+                live, seen = set(), set()
+                for _, _, x in kinds[k]:
+                    i = x["id"]
+                    if x[field] == add:
+                        require(i not in seen, "duplicate owner")
+                        live.add(i)
+                        seen.add(i)
+                    else:
+                        require(i in live, "unowned release")
+                        live.remove(i)
+                require(not live, "outstanding owner")
+                return len(seen)
+
+            tasks = balance("sub_task", "action", "birth")
+            leases = balance("lease", "add", True)
+            require(values("io_start", "work") == values("io_end", "work") and
+                    values("producer_close", "id") == values("join", "id") == values("retire", "id")
+                    and kinds["observer_join"] and all(not x["active"] and not x["failed"]
+                        for _, _, x in kinds["observer_join"]), "child settlement")
+            opened, priorities = unique("open", "stream"), unique("priority", "stream")
+            finishes, resets = unique("fin", "stream"), unique("reset", "stream")
+            require(not finishes.keys() & resets.keys() and opened.keys() == finishes.keys() | resets.keys(),
+                    "stream disposal")
+            require(priorities.keys() <= opened.keys() and all(
+                x["installed"] == 255-x["wire"] and not x["expiry"] for x in priorities.values()), "priority")
+            for _, _, x in kinds["handoff"]:
+                sid = x["stream"]
+                w = self.physical[n, sid, x["object"], direction(n, role == "relay")]
+                require(x["priority"] == priorities[sid]["installed"] and
+                        w.binding.alias == opened[sid]["alias"], "handoff")
+            for sid, x in resets.items():
+                code = x["code"]
+                require((code == 0x10d and x["issued"] > self.time.drain_us) or code == 0x10c or
+                        (code == 0x10e and role == "relay" and n == 1 and self.attempt.slot.arm == c.Arm.SUB
+                         and self.bindings[n, opened[sid]["alias"]].track in TIERS), "reset class")
+            for _, _, x in kinds["sub_permission"]:
+                w = self.work[n, (x["id"], x["key"][0], 0)]
+                require((w.attempt_seq, w.logical.tier) == (x["attempt"], x["key"][1]), "SUB poll job")
+            fences = unique("sub_fence", "id")
+            for _, _, x in kinds["sub_removal"]:
+                prior = x["prior_fence"]
+                require((prior is None or prior == fences[x["id"]]["order"]) and
+                        x["opens"] == values("open", "alias")[x["id"]], "removal fence")
+            for _, _, x in kinds["sub_response"]:
+                b = self.bindings[n, x["id"]]
+                require(x["tier"] == TIERS[b.track] and x["target"] == self.requests[n, b.request, "add"][0]["target"],
+                        "SUB response")
+                if x["done"] is not None:
+                    sent = [o for _, _, kind, o in self.links["relay", n] if kind == "open" and o["alias"] == b.alias]
+                    require(x["observed"] <= x["done"][0] == len(sent), "response stream count")
+            for _, _, x in kinds["sub_retire"]:
+                require(x["count"] == len(kinds["sub_tombstone"]), "retirement inventory")
+            for _, _, x in kinds["sub_join"]:
+                i = x["group"]
+                require(any(what == ("Anchor" if x["input"] == "Anchor" else "CatalogueCommit")
+                            and v["viewer"] == 0 and v["picture"] == i and v["order"]["seq"] < x["order"]["seq"]
+                            for _, _, _, what, v in self.dispatch), "SUB prerequisite")
+                require(not x["latched"] or (0, i) in self.joins, "SUB latch")
+            waiting = {}
+            for _, _, x in kinds["sub_wait"]:
+                key = tuple(x["key"])
+                if x["action"] == "acquire":
+                    require(key not in waiting, "double wait")
+                    waiting[key] = x["id"]
+                else:
+                    require(waiting.pop(key) == x["id"], "wait release")
+                require(x["refs"] == len(waiting) <= 160 and x["bytes"] <= 2*1024*1024, "wait balance")
+            require(not waiting, "unsettled waits")
+            self.lifecycle[role, n] = dict(tasks=tasks, leases=leases, opens=len(opened),
+                                           resets=len(resets), joins=len(kinds["join"]))

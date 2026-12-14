@@ -277,7 +277,8 @@ class Work:
                     self.opens[k].append(e)
                     stream[w] = p.stream
                     raw = b.session, b.data_direction, p.stream
-                    ok &= self.streams.setdefault(raw, w) == w
+                    owner = w if k.media == "visual" else b
+                    ok &= self.streams.setdefault(raw, owner) == owner
             elif k.media == "visual":
                 ok &= stream.get(w) == p.stream
                 if p.stage == "Prefix":

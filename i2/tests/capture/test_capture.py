@@ -556,7 +556,7 @@ class Capture(unittest.TestCase):
         self.assertLessEqual(bounds["queue_B"], 64*M)
         self.assertFalse(bounds["combined_burst_proved"])
         self.assertEqual(bounds["encoded_B"]+bounds["margin_B"], 12*1024*M)
-        self.assertEqual(bounds["series_B"], 6100962761216)
+        self.assertEqual(bounds["series_B"], 309237645312)
         store = st.Storage()
         with self.assertRaisesRegex(ValueError, "inactive storage"):
             store.append("journal", "unreserved", b"x")

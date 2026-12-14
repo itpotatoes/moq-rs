@@ -1,0 +1,178 @@
+"""Real role owners on disposable loopback connections. No authority, clock sleeps or media run."""
+from collections import defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+import os
+import subprocess
+
+from i1.common import digest, encode
+from i2 import integration as api, plan, schema as c
+from i2.analysis.adapter import Projection
+from i2.capture import receiver
+from i2.capture.integrate import Capture, Native
+from i2.replay import Inputs, Trace, Wire, Frame, Receiver
+from i2.replay.evidence import ledger, path
+from i2.replay.meter import settlement
+from i2.replay.timing import check_order, Decisions
+from i2.replay.work import Work
+from i2.tests.replay.support import Events
+
+ROLES = ("relay", "shared", "v0", "v1", "v2")
+ROWS = [[[8, 2]]*4+[[0, 0]]*12 for _ in range(15)]
+PHASE = 14
+FRAMES = (Frame(dict.fromkeys(range(1, 9), 36), dict.fromkeys(range(4), 2)),)*420
+TRUTH = {v: (7,)*420 for v in range(3)}
+CASES = dict(Full=c.Arm.FULL, AllBase=c.Arm.ALLBASE, Blind=c.Arm.BLIND,
+             L1=c.Arm.L1, L6=c.Arm.L6, L30=c.Arm.L30, Relay=c.Arm.RELAY, Fresh=c.Arm.FRESH,
+             AbsoluteStart=c.Arm.SUB, LargestObject=c.Arm.SUB)
+
+
+def fixtures(root):
+    for name, arm in CASES.items():
+        a = Events(arm).attempt
+        d = root/name
+        d.mkdir()
+        (d/"slot").write_text(a.slot.stable_id)
+        ctx = plan.Context(a.slot, a.run, 0, d/a.run)
+        for role in ROLES:
+            masks = list(TRUTH[int(role[1])]) if role.startswith("v") else None
+            raw = plan.projection(ctx, role, ROWS, PHASE, masks)
+            doc, _ = plan.parse_role(raw, ctx, role, digest(raw))
+            (d/(role+".json")).write_bytes(encode(doc))
+    subprocess.run(["cargo", "test", "--offline", "--locked", "--features", "i1", "-p", "skew-moq-spike",
+                    "--bin", "i1_role", "integrated::tests::all_arms", "--", "--exact"],
+                   check=True, env=dict(os.environ, INT2A_SYNTHETIC=str(root)))
+
+
+def load(root, name):
+    f = Events(CASES[name])
+    src = {}
+    for role in ROLES:
+        directory = root/name/role
+        pin = digest((directory/"seal").read_bytes())
+        src[role] = Native.load(directory, f.attempt, role, pin)
+    return Capture(f.attempt, f.time, src)
+
+
+def pin_endpoints(cap, journal):
+    members, permissions, groups = defaultdict(list), {}, defaultdict(list)
+    for b in cap.bindings.values():
+        members[b.session.connection, b.data_direction, b.track].append(b)
+    for e in journal.rows:
+        k = e.record.schedule.key
+        if k.media != "picture":
+            n, way = path(k)
+            group = tuple(members[n, way, receiver.track(k)])
+            permissions[k] = group, c.Ref("schedule", e.seq)
+            groups[n, way].append((k, *permissions[k]))
+    pins = {}
+    for (n, way), ops in groups.items():
+        role = f"v{n-1}" if way == "relay_to_viewer" else "relay"
+        pins[n, way] = cap.endpoint(role, n, ops).digest()
+    return permissions, pins
+
+
+class Integrated(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(tmp.name)
+        fixtures(cls.root)
+
+    def test_owners(self):
+        self.assertEqual(set(CASES.values()), set(c.Arm))
+        for name, arm in CASES.items():
+            with self.subTest(name=name):
+                cap = load(self.root, name)
+                self.assertEqual(cap.issues, [])
+                self.assertEqual(len(cap.sessions), 4)
+                self.assertEqual(len(cap.bindings), 111 if arm == c.Arm.SUB else 135)
+                for role, n in cap.links:
+                    cap.writer_prefix(role, n)
+                journals = cap.journals()
+                t = Trace(cap.attempt, cap.time, ROLES, journals)
+                wire = Wire(t, FRAMES[0], name if arm == c.Arm.SUB else None)
+                check_order(t)
+                self.assertTrue(wire.complete)
+                self.assertEqual(len(wire.intervals), 8 if arm == c.Arm.SUB else 0)
+                self.assertEqual(len(t[c.ReportSample]), 1260)
+                self.assertEqual(len(t[c.ReportFailure]), 1257)
+                self.assertEqual(len(t[c.ReportCommit]), 6)
+                self.assertEqual(len(t[c.Validation]), 11)
+                self.assertEqual(sum(e.record.action == "accept" for e in t[c.RangeDelta]), 11)
+                planned = ledger(t, FRAMES)
+                rx = Receiver(t, planned, wire.bindings, wire.sessions)
+                self.assertEqual(len(rx.positive), 11)
+                dec = Decisions(t, FRAMES, TRUTH, rx)
+                Work(t, planned, wire, dec, rx, {})
+                settlement(t, wire.sessions, planned, {}, wire.bindings)
+                for viewer in range(3):
+                    self.assertIsNotNone(dec.choices[viewer, 0][1])
+                    if arm not in (c.Arm.RELAY, c.Arm.FRESH):
+                        self.assertIsNotNone(dec.choices[viewer, 3][1])
+                # The prefix intentionally lacks the suffix, W1 schedule,
+                # disposal and a shaped 10 ms reverse link.
+                allowed = {"schedule_missing", "decision_evidence", "final_directions"}
+                if arm == c.Arm.SUB:
+                    allowed.update(("control_delay", "missing_catalogue"))
+                self.assertEqual({x.witness for x in t.checks}, allowed)
+
+    def test_raw_joins(self):
+        from dataclasses import replace
+        cap = load(self.root, "AbsoluteStart")
+        rows = [e.record for stream in cap.rows.values() for e in stream]
+        self.assertEqual(sum(isinstance(r, c.Control) and r.stage == "tombstone" for r in rows), 8)
+        self.assertEqual(sum(isinstance(r, c.Control) and r.action == "done" and r.stage == "response"
+                             and r.binding.session.connection == 1 and r.binding.request in (14, 16)
+                             for r in rows), 2)
+        self.assertEqual(sum(isinstance(r, c.WriterExposure) for r in rows), 11)
+        self.assertEqual(sum(x["leases"] for x in cap.lifecycle.values()), 100)
+        self.assertEqual(sum(x["opens"] for x in cap.lifecycle.values()), 11)
+        self.assertEqual(sum(isinstance(r, c.Publication) for r in rows), 5)
+        for role, kind, edit, reason in [
+            ("relay", "handoff", dict(priority=-1), "handoff"),
+            ("relay", "sub_permission", dict(attempt=0), "SUB poll job"),
+            ("v0", "sub_fifo", dict(id=66), "FIFO proof"),
+            ("relay", "sub_removal", dict(opens=999), "removal fence"),
+            ("relay", "task_end", dict(id=100000), "role task join"),
+            ("relay", "header", dict(body_start=9000), "raw payload"),
+        ]:
+            src = cap.sources[role]
+            altered = tuple((seq, at, k, dict(x, **edit) if k == kind else x) for seq, at, k, x in src.rows)
+            sources = dict(cap.sources, **{role: replace(src, rows=altered)})
+            with self.assertRaisesRegex(ValueError, reason):
+                Capture(cap.attempt, cap.time, sources)
+
+    def test_coverage(self):
+        cap = load(self.root, "LargestObject")
+        journal = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
+        self.assertEqual(len(journal.rows), 21000)
+        ops, pins = pin_endpoints(cap, journal)
+        result = api.receivers(cap, journal, ops, pins)
+        self.assertEqual(len(result), 7)
+        self.assertEqual(sum(len(rx.positive) for rx in result.values()), 11)
+        self.assertTrue(all(not rx.errors for rx in result.values()))
+        ep = cap.endpoint("relay", 1, ())
+        self.assertIn("unsealed endpoint", cap.receiver("relay", 1, ep, "0"*64).errors)
+        self.assertEqual(sum(isinstance(e.record, c.Coverage) for r in cap.rows.values() for e in r), 21)
+        with self.assertRaises(ValueError):
+            cap.meter("relay", 1, cap.time.t0_us, cap.time.drain_us, witnesses={}, balances={}, proxied=True)
+
+    def test_analysis(self):
+        cap = load(self.root, "Full")
+        journal = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
+        for role, n in cap.links:
+            cap.writer_prefix(role, n)
+        api.receivers(cap, journal, *pin_endpoints(cap, journal))
+        inputs = Inputs(cap.attempt, cap.time, ROLES+("schedule",), FRAMES, TRUTH)
+        with self.assertRaisesRegex(ValueError, "manifest projection"):
+            api.analyze(cap, inputs, journal, "e"*64, PHASE)
+        replay, table = api.analyze(cap, inputs, journal, Projection.capture(inputs).sha256, PHASE)
+        self.assertEqual(len(replay.proofs), 59220)
+        self.assertEqual(len(table["score"]["objects"]), 13860)
+        self.assertEqual(sum(p.presence == "present" for p in replay.proofs), 33)
+        self.assertFalse(any(p.presence == "unknown" for p in replay.proofs))
+        self.assertIn("transport", {x.witness for x in replay.checks})
+        self.assertFalse({"missing_accept", "missing_job", "schedule_missing"} & {x.witness for x in replay.checks})

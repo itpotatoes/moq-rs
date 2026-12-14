@@ -120,7 +120,7 @@ activates only on the explicit endpoint call in an I2 process.
    loss. Call `reap(end, timeout, spawned=generations, reaped=usage)` after
    cleanup including independently obtained exit CPU and peak RSS.
 6. W8 owns exclusive on-disk admission. `Caps(setup, media, suite, common)`
-   defaults are **PENDING STUDENT DECISION**. For each attempt construct Storage
+   defaults are 128, 1536, 512 and 256 MiB respectively (Q13). For each attempt construct Storage
    with the carried common charge and actual allocation unit. Rebuild Remaining
    from the locked attempt ledger. Invoke quota before any write and again with
    release=True immediately before any possible media publication. Include

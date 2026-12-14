@@ -25,13 +25,13 @@ LIMITS = dict(journal=JOURNAL, seal=RESERVE, launcher=32*MIB, guard=32*MIB,
 COMMON = 256*MIB
 
 
-# PENDING STUDENT DECISION. Existing category ceilings and 12 GiB hard
+# Q13 append, 2026-12-15. Existing category ceilings and 12 GiB hard
 # limit remain in force even when a smaller aggregate reservation is used.
 @dataclass(frozen=True)
 class Caps:
-    setup: int = sum(LIMITS.values())
-    media: int = sum(LIMITS.values())
-    suite: int = sum(LIMITS.values())
+    setup: int = 128*MIB
+    media: int = 1536*MIB
+    suite: int = 512*MIB
     common: int = COMMON
 
     def __post_init__(self):

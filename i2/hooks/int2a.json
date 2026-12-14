@@ -1,0 +1,941 @@
+{
+  "version": "mv.i2.hooks.1",
+  "owner": "INT2A",
+  "kept": [
+    {
+      "id": "int2a_leases",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 252,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "leases.push(lease);",
+      "after": "leases.push(lease); self.legs.last_mut().unwrap().leases.pop();",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "discard required upstream and viewer leases",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "discard required upstream and viewer leases",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_report_id",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 104,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if publish!=self.link.report_alias()",
+      "after": "if publish!=66",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "force the inherited report request at SUB v0",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "force the inherited report request at SUB v0",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_report_fifo",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 116,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "|_|committed=true",
+      "after": "|_|committed=false",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "drop the FIFO commit callback",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "drop the FIFO commit callback",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_prebind",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 263,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let change=sub.sub_decision(0,",
+      "after": "let change=sub.sub_decision(1,",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "start SUB after the required prebind",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "start SUB after the required prebind",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_publication",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 300,
+      "matches": 1,
+      "occurrence": 0,
+      "before": ".link.attach_sub_publication(&l)?;",
+      "after": ".link.i2_epoch();",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "disconnect upstream visibility from the dynamic serving track",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "disconnect upstream visibility from the dynamic serving track",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_physical",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 301,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "l.attach_i2_gate(gate.clone())?;",
+      "after": "let _=gate.clone();",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "bypass the physical relay gate",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "bypass the physical relay gate",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_report_join",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/data.rs",
+      "line": 51,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "controller::report(&gate,v,wire,obj.object_id,",
+      "after": "controller::report(&gate,v,wire+1,obj.object_id,",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "shift reverse object ordinal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "shift reverse object ordinal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_tick",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/data.rs",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "target.lock().unwrap().tick(j,b)",
+      "after": "target.lock().unwrap().tick(j+1,b)",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "shift forwarded tick ordinal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "shift forwarded tick ordinal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_ingress",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 708,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}",
+      "after": "if !l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "omit final raw input fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "omit final raw input fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_monitor",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "line": 421,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "monitor.0.send(at)",
+      "after": "monitor.0.send(at+1)",
+      "control_keys": "w2_role",
+      "assertion": "integrated::tests::all_arms",
+      "reason": "postdate terminal beyond the final meter read",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "postdate terminal beyond the final meter read",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "int2a_caps",
+      "path": "i2/capture/storage.py",
+      "line": 32,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "setup: int = 128*MIB",
+      "after": "setup: int = 129*MIB",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_link.Bridge.test_caps",
+      "reason": "increase the Q13 precharge ceiling",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_link.Bridge.test_caps",
+        "input_or_action": "increase the Q13 precharge ceiling",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_link.Bridge.test_caps",
+          "i2/tests/integration/test_link.py:17",
+          "Caps(setup=135266304, media=1610612736, suite=536870912, common=268435456) != Caps(setup=134217728, media=1610612736, suite=536870912, common=268435456)"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_carrier",
+      "path": "i2/integration.py",
+      "line": 110,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "require((cut[\"armed\"], cut[\"cutoff\"]) ==",
+      "after": "require(True or (cut[\"armed\"], cut[\"cutoff\"]) ==",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_link.Bridge.test_carrier",
+      "reason": "ignore the independent arm and cutoff",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_link.Bridge.test_carrier",
+        "input_or_action": "ignore the independent arm and cutoff",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_link.Bridge.test_carrier",
+          "i2/tests/integration/test_link.py:25",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_proxy",
+      "path": "i2/integration.py",
+      "line": 60,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "header = c.Header.for_attempt(attempt, \"link.\"+stage)",
+      "after": "header = c.Header.for_attempt(attempt, \"proxy.\"+stage)",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+      "reason": "reuse the raw W6 header for a derivative",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+        "input_or_action": "reuse the raw W6 header for a derivative",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
+          "i2/tests/integration/test_link.py:52",
+          "'proxy.light' != 'link.light'"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_burst",
+      "path": "i2/integration.py",
+      "line": 128,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "lost is False and integer(peak_bytes)",
+      "after": "integer(peak_bytes)",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst",
+      "reason": "accept sticky queue loss",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst",
+        "input_or_action": "accept sticky queue loss",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst",
+          "i2/tests/integration/test_capture_bridge.py:65",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_socket",
+      "path": "i2/integration.py",
+      "line": 93,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "telemetry.socket_bins(bins, final[peer], arm,",
+      "after": "telemetry.socket_bins(bins, dict(final[peer], sent=cuts[peer][\"sent\"]), arm,",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket",
+      "reason": "substitute D for the independent final sends",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket",
+        "input_or_action": "substitute D for the independent final sends",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket",
+          "i2/tests/integration/test_capture_bridge.py:55",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_availability",
+      "path": "i2/capture/integrate.py",
+      "line": 74,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bits[-1] < 16",
+      "after": "bits[-1] <= 16",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_availability",
+      "reason": "admit an out-of-roster availability bit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_availability",
+        "input_or_action": "admit an out-of-roster availability bit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_availability",
+          "i2/tests/integration/test_capture_bridge.py:72",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_meter",
+      "path": "i2/integration.py",
+      "line": 163,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "pending = r.stats[\"pending\"][0][3]",
+      "after": "pending = r.stats[\"pending\"][1][3]",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+      "reason": "use tick in place of visual pending bytes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+        "input_or_action": "use tick in place of visual pending bytes",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+          "i2/tests/integration/test_capture_bridge.py:35",
+          "0 != 16"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_denial",
+      "path": "i2/integration.py",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(8, \"cc\")",
+      "after": "(8, \"stream\")",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+      "reason": "misclassify an actual congestion denial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+        "input_or_action": "misclassify an actual congestion denial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
+          "i2/tests/integration/test_capture_bridge.py:36",
+          "Tuples differ: ((120, 'stream'),) != ((120, 'cc'),)"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_fifo",
+      "path": "i2/capture/integrate.py",
+      "line": 593,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.fifo[role, x[\"index\"]][\"id\"] == next",
+      "after": "True or self.fifo[role, x[\"index\"]][\"id\"] == next",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "allow a mismatched FIFO alias",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "allow a mismatched FIFO alias",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_sub_job",
+      "path": "i2/capture/integrate.py",
+      "line": 821,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "require((w.attempt_seq, w.logical.tier) ==",
+      "after": "require(True or (w.attempt_seq, w.logical.tier) ==",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "ignore physical SUB poll identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "ignore physical SUB poll identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_handoff",
+      "path": "i2/capture/integrate.py",
+      "line": 812,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"priority\"] == priorities[sid][\"installed\"] and",
+      "after": "sid in priorities and",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "allow a changed physical handoff priority",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "allow a changed physical handoff priority",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_reader",
+      "path": "i2/capture/integrate.py",
+      "line": 477,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "read[\"cursor\"] <= end-length < end <= read[\"cursor\"]+read[\"length\"]",
+      "after": "read[\"cursor\"] <= end-length < end",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "allow a parser boundary beyond the actual return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "allow a parser boundary beyond the actual return",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_removal",
+      "path": "i2/capture/integrate.py",
+      "line": 826,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"opens\"] == values(\"open\", \"alias\")[x[\"id\"]]",
+      "after": "x[\"opens\"] >= 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "discard the removal open-count join",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "discard the removal open-count join",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_owner",
+      "path": "i2/capture/integrate.py",
+      "line": 771,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "starts == ends and all(v == 1",
+      "after": "all(v == 1",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+      "reason": "ignore unmatched role child exits",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_raw_joins",
+        "input_or_action": "ignore unmatched role child exits",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_raw_joins",
+          "i2/tests/integration/test_join.py:145",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_cut",
+      "path": "i2/capture/integrate.py",
+      "line": 694,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for name in (\"deadline\", \"O\", \"D\"):",
+      "after": "for name in (\"deadline\", \"O\"):",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_coverage",
+      "reason": "drop the D endpoint coverage",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_coverage",
+        "input_or_action": "drop the D endpoint coverage",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_coverage",
+          "i2/tests/integration/test_join.py:159",
+          "14 != 21"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_replay",
+      "path": "i2/replay/work.py",
+      "line": 280,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "owner = w if k.media == \"visual\" else b",
+      "after": "owner = w",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_owners",
+      "reason": "replace the persistent stream owner with its first object",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_owners",
+        "input_or_action": "replace the persistent stream owner with its first object",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ],
+        [
+          "i2.tests.integration.test_join.Integrated.test_owners",
+          "i2/tests/integration/test_join.py:120",
+          "Items in the first set but not the second:"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_projection",
+      "path": "i2/integration.py",
+      "line": 185,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "projection_sha256=projection_sha256)",
+      "after": "projection_sha256=adapter.Projection.capture(inputs).sha256)",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_analysis",
+      "reason": "self-certify a replaced scoring projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_analysis",
+        "input_or_action": "self-certify a replaced scoring projection",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_analysis",
+          "i2/tests/integration/test_join.py:170",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_cost",
+      "path": "i2/integration.py",
+      "line": 221,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "enumerate((\"B\", \"datagrams\"))",
+      "after": "enumerate((\"datagrams\", \"B\"))",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_cost",
+      "reason": "swap socket datagrams with payload bytes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_cost",
+        "input_or_action": "swap socket datagrams with payload bytes",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_cost",
+          "i2/tests/integration/test_accounting.py:63",
+          "Lists differ: [('down0', 'datagrams', 2400), ('down0', 'B', 2)] != [('down0', 'B', 2400), ('down0', 'datagrams', 2)]"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_first",
+      "path": "i2/integration.py",
+      "line": 283,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "first = picked.get(table[\"attempt\"].slot)",
+      "after": "first = table[\"attempt\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_first",
+      "reason": "promote an unentered attempt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_first",
+        "input_or_action": "promote an unentered attempt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_first",
+          "i2/tests/integration/test_accounting.py:26",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "int2a_panel",
+      "path": "i2/integration.py",
+      "line": 201,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ledger.append(\"score\", artifact, raw, write=write)",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.integration.test_accounting.Accounting.test_panel",
+      "reason": "omit the quota-backed score append",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_accounting.Accounting.test_panel",
+        "input_or_action": "omit the quota-backed score append",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_accounting.Accounting.test_panel",
+          "i2/tests/integration/test_accounting.py:44",
+          "0 != 1"
+        ]
+      ]
+    }
+  ]
+}

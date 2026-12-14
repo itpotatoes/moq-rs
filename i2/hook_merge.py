@@ -105,7 +105,7 @@ def merge(root=ROOT, check=False):
     for path in sorted((root/"i2/hooks").glob("*.json")):
         fragment = decode(path.read_bytes())
         owner = fragment["owner"]
-        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B", owner)
+        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B|INT2A", owner)
                 and path.stem == owner.lower(), "fragment version or owner")
         for item in fragment["kept"]:
             key = item["id"]
