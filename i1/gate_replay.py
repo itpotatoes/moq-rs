@@ -11,6 +11,19 @@ from i1.common import TIMELY, g
 POLL = {"open":"Open", "write":"Prefix", "frame":"Framing", "application":"Application"}
 
 
+def same(actual, expected):
+    """Structural equality for decoded evidence. JSON true is not the integer 1."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return (actual.keys() == expected.keys() and
+                all(same(actual[k], v) for k, v in expected.items()))
+    if isinstance(expected, (tuple, list)):
+        return (len(actual) == len(expected) and
+                all(same(a, b) for a, b in zip(actual, expected)))
+    return actual == expected
+
+
 @dataclass(frozen=True)
 class Source:
     """One writer per key. Observers do not advance the source clock."""
@@ -289,7 +302,7 @@ class ViewerReplay:
                     self.errors.append("missing_version")
                     layers = []
                 else:
-                    if layers != expected["layers"] or at != expected["freeze"]:
+                    if not same(layers, expected["layers"]) or at != expected["freeze"]:
                         self.errors.append("version_layers")
                     layers = expected["layers"]
             self.join(k[0], op, at, layers)
@@ -327,9 +340,9 @@ class ViewerReplay:
             if not self.states[k]["selected"] and any(c.get(field) is not None for field in
                                                       ("admit", "open", "first", "handoff")):
                 errors.append("unintended_forward")
-            if row.get("v") != self.v or row.get("join") != self.joins[k[0]]:
+            if not same(row.get("v"), self.v) or not same(row.get("join"), self.joins[k[0]]):
                 errors.append("version_join")
-            if c != self.states[k]:
+            if not same(c, self.states[k]):
                 errors.append("clone_state")
             if row.get("result") != self.disposition(k):
                 errors.append("terminal")
@@ -340,13 +353,13 @@ class ViewerReplay:
             return errors + ["unknown_coverage"]
         if any(not isinstance(log[name], list) for name in ("polls", "charges", "receives")):
             return errors + ["unknown_coverage"]
-        if (log["run"], log["v"]) != (self.run, self.v):
+        if not same((log["run"], log["v"]), (self.run, self.v)):
             errors.append("log_identity")
-        if log["charges"] != self.charges:
+        if not same(log["charges"], self.charges):
             errors.append("reference_lifetime")
-        if (log["waiting"], log["jobs"], log["inversions"]) != (self.balance(), len(self.jobs), self.inversions):
+        if not same((log["waiting"], log["jobs"], log["inversions"]), (self.balance(), len(self.jobs), self.inversions)):
             errors.append("balance")
-        if log["polls"] != self.polls:
+        if not same(log["polls"], self.polls):
             errors.append("raw_poll_inventory")
         if len(log["polls"]) < len(self.polls) or len(log["charges"]) < len(self.charges):
             errors.append("unknown_coverage")
@@ -402,7 +415,7 @@ class ViewerReplay:
                     expected.append(dict(key=[frame.index, tier(frame.token)],
                                          seq=frame.seq, at=frame.time_us))
             expected.sort(key=lambda r:r["seq"])
-        if receipts != expected:
+        if not same(receipts, expected):
             errors.append("receipt_inventory")
             if len(receipts) < len(expected):
                 errors.append("unknown_coverage")

@@ -1,7 +1,7 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
 from collections import Counter
 
-from i1.gate_replay import Source, ViewerReplay, reconcile, tier
+from i1.gate_replay import Source, ViewerReplay, reconcile, same, tier
 from i1.common import D, TIMELY, g
 from i1.report_audit import projection_matches, report_faults
 
@@ -34,6 +34,10 @@ def history(events, run, viewer, t0, length):
         last = e["at"]
         r = e.get("report")
         if r is None:
+            continue
+        fields = ("j", "run", "viewer", "mask", "sample_us", "generation_us", "read_us")
+        if not isinstance(r, dict) or any(type(r.get(k)) is not int for k in fields):
+            faults.append("invalid_report")
             continue
         j = r["j"]
         if (not 0 <= j < length or (r["run"], r["viewer"]) != (run, viewer)
@@ -120,7 +124,7 @@ def snapshot_flags(expected, first, logged):
     if any(k % 2 == 0 and k-1 not in layers for k in layers):
         faults.append("dependency")
     for name, value in expected.items():
-        if name in logged and value != logged[name]:
+        if name in logged and not same(logged[name], value):
             faults.append(name)
     return faults
 
@@ -147,10 +151,11 @@ def compare_snapshots(expected, records, count, covered):
         if not version.keys() <= rec.keys():
             flags.append("missing_snapshot_fields")
         for field, value in version.items():
-            if field not in rec or rec[field] != value or type(rec[field]) is not type(value):
+            if field not in rec or not same(rec[field], value):
                 flags.append("candidate_evidence" if field == "candidate" else field)
         layers = rec.get("layers") or []
-        if any(k % 2 == 0 and k-1 not in layers for k in layers):
+        if isinstance(layers, list) and any(type(k) is int and k % 2 == 0 and k-1 not in layers
+                                           for k in layers):
             flags.append("dependency")
     return flags
 
@@ -183,8 +188,9 @@ def decision_versions(script, records):
         at = event["at"]
         if "report" in event:
             seq += 1
-            j = event["report"]["j"]
-            if first.get(j) is event and j not in sequences:
+            record = event["report"]
+            j = record.get("j") if isinstance(record, dict) else None
+            if type(j) is int and first.get(j) is event and j not in sequences:
                 sequences[j] = high = seq
             continue
         while len(expected) < len(rows):
@@ -310,7 +316,7 @@ def audit_gates(script, observed, *, journal=None):
             continue
         if steps[idx].get("polled") != expected["polled"]:
             errors.append("poll_authority")
-        if steps[idx] != expected:
+        if not same(steps[idx], expected):
             errors.append("step_evidence")
     logs = observed.get("logs", [])
     rows = observed.get("final", [])
@@ -387,8 +393,8 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     covered = scope.get("kind") == "episode" and scope.get("covered") is True
     if (script["run"], script["t0"]) != (run, t0):
         flags.append("run_identity")
-    if (script["rows"] != occupied or observed.get("sources") != len(planned[0]) or
-            [[tuple(pair) for pair in pic] for pic in script["offers"]] != offers):
+    if (not same(script["rows"], occupied) or observed.get("sources") != len(planned[0]) or
+            not same([[tuple(pair) for pair in pic] for pic in script["offers"]], offers)):
         flags.append("source_inventory")
     logs = observed.get("viewers", [])
     if len(logs) != 3 or len(script["reports"]) != 3:
