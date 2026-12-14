@@ -52,6 +52,7 @@ def rust(items):
                 p = subprocess.run(cmd, cwd=dest, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 marker = "test "+item["assertion"]+" ... "+("FAILED" if mutant else "ok")
                 if marker not in p.stdout or bool(p.returncode) != mutant:
+                    path.write_text(source)
                     print(item["id"], control, p.stdout[-2400:], flush=True)
                     yield False
                     break

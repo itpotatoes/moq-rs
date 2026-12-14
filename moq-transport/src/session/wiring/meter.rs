@@ -503,6 +503,10 @@ mod w4 {
     fn raw(){
         let l=client(0);
         assert!(l.i2_raw(3,"read",100,0,1,"ok").is_err());
+        let active=client(1);
+        active.i2_raw(3,"accept",100,0,0,"ok").unwrap();
+        active.i2_accept_stop(100,"closed").unwrap();
+        assert!(active.i2_ingress_end().is_err());
         l.i2_raw(3,"accept",100,0,0,"ok").unwrap();
         assert!(l.i2_ingress_end().is_err());
         assert!(l.i2_raw(3,"read",100,0,1,"read_error").is_err());
