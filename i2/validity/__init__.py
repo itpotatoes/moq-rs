@@ -8,7 +8,7 @@ C = c.CheckClass
 # (dependency family, registered consequence). Each family has its own predicate
 # and fragment ID. Scoped evidence is emitted even when another check failed.
 GROUPS = {
-    C.SAFETY: "leak safety",
+    C.SAFETY: "leak safety veto",
     C.ENGINEERING: "exercise pressure integration",
     C.TREATMENT: ("journal identity order setup controls range admission permission duplicate "
                   "charge decision history join propagation ingress settlement link shared"),
@@ -22,6 +22,93 @@ def scope(viewer=None, direction=None, start=None, through=None, horizon=None,
     return c.Scope(direction, viewer, start, through, horizon, dependents, shared, boundary)
 
 
+JOURNAL = "bad_seal duplicate_seq loss_or_trailer lost_journal schema"
+TIMERS = {"wake", "eligibility", "propagation", "housekeeping"}
+PATH_EXERCISES = {f"v{v}_{name}" for v in range(3)
+                  for name in ("reverse", "tick", "delay", "visual", "startup", "chain", "reports")}
+PATH_EXERCISES.update("switch_add switch_remove active_timer bidirectional shared_upload suppression "
+                      "normal_close partial_barrier cancel_v1 siblings".split())
+# Prospective concrete witness vocabulary. W5 actions default to the whole
+# slot. Only receiver checks may follow a narrower opportunity projection.
+WITNESSES = {
+    "journal": JOURNAL,
+    "identity": "content_or_binding diagnostic_role foreign_role manifest_or_derivative orphan_work "
+                "raw_route request_route",
+    "order": "equal_g_fence linearization second_anchor snapshot_order track_sequence",
+    "setup": "binding_inventory endpoint_readback live_setup missing_endpoint peer_ok",
+    "controls": "control_chain control_order duplicate_control duplicate_pending filter_parameters "
+                "ordered_diff orphan_control",
+    "range": "decoded_add decoded_removal first_withdrawal frozen_install group_offer install_route "
+             "prebind_install publication_maximum",
+    "admission": "authorized_admission delayed_admission first_ready",
+    "permission": "fifo_stream job_inventory poll_permission suppression_leak unexplained_receipt",
+    "duplicate": "duplicate_media duplicate_report full_copy reentry_work",
+    "charge": "physical_charges reacquired unbalanced_release",
+    "decision": "decision_evidence desired_T one_version orphan_trigger pressure_selector "
+                "public_catalogue trigger_and_selection",
+    "history": "commit_input commit_validation failure_cause fifo_evidence fifo_order first_commit "
+               "missing_sample relay_evidence report_disposition report_submission sample_generation "
+               "sample_identity wire_gap missing_eligibility",
+    "join": "activation catalogue_commit execution missing_catalogue missing_join",
+    "propagation": "control_delay fresh_self",
+    "ingress": "anchor_read anchor_registration missing_gate_input missing_ingress validated_gate",
+    "settlement": "delta_route disposal final_directions inclusive_D meter_sequence missing_accept missing_job "
+                  "pressure_offers range_delta unknown_cut",
+    "link": "applied_edge applied_profile direct_path early_send edge_schedule missing_service "
+            "missing_timer orphan_packet packet_balance profile proxy_packet timer_clock",
+    "shared": "pins clock priority socket capture generation terminal isolation control transport "
+              "schedule schedule_missing",
+    "safety": "safety tasks resource watchdog",
+    "leak": "live_charge ownership task",
+    "veto": "veto",
+    "integration": "start_review unregistered_external",
+    "receipt": "orphan_validation stream_span unjoined_read unsealed_read validator_inventory",
+    "coverage": "false_seal unknown_endpoint validator missing_read unsealed",
+    "diagnostic": JOURNAL+" missing_shadow",
+    "pressure": "M6 raw_samples sample_binding writer_lifetime",
+    "exercise": "settlement telemetry",
+}
+WITNESSES = {k: set(v.split()) for k, v in WITNESSES.items()}
+WITNESSES["link"].update(TIMERS)
+WITNESSES["exercise"].update(PATH_EXERCISES)
+
+
+@dataclass(frozen=True)
+class Predicate:
+    """W6/W7 declarations pinned with the role manifest before replay."""
+    role: str
+    check_class: c.CheckClass
+    witness: str
+    input_or_action: str
+    affected: c.Scope
+    next_action: str
+
+    def matches(self, check, role):
+        return (role == self.role and check.check_class == self.check_class
+                and (check.witness, check.input_or_action, check.scope, check.next_action) ==
+                (self.witness, self.input_or_action, self.affected, self.next_action)
+                and bool(check.evidence) and check.scope.final_boundary is None)
+
+
+def consequence(cls):
+    return {C.ENDPOINT: "withhold", C.ENGINEERING: "review"}.get(cls, "stop")
+
+
+def registered(check):
+    name = check.input_or_action
+    s = check.scope
+    if (check.hook_id != "w5_"+name or check.witness not in WITNESSES.get(name, ())
+            or check.next_action != consequence(check.check_class)):
+        return False
+    if name == "link" and check.witness in TIMERS:
+        return (s.start_us is not None and s.final_boundary is not None
+                and check.evidence == (s.final_boundary,)
+                and s == scope(start=s.start_us, boundary=s.final_boundary))
+    if name in ("receipt", "coverage"):
+        return not s.shared and s.final_boundary is None
+    return s == scope()
+
+
 class Audit:
     def __init__(self):
         self.checks = []
@@ -32,7 +119,7 @@ class Audit:
         if ok:
             return True
         status = "pending" if pending else "unknown" if ok is None else "fault"
-        action = {C.ENDPOINT: "withhold", C.ENGINEERING: "review"}.get(cls, "stop")
+        action = consequence(cls)
         self.checks.append(c.Check(hook, cls, witness, name, affected or scope(), status,
                                    tuple(r for r in refs if r is not None), action))
         return False
@@ -51,7 +138,8 @@ class Boundary:
 
     def closed(self, before_us, certified):
         return (before_us is not None and self.at_us < before_us and self.proofs.keys() == FINAL
-                and all(certified.get((name, ref), self.at_us+1) <= self.at_us
+                and len(set(self.proofs.values())) == len(FINAL)
+                and all(0 <= certified.get((name, ref), self.at_us+1) <= self.at_us
                         for name, ref in self.proofs.items()))
 
 
@@ -96,25 +184,37 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
     """
     registry = FAMILIES if registry is None else registry
     require(facts.entry in ("yes", "no", "unknown"), "entry state")
-    require(endpoints and all(registry.get(x.hook_id) == x.check_class for x in checks.values()),
+    require(endpoints and all(getattr(registry.get(x.hook_id), "check_class", registry.get(x.hook_id))
+                              == x.check_class for x in checks.values()),
             "unregistered check")
     require(set(completed) <= set(required), "unregistered exercise")
     missing = set(required) - set(completed)
     comparison = attempt.slot.fixture == c.Fixture.COMPARISON
     pressure = attempt.slot.fixture == c.Fixture.PRESSURE
+    if comparison:
+        missing -= PATH_EXERCISES
     repeated = facts.repeated
     common, specific = [], defaultdict(list)
     stop = facts.veto or repeated or facts.entry == "unknown" or (facts.entry == "no" and facts.possible_release)
     pending = bool(missing)
     if pressure and missing - {"M6", "exercise", "telemetry", "pressure", "diagnostic"}:
         stop = True
+    unmatched = {}
     for ref, check in checks.items():
+        rule = registry[check.hook_id]
+        valid = (rule.matches(check, rule.role) if isinstance(rule, Predicate)
+                 else check.hook_id in FAMILIES and registered(check))
+        if not valid:
+            check = c.Check("w5_identity", C.TREATMENT, "manifest_or_derivative", "identity",
+                            scope(), "fault", check.evidence, "stop")
+        if (comparison and check.hook_id == "w5_exercise" and check.status == "pending"
+                and check.witness in PATH_EXERCISES):
+            continue
         if check.status in ("verified", "NA"):
             continue
         source = check.scope
         end = (boundaries or {}).get(source.final_boundary)
-        audit_only = (check.check_class == C.TREATMENT and check.input_or_action in
-                      ("link", "timer", "redundant_audit") and source.final_boundary is not None
+        audit_only = (check.hook_id == "w5_link" and check.witness in TIMERS
                       and end is not None and end.closed(source.start_us, certified or {}))
         if not audit_only and check.check_class in (C.TREATMENT, C.SAFETY):
             stop = True
@@ -124,6 +224,7 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
                                                        ("pressure", "diagnostic"))
         deps = closure(source.dependents, edges or {})
         item = (ref, check, audit_only, deps)
+        unmatched[ref] = check
         if source.shared or "slot" in deps:
             common.append(item)
         else:
@@ -153,6 +254,7 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
                 if target.through_us is not None and s.start_us is not None and target.through_us < s.start_us:
                     continue
             refs.append(ref)
+            unmatched.pop(ref, None)
             cls = check.check_class
             if audit_only or cls == C.ENDPOINT and check.input_or_action == "diagnostic":
                 gaps.add(check.witness)
@@ -175,7 +277,7 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
         outcome = "slot" in outcomes or bool(set(target.dependents).intersection(outcomes))
         if fault or repeated:
             verdict = "FAULT"
-        elif unknown or entry == "unknown" or receipt == "unknown":
+        elif unknown or entry == "unknown" or receipt in ("unknown", "invalid"):
             verdict = "UNKNOWN"
         elif entry == "no":
             if facts.retry_evidence and not stop:
@@ -189,7 +291,10 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
         else:
             verdict = "CLEAN"
         rows[target] = (tuple(refs), treatment, receipt, tuple(sorted(gaps)), verdict)
-    worst = min((r[-1] for r in rows.values()), key=PRIORITY.index)
+    flags = [r[-1] for r in rows.values()]
+    for check in unmatched.values():
+        flags.append("FAULT" if check.status == "fault" else "UNKNOWN")
+    worst = min(flags, key=PRIORITY.index)
     if stop or worst == "SETUP_EXHAUSTED" or facts.entry != "yes" and worst != "SETUP_RETRY":
         action = "stop"
     elif worst == "SETUP_RETRY":

@@ -15,18 +15,26 @@ def delta(end, start):
     return end-start if start is not None and end is not None else None
 
 
-def lag_rows(i, due, anchor, reports):
+def lag_rows(i, due, anchor, reports, *, no_anchor=False, unavailable=(), actual=None):
     indexed = {r.commit.index: r.commit.order for r in reports}
     for lag in range(4):
         j = i-lag
         order = indexed.get(j)
         slack = delta(anchor.at_us, order.at_us) if anchor and order else None
+        before = stamp(order) < stamp(anchor) if order and anchor else None
+        late = bool(anchor and anchor.at_us > due+J_US)
+        absent = j in unavailable
+        eligible = (None if j < 0 else False if i < 3 or late or no_anchor or absent else before)
+        winner = actual and actual.winner
         yield dict(lag=lag, applicable=j >= 0, startup=i < 3,
-                   dated=bool(order and lag >= 3 and order.at_us <= due),
-                   eligible=bool(order and anchor and stamp(order) < stamp(anchor)),
-                   reason="NA" if j < 0 else "no_anchor" if not anchor else "unavailable"
-                   if not order else "before" if stamp(order) < stamp(anchor) else "after",
-                   slack_us=slack, tie=slack == 0)
+                   dated=(lag >= 3 and order.at_us <= due) if order else False if absent else None,
+                   before_anchor=before, eligible=eligible, late_anchor=late,
+                   won=(bool(winner and winner.index == j) if actual else None),
+                   executed=(bool(actual.executed and winner and winner.index == j) if actual else None),
+                   reason="NA" if j < 0 else "late_anchor" if late else "no_anchor" if no_anchor
+                   else "unavailable" if absent else "unknown" if before is None
+                   else "before" if before else "after",
+                   slack_us=slack, tie=slack == 0 if slack is not None else None)
 
 
 def check_order(t):
@@ -61,6 +69,14 @@ def check_order(t):
 def first_reports(t, truth, rx, *, ordered=True):
     samples, first = {}, {}
     histories = {v: {"viewer": [], "relay": []} for v in truth}
+    polls = defaultdict(list)
+    for e in t[c.Poll]:
+        p = e.record
+        k = p.work.logical
+        if k.media == "report" and p.stage == "Application":
+            polls[k.viewer, k.index].append(p)
+    for rows in polls.values():
+        rows.sort(key=lambda p: stamp(p.start))
     for e in t[c.ReportSample]:
         r = e.record
         gen = t.resolve(r.generation, c.Generation)
@@ -70,7 +86,7 @@ def first_reports(t, truth, rx, *, ordered=True):
         k = gen.record.schedule.key
         if t.check("history", (k.viewer, k.media, k.index) == (r.viewer, "report", r.index)
                    and (r.viewer, r.index) not in samples and r.mask == truth[r.viewer][r.index]
-                   and gen.record.generated_us is not None and gen.at_us <= e.at_us
+                   and gen.record.schedule.t0_us == t.time.t0_us and gen.record.generated_us is not None and gen.at_us <= e.at_us
                    and gen.at_us >= t.time.t0_us+g(r.index), "sample_identity", ref(e)):
             samples[r.viewer, r.index] = e
     for e in sorted(t[c.ReportCommit], key=lambda e: stamp(e.record.order)):
@@ -94,6 +110,21 @@ def first_reports(t, truth, rx, *, ordered=True):
             valid &= (v, j, "viewer") in first
         if not t.check("history", True if valid else None, "commit_validation", ref(e)):
             continue
+        if domain == "relay":
+            rr = next(rr for rr, val in rx.positive[key] if val == r.validation)
+            writes = polls[v, j]
+            fifo = first[v, j, "viewer"].order
+            cursor = 0
+            chain = True
+            for p in writes:
+                chain &= (p.work == rr.work and p.stream == rr.stream and p.cursor_B == cursor
+                          and p.start.at_us >= fifo.at_us and
+                          (p.start.domain != "viewer" or p.start.seq > fifo.seq)
+                          and p.start.at_us <= rr.complete_us)
+                cursor += p.accepted_B
+            if not t.check("history", chain and cursor == 32 if writes else None,
+                           "report_submission", ref(e), r.receipt):
+                continue
         prior = first.get((v, j, domain))
         if prior:
             t.check("duplicate", False, "duplicate_report", ref(e))
@@ -104,11 +135,36 @@ def first_reports(t, truth, rx, *, ordered=True):
                 "wire_gap", ref(e))
         first[v, j, domain] = commit = c.CommitRef(ref(e), j, r.order)
         rows.append(Report(commit, r.mask))
+    failures = set()
+    for e in t[c.ReportFailure]:
+        f = e.record
+        cause = t.by_ref.get(f.evidence)
+        k = c.OpportunityKey(t.attempt.slot.stable_id, f.viewer, "report", f.index)
+        if t.check("history", True if cause and cause.at_us <= e.at_us and
+                   (getattr(getattr(cause.record, "work", None), "logical", None) == k or
+                    isinstance(cause.record, c.ReportSample) and samples.get((f.viewer, f.index)) == cause
+                    or isinstance(cause.record, c.Entry) and cause.record.action == "terminal"
+                    and cause.record.participant == f"v{f.viewer}") else None,
+                   "failure_cause", ref(e)):
+            failures.add((f.viewer, f.index))
     for v in truth:
         for j in range(t.spec.pictures):
             sample = samples.get((v, j))
             t.check("history", True if sample and (sample.record.fifo != "committed" or
                     (v, j, "viewer") in first) else None, "fifo_evidence", ref(sample) if sample else None)
+            key = c.OpportunityKey(t.attempt.slot.stable_id, v, "report", j)
+            if rx.positive.get(key):
+                t.check("history", True if (v, j, "relay") in first else None,
+                        "relay_evidence", rx.positive[key][0][1])
+            elif (v, j, "viewer") in first:
+                writes = polls[v, j]
+                negative = rx.lookup(key, "D", t.time.drain_us)[0] == "missing"
+                t.check("history", True if (v, j) in failures or writes and negative else None,
+                        "report_disposition", ref(sample))
+            if polls[v, j]:
+                fifo = first.get((v, j, "viewer"))
+                t.check("history", bool(fifo and fifo.order.at_us <= polls[v, j][0].start.at_us),
+                        "fifo_order")
     return histories, samples, first
 
 
@@ -154,10 +210,17 @@ class Decisions:
                            and t.by_ref[val].at_us <= e.at_us for rr, val in rx.positive.get(key, ()))
                            else None, "anchor_read", ref(e)):
                 continue
-            t.check("order", (v, i) not in self.anchors, "second_anchor", ref(e))
+            if not t.check("order", v in self.histories and i < len(frames) and (v, i) not in self.anchors,
+                           "second_anchor", ref(e)):
+                continue
             self.anchors[v, i] = e
             t.check("order", anchor_fence(t0+g(i), a.order, self.histories[v]["relay"]),
                     "equal_g_fence", ref(e))
+        for key in rx.positive:
+            if key.viewer is None and key.media == "tick" and key.index % 3 == 0:
+                for v in truth:
+                    t.check("ingress", True if (v, key.index//3) in self.anchors else None,
+                            "anchor_registration", rx.positive[key][0][1])
         for e in t[c.Intent]:
             ver = e.record.version
             t.check("decision", (ver.viewer, ver.picture) not in self.records
@@ -166,6 +229,9 @@ class Decisions:
         used = set()
         versions = set()
         for v, hist in self.histories.items():
+            previous = None
+            unavailable = {j for (viewer, j), e in self.samples.items()
+                           if viewer == v and e.record.fifo != "committed" and self.known_history}
             for i, frame in enumerate(frames):
                 due = t0+g(i)
                 event = self.anchors.get((v, i))
@@ -191,8 +257,12 @@ class Decisions:
                     serial = v, actual.version.version_seq
                     ok = (serial not in versions and tr.version == actual.version and trigger_matches(expected, tr,
                           ref(event) if event else None, due) and (tr.site != "anchor"
-                          or stamp(a) < stamp(tr.order)) and (not actual.decision or
+                          or a is not None and stamp(a) < stamp(tr.order)) and (not actual.decision or
                           stamp(tr.order) < stamp(actual.decision)))
+                    if tr.site in ("scheduled", "viewer_fifo"):
+                        ok &= t.check("order", previous is None or previous < stamp(tr.order),
+                                      "snapshot_order", ref(trigger))
+                        previous = stamp(actual.decision or tr.order)
                     versions.add(serial)
                     ok &= intent_matches(expected, actual, frame.occupied)
                     ok &= (actual.desired_names is not None) == (arm == c.Arm.SUB and v == 0)
@@ -209,7 +279,8 @@ class Decisions:
                     anchor_validated_us=t.by_ref[event.record.validated].at_us if event else None,
                     anchor_us=a.at_us if a else None,
                     anchor_slip_us=delta(a.at_us, due) if a else None, no_anchor=miss,
-                    lags=list(lag_rows(i, due, a, hist["relay"]))))
+                    lags=list(lag_rows(i, due, a, hist["relay"], no_anchor=miss,
+                        unavailable=unavailable, actual=self.choices[v, i][1]))))
         t.check("decision", used == {ref(e) for e in t[c.DecisionTrigger]}, "orphan_trigger")
 
     def delays(self, polls, opens):
@@ -254,9 +325,8 @@ class Decisions:
                                generation_us=generation, slip_us=delta(generation, due), fifo_us=queued,
                                first_poll_us=app[0].start.at_us if app else None, send_us=send,
                                queue_us=delta(send, queued), handoff_us=handoff, read_us=read,
-                               validation_us=validated, commit=first, send_read_us=delta(read, send),
+                               validation_us=validated, commit=first, send_read_us=delta(read, send) if send is None or read is None or read >= send else None,
                                send_commit_us=delta(at, send) if domain == "relay" else None,
                                offset_us=delta(at, due), dated_us=cutoff, dated=status, failures=failures,
                                fresh_earliest=max(3, j), uses=used,
-                               freeze_age_us=[x[2]-(generation or due) if generation is not None else None
-                                              for x in used])
+                               freeze_age_us=[x[2]-due for x in used])

@@ -66,7 +66,7 @@ class Evidence(unittest.TestCase):
         self.assertFalse(any(x["exercise"] for x in out.pressure.values()))
 
     def test_receiver(self):
-        for case in ("ok", "broken", "missing", "gap", "prealias", "terminal", "false",
+        for case in ("ok", "alias", "broken", "missing", "gap", "prealias", "terminal", "false",
                      "orphan", "disconnect", "no_clock", "late", "invalid"):
             with self.subTest(case):
                 f = Events()
@@ -79,14 +79,15 @@ class Evidence(unittest.TestCase):
                 if case not in ("missing", "terminal", "disconnect"):
                     f.emit(c.RawIO(raw, 1, "accept", 0, 0, None, "ok"), T)
                     last = f.emit(c.RawIO(raw, 3 if case == "gap" else 2, "payload", 0, 64,
-                                          None if case == "prealias" else b, "ok"), at)
+                                          None if case == "prealias" else binding(20) if case == "alias" else b, "ok"), at)
                     rr = f.emit(c.ReceiveComplete(raw, work.location, last, at, 64), at)
                     if case != "broken":
                         receipt = c.ReceiptRef(work, 7, rr, at)
                         f.emit(c.Validation(receipt, case != "invalid", "checked", at+1), at+1)
                 if case in ("terminal", "disconnect"):
                     terminal = f.emit(c.Entry("terminal", "v0", 1, None, ()), T)
-                    settled = f.emit(c.Entry("reap", "v0", 1, None, ()), T+1)
+                    settled = f.emit(c.Settlement(SESSION, b.data_direction, (), None,
+                                     None, terminal, *([None]*5), 0, 0, 0, 0, 0), T+1)
                 raw_rows, objects, validations = ([e for e in f.rows if isinstance(e.record, cls)]
                                                 for cls in (c.RawIO, c.ReceiveComplete, c.Validation))
                 for h in ("deadline", "D"):
@@ -95,12 +96,14 @@ class Evidence(unittest.TestCase):
                         inventory(objects), inventory(validations), terminal, settled, case != "no_clock",
                         True, case == "terminal"), at+2)
                 t = f.trace()
-                rx = Receiver(t, {k: 64}, set() if case == "orphan" else {b}, {1: SESSION}, {settled})
+                rx = Receiver(t, {k: 64}, set() if case == "orphan" else {b, binding(20)}, {1: SESSION}, {settled})
                 self.assertEqual(rx.lookup(k, "deadline", T+150000)[0],
                                  "missing" if case in ("ok", "late", "missing", "terminal") else "unknown")
-                if case in ("ok", "gap", "false", "late"):
+                if case in ("ok", "false", "late"):
                     self.assertEqual(rx.lookup(k, "D", at)[0], "present")
-                if case in ("invalid", "prealias", "orphan"):
+                if case == "gap":
+                    self.assertEqual(rx.lookup(k, "D", at)[0], "unknown")
+                if case in ("alias", "invalid", "prealias", "orphan"):
                     self.assertTrue(any(r.status == "fault" for r in t.checks))
 
     def test_lost_object(self):
@@ -113,7 +116,9 @@ class Evidence(unittest.TestCase):
         at = f.time.drain_us
         f.emit(c.Coverage(SESSION, "v0", "D", T-1, at, 2, 2, inventory(f.rows),
                           inventory([]), inventory([]), None, None, True, True, False), at+1)
-        rx = Receiver(f.trace(), {k: 64}, {b}, {1: SESSION})
+        t = f.trace()
+        rx = Receiver(t, {k: 64}, {b}, {1: SESSION})
+        self.assertIn("unjoined_read", [x.witness for x in t.checks])
         self.assertEqual(rx.lookup(k, "D", at)[0], "unknown")
 
     def test_charge(self):
@@ -143,9 +148,11 @@ class Evidence(unittest.TestCase):
                 b = (binding(2*j, name, 66 if j == 1 else 100+j, s) if n else
                      c.Incarnation(s, "relay_to_source", "source_to_relay", 2*j+1, j, j+1, name))
                 bindings.append(b)
-                f.emit(control(b, 0, "add", "allocate", c.Order(T-100, j+1, "viewer")))
+                f.emit(control(b, 0, "add", "allocate", c.Order(T-30000, j+1, "viewer")))
                 f.emit(control(b, 0, "ok", "response", c.Order(T-1, 100+j, "viewer")))
                 if n == 1 and 1 <= j < count:
+                    f.emit(control(b, 0, "add", "enqueue", c.Order(T-20000, 20+j, "viewer")))
+                    f.emit(control(b, 0, "add", "sent", c.Order(T-15000, 40+j, "viewer")))
                     decoded = f.emit(control(b, 0, "add", "decode", c.Order(T-5, j, "relay")))
                     avail = f.emit(c.Availability(b, 1, (), ()), T-3)
                     f.emit(c.Install(b, 0, decoded, "AbsoluteStart", None, c.Location(0, 0), 1,
@@ -184,7 +191,9 @@ class Evidence(unittest.TestCase):
                     return c.Order(due+dt, seq, "relay")
                 def install(b, i, seq, dt, high, lower, n):
                     dec = f.emit(control(b, i, "add", "decode", order(seq, dt-1), start))
-                    avail = f.emit(c.Availability(b, n, (), ()), due+dt)
+                    yes = (147,) if high and start == "AbsoluteStart" else ()
+                    no = (146,) + (() if yes else (147,)) if high else ()
+                    avail = f.emit(c.Availability(b, n, yes, no), due+dt)
                     return f.emit(c.Install(b, i, dec, start, high, lower, n, order(seq+1, dt), avail))
                 high = c.Location(147, 0)
                 old = install(b, 145, 1, -40000, None, c.Location(145 if start == "AbsoluteStart"
@@ -194,21 +203,40 @@ class Evidence(unittest.TestCase):
                 f.emit(c.Publication(RUN, 13, "visible", 147, high, high, 2, order(3, 1000)))
                 key = c.OpportunityKey(f.slot, 0, "visual", 147, 13)
                 w = c.PhysicalKey(key, b, 1, high)
-                f.emit(c.Admission(w, old, None, None, order(4, 2000)))
-                f.emit(c.Poll(w, "Open", 4, order(5, 2001), due+2002, 0, 0, 0, "acquired", False, 0),
+                up = replace(key, viewer=None)
+                ub = c.Incarnation(c.Session(RUN, 0, 1, 1), "relay_to_source", "source_to_relay",
+                                   27, 1, 1, b.track)
+                source = c.RawStream(ub.session, ub.data_direction, 1)
+                f.emit(c.RawIO(source, 1, "accept", 0, 0, None, "ok"), due+450)
+                last = f.emit(c.RawIO(source, 2, "read", 0, 64, ub, "ok"), due+500)
+                obj = f.emit(c.ReceiveComplete(source, high, last, due+500, 64), due+500)
+                evidence = f.emit(c.Validation(c.ReceiptRef(replace(w, logical=up, binding=ub), 1,
+                                  obj, due+500), True, "ok", due+501), due+501)
+                anchor = f.emit(c.Anchor(0, 147, evidence, evidence, order(20, 1500)))
+                catalogue = f.emit(c.CatalogueCommit(147, due, 64, order(21, 1501)))
+                latch = f.emit(c.Join(0, 147, anchor, catalogue, "activated", order(22, 1502), due+150000))
+                f.emit(c.GateInput(key, evidence, order(23, 2000), True))
+                f.emit(c.Admission(w, old, latch, evidence, order(24, 2000)))
+                f.emit(c.Charge(w, "writer", 1, "acquire", 64, order(25, 2000)))
+                f.emit(c.Poll(w, "Open", 4, order(26, 2001), due+2002, 0, 0, 0, "acquired", False, 0),
                        due+2002)
-                f.emit(c.Poll(w, "Application", 4, order(6, 3000), due+4000, 0, 64, 64,
+                f.emit(c.Poll(w, "Prefix", 4, order(27, 2003), due+2003, 0, 8, 8,
+                              "progress", False, 0), due+2003)
+                f.emit(c.Poll(w, "Application", 4, order(28, 3000), due+4000, 0, 64, 64,
                               "progress", False, 0), due+4000)
+                f.emit(c.Charge(w, "writer", 1, "release", 64, order(29, 5000)))
                 arrival = due+(26000 if flight else 18000)
                 raw = c.RawStream(SESSION, "relay_to_viewer", 4)
-                read = f.emit(c.RawIO(raw, 1, "payload", 0, 64, b, "ok"), arrival)
-                f.emit(c.ReceiveComplete(raw, high, read, arrival, 64), arrival)
-                dec = f.emit(control(b, 146, "remove", "decode", order(7, 21999)))
-                f.emit(c.Fence(b, "removal", dec, order(8, 22000), 3))
-                f.emit(c.Publication(RUN, 13, "empty_subgroup", 148, None, high, 4, order(9, 22001)))
-                f.emit(c.Publication(RUN, 13, "visible", 146, c.Location(146, 0), high, 5, order(10, 22002)))
+                f.emit(c.RawIO(raw, 1, "accept", 0, 0, None, "ok"), due+12000)
+                read = f.emit(c.RawIO(raw, 2, "payload", 0, 64, b, "ok"), arrival)
+                complete = f.emit(c.ReceiveComplete(raw, high, read, arrival, 64), arrival)
+                f.emit(c.Validation(c.ReceiptRef(w, 4, complete, arrival), True, "ok", arrival+1), arrival+1)
+                dec = f.emit(control(b, 146, "remove", "decode", order(30, 21999)))
+                f.emit(c.Fence(b, "removal", dec, order(31, 22000), 3))
+                f.emit(c.Publication(RUN, 13, "empty_subgroup", 148, None, high, 4, order(32, 22001)))
+                f.emit(c.Publication(RUN, 13, "visible", 146, c.Location(146, 0), high, 5, order(33, 22002)))
                 lower = high if start == "AbsoluteStart" else c.Location(147, 1)
-                new_ref = install(new, 147, 11, 23000, high, lower, 6)
+                new_ref = install(new, 147, 34, 23000, high, lower, 6)
                 t = f.trace()
                 wire = Wire.__new__(Wire)
                 wire.trace, wire.branch, wire.bindings = t, start, {b, new}
@@ -218,11 +246,23 @@ class Evidence(unittest.TestCase):
                 self.assertFalse(t.checks)
                 self.assertEqual(wire.intervals[new].reaches(147, due, due+150000),
                                  start == "AbsoluteStart")
+                wire.sub, wire.complete = True, True
+                def physical(t):
+                    rx = Receiver(t, {up: 64, key: 64}, {ub, b, new}, {0: ub.session, 1: SESSION})
+                    self.assertEqual(rx.lookup(key, "D", due+22000)[0], "unknown" if flight else "present")
+                    self.assertEqual(rx.lookup(key, "D", due+27000)[0], "present")
+                    decisions = SimpleNamespace(choices={(0, 147): (None, None)},
+                                        anchors={(0, 147): t.by_ref[anchor]}, records={})
+                    return Work(t, {key: 64}, wire, decisions, rx)
+                self.assertEqual(physical(t).physical[key]["accepted_B"], 64)
+                self.assertEqual({r.witness for r in t.checks}, {"first_ready"} if start == "AbsoluteStart" else set())
                 self.assertFalse(repeated(t[c.Admission], t[c.Poll]))
                 self.assertTrue(repeated(t[c.Admission]*2, []))
                 replacement = replace(w, binding=new, attempt_seq=2)
-                f.emit(c.Admission(replacement, new_ref, None, None, order(13, 23001)))
+                f.emit(c.Admission(replacement, new_ref, latch, evidence, order(36, 23000)))
                 t = f.trace()
+                physical(t)
+                self.assertIn("reentry_work", {x.witness for x in t.checks})
                 self.assertTrue(repeated(t[c.Admission], t[c.Poll]))
                 poll = replace(t[c.Poll][0], record=replace(t[c.Poll][0].record, work=replacement))
                 self.assertTrue(repeated(t[c.Admission][:1], [poll]))

@@ -24,12 +24,14 @@ class Joined(unittest.TestCase):
         w = c.PhysicalKey(k, b, 1, c.Location(0, 0))
         raw = c.RawStream(SESSION, "viewer_to_relay", 7)
         due = T+g(3)
+        f.emit(c.Poll(w, "Application", 7, c.Order(T+1, 2, "viewer"), T+2, 0, 32, 32,
+                      "progress", False, 0), T+2)
         read = f.emit(c.RawIO(raw, 1, "payload", 0, 32, b, "ok"), due)
         receipt = f.emit(c.ReceiveComplete(raw, w.location, read, due, 32), due)
         rr = c.ReceiptRef(w, 7, receipt, due)
         val = f.emit(c.Validation(rr, True, "ok", due), due)
         relay = f.emit(c.ReportCommit(0, 0, 7, gen, receipt, val, c.Order(due, 1, "relay"), None))
-        rx = SimpleNamespace(positive={k: [(rr, val)]})
+        rx = SimpleNamespace(positive={k: [(rr, val)]}, lookup=lambda *args: ("unknown",))
         def inspect():
             t = f.trace()
             t.spec = SimpleNamespace(pictures=1)
@@ -120,7 +122,7 @@ class Joined(unittest.TestCase):
             evidence = c.Ref("fixture", 1)
             f.emit(c.GateInput(k, evidence, order(5), True))
             if case != "missing":
-                f.emit(c.Admission(w, None, tr if case == "wrong" else joined, evidence, order(6)))
+                f.emit(c.Admission(w, None, tr if case == "wrong" else joined, evidence, c.Order(T+5, 6, "relay")))
             f.emit(c.Charge(w, "writer", 1, "acquire", 64, order(7)))
             f.emit(c.Poll(w, "Open", 7, order(8), T+8, 0, 0, 0, "acquired", False, 0), T+8)
             f.emit(c.Poll(w, "Prefix", 7, order(9), T+9, 0, 10, 10, "progress", False, 0), T+9)
@@ -244,9 +246,22 @@ class Joined(unittest.TestCase):
         inst = f.emit(c.Install(b, 3, dec, "AbsoluteStart", None, c.Location(3, 0), 1,
                                 c.Order(due+10010, 2, "relay"), dec))
         w = c.PhysicalKey(k, b, 2, c.Location(3, 0))
-        old = c.ReceiptRef(replace(w, binding=other), 8, origin, due+5000)
-        own = c.ReceiptRef(w, 12, origin, due+160000)
-        val = f.emit(c.Validation(own, True, "ok", due+160010), due+160010)
+        from i2.replay.evidence import Receiver, inventory
+        def receive(work, stream, at):
+            raw = c.RawStream(SESSION, work.binding.data_direction, stream)
+            f.emit(c.RawIO(raw, 1, "accept", 0, 0, None, "ok"), at-1)
+            last = f.emit(c.RawIO(raw, 2, "payload", 0, 64, work.binding, "ok"), at)
+            obj = f.emit(c.ReceiveComplete(raw, work.location, last, at, 64), at)
+            rr = c.ReceiptRef(work, stream, obj, at)
+            f.emit(c.Validation(rr, True, "ok", at+10), at+10)
+            return rr
+        old = receive(replace(w, binding=other, attempt_seq=1), 8, due+5000)
+        own = receive(w, 12, due+160000)
+        hashes = [inventory(e for e in f.rows if isinstance(e.record, cls))
+                  for cls in (c.RawIO, c.ReceiveComplete, c.Validation)]
+        for horizon in ("deadline", "O", "D"):
+            f.emit(c.Coverage(SESSION, "v0", horizon, T, f.time.drain_us, 4, 4, *hashes,
+                              None, None, True, True, False), f.time.drain_us+1)
         t = f.trace()
         row = Interval(b, inst, c.Location(3, 0), (due+10010, 2), None)
         wire = SimpleNamespace(trace=t, controls={b: t[c.Control]}, intervals={b: row}, complete=True,
@@ -256,7 +271,10 @@ class Joined(unittest.TestCase):
         intent = SimpleNamespace(version=version, decision=c.Order(due+2, 1, "viewer"))
         choices = {(0, 3): (choice, intent)}
         work = SimpleNamespace(physical={k: {}}, opens={k: []}, joined={(0, 3): True})
-        rx = SimpleNamespace(positive={k: [(old, val), (own, val)]}, lookup=lambda *args: (None,)*3+(origin,))
+        rx = Receiver(t, {k: 64}, {b, other}, {1: SESSION})
+        self.assertEqual([x.witness for x in t.checks], ["duplicate_media"])
+        from i2.tests.replay.test_validity import reduce
+        self.assertEqual((reduce(t).verdict, reduce(t).next_action), ("FAULT", "stop"))
         results = list(add_results(wire, choices, rx, work))
         self.assertEqual(results[0].other_supplier, old)
         self.assertIsNone(results[0].first_useful)

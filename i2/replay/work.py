@@ -45,7 +45,8 @@ def account_charges(t):
 
 
 class Work:
-    def __init__(self, t, planned, wire, decisions, rx):
+    def __init__(self, t, planned, wire, decisions, rx, certified=None):
+        self.certified = certified or {}
         self.trace, self.wire, self.rx, self.decisions = t, wire, rx, decisions
         self.opens, self.admissions, self.polls, self.charges = (defaultdict(list) for _ in range(4))
         self.joined, self.ingress, self.catalogue = {}, {}, {}
@@ -69,11 +70,16 @@ class Work:
             decision = (self.catalogue.get(k[1]) if k[0] == 0 and wire.sub
                         else decisions.records.get(k))
             ready = anchor and decision and decision.at_us <= j and anchor.at_us <= j
-            ok = (r.bound_us == j and k not in self.joined and (r.state == "cancelled" or
-                  bool(ready) == (r.state == "activated")))
+            cancelled = r.state == "cancelled"
+            justified = ref(e) in self.certified.get("join_cancel", ())
+            ok = (r.bound_us == j and k not in self.joined and
+                  (justified if cancelled else bool(ready) == (r.state == "activated")))
             if r.state == "activated":
-                ok = (ok and ready and r.anchor == ref(anchor) and r.decision_or_catalogue == ref(decision)
-                      and max(anchor.at_us, decision.at_us) <= e.at_us)
+                prerequisite = (decision.record.order if decision and isinstance(decision.record, c.CatalogueCommit)
+                                else decision.record.decision if decision else None)
+                ok = (ok and ready and prerequisite and r.anchor == ref(anchor) and r.decision_or_catalogue == ref(decision)
+                      and stamp(anchor.record.order) < stamp(r.order)
+                      and stamp(prerequisite) < stamp(r.order))
             t.check("join", bool(ok), "activation", ref(e))
             self.joined[k] = e if r.state == "activated" and ok else None
         for k, (choice, actual) in decisions.choices.items():
@@ -113,6 +119,9 @@ class Work:
                 t.check("permission", not (rows or polls or charges or rx.positive.get(k)),
                         "suppression_leak")
             permissions = {}
+            upstream = rx.positive.get(replace(k, viewer=None), ()) if gated else ()
+            if upstream and join and (dynamic or choice and k.tier in choice.layers):
+                t.check("ingress", True if gate else None, "missing_gate_input", upstream[0][1])
             if gated and join and gate:
                 start = max((due, 0), stamp(gate.record.order), stamp(join.record.order))
                 if dynamic:
@@ -130,27 +139,45 @@ class Work:
                 r = e.record
                 if gated:
                     ok = (r.install in permissions and r.join == ref(join) and r.validation == gate.record.validation
-                          and stamp(r.order) >= permissions[r.install] and e.at_us <= drain)
+                          and r.order.domain == "relay" and stamp(r.order) > permissions[r.install] and e.at_us <= drain)
                     if dynamic:
                         interval = wire.intervals.get(r.work.binding)
                         ok = (ok and interval and interval.install == r.install and
                               interval.permits(k.index, due, drain, r.order))
                     t.check("admission", bool(ok), "authorized_admission", ref(e))
             self._polls(k, polls, rows, due, planned[k], dynamic)
-            if visual and polls:
-                for attempt in {e.record.work for e in polls}:
-                    t.check("charge", True if any(r.record.work == attempt and
-                            r.record.action == "acquire" for r in charges) else None, "physical_charges")
+            if visual:
+                attempts = {e.record.work for e in rows+polls+charges}
+                for attempt in attempts:
+                    admitted = [a for a in rows if a.record.work == attempt]
+                    writes = [p for p in polls if p.record.work == attempt]
+                    owned = [e for e in charges if e.record.work == attempt and e.record.resource == "writer"]
+                    acquire = [e for e in owned if e.record.action == "acquire"]
+                    release = [e for e in owned if e.record.action == "release"]
+                    live = (len(acquire) == len(release) == 1 and
+                            acquire[0].record.bytes_B == release[0].record.bytes_B == planned[k] and
+                            acquire[0].header.role == release[0].header.role and
+                            acquire[0].record.charge_id == release[0].record.charge_id and
+                            stamp(acquire[0].record.order) < stamp(release[0].record.order) and
+                            all(acquire[0].record.order.domain == p.record.start.domain ==
+                                release[0].record.order.domain and
+                                stamp(acquire[0].record.order) < stamp(p.record.start)
+                                < stamp(release[0].record.order) and p.at_us <= release[0].at_us
+                                for p in writes))
+                    t.check("charge", live if owned else None, "physical_charges", *map(ref, owned))
+                    t.check("permission", True if admitted and (writes or
+                            ref(admitted[0]) in self.certified.get("cancel_before_open", ())) else None,
+                            "job_inventory", *map(ref, admitted))
             if visual and gated and (polls or rows) and gate is None:
                 t.check("ingress", None, "missing_ingress")
             if gated and self.opens[k]:
                 at = self.opens[k][0].at_us
                 self.first_open[pair] = min(self.first_open.get(pair, at), at)
             for rr, val in rx.positive.get(k, ()):
-                t.check("permission", True if any(e.record.work == rr.work and e.record.stream == rr.stream
-                        for e in self.opens[k]) or not visual and polls and
-                        any(e.record.work == rr.work and e.record.stream == rr.stream for e in polls)
-                        else None, "unexplained_receipt", val)
+                accepted = sum(e.record.accepted_B for e in polls
+                               if e.record.stage == "Application" and e.record.work == rr.work
+                               and e.record.stream == rr.stream and e.record.start.at_us <= rr.complete_us)
+                t.check("permission", True if accepted == planned[k] else None, "unexplained_receipt", val)
             self.physical[k] = dict(admissions=tuple(map(ref, rows)), opens=tuple(map(ref, self.opens[k])),
                 polls=tuple(map(ref, polls)), charges=tuple(map(ref, charges)), ready=permissions,
                 first_open_us=self.opens[k][0].at_us if self.opens[k] else None,
@@ -163,6 +190,28 @@ class Work:
                 tail_B=sum(e.record.accepted_B for e in polls if e.at_us > drain),
                 resets=sum(e.record.stage == "Reset" for e in polls))
         self._earliest()
+        self._fifo_streams()
+
+    def _fifo_streams(self):
+        # A tick/report stream carries successive objects in the same binding.
+        # A terminal is final even if the next poll has a new logical key.
+        by_stream = defaultdict(list)
+        for key, polls in self.polls.items():
+            if key.media != "visual":
+                for e in polls:
+                    p = e.record
+                    if p.stream is not None:
+                        by_stream[p.work.binding, p.stream].append(e)
+        for events in by_stream.values():
+            previous = None
+            for e in sorted(events, key=lambda x: stamp(x.record.start)):
+                p = e.record
+                if previous:
+                    self.trace.check("permission", previous.result not in (
+                        "reset", "cancelled", "error", "finished") and
+                        previous.work.logical.index <= p.work.logical.index and
+                        previous.end_us <= p.start.at_us, "fifo_stream", ref(e))
+                previous = p
 
     def _earliest(self):
         # Admission belongs to the first ready transition. A later gate transition
@@ -183,16 +232,39 @@ class Work:
                 if ready:
                     seq = transitions[k.viewer]
                     pos = bisect_right(seq, ready)
-                    self.trace.check("admission", pos == len(seq) or stamp(e.record.order) < seq[pos],
+                    # Distinct clocks require W2/W3 proof that the lock was not
+                    # released between readiness and dispatch. No elapsed-time tolerance.
+                    same_transition = (e.at_us == ready[0] or
+                                       ref(e) in self.certified.get("first_transition", ()))
+                    next_event = pos == len(seq) or stamp(e.record.order) < seq[pos]
+                    proved = (True if same_transition else None) if next_event else False
+                    self.trace.check("admission", proved,
                                      "delayed_admission", ref(e))
 
     def _polls(self, k, polls, admissions, due, size, dynamic):
         t, drain = self.trace, self.trace.time.drain_us
         cursor, stream = defaultdict(int), {}
+        closed, prefixed = set(), set()
+        last_end = {}
         for e in polls:
             p, w = e.record, e.record.work
             b = w.binding
             ok = p.start.at_us <= drain and p.crosses_D == (p.start.at_us <= drain < p.end_us)
+            ok &= w not in closed and p.start.at_us >= last_end.get(w, 0)
+            last_end[w] = p.end_us
+            if p.stage == "Open":
+                ok &= p.result in ("pending", "acquired", "cancelled", "error")
+            elif p.stage == "Reset":
+                ok &= p.result in ("reset", "cancelled", "error") and not p.accepted_B
+            elif p.stage == "Finish":
+                ok &= p.result in ("finished", "pending", "cancelled", "error", "reset")
+                if p.result == "finished":
+                    ok &= cursor[w] == size
+            else:
+                ok &= p.result in ("progress", "pending", "cancelled", "error", "reset")
+                ok &= not p.accepted_B or p.result == "progress" or bool(p.racing_B)
+            if p.result in ("cancelled", "reset", "error", "finished"):
+                closed.add(w)
             if k.media == "visual":
                 ok &= p.start.at_us >= due and any(a.record.work == w and
                         stamp(a.record.order) < stamp(p.start) for a in admissions)
@@ -208,6 +280,15 @@ class Work:
                     ok &= self.streams.setdefault(raw, w) == w
             elif k.media == "visual":
                 ok &= stream.get(w) == p.stream
+                if p.stage == "Prefix":
+                    ok &= not cursor[w]
+                    if p.accepted_B:
+                        prefixed.add(w)
+                if p.stage in ("Application", "Framing"):
+                    ok &= w in prefixed
+            elif p.stream is not None:
+                raw = b.session, b.data_direction, p.stream
+                ok &= self.streams.setdefault(raw, b) == b and stream.setdefault(w, p.stream) == p.stream
             if p.stage == "Application":
                 ok &= (p.cursor_B == cursor[w] and p.cursor_B+p.offered_B <= size
                        and p.offered_B > 0 and p.start.at_us >= due)

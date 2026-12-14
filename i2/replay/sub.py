@@ -47,8 +47,22 @@ class Wire:
         self._sessions(first)
         if self.sub:
             self._intervals()
+        published = defaultdict(list)
+        for e in trace[c.Publication]:
+            if e.record.stage == "visible":
+                published[e.record.tier, e.record.group].append(stamp(e.record.order))
         for e in trace[c.GroupOffer]:
-            self.offers[e.record.binding].append(e)
+            r = e.record
+            interval = self.intervals.get(r.binding)
+            due = trace.time.t0_us+g(r.group)
+            valid = (interval and r.order.domain == "relay" and r.group < trace.spec.pictures
+                     and interval.start < stamp(r.order)
+                     and (interval.end is None or stamp(r.order) < interval.end))
+            if r.state != "skipped":
+                valid = (valid and interval.permits(r.group, due, trace.time.drain_us, r.order)
+                         and any(a < stamp(r.order) for a in published[TIERS[r.binding.track], r.group]))
+            if trace.check("range", bool(valid), "group_offer", ref(e)):
+                self.offers[r.binding].append(e)
         self.complete = not any(x.hook_id in ("w5_journal", "w5_identity", "w5_order", "w5_setup",
                                                "w5_range", "w5_controls") for x in trace.checks)
 
@@ -108,6 +122,7 @@ class Wire:
             r = e.record
             t.check("setup", r.live_bindings_sha256 == binding_digest(self.setup[r.session.connection]),
                     "binding_inventory", ref(e))
+        versions = {e.record.version: e.record.decision for e in t[c.Intent]}
         for b, events in self.controls.items():
             t.check("controls", b in self.bindings, "orphan_control", ref(events[0]))
             stages = [(e.record.action, e.record.stage) for e in events]
@@ -127,6 +142,20 @@ class Wire:
                         and all(e.record.target == head.target for e in stages_in_order),
                         "control_order", ref(events[0]))
                 if self.sub and b.session.connection == 1 and b.track in TIERS:
+                    order = ("allocate", "enqueue", "sent", "decode") if action == "add" else (
+                            "enqueue", "sent", "decode")
+                    chain = [s for s in order if s in rows]
+                    local = [rows[s].record.order for s in chain if s != "decode"]
+                    decision = versions.get(head.decision)
+                    valid = (chain == list(order[:len(chain)]) and len(chain) == len(rows)
+                             and all(o.domain == "viewer" for o in local)
+                             and all(stamp(a) < stamp(z) for a, z in zip(local, local[1:]))
+                             and ("decode" not in rows or rows["decode"].record.order.domain == "relay")
+                             and all(e.record.decision == head.decision for e in stages_in_order)
+                             and (not head.target or decision and head.decision.viewer == 0
+                                  and head.decision.picture == head.target and local
+                                  and stamp(decision) < stamp(local[0])))
+                    t.check("controls", bool(valid), "control_chain", ref(events[0]))
                     if action == "add":
                         t.check("controls", all(x.record.start == self.branch and x.record.forward
                                 and x.record.subscriber_priority == 128 and x.record.group_order == "publisher"
@@ -149,10 +178,13 @@ class Wire:
                 tracks[TIERS[b.track]].append(e)
         for x, events in tracks.items():
             high, active = None, None
+            visible = set()
             for seq, e in enumerate(sorted(events, key=lambda e: stamp(e.record.order)), 1):
                 r = e.record
                 t.check("order", seq == r.track_seq, "track_sequence", ref(e))
                 if isinstance(r, c.Publication):
+                    if r.stage == "visible":
+                        visible.add(r.group)
                     if r.stage == "visible" and (high is None or high.group < r.group):
                         high = r.location
                     t.check("range", high == r.high_water, "publication_maximum", ref(e))
@@ -160,24 +192,48 @@ class Wire:
                     b = r.binding
                     dec = t.resolve(r.decoded, c.Control)
                     avail = t.resolve(r.availability, c.Availability)
+                    offered = {j for j in visible if (j, 0) >= (r.lower.group, r.lower.object)}
                     ok = (not active and b not in self.installs and r.start == self.branch
                           and r.high_water == high and dec and dec.record.binding == b
                           and dec.record.stage == "decode" and dec.record.action == "add"
-                          and dec.record.target == r.target and dec.at_us <= e.at_us
+                          and dec.record.target == r.target and dec.record.order.domain == "relay"
+                          and stamp(dec.record.order) < stamp(r.order)
                           and avail and avail.record.binding == b and avail.record.track_seq == seq
-                          and not set(avail.record.available).intersection(avail.record.skipped))
+                          and avail.at_us == e.at_us
+                          and sorted(avail.record.available) == sorted(offered)
+                          and sorted(avail.record.skipped) == sorted(visible - offered))
                     if t.check("range", bool(ok), "frozen_install", ref(e)):
                         active = b
                         self.installs[b] = e
                 else:
                     cause = t.by_ref.get(r.evidence)
-                    ok = (active == r.binding and cause and cause.at_us <= e.at_us and
-                          (r.cause != "removal" or isinstance(cause.record, c.Control)
-                           and cause.record.binding == active and cause.record.action == "remove"
-                           and cause.record.stage == "decode"))
+                    proof = cause.record if cause else None
+                    if isinstance(proof, c.Control):
+                        expected = {"removal": ("remove", "decode"), "cancel": ("cancel", "terminal"),
+                                    "terminal": ("done", "terminal"), "disconnect": ("cancel", "terminal")}
+                        valid = (proof.binding == active and proof.order.domain == "relay"
+                                 and stamp(proof.order) < stamp(r.order)
+                                 and expected.get(r.cause) == (proof.action, proof.stage))
+                    elif isinstance(proof, c.Poll):
+                        valid = (proof.work.binding == active and proof.start.domain == "relay"
+                                 and stamp(proof.start) < stamp(r.order) and cause.at_us <= e.at_us
+                                 and (r.cause, proof.result) in (("reset", "reset"), ("cancel", "cancelled")))
+                    else:
+                        valid = False
+                    ok = active == r.binding and valid
                     if t.check("range", bool(ok), "first_withdrawal", ref(e)):
                         self.fences[active] = e
                         active = None
+        for e in t[c.Control]:
+            r = e.record
+            if r.stage != "decode" or r.binding.session.connection != 1 or r.binding.track not in TIERS:
+                continue
+            if r.action == "remove" and r.binding in self.installs:
+                t.check("range", True if r.binding in self.fences else None, "decoded_removal", ref(e))
+            if r.action == "add" and r.binding not in self.installs:
+                refused = any(x.record.binding == r.binding and x.record.action in ("error", "cancel")
+                              and x.at_us >= e.at_us for x in t[c.Control])
+                t.check("range", True if refused else None, "decoded_add", ref(e))
         for b, e in self.installs.items():
             fence = self.fences.get(b)
             row = Interval(b, ref(e), e.record.lower, stamp(e.record.order),
@@ -240,6 +296,8 @@ class Wire:
                             reused=sorted(vacant & set(choice.layers) & active.keys()),
                             retries=sorted(retry), occupancy_only=sorted(set(adds)-retry) if same else []))
             previous, vacant = (choice, names), retained
+        if any(x.hook_id == "w5_controls" for x in t.checks):
+            self.complete = False
         return out
 
 
@@ -308,29 +366,43 @@ def add_results(wire, choices, receiver, work):
                           for e in wire.offers[b])
             opened = any(e.record.work.binding == b and e.at_us <= until for e in work.opens[k])
             first = next((rr for rr, _ in own if rr.complete_us <= until), None)
+            uncertain = False
             useful = validation = version = None
             for rr, val in own:
                 j = rr.work.logical.index
                 choice, intent = choices.get((0, j), (None, None))
+                if rr.complete_us <= until and j >= i and (not choice or not intent):
+                    uncertain = True
                 if (rr.complete_us <= until and j >= i and choice and x in choice.layers
                         and intent and intent.version.basis == "actual"):
                     useful, validation, version = rr, val, intent.version
                     break
+            # All raw reads up to the candidate must be reconciled. With a
+            # broken inventory keep the observations in Receiver.positive.
+            coverage = receiver.lookup(k, h, until)[3]
+            if not coverage:
+                first = None
+                uncertain = True
+            if uncertain:
+                useful = validation = version = None
             other = next((rr for rr, _ in receiver.positive.get(k, ())
                           if rr.work.binding != b and rr.complete_us <= until), None)
             present = any(rr.work.logical == k and rr.complete_us <= until for rr, _ in own)
             current = "present" if present else "missing" if receiver.lookup(k, h, until)[3] else "unknown"
             actions = {e.record.action for e in controls if e.at_us <= until}
             cancelled = interval and interval.end and interval.end[0] <= until
-            skipped = any(e.record.state == "skipped" and e.at_us <= until for e in wire.offers[b])
-            past = interval and (interval.lower.group, interval.lower.object) > (i, 0)
-            censor = ("none" if useful else "rejected" if "error" in actions else
+            skipped = any(e.record.state == "skipped" and e.record.group == i and e.at_us <= until
+                          for e in wire.offers[b])
+            installed = interval and interval.start[0] <= until
+            past = installed and (interval.lower.group, interval.lower.object) > (i, 0)
+            censor = ("unknown" if uncertain else "none" if useful else "rejected" if "error" in actions else
                       "superseded" if "remove" in actions else "cancelled" if cancelled else
-                      "skipped" if skipped else "no_group_left" if interval and
+                      "skipped" if skipped else "no_group_left" if installed and
                       (interval.lower.group, interval.lower.object) > (t.spec.pictures-1, 0) else
                       "unknown" if current == "unknown" else "no_receipt")
             reason = ("validated" if present else "unknown" if current == "unknown" else
                       "start_past" if past else "cancelled" if cancelled else "unavailable"
-                      if not ready or not offered else "join" if not work.joined.get((0, i)) else "transport")
+                      if not ready or not offered else "join" if not work.joined.get((0, i)) or
+                      work.joined[0, i].at_us > until else "transport")
             yield c.AddResult(b, i, h, state(ready), state(offered), state(opened), current, first,
                               useful, validation, version, other, censor, reason)

@@ -11834,7 +11834,14 @@
         ],
         "next_action": "withhold_dependent_values"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+          "i2/tests/contract/test_contract.py:298",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_attribution",
@@ -11860,7 +11867,14 @@
         ],
         "next_action": "withhold_dependent_values"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+          "i2/tests/contract/test_contract.py:275",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_barrier",
@@ -11886,7 +11900,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:321",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_cadence",
@@ -11912,7 +11933,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
+          "i2/tests/contract/test_contract.py:232",
+          "Lists differ: [1, 1, 1, 1, 1, 6, 6, 1, 1] != [1, 1, 1, 1, 1, 6, 30, 1, 1]"
+        ]
+      ]
     },
     {
       "id": "w1_canonical",
@@ -11938,7 +11966,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:170",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_conservation",
@@ -11964,7 +11999,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+          "i2/tests/contract/test_contract.py:291",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_correction",
@@ -11990,7 +12032,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:307",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_coverage",
@@ -12016,7 +12065,14 @@
         ],
         "next_action": "withhold_dependent_values"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:303",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_digest",
@@ -12042,7 +12098,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_seal",
+          "i2/tests/contract/test_contract.py:334",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_domain_id",
@@ -12068,7 +12131,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_ids",
+          "i2/tests/contract/test_contract.py:178",
+          "'c24c7f3582a586ec9629afcac903cd0cfe1a635cdec651429ff6466611cd337f' != '1e7a5dfa9d1256f4b78f90243ae11be9efdd73d70ce5d1ba79e942f1d983423f'"
+        ]
+      ]
     },
     {
       "id": "w1_drain",
@@ -12094,7 +12164,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_schedule",
+          "i2/tests/contract/test_contract.py:258",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_high_water",
@@ -12120,7 +12197,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+          "i2/tests/contract/test_contract.py:269",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_history",
@@ -12146,7 +12230,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:319",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_integer",
@@ -12172,7 +12263,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ],
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:172",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_join",
@@ -12198,7 +12301,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:315",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_loss",
@@ -12224,7 +12334,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_seal",
+          "i2/tests/contract/test_contract.py:336",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_producer",
@@ -12250,7 +12367,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_profiles",
@@ -12276,7 +12400,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
+          "i2/tests/contract/test_contract.py:242",
+          "Tuples differ: (Edge[20 chars]rate_bps=32621131), Edge(offset_us=9000000, rate_bps=78290712)) != (Edge[20 chars]rate_bps=32621130), Edge(offset_us=9000000, rate_bps=78290712))"
+        ]
+      ]
     },
     {
       "id": "w1_publish",
@@ -12302,7 +12433,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_bindings",
+          "i2/tests/contract/test_contract.py:209",
+          "108 != 132"
+        ]
+      ]
     },
     {
       "id": "w1_range",
@@ -12328,7 +12466,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+          "i2/tests/contract/test_contract.py:264",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_raw",
@@ -12354,7 +12499,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+          "i2/tests/contract/test_contract.py:296",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_run",
@@ -12380,7 +12532,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_schedule",
@@ -12406,7 +12565,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_schedule",
+          "i2/tests/contract/test_contract.py:254",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_shadow",
@@ -12432,7 +12598,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+          "i2/tests/contract/test_contract.py:271",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_slot",
@@ -12458,7 +12631,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_storage",
@@ -12484,7 +12664,14 @@
         ],
         "next_action": "stop_safely"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_evidence",
+          "i2/tests/contract/test_contract.py:305",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_supplier",
@@ -12510,7 +12697,14 @@
         ],
         "next_action": "withhold_dependent_values"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+          "i2/tests/contract/test_contract.py:281",
+          "ValueError not raised"
+        ]
+      ]
     },
     {
       "id": "w1_tail",
@@ -12536,7 +12730,14 @@
         ],
         "next_action": "hold_affected_treatment"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_bindings",
+          "i2/tests/contract/test_contract.py:225",
+          "False != True"
+        ]
+      ]
     },
     {
       "id": "w1_versions",
@@ -12562,14 +12763,64 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W1"
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ],
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ],
+        [
+          "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+          "i2/tests/contract/test_contract.py:163",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "w5_accepted",
+      "path": "i2/replay/work.py",
+      "line": 180,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "accepted == planned[k]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_jobs",
+      "reason": "accepted",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_jobs",
+        "input_or_action": "accepted",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_jobs",
+          "i2/tests/replay/test_findings.py:120",
+          "'unexplained_receipt' not found in set() : open_only"
+        ]
+      ]
     },
     {
       "id": "w5_add",
       "path": "i2/replay/sub.py",
-      "line": 315,
-      "matches": 1,
-      "occurrence": 0,
+      "line": 376,
+      "matches": 2,
+      "occurrence": 1,
       "before": "rr.complete_us <= until and j >= i",
       "after": "rr.complete_us <= until and j > i",
       "control_keys": "py",
@@ -12590,12 +12841,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_add",
+          "i2/tests/replay/test_join.py:281",
+          "None != ReceiptRef(work=PhysicalKey(logical=Oppor[494 chars]0000)"
+        ]
+      ]
     },
     {
       "id": "w5_admission",
       "path": "i2/replay/work.py",
-      "line": 132,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "r.join == ref(join)",
@@ -12616,7 +12874,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:145",
+          "False != True : wrong"
+        ]
+      ]
     },
     {
       "id": "w5_age_limit",
@@ -12642,12 +12907,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_ties",
+          "i2/tests/replay/test_choices.py:106",
+          "'stale' != 'usable'"
+        ]
+      ]
     },
     {
       "id": "w5_attempt",
       "path": "i2/validity/__init__.py",
-      "line": 192,
+      "line": 297,
       "matches": 1,
       "occurrence": 0,
       "before": "key=PRIORITY.index",
@@ -12668,12 +12940,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_dependencies",
+          "i2/tests/replay/test_validity.py:47",
+          "'CLEAN' != 'UNKNOWN'"
+        ]
+      ]
     },
     {
       "id": "w5_authority",
       "path": "i2/validity/__init__.py",
-      "line": 204,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "worst, action, False",
@@ -12694,12 +12973,52 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_priority",
+          "i2/tests/replay/test_validity.py:24",
+          "Tuples differ: ('CLEAN', ('missing_shadow',), True) != ('CLEAN', ('missing_shadow',), False)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_availability",
+      "path": "i2/replay/sub.py",
+      "line": 203,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sorted(avail.record.available) == sorted(offered)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "availability",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "availability",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:130",
+          "'frozen_install' not found in set() : fake_range"
+        ]
+      ]
     },
     {
       "id": "w5_barrier",
       "path": "i2/replay/__init__.py",
-      "line": 115,
+      "line": 119,
       "matches": 1,
       "occurrence": 0,
       "before": "for s in (\"visible\", \"partial\", \"release_chunk\")))",
@@ -12720,7 +13039,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_barriers",
+          "i2/tests/replay/test_join.py:207",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_base",
@@ -12746,7 +13072,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_fixed",
+          "i2/tests/replay/test_choices.py:57",
+          "Tuples differ: ((), (11, 12)) != ((7,), (11, 12))"
+        ]
+      ]
     },
     {
       "id": "w5_bitmap",
@@ -12772,7 +13105,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_endpoints",
+          "i2/tests/replay/test_choices.py:122",
+          "8192 != 4096"
+        ]
+      ]
     },
     {
       "id": "w5_blind",
@@ -12798,12 +13138,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_fixed",
+          "i2/tests/replay/test_choices.py:53",
+          "Tuples differ: (7, 8, 3, 4, 5, 6) != (7, 8, 1, 2, 3, 4)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_bound",
+      "path": "i2/replay/evidence.py",
+      "line": 339,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if k in self.bound else ()",
+      "after": "if True else ()",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_crossed",
+      "reason": "bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_crossed",
+        "input_or_action": "bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_crossed",
+          "i2/tests/replay/test_findings.py:67",
+          "Lists differ: ['missing'] != ['unknown']"
+        ]
+      ]
     },
     {
       "id": "w5_boundary",
       "path": "i2/validity/__init__.py",
-      "line": 53,
+      "line": 140,
       "matches": 1,
       "occurrence": 0,
       "before": "self.at_us < before_us",
@@ -12824,7 +13204,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_final",
+          "i2/tests/replay/test_validity.py:79",
+          "'CLEAN' != 'FAULT'"
+        ]
+      ]
     },
     {
       "id": "w5_budget",
@@ -12850,12 +13237,118 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_fixed",
+          "i2/tests/replay/test_choices.py:52",
+          "Tuples differ: (5, 7, 8, 1, 3, 4) != (5, 6, 7, 1, 3, 4)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_cancel",
+      "path": "i2/replay/work.py",
+      "line": 76,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "justified if cancelled",
+      "after": "True if cancelled",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
+      "reason": "cancel",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
+        "input_or_action": "cancel",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'activation' not found in set() : cancel_no_cause"
+        ]
+      ]
+    },
+    {
+      "id": "w5_cause",
+      "path": "i2/replay/sub.py",
+      "line": 223,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ok = active == r.binding and valid",
+      "after": "ok = active == r.binding",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "cause",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "cause",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:130",
+          "'first_withdrawal' not found in set() : unrelated_fence"
+        ]
+      ]
+    },
+    {
+      "id": "w5_censor",
+      "path": "i2/replay/sub.py",
+      "line": 383,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not coverage:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_useful",
+      "reason": "censor",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_useful",
+        "input_or_action": "censor",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_useful",
+          "i2/tests/replay/test_findings.py:173",
+          "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
+        ]
+      ]
     },
     {
       "id": "w5_chain",
       "path": "i2/replay/__init__.py",
-      "line": 97,
+      "line": 101,
       "matches": 1,
       "occurrence": 0,
       "before": "source in positive",
@@ -12876,12 +13369,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_exercises",
+          "i2/tests/replay/test_join.py:179",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_changes",
       "path": "i2/replay/sub.py",
-      "line": 223,
+      "line": 279,
       "matches": 1,
       "occurrence": 0,
       "before": "active.get(x) == b",
@@ -12902,7 +13402,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_changes",
+          "i2/tests/replay/test_join.py:233",
+          "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='ordered_diff', input_or_action='controls',  ... sha256=9dbe71ca5fa714b1e4486bff0a803945bc3decf78b070aa451ddee8183d48a52"
+        ]
+      ]
     },
     {
       "id": "w5_charge",
@@ -12928,7 +13435,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_charge",
+          "i2/tests/replay/test_evidence.py:138",
+          "'w5_charge' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_churn",
@@ -12954,12 +13468,52 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Arithmetic.test_churn",
+          "i2/tests/replay/test_choices.py:212",
+          "Tuples differ: (2086, 14848, 544) != (2086, 1464, 544)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_class",
+      "path": "i2/validity/__init__.py",
+      "line": 206,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else check.hook_id in FAMILIES and registered(check)",
+      "after": "else True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_scope",
+      "reason": "class",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_scope",
+        "input_or_action": "class",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_scope",
+          "i2/tests/replay/test_findings.py:235",
+          "Tuples differ: ('verified', 'FAULT') != ('fault', 'FAULT')"
+        ]
+      ]
     },
     {
       "id": "w5_cleanup",
       "path": "i2/validity/__init__.py",
-      "line": 54,
+      "line": 142,
       "matches": 1,
       "occurrence": 0,
       "before": "self.at_us+1) <= self.at_us",
@@ -12980,12 +13534,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_final",
+          "i2/tests/replay/test_validity.py:77",
+          "'CLEAN' != 'FAULT'"
+        ]
+      ]
     },
     {
       "id": "w5_clone",
       "path": "i2/replay/__init__.py",
-      "line": 102,
+      "line": 106,
       "matches": 1,
       "occurrence": 0,
       "before": "len(v) >= 2",
@@ -13006,12 +13567,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_exercises",
+          "i2/tests/replay/test_join.py:175",
+          "False is not true"
+        ]
+      ]
+    },
+    {
+      "id": "w5_closed",
+      "path": "i2/replay/work.py",
+      "line": 253,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "w not in closed",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_jobs",
+      "reason": "closed",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_jobs",
+        "input_or_action": "closed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_jobs",
+          "i2/tests/replay/test_findings.py:120",
+          "'poll_permission' not found in set() : reset_then_write"
+        ]
+      ]
     },
     {
       "id": "w5_closing",
       "path": "i2/replay/meter.py",
-      "line": 30,
+      "line": 50,
       "matches": 1,
       "occurrence": 0,
       "before": "and row.closing_batch_valid",
@@ -13032,12 +13633,118 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:45",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_closure_path",
+      "path": "i2/replay/evidence.py",
+      "line": 311,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(closure.record.session, closure.record.direction) == (s, p[1])",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_crossed",
+      "reason": "closure path",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_crossed",
+        "input_or_action": "closure path",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_crossed",
+          "i2/tests/replay/test_findings.py:70",
+          "Lists differ: ['missing'] != ['unknown']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_closure_time",
+      "path": "i2/replay/evidence.py",
+      "line": 314,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "terminal.at_us <= closure.at_us <= r.through_us",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_crossed",
+      "reason": "closure time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_crossed",
+        "input_or_action": "closure time",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_crossed",
+          "i2/tests/replay/test_findings.py:71",
+          "Lists differ: ['missing'] != ['unknown']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_comparison",
+      "path": "i2/replay/__init__.py",
+      "line": 181,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bits = {} if t.spec.fixture == c.Fixture.COMPARISON",
+      "after": "bits = {} if False",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_comparison",
+      "reason": "comparison",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_comparison",
+        "input_or_action": "comparison",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_comparison",
+          "i2/tests/replay/test_findings.py:276",
+          "{'settlement': False, 'v0_reverse': False,[316 chars]alse} != {}"
+        ]
+      ]
     },
     {
       "id": "w5_controls",
       "path": "i2/replay/sub.py",
-      "line": 132,
+      "line": 161,
       "matches": 1,
       "occurrence": 0,
       "before": "x.record.subscriber_priority == 128",
@@ -13058,12 +13765,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_setup",
+          "i2/tests/replay/test_evidence.py:166",
+          "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='filter_parameters', input_or_action='contro ... sha256=e31534e36635d7f00c96861958a5d9a56ee362a8f606594f33b8c933fbeafcd2"
+        ]
+      ]
     },
     {
       "id": "w5_cost",
       "path": "i2/replay/work.py",
-      "line": 161,
+      "line": 188,
       "matches": 1,
       "occurrence": 0,
       "before": "if e.record.stage == \"Application\"),",
@@ -13084,12 +13798,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:143",
+          "0 != 64"
+        ]
+      ]
     },
     {
       "id": "w5_coverage",
       "path": "i2/replay/evidence.py",
-      "line": 264,
+      "line": 325,
       "matches": 1,
       "occurrence": 0,
       "before": "r.clock_verified and r.contiguous",
@@ -13112,7 +13833,113 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:100",
+          "'missing' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w5_crossed",
+      "path": "i2/replay/evidence.py",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bisect_right(limits, end)",
+      "after": "bisect_right(limits, end) if end in limits else 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_crossed",
+      "reason": "crossed",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_crossed",
+        "input_or_action": "crossed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_crossed",
+          "i2/tests/replay/test_findings.py:66",
+          "Lists differ: ['missing', 'missing'] != ['unknown', 'unknown']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_cut_classes",
+      "path": "i2/replay/meter.py",
+      "line": 272,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and {k[2] for k in complete if k[:2] == tag} == classes[r.direction]",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "reason": "cut classes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "cut classes",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:186",
+          "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
+        ]
+      ]
+    },
+    {
+      "id": "w5_cut_count",
+      "path": "i2/replay/meter.py",
+      "line": 275,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and len(r.cuts) == (1 if r.direction == \"viewer_to_relay\" else 2)",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "reason": "cut count",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "cut count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:186",
+          "'settlement' unexpectedly found in ('M6', 'settlement') : extra"
+        ]
+      ]
     },
     {
       "id": "w5_cyclic",
@@ -13138,12 +13965,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_arms",
+          "i2/tests/replay/test_choices.py:36",
+          "Tuples differ: (1, 2, 3, 4, 5, 6, 7, 31) != (31, 1, 2, 3, 4, 5, 6, 7)"
+        ]
+      ]
     },
     {
       "id": "w5_deadline",
       "path": "i2/replay/evidence.py",
-      "line": 280,
+      "line": 341,
       "matches": 1,
       "occurrence": 0,
       "before": "rows[0][0].complete_us <= when",
@@ -13166,12 +14000,29 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:103",
+          "'missing' != 'present'"
+        ],
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:103",
+          "'unknown' != 'present'"
+        ],
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:103",
+          "'missing' != 'present'"
+        ]
+      ]
     },
     {
       "id": "w5_decision",
       "path": "i2/replay/timing.py",
-      "line": 121,
+      "line": 177,
       "matches": 1,
       "occurrence": 0,
       "before": "trigger.site == expected.site",
@@ -13192,12 +14043,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_trigger",
+          "i2/tests/replay/test_choices.py:151",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_deferred",
+      "path": "i2/hook_merge.py",
+      "line": 82,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ids = {h[\"id\"] for h in deferred}",
+      "after": "ids = {\"X\" for h in deferred}",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "deferred",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "deferred",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:74",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_delays",
       "path": "i2/replay/timing.py",
-      "line": 237,
+      "line": 308,
       "matches": 1,
       "occurrence": 0,
       "before": "for domain in (\"viewer\", \"relay\"):",
@@ -13220,12 +14111,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_dispatch",
+          "i2/tests/replay/test_join.py:100",
+          "3 != 6"
+        ]
+      ]
     },
     {
       "id": "w5_delivery",
       "path": "i2/replay/timing.py",
-      "line": 95,
+      "line": 111,
       "matches": 1,
       "occurrence": 0,
       "before": "if valid else None, \"commit_validation\"",
@@ -13246,12 +14144,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_history",
+          "i2/tests/replay/test_join.py:42",
+          "[Check(hook_id='w5_history', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='commit_validation', input_or_action='history ... sha256=21b1a9447a31facec8fd04dff6a31fee424785f6ff8dfc970c5dd53ba4d963c0"
+        ]
+      ]
     },
     {
       "id": "w5_dependencies",
       "path": "i2/validity/__init__.py",
-      "line": 82,
+      "line": 170,
       "matches": 1,
       "occurrence": 0,
       "before": "todo.extend(edges.get(key, ()))",
@@ -13272,12 +14177,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_dependencies",
+          "i2/tests/replay/test_validity.py:46",
+          "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['UNKNOWN', 'CLEAN', 'UNKNOWN']"
+        ]
+      ]
     },
     {
       "id": "w5_diagnostic",
       "path": "i2/validity/__init__.py",
-      "line": 158,
+      "line": 260,
       "matches": 1,
       "occurrence": 0,
       "before": "gaps.add(check.witness)\n            elif cls == C.ENGINEERING",
@@ -13300,12 +14212,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_priority",
+          "i2/tests/replay/test_validity.py:24",
+          "Tuples differ: ('CLEAN', (), False) != ('CLEAN', ('missing_shadow',), False)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_diagnostic_role",
+      "path": "i2/replay/evidence.py",
+      "line": 38,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "role == \"optional\" or role in diagnostic_roles",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_scope",
+      "reason": "diagnostic role",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_scope",
+        "input_or_action": "diagnostic role",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_scope",
+          "i2/tests/replay/test_findings.py:232",
+          "'unknown' != 'verified'"
+        ]
+      ]
     },
     {
       "id": "w5_digest",
       "path": "i2/replay/timing.py",
-      "line": 123,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "trigger.history == expected.history",
@@ -13326,7 +14278,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_trigger",
+          "i2/tests/replay/test_choices.py:152",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_dispatch",
@@ -13352,12 +14311,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_reentry",
+          "i2/tests/replay/test_evidence.py:268",
+          "False is not true"
+        ]
+      ]
     },
     {
       "id": "w5_disposal",
       "path": "i2/replay/meter.py",
-      "line": 210,
+      "line": 276,
       "matches": 1,
       "occurrence": 0,
       "before": "getattr(r, name) in certified.get(name, ())",
@@ -13378,7 +14344,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_cut",
+          "i2/tests/replay/test_meter.py:103",
+          "{Ref(role='fixture', seq=17)} is not false"
+        ]
+      ]
     },
     {
       "id": "w5_duplicate",
@@ -13404,7 +14377,47 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_reentry",
+          "i2/tests/replay/test_evidence.py:260",
+          "False is not true"
+        ]
+      ]
+    },
+    {
+      "id": "w5_duplicate_edit",
+      "path": "i2/hook_merge.py",
+      "line": 60,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "edit not in edits",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "duplicate edit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "duplicate edit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:74",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_early",
@@ -13430,7 +14443,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_link",
+          "i2/tests/replay/test_meter.py:71",
+          "'early_send' not found in []"
+        ]
+      ]
     },
     {
       "id": "w5_edge",
@@ -13456,12 +14476,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_link",
+          "i2/tests/replay/test_meter.py:72",
+          "'applied_edge' not found in []"
+        ]
+      ]
     },
     {
       "id": "w5_effective",
       "path": "i2/replay/sub.py",
-      "line": 195,
+      "line": 251,
       "matches": 1,
       "occurrence": 0,
       "before": "return witnesses if self.complete else None",
@@ -13484,7 +14511,14 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_add",
+          "i2/tests/replay/test_join.py:269",
+          "Tuples differ: () != (Interval(binding=Incarnation(session=Sess[298 chars]ne),)"
+        ]
+      ]
     },
     {
       "id": "w5_eligible",
@@ -13510,12 +14544,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_endpoints",
+          "i2/tests/replay/test_choices.py:118",
+          "unexpectedly None"
+        ]
+      ]
+    },
+    {
+      "id": "w5_eligible_offer",
+      "path": "i2/replay/__init__.py",
+      "line": 137,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "any(row.record.state == \"eligible\" for row in wire.offers[b])",
+      "after": "bool(wire.offers[b])",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "eligible offer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "eligible offer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:133",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_equal_g",
       "path": "i2/replay/timing.py",
-      "line": 117,
+      "line": 173,
       "matches": 1,
       "occurrence": 0,
       "before": "r.commit.order.seq > anchor.seq",
@@ -13536,12 +14610,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_equal_g",
+          "i2/tests/replay/test_choices.py:81",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_exercise",
       "path": "i2/replay/__init__.py",
-      "line": 171,
+      "line": 188,
       "matches": 1,
       "occurrence": 0,
       "before": "t.check(\"exercise\", ok, name, pending=True)",
@@ -13562,12 +14643,52 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:40",
+          "'w5_exercise' not found in set"
+        ]
+      ]
+    },
+    {
+      "id": "w5_expected_jobs",
+      "path": "i2/replay/meter.py",
+      "line": 212,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if t.spec.fixture == c.Fixture.PRESSURE:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "reason": "expected jobs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "expected jobs",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:186",
+          "'settlement' unexpectedly found in ('M6', 'settlement') : lost_offer"
+        ]
+      ]
     },
     {
       "id": "w5_exposure",
       "path": "i2/replay/meter.py",
-      "line": 63,
+      "line": 83,
       "matches": 1,
       "occurrence": 0,
       "before": "and w.live and w.continuous",
@@ -13588,7 +14709,146 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:47",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_external_role",
+      "path": "i2/validity/__init__.py",
+      "line": 87,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "role == self.role and check.check_class",
+      "after": "True and check.check_class",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_external",
+      "reason": "external role",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_external",
+        "input_or_action": "external role",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_external",
+          "i2/tests/replay/test_findings.py:260",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_external_witness",
+      "path": "i2/validity/__init__.py",
+      "line": 88,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(check.witness, check.input_or_action, check.scope, check.next_action)",
+      "after": "(self.witness, check.input_or_action, check.scope, check.next_action)",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_external",
+      "reason": "external witness",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_external",
+        "input_or_action": "external witness",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_external",
+          "i2/tests/replay/test_findings.py:261",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_failure_origin",
+      "path": "i1/hooks.py",
+      "line": 24,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not last.name.startswith(\"test_\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_failure_origin",
+      "reason": "failure origin",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_failure_origin",
+        "input_or_action": "failure origin",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_failure_origin",
+          "i2/tests/replay/test_merge.py:93",
+          "['i2.tests.replay.test_merge.Merge.production', 'i2/tests/replay/test_merge.py:89', 'inside production'] is not None"
+        ]
+      ]
+    },
+    {
+      "id": "w5_failure_reason",
+      "path": "i1/hooks.py",
+      "line": 42,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sites == hook.get(\"failure_sites\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_failure_origin",
+      "reason": "failure reason",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_failure_origin",
+        "input_or_action": "failure reason",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_failure_origin",
+          "i2/tests/replay/test_merge.py:101",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_fence",
@@ -13614,12 +14874,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_intervals",
+          "i2/tests/replay/test_evidence.py:179",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_fifo",
       "path": "i2/replay/timing.py",
-      "line": 89,
+      "line": 105,
       "matches": 1,
       "occurrence": 0,
       "before": "r.validation == ref(sample)",
@@ -13640,12 +14907,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_history",
+          "i2/tests/replay/test_join.py:42",
+          "[Check(hook_id='w5_history', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='commit_validation', input_or_action='history ... sha256=21b1a9447a31facec8fd04dff6a31fee424785f6ff8dfc970c5dd53ba4d963c0"
+        ]
+      ]
+    },
+    {
+      "id": "w5_fifo_stream",
+      "path": "i2/replay/work.py",
+      "line": 210,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "previous.result not in (",
+      "after": "True or previous.result not in (",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+      "reason": "fifo stream",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+        "input_or_action": "fifo stream",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+          "i2/tests/replay/test_findings.py:115",
+          "'fifo_stream' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_first",
       "path": "i2/replay/timing.py",
-      "line": 98,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "if prior:",
@@ -13666,7 +14973,113 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_history",
+          "i2/tests/replay/test_join.py:48",
+          "2 != 1"
+        ]
+      ]
+    },
+    {
+      "id": "w5_first_ready",
+      "path": "i2/replay/work.py",
+      "line": 136,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "True if permissions.keys() <= {e.record.install for e in rows}",
+      "after": "True if True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
+      "reason": "first ready",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
+        "input_or_action": "first ready",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'first_ready' not found in set() : lost_admit"
+        ]
+      ]
+    },
+    {
+      "id": "w5_freeze_age",
+      "path": "i2/replay/timing.py",
+      "line": 332,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[2]-due for x in used",
+      "after": "x[2]-generation for x in used",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_lags",
+      "reason": "freeze age",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_lags",
+        "input_or_action": "freeze age",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_lags",
+          "i2/tests/replay/test_findings.py:197",
+          "99502 != 100002"
+        ]
+      ]
+    },
+    {
+      "id": "w5_freeze_order",
+      "path": "i2/replay/timing.py",
+      "line": 263,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "previous is None or previous < stamp(tr.order)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_commit",
+      "reason": "freeze order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_commit",
+        "input_or_action": "freeze order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_commit",
+          "i2/tests/replay/test_findings.py:90",
+          "'snapshot_order' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_fresh",
@@ -13692,7 +15105,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_ties",
+          "i2/tests/replay/test_choices.py:99",
+          "False != True"
+        ]
+      ]
     },
     {
       "id": "w5_full",
@@ -13718,7 +15138,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_arms",
+          "i2/tests/replay/test_choices.py:45",
+          "8 != 32"
+        ]
+      ]
     },
     {
       "id": "w5_gain",
@@ -13746,12 +15173,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_arms",
+          "i2/tests/replay/test_choices.py:46",
+          "'other' != 'lag1'"
+        ]
+      ]
+    },
+    {
+      "id": "w5_gate_input",
+      "path": "i2/replay/work.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "True if gate else None",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
+      "reason": "gate input",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
+        "input_or_action": "gate input",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'missing_gate_input' not found in set() : dropped_gate"
+        ]
+      ]
     },
     {
       "id": "w5_grid",
       "path": "i2/replay/meter.py",
-      "line": 48,
+      "line": 68,
       "matches": 1,
       "occurrence": 0,
       "before": "len(by_slot[n]) == 1",
@@ -13772,7 +15239,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:46",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_halo",
@@ -13798,7 +15272,47 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_arms",
+          "i2/tests/replay/test_choices.py:36",
+          "Tuples differ: (1, 2, 3, 4, 5, 6, 7) != (31, 1, 2, 3, 4, 5, 6, 7)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_historical",
+      "path": "i2/hook_merge.py",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "data[\"inventory_sha256\"] == fingerprint(data[\"kept\"], deferred)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "historical",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "historical",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:81",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_history",
@@ -13824,7 +15338,47 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_ties",
+          "i2/tests/replay/test_choices.py:99",
+          "False != True"
+        ]
+      ]
+    },
+    {
+      "id": "w5_history_chain",
+      "path": "i2/replay/timing.py",
+      "line": 123,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.start.at_us <= rr.complete_us",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_commit",
+      "reason": "history chain",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_commit",
+        "input_or_action": "history chain",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_commit",
+          "i2/tests/replay/test_findings.py:86",
+          "'report_submission' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_hold",
@@ -13850,12 +15404,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_hold",
+          "i2/tests/replay/test_choices.py:63",
+          "Tuples differ: (15, 11) != (14, 27)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_horizon",
+      "path": "i2/replay/sub.py",
+      "line": 396,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "interval and interval.start[0] <= until",
+      "after": "interval",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_useful",
+      "reason": "horizon",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_useful",
+        "input_or_action": "horizon",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_useful",
+          "i2/tests/replay/test_findings.py:176",
+          "Tuples differ: ('start_past', 'no_receipt') != ('unavailable', 'no_receipt')"
+        ]
+      ]
     },
     {
       "id": "w5_identity",
       "path": "i2/replay/sub.py",
-      "line": 94,
+      "line": 108,
       "matches": 1,
       "occurrence": 0,
       "before": "b.request == request",
@@ -13876,12 +15470,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_setup",
+          "i2/tests/replay/test_evidence.py:166",
+          "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='request_route', input_or_action='identity', ... sha256=fc7eaf24847417395c6b55d0d276fe636cb656aae350d6b4d4525b607fcac5ed"
+        ]
+      ]
     },
     {
       "id": "w5_index",
       "path": "i2/validity/__init__.py",
-      "line": 141,
+      "line": 242,
       "matches": 1,
       "occurrence": 0,
       "before": "for item in specific.get(\"l1\", ()):",
@@ -13902,12 +15503,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_observation_scope",
+          "i2/tests/replay/test_validity.py:68",
+          "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['UNKNOWN', 'UNKNOWN', 'CLEAN']"
+        ]
+      ]
     },
     {
       "id": "w5_ingress",
       "path": "i2/replay/work.py",
-      "line": 92,
+      "line": 98,
       "matches": 1,
       "occurrence": 0,
       "before": "r.valid and ok and r.key not in self.ingress",
@@ -13928,15 +15536,55 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:145",
+          "True != False : good"
+        ]
+      ]
+    },
+    {
+      "id": "w5_install_order",
+      "path": "i2/replay/sub.py",
+      "line": 200,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stamp(dec.record.order) < stamp(r.order)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "install order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "install order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:130",
+          "'frozen_install' not found in set() : install_before_decode"
+        ]
+      ]
     },
     {
       "id": "w5_integration",
       "path": "i2/replay/__init__.py",
-      "line": 174,
+      "line": 192,
       "matches": 1,
       "occurrence": 0,
-      "before": "row.hook_id not in FAMILIES and inputs.external.get(row.hook_id) == row.check_class",
+      "before": "row.hook_id not in FAMILIES and isinstance(rule, Predicate)\n                   and rule.matches(row, e.header.role) and all(r in t.by_ref and r.role in t.seals for r in row.evidence)",
       "after": "True",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_evidence.Evidence.test_empty",
@@ -13954,12 +15602,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:54",
+          "'w5_integration' not found in set"
+        ]
+      ]
     },
     {
       "id": "w5_intent",
       "path": "i2/replay/timing.py",
-      "line": 131,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "intent.layers == choice.layers",
@@ -13980,12 +15635,85 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_trigger",
+          "i2/tests/replay/test_choices.py:157",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_intent_gap",
+      "path": "i2/replay/sub.py",
+      "line": 374,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and (not choice or not intent):",
+      "after": "and False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_useful",
+      "reason": "intent gap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_useful",
+        "input_or_action": "intent gap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_useful",
+          "i2/tests/replay/test_findings.py:171",
+          "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
+        ]
+      ]
+    },
+    {
+      "id": "w5_invalid",
+      "path": "i2/validity/__init__.py",
+      "line": 280,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "receipt in (\"unknown\", \"invalid\")",
+      "after": "receipt == \"unknown\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_scope",
+      "reason": "invalid",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_scope",
+        "input_or_action": "invalid",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_scope",
+          "i2/tests/replay/test_findings.py:229",
+          "'CLEAN' != 'UNKNOWN'"
+        ]
+      ]
     },
     {
       "id": "w5_inventory",
       "path": "i2/replay/evidence.py",
-      "line": 269,
+      "line": 330,
       "matches": 1,
       "occurrence": 0,
       "before": "hashes[p] == (r.raw_inventory, r.object_inventory, r.validations)",
@@ -14008,23 +15736,30 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:100",
+          "'missing' != 'unknown'"
+        ]
+      ]
     },
     {
       "id": "w5_join",
       "path": "i2/replay/work.py",
-      "line": 75,
+      "line": 80,
       "matches": 1,
       "occurrence": 0,
       "before": "r.anchor == ref(anchor)",
-      "after": "False",
+      "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.replay.test_join.Joined.test_physical",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
       "reason": "join / physical",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.replay.test_join.Joined.test_physical",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
         "input_or_action": "join / physical",
         "direction": "all",
         "viewer": "all",
@@ -14034,12 +15769,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'activation' not found in set() : wrong_anchor"
+        ]
+      ]
+    },
+    {
+      "id": "w5_join_sequence",
+      "path": "i2/replay/work.py",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and stamp(anchor.record.order) < stamp(r.order)",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
+      "reason": "join sequence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
+        "input_or_action": "join sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'activation' not found in set"
+        ]
+      ]
     },
     {
       "id": "w5_journal",
       "path": "i2/replay/evidence.py",
-      "line": 51,
+      "line": 61,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(seal.dumps()) == journal.seal_sha256",
@@ -14060,15 +15835,22 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_journal",
+          "i2/tests/replay/test_evidence.py:25",
+          "[] is not true"
+        ]
+      ]
     },
     {
       "id": "w5_lag",
       "path": "i2/replay/timing.py",
-      "line": 26,
+      "line": 31,
       "matches": 1,
       "occurrence": 0,
-      "before": "eligible=bool(order and anchor and stamp(order) < stamp(anchor))",
+      "before": "eligible=eligible",
       "after": "eligible=False",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_choices.Choices.test_ties",
@@ -14088,7 +15870,80 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_ties",
+          "i2/tests/replay/test_choices.py:101",
+          "False != True"
+        ]
+      ]
+    },
+    {
+      "id": "w5_lag_actual",
+      "path": "i2/replay/timing.py",
+      "line": 27,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "i < 3 or late or no_anchor",
+      "after": "i < 3 or no_anchor",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_lags",
+      "reason": "lag actual",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_lags",
+        "input_or_action": "lag actual",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_lags",
+          "i2/tests/replay/test_findings.py:203",
+          "Tuples differ: (True, True) != (True, False)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_lag_unknown",
+      "path": "i2/replay/timing.py",
+      "line": 27,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else before)",
+      "after": "else bool(before))",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_lags",
+      "reason": "lag unknown",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_lags",
+        "input_or_action": "lag unknown",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_lags",
+          "i2/tests/replay/test_findings.py:198",
+          "False is not None"
+        ]
+      ]
     },
     {
       "id": "w5_leak",
@@ -14114,12 +15969,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_charge",
+          "i2/tests/replay/test_evidence.py:130",
+          "'w5_leak' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_link",
       "path": "i2/replay/__init__.py",
-      "line": 187,
+      "line": 206,
       "matches": 1,
       "occurrence": 0,
       "before": "True if link and all",
@@ -14140,7 +16002,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_pressure_absent",
+          "i2/tests/replay/test_evidence.py:64",
+          "'w5_link' not found in set"
+        ]
+      ]
     },
     {
       "id": "w5_local",
@@ -14166,12 +16035,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_endpoints",
+          "i2/tests/replay/test_choices.py:119",
+          "Tuples differ: (11, 11, 133334) != (11, 12, 100000)"
+        ]
+      ]
     },
     {
       "id": "w5_locate",
       "path": "i2/hook_merge.py",
-      "line": 27,
+      "line": 73,
       "matches": 1,
       "occurrence": 0,
       "before": "source.count(\"\\n\", 0, hits[n].start())+1",
@@ -14192,12 +16068,52 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_registry",
+          "i2/tests/replay/test_merge.py:33",
+          "1 != 3"
+        ]
+      ]
+    },
+    {
+      "id": "w5_lock",
+      "path": "i2/replay/work.py",
+      "line": 240,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(True if same_transition else None)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_gates",
+      "reason": "lock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_gates",
+        "input_or_action": "lock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_gates",
+          "i2/tests/replay/test_findings.py:98",
+          "'delayed_admission' not found in set() : late_admit"
+        ]
+      ]
     },
     {
       "id": "w5_lost_object",
       "path": "i2/replay/evidence.py",
-      "line": 192,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "full_reads.add(ref(e))",
@@ -14220,12 +16136,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_lost_object",
+          "i2/tests/replay/test_evidence.py:121",
+          "'unjoined_read' not found in ['stream_span', 'false_seal']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_m6_bitmap",
+      "path": "i2/replay/__init__.py",
+      "line": 184,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bits[\"M6\"] = any",
+      "after": "bits[\"M6\"] = not any",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "reason": "m6 bitmap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "m6 bitmap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:181",
+          "Tuples differ: ('settlement',) != ('M6', 'settlement')"
+        ]
+      ]
     },
     {
       "id": "w5_manifest",
       "path": "i2/replay/evidence.py",
-      "line": 40,
+      "line": 46,
       "matches": 1,
       "occurrence": 0,
       "before": "e.header == header and e.producer != \"W5\"",
@@ -14246,12 +16202,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_journal",
+          "i2/tests/replay/test_evidence.py:20",
+          "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='manifest_or_derivative', input_or_action='i ... sha256=47f31fb09c9bf3342f38f0d73021841c02cd7c0aa00b513e92ab67c778ea672f"
+        ]
+      ]
     },
     {
       "id": "w5_missing",
       "path": "i2/replay/__init__.py",
-      "line": 163,
+      "line": 175,
       "matches": 1,
       "occurrence": 0,
       "before": "if p.presence == \"unknown\":",
@@ -14274,12 +16237,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:43",
+          "False is not true"
+        ]
+      ]
+    },
+    {
+      "id": "w5_named_test",
+      "path": "i2/hook_merge.py",
+      "line": 68,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "test_method(root, h[\"assertion\"])",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "named test",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "named test",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:74",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_observation",
       "path": "i2/replay/evidence.py",
-      "line": 128,
+      "line": 138,
       "matches": 1,
       "occurrence": 0,
       "before": "{k.media}.{k.index}.{k.tier}",
@@ -14302,7 +16305,14 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_observation_scope",
+          "i2/tests/replay/test_validity.py:64",
+          "Lists differ: ['UNKNOWN', 'CLEAN'] != ['UNKNOWN', 'CLEAN', 'CLEAN']"
+        ]
+      ]
     },
     {
       "id": "w5_obstruction",
@@ -14330,12 +16340,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_shadow",
+          "i2/tests/replay/test_choices.py:138",
+          "Tuples differ: (('join', 'admission'), 'admission') != (('join', 'admission'), 'join')"
+        ]
+      ]
     },
     {
       "id": "w5_open",
       "path": "i2/replay/work.py",
-      "line": 148,
+      "line": 175,
       "matches": 1,
       "occurrence": 0,
       "before": "self.first_open.get(pair, at)",
@@ -14356,12 +16373,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:144",
+          "0 != 20000008"
+        ]
+      ]
     },
     {
       "id": "w5_order",
       "path": "i2/replay/timing.py",
-      "line": 58,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "a.seq < b.seq",
@@ -14382,12 +16406,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_history",
+          "i2/tests/replay/test_join.py:52",
+          "'linearization' not found in ['duplicate_report', 'first_commit']"
+        ]
+      ]
     },
     {
       "id": "w5_ordered",
       "path": "i2/replay/sub.py",
-      "line": 229,
+      "line": 285,
       "matches": 1,
       "occurrence": 0,
       "before": "[(\"remove\", x) for x in removes]",
@@ -14408,12 +16439,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_changes",
+          "i2/tests/replay/test_join.py:233",
+          "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='ordered_diff', input_or_action='controls',  ... sha256=9dbe71ca5fa714b1e4486bff0a803945bc3decf78b070aa451ddee8183d48a52"
+        ]
+      ]
+    },
+    {
+      "id": "w5_ordered_prefix",
+      "path": "i2/replay/work.py",
+      "line": 288,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ok &= w in prefixed",
+      "after": "ok &= True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_jobs",
+      "reason": "ordered prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_jobs",
+        "input_or_action": "ordered prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_jobs",
+          "i2/tests/replay/test_findings.py:120",
+          "'poll_permission' not found in set() : no_prefix"
+        ]
+      ]
     },
     {
       "id": "w5_outcome",
       "path": "i2/validity/__init__.py",
-      "line": 187,
+      "line": 289,
       "matches": 1,
       "occurrence": 0,
       "before": "elif outcome or receipt == \"absent\":",
@@ -14434,7 +16505,47 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_priority",
+          "i2/tests/replay/test_validity.py:31",
+          "'CLEAN' != 'OUTCOME'"
+        ]
+      ]
+    },
+    {
+      "id": "w5_own_delay",
+      "path": "i2/replay/timing.py",
+      "line": 323,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "reverse_delay(send, read, a),",
+      "after": "True,",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_paths.Paths.test_live_lag_zero",
+      "reason": "own delay",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_paths.Paths.test_live_lag_zero",
+        "input_or_action": "own delay",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_paths.Paths.test_live_lag_zero",
+          "i2/tests/replay/test_paths.py:113",
+          "'fresh_self' not found in []"
+        ]
+      ]
     },
     {
       "id": "w5_packet",
@@ -14460,12 +16571,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_link",
+          "i2/tests/replay/test_meter.py:68",
+          "['packet_balance'] is not false"
+        ]
+      ]
     },
     {
       "id": "w5_pending",
       "path": "i2/replay/meter.py",
-      "line": 138,
+      "line": 159,
       "matches": 1,
       "occurrence": 0,
       "before": "queued = without(queued, (a, b))",
@@ -14486,12 +16604,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_cut",
+          "i2/tests/replay/test_meter.py:90",
+          "Tuples differ: (32, 20, 12, 0, 20) != (32, 20, 12, 0, 14)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_pending_reset",
+      "path": "i2/replay/meter.py",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "end = min(w.end_us, ends.get(w.application_poll, w.end_us))",
+      "after": "end = w.end_us",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_writer",
+      "reason": "pending reset",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_writer",
+        "input_or_action": "pending reset",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_writer",
+          "i2/tests/replay/test_findings.py:192",
+          "True is not false : reset"
+        ]
+      ]
     },
     {
       "id": "w5_permission",
       "path": "i2/replay/work.py",
-      "line": 195,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
       "before": "p.start.at_us <= drain and p.crosses_D",
@@ -14512,12 +16670,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:145",
+          "False != True : after"
+        ]
+      ]
     },
     {
       "id": "w5_prefix",
       "path": "i2/replay/work.py",
-      "line": 157,
+      "line": 184,
       "matches": 1,
       "occurrence": 0,
       "before": "e.record.stage == \"Prefix\"",
@@ -14538,12 +16703,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:141",
+          "None != 20000009"
+        ]
+      ]
     },
     {
       "id": "w5_pressure",
       "path": "i2/replay/meter.py",
-      "line": 55,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
       "before": "blocks >= 50",
@@ -14564,12 +16736,52 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:40",
+          "False is not true"
+        ]
+      ]
+    },
+    {
+      "id": "w5_prior",
+      "path": "i2/hook_merge.py",
+      "line": 115,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fingerprint([row], []) == fingerprint([prior[key]], [])",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "prior",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "prior",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:74",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_proof",
       "path": "i2/replay/__init__.py",
-      "line": 67,
+      "line": 70,
       "matches": 1,
       "occurrence": 0,
       "before": "yield from self.proofs",
@@ -14592,12 +16804,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:36",
+          "2386 != 4456"
+        ]
+      ]
     },
     {
       "id": "w5_propagation",
       "path": "i2/replay/timing.py",
-      "line": 211,
+      "line": 281,
       "matches": 1,
       "occurrence": 0,
       "before": "anchor_slip_us=delta(a.at_us, due)",
@@ -14618,12 +16837,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_dispatch",
+          "i2/tests/replay/test_join.py:98",
+          "-102 != 102"
+        ]
+      ]
     },
     {
       "id": "w5_proxy",
       "path": "i2/replay/meter.py",
-      "line": 54,
+      "line": 74,
       "matches": 1,
       "occurrence": 0,
       "before": "serviced >= 1_615_000",
@@ -14644,12 +16870,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:42",
+          "False is not true"
+        ]
+      ]
     },
     {
       "id": "w5_range",
       "path": "i2/replay/sub.py",
-      "line": 156,
+      "line": 188,
       "matches": 1,
       "occurrence": 0,
       "before": "high.group < r.group",
@@ -14670,12 +16903,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_reentry",
+          "i2/tests/replay/test_evidence.py:246",
+          "[Check(hook_id='w5_range', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='publication_maximum', input_or_action='range', ... sha256=4eea940161ab388c738c7441b923e5fc5391e2d2264b244e0ee4d9ac4f3f3339"
+        ]
+      ]
     },
     {
       "id": "w5_raw_sequence",
       "path": "i2/replay/evidence.py",
-      "line": 193,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "r.io_seq != n",
@@ -14698,7 +16938,14 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:100",
+          "'missing' != 'unknown'"
+        ]
+      ]
     },
     {
       "id": "w5_reach",
@@ -14724,12 +16971,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_intervals",
+          "i2/tests/replay/test_evidence.py:177",
+          "False is not true"
+        ]
+      ]
     },
     {
       "id": "w5_receipt",
       "path": "i2/replay/evidence.py",
-      "line": 225,
+      "line": 281,
       "matches": 1,
       "occurrence": 0,
       "before": "read.record.binding == b",
@@ -14752,12 +17006,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:100",
+          "'missing' != 'unknown'"
+        ]
+      ]
     },
     {
       "id": "w5_recommend",
       "path": "i2/replay/__init__.py",
-      "line": 54,
+      "line": 55,
       "matches": 1,
       "occurrence": 0,
       "before": "enumerate(self.checks, first_seq)",
@@ -14778,7 +17039,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:48",
+          "Ref(role='review', seq=2) != Ref(role='review', seq=1)"
+        ]
+      ]
     },
     {
       "id": "w5_recovery",
@@ -14806,7 +17074,14 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_ties",
+          "i2/tests/replay/test_choices.py:108",
+          "'unchanged' != 'dated_recovery'"
+        ]
+      ]
     },
     {
       "id": "w5_refresh_age",
@@ -14832,12 +17107,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_hold",
+          "i2/tests/replay/test_choices.py:67",
+          "None != 7"
+        ]
+      ]
     },
     {
       "id": "w5_register",
       "path": "i2/hook_merge.py",
-      "line": 47,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "key not in ids, \"duplicate ID \"",
@@ -14858,12 +17140,85 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_registry",
+          "i2/tests/replay/test_merge.py:30",
+          "ValueError not raised by merge"
+        ]
+      ]
+    },
+    {
+      "id": "w5_registration",
+      "path": "i2/replay/timing.py",
+      "line": 222,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "True if (v, key.index//3) in self.anchors else None",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_anchor_registration",
+      "reason": "registration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_anchor_registration",
+        "input_or_action": "registration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_anchor_registration",
+          "i2/tests/replay/test_findings.py:80",
+          "0 != 3"
+        ]
+      ]
+    },
+    {
+      "id": "w5_relay_suffix",
+      "path": "i2/replay/timing.py",
+      "line": 157,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "True if (v, j, \"relay\") in first else None",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_commit",
+      "reason": "relay suffix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_commit",
+        "input_or_action": "relay suffix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_commit",
+          "i2/tests/replay/test_findings.py:86",
+          "'relay_evidence' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_repeat",
       "path": "i2/validity/__init__.py",
-      "line": 212,
+      "line": 317,
       "matches": 1,
       "occurrence": 0,
       "before": "if slot in picked:",
@@ -14884,12 +17239,19 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_setup",
+          "i2/tests/replay/test_validity.py:97",
+          "Tuples differ: (Atte[202 chars]mber=2, run='1234567890abcdef', manifest_sha25[69 chars], ()) != (Atte[202 chars]mber=1, run='1234567890abcdef', manifest_sha25[391 chars]'),))"
+        ]
+      ]
     },
     {
       "id": "w5_reports",
       "path": "i2/replay/__init__.py",
-      "line": 91,
+      "line": 95,
       "matches": 1,
       "occurrence": 0,
       "before": "{0, 1, 29} <= reports",
@@ -14910,7 +17272,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_exercises",
+          "i2/tests/replay/test_join.py:177",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_retention",
@@ -14936,12 +17305,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_fixed",
+          "i2/tests/replay/test_choices.py:57",
+          "Tuples differ: ((7,), ()) != ((7,), (11, 12))"
+        ]
+      ]
     },
     {
       "id": "w5_retry",
       "path": "i2/validity/__init__.py",
-      "line": 182,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
       "before": "attempt.number < 3",
@@ -14962,7 +17338,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_setup",
+          "i2/tests/replay/test_validity.py:89",
+          "'SETUP_EXHAUSTED' != 'SETUP_RETRY'"
+        ]
+      ]
     },
     {
       "id": "w5_reverse",
@@ -14988,12 +17371,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_equal_g",
+          "i2/tests/replay/test_choices.py:76",
+          "False is not true"
+        ]
+      ]
     },
     {
       "id": "w5_safety",
       "path": "i2/validity/__init__.py",
-      "line": 167,
+      "line": 269,
       "matches": 1,
       "occurrence": 0,
       "before": "bad = check.status == \"fault\"",
@@ -15014,7 +17404,47 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_priority",
+          "i2/tests/replay/test_validity.py:29",
+          "Tuples differ: ('UNKNOWN', 'unknown', 3) != ('FAULT', 'unknown', 3)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_sample_grid",
+      "path": "i2/replay/meter.py",
+      "line": 49,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "grid[e.record.scheduled_us] == 1",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_writer",
+      "reason": "sample grid",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_writer",
+        "input_or_action": "sample grid",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_writer",
+          "i2/tests/replay/test_findings.py:192",
+          "True is not false : duplicate_sample"
+        ]
+      ]
     },
     {
       "id": "w5_schedule",
@@ -15040,12 +17470,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_hold",
+          "i2/tests/replay/test_choices.py:66",
+          "96774 != 100000"
+        ]
+      ]
     },
     {
       "id": "w5_scope",
       "path": "i2/validity/__init__.py",
-      "line": 127,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "if source.shared or \"slot\" in deps:",
@@ -15066,14 +17503,87 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_validity.Validity.test_dependencies",
+          "i2/tests/replay/test_validity.py:46",
+          "Lists differ: ['UNKNOWN', 'UNKNOWN', 'UNKNOWN'] != ['UNKNOWN', 'CLEAN', 'UNKNOWN']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_service",
+      "path": "i2/validity/__init__.py",
+      "line": 210,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "comparison and check.hook_id == \"w5_exercise\"",
+      "after": "False and check.hook_id == \"w5_exercise\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_service",
+      "reason": "service",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_service",
+        "input_or_action": "service",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_service",
+          "i2/tests/replay/test_findings.py:210",
+          "Tuples differ: ('OUTCOME', 'stop') != ('OUTCOME', 'next_comparison')"
+        ]
+      ]
+    },
+    {
+      "id": "w5_settled_bitmap",
+      "path": "i2/replay/__init__.py",
+      "line": 75,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bool(settled) and not any(",
+      "after": "bool(settled) or not any(",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "reason": "settled bitmap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+        "input_or_action": "settled bitmap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+          "i2/tests/replay/test_findings.py:186",
+          "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
+        ]
+      ]
     },
     {
       "id": "w5_settlement",
       "path": "i2/replay/meter.py",
-      "line": 159,
-      "matches": 1,
-      "occurrence": 0,
+      "line": 191,
+      "matches": 2,
+      "occurrence": 1,
       "before": "e.at_us <= drain:",
       "after": "e.at_us < drain:",
       "control_keys": "py",
@@ -15092,12 +17602,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_cut",
+          "i2/tests/replay/test_meter.py:102",
+          "Items in the second set but not the first:"
+        ]
+      ]
     },
     {
       "id": "w5_setup",
       "path": "i2/replay/sub.py",
-      "line": 80,
+      "line": 94,
       "matches": 1,
       "occurrence": 0,
       "before": "r.local_max_request_id == r.peer_max_request_id == limit",
@@ -15118,7 +17635,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_setup",
+          "i2/tests/replay/test_evidence.py:172",
+          "False is not true"
+        ]
+      ]
     },
     {
       "id": "w5_shadow",
@@ -15146,12 +17670,19 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_shadow",
+          "i2/tests/replay/test_choices.py:135",
+          "False != True"
+        ]
+      ]
     },
     {
       "id": "w5_shared",
       "path": "i2/replay/evidence.py",
-      "line": 83,
+      "line": 93,
       "matches": 1,
       "occurrence": 0,
       "before": "for j in range(3*i, 3*i+3)",
@@ -15172,12 +17703,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_empty",
+          "i2/tests/replay/test_evidence.py:34",
+          "Tuples differ: (570, 1710, 180) != (690, 2070, 180)"
+        ]
+      ]
     },
     {
       "id": "w5_sibling",
       "path": "i2/replay/__init__.py",
-      "line": 121,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "work.physical[v1[1]][\"first_prefix_us\"] is None",
@@ -15198,7 +17736,14 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_barriers",
+          "i2/tests/replay/test_join.py:209",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_skip",
@@ -15224,7 +17769,113 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_fixed",
+          "i2/tests/replay/test_choices.py:52",
+          "Tuples differ: (5, 7, 1, 3, 4) != (5, 6, 7, 1, 3, 4)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_skip_choice",
+      "path": "i2/replay/work.py",
+      "line": 314,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "elif not choice or not choice.shadow_only:",
+      "after": "elif True:",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_shadow",
+      "reason": "skip choice",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_shadow",
+        "input_or_action": "skip choice",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_shadow",
+          "i2/tests/replay/test_findings.py:251",
+          "shadow cannot be assigned a selection obstruction"
+        ]
+      ]
+    },
+    {
+      "id": "w5_skip_group",
+      "path": "i2/replay/sub.py",
+      "line": 394,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "e.record.state == \"skipped\" and e.record.group == i",
+      "after": "e.record.state == \"skipped\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_useful",
+      "reason": "skip group",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_useful",
+        "input_or_action": "skip group",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_useful",
+          "i2/tests/replay/test_findings.py:176",
+          "Tuples differ: ('unavailable', 'skipped') != ('unavailable', 'no_receipt')"
+        ]
+      ]
+    },
+    {
+      "id": "w5_span",
+      "path": "i2/replay/evidence.py",
+      "line": 246,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "read.record.cursor_B + read.record.length_B == cursor == obj.length_B",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_span",
+      "reason": "span",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_span",
+        "input_or_action": "span",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_span",
+          "i2/tests/replay/test_findings.py:60",
+          "Lists differ: ['present'] != ['unknown']"
+        ]
+      ]
     },
     {
       "id": "w5_startup",
@@ -15250,12 +17901,19 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_arms",
+          "i2/tests/replay/test_choices.py:45",
+          "6 != 8"
+        ]
+      ]
     },
     {
       "id": "w5_supplier",
       "path": "i2/replay/sub.py",
-      "line": 320,
+      "line": 389,
       "matches": 1,
       "occurrence": 0,
       "before": "rr.work.binding != b and rr.complete_us <= until",
@@ -15278,12 +17936,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_add",
+          "i2/tests/replay/test_join.py:279",
+          "None != ReceiptRef(work=PhysicalKey(logical=Oppor[489 chars]5000)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_suppliers",
+      "path": "i2/replay/evidence.py",
+      "line": 295,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(rows) == 1, \"duplicate_media\"",
+      "after": "True, \"duplicate_media\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_join.Joined.test_add",
+      "reason": "suppliers",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_join.Joined.test_add",
+        "input_or_action": "suppliers",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_add",
+          "i2/tests/replay/test_join.py:275",
+          "Lists differ: [] != ['duplicate_media']"
+        ]
+      ]
     },
     {
       "id": "w5_suppressed",
       "path": "i2/replay/__init__.py",
-      "line": 105,
+      "line": 109,
       "matches": 1,
       "occurrence": 0,
       "before": "and not work.polls[k] and not work.admissions[k]",
@@ -15304,12 +18002,118 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_exercises",
+          "i2/tests/replay/test_join.py:182",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_switch_chain",
+      "path": "i2/replay/sub.py",
+      "line": 150,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "chain == list(order[:len(chain)])",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "switch chain",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "switch chain",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:130",
+          "'control_chain' not found in set() : no_send"
+        ]
+      ]
+    },
+    {
+      "id": "w5_switch_taint",
+      "path": "i2/replay/sub.py",
+      "line": 300,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.complete = False",
+      "after": "self.complete = True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_versions",
+      "reason": "switch taint",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_versions",
+        "input_or_action": "switch taint",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_versions",
+          "i2/tests/replay/test_findings.py:146",
+          "True is not false"
+        ]
+      ]
+    },
+    {
+      "id": "w5_syntax",
+      "path": "i2/hook_merge.py",
+      "line": 65,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ast.dump(ast.parse(source)) != ast.dump(ast.parse(mutant))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_merge.Merge.test_integrity",
+      "reason": "syntax",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_merge.Merge.test_integrity",
+        "input_or_action": "syntax",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_merge.Merge.test_integrity",
+          "i2/tests/replay/test_merge.py:77",
+          "ValueError not raised by merge"
+        ]
+      ]
     },
     {
       "id": "w5_tail",
       "path": "i2/replay/work.py",
-      "line": 163,
+      "line": 190,
       "matches": 1,
       "occurrence": 0,
       "before": "if e.at_us > drain)",
@@ -15330,12 +18134,52 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_physical",
+          "i2/tests/replay/test_join.py:142",
+          "0 != 64"
+        ]
+      ]
+    },
+    {
+      "id": "w5_tail_span",
+      "path": "i2/replay/meter.py",
+      "line": 204,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "totals(t, rows, planned)  # Include tail",
+      "after": "None  # Include tail",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_meter.Meter.test_cut",
+      "reason": "tail span",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_meter.Meter.test_cut",
+        "input_or_action": "tail span",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_cut",
+          "i2/tests/replay/test_meter.py:108",
+          "'range_delta' not found in ['disposal', 'final_directions']"
+        ]
+      ]
     },
     {
       "id": "w5_terminal",
       "path": "i2/replay/evidence.py",
-      "line": 254,
+      "line": 315,
       "matches": 1,
       "occurrence": 0,
       "before": "and r.no_future_ingress",
@@ -15358,12 +18202,52 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_evidence.Evidence.test_receiver",
+          "i2/tests/replay/test_evidence.py:100",
+          "'missing' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w5_terminal_ref",
+      "path": "i2/replay/evidence.py",
+      "line": 313,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and closure.record.terminal_fence == r.irreversible_terminal",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_crossed",
+      "reason": "terminal ref",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_crossed",
+        "input_or_action": "terminal ref",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_crossed",
+          "i2/tests/replay/test_findings.py:69",
+          "Lists differ: ['missing'] != ['unknown']"
+        ]
+      ]
     },
     {
       "id": "w5_timer",
       "path": "i2/replay/link.py",
-      "line": 61,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "p99 > 5000",
@@ -15384,12 +18268,85 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_link",
+          "i2/tests/replay/test_meter.py:69",
+          "'wake' not found in []"
+        ]
+      ]
+    },
+    {
+      "id": "w5_timer_exercise",
+      "path": "i2/replay/link.py",
+      "line": 53,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if t.spec.fixture != c.Fixture.COMPARISON:",
+      "after": "if True:",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_comparison",
+      "reason": "timer exercise",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_findings.Findings.test_comparison",
+        "input_or_action": "timer exercise",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_comparison",
+          "i2/tests/replay/test_findings.py:277",
+          "'w5_exercise' unexpectedly found in set"
+        ]
+      ]
+    },
+    {
+      "id": "w5_timer_proof",
+      "path": "i2/replay/link.py",
+      "line": 66,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "boundary=address",
+      "after": "boundary=None",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_boundary",
+      "reason": "timer proof",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_boundary",
+        "input_or_action": "timer proof",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_boundary",
+          "i2/tests/replay/test_findings.py:224",
+          "'FAULT' != 'CLEAN'"
+        ]
+      ]
     },
     {
       "id": "w5_transition",
       "path": "i2/replay/sub.py",
-      "line": 267,
+      "line": 325,
       "matches": 1,
       "occurrence": 0,
       "before": "at - decision if at is not None",
@@ -15412,7 +18369,47 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_add",
+          "i2/tests/replay/test_join.py:283",
+          "-10008 != 10008"
+        ]
+      ]
+    },
+    {
+      "id": "w5_trigger_site",
+      "path": "i2/replay/timing.py",
+      "line": 258,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ok = (serial not in versions and tr.version == actual.version and trigger_matches(expected, tr,",
+      "after": "ok = (serial not in versions and tr.version == actual.version and (lambda *args: True)(expected, tr,",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_commit",
+      "reason": "trigger site",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_commit",
+        "input_or_action": "trigger site",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_commit",
+          "i2/tests/replay/test_findings.py:91",
+          "'trigger_and_selection' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_truth",
@@ -15440,23 +18437,129 @@
         ],
         "next_action": "withhold"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_endpoints",
+          "i2/tests/replay/test_choices.py:120",
+          "Tuples differ: (False, False) != (False, True)"
+        ]
+      ]
+    },
+    {
+      "id": "w5_unique_validation",
+      "path": "i2/replay/evidence.py",
+      "line": 278,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(valid[rr.complete]) == 1",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_span",
+      "reason": "unique validation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_span",
+        "input_or_action": "unique validation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_span",
+          "i2/tests/replay/test_findings.py:62",
+          "Lists differ: ['present'] != ['unknown']"
+        ]
+      ]
+    },
+    {
+      "id": "w5_unrepresented",
+      "path": "i2/validity/__init__.py",
+      "line": 295,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for check in unmatched.values():",
+      "after": "for check in ():",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_unrepresented",
+      "reason": "unrepresented",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.replay.test_findings.Findings.test_unrepresented",
+        "input_or_action": "unrepresented",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "withhold"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_unrepresented",
+          "i2/tests/replay/test_findings.py:268",
+          "'CLEAN' != 'UNKNOWN'"
+        ]
+      ]
+    },
+    {
+      "id": "w5_versions",
+      "path": "i2/replay/sub.py",
+      "line": 289,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "e.record.decision == intent.version and e.record.order.seq > intent.decision.seq",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_versions",
+      "reason": "versions",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_versions",
+        "input_or_action": "versions",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_versions",
+          "i2/tests/replay/test_findings.py:145",
+          "'ordered_diff' not found in set()"
+        ]
+      ]
     },
     {
       "id": "w5_veto",
       "path": "i2/validity/__init__.py",
-      "line": 107,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "stop = facts.veto or repeated",
-      "after": "stop = True or repeated",
+      "after": "stop = repeated",
       "control_keys": "py",
-      "assertion": "i2.tests.replay.test_validity.Validity.test_setup",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_service",
       "reason": "veto / setup reducer",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "engineering_acceptance",
-        "witness": "i2.tests.replay.test_validity.Validity.test_setup",
+        "check_class": "safety_stop",
+        "witness": "i2.tests.replay.test_findings.Findings.test_service",
         "input_or_action": "veto / setup reducer",
         "direction": "all",
         "viewer": "all",
@@ -15464,18 +18567,25 @@
         "dependents": [
           "slot"
         ],
-        "next_action": "hold_readiness"
+        "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_service",
+          "i2/tests/replay/test_findings.py:211",
+          "'next_comparison' != 'stop'"
+        ]
+      ]
     },
     {
       "id": "w5_wait",
       "path": "i2/replay/meter.py",
-      "line": 70,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
-      "before": "max(w.start_us, a) < min(w.end_us, b)",
-      "after": "max(w.start_us, a) <= min(w.end_us, b)",
+      "before": "max(w.start_us, a) < min(end, b)",
+      "after": "max(w.start_us, a) <= min(end, b)",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_meter.Meter.test_m6",
       "reason": "wait / m6",
@@ -15492,7 +18602,14 @@
         ],
         "next_action": "hold_readiness"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_m6",
+          "i2/tests/replay/test_meter.py:44",
+          "True is not false"
+        ]
+      ]
     },
     {
       "id": "w5_water",
@@ -15518,7 +18635,80 @@
         ],
         "next_action": "stop"
       },
-      "owner": "W5"
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_choices.Choices.test_endpoints",
+          "i2/tests/replay/test_choices.py:123",
+          "0 != 1"
+        ]
+      ]
+    },
+    {
+      "id": "w5_withdrawal",
+      "path": "i2/replay/sub.py",
+      "line": 232,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "True if r.binding in self.fences else None",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_switch",
+      "reason": "withdrawal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_switch",
+        "input_or_action": "withdrawal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_switch",
+          "i2/tests/replay/test_findings.py:130",
+          "'decoded_removal' not found in set() : no_fence"
+        ]
+      ]
+    },
+    {
+      "id": "w5_writer_lifetime",
+      "path": "i2/replay/work.py",
+      "line": 165,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "< stamp(release[0].record.order) and p.at_us",
+      "after": "< (10**15,0) and p.at_us",
+      "control_keys": "py",
+      "assertion": "i2.tests.replay.test_findings.Findings.test_jobs",
+      "reason": "writer lifetime",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.replay.test_findings.Findings.test_jobs",
+        "input_or_action": "writer lifetime",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "owner": "W5",
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_findings.Findings.test_jobs",
+          "i2/tests/replay/test_findings.py:120",
+          "'physical_charges' not found in set() : free_before_open"
+        ]
+      ]
     }
   ],
   "deferred": [
@@ -15583,5 +18773,37 @@
   "lite_fix3_base": "b261ac4b2b055daf6494af4f79407caed288a3a6",
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
-  "i2_version": "mv.i2.hooks.1"
+  "i2_version": "mv.i2.hooks.1",
+  "inventory_sha256": "797109995a26972cd2b16bac58fbbe04823e2e3a4ac694ef0c1b888dc0a9a85b",
+  "i2_source_sha256": {
+    "i1/hooks.py": "70a3120ae0c933a6ffac76b8e57e7c1157ebcf51d175df0233a83c34fc33f87a",
+    "i2/contracts/codec.py": "52621a9499e22a52061170627a71172be28b624b8dd2c5e2a5c48134e6dca3f5",
+    "i2/contracts/dispatch.py": "e9d2be6608dc3ab47e84d6f29856dbc521025f8f3189e4851d401bb20c84b0f1",
+    "i2/contracts/evidence.py": "863f3497030b9bc4340540ca09f9fce8480dc170c87658d69050efd49d433d1b",
+    "i2/contracts/inputs.py": "c09b6df256e1a77b87caf5f3d2ea09ee7c1d97fede00f4084011de2ddf134c9b",
+    "i2/contracts/wire.py": "36e753fce413bee13d1ad0e48350cb45613a387f424cd8aec730f4fc2b266998",
+    "i2/hook_merge.py": "635df7048819c238a7bfe482364ae87109a195260008b0876fd8442c365139f1",
+    "i2/replay/__init__.py": "b545113dd815f9cbfe044e56827ea70ffb02cce6779458bdf685bf2c88ad8e03",
+    "i2/replay/choice.py": "cec232ee7f0b7f3af349bfccf1e50b35f8ad723598877a1b9be98dfbf3db01d4",
+    "i2/replay/evidence.py": "e6892acd612f010d95bc99c19c1fc44c716dc3e84d46d2dee2b657c4b1104975",
+    "i2/replay/link.py": "91423585a252a5477d246a557dd14bef8d11f6428dbd9739b908c43aac816c3e",
+    "i2/replay/meter.py": "f8baef50020c4e764d9a834bc36ebf0636179331200aff46b7f0b24efc7ba3d7",
+    "i2/replay/sub.py": "e18eb72c5aa5a0084722a2376dd507e4136d2a269e4af18f411e074b8c613fa4",
+    "i2/replay/timing.py": "eb6804659f7d4d6ee5f0aff961495047ab2854e0b128987f56eac5d88c1d64e8",
+    "i2/replay/work.py": "41396c6f81ad6c21b598627a7f9de66eff585ba34bb2da88ee775a1793709c68",
+    "i2/schema.py": "fe17aa8af5f4eb69c006726709043327086865e11c9c06bf22f1cf22ef3790d1",
+    "i2/tests/contract/test_contract.py": "fc52fcd43508fcecbe42884286b4f8b52219023d5f15e161972acb31bb81b320",
+    "i2/tests/replay/compat.py": "9f703f3f7cd27a87fd3ae2322760b27f327deee8d982e1211ec547c796b7ccfb",
+    "i2/tests/replay/scenarios.py": "04e7f456deceb4cf62e85f5a9fe9f85d9b1a07432b711ee91ded9f8b3fcc84a3",
+    "i2/tests/replay/support.py": "d23cc8bebbd3d747b53ccc85d1ff0dbbbec30af54a97ec0406cb6255e798c9cb",
+    "i2/tests/replay/test_choices.py": "197dd523add95bfd656bf909bbdef94be40e26e8c521e4f84702b4539f9d83ac",
+    "i2/tests/replay/test_evidence.py": "2e80ed4ee722f7650b0d3b360d14232e6ba4a3f24d62607986e6370531767bd4",
+    "i2/tests/replay/test_findings.py": "b020c9eef57e8d72dd5d55baebd75672559c62242ce8a5d0b39ab8f8f1cf2155",
+    "i2/tests/replay/test_join.py": "cc4a10c582722cb62ad52c42fa9331c8eb237d1f99b96a5f4e2ddb83aa2df304",
+    "i2/tests/replay/test_merge.py": "7915c3bedc02cbc785af4e3d93ca62e9ec98c19361ea9bce7a6ee7172fbc7ce6",
+    "i2/tests/replay/test_meter.py": "0c4d7ca2f17f49f95fbc5818cb181c721c1386443ca2dd7f8a19e1a4fbffcc97",
+    "i2/tests/replay/test_paths.py": "f474ea5b2d7f6c411499e1db315f760b67407f1d9530148ab343a27e587d68df",
+    "i2/tests/replay/test_validity.py": "13182759d0926ad3d128572d52017534e353ead3f9acd4397e531f9de6e1dbee",
+    "i2/validity/__init__.py": "af42f893aa8f65668dedc92c12230a95d535278f771c92ff13e6ee72da4a57ac"
+  }
 }

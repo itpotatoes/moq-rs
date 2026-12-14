@@ -3,7 +3,7 @@ from dataclasses import dataclass, field, replace
 from collections import defaultdict
 from i1.common import require
 from i2 import schema as c
-from i2.validity import scope, reduce_attempt, FAMILIES
+from i2.validity import scope, reduce_attempt, FAMILIES, Predicate
 from .choice import Frame, churn, cyclic, g
 from .evidence import Trace, Journal, Receiver, ledger, horizon_times, ref
 from .link import media_link
@@ -25,7 +25,8 @@ class Inputs:
     bins: tuple[MeterBin, ...] = ()
     telemetry: tuple[int, ...] = ()
     # Contract extension for checks reviewed before entry, including W6 link proofs.
-    external: dict[str, c.CheckClass] = field(default_factory=dict)
+    external: dict[str, Predicate] = field(default_factory=dict)
+    diagnostic_roles: tuple[str, ...] = ()
 
 
 @dataclass
@@ -52,6 +53,8 @@ class Replay:
         require(role not in self.trace.seals and all(e.header.role != role
                 for e in self.trace.by_ref.values()), "derivative journal collision")
         checks = {c.Ref(role, i): r for i, r in enumerate(self.checks, first_seq)}
+        require(external is None or external == self.trace.external, "dependency drift")
+        external = self.trace.external
         require(not FAMILIES.keys() & (external or {}).keys(), "reserved W5 check")
         return reduce_attempt(self.trace.attempt, facts, checks, endpoints,
             required=tuple(self.exercises), completed=tuple(k for k, v in self.exercises.items() if v),
@@ -69,7 +72,8 @@ class Replay:
 
 
 def exercises(t, frames, wire, work, decisions, delays, settled, certified):
-    bits = {"settlement": bool(settled)}
+    bits = {"settlement": bool(settled) and not any(
+        check.hook_id in ("w5_settlement", "w5_leak") for check in t.checks)}
     kind = t.spec.fixture
     if kind == c.Fixture.PRESSURE:
         return bits
@@ -126,17 +130,20 @@ def exercises(t, frames, wire, work, decisions, delays, settled, certified):
                 for v in (0, 2) for media in ("visual", "tick", "report")))
     if wire.sub:
         for action, evidence in (("add", wire.installs), ("remove", wire.fences)):
-            bits["switch_"+action] = any(
+            bits["switch_"+action] = wire.complete and any(
                 {"enqueue", "sent", "decode"} <= {e.record.stage for e in wire.controls[b]
                  if e.record.action == action and e.record.target > 0 and e.at_us >= t.time.t0_us}
-                and (action == "remove" or wire.offers[b] or ref(event) in certified.get("nonuse", ()))
+                and (event.record.cause == "removal" if action == "remove" else
+                     any(row.record.state == "eligible" for row in wire.offers[b])
+                     or ref(event) in certified.get("nonuse", ()))
                 for b, event in evidence.items())
     return bits
 
 
 def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     """No input winner lists. Even an empty journal map yields every scheduled proof row."""
-    t = Trace(inputs.attempt, inputs.timeline, inputs.roles, journals)
+    t = Trace(inputs.attempt, inputs.timeline, inputs.roles, journals, inputs.diagnostic_roles)
+    t.external = dict(inputs.external)
     require(len(set(inputs.roles)) == len(inputs.roles) and inputs.roles, "role manifest")
     require(set(inputs.truth) == set(range(1 if t.spec.fixture == c.Fixture.PRESSURE else 3))
             and all(len(values) == t.spec.pictures and all(type(m) is int and 0 < m < 65536
@@ -144,19 +151,24 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     planned = ledger(t, inputs.frames)
     check_order(t)
     wire = Wire(t, inputs.frames[0], inputs.branch)
-    closed = settlement(t, wire.sessions, planned, inputs.certified)
-    rx = Receiver(t, planned, wire.bindings, wire.sessions, closed)
+    closed = settlement(t, wire.sessions, planned, inputs.certified, wire.bindings)
+    nonservice = {k for k in planned if wire.sub and wire.complete and k.viewer == 0
+                  and k.media == "visual" and not wire.effective(k, t.time.drain_us)}
+    rx = Receiver(t, planned, wire.bindings, wire.sessions, closed, nonservice=nonservice)
     decisions = Decisions(t, inputs.frames, inputs.truth, rx)
     for e in t[c.CatalogueCommit]:
         i = e.record.picture
         t.check("decision", i < len(inputs.frames) and e.record.occupied == inputs.frames[i].occupied,
                 "public_catalogue", ref(e))
-    work = Work(t, planned, wire, decisions, rx)
     changes, ideal, adds = [], None, ()
     if wire.sub:
         rows = [decisions.choices[0, i] for i in range(t.spec.pictures)]
         changes = wire.changes(rows)
         ideal = churn([r[0] for r in rows])
+        if not wire.complete:
+            rx.bound.difference_update(nonservice)
+    work = Work(t, planned, wire, decisions, rx, inputs.certified)
+    if wire.sub:
         adds = tuple(add_results(wire, decisions.choices, rx, work))
     proofs = tuple(work.proofs(planned))
     for p in proofs:
@@ -166,12 +178,19 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     measure = {}
     if t.spec.fixture is c.Fixture.PRESSURE:
         measure = pressure(t, inputs.bins, inputs.telemetry)
-    bits = exercises(t, inputs.frames, wire, work, decisions, delays, closed, inputs.certified)
+    bits = {} if t.spec.fixture == c.Fixture.COMPARISON else exercises(
+        t, inputs.frames, wire, work, decisions, delays, closed, inputs.certified)
+    if t.spec.fixture == c.Fixture.PRESSURE:
+        bits["M6"] = any(row["exercise"] for row in measure.values())
     for name, ok in bits.items():
+        if name == "M6":
+            continue
         t.check("exercise", ok, name, pending=True)
     for e in t[c.Check]:
         row = e.record
-        if t.check("integration", row.hook_id not in FAMILIES and inputs.external.get(row.hook_id) == row.check_class,
+        rule = t.external.get(row.hook_id)
+        if t.check("integration", row.hook_id not in FAMILIES and isinstance(rule, Predicate)
+                   and rule.matches(row, e.header.role) and all(r in t.by_ref and r.role in t.seals for r in row.evidence),
                    "unregistered_external", ref(e)):
             t.checks.append(row)
     # Mandatory independent production attestations outside this package.

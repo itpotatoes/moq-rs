@@ -20,9 +20,12 @@ class Journal:
 
 class Trace(Audit):
     """roles comes from the approved manifest, never from the surviving files."""
-    def __init__(self, attempt, timeline, roles, journals):
+    def __init__(self, attempt, timeline, roles, journals, diagnostic_roles=()):
         super().__init__()
         self.attempt, self.time = attempt, timeline
+        self.external = {}
+        self.roles = tuple(roles)
+        require(set(diagnostic_roles) <= set(roles), "diagnostic manifest")
         self.spec = c.expectations(attempt.slot.fixture, attempt.slot.arm)
         require(self.spec.pictures and timeline.fixture == attempt.slot.fixture, "media fixture only")
         self.by_type, self.by_ref, self.seals = defaultdict(list), {}, {}
@@ -30,7 +33,10 @@ class Trace(Audit):
         for role in sorted(roles):
             header = c.Header.for_attempt(attempt, role)
             journal = journals.get(role)
-            if not self.check("journal", True if journal else None, "lost_journal"):
+            # The reserved optional role and manifest-declared diagnostic
+            # journals have no route to the policy or receiver inventories.
+            family = "diagnostic" if role == "optional" or role in diagnostic_roles else "journal"
+            if not self.check(family, True if journal else None, "lost_journal"):
                 continue
             events = []
             for item in journal.rows:
@@ -40,21 +46,25 @@ class Trace(Audit):
                     if not self.check("identity", e.header == header and e.producer != "W5",
                                       "manifest_or_derivative", ref(e)):
                         continue
+                    if family == "diagnostic":
+                        self.check("identity", isinstance(e.record, (c.Result, c.Sample)), "diagnostic_role", ref(e))
+                        events.append(e)
+                        continue
                     events.append(e)
-                    if self.check("journal", ref(e) not in self.by_ref, "duplicate_seq", ref(e)):
+                    if self.check(family, ref(e) not in self.by_ref, "duplicate_seq", ref(e)):
                         self.by_type[type(e.record)].append(e)
                         self.by_ref[ref(e)] = e
                 except (ValueError, TypeError, KeyError, RecursionError):
-                    self.check("journal", None, "schema")
+                    self.check(family, None, "schema")
             try:
                 seal = c.Seal.loads(journal.seal) if isinstance(journal.seal, bytes) else journal.seal
                 if (seal and seal.header == header and digest(seal.dumps()) == journal.seal_sha256
                         and seal.verify(events)):
                     self.seals[role] = seal
                 else:
-                    self.check("journal", None, "loss_or_trailer")
+                    self.check(family, None, "loss_or_trailer")
             except (ValueError, TypeError, KeyError, RecursionError):
-                self.check("journal", None, "bad_seal")
+                self.check(family, None, "bad_seal")
 
     def __getitem__(self, kind):
         return self.by_type[kind]
@@ -139,13 +149,13 @@ def raw_path(raw):
 
 class Receiver:
     """Positive receipts survive unrelated gaps. Negative proof requires the full C2 join."""
-    def __init__(self, trace, planned, bindings, sessions, settled=()):
+    def __init__(self, trace, planned, bindings, sessions, settled=(), *, nonservice=()):
         self.trace, self.positive = trace, defaultdict(list)
         self.covered = defaultdict(list)
         raw, completed, validated = (defaultdict(list) for _ in range(3))
         io, objects, valid = defaultdict(list), {}, defaultdict(list)
         broken = set()
-        full_reads = set()
+        self.bound = set(nonservice)
         for e in trace[c.RawIO]:
             r = e.record
             p = raw_path(r.raw)
@@ -157,62 +167,107 @@ class Receiver:
                 broken.add(p)
                 trace.check("identity", False, "raw_route", ref(e))
         from .choice import track
+        from bisect import bisect_right
         increments = defaultdict(list)
+        routes = {(b.session, b.data_direction, b.track) for b in bindings}
         for k, size in planned.items():
             name = (track(k.tier) if k.media == "visual" else
                     f"view.v{k.viewer}" if k.media == "report" else "tick")
-            increments[sessions.get(path(k)[0]), name].append((k.index, size))
-        by_track = {}
+            n, direction = path(k)
+            pair = sessions.get(n), direction, name
+            if pair in routes:
+                self.bound.add(k)
+            increments[pair].append((k.index, size))
+        spans = {}
         for pair, values in increments.items():
-            cursor = 0
-            offsets = set()
-            for _, size in sorted(values):
-                cursor = size if pair[1].startswith("pc.") else cursor + size
-                offsets.add(cursor)
-            by_track[pair] = offsets
-        for stream, events in io.items():
-            ordered = sorted(events, key=lambda e: e.record.io_seq)
+            end, limits, indexes = 0, [], []
+            for index, size in sorted(values):
+                end += size
+                limits.append(end)
+                indexes.append(index)
+            spans[pair] = (indexes, limits, min(n for _, n in values))
+
+        by_stream = defaultdict(list)
+        for e in trace[c.ReceiveComplete]:
+            r = e.record
+            completed[raw_path(r.raw)].append(e)
+            objects[ref(e)] = e
+            by_stream[r.raw].append(e)
+        assigned = set()
+        for stream in dict.fromkeys((*io, *by_stream)):
+            ordered = sorted(io[stream], key=lambda e: e.record.io_seq)
             p = raw_path(stream)
-            seen = set()
-            previous = 0
-            cursors = defaultdict(int)
+            previous = cursor = 0
+            binding = None
+            sound = bool(ordered)
+            ends = {}
+            full_reads = set()
             for n, e in enumerate(ordered, 1):
                 r = e.record
                 if r.binding:
-                    seen.add(r.binding)
-                if r.action in ("payload", "read", "header"):
-                    if not r.binding or r.cursor_B != cursors[r.binding]:
-                        broken.add(p)
-                    cursors[r.binding] = r.cursor_B + r.length_B
-                    if r.binding and r.action != "header":
-                        sizes = by_track.get((r.binding.session, r.binding.track), ())
-                        if (cursors[r.binding] in sizes and
-                                (not r.binding.track.startswith("pc.") or n == len(ordered)
-                                 or ordered[n].record.action in ("abort", "reset", "eof"))):
-                            full_reads.add(ref(e))
+                    binding = binding or r.binding
+                    sound &= binding == r.binding
                 if (r.io_seq != n or (r.action == "accept") != (n == 1) or e.at_us < previous
-                        or len(seen) > 1 or n < len(events) and r.action in ("reset", "abort", "eof")):
-                    broken.add(p)
+                        or n < len(ordered) and r.action in ("reset", "abort", "eof")
+                        or e.header.role not in trace.seals):
+                    sound = False
                 previous = e.at_us
-            if not seen and ordered[-1].record.action not in ("reset", "abort", "eof"):
+                if r.action not in ("payload", "read", "header"):
+                    continue
+                if not r.binding or r.cursor_B != cursor:
+                    sound = False
+                    continue
+                b = r.binding
+                span = spans.get((b.session, b.data_direction, b.track))
+                if not span or b not in bindings:
+                    sound = False
+                    continue
+                indexes, limits, minimum = span
+                end = cursor + r.length_B
+                if b.track.startswith("pc."):
+                    # One visual subgroup stream carries one application object.
+                    if end >= minimum:
+                        full_reads.add(ref(e))
+                else:
+                    # One raw read can finish several distinct FIFO objects.
+                    for pos in range(bisect_right(limits, cursor), bisect_right(limits, end)):
+                        ends[c.Location(0, indexes[pos])] = ref(e)
+                    sound &= end <= limits[-1]
+                cursor = end
+            terminal = ordered and ordered[-1].record.action in ("reset", "abort", "eof")
+            if (not binding and not terminal) or cursor and not by_stream[stream] and not terminal:
+                sound = False
+            rows = by_stream[stream]
+            if binding and binding.track.startswith("pc."):
+                if len(rows) == 1:
+                    obj = rows[0].record
+                    read = trace.resolve(obj.last_read, c.RawIO)
+                    sound &= bool(read and read.record.raw == stream and
+                                  read.record.cursor_B + read.record.length_B == cursor == obj.length_B)
+                    ends[obj.location] = obj.last_read
+                    full_reads.clear()
+                elif rows:
+                    sound = False
+            locations = [e.record.location for e in rows]
+            if full_reads or set(ends) - set(locations):
+                trace.check("receipt", None, "unjoined_read", *(ref(e) for e in ordered[-1:]),
+                            affected=receive_scope(p))
                 broken.add(p)
-        for e in trace[c.ReceiveComplete]:
-            r = e.record
-            p = raw_path(r.raw)
-            completed[p].append(e)
-            objects[ref(e)] = e
-            full_reads.discard(r.last_read)
-        for address in full_reads:
-            broken.add(raw_path(trace.by_ref[address].record.raw))
-            trace.check("receipt", None, "unjoined_read", address,
-                        affected=receive_scope(raw_path(trace.by_ref[address].record.raw)))
+            if (not sound or len(locations) != len(set(locations))
+                    or any(ends.get(e.record.location) != e.record.last_read for e in rows)):
+                trace.check("receipt", None, "stream_span", *(ref(e) for e in ordered[-1:]),
+                            affected=receive_scope(p))
+                broken.add(p)
+            else:
+                assigned.update(map(ref, rows))
+        for e in trace[c.Validation]:
+            valid[e.record.receipt.complete].append(e)
         for e in trace[c.Validation]:
             v = e.record
             rr, work = v.receipt, v.receipt.work
             k, b = work.logical, work.binding
             p = path(k)
             validated[p].append(e)
-            valid[rr.complete].append(e)
             obj = objects.get(rr.complete)
             read = trace.resolve(obj.record.last_read, c.RawIO) if obj else None
             if not obj or not read:
@@ -220,7 +275,8 @@ class Receiver:
                 trace.check("receipt", None, "orphan_validation", ref(e), affected=receive_scope(p))
                 continue
             r = obj.record
-            matched = (b in bindings and sessions.get(p[0]) == b.session and r.raw == read.record.raw
+            matched = (rr.complete in assigned and len(valid[rr.complete]) == 1
+                       and b in bindings and sessions.get(p[0]) == b.session and r.raw == read.record.raw
                        and r.raw == c.RawStream(b.session, b.data_direction, rr.stream)
                        and read.record.binding == b and read.record.action in ("payload", "read")
                        and read.record.length_B > 0 and read.at_us == rr.complete_us == obj.at_us
@@ -251,7 +307,12 @@ class Receiver:
             if p not in hashes:
                 hashes[p] = tuple(inventory(rows[p]) for rows in (raw, completed, validated))
             terminal = trace.by_ref.get(r.irreversible_terminal)
-            early = bool(terminal and terminal.at_us <= r.through_us and r.no_future_ingress
+            closure = trace.resolve(r.settled, c.Settlement)
+            early = bool(closure and (closure.record.session, closure.record.direction) == (s, p[1])
+                         and closure.header.role in trace.seals and terminal
+                         and closure.record.terminal_fence == r.irreversible_terminal
+                         and terminal.at_us <= closure.at_us <= r.through_us
+                         and terminal.at_us <= r.through_us and r.no_future_ingress
                          and r.settled in settled and terminal.header.role in trace.seals
                          and (getattr(terminal.record, "participant", None) == r.endpoint or
                               getattr(getattr(terminal.record, "binding", None), "session", None) == s)
@@ -268,14 +329,14 @@ class Receiver:
                   and r.attempted == r.persisted == len(raw[p])
                   and hashes[p] == (r.raw_inventory, r.object_inventory, r.validations)
                   and all(x.header.role in trace.seals for x in raw[p]+completed[p]+validated[p])
-                  and (not r.irreversible_terminal or early))
+                  and (not (r.irreversible_terminal or r.settled or r.no_future_ingress) or early))
             if trace.check("coverage", True if ok else None, "false_seal", ref(e),
                            affected=receive_scope(p, r.horizon)):
                 self.covered[p, r.horizon].append((e, early))
 
     def lookup(self, k, horizon, when):
         rows = self.positive.get(k, ())
-        covers = self.covered[path(k), horizon]
+        covers = self.covered[path(k), horizon] if k in self.bound else ()
         cover = next((ref(e) for e, early in covers if early or e.record.through_us >= when), None)
         if rows and rows[0][0].complete_us <= when:
             return "present", *rows[0], cover

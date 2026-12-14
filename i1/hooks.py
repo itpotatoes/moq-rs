@@ -1,5 +1,6 @@
 """Check the versioned register and compile/test one private overlay at a time."""
 import json
+import traceback
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,37 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def failure_site(test, error):
+    """Reject assertions from production, fixture helpers and unrelated tests."""
+    exc, reason, tb = error
+    if exc is not AssertionError:
+        return None
+    stack = [f for f in traceback.extract_tb(tb) if "/unittest/" not in f.filename]
+    if not stack:
+        return None
+    last = stack[-1]
+    path = Path(last.filename).resolve()
+    if not path.is_relative_to(ROOT/"i2/tests") or not last.name.startswith("test_"):
+        return None
+    target = test.id().split(" ", 1)[0]
+    if target != ".".join((*path.relative_to(ROOT).with_suffix("").parts,
+                            target.split(".")[-2], last.name)):
+        return None
+    message = str(reason).splitlines()[0] if str(reason) else ""
+    # The order of a set repr varies across isolated Python interpreters.
+    if " found in {" in message:
+        message = message.split(" found in {")[0]+" found in set"
+    if len(message) > 220:
+        from hashlib import sha256
+        message = message[:140]+" ... sha256="+sha256(message.encode()).hexdigest()
+    return [target, f"{path.relative_to(ROOT)}:{last.lineno}", message]
+
+
+def intended(hook, sites):
+    return bool(sites and all(site and site[0] == hook["assertion"] for site in sites)
+                and sites == hook.get("failure_sites"))
 
 
 def isolated_test(hook, tests):
@@ -49,13 +81,24 @@ def isolated_test(hook, tests):
         sys.meta_path.insert(0, overlay)
     sys.path.insert(0, str(ROOT))
     suite = unittest.defaultTestLoader.loadTestsFromNames(tests)
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    sites = []
+    class Failures(unittest.TextTestResult):
+        def addFailure(self, test, err):
+            sites.append(failure_site(test, err))
+            super().addFailure(test, err)
+
+        def addSubTest(self, test, subtest, err):
+            if err is not None:
+                sites.append(failure_site(test, err))
+            super().addSubTest(test, subtest, err)
+
+    result = unittest.TextTestRunner(verbosity=2, resultclass=Failures).run(suite)
     if result.errors or result.skipped or result.testsRun != len(tests):
         return 2
     if hook:
-        if not overlay.loaded or not result.failures or any(
-                "AssertionError" not in trace or not test.id().startswith(tests[0])
-                for test, trace in result.failures):
+        print("FAILURE_SITES", json.dumps(sites))
+        if (not overlay.loaded or not result.failures or len(sites) != len(result.failures)
+                or not intended(hook, sites)):
             return 2
         print("ASSERTION_KILL", tests[0])
         return 1

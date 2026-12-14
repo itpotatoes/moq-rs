@@ -1,0 +1,1476 @@
+{
+  "w1_absence": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+      "i2/tests/contract/test_contract.py:298",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_attribution": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:275",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_barrier": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:321",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_cadence": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
+      "i2/tests/contract/test_contract.py:232",
+      "Lists differ: [1, 1, 1, 1, 1, 6, 6, 1, 1] != [1, 1, 1, 1, 1, 6, 30, 1, 1]"
+    ]
+  ],
+  "w1_canonical": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:170",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_conservation": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+      "i2/tests/contract/test_contract.py:291",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_correction": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:307",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_coverage": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:303",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_digest": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_seal",
+      "i2/tests/contract/test_contract.py:334",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_domain_id": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_ids",
+      "i2/tests/contract/test_contract.py:178",
+      "'c24c7f3582a586ec9629afcac903cd0cfe1a635cdec651429ff6466611cd337f' != '1e7a5dfa9d1256f4b78f90243ae11be9efdd73d70ce5d1ba79e942f1d983423f'"
+    ]
+  ],
+  "w1_drain": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_schedule",
+      "i2/tests/contract/test_contract.py:258",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_high_water": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:269",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_history": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:319",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_integer": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:172",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_join": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:315",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_loss": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_seal",
+      "i2/tests/contract/test_contract.py:336",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_producer": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_profiles": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
+      "i2/tests/contract/test_contract.py:242",
+      "Tuples differ: (Edge[20 chars]rate_bps=32621131), Edge(offset_us=9000000, rate_bps=78290712)) != (Edge[20 chars]rate_bps=32621130), Edge(offset_us=9000000, rate_bps=78290712))"
+    ]
+  ],
+  "w1_publish": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_bindings",
+      "i2/tests/contract/test_contract.py:209",
+      "108 != 132"
+    ]
+  ],
+  "w1_range": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:264",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_raw": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
+      "i2/tests/contract/test_contract.py:296",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_run": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_schedule": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_schedule",
+      "i2/tests/contract/test_contract.py:254",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_shadow": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:271",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_slot": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_storage": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:305",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_supplier": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:281",
+      "ValueError not raised"
+    ]
+  ],
+  "w1_tail": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_bindings",
+      "i2/tests/contract/test_contract.py:225",
+      "False != True"
+    ]
+  ],
+  "w1_versions": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:163",
+      "ValueError not raised"
+    ]
+  ],
+  "w5_accepted": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_jobs",
+      "i2/tests/replay/test_findings.py:120",
+      "'unexplained_receipt' not found in set() : open_only"
+    ]
+  ],
+  "w5_add": [
+    [
+      "i2.tests.replay.test_join.Joined.test_add",
+      "i2/tests/replay/test_join.py:281",
+      "None != ReceiptRef(work=PhysicalKey(logical=Oppor[494 chars]0000)"
+    ]
+  ],
+  "w5_admission": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:145",
+      "False != True : wrong"
+    ]
+  ],
+  "w5_age_limit": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_ties",
+      "i2/tests/replay/test_choices.py:106",
+      "'stale' != 'usable'"
+    ]
+  ],
+  "w5_attempt": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_dependencies",
+      "i2/tests/replay/test_validity.py:47",
+      "'CLEAN' != 'UNKNOWN'"
+    ]
+  ],
+  "w5_authority": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_priority",
+      "i2/tests/replay/test_validity.py:24",
+      "Tuples differ: ('CLEAN', ('missing_shadow',), True) != ('CLEAN', ('missing_shadow',), False)"
+    ]
+  ],
+  "w5_availability": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:130",
+      "'frozen_install' not found in set() : fake_range"
+    ]
+  ],
+  "w5_barrier": [
+    [
+      "i2.tests.replay.test_join.Joined.test_barriers",
+      "i2/tests/replay/test_join.py:207",
+      "True is not false"
+    ]
+  ],
+  "w5_base": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_fixed",
+      "i2/tests/replay/test_choices.py:57",
+      "Tuples differ: ((), (11, 12)) != ((7,), (11, 12))"
+    ]
+  ],
+  "w5_bitmap": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_endpoints",
+      "i2/tests/replay/test_choices.py:122",
+      "8192 != 4096"
+    ]
+  ],
+  "w5_blind": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_fixed",
+      "i2/tests/replay/test_choices.py:53",
+      "Tuples differ: (7, 8, 3, 4, 5, 6) != (7, 8, 1, 2, 3, 4)"
+    ]
+  ],
+  "w5_bound": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_crossed",
+      "i2/tests/replay/test_findings.py:67",
+      "Lists differ: ['missing'] != ['unknown']"
+    ]
+  ],
+  "w5_boundary": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_final",
+      "i2/tests/replay/test_validity.py:79",
+      "'CLEAN' != 'FAULT'"
+    ]
+  ],
+  "w5_budget": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_fixed",
+      "i2/tests/replay/test_choices.py:52",
+      "Tuples differ: (5, 7, 8, 1, 3, 4) != (5, 6, 7, 1, 3, 4)"
+    ]
+  ],
+  "w5_cancel": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'activation' not found in set() : cancel_no_cause"
+    ]
+  ],
+  "w5_cause": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:130",
+      "'first_withdrawal' not found in set() : unrelated_fence"
+    ]
+  ],
+  "w5_censor": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_useful",
+      "i2/tests/replay/test_findings.py:173",
+      "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
+    ]
+  ],
+  "w5_chain": [
+    [
+      "i2.tests.replay.test_join.Joined.test_exercises",
+      "i2/tests/replay/test_join.py:179",
+      "True is not false"
+    ]
+  ],
+  "w5_changes": [
+    [
+      "i2.tests.replay.test_join.Joined.test_changes",
+      "i2/tests/replay/test_join.py:233",
+      "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='ordered_diff', input_or_action='controls',  ... sha256=9dbe71ca5fa714b1e4486bff0a803945bc3decf78b070aa451ddee8183d48a52"
+    ]
+  ],
+  "w5_charge": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_charge",
+      "i2/tests/replay/test_evidence.py:138",
+      "'w5_charge' not found in set()"
+    ]
+  ],
+  "w5_churn": [
+    [
+      "i2.tests.replay.test_choices.Arithmetic.test_churn",
+      "i2/tests/replay/test_choices.py:212",
+      "Tuples differ: (2086, 14848, 544) != (2086, 1464, 544)"
+    ]
+  ],
+  "w5_class": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_scope",
+      "i2/tests/replay/test_findings.py:235",
+      "Tuples differ: ('verified', 'FAULT') != ('fault', 'FAULT')"
+    ]
+  ],
+  "w5_cleanup": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_final",
+      "i2/tests/replay/test_validity.py:77",
+      "'CLEAN' != 'FAULT'"
+    ]
+  ],
+  "w5_clone": [
+    [
+      "i2.tests.replay.test_join.Joined.test_exercises",
+      "i2/tests/replay/test_join.py:175",
+      "False is not true"
+    ]
+  ],
+  "w5_closed": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_jobs",
+      "i2/tests/replay/test_findings.py:120",
+      "'poll_permission' not found in set() : reset_then_write"
+    ]
+  ],
+  "w5_closing": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:45",
+      "True is not false"
+    ]
+  ],
+  "w5_closure_path": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_crossed",
+      "i2/tests/replay/test_findings.py:70",
+      "Lists differ: ['missing'] != ['unknown']"
+    ]
+  ],
+  "w5_closure_time": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_crossed",
+      "i2/tests/replay/test_findings.py:71",
+      "Lists differ: ['missing'] != ['unknown']"
+    ]
+  ],
+  "w5_comparison": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_comparison",
+      "i2/tests/replay/test_findings.py:276",
+      "{'settlement': False, 'v0_reverse': False,[316 chars]alse} != {}"
+    ]
+  ],
+  "w5_controls": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_setup",
+      "i2/tests/replay/test_evidence.py:166",
+      "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='filter_parameters', input_or_action='contro ... sha256=e31534e36635d7f00c96861958a5d9a56ee362a8f606594f33b8c933fbeafcd2"
+    ]
+  ],
+  "w5_cost": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:143",
+      "0 != 64"
+    ]
+  ],
+  "w5_coverage": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:100",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w5_crossed": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_crossed",
+      "i2/tests/replay/test_findings.py:66",
+      "Lists differ: ['missing', 'missing'] != ['unknown', 'unknown']"
+    ]
+  ],
+  "w5_cut_classes": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "i2/tests/replay/test_findings.py:186",
+      "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
+    ]
+  ],
+  "w5_cut_count": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "i2/tests/replay/test_findings.py:186",
+      "'settlement' unexpectedly found in ('M6', 'settlement') : extra"
+    ]
+  ],
+  "w5_cyclic": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_arms",
+      "i2/tests/replay/test_choices.py:36",
+      "Tuples differ: (1, 2, 3, 4, 5, 6, 7, 31) != (31, 1, 2, 3, 4, 5, 6, 7)"
+    ]
+  ],
+  "w5_deadline": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:103",
+      "'missing' != 'present'"
+    ],
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:103",
+      "'unknown' != 'present'"
+    ],
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:103",
+      "'missing' != 'present'"
+    ]
+  ],
+  "w5_decision": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_trigger",
+      "i2/tests/replay/test_choices.py:151",
+      "True is not false"
+    ]
+  ],
+  "w5_deferred": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:74",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_delays": [
+    [
+      "i2.tests.replay.test_join.Joined.test_dispatch",
+      "i2/tests/replay/test_join.py:100",
+      "3 != 6"
+    ]
+  ],
+  "w5_delivery": [
+    [
+      "i2.tests.replay.test_join.Joined.test_history",
+      "i2/tests/replay/test_join.py:42",
+      "[Check(hook_id='w5_history', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='commit_validation', input_or_action='history ... sha256=21b1a9447a31facec8fd04dff6a31fee424785f6ff8dfc970c5dd53ba4d963c0"
+    ]
+  ],
+  "w5_dependencies": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_dependencies",
+      "i2/tests/replay/test_validity.py:46",
+      "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['UNKNOWN', 'CLEAN', 'UNKNOWN']"
+    ]
+  ],
+  "w5_diagnostic": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_priority",
+      "i2/tests/replay/test_validity.py:24",
+      "Tuples differ: ('CLEAN', (), False) != ('CLEAN', ('missing_shadow',), False)"
+    ]
+  ],
+  "w5_diagnostic_role": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_scope",
+      "i2/tests/replay/test_findings.py:232",
+      "'unknown' != 'verified'"
+    ]
+  ],
+  "w5_digest": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_trigger",
+      "i2/tests/replay/test_choices.py:152",
+      "True is not false"
+    ]
+  ],
+  "w5_dispatch": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_reentry",
+      "i2/tests/replay/test_evidence.py:268",
+      "False is not true"
+    ]
+  ],
+  "w5_disposal": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_cut",
+      "i2/tests/replay/test_meter.py:103",
+      "{Ref(role='fixture', seq=17)} is not false"
+    ]
+  ],
+  "w5_duplicate": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_reentry",
+      "i2/tests/replay/test_evidence.py:260",
+      "False is not true"
+    ]
+  ],
+  "w5_duplicate_edit": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:74",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_early": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_link",
+      "i2/tests/replay/test_meter.py:71",
+      "'early_send' not found in []"
+    ]
+  ],
+  "w5_edge": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_link",
+      "i2/tests/replay/test_meter.py:72",
+      "'applied_edge' not found in []"
+    ]
+  ],
+  "w5_effective": [
+    [
+      "i2.tests.replay.test_join.Joined.test_add",
+      "i2/tests/replay/test_join.py:269",
+      "Tuples differ: () != (Interval(binding=Incarnation(session=Sess[298 chars]ne),)"
+    ]
+  ],
+  "w5_eligible": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_endpoints",
+      "i2/tests/replay/test_choices.py:118",
+      "unexpectedly None"
+    ]
+  ],
+  "w5_eligible_offer": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:133",
+      "True is not false"
+    ]
+  ],
+  "w5_equal_g": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_equal_g",
+      "i2/tests/replay/test_choices.py:81",
+      "True is not false"
+    ]
+  ],
+  "w5_exercise": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:40",
+      "'w5_exercise' not found in set"
+    ]
+  ],
+  "w5_expected_jobs": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "i2/tests/replay/test_findings.py:186",
+      "'settlement' unexpectedly found in ('M6', 'settlement') : lost_offer"
+    ]
+  ],
+  "w5_exposure": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:47",
+      "True is not false"
+    ]
+  ],
+  "w5_external_role": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_external",
+      "i2/tests/replay/test_findings.py:260",
+      "True is not false"
+    ]
+  ],
+  "w5_external_witness": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_external",
+      "i2/tests/replay/test_findings.py:261",
+      "True is not false"
+    ]
+  ],
+  "w5_failure_origin": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_failure_origin",
+      "i2/tests/replay/test_merge.py:93",
+      "['i2.tests.replay.test_merge.Merge.production', 'i2/tests/replay/test_merge.py:89', 'inside production'] is not None"
+    ]
+  ],
+  "w5_failure_reason": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_failure_origin",
+      "i2/tests/replay/test_merge.py:101",
+      "True is not false"
+    ]
+  ],
+  "w5_fence": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_intervals",
+      "i2/tests/replay/test_evidence.py:179",
+      "True is not false"
+    ]
+  ],
+  "w5_fifo": [
+    [
+      "i2.tests.replay.test_join.Joined.test_history",
+      "i2/tests/replay/test_join.py:42",
+      "[Check(hook_id='w5_history', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='commit_validation', input_or_action='history ... sha256=21b1a9447a31facec8fd04dff6a31fee424785f6ff8dfc970c5dd53ba4d963c0"
+    ]
+  ],
+  "w5_fifo_stream": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_terminal_stream",
+      "i2/tests/replay/test_findings.py:115",
+      "'fifo_stream' not found in set()"
+    ]
+  ],
+  "w5_first": [
+    [
+      "i2.tests.replay.test_join.Joined.test_history",
+      "i2/tests/replay/test_join.py:48",
+      "2 != 1"
+    ]
+  ],
+  "w5_first_ready": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'first_ready' not found in set() : lost_admit"
+    ]
+  ],
+  "w5_freeze_age": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_lags",
+      "i2/tests/replay/test_findings.py:197",
+      "99502 != 100002"
+    ]
+  ],
+  "w5_freeze_order": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_commit",
+      "i2/tests/replay/test_findings.py:90",
+      "'snapshot_order' not found in set()"
+    ]
+  ],
+  "w5_fresh": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_ties",
+      "i2/tests/replay/test_choices.py:99",
+      "False != True"
+    ]
+  ],
+  "w5_full": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_arms",
+      "i2/tests/replay/test_choices.py:45",
+      "8 != 32"
+    ]
+  ],
+  "w5_gain": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_arms",
+      "i2/tests/replay/test_choices.py:46",
+      "'other' != 'lag1'"
+    ]
+  ],
+  "w5_gate_input": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'missing_gate_input' not found in set() : dropped_gate"
+    ]
+  ],
+  "w5_grid": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:46",
+      "True is not false"
+    ]
+  ],
+  "w5_halo": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_arms",
+      "i2/tests/replay/test_choices.py:36",
+      "Tuples differ: (1, 2, 3, 4, 5, 6, 7) != (31, 1, 2, 3, 4, 5, 6, 7)"
+    ]
+  ],
+  "w5_historical": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:81",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_history": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_ties",
+      "i2/tests/replay/test_choices.py:99",
+      "False != True"
+    ]
+  ],
+  "w5_history_chain": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_commit",
+      "i2/tests/replay/test_findings.py:86",
+      "'report_submission' not found in set()"
+    ]
+  ],
+  "w5_hold": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_hold",
+      "i2/tests/replay/test_choices.py:63",
+      "Tuples differ: (15, 11) != (14, 27)"
+    ]
+  ],
+  "w5_horizon": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_useful",
+      "i2/tests/replay/test_findings.py:176",
+      "Tuples differ: ('start_past', 'no_receipt') != ('unavailable', 'no_receipt')"
+    ]
+  ],
+  "w5_identity": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_setup",
+      "i2/tests/replay/test_evidence.py:166",
+      "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='request_route', input_or_action='identity', ... sha256=fc7eaf24847417395c6b55d0d276fe636cb656aae350d6b4d4525b607fcac5ed"
+    ]
+  ],
+  "w5_index": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_observation_scope",
+      "i2/tests/replay/test_validity.py:68",
+      "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['UNKNOWN', 'UNKNOWN', 'CLEAN']"
+    ]
+  ],
+  "w5_ingress": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:145",
+      "True != False : good"
+    ]
+  ],
+  "w5_install_order": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:130",
+      "'frozen_install' not found in set() : install_before_decode"
+    ]
+  ],
+  "w5_integration": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:54",
+      "'w5_integration' not found in set"
+    ]
+  ],
+  "w5_intent": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_trigger",
+      "i2/tests/replay/test_choices.py:157",
+      "True is not false"
+    ]
+  ],
+  "w5_intent_gap": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_useful",
+      "i2/tests/replay/test_findings.py:171",
+      "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
+    ]
+  ],
+  "w5_invalid": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_scope",
+      "i2/tests/replay/test_findings.py:229",
+      "'CLEAN' != 'UNKNOWN'"
+    ]
+  ],
+  "w5_inventory": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:100",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w5_join": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'activation' not found in set() : wrong_anchor"
+    ]
+  ],
+  "w5_join_sequence": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'activation' not found in set"
+    ]
+  ],
+  "w5_journal": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_journal",
+      "i2/tests/replay/test_evidence.py:25",
+      "[] is not true"
+    ]
+  ],
+  "w5_lag": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_ties",
+      "i2/tests/replay/test_choices.py:101",
+      "False != True"
+    ]
+  ],
+  "w5_lag_actual": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_lags",
+      "i2/tests/replay/test_findings.py:203",
+      "Tuples differ: (True, True) != (True, False)"
+    ]
+  ],
+  "w5_lag_unknown": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_lags",
+      "i2/tests/replay/test_findings.py:198",
+      "False is not None"
+    ]
+  ],
+  "w5_leak": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_charge",
+      "i2/tests/replay/test_evidence.py:130",
+      "'w5_leak' not found in set()"
+    ]
+  ],
+  "w5_link": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_pressure_absent",
+      "i2/tests/replay/test_evidence.py:64",
+      "'w5_link' not found in set"
+    ]
+  ],
+  "w5_local": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_endpoints",
+      "i2/tests/replay/test_choices.py:119",
+      "Tuples differ: (11, 11, 133334) != (11, 12, 100000)"
+    ]
+  ],
+  "w5_locate": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_registry",
+      "i2/tests/replay/test_merge.py:33",
+      "1 != 3"
+    ]
+  ],
+  "w5_lock": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_gates",
+      "i2/tests/replay/test_findings.py:98",
+      "'delayed_admission' not found in set() : late_admit"
+    ]
+  ],
+  "w5_lost_object": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_lost_object",
+      "i2/tests/replay/test_evidence.py:121",
+      "'unjoined_read' not found in ['stream_span', 'false_seal']"
+    ]
+  ],
+  "w5_m6_bitmap": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "i2/tests/replay/test_findings.py:181",
+      "Tuples differ: ('settlement',) != ('M6', 'settlement')"
+    ]
+  ],
+  "w5_manifest": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_journal",
+      "i2/tests/replay/test_evidence.py:20",
+      "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='manifest_or_derivative', input_or_action='i ... sha256=47f31fb09c9bf3342f38f0d73021841c02cd7c0aa00b513e92ab67c778ea672f"
+    ]
+  ],
+  "w5_missing": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:43",
+      "False is not true"
+    ]
+  ],
+  "w5_named_test": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:74",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_observation": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_observation_scope",
+      "i2/tests/replay/test_validity.py:64",
+      "Lists differ: ['UNKNOWN', 'CLEAN'] != ['UNKNOWN', 'CLEAN', 'CLEAN']"
+    ]
+  ],
+  "w5_obstruction": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_shadow",
+      "i2/tests/replay/test_choices.py:138",
+      "Tuples differ: (('join', 'admission'), 'admission') != (('join', 'admission'), 'join')"
+    ]
+  ],
+  "w5_open": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:144",
+      "0 != 20000008"
+    ]
+  ],
+  "w5_order": [
+    [
+      "i2.tests.replay.test_join.Joined.test_history",
+      "i2/tests/replay/test_join.py:52",
+      "'linearization' not found in ['duplicate_report', 'first_commit']"
+    ]
+  ],
+  "w5_ordered": [
+    [
+      "i2.tests.replay.test_join.Joined.test_changes",
+      "i2/tests/replay/test_join.py:233",
+      "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='ordered_diff', input_or_action='controls',  ... sha256=9dbe71ca5fa714b1e4486bff0a803945bc3decf78b070aa451ddee8183d48a52"
+    ]
+  ],
+  "w5_ordered_prefix": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_jobs",
+      "i2/tests/replay/test_findings.py:120",
+      "'poll_permission' not found in set() : no_prefix"
+    ]
+  ],
+  "w5_outcome": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_priority",
+      "i2/tests/replay/test_validity.py:31",
+      "'CLEAN' != 'OUTCOME'"
+    ]
+  ],
+  "w5_own_delay": [
+    [
+      "i2.tests.replay.test_paths.Paths.test_live_lag_zero",
+      "i2/tests/replay/test_paths.py:113",
+      "'fresh_self' not found in []"
+    ]
+  ],
+  "w5_packet": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_link",
+      "i2/tests/replay/test_meter.py:68",
+      "['packet_balance'] is not false"
+    ]
+  ],
+  "w5_pending": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_cut",
+      "i2/tests/replay/test_meter.py:90",
+      "Tuples differ: (32, 20, 12, 0, 20) != (32, 20, 12, 0, 14)"
+    ]
+  ],
+  "w5_pending_reset": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_writer",
+      "i2/tests/replay/test_findings.py:192",
+      "True is not false : reset"
+    ]
+  ],
+  "w5_permission": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:145",
+      "False != True : after"
+    ]
+  ],
+  "w5_prefix": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:141",
+      "None != 20000009"
+    ]
+  ],
+  "w5_pressure": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:40",
+      "False is not true"
+    ]
+  ],
+  "w5_prior": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:74",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_proof": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:36",
+      "2386 != 4456"
+    ]
+  ],
+  "w5_propagation": [
+    [
+      "i2.tests.replay.test_join.Joined.test_dispatch",
+      "i2/tests/replay/test_join.py:98",
+      "-102 != 102"
+    ]
+  ],
+  "w5_proxy": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:42",
+      "False is not true"
+    ]
+  ],
+  "w5_range": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_reentry",
+      "i2/tests/replay/test_evidence.py:246",
+      "[Check(hook_id='w5_range', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='publication_maximum', input_or_action='range', ... sha256=4eea940161ab388c738c7441b923e5fc5391e2d2264b244e0ee4d9ac4f3f3339"
+    ]
+  ],
+  "w5_raw_sequence": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:100",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w5_reach": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_intervals",
+      "i2/tests/replay/test_evidence.py:177",
+      "False is not true"
+    ]
+  ],
+  "w5_receipt": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:100",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w5_recommend": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:48",
+      "Ref(role='review', seq=2) != Ref(role='review', seq=1)"
+    ]
+  ],
+  "w5_recovery": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_ties",
+      "i2/tests/replay/test_choices.py:108",
+      "'unchanged' != 'dated_recovery'"
+    ]
+  ],
+  "w5_refresh_age": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_hold",
+      "i2/tests/replay/test_choices.py:67",
+      "None != 7"
+    ]
+  ],
+  "w5_register": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_registry",
+      "i2/tests/replay/test_merge.py:30",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_registration": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_anchor_registration",
+      "i2/tests/replay/test_findings.py:80",
+      "0 != 3"
+    ]
+  ],
+  "w5_relay_suffix": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_commit",
+      "i2/tests/replay/test_findings.py:86",
+      "'relay_evidence' not found in set()"
+    ]
+  ],
+  "w5_repeat": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_setup",
+      "i2/tests/replay/test_validity.py:97",
+      "Tuples differ: (Atte[202 chars]mber=2, run='1234567890abcdef', manifest_sha25[69 chars], ()) != (Atte[202 chars]mber=1, run='1234567890abcdef', manifest_sha25[391 chars]'),))"
+    ]
+  ],
+  "w5_reports": [
+    [
+      "i2.tests.replay.test_join.Joined.test_exercises",
+      "i2/tests/replay/test_join.py:177",
+      "True is not false"
+    ]
+  ],
+  "w5_retention": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_fixed",
+      "i2/tests/replay/test_choices.py:57",
+      "Tuples differ: ((7,), ()) != ((7,), (11, 12))"
+    ]
+  ],
+  "w5_retry": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_setup",
+      "i2/tests/replay/test_validity.py:89",
+      "'SETUP_EXHAUSTED' != 'SETUP_RETRY'"
+    ]
+  ],
+  "w5_reverse": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_equal_g",
+      "i2/tests/replay/test_choices.py:76",
+      "False is not true"
+    ]
+  ],
+  "w5_safety": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_priority",
+      "i2/tests/replay/test_validity.py:29",
+      "Tuples differ: ('UNKNOWN', 'unknown', 3) != ('FAULT', 'unknown', 3)"
+    ]
+  ],
+  "w5_sample_grid": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_writer",
+      "i2/tests/replay/test_findings.py:192",
+      "True is not false : duplicate_sample"
+    ]
+  ],
+  "w5_schedule": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_hold",
+      "i2/tests/replay/test_choices.py:66",
+      "96774 != 100000"
+    ]
+  ],
+  "w5_scope": [
+    [
+      "i2.tests.replay.test_validity.Validity.test_dependencies",
+      "i2/tests/replay/test_validity.py:46",
+      "Lists differ: ['UNKNOWN', 'UNKNOWN', 'UNKNOWN'] != ['UNKNOWN', 'CLEAN', 'UNKNOWN']"
+    ]
+  ],
+  "w5_service": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_service",
+      "i2/tests/replay/test_findings.py:210",
+      "Tuples differ: ('OUTCOME', 'stop') != ('OUTCOME', 'next_comparison')"
+    ]
+  ],
+  "w5_settled_bitmap": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_cut_inventory",
+      "i2/tests/replay/test_findings.py:186",
+      "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
+    ]
+  ],
+  "w5_settlement": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_cut",
+      "i2/tests/replay/test_meter.py:102",
+      "Items in the second set but not the first:"
+    ]
+  ],
+  "w5_setup": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_setup",
+      "i2/tests/replay/test_evidence.py:172",
+      "False is not true"
+    ]
+  ],
+  "w5_shadow": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_shadow",
+      "i2/tests/replay/test_choices.py:135",
+      "False != True"
+    ]
+  ],
+  "w5_shared": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_empty",
+      "i2/tests/replay/test_evidence.py:34",
+      "Tuples differ: (570, 1710, 180) != (690, 2070, 180)"
+    ]
+  ],
+  "w5_sibling": [
+    [
+      "i2.tests.replay.test_join.Joined.test_barriers",
+      "i2/tests/replay/test_join.py:209",
+      "True is not false"
+    ]
+  ],
+  "w5_skip": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_fixed",
+      "i2/tests/replay/test_choices.py:52",
+      "Tuples differ: (5, 7, 1, 3, 4) != (5, 6, 7, 1, 3, 4)"
+    ]
+  ],
+  "w5_skip_choice": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_shadow",
+      "i2/tests/replay/test_findings.py:251",
+      "shadow cannot be assigned a selection obstruction"
+    ]
+  ],
+  "w5_skip_group": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_useful",
+      "i2/tests/replay/test_findings.py:176",
+      "Tuples differ: ('unavailable', 'skipped') != ('unavailable', 'no_receipt')"
+    ]
+  ],
+  "w5_span": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_span",
+      "i2/tests/replay/test_findings.py:60",
+      "Lists differ: ['present'] != ['unknown']"
+    ]
+  ],
+  "w5_startup": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_arms",
+      "i2/tests/replay/test_choices.py:45",
+      "6 != 8"
+    ]
+  ],
+  "w5_supplier": [
+    [
+      "i2.tests.replay.test_join.Joined.test_add",
+      "i2/tests/replay/test_join.py:279",
+      "None != ReceiptRef(work=PhysicalKey(logical=Oppor[489 chars]5000)"
+    ]
+  ],
+  "w5_suppliers": [
+    [
+      "i2.tests.replay.test_join.Joined.test_add",
+      "i2/tests/replay/test_join.py:275",
+      "Lists differ: [] != ['duplicate_media']"
+    ]
+  ],
+  "w5_suppressed": [
+    [
+      "i2.tests.replay.test_join.Joined.test_exercises",
+      "i2/tests/replay/test_join.py:182",
+      "True is not false"
+    ]
+  ],
+  "w5_switch_chain": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:130",
+      "'control_chain' not found in set() : no_send"
+    ]
+  ],
+  "w5_switch_taint": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_versions",
+      "i2/tests/replay/test_findings.py:146",
+      "True is not false"
+    ]
+  ],
+  "w5_syntax": [
+    [
+      "i2.tests.replay.test_merge.Merge.test_integrity",
+      "i2/tests/replay/test_merge.py:77",
+      "ValueError not raised by merge"
+    ]
+  ],
+  "w5_tail": [
+    [
+      "i2.tests.replay.test_join.Joined.test_physical",
+      "i2/tests/replay/test_join.py:142",
+      "0 != 64"
+    ]
+  ],
+  "w5_tail_span": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_cut",
+      "i2/tests/replay/test_meter.py:108",
+      "'range_delta' not found in ['disposal', 'final_directions']"
+    ]
+  ],
+  "w5_terminal": [
+    [
+      "i2.tests.replay.test_evidence.Evidence.test_receiver",
+      "i2/tests/replay/test_evidence.py:100",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w5_terminal_ref": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_crossed",
+      "i2/tests/replay/test_findings.py:69",
+      "Lists differ: ['missing'] != ['unknown']"
+    ]
+  ],
+  "w5_timer": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_link",
+      "i2/tests/replay/test_meter.py:69",
+      "'wake' not found in []"
+    ]
+  ],
+  "w5_timer_exercise": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_comparison",
+      "i2/tests/replay/test_findings.py:277",
+      "'w5_exercise' unexpectedly found in set"
+    ]
+  ],
+  "w5_timer_proof": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_boundary",
+      "i2/tests/replay/test_findings.py:224",
+      "'FAULT' != 'CLEAN'"
+    ]
+  ],
+  "w5_transition": [
+    [
+      "i2.tests.replay.test_join.Joined.test_add",
+      "i2/tests/replay/test_join.py:283",
+      "-10008 != 10008"
+    ]
+  ],
+  "w5_trigger_site": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_commit",
+      "i2/tests/replay/test_findings.py:91",
+      "'trigger_and_selection' not found in set()"
+    ]
+  ],
+  "w5_truth": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_endpoints",
+      "i2/tests/replay/test_choices.py:120",
+      "Tuples differ: (False, False) != (False, True)"
+    ]
+  ],
+  "w5_unique_validation": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_span",
+      "i2/tests/replay/test_findings.py:62",
+      "Lists differ: ['present'] != ['unknown']"
+    ]
+  ],
+  "w5_unrepresented": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_unrepresented",
+      "i2/tests/replay/test_findings.py:268",
+      "'CLEAN' != 'UNKNOWN'"
+    ]
+  ],
+  "w5_versions": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_versions",
+      "i2/tests/replay/test_findings.py:145",
+      "'ordered_diff' not found in set()"
+    ]
+  ],
+  "w5_veto": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_service",
+      "i2/tests/replay/test_findings.py:211",
+      "'next_comparison' != 'stop'"
+    ]
+  ],
+  "w5_wait": [
+    [
+      "i2.tests.replay.test_meter.Meter.test_m6",
+      "i2/tests/replay/test_meter.py:44",
+      "True is not false"
+    ]
+  ],
+  "w5_water": [
+    [
+      "i2.tests.replay.test_choices.Choices.test_endpoints",
+      "i2/tests/replay/test_choices.py:123",
+      "0 != 1"
+    ]
+  ],
+  "w5_withdrawal": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_switch",
+      "i2/tests/replay/test_findings.py:130",
+      "'decoded_removal' not found in set() : no_fence"
+    ]
+  ],
+  "w5_writer_lifetime": [
+    [
+      "i2.tests.replay.test_findings.Findings.test_jobs",
+      "i2/tests/replay/test_findings.py:120",
+      "'physical_charges' not found in set() : free_before_open"
+    ]
+  ]
+}

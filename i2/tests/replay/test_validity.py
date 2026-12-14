@@ -70,7 +70,7 @@ class Validity(unittest.TestCase):
     def test_final(self):
         a = Audit()
         ref = c.Ref("final", 1)
-        a.check("link", False, "timer", affected=scope(start=101, boundary=ref))
+        a.check("link", False, "housekeeping", ref, affected=scope(start=101, boundary=ref))
         proofs = {name: c.Ref("audit", i+1) for i, name in enumerate(sorted(FINAL))}
         certified = {(key, value): 100 for key, value in proofs.items()}
         b = {ref: Boundary(100, proofs)}
@@ -117,25 +117,30 @@ class Validity(unittest.TestCase):
                 expand(root, row["signals"], row["release"])
                 result = adjudicate(root, RUN, int(row["try"]), T, FOCUS, D)
                 expect(self, row, "signals", result)
-                facts = (EntryFacts("yes") if result["entry"] else EntryFacts("unknown")
-                         if result["entry"] is None else EntryFacts("no", True, True, True, True))
-                audit, outcomes = Audit(), set()
-                for _, _, severity, _ in result["issues"]:
-                    if severity == "service":
-                        outcomes.add("slot")
-                    elif severity in ("fault", "gap"):
-                        audit.check("shared", False if severity == "fault" else None, "legacy")
-                    elif severity == "required":
-                        audit.check("exercise", False, "legacy", pending=True)
-                    else:
-                        audit.check("diagnostic", None, "legacy")
-                actual = reduce(audit, facts, replace(attempt(), number=int(row["try"])),
-                                result["focus_L1"].replace("na", "NA"), outcomes=outcomes)
-                gate = ("wait" if actual.verdict == "SETUP_RETRY" else "hold" if actual.verdict
-                        not in ("CLEAN", "OUTCOME") else "pending" if any(
-                            r.status == "pending" for r in audit.checks) else "pass")
-                expect(self, row, "signals", dict(verdict=actual.verdict, gate=gate,
-                    relaunch=int(actual.verdict == "SETUP_RETRY"), focus_L1=actual.l1.lower()))
+                from i2.tests.replay.compat import focused
+                out, facts, endpoints, outcomes = focused(root, RUN, int(row["try"]), FOCUS[2])
+                actual = next(iter(out.recommend(facts, endpoints, role="audit", outcomes=outcomes).values()))
+                # Exercise the reducer independently with its own Ref map.
+                checks = {c.Ref("audit", i): x for i, x in enumerate(out.checks, 1)}
+                self.assertEqual(actual, next(iter(reduce_attempt(out.trace.attempt, facts, checks,
+                                 endpoints, outcomes=outcomes).values())))
+                self.assertEqual((actual.verdict, actual.l1.lower()), (row["verdict"], row["focus_L1"]))
+                self.assertFalse(actual.permitted)
+                self.assertTrue(all(x.evidence for x in checks.values()))
+                case = row["case"]
+                if case in ("orphan", "resource_stop", "watchdog", "stop_no_proof"):
+                    self.assertIn(c.CheckClass.SAFETY, {x.check_class for x in checks.values()})
+                    self.assertEqual(actual.treatment, "verified")
+                isolated = case in ("write_unknown", "disconnect_gap", "overflow")
+                if isolated:
+                    self.assertEqual({x.check_class for x in checks.values()}, {c.CheckClass.ENDPOINT})
+                    self.assertEqual(actual.treatment, "verified")
+                action = ("review_setup_retry" if row["relaunch"] == "1" else
+                          "stop" if row["gate"] == "hold" and not isolated else
+                          "stop" if row["gate"] == "pending" else "next_comparison")
+                self.assertEqual(actual.next_action, action)
+                repeat = out.recommend(replace(facts, repeated=True), endpoints, role="audit")
+                self.assertEqual(next(iter(repeat.values())).next_action, "stop")
         self.assertEqual(len(csv_rows("progression")), 16)
         Reductions().test_exposure_and_progression()
         Dispositions().test_no_survivor_pairing()

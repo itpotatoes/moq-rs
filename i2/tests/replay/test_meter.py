@@ -101,6 +101,12 @@ class Meter(unittest.TestCase):
         # The other direction remains unproved.
         self.assertEqual(settlement(f.trace(), {1: SESSION}, {k: 32}, verified), {proof})
         self.assertFalse(settlement(f.trace(), {1: SESSION}, {k: 32}, {}))
+        bad = f.rows[7]
+        f.rows[7] = replace(bad, record=replace(bad.record, end_B=31))
+        t = f.trace()
+        self.assertFalse(settlement(t, {1: SESSION}, {k: 32}, verified))
+        self.assertIn("range_delta", [x.witness for x in t.checks])
+        f.rows[7] = bad
         f.rows[-1] = replace(f.rows[-1], record=replace(f.rows[-1].record, live_tasks=1))
         t = f.trace()
         self.assertFalse(settlement(t, {1: SESSION}, {k: 32}, verified))

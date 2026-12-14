@@ -50,8 +50,9 @@ def media_link(t):
             if t.check("link", True if origin else None, "missing_service", ref(incoming)):
                 t.check("link", seen["send"].at_us >= origin.at_us+expected.propagation_us,
                         "early_send", ref(seen["send"]))
-    t.check("exercise", witnesses == {"up", "down"}, "bidirectional", pending=True)
-    t.check("exercise", bool(series), "active_timer", pending=True)
+    if t.spec.fixture != c.Fixture.COMPARISON:
+        t.check("exercise", witnesses == {"up", "down"}, "bidirectional", pending=True)
+        t.check("exercise", bool(series), "active_timer", pending=True)
     for (_, action), values in series.items():
         slips = sorted(v for v, _ in values)
         # Keep all raw violations, including audit-only candidates. W8 can supply
@@ -61,5 +62,6 @@ def media_link(t):
             if slip < 0 or slip > 20000 or p99 > 5000 and slip > 5000:
                 e = t.by_ref[address]
                 from i2.validity import scope
-                t.check("link", False, action, address, affected=scope(start=e.at_us))
+                t.check("link", False, action, address, affected=scope(
+                        start=min(e.record.requested_us, e.at_us), boundary=address))
     return dict(series)
