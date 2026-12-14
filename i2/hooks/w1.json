@@ -17,7 +17,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "canonical bytes",
+        "input_or_action": "w1_canonical",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -42,7 +42,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "registered record versions",
+        "input_or_action": "w1_versions",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -67,7 +67,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "integer and Boolean separation",
+        "input_or_action": "w1_integer",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -92,7 +92,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_ids",
-        "input_or_action": "domain-separated identities",
+        "input_or_action": "w1_domain_id",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -117,7 +117,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "producer attribution",
+        "input_or_action": "w1_producer",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -142,7 +142,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "paired session run",
+        "input_or_action": "w1_run",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -167,7 +167,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-        "input_or_action": "opportunity identity",
+        "input_or_action": "w1_slot",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -192,7 +192,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "lifecycle B isolation",
+        "input_or_action": "w1_barrier",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -217,7 +217,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
-        "input_or_action": "service rates",
+        "input_or_action": "w1_profiles",
         "direction": "relay_to_viewer",
         "viewer": "v0",
         "interval": "attempt",
@@ -242,7 +242,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
-        "input_or_action": "slow hold cadence",
+        "input_or_action": "w1_cadence",
         "direction": "all",
         "viewer": "v0",
         "interval": "attempt",
@@ -267,7 +267,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_bindings",
-        "input_or_action": "SUB report PUBLISH",
+        "input_or_action": "w1_publish",
         "direction": "viewer_to_relay",
         "viewer": "v0",
         "interval": "attempt",
@@ -292,7 +292,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_bindings",
-        "input_or_action": "FRESH tail diagnostic",
+        "input_or_action": "w1_tail",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -317,7 +317,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_schedule",
-        "input_or_action": "snapped event",
+        "input_or_action": "w1_schedule",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -342,7 +342,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_schedule",
-        "input_or_action": "inclusive D",
+        "input_or_action": "w1_drain",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -367,7 +367,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "immutable history",
+        "input_or_action": "w1_history",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -392,7 +392,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-        "input_or_action": "shadow execution flag",
+        "input_or_action": "w1_shadow",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -417,7 +417,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "inclusive join deadline",
+        "input_or_action": "w1_join",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -430,7 +430,7 @@
     {
       "id": "w1_high_water",
       "path": "i2/contracts/wire.py",
-      "line": 127,
+      "line": 161,
       "matches": 1,
       "occurrence": 0,
       "before": "self.location is None, \"empty subgroup location\"",
@@ -442,7 +442,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-        "input_or_action": "empty subgroup high water",
+        "input_or_action": "w1_high_water",
         "direction": "all",
         "viewer": "v0",
         "interval": "attempt",
@@ -455,7 +455,7 @@
     {
       "id": "w1_range",
       "path": "i2/contracts/wire.py",
-      "line": 159,
+      "line": 194,
       "matches": 1,
       "occurrence": 0,
       "before": "self.lower == expected",
@@ -467,7 +467,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-        "input_or_action": "frozen start",
+        "input_or_action": "w1_range",
         "direction": "all",
         "viewer": "v0",
         "interval": "attempt",
@@ -480,7 +480,7 @@
     {
       "id": "w1_raw",
       "path": "i2/contracts/wire.py",
-      "line": 221,
+      "line": 256,
       "matches": 1,
       "occurrence": 0,
       "before": "(self.stream is not None) == (self.result == \"acquired\")",
@@ -492,7 +492,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-        "input_or_action": "raw acquisition",
+        "input_or_action": "w1_raw",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -505,7 +505,7 @@
     {
       "id": "w1_supplier",
       "path": "i2/contracts/wire.py",
-      "line": 286,
+      "line": 321,
       "matches": 1,
       "occurrence": 0,
       "before": "r is None or r.work.binding == self.binding",
@@ -517,7 +517,7 @@
       "dependency": {
         "check_class": "endpoint_availability",
         "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-        "input_or_action": "own-incarnation receipt",
+        "input_or_action": "w1_supplier",
         "direction": "all",
         "viewer": "v0",
         "interval": "attempt",
@@ -542,7 +542,7 @@
       "dependency": {
         "check_class": "endpoint_availability",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "receiver continuity",
+        "input_or_action": "w1_coverage",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -555,7 +555,7 @@
     {
       "id": "w1_absence",
       "path": "i2/contracts/evidence.py",
-      "line": 327,
+      "line": 381,
       "matches": 1,
       "occurrence": 0,
       "before": "self.coverage and self.receipt is None",
@@ -567,7 +567,7 @@
       "dependency": {
         "check_class": "endpoint_availability",
         "witness": "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-        "input_or_action": "negative evidence reference",
+        "input_or_action": "w1_absence",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -580,7 +580,7 @@
     {
       "id": "w1_attribution",
       "path": "i2/contracts/evidence.py",
-      "line": 322,
+      "line": 376,
       "matches": 1,
       "occurrence": 0,
       "before": "not self.shadow_only or self.first_obstruction != \"selection\"",
@@ -592,7 +592,7 @@
       "dependency": {
         "check_class": "endpoint_availability",
         "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-        "input_or_action": "no-anchor attribution",
+        "input_or_action": "w1_attribution",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -617,7 +617,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-        "input_or_action": "D partition",
+        "input_or_action": "w1_conservation",
         "direction": "all",
         "viewer": "all",
         "interval": "through_D",
@@ -642,7 +642,7 @@
       "dependency": {
         "check_class": "safety_stop",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "archive growth",
+        "input_or_action": "w1_storage",
         "direction": "all",
         "viewer": "all",
         "interval": "series",
@@ -655,7 +655,7 @@
     {
       "id": "w1_correction",
       "path": "i2/contracts/evidence.py",
-      "line": 341,
+      "line": 395,
       "matches": 1,
       "occurrence": 0,
       "before": "(self.prior_result_sha256 is None) == (self.correction_review_sha256 is None)",
@@ -667,7 +667,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
-        "input_or_action": "reviewed rescoring",
+        "input_or_action": "w1_correction",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -680,7 +680,7 @@
     {
       "id": "w1_loss",
       "path": "i2/schema.py",
-      "line": 165,
+      "line": 183,
       "matches": 1,
       "occurrence": 0,
       "before": "self.persisted + lost == self.attempted",
@@ -692,7 +692,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_seal",
-        "input_or_action": "loss ranges",
+        "input_or_action": "w1_loss",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -705,7 +705,7 @@
     {
       "id": "w1_digest",
       "path": "i2/schema.py",
-      "line": 186,
+      "line": 204,
       "matches": 1,
       "occurrence": 0,
       "before": "digest.hexdigest() == self.journal_sha256",
@@ -717,7 +717,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_seal",
-        "input_or_action": "journal digest",
+        "input_or_action": "w1_digest",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",

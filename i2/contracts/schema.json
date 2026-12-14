@@ -74,7 +74,7 @@
           "const": "mv.i2.1"
         },
         "record_version": {
-          "const": "mv.i2.records.1"
+          "const": "mv.i2.records.2"
         },
         "clock": {
           "const": "CLOCK_MONOTONIC"
@@ -983,16 +983,79 @@
       ],
       "additionalProperties": false
     },
+    "ControlRef": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "initiator": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "request": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sender": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "message_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "session",
+        "initiator",
+        "request",
+        "sender",
+        "message_seq"
+      ],
+      "additionalProperties": false
+    },
     "Control": {
       "type": "object",
       "properties": {
         "binding": {
-          "$ref": "#/$defs/Incarnation"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Incarnation"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "target": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 419
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 419
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "decision": {
           "oneOf": [
@@ -1006,6 +1069,10 @@
         },
         "action": {
           "enum": [
+            "setup",
+            "namespace",
+            "publish",
+            "requests_blocked",
             "add",
             "remove",
             "ok",
@@ -1018,8 +1085,12 @@
         "stage": {
           "enum": [
             "allocate",
+            "blocked",
             "enqueue",
-            "sent",
+            "enqueue_failed",
+            "dequeue",
+            "encoded",
+            "encode_failed",
             "decode",
             "response",
             "terminal",
@@ -1068,16 +1139,40 @@
           ]
         },
         "forward": {
-          "type": "boolean"
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "subscriber_priority": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "group_order": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference": {
+          "$ref": "#/$defs/ControlRef"
         },
         "kind": {
           "const": "Control"
@@ -1097,6 +1192,7 @@
         "forward",
         "subscriber_priority",
         "group_order",
+        "reference",
         "kind"
       ],
       "additionalProperties": false
@@ -3115,8 +3211,19 @@
         "first_obstruction": {
           "oneOf": [
             {
-              "type": "string",
-              "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+              "enum": [
+                "selection",
+                "wire_reachability",
+                "ingress",
+                "join",
+                "admission",
+                "transport",
+                "late_receipt",
+                "absent_anchor",
+                "late_anchor",
+                "signed_gap",
+                "unknown"
+              ]
             },
             {
               "type": "null"
@@ -3511,6 +3618,18 @@
             }
           ]
         },
+        "proxy_seq": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "const": "Datagram"
         }
@@ -3527,7 +3646,57 @@
         "credit_units",
         "eligible_us",
         "due_us",
+        "proxy_seq",
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "PollTiming": {
+      "type": "object",
+      "properties": {
+        "decision_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "decision_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "pre_poll_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "timeout_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cause": {
+          "enum": [
+            "expired",
+            "input_ready",
+            "interrupted",
+            "error",
+            "recheck"
+          ]
+        }
+      },
+      "required": [
+        "decision_seq",
+        "decision_us",
+        "pre_poll_us",
+        "timeout_us",
+        "cause"
       ],
       "additionalProperties": false
     },
@@ -3604,6 +3773,28 @@
           "minimum": 0,
           "maximum": 18446744073709551615
         },
+        "proxy_seq": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "poll": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PollTiming"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "const": "Timer"
         }
@@ -3618,6 +3809,8 @@
         "actual_us",
         "rate_bps",
         "backlog_B",
+        "proxy_seq",
+        "poll",
         "kind"
       ],
       "additionalProperties": false

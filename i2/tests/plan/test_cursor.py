@@ -1,8 +1,9 @@
 from dataclasses import replace
 from pathlib import Path
+import os
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from i1.common import digest, encode
 from i2 import cursor as r, order, schema as c
@@ -69,6 +70,9 @@ class CursorTests(unittest.TestCase):
             self.cursor.initialize()
         callback = Mock()
         first, cursor = self.first, self.cursor
+        with self.assertRaises((ValueError, TypeError)):
+            cursor.step(first, None)
+        self.assertFalse(cursor.status().attempted)
         second = order.comparison()[1].slot.stable_id
         for p in (None,replace(first,number=2),replace(first,slot_id=second),
                   replace(first,series_id="f"*64),replace(first,previous="f"*64)):
@@ -112,12 +116,89 @@ class CursorTests(unittest.TestCase):
 
     def test_exhaustion(self):
         state = self.cursor.status()
-        for n in (1,2,3):
+        for n in (1,2):
             state = self.cursor.step(approval(self.cursor,state,n),retry)
+        state = self.cursor.step(approval(self.cursor,state,3), lambda t:
+                                 result(t, "no", "SETUP_EXHAUSTED", "stop", permitted=False))
         self.assertEqual((state.number,state.stopped),(3,"setup_exhausted"))
         self.assertIsNone(r.Cursor(self.series).status().next_slot)
         self.assertEqual(len(state.inventory()["unstarted"]),155)
         self.assertEqual(state.inventory()["entered"],0)
+
+    def settle_case(self, label, finish, number=1):
+        runner = r.Cursor(replace(self.series, root=str(self.path/label)))
+        runner.initialize()
+        state = runner.status()
+        for n in range(1, number):
+            state = runner.step(approval(runner, state, n), retry)
+        returned = []
+        def callback(t):
+            returned.append(finish(t))
+            return returned[0]
+        state = runner.step(approval(runner, state, number), callback)
+        restored = r.Cursor(runner.series).status(state.head)
+        self.assertEqual(restored, state)
+        self.assertEqual(restored.results[-1], returned[0])
+        if restored.stopped:
+            self.assertIsNone(restored.next_slot)
+            self.assertEqual((restored.index, restored.number), (0, number))
+        return restored
+
+    def test_release_bounds(self):
+        for label, duration, zero, verdict, elapsed, stopped in (
+                ("early", 0, True, "OUTCOME", 18_499_999, "inconsistent_release"),
+                ("terminal", 0, True, "OUTCOME", 18_500_000, None),
+                ("clock", 0, True, "OUTCOME", -1, "result_clock"),
+                ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"),
+                ("full", 14_000_000, False, "CLEAN", 34_000_000, None),
+                ("conflict", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
+                ("clean", 0, True, "CLEAN", 45_000_000, "inconsistent_release")):
+            with self.subTest(label=label):
+                state = self.settle_case(label, lambda t: result(
+                    t, verdict=verdict, actual_media_us=duration, zero_production=zero,
+                    finished_us=t.permission.launch_us+elapsed))
+                self.assertEqual(state.stopped, stopped)
+                self.assertEqual(state.index, int(stopped is None))
+
+    def test_progression_scope(self):
+        narrow = c.Scope("relay_to_viewer", 0, 10, 20, "deadline", ("base",), False, None)
+        for label, factory, changes in (
+                ("scope", retry, dict(scope=narrow)), ("endpoint", result, dict(scope=narrow)),
+                ("l1", retry, dict(l1="valid")), ("unknown", retry, dict(l1="unknown")),
+                ("setup_worst", retry, dict(worst_attempt="CLEAN")),
+                ("setup_verdict", retry, dict(verdict="CLEAN")),
+                ("setup_clean", retry, dict(verdict="CLEAN", worst_attempt="CLEAN")),
+                ("retry_action", retry, dict(next_action="advance")),
+                ("entry_worst", result, dict(worst_attempt="SETUP_RETRY")),
+                ("post_retry", result, dict(next_action="retry"))):
+            def finish(t):
+                out = factory(t)
+                return replace(out, disposition=replace(out.disposition, **changes))
+            with self.subTest(label=label):
+                self.assertIsNotNone(self.settle_case(label, finish).stopped)
+        for label in ("withheld", "ordinary_setup"):
+            self.assertIsNotNone(self.settle_case(label, lambda t: result(t, **{label: True})).stopped)
+
+    def test_third_priority(self):
+        for label, expected, changes, facts in (
+                ("fault", "fault", dict(verdict="FAULT"), {}),
+                ("treatment", "fault", dict(treatment="fault"), {}),
+                ("uncertain", "unverified", dict(worst_attempt="UNKNOWN"), {}),
+                ("withholding", "unproved_setup", {}, dict(withheld=False)),
+                ("permission", "unproved_setup", dict(permitted=True), {}),
+                ("action", "unproved_setup", dict(next_action="retry"), {}),
+                ("worst", "unproved_setup", dict(worst_attempt="SETUP_RETRY"), {}),
+                ("retry", "unproved_setup", dict(verdict="SETUP_RETRY"), {}),
+                ("both", "unproved_setup", dict(verdict="SETUP_RETRY", worst_attempt="SETUP_RETRY"), {}),
+                ("vetoed", "veto_or_safety", {}, dict(veto=True))):
+            def finish(t):
+                out = result(t, "no", "SETUP_EXHAUSTED", "stop", permitted=False, **facts)
+                return replace(out, disposition=replace(out.disposition, **changes))
+            with self.subTest(label=label):
+                self.assertEqual(self.settle_case(label, finish, 3).stopped, expected)
+        self.assertEqual(self.settle_case("third_retry", retry, 3).stopped, "unproved_setup")
+        self.assertEqual(self.settle_case("early_end", lambda t:
+                         result(t, "no", "SETUP_EXHAUSTED", "stop", permitted=False)).stopped, "unproved_setup")
 
     def test_veto(self):
         callback = Mock()
@@ -148,6 +229,47 @@ class CursorTests(unittest.TestCase):
         self.assertIn(b"R " + state.results[0].dumps(), self.cursor.journal.read_bytes())
         self.assertEqual(self.cursor.status(state.head), state)
         self.assertEqual(state.head, state.results[0].stable_id)
+
+    def test_journal_sync(self):
+        events = []
+        journal = self.cursor.journal.stat()
+        fdopen, fsync = os.fdopen, os.fsync
+
+        def observe(fd, mode):
+            f = fdopen(fd, mode)
+            wrapper = MagicMock(wraps=f)
+            wrapper.__enter__.return_value = wrapper
+            wrapper.__exit__.side_effect = f.__exit__
+            def flushed():
+                f.flush()
+                events.append("flush")
+            wrapper.flush.side_effect = flushed
+            return wrapper
+
+        def record(fd):
+            fsync(fd)
+            if os.path.samestat(journal, os.fstat(fd)):
+                events.append("fsync")
+
+        def handler(ticket):
+            events.append("callback")
+            return result(ticket)
+
+        with patch.object(os, "fdopen", observe), patch.object(os, "fsync", record):
+            self.cursor.step(self.first, handler)
+        self.assertEqual(events, ["flush", "fsync", "callback", "flush", "fsync"])
+
+    def test_foreign_attempt(self):
+        for name, value in (("slot", order.comparison()[1].slot), ("run", "f"*16), ("number", 2)):
+            runner = r.Cursor(replace(self.series, root=str(self.path/name)))
+            runner.initialize()
+            p = approval(runner, runner.status(), 1)
+            def wrong(t):
+                out = result(t)
+                return replace(out, attempt=replace(out.attempt, **{name: value}))
+            with self.subTest(field=name), self.assertRaises(ValueError):
+                runner.step(p, wrong)
+            self.assertEqual(runner.status().pending, p)
 
     def test_wrong_result(self):
         def wrong(ticket):

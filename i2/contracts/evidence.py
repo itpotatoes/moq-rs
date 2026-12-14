@@ -206,6 +206,20 @@ class Datagram(Record):
     credit_units: UInt | None
     eligible_us: UInt | None
     due_us: UInt | None
+    proxy_seq: Positive | None
+
+    def check(self):
+        require((self.proxy_seq is None) == (self.action in ("tx", "rx")), "proxy order")
+
+
+@dataclass(frozen=True)
+class PollTiming(Model):
+    """The decision's proxy sequence is the poll ID. Preserve the actual syscall input."""
+    decision_seq: Positive
+    decision_us: UInt
+    pre_poll_us: UInt
+    timeout_us: UInt | None
+    cause: Literal["expired", "input_ready", "interrupted", "error", "recheck"]
 
 
 @dataclass(frozen=True)
@@ -219,6 +233,32 @@ class Timer(Record):
     actual_us: UInt | None
     rate_bps: Positive | None
     backlog_B: UInt
+    proxy_seq: Positive | None = None
+    poll: PollTiming | None = None
+
+    def check(self):
+        p = self.poll
+        if self.actual_us is None:
+            require(self.exercise in ("missing", "NA") and p is None, "missing timer observation")
+            return
+        require(self.proxy_seq is not None, "timer order")
+        require((p is not None) == (self.action in ("wake", "interruption")), "poll evidence")
+        if p:
+            require(p.decision_seq < self.proxy_seq, "poll order")
+            require(p.decision_us <= p.pre_poll_us <= self.actual_us, "poll clocks")
+            require((p.cause == "interrupted") == (self.action == "interruption"), "interrupt cause")
+            remaining = self.requested_us - p.pre_poll_us
+            if remaining <= 0:
+                require(p.cause == "recheck" and p.timeout_us is None, "sleep when due")
+            else:
+                require(p.cause != "recheck" and p.timeout_us == remaining, "programmed timeout")
+            require(p.cause != "expired" or self.actual_us >= self.requested_us, "early expiration")
+
+    @property
+    def slip_us(self):
+        if self.poll and self.poll.cause == "expired":
+            return self.actual_us - self.requested_us
+        return None
 
 
 class CheckClass(StrEnum):
@@ -255,6 +295,18 @@ class Check(Record):
     status: Literal["verified", "fault", "pending", "unknown", "NA"]
     evidence: tuple[Ref, ...]
     next_action: Tag
+
+    @classmethod
+    def from_hook(cls, hook, status, evidence):
+        """W1 fragments use stable IDs for actions and keep prose in reason."""
+        d = hook["dependency"]
+        require(d["input_or_action"] == hook["id"], "action tag")
+        require(d["interval"] in ("attempt", "preflight", "series", "through_D"), "hook interval")
+        viewer = {"all": None, "v0": 0, "v1": 1, "v2": 2}[d["viewer"]]
+        scope = Scope(None if d["direction"] == "all" else d["direction"], viewer, None, None,
+                      "D" if d["interval"] == "through_D" else None, tuple(d["dependents"]), True, None)
+        return cls(hook["id"], CheckClass(d["check_class"]), d["witness"], d["input_or_action"],
+                   scope, status, evidence, d["next_action"])
 
 
 @dataclass(frozen=True)
@@ -310,7 +362,9 @@ class Proof(Record):
     version: IntentVersion | None
     shadow_only: bool
     flags: tuple[Tag, ...]
-    first_obstruction: Tag | None
+    first_obstruction: Literal["selection", "wire_reachability", "ingress", "join", "admission",
+                               "transport", "late_receipt", "absent_anchor", "late_anchor",
+                               "signed_gap", "unknown"] | None
 
     def check(self):
         if self.version is not None:

@@ -92,20 +92,53 @@ class SessionReadback(Record):
 
 
 @dataclass(frozen=True)
+class ControlRef(Model):
+    """One message across local stages and peer decode, even before allocation."""
+    session: Session
+    initiator: Direction
+    request: UInt | None
+    sender: Direction
+    message_seq: Positive
+
+    def check(self):
+        directions = (("source_to_relay", "relay_to_source") if self.session.connection == 0
+                      else ("viewer_to_relay", "relay_to_viewer"))
+        require(self.initiator in directions and self.sender in directions, "control connection")
+
+
+@dataclass(frozen=True)
 class Control(Record):
-    binding: Incarnation
-    target: Picture
+    binding: Incarnation | None
+    target: Picture | None
     decision: IntentVersion | None
-    action: Literal["add", "remove", "ok", "error", "done", "cancel", "retire"]
-    stage: Literal["allocate", "enqueue", "sent", "decode", "response", "terminal", "tombstone"]
+    action: Literal["setup", "namespace", "publish", "requests_blocked", "add", "remove",
+                    "ok", "error", "done", "cancel", "retire"]
+    stage: Literal["allocate", "blocked", "enqueue", "enqueue_failed", "dequeue", "encoded",
+                   "encode_failed", "decode", "response", "terminal", "tombstone"]
     order: Order
     wire_B: UInt
     wire: Ref | None
     start: Start | None
     requested: Location | None
-    forward: bool
-    subscriber_priority: Annotated[int, 0, 255]
-    group_order: Tag
+    forward: bool | None
+    subscriber_priority: Annotated[int, 0, 255] | None
+    group_order: Tag | None
+    reference: ControlRef
+
+    def check(self):
+        ref, binding = self.reference, self.binding
+        require((ref.request is None) == (self.action == "setup"), "control request")
+        if self.action == "namespace":
+            require(ref.initiator == "source_to_relay" and ref.request == 0, "namespace request")
+        if self.stage == "blocked" or self.action in ("setup", "requests_blocked"):
+            require(binding is None, "unbound control")
+        if binding:
+            require((ref.session, ref.initiator, ref.request) ==
+                    (binding.session, binding.initiator, binding.request), "control binding")
+
+
+def _visual_high_water(h):
+    require(h is None or (h.group < 420 and h.object == 0), "visual high water")
 
 
 @dataclass(frozen=True)
@@ -122,6 +155,7 @@ class Publication(Record):
 
     def check(self):
         require(self.order.domain == "relay", "publication domain")
+        _visual_high_water(self.high_water)
         require(self.location is None or self.location == Location(self.group, 0), "publication location")
         if self.stage == "empty_subgroup":
             require(self.location is None, "empty subgroup location")
@@ -152,6 +186,7 @@ class Install(Record):
 
     def check(self):
         require(self.order.domain == "relay", "install domain")
+        _visual_high_water(self.high_water)
         expected = Location(self.target, 0)
         if self.start == "LargestObject":
             h = self.high_water

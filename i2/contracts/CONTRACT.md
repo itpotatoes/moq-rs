@@ -123,6 +123,19 @@ I1-pressure media row uses its constant low rate. W6 supplies separate §4.2
 probe schedules, including the inherited 66,000,000/13,600,000 qualification.
 Never apply media edges to a probe stage by default.
 
+## Preflight capacity
+
+At each picture the maximum ledger keeps the greatest visual-byte offer
+with its own tiers, method, report index and actual opens. The field
+byte_winner_opens explicitly names that count. For sizing, read
+component_bounds.opens at picture level. Maxima of individual components
+can have different witnesses. Window opens, streams_s and bursts.opens use
+the pointwise opens bound. Replicated maxima sum each viewer's independent
+component bound, including base_tick_B, detail_B and total_B separately.
+The replicated burst distribution sums simultaneous picture bounds before
+ranking. Preserve byte_winner_opens for both viewer and replicated windows.
+These bounds supply no evidence of a realized history or wire capacity.
+
 ## Envelope and integrity
 
 Canonical bytes use `i1.common.encode` with UTF-8, sorted object keys, compact
@@ -137,7 +150,7 @@ enters a slot or logical opportunity ID.
 
 | Field | Meaning |
 |---|---|
-| header | Immutable run, role, versioned fixture, slot_id, manifest_sha256, version mv.i2.1, record_version mv.i2.records.1, clock CLOCK_MONOTONIC |
+| header | Immutable run, role, versioned fixture, slot_id, manifest_sha256, version mv.i2.1, record_version mv.i2.records.2, clock CLOCK_MONOTONIC |
 | seq | Positive attempted sequence per (run, role), starts at 1 and continues across shards |
 | at_us | Actual event clock, independent of journal append order. Use poll end, raw completion, validation, decision commit or the embedded linearization time as applicable |
 | producer | W package emitting the normalized fact, independent of process role |
@@ -149,11 +162,26 @@ including stage and offline derivative journals. `Ref(role,seq)` resolves within
 that run. Cross-run artifacts use hashes and explicit input inventories.
 Reserve a sequence even on loss. `Event.compact()` stores
 `[seq,at_us,producer,record]` with the common header supplied once.
-`Event.expand` restores the exact event. The schema describes normalized
+Record revision 2 replaces revision 1 for this preflight. Reject old headers.
+Slot, fixture and opportunity identities remain unchanged. In compact AddResult
+only, replace a non-null first_useful identical to first_any with the string
+`@first_any`. This local reference never crosses a row or a supplier.
+`Event.expand` restores the exact event and checks canonical encoding. The schema describes normalized
 objects. W4 may use lossless compact native representations and referenced
 inventories to meet the inherited record, burst and storage limits. Preserve
 the original raw bytes, clock stamps, ordering and physical evidence. Charge
 all exports. A normalized sample fitting in a record proves no capacity bound.
+
+Use `Event.journal_row()` for the inherited 2,048 B slot. It rejects overflow.
+Keep W5 derivative rows in a separate sealed offline export using the shared
+header and compact framing above. Charge the actual entire file, index, seals
+and growth to Storage(category="export") and Quota, including oversized rows
+with distinct receipts. Never truncate or silently drop an oversized record.
+W4 must reserve a proved bound for native capture before release. A native
+overflow or invalid observation retains raw bytes, role, sequence, time and
+digest in the reserved failure path. Emit a schema_error count, scoped loss,
+failed seal and linked Check for the affected predicate. Preserve proved
+faults and unresolved dependencies for W5, without synthesizing valid events.
 
 Hash the canonical header then each surviving compact row in journal order
 as one byte stream. `Seal` carries that digest, independent attempted/persisted
@@ -203,7 +231,9 @@ of one action twice.
   session and direction for meter deltas. Never compare unrelated sequences.
   Journal sequence cannot break a policy tie.
 * `ReportCommit` with null receipt denotes successful local validated FIFO
-  commitment. A relay commit references the raw receipt. Record the first
+  commitment. Its validation Ref resolves to the same viewer/index/mask
+  ReportSample with valid=true and fifo=committed. A relay commit references
+  the raw receipt and its Validation. Record the first
   valid commit once. Duplicates reference it without refreshing age.
   `History` uses 14 little-indexed 32-bit words, bit j%32 of word j//32.
   Clear padding and out-of-fixture bits. Hash the canonical array of first
@@ -230,13 +260,31 @@ of one action twice.
 
 ### SUB, capture and proof
 
-* `Control` preserves target, decision, wire parameters and local stages.
+* `Control.reference` is required even before a track exists. Join stages by
+  ControlRef(session, initiator, request, sender, message_seq). Use a fresh
+  message_seq per attempted message in sender order per paired session and
+  direction. Echo that reference on peer decode by ordered wire evidence.
+  A response has its own sender and sequence and keeps the initiating request.
+  Preserve Order under actual local serialization, including distinct ties.
+  Pair to W4 native bytes by wire Ref and verify at W5 against both sessions,
+  the stage sequence, native kind, message, size and digest. Unproved pairing
+  remains unresolved. Setup has no request. Namespace uses source_to_relay
+  request 0. A blocked allocation retains the candidate ID and no binding.
+  Keep REQUESTS_BLOCKED with its own sequence for that limit. Leave unrelated
+  target, subscription fields and binding null. Require a matching Incarnation
+  once known. Preserve allocate, blocked, enqueue, enqueue_failed, dequeue,
+  encoded, encode_failed and peer decode separately. Encoded means successful
+  completion of the local write. Dequeue alone cannot establish it.
   Installation is ordered insertion with a frozen lower bound. Fence is the
   first withdrawal of permission. Decode and OK are separate. `Publication`
   distinguishes ingress registration, empty subgroup, first serving-track
   visibility, completion and validation. Only visibility contributes a new
   location to the monotone maximum. Preserve it through vacancies, partial
   payloads and late older groups. Freeze `Availability` with the install.
+  Every non-null visual high water has group 0…419 and object zero. Object
+  one remains legal for the exclusive lower bound. W5 verifies the history.
+  Proof.first_obstruction uses §6.1 stage names from the schema. No-anchor
+  proofs exclude selection. Retain unknown when evidence cannot locate a miss.
 * AbsoluteStart uses (i,0). LargestObject uses (0,0) only before first
   visibility, then (group,object+1). Neither branch is locked by W1.
   Reachability uses the range and [install,fence) intersected with
@@ -265,15 +313,41 @@ of one action twice.
 * W6 reserves an entire suite try before spawning, preserving every unstarted
   or failed stage. Evaluate active timers per profile, direction, stage and
   kind, with idle, structurally inapplicable and missing evidence distinct.
+  W6 assigns one strictly increasing proxy_seq across both directions per
+  run, profile and stage under proxy serialization. Include Datagram operations
+  (endpoint tx/rx use null), edges, service, propagation and Timer events.
+  PollTiming.decision_seq reserves a position in that same order as poll ID.
+  Timer.proxy_seq locates its return or immediate recheck. Use one row per
+  call including interrupts and errors. Order equal stamps by these sequences.
+  Replay the absolute requested_us at decision_us independently. Record
+  pre_poll_us and the actual timeout_us passed. When due, recheck immediately
+  with null timeout. Keep input_ready, interrupted and error distinct from
+  expired even after the deadline. Only expired contributes Timer.slip_us.
+  For observed events actual_us equals Event.at_us. Retain violations in the
+  raw failure path above. W5/W6 must still verify ordering and Q9 exercise.
   W8 records action-specific permission, veto, intent, spawns, withholding,
   zero production, possible release and terminals. A veto grants no retry.
 * Register each `Check` against one of the four §7.1 classes before entry.
+  For W1 and W1B use `Check.from_hook(hook, status, evidence)` with the pinned
+  fragment row. Both hook_id and input_or_action equal the stable hook ID.
+  Keep prose in reason. Map all to null, v0…v2 to integers, through_D to D.
+  The ID joins back to the preflight, series or attempt interval. Leave the
+  whole interval shared until independent replay supplies narrower proof.
   Null scope dimensions mean no narrowing in that dimension. Include shared
   dependencies until independent sealed proof establishes a final boundary.
   Keep scoped dispositions, the worst flag, exercise gaps and permission
   separate. Preserve simultaneous faults and missing evidence. W5 supplies
   recommendations only. W7 uses scheduled denominators, raw receipt times,
   signed P−A, and separate shadow and effective coverage.
+* W5 supplies one overall progression Disposition with scope
+  `Scope(None, None, None, None, None, ("slot",), True, None)` to the cursor.
+  Preserve all narrower dispositions separately. Report an isolated endpoint
+  gap with verified treatment as permitted UNKNOWN/advance. Use NA for no-entry
+  L1 and only proved ordinary failures for SETUP_RETRY/retry on tries 1–2
+  or SETUP_EXHAUSTED/stop with permission false on try 3. For the overall
+  decision keep verdict and worst_attempt consistent. W8 proves publication,
+  participant zero production, elapsed media duration from t0 and actual reap.
+  The local bounds alone cannot prove any of those facts.
 * Append `Storage` rows with artifact tags, growth, prior and current digests.
   Count launcher, guard, proxy, failed stages, journals, seals, private archive,
   inputs, scores and export growth. Bound common files separately. Check

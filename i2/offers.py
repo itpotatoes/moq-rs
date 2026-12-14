@@ -228,18 +228,24 @@ def offers(rows, phase, masks, arm, viewer):
         ideal.append(choices[0])
         missing.append(choices[-1])
         peak = max(choices, key=lambda x: x["visual_B"])
-        maximum.append(dict(peak, component_bounds={
+        maximum.append(dict(peak, byte_winner_opens=peak["opens"], component_bounds={
             k: max(x[k] for x in choices) for k in
-            ("opens", "base_count", "enh_count", "base_B", "detail_B", "total_B")}))
+            ("opens", "base_count", "enh_count", "base_B", "base_tick_B", "detail_B", "total_B")}))
     result = {kind: dict(pictures=pictures, windows=_windows(pictures))
               for kind, pictures in (("ideal", ideal), ("no_report", missing), ("maximum", maximum))}
     if not rule.persistent:
         for key in ("ideal", "no_report"):
             result[key]["names"] = _names(result[key]["pictures"])
     for label, (lo, hi) in WINDOWS.items():
-        result["maximum"]["windows"][label]["component_bounds"] = {
+        window = result["maximum"]["windows"][label]
+        window["component_bounds"] = {
             key: sum(x["component_bounds"][key] for x in maximum[lo:hi])
             for key in maximum[0]["component_bounds"]}
+        # The byte witness retains its actual tiers. Capacity uses independent opens.
+        window["byte_winner_opens"] = window["opens"]
+        window["opens"] = window["component_bounds"]["opens"]
+        window["streams_s"] = _pair(Fraction(30*window["opens"], hi-lo))
+        window["bursts"]["opens"] = distribution(x["component_bounds"]["opens"] for x in maximum[lo:hi])
     return result
 
 
@@ -271,10 +277,20 @@ def coverage(rows, series):
 
 def _replicated(viewers):
     """Egress visual demand and ticks. Keep reverse and single upload separate."""
-    return {scenario: {window: {
+    totals = {scenario: {window: {
         key: sum(v[scenario]["windows"][window][key] for v in viewers)
         for key in ("base_tick_B", "detail_B", "opens", "total_B")}
-        for window in WINDOWS} for scenario in ("ideal", "no_report", "maximum")}
+        for window in WINDOWS} for scenario in ("ideal", "no_report")}
+    totals["maximum"] = {}
+    opens = [sum(p["component_bounds"]["opens"] for p in row)
+             for row in zip(*(v["maximum"]["pictures"] for v in viewers), strict=True)]
+    for label, (lo, hi) in WINDOWS.items():
+        windows = [v["maximum"]["windows"][label] for v in viewers]
+        bounds = {key: sum(w["component_bounds"][key] for w in windows)
+                  for key in windows[0]["component_bounds"]}
+        totals["maximum"][label] = dict(bounds, byte_winner_opens=sum(w["byte_winner_opens"] for w in windows),
+                                        bursts={"opens": distribution(opens[lo:hi])})
+    return totals
 
 
 def materialize(directory):
@@ -329,6 +345,8 @@ def materialize(directory):
                     doc = offers(rows, phase, masks, arm, v)
                     save(name, doc)
                     ledgers[name] = {k: dict(windows=value["windows"]) for k, value in doc.items()}
+                    ledgers[name]["maximum"]["pictures"] = [
+                        {"component_bounds": x["component_bounds"]} for x in doc["maximum"]["pictures"]]
                 names.append(name)
                 viewers.append(ledgers[name])
             entry.update(viewers=names, replicated=_replicated(viewers))

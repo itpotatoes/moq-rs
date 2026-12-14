@@ -14,9 +14,9 @@ FIXED = {
     PLAN/"I2/readiness/GAP.md": "e5b3b4f9fe82ecb2c9bcb921f678c083feaa5f7bf8ebe7c5be5bdf8abd28b9cb",
     DATA/"objects.csv": "9457dc406af5092a8113a45c346206136711a3c45c101619b2cde6725b7c4a7b",
     DATA/"key_numbers.json": "ddcad044f3b053eb1076a9df58002307276aa8d9cb8978821d7a9941bd83cfdd",
-    REPO/"i2/contracts/schema.json": "53d9726127ded552c47f4e124ab3fb0a1fb3c78e0fafc0dd2ac2e751ef49e97e",
+    REPO/"i2/contracts/schema.json": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
     REPO/"i2/contracts/definitions.json": "ef3a6bd6f8c4d6582219846ba3a851d99b783dfcb85e399a1ade48ddfc47140c",
-    REPO/"i2/contracts/CONTRACT.md": "477a3c7dead84bdd94386665c72ea0fd6faef7e79a0a53b000a9fa8496e2e161",
+    REPO/"i2/contracts/CONTRACT.md": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
 }
 
 

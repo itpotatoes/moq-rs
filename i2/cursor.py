@@ -14,6 +14,10 @@ from pathlib import Path
 from i1.common import digest, encode, require
 from i2 import order, plan, schema as c
 
+WHOLE_SLOT = c.Scope(None, None, None, None, None, ("slot",), True, None)
+PUBLICATION_US = 18_500_000
+MEDIA_START_US = 20_000_000
+
 
 @cache
 def _ids():
@@ -122,27 +126,45 @@ class State:
         p, a, d = self.pending, outcome.attempt, outcome.disposition
         require(p and outcome.permission_id == self.head and a.slot == order.comparison()[self.index].slot
                 and a.run == p.run and a.number == p.number, "foreign result")
-        require(outcome.finished_us >= p.launch_us, "result clock")
         self.pending = None
         self.head = _id(outcome)
         self.results.append(outcome)
         self.finished_us = outcome.finished_us
         if outcome.veto or not outcome.safe or not outcome.reaped:
             self.stopped = "veto_or_safety"
+        elif d.treatment == "fault" or "FAULT" in (d.verdict, d.worst_attempt):
+            self.stopped = "fault"
+        elif d.scope != WHOLE_SLOT:
+            self.stopped = "scoped_decision"
+        elif outcome.finished_us < p.launch_us:
+            self.stopped = "result_clock"
         elif d.entry == "unknown" or d.treatment != "verified":
             self.stopped = "unverified"
-        elif d.entry == "no" and self.number == 3:
-            self.stopped = "setup_exhausted"
-        elif not d.permitted:
-            self.stopped = "held"
         elif d.entry == "no":
-            if (d.next_action == "retry" and d.verdict == d.worst_attempt == "SETUP_RETRY"
-                    and outcome.withheld and outcome.zero_production and outcome.ordinary_setup
-                    and outcome.actual_media_us == 0 and not outcome.deviations):
+            proved = (d.l1 == "NA" and outcome.withheld and outcome.zero_production and outcome.ordinary_setup
+                      and outcome.actual_media_us == 0 and not outcome.deviations)
+            if "UNKNOWN" in (d.verdict, d.worst_attempt):
+                self.stopped = "unverified"
+            elif not proved:
+                self.stopped = "unproved_setup"
+            elif self.number == 3:
+                exhausted = (d.verdict == d.worst_attempt == "SETUP_EXHAUSTED"
+                             and d.next_action == "stop" and not d.permitted)
+                self.stopped = "setup_exhausted" if exhausted else "unproved_setup"
+            elif (d.permitted and d.next_action == "retry"
+                  and d.verdict == d.worst_attempt == "SETUP_RETRY"):
                 self.number += 1
             else:
                 self.stopped = "unproved_setup"
+        elif not d.permitted:
+            self.stopped = "held"
+        elif (outcome.finished_us < p.launch_us + PUBLICATION_US
+              or (outcome.actual_media_us and
+                  outcome.finished_us < p.launch_us + MEDIA_START_US + outcome.actual_media_us)
+              or (outcome.zero_production and (outcome.actual_media_us or d.verdict == "CLEAN"))):
+            self.stopped = "inconsistent_release"
         elif (d.next_action == "advance" and d.verdict in ("CLEAN", "OUTCOME", "UNKNOWN")
+              and d.worst_attempt == d.verdict
               and not outcome.withheld and not outcome.ordinary_setup):
             # An isolated endpoint gap or a proved terminal before byte one consumes the entry.
             self.index += 1

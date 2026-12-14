@@ -17,7 +17,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_namespace",
-        "input_or_action": "ASCII root namespace",
+        "input_or_action": "w1b_order_namespace",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -42,7 +42,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_namespace",
-        "input_or_action": "concurrent root",
+        "input_or_action": "w1b_order_reservation",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -67,7 +67,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_namespace",
-        "input_or_action": "decimal stream seeds",
+        "input_or_action": "w1b_order_derive",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -92,7 +92,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_namespace",
-        "input_or_action": "root and derived seed exclusions",
+        "input_or_action": "w1b_order_disjoint",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -117,7 +117,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_phases",
-        "input_or_action": "byte-ranked phase offsets",
+        "input_or_action": "w1b_order_phase",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -142,7 +142,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_phases",
-        "input_or_action": "partial final holds",
+        "input_or_action": "w1b_order_tail",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -167,7 +167,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "Ample rotation",
+        "input_or_action": "w1b_order_rotate",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -192,7 +192,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "even-block reversal",
+        "input_or_action": "w1b_order_reverse",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -217,7 +217,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "Step position triples",
+        "input_or_action": "w1b_order_triples",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -242,7 +242,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "Step second-half permutation",
+        "input_or_action": "w1b_order_permutation",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -267,7 +267,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "B versus C offsets",
+        "input_or_action": "w1b_order_offset",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -292,7 +292,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "shared reference IDs",
+        "input_or_action": "w1b_order_reference",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -317,7 +317,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_order",
-        "input_or_action": "serial slot identity",
+        "input_or_action": "w1b_order_entries",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -342,7 +342,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_balance",
-        "input_or_action": "registered precedence counts",
+        "input_or_action": "w1b_order_balance",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -367,7 +367,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Order.test_balance",
-        "input_or_action": "attempt ceiling",
+        "input_or_action": "w1b_order_budget",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -392,7 +392,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
-        "input_or_action": "design and metadata pins",
+        "input_or_action": "w1b_pins_fixed",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -417,7 +417,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
-        "input_or_action": "independent access record",
+        "input_or_action": "w1b_pins_exposure",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -442,7 +442,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_reviewed",
-        "input_or_action": "complete spike inventory",
+        "input_or_action": "w1b_pins_inventory",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -467,7 +467,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_reviewed",
-        "input_or_action": "external inventory review",
+        "input_or_action": "w1b_pins_verification",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -492,7 +492,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "unconditional segment draws",
+        "input_or_action": "w1b_plan_state",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -517,7 +517,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "speed-specific walks",
+        "input_or_action": "w1b_plan_walk",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -542,7 +542,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "three-step turn signs",
+        "input_or_action": "w1b_plan_turn",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -567,7 +567,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "fixed personal offsets",
+        "input_or_action": "w1b_plan_offsets",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -592,7 +592,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "S ordered distinct mask",
+        "input_or_action": "w1b_plan_shared",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -617,7 +617,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "consecutive overlap",
+        "input_or_action": "w1b_plan_overlap",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -642,7 +642,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_walks",
-        "input_or_action": "raw mask digest",
+        "input_or_action": "w1b_plan_mask_digest",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -667,7 +667,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_inherited",
-        "input_or_action": "I1 prefix input",
+        "input_or_action": "w1b_plan_inherited",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -692,7 +692,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_inherited",
-        "input_or_action": "readiness truth isolation",
+        "input_or_action": "w1b_plan_ready",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -717,7 +717,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "one shared catalogue",
+        "input_or_action": "w1b_plan_upload",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -742,7 +742,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "report suffix inventory",
+        "input_or_action": "w1b_plan_suffix",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -767,7 +767,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "one-copy upload schedule",
+        "input_or_action": "w1b_plan_source_schedule",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -792,7 +792,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "per-viewer potential clones",
+        "input_or_action": "w1b_plan_clone",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -817,7 +817,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_inherited",
-        "input_or_action": "local producer excludes upstream",
+        "input_or_action": "w1b_plan_pressure",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -842,7 +842,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "scheduled occupancy",
+        "input_or_action": "w1b_plan_occupancy",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -867,7 +867,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_catalogue",
-        "input_or_action": "scheduled lengths",
+        "input_or_action": "w1b_plan_scheduled",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -892,7 +892,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "epoch pin",
+        "input_or_action": "w1b_plan_clock",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -917,7 +917,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "profile and edge handoff",
+        "input_or_action": "w1b_plan_service",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -942,7 +942,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "run-scoped media namespace",
+        "input_or_action": "w1b_plan_namespace",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -967,7 +967,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "run-scoped report namespace",
+        "input_or_action": "w1b_plan_reports",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -992,7 +992,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "exclusive request limit",
+        "input_or_action": "w1b_plan_limit",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1017,7 +1017,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "SUB and persistent report map",
+        "input_or_action": "w1b_plan_bindings",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1042,7 +1042,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "allowed relay peers",
+        "input_or_action": "w1b_plan_peers",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1067,7 +1067,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "client routing",
+        "input_or_action": "w1b_plan_route",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1092,7 +1092,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_roles",
-        "input_or_action": "hidden suffix isolation",
+        "input_or_action": "w1b_plan_detach",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1117,7 +1117,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_reject",
-        "input_or_action": "canonical role schema",
+        "input_or_action": "w1b_plan_version",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1142,7 +1142,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_reject",
-        "input_or_action": "role input hash",
+        "input_or_action": "w1b_plan_digest",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1167,7 +1167,7 @@
       "dependency": {
         "check_class": "treatment_validity",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_reject",
-        "input_or_action": "raw triple input",
+        "input_or_action": "w1b_plan_bits",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1192,7 +1192,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
-        "input_or_action": "one-read evidence",
+        "input_or_action": "w1b_plan_one_read",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1217,7 +1217,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
-        "input_or_action": "descriptor write seal",
+        "input_or_action": "w1b_plan_seal",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1242,7 +1242,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
-        "input_or_action": "private archive completeness",
+        "input_or_action": "w1b_plan_archive",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1267,7 +1267,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
-        "input_or_action": "master binds reviewed build",
+        "input_or_action": "w1b_plan_master",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1292,7 +1292,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
-        "input_or_action": "private archive verification",
+        "input_or_action": "w1b_plan_restore",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1317,7 +1317,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_masks",
-        "input_or_action": "weighted ordered pairs",
+        "input_or_action": "w1b_offers_marginal",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1342,7 +1342,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "ring halo wrap",
+        "input_or_action": "w1b_offers_halo",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1367,7 +1367,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "first-base exception",
+        "input_or_action": "w1b_offers_quorum",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1392,7 +1392,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "BLIND numeric ties",
+        "input_or_action": "w1b_offers_blind",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1417,7 +1417,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "whole enhancement equality",
+        "input_or_action": "w1b_offers_equality",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1442,7 +1442,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "skip oversize and continue",
+        "input_or_action": "w1b_offers_skip",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1467,7 +1467,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "eight-layer U fallback",
+        "input_or_action": "w1b_offers_fallback",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1492,7 +1492,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_membership",
-        "input_or_action": "odd split and overhead",
+        "input_or_action": "w1b_offers_split",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1517,7 +1517,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_masks",
-        "input_or_action": "nearest-rank tails",
+        "input_or_action": "w1b_offers_rank",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1542,7 +1542,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "gross rates and ratios",
+        "input_or_action": "w1b_offers_rates",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1567,7 +1567,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "episode startup replacement",
+        "input_or_action": "w1b_offers_startup",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1592,7 +1592,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "replicated egress",
+        "input_or_action": "w1b_offers_egress",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1617,7 +1617,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "per-picture bound",
+        "input_or_action": "w1b_offers_bound",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1642,7 +1642,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "continuous fallback",
+        "input_or_action": "w1b_offers_continuous",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1667,7 +1667,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_episodes",
-        "input_or_action": "refresh winner and held mask",
+        "input_or_action": "w1b_offers_held",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1692,7 +1692,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_fresh_fast_and_suffix",
-        "input_or_action": "ideal pre-anchor winner",
+        "input_or_action": "w1b_offers_fresh",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1717,7 +1717,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_episodes",
-        "input_or_action": "pointwise maximum envelope",
+        "input_or_action": "w1b_offers_maximum",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1742,7 +1742,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_episodes",
-        "input_or_action": "no-report fallback ledger",
+        "input_or_action": "w1b_offers_missing",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1767,7 +1767,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_episodes",
-        "input_or_action": "windowed turnover",
+        "input_or_action": "w1b_offers_turnover",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1792,7 +1792,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_episodes",
-        "input_or_action": "exact cap ratios",
+        "input_or_action": "w1b_offers_window",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1805,7 +1805,7 @@
     {
       "id": "w1b_offers_age",
       "path": "i2/offers.py",
-      "line": 262,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "masks[i-1])[0]",
@@ -1817,7 +1817,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_ceilings",
-        "input_or_action": "ceiling sensitivity",
+        "input_or_action": "w1b_offers_age",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1842,7 +1842,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_names",
-        "input_or_action": "ideal SUB vacant retention",
+        "input_or_action": "w1b_offers_retention",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1855,7 +1855,7 @@
     {
       "id": "w1b_offers_shared_inputs",
       "path": "i2/offers.py",
-      "line": 334,
+      "line": 352,
       "matches": 1,
       "occurrence": 0,
       "before": "entry.update(viewers=names,",
@@ -1867,7 +1867,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Preflight.test_archive",
-        "input_or_action": "slot ledger links",
+        "input_or_action": "w1b_offers_shared_inputs",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1880,7 +1880,7 @@
     {
       "id": "w1b_offers_post_seal",
       "path": "i2/offers.py",
-      "line": 354,
+      "line": 372,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(path.read_bytes()) == checksum",
@@ -1892,7 +1892,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Preflight.test_archive",
-        "input_or_action": "sealed member hash",
+        "input_or_action": "w1b_offers_post_seal",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -1905,7 +1905,7 @@
     {
       "id": "w1b_cursor_pin",
       "path": "i2/cursor.py",
-      "line": 34,
+      "line": 38,
       "matches": 1,
       "occurrence": 0,
       "before": "self.order_sha256 == digest(encode(order.document()))",
@@ -1917,7 +1917,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
-        "input_or_action": "immutable order pin",
+        "input_or_action": "w1b_cursor_pin",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1930,7 +1930,7 @@
     {
       "id": "w1b_cursor_series",
       "path": "i2/cursor.py",
-      "line": 211,
+      "line": 233,
       "matches": 1,
       "occurrence": 0,
       "before": "f.readline() == self.series.dumps()",
@@ -1942,7 +1942,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
-        "input_or_action": "series identity on restart",
+        "input_or_action": "w1b_cursor_series",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1955,7 +1955,7 @@
     {
       "id": "w1b_cursor_head",
       "path": "i2/cursor.py",
-      "line": 227,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "state.head == trusted_head",
@@ -1967,7 +1967,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
-        "input_or_action": "external history digest",
+        "input_or_action": "w1b_cursor_head",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1980,7 +1980,7 @@
     {
       "id": "w1b_cursor_directory",
       "path": "i2/cursor.py",
-      "line": 220,
+      "line": 242,
       "matches": 1,
       "occurrence": 0,
       "before": "dirs == state.used",
@@ -1992,7 +1992,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
-        "input_or_action": "orphan attempt inventory",
+        "input_or_action": "w1b_cursor_directory",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2005,7 +2005,7 @@
     {
       "id": "w1b_cursor_lock",
       "path": "i2/cursor.py",
-      "line": 208,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)",
@@ -2017,7 +2017,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_serial",
-        "input_or_action": "exclusive serial callback",
+        "input_or_action": "w1b_cursor_lock",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2030,7 +2030,7 @@
     {
       "id": "w1b_cursor_next",
       "path": "i2/cursor.py",
-      "line": 109,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "p.slot_id == _ids()[self.index]",
@@ -2042,7 +2042,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
-        "input_or_action": "slot ordering",
+        "input_or_action": "w1b_cursor_next",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2055,7 +2055,7 @@
     {
       "id": "w1b_cursor_number",
       "path": "i2/cursor.py",
-      "line": 109,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "p.number == self.number <= 3",
@@ -2067,7 +2067,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
-        "input_or_action": "setup number",
+        "input_or_action": "w1b_cursor_number",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2080,7 +2080,7 @@
     {
       "id": "w1b_cursor_permission",
       "path": "i2/cursor.py",
-      "line": 108,
+      "line": 112,
       "matches": 1,
       "occurrence": 0,
       "before": "p.previous == self.head",
@@ -2092,7 +2092,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
-        "input_or_action": "one-step permission chain",
+        "input_or_action": "w1b_cursor_permission",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2105,7 +2105,7 @@
     {
       "id": "w1b_cursor_review",
       "path": "i2/cursor.py",
-      "line": 110,
+      "line": 114,
       "matches": 1,
       "occurrence": 0,
       "before": "p.review_sha256 not in self.reviews",
@@ -2117,7 +2117,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
-        "input_or_action": "review reuse",
+        "input_or_action": "w1b_cursor_review",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2130,7 +2130,7 @@
     {
       "id": "w1b_cursor_overlap",
       "path": "i2/cursor.py",
-      "line": 111,
+      "line": 115,
       "matches": 1,
       "occurrence": 0,
       "before": "p.launch_us > self.finished_us",
@@ -2142,7 +2142,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
-        "input_or_action": "no overlap",
+        "input_or_action": "w1b_cursor_overlap",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2155,7 +2155,7 @@
     {
       "id": "w1b_cursor_veto",
       "path": "i2/cursor.py",
-      "line": 114,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "self.stopped = \"veto\"",
@@ -2167,7 +2167,7 @@
       "dependency": {
         "check_class": "safety_stop",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_veto",
-        "input_or_action": "persisted veto",
+        "input_or_action": "w1b_cursor_veto",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2180,7 +2180,7 @@
     {
       "id": "w1b_cursor_pending",
       "path": "i2/cursor.py",
-      "line": 88,
+      "line": 92,
       "matches": 1,
       "occurrence": 0,
       "before": "and not self.pending and",
@@ -2192,7 +2192,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_crash",
-        "input_or_action": "incomplete reservation blocks restart",
+        "input_or_action": "w1b_cursor_pending",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2205,7 +2205,7 @@
     {
       "id": "w1b_cursor_durable",
       "path": "i2/cursor.py",
-      "line": 236,
+      "line": 258,
       "matches": 1,
       "occurrence": 0,
       "before": "_append(self.journal, b\"P \" + permission.dumps())",
@@ -2217,7 +2217,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_crash",
-        "input_or_action": "reserve before invocation",
+        "input_or_action": "w1b_cursor_durable",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2230,7 +2230,7 @@
     {
       "id": "w1b_cursor_outcome",
       "path": "i2/cursor.py",
-      "line": 123,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome.permission_id == self.head",
@@ -2242,7 +2242,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_wrong_result",
-        "input_or_action": "external result binding",
+        "input_or_action": "w1b_cursor_outcome",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2255,7 +2255,7 @@
     {
       "id": "w1b_cursor_safety",
       "path": "i2/cursor.py",
-      "line": 130,
+      "line": 133,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome.veto or not outcome.safe or not outcome.reaped",
@@ -2267,7 +2267,7 @@
       "dependency": {
         "check_class": "safety_stop",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_stops",
-        "input_or_action": "safety stop",
+        "input_or_action": "w1b_cursor_safety",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2280,7 +2280,7 @@
     {
       "id": "w1b_cursor_cleanup",
       "path": "i2/cursor.py",
-      "line": 130,
+      "line": 133,
       "matches": 1,
       "occurrence": 0,
       "before": "or not outcome.reaped:",
@@ -2292,7 +2292,7 @@
       "dependency": {
         "check_class": "safety_stop",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_stops",
-        "input_or_action": "reap requirement",
+        "input_or_action": "w1b_cursor_cleanup",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2305,7 +2305,7 @@
     {
       "id": "w1b_cursor_treatment",
       "path": "i2/cursor.py",
-      "line": 132,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "or d.treatment != \"verified\"",
@@ -2317,7 +2317,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_stops",
-        "input_or_action": "treatment uncertainty",
+        "input_or_action": "w1b_cursor_treatment",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2330,7 +2330,7 @@
     {
       "id": "w1b_cursor_unknown",
       "path": "i2/cursor.py",
-      "line": 132,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "d.entry == \"unknown\" or",
@@ -2342,7 +2342,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_stops",
-        "input_or_action": "uncertain entry",
+        "input_or_action": "w1b_cursor_unknown",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2355,7 +2355,7 @@
     {
       "id": "w1b_cursor_hold",
       "path": "i2/cursor.py",
-      "line": 136,
+      "line": 159,
       "matches": 1,
       "occurrence": 0,
       "before": "elif not d.permitted:",
@@ -2367,7 +2367,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_stops",
-        "input_or_action": "external hold",
+        "input_or_action": "w1b_cursor_hold",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2380,7 +2380,7 @@
     {
       "id": "w1b_cursor_retry",
       "path": "i2/cursor.py",
-      "line": 140,
+      "line": 144,
       "matches": 1,
       "occurrence": 0,
       "before": "and outcome.withheld and outcome.zero_production",
@@ -2392,7 +2392,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
-        "input_or_action": "zero production",
+        "input_or_action": "w1b_cursor_retry",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2405,7 +2405,7 @@
     {
       "id": "w1b_cursor_withheld",
       "path": "i2/cursor.py",
-      "line": 140,
+      "line": 144,
       "matches": 1,
       "occurrence": 0,
       "before": "and outcome.withheld and outcome.zero_production",
@@ -2417,7 +2417,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
-        "input_or_action": "affirmative withholding",
+        "input_or_action": "w1b_cursor_withheld",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2430,7 +2430,7 @@
     {
       "id": "w1b_cursor_ordinary",
       "path": "i2/cursor.py",
-      "line": 140,
+      "line": 144,
       "matches": 1,
       "occurrence": 0,
       "before": "and outcome.zero_production and outcome.ordinary_setup",
@@ -2442,7 +2442,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
-        "input_or_action": "ordinary setup cause",
+        "input_or_action": "w1b_cursor_ordinary",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2455,11 +2455,11 @@
     {
       "id": "w1b_cursor_exhaustion",
       "path": "i2/cursor.py",
-      "line": 134,
+      "line": 150,
       "matches": 1,
       "occurrence": 0,
-      "before": "and self.number == 3:",
-      "after": "and self.number == 4:",
+      "before": "elif self.number == 3:",
+      "after": "elif self.number == 4:",
       "control_keys": "py",
       "assertion": "i2.tests.plan.test_cursor.CursorTests.test_exhaustion",
       "reason": "third try exhausted",
@@ -2467,7 +2467,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_exhaustion",
-        "input_or_action": "third try exhausted",
+        "input_or_action": "w1b_cursor_exhaustion",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2480,7 +2480,7 @@
     {
       "id": "w1b_cursor_advance",
       "path": "i2/cursor.py",
-      "line": 145,
+      "line": 166,
       "matches": 1,
       "occurrence": 0,
       "before": "\"CLEAN\", \"OUTCOME\", \"UNKNOWN\"",
@@ -2492,7 +2492,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-        "input_or_action": "terminal consumes entry",
+        "input_or_action": "w1b_cursor_advance",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2505,7 +2505,7 @@
     {
       "id": "w1b_cursor_deviation",
       "path": "i2/cursor.py",
-      "line": 101,
+      "line": 105,
       "matches": 1,
       "occurrence": 0,
       "before": "for d in o.deviations",
@@ -2517,7 +2517,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-        "input_or_action": "deviation inventory",
+        "input_or_action": "w1b_cursor_deviation",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2530,7 +2530,7 @@
     {
       "id": "w1b_cursor_result_log",
       "path": "i2/cursor.py",
-      "line": 128,
+      "line": 131,
       "matches": 1,
       "occurrence": 0,
       "before": "self.results.append(outcome)",
@@ -2542,7 +2542,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-        "input_or_action": "retained result inventory",
+        "input_or_action": "w1b_cursor_result_log",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2555,7 +2555,7 @@
     {
       "id": "w1b_cursor_unstarted",
       "path": "i2/cursor.py",
-      "line": 102,
+      "line": 106,
       "matches": 1,
       "occurrence": 0,
       "before": "if k not in started",
@@ -2567,7 +2567,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_exhaustion",
-        "input_or_action": "unstarted suffix",
+        "input_or_action": "w1b_cursor_unstarted",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2592,7 +2592,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_names",
-        "input_or_action": "first-base excluded from SUB control",
+        "input_or_action": "w1b_offers_exception",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -2617,7 +2617,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_names",
-        "input_or_action": "cyclic remove and add order",
+        "input_or_action": "w1b_offers_cyclic",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -2642,7 +2642,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_offers.Arithmetic.test_sizing",
-        "input_or_action": "ALLBASE admission counts",
+        "input_or_action": "w1b_offers_admitted",
         "direction": "all",
         "viewer": "all",
         "interval": "preflight",
@@ -2655,7 +2655,7 @@
     {
       "id": "w1b_cursor_settled",
       "path": "i2/cursor.py",
-      "line": 246,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "_append(self.journal, b\"R \" + outcome.dumps())",
@@ -2667,7 +2667,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_retained",
-        "input_or_action": "persist outcome before next permission",
+        "input_or_action": "w1b_cursor_settled",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2680,7 +2680,7 @@
     {
       "id": "w1b_cursor_finish_head",
       "path": "i2/cursor.py",
-      "line": 127,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
       "before": "self.head = _id(outcome)",
@@ -2692,7 +2692,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_cursor.CursorTests.test_retained",
-        "input_or_action": "chain outcome to next permission",
+        "input_or_action": "w1b_cursor_finish_head",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2700,6 +2700,2656 @@
           "series"
         ],
         "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_cursor_slot_match",
+      "path": "i2/cursor.py",
+      "line": 127,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "a.slot == order.comparison()[self.index].slot",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "reason": "Bind returned slot",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+        "input_or_action": "w1b_cursor_slot_match",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_run_match",
+      "path": "i2/cursor.py",
+      "line": 128,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "a.run == p.run",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "reason": "Bind returned run",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+        "input_or_action": "w1b_cursor_run_match",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_try_match",
+      "path": "i2/cursor.py",
+      "line": 128,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "a.number == p.number",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "reason": "Bind returned attempt number",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+        "input_or_action": "w1b_cursor_try_match",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_callback",
+      "path": "i2/cursor.py",
+      "line": 254,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "require(type(permission) is Permission and callable(callback), \"external permission and callback\")",
+      "after": "require(permission is not None, \"not None\")",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "reason": "Validate callback before reserving",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+        "input_or_action": "w1b_cursor_callback",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_flush",
+      "path": "i2/cursor.py",
+      "line": 192,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "f.flush()\n        os.fsync(f.fileno())",
+      "after": "os.fsync(f.fileno())",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+      "reason": "Flush journal before sync",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+        "input_or_action": "w1b_cursor_flush",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_sync",
+      "path": "i2/cursor.py",
+      "line": 193,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "os.fsync(f.fileno())\n\n\ndef _sync",
+      "after": "pass\n\n\ndef _sync",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+      "reason": "Sync journal before callback and settlement return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+        "input_or_action": "w1b_cursor_sync",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_clock",
+      "path": "i2/cursor.py",
+      "line": 139,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "elif outcome.finished_us < p.launch_us:",
+      "after": "elif False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Retain a prelaunch clock error",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_publication",
+      "path": "i2/cursor.py",
+      "line": 161,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outcome.finished_us < p.launch_us + PUBLICATION_US",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Earliest possible publication",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_publication",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_publication_inclusive",
+      "path": "i2/cursor.py",
+      "line": 161,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "< p.launch_us + PUBLICATION_US",
+      "after": "<= p.launch_us + PUBLICATION_US",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Inclusive publication boundary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_publication_inclusive",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_media_clock",
+      "path": "i2/cursor.py",
+      "line": 163,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outcome.finished_us < p.launch_us + MEDIA_START_US + outcome.actual_media_us",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Elapsed production after t0",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_media_clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_media_inclusive",
+      "path": "i2/cursor.py",
+      "line": 163,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "< p.launch_us + MEDIA_START_US",
+      "after": "<= p.launch_us + MEDIA_START_US",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Inclusive elapsed media bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_media_inclusive",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_produced",
+      "path": "i2/cursor.py",
+      "line": 164,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outcome.actual_media_us or d.verdict",
+      "after": "False or d.verdict",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Positive duration conflicts with zero production",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_produced",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_clean_zero",
+      "path": "i2/cursor.py",
+      "line": 164,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "or d.verdict == \"CLEAN\"",
+      "after": "or False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "reason": "Zero production contradicts clean entry",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+        "input_or_action": "w1b_cursor_clean_zero",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_global",
+      "path": "i2/cursor.py",
+      "line": 137,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.scope != WHOLE_SLOT",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Whole-slot progression decision",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_global",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_no_l1",
+      "path": "i2/cursor.py",
+      "line": 144,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.l1 == \"NA\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "No L1 outside entry",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_no_l1",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_worst_entry",
+      "path": "i2/cursor.py",
+      "line": 167,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and d.worst_attempt == d.verdict",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Entry agrees with attempt verdict",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_worst_entry",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_setup_worst",
+      "path": "i2/cursor.py",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_RETRY\"",
+      "after": "d.verdict == \"SETUP_RETRY\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Setup worst flag",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_setup_worst",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_setup_verdict",
+      "path": "i2/cursor.py",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_RETRY\"",
+      "after": "d.worst_attempt == \"SETUP_RETRY\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Setup verdict",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_setup_verdict",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_retry_class",
+      "path": "i2/cursor.py",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_RETRY\"",
+      "after": "d.verdict == d.worst_attempt",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Setup retry class",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_retry_class",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_retry_action",
+      "path": "i2/cursor.py",
+      "line": 154,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.next_action == \"retry\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Explicit retry decision",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_retry_action",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_advance_action",
+      "path": "i2/cursor.py",
+      "line": 166,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.next_action == \"advance\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Explicit advancement decision",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_advance_action",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_entered_withheld",
+      "path": "i2/cursor.py",
+      "line": 168,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not outcome.withheld and not outcome.ordinary_setup",
+      "after": "not outcome.ordinary_setup",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Exclude withholding after release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_entered_withheld",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_entered_setup",
+      "path": "i2/cursor.py",
+      "line": 168,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not outcome.withheld and not outcome.ordinary_setup",
+      "after": "not outcome.withheld",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "reason": "Exclude setup after release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+        "input_or_action": "w1b_cursor_entered_setup",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_fault",
+      "path": "i2/cursor.py",
+      "line": 135,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"FAULT\" in (d.verdict, d.worst_attempt)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Fault before exhaustion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_fault",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_unknown",
+      "path": "i2/cursor.py",
+      "line": 146,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"UNKNOWN\" in (d.verdict, d.worst_attempt)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Uncertainty before exhaustion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_unknown",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_proof",
+      "path": "i2/cursor.py",
+      "line": 148,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "elif not proved:",
+      "after": "elif not proved and self.number != 3:",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Withholding proof on third attempt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_proof",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_stop",
+      "path": "i2/cursor.py",
+      "line": 152,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.next_action == \"stop\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Explicit stop on exhaustion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_stop",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_permission",
+      "path": "i2/cursor.py",
+      "line": 152,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and not d.permitted)",
+      "after": "and True)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Exhaustion forbids further permission",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_permission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_verdict",
+      "path": "i2/cursor.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_EXHAUSTED\"",
+      "after": "d.worst_attempt == \"SETUP_EXHAUSTED\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Explicit exhausted verdict",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_verdict",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_worst",
+      "path": "i2/cursor.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_EXHAUSTED\"",
+      "after": "d.verdict == \"SETUP_EXHAUSTED\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Exhausted worst flag",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_worst",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_third_class",
+      "path": "i2/cursor.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict == d.worst_attempt == \"SETUP_EXHAUSTED\"",
+      "after": "d.verdict == d.worst_attempt",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Third retry cannot certify exhaustion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_third_class",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_retry_permission",
+      "path": "i2/cursor.py",
+      "line": 154,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.permitted and d.next_action == \"retry\"",
+      "after": "d.next_action == \"retry\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "reason": "Positive retry permission",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+        "input_or_action": "w1b_cursor_retry_permission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_no_duration",
+      "path": "i2/cursor.py",
+      "line": 145,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outcome.actual_media_us == 0",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "reason": "Zero setup duration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+        "input_or_action": "w1b_cursor_no_duration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_cursor_no_deviation",
+      "path": "i2/cursor.py",
+      "line": 145,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and not outcome.deviations",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "reason": "Ordinary setup without deviations",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+        "input_or_action": "w1b_cursor_no_deviation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_plan_reread",
+      "path": "i2/plan.py",
+      "line": 205,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "raw = f.read(65537)",
+      "after": "raw = f.read(65537)\n        f.seek(0)\n        raw = f.read(65537)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_inputs.Inputs.test_private",
+      "reason": "Exactly one descriptor read",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
+        "input_or_action": "w1b_plan_reread",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_plan_rewind",
+      "path": "i2/plan.py",
+      "line": 205,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "raw = f.read(65537)",
+      "after": "raw = f.read(65537)\n        f.seek(0)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_inputs.Inputs.test_private",
+      "reason": "No role descriptor rewind",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Inputs.test_private",
+        "input_or_action": "w1b_plan_rewind",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_byte_picture",
+      "path": "i2/offers.py",
+      "line": 231,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "byte_winner_opens=peak[\"opens\"]",
+      "after": "byte_winner_opens=0",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Record opens of picture byte witness",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_byte_picture",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_byte_window",
+      "path": "i2/offers.py",
+      "line": 245,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "window[\"byte_winner_opens\"] = window[\"opens\"]",
+      "after": "window[\"byte_winner_opens\"] = 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Record opens of window byte witness",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_byte_window",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_window_bound",
+      "path": "i2/offers.py",
+      "line": 246,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "window[\"opens\"] = window[\"component_bounds\"][\"opens\"]",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Independent window opens bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_window_bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_window_streams",
+      "path": "i2/offers.py",
+      "line": 247,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "30*window[\"opens\"]",
+      "after": "30*window[\"byte_winner_opens\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Maximum stream rate",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_window_streams",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_window_dist",
+      "path": "i2/offers.py",
+      "line": 248,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "distribution(x[\"component_bounds\"][\"opens\"] for x in maximum",
+      "after": "distribution(x[\"opens\"] for x in maximum",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Window opens distribution from pointwise maxima",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_window_dist",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_base_tick_bound",
+      "path": "i2/offers.py",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"base_B\", \"base_tick_B\", \"detail_B\", \"total_B\")",
+      "after": "\"base_B\", \"detail_B\", \"total_B\")",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "reason": "Independent base and tick bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+        "input_or_action": "w1b_offers_base_tick_bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_rep_bound",
+      "path": "i2/offers.py",
+      "line": 289,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sum(w[\"component_bounds\"][key] for w in windows)",
+      "after": "sum(w[key] for w in windows)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "reason": "Replicate independent component bounds",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+        "input_or_action": "w1b_offers_rep_bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_rep_opens",
+      "path": "i2/offers.py",
+      "line": 285,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sum(p[\"component_bounds\"][\"opens\"] for p in row)",
+      "after": "sum(p[\"opens\"] for p in row)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "reason": "Replicate per-picture opens",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+        "input_or_action": "w1b_offers_rep_opens",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_rep_dist",
+      "path": "i2/offers.py",
+      "line": 292,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "distribution(opens[lo:hi])",
+      "after": "distribution(opens)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "reason": "Window replicated opens distribution",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+        "input_or_action": "w1b_offers_rep_dist",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_rep_winner",
+      "path": "i2/offers.py",
+      "line": 291,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sum(w[\"byte_winner_opens\"] for w in windows)",
+      "after": "sum(w[\"opens\"] for w in windows)",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "reason": "Keep replicated byte-witness opens",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+        "input_or_action": "w1b_offers_rep_winner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_fast",
+      "path": "i2/offers.py",
+      "line": 342,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "arm = slot.arm if v == 0 or slot.arm == c.Arm.FRESH else c.Arm.L1",
+      "after": "arm = slot.arm if v == 0 or slot.arm == c.Arm.RELAY else c.Arm.L1",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Preflight.test_archive",
+      "reason": "Fast FRESH and RELAY file routing",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Preflight.test_archive",
+        "input_or_action": "w1b_offers_fast",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_offers_material_bounds",
+      "path": "i2/offers.py",
+      "line": 349,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "{\"component_bounds\": x[\"component_bounds\"]} for x in doc",
+      "after": "{\"component_bounds\": dict(opens=0)} for x in doc",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_offers.Preflight.test_archive",
+      "reason": "Preserve maximum opens in materialized ledger",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_offers.Preflight.test_archive",
+        "input_or_action": "w1b_offers_material_bounds",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_dispatch_dependency",
+      "path": "i2/contracts/dispatch.py",
+      "line": 168,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tier % 2 or tier-1 in self.layers",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "reason": "Require base for enhancement",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+        "input_or_action": "w1b_dispatch_dependency",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_dispatch_padding",
+      "path": "i2/contracts/dispatch.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.eligible_words[-1] < 16",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_evidence",
+      "reason": "Clear history padding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
+        "input_or_action": "w1b_dispatch_padding",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_receipt",
+      "path": "i2/contracts/evidence.py",
+      "line": 378,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.receipt.work.logical == self.key",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_evidence",
+      "reason": "Bind proof to logical member",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_evidence",
+        "input_or_action": "w1b_evidence_receipt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_wire_initiator",
+      "path": "i2/contracts/wire.py",
+      "line": 106,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.initiator in directions",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Control initiator endpoint",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_initiator",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_sender",
+      "path": "i2/contracts/wire.py",
+      "line": 106,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.sender in directions",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Control sender endpoint",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_sender",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_request",
+      "path": "i2/contracts/wire.py",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(ref.request is None) == (self.action == \"setup\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Setup without allocated request",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_request",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_namespace",
+      "path": "i2/contracts/wire.py",
+      "line": 132,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ref.initiator == \"source_to_relay\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Source namespace direction",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_namespace",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_zero",
+      "path": "i2/contracts/wire.py",
+      "line": 132,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ref.request == 0",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Namespace request zero",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_zero",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_blocked",
+      "path": "i2/contracts/wire.py",
+      "line": 133,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.stage == \"blocked\" or",
+      "after": "False or",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Allocation blocked before binding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_blocked",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_unbound",
+      "path": "i2/contracts/wire.py",
+      "line": 133,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.action in (\"setup\", \"requests_blocked\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Blocked notification without a binding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_unbound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_binding",
+      "path": "i2/contracts/wire.py",
+      "line": 136,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(ref.session, ref.initiator, ref.request) ==\n                    (binding.session, binding.initiator, binding.request)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Control reference joins live request",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_binding",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_sent",
+      "path": "i2/contracts/wire.py",
+      "line": 117,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"encode_failed\", \"decode\", \"response\"",
+      "after": "\"encode_failed\", \"sent\", \"decode\", \"response\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Reject ambiguous sent evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_sent",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_published",
+      "path": "i2/contracts/wire.py",
+      "line": 158,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "_visual_high_water(self.high_water)\n        require(self.location",
+      "after": "require(self.location",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "reason": "Check serving publication maximum",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+        "input_or_action": "w1b_wire_published",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_installed",
+      "path": "i2/contracts/wire.py",
+      "line": 189,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "_visual_high_water(self.high_water)\n        expected",
+      "after": "expected",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "reason": "Check frozen installation maximum",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+        "input_or_action": "w1b_wire_installed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_catalogue",
+      "path": "i2/contracts/wire.py",
+      "line": 141,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "h.group < 420",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "reason": "Visual catalogue end",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+        "input_or_action": "w1b_wire_catalogue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_object",
+      "path": "i2/contracts/wire.py",
+      "line": 141,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "h.object == 0",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "reason": "Visual object zero",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+        "input_or_action": "w1b_wire_object",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_obstruction",
+      "path": "i2/contracts/evidence.py",
+      "line": 367,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"signed_gap\", \"unknown\"",
+      "after": "\"signed_gap\", \"unknown\", \"tile_choice\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "reason": "Closed first obstruction vocabulary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+        "input_or_action": "w1b_evidence_obstruction",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_evidence_datagram",
+      "path": "i2/contracts/evidence.py",
+      "line": 212,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(self.proxy_seq is None) == (self.action in (\"tx\", \"rx\"))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Common order for proxy packet work",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_datagram",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_observed",
+      "path": "i2/contracts/evidence.py",
+      "line": 242,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.exercise in (\"missing\", \"NA\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Missing return cannot count as active",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_observed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_cause_absent",
+      "path": "i2/contracts/evidence.py",
+      "line": 242,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and p is None",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Missing clock cannot attest a return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_cause_absent",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_timer_order",
+      "path": "i2/contracts/evidence.py",
+      "line": 244,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.proxy_seq is not None",
+      "after": "self.proxy_seq is not None or self.action == \"edge\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Timer return sequence required",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_timer_order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_poll_evidence",
+      "path": "i2/contracts/evidence.py",
+      "line": 245,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(p is not None) == (self.action in (\"wake\", \"interruption\"))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Poll evidence for observed wake",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_poll_evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_sequence",
+      "path": "i2/contracts/evidence.py",
+      "line": 247,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.decision_seq < self.proxy_seq",
+      "after": "p.decision_seq <= self.proxy_seq",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Poll ID precedes return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_decision",
+      "path": "i2/contracts/evidence.py",
+      "line": 248,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.decision_us <= p.pre_poll_us <= self.actual_us",
+      "after": "p.pre_poll_us <= self.actual_us",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Decision before pre-poll clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_decision",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_return",
+      "path": "i2/contracts/evidence.py",
+      "line": 248,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.decision_us <= p.pre_poll_us <= self.actual_us",
+      "after": "p.decision_us <= p.pre_poll_us",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Pre-poll before return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_return",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_interrupt",
+      "path": "i2/contracts/evidence.py",
+      "line": 249,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(p.cause == \"interrupted\") == (self.action == \"interruption\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Interruption cause and action",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_interrupt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_due_timeout",
+      "path": "i2/contracts/evidence.py",
+      "line": 252,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.timeout_us is None",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "No timeout when due",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_due_timeout",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_due_cause",
+      "path": "i2/contracts/evidence.py",
+      "line": 252,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.cause == \"recheck\" and",
+      "after": "True and",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Recheck without sleeping",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_due_cause",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_sleep_cause",
+      "path": "i2/contracts/evidence.py",
+      "line": 254,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.cause != \"recheck\" and",
+      "after": "True and",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Positive timeout requires poll",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_sleep_cause",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_timeout",
+      "path": "i2/contracts/evidence.py",
+      "line": 254,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.timeout_us == remaining",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Actual programmed timeout",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_timeout",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_expired",
+      "path": "i2/contracts/evidence.py",
+      "line": 255,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.actual_us >= self.requested_us",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "No early expiration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_expired",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_slip",
+      "path": "i2/contracts/evidence.py",
+      "line": 259,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.poll and self.poll.cause == \"expired\"",
+      "after": "self.poll",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Only expiration contributes slip",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_slip",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_duration",
+      "path": "i2/contracts/evidence.py",
+      "line": 260,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "return self.actual_us - self.requested_us",
+      "after": "return 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Compute signed expiration slip",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_evidence_duration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_schema_clock",
+      "path": "i2/schema.py",
+      "line": 107,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.at_us == r.actual_us",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "reason": "Event stamp equals actual wake",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+        "input_or_action": "w1b_schema_clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_evidence_tag",
+      "path": "i2/contracts/evidence.py",
+      "line": 303,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d[\"input_or_action\"] == hook[\"id\"]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Canonical action tag",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_tag",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_interval",
+      "path": "i2/contracts/evidence.py",
+      "line": 304,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d[\"interval\"] in (\"attempt\", \"preflight\", \"series\", \"through_D\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Registered interval vocabulary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_interval",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_map",
+      "path": "i2/contracts/evidence.py",
+      "line": 305,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"v0\": 0, \"v1\": 1",
+      "after": "\"v0\": 1, \"v1\": 1",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Map viewer scope",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_map",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_direction",
+      "path": "i2/contracts/evidence.py",
+      "line": 306,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "None if d[\"direction\"] == \"all\" else d[\"direction\"]",
+      "after": "None",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Map direction scope",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_direction",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_horizon",
+      "path": "i2/contracts/evidence.py",
+      "line": 307,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"D\" if d[\"interval\"] == \"through_D\" else None",
+      "after": "None",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Through-D scope",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_horizon",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_dependents",
+      "path": "i2/contracts/evidence.py",
+      "line": 307,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(d[\"dependents\"]), True",
+      "after": "(\"slot\",), True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Registered downstream scope",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_dependents",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_class",
+      "path": "i2/contracts/evidence.py",
+      "line": 308,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "CheckClass(d[\"check_class\"])",
+      "after": "CheckClass.SAFETY",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Propagate registered class",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_class",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_status",
+      "path": "i2/contracts/evidence.py",
+      "line": 309,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scope, status, evidence, d[",
+      "after": "scope, status, (), d[",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Propagate predicate evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_status",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_schema_share",
+      "path": "i2/schema.py",
+      "line": 114,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"first_useful\"] = \"@first_any\"",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Compact duplicate receipt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_share",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_null",
+      "path": "i2/schema.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and row[\"first_useful\"] is not None",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Preserve missing receipts",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_null",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_distinct",
+      "path": "i2/schema.py",
+      "line": 113,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"first_useful\"] == row[\"first_any\"]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Preserve distinct useful receipt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_distinct",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_restore",
+      "path": "i2/schema.py",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "record[\"first_useful\"] = record.get(\"first_any\")",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Restore in-row receipt reference",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_restore",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_canonical",
+      "path": "i2/schema.py",
+      "line": 133,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "event.compact() == raw",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Canonical compact reference",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_canonical",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_limit",
+      "path": "i2/schema.py",
+      "line": 120,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(raw) <= 2048",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "reason": "Enforce journal slot size",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+        "input_or_action": "w1b_schema_limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "proof"
+        ],
+        "next_action": "withhold_dependent_values"
+      }
+    },
+    {
+      "id": "w1b_schema_version",
+      "path": "i2/schema.py",
+      "line": 60,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Literal[\"mv.i2.records.2\"]",
+      "after": "Literal[\"mv.i2.records.2\", \"mv.i2.records.1\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "reason": "Reject older normalized envelopes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+        "input_or_action": "w1b_schema_version",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_pins_schema_digest",
+      "path": "i2/pins.py",
+      "line": 17,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "reason": "Pin revision 2 structural schema",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
+        "input_or_action": "w1b_pins_schema_digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_pins_contract_digest",
+      "path": "i2/pins.py",
+      "line": 19,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "reason": "Pin revised evidence semantics",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
+        "input_or_action": "w1b_pins_contract_digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_cursor_treatment_fault",
+      "path": "i2/cursor.py",
+      "line": 135,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.treatment == \"fault\" or",
+      "after": "False or",
+      "control_keys": "py",
+      "assertion": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "reason": "Retain treatment fault as stop reason",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "safety_stop",
+        "witness": "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+        "input_or_action": "w1b_cursor_treatment_fault",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "stop"
+      }
+    },
+    {
+      "id": "w1b_evidence_check_status",
+      "path": "i2/contracts/evidence.py",
+      "line": 309,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scope, status, evidence, d[\"next_action\"]",
+      "after": "scope, \"NA\", evidence, d[\"next_action\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Propagate check status",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_check_status",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_next_action",
+      "path": "i2/contracts/evidence.py",
+      "line": 309,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scope, status, evidence, d[\"next_action\"]",
+      "after": "scope, status, evidence, \"hold\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Propagate next action",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_next_action",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_evidence_witness",
+      "path": "i2/contracts/evidence.py",
+      "line": 308,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d[\"witness\"], d[\"input_or_action\"]",
+      "after": "hook[\"id\"], d[\"input_or_action\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "reason": "Propagate witness identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_hook_checks",
+        "input_or_action": "w1b_evidence_witness",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "preflight",
+        "dependents": [
+          "series"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w1b_wire_namespace_stage",
+      "path": "i2/contracts/wire.py",
+      "line": 114,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"setup\", \"namespace\", \"publish\"",
+      "after": "\"setup\", \"other\", \"publish\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Expose namespace controls",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_namespace_stage",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_dequeue",
+      "path": "i2/contracts/wire.py",
+      "line": 116,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"enqueue_failed\", \"dequeue\", \"encoded\"",
+      "after": "\"enqueue_failed\", \"sent\", \"encoded\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Distinguish dequeue from completed encode",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_dequeue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
+      }
+    },
+    {
+      "id": "w1b_wire_write_failure",
+      "path": "i2/contracts/wire.py",
+      "line": 117,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"encode_failed\", \"decode\", \"response\"",
+      "after": "\"failed\", \"decode\", \"response\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "reason": "Keep failed control writes distinct",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.contract.test_contract.Contract.test_control_stages",
+        "input_or_action": "w1b_wire_write_failure",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_treatment"
       }
     }
   ]

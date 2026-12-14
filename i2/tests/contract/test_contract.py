@@ -52,7 +52,8 @@ def vectors():
     yield c.Barrier(KEY, "visible")
     yield c.SessionReadback(SESSION, "relay", 8192, 8192, 16384, 16384, 16384, 16384, 0, 9, 1, HASH)
     yield c.Control(BINDING, 147, VERSION, "add", "decode", ORDER, 10, REF,
-                    "LargestObject", None, True, 128, "publisher")
+                    "LargestObject", None, True, 128, "publisher",
+                    c.ControlRef(SESSION, "viewer_to_relay", 122, "viewer_to_relay", 5))
     yield c.Publication(RUN, 13, "visible", 147, LOC, LOC, 1, ORDER)
     yield c.Availability(BINDING, 2, (147,), (147,))
     yield INSTALL
@@ -77,7 +78,7 @@ def vectors():
     yield c.Storage("guard", "audit", 77, 80, HASH, HASH)
     yield c.Quota(HASH, 99, 1, 100, 100, 1, 0, 0, 0)
     yield c.Suite(c.Profile.STEP, 1, None, "reserved", HASH, None)
-    yield c.Datagram(c.Profile.STEP, "media", "up", 1, "tx", 128, 0, 0, None, None, None)
+    yield c.Datagram(c.Profile.STEP, "media", "up", 1, "tx", 128, 0, 0, None, None, None, None)
     yield c.Timer(c.Profile.AMPLE, "peak", "down", "wake", "missing", 90, None, c.HIGH_BPS, 1200)
     yield c.Check("hook", c.CheckClass.ENDPOINT, "rx", "seal", SCOPE, "unknown", (REF,), "withhold")
     yield c.Exposure(HASH, "review", "no", "unknown", True, "unknown", "unknown", ())
@@ -144,7 +145,7 @@ class Contract(unittest.TestCase):
 
     def test_versions_and_fields(self):
         for path, bad in [
-            (("header", "version"), "mv.i1.2"), (("header", "record_version"), "mv.i2.records.2"),
+            (("header", "version"), "mv.i1.2"), (("header", "record_version"), "mv.i2.records.1"),
             (("header", "fixture"), "comparison.v2"), (("header", "clock"), "CLOCK_REALTIME"),
             (("seq",), True), (("seq",), 0), (("at_us",), -1), (("producer",), "W1"),
             (("header", "manifest_sha256"), "g"*64), (("record", "kind"), "alien"),
@@ -276,12 +277,174 @@ class Contract(unittest.TestCase):
             c.Proof(KEY, "D", "missing", None, None, REF, SCOPE, shadow.version, True, (), "selection")
         self.assertEqual(replace(INTENT, desired_names=(), reason="first_base", unreachable=(13,)).layers, (13,))
         with self.assertRaises(ValueError):
-            replace(INTENT, layers=(14,))
+            replace(INTENT, layers=(14,), desired_names=(14,))
         add = next(x for x in vectors() if isinstance(x, c.AddResult))
         with self.assertRaises(ValueError):
             replace(add, binding=replace(BINDING, incarnation=9))
         with self.assertRaises(ValueError):
             replace(add, useful_validation=None)
+
+    def test_control_stages(self):
+        from typing import get_args, get_type_hints
+        fields = get_type_hints(c.Control)
+        self.assertEqual(get_args(fields["stage"]), ("allocate", "blocked", "enqueue", "enqueue_failed",
+            "dequeue", "encoded", "encode_failed", "decode", "response", "terminal", "tombstone"))
+        self.assertIn("namespace", get_args(fields["action"]))
+        source = c.Session(RUN, 0, 1, 2)
+        namespace = c.ControlRef(source, "source_to_relay", 0, "source_to_relay", 1)
+        base = c.Control(None, None, None, "namespace", "allocate", ORDER, 0, None,
+                         None, None, None, None, None, namespace)
+        refused = c.ControlRef(SESSION, "viewer_to_relay", 66, "viewer_to_relay", 34)
+        blocked = replace(base, action="publish", stage="blocked", reference=refused)
+        setup = replace(base, action="setup", stage="enqueue", reference=replace(namespace, request=None))
+        controls = [base, blocked, setup]
+        controls.extend(replace(base, stage=s, order=replace(ORDER, seq=i), wire=REF)
+                        for i, s in enumerate(("enqueue", "dequeue", "encoded", "decode"), 6))
+        controls.extend(replace(blocked, action="requests_blocked", stage=s, wire=REF)
+                        for s in ("enqueue_failed", "encode_failed"))
+        self.assertEqual(len({x.stable_id for x in controls}), len(controls))
+        for i, row in enumerate(controls, 1):
+            event = c.Event(HEADER, i, 95, "W3", row)
+            self.assertEqual(c.Event.expand(HEADER, event.journal_row()), event)
+        with self.assertRaises(ValueError):
+            replace(namespace, initiator="viewer_to_relay")
+        with self.assertRaises(ValueError):
+            replace(namespace, sender="viewer_to_relay")
+        with self.assertRaises(ValueError):
+            replace(base, reference=replace(namespace, request=1))
+        with self.assertRaises(ValueError):
+            replace(base, reference=replace(namespace, initiator="relay_to_source"))
+        with self.assertRaises(ValueError):
+            replace(setup, reference=namespace)
+        live = next(x for x in vectors() if isinstance(x, c.Control))
+        with self.assertRaises(ValueError):
+            replace(live, stage="blocked")
+        with self.assertRaises(ValueError):
+            replace(live, action="requests_blocked")
+        with self.assertRaises(ValueError):
+            replace(live, reference=refused)
+        with self.assertRaises(ValueError):
+            replace(live, stage="sent")
+
+    def test_timer_evidence(self):
+        poll = c.PollTiming(10, 100, 120, 680, "expired")
+        timer = c.Timer(c.Profile.STEP, "media", "down", "wake", "active", 800, 805,
+                        c.LOW_BPS, 1200, 11, poll)
+        ready = replace(timer, poll=replace(poll, cause="input_ready"))
+        interrupted = replace(timer, action="interruption", poll=replace(poll, cause="interrupted"))
+        due = replace(timer, poll=replace(poll, pre_poll_us=800, timeout_us=None, cause="recheck"))
+        edge = replace(timer, action="edge", poll=None, proxy_seq=12)
+        packet = c.Datagram(c.Profile.STEP, "media", "down", 1, "debit", 1200,
+                            1200, 0, 0, 800, None, 13)
+        self.assertEqual([x.slip_us for x in (timer, ready, interrupted, due, edge)],
+                         [5, None, None, None, None])
+        self.assertEqual([timer.poll.decision_seq, timer.proxy_seq, edge.proxy_seq, packet.proxy_seq],
+                         [10, 11, 12, 13])
+        for x in (timer, ready, interrupted, due, edge, packet):
+            event = c.Event(HEADER, 2, 805, "W6", x)
+            self.assertEqual(c.Event.expand(HEADER, event.journal_row()), event)
+        self.assertEqual(replace(timer, actual_us=800).slip_us, 0)
+        with self.assertRaises(ValueError):
+            replace(timer, actual_us=800, poll=replace(poll, timeout_us=700))
+        with self.assertRaises(ValueError):
+            replace(timer, actual_us=799)
+        with self.assertRaises(ValueError):
+            replace(timer, proxy_seq=10)
+        with self.assertRaises(ValueError):
+            replace(timer, proxy_seq=None)
+        with self.assertRaises(ValueError):
+            replace(edge, proxy_seq=None)
+        with self.assertRaises(ValueError):
+            replace(packet, proxy_seq=None)
+        with self.assertRaises(ValueError):
+            replace(timer, poll=None)
+        with self.assertRaises(ValueError):
+            replace(timer, poll=replace(poll, decision_us=121))
+        with self.assertRaises(ValueError):
+            replace(ready, actual_us=119)
+        with self.assertRaises(ValueError):
+            replace(interrupted, action="wake")
+        with self.assertRaises(ValueError):
+            replace(timer, actual_us=None, poll=None)
+        with self.assertRaises(ValueError):
+            replace(timer, actual_us=None, exercise="missing")
+        with self.assertRaises(ValueError):
+            replace(due, poll=replace(due.poll, timeout_us=0))
+        with self.assertRaises(ValueError):
+            replace(due, poll=replace(due.poll, cause="expired"))
+        with self.assertRaises(ValueError):
+            replace(timer, poll=replace(poll, cause="recheck"))
+        with self.assertRaises(ValueError):
+            c.Event(HEADER, 3, 806, "W6", edge)
+
+    def test_visual_bounds(self):
+        pub = c.Publication(RUN, 13, "visible", 147, LOC, LOC, 2, ORDER)
+        for bad in (c.Location(147, 1), c.Location(420, 0)):
+            with self.assertRaises(ValueError):
+                replace(pub, high_water=bad)
+            with self.assertRaises(ValueError):
+                replace(INSTALL, high_water=bad, lower=c.Location(bad.group, bad.object+1))
+        last = replace(INSTALL, high_water=c.Location(419, 0), lower=c.Location(419, 1))
+        self.assertEqual(c.Install.loads(last.dumps()), last)
+        shadow = c.Proof(KEY, "D", "missing", None, None, REF, SCOPE,
+                         replace(VERSION, basis="no_anchor"), True, (), "join")
+        with self.assertRaises(ValueError):
+            replace(shadow, first_obstruction="tile_choice")
+        self.assertEqual(c.Proof.loads(shadow.dumps()), shadow)
+
+    def test_hook_checks(self):
+        for fragment in ("w1", "w1b"):
+            hooks = json.loads((BASE/"hooks"/f"{fragment}.json").read_bytes())["kept"]
+            for h in hooks:
+                d = h["dependency"]
+                check = c.Check.from_hook(h, "verified", (REF,))
+                self.assertEqual((check.input_or_action, check.hook_id), (h["id"], h["id"]))
+                self.assertTrue(h["reason"])
+                self.assertEqual(check.scope, c.Scope(
+                    None if d["direction"] == "all" else d["direction"],
+                    None if d["viewer"] == "all" else int(d["viewer"][1:]), None, None,
+                    "D" if d["interval"] == "through_D" else None, tuple(d["dependents"]), True, None))
+                self.assertEqual((check.check_class.value, check.witness, check.status, check.evidence,
+                                  check.next_action), (d["check_class"], d["witness"], "verified",
+                                                       (REF,), d["next_action"]))
+                self.assertEqual(c.Check.loads(check.dumps()), check)
+            for field in ("interval", "input_or_action"):
+                with self.assertRaises(ValueError):
+                    c.Check.from_hook(dict(h, dependency=dict(d, **{field: "other"})), "NA", ())
+
+    def test_dual_supplier(self):
+        old = replace(BINDING, alias=120, request=120)
+        new = replace(BINDING, alias=122, request=122, incarnation=9)
+        g = SCHEDULE.scheduled_us
+        work = c.PhysicalKey(replace(KEY, index=148), new, 1, c.Location(148, 0))
+        own = c.ReceiptRef(work, 103, c.Ref("v0", 2022), g+52_000)
+        prior = c.ReceiptRef(c.PhysicalKey(KEY, old, 1, LOC), 99, c.Ref("v0", 2003), g+18_000)
+        intent = replace(VERSION, picture=148, version_seq=149)
+        add = c.AddResult(new, 147, "O", "missing", "missing", "missing", "missing", own, own,
+                          c.Ref("v0", 2024), intent, prior, "none", "range")
+        e = c.Event(replace(HEADER, role="replay"), 1, 37_000_001, "W5", add)
+        full = encode([e.seq, e.at_us, e.producer, add.as_dict()])
+        self.assertEqual(len(full), 2156)
+        self.assertLessEqual(len(e.compact()), 2048)
+        self.assertIn(b'"first_useful":"@first_any"', e.compact())
+        try:
+            restored = c.Event.expand(e.header, e.journal_row())
+        except ValueError as exc:
+            self.fail(f"could not restore dual-supplier evidence: {exc}")
+        self.assertEqual(restored, e)
+        with self.assertRaises(ValueError):
+            c.Event.expand(e.header, full)
+        distinct = replace(e, record=replace(add, first_any=replace(own, stream=101)))
+        self.assertGreater(len(distinct.compact()), 2048)
+        with self.assertRaises(ValueError):
+            distinct.journal_row()
+        self.assertEqual(c.Event.expand(e.header, distinct.compact()), distinct)
+        exported = e.header.dumps() + distinct.compact()
+        charge = c.Storage("export", "dual_supplier", len(exported), len(exported),
+                           sha256(exported).hexdigest(), None)
+        self.assertEqual(c.Storage.loads(charge.dumps()).growth_B, len(exported))
+        self.assertNotIn(b"@first_any", replace(e, record=replace(add, first_any=None, first_useful=None,
+                         useful_validation=None, useful_intent=None)).compact())
 
     def test_cut_and_settlement(self):
         unknown = replace(CUT, method="unknown", outstanding_B=None, ranges_sha256=None)
@@ -300,6 +463,11 @@ class Contract(unittest.TestCase):
 
     def test_evidence(self):
         by_type = {type(x): x for x in vectors()}
+        with self.assertRaises(ValueError):
+            replace(by_type[c.Proof], receipt=replace(RECEIPT, work=replace(
+                WORK, logical=replace(KEY, index=146), location=c.Location(146, 0))))
+        with self.assertRaises(ValueError):
+            c.History(3, HASH, (0,)*13 + (16,))
         with self.assertRaises(ValueError):
             replace(by_type[c.Coverage], persisted=13)
         with self.assertRaises(ValueError):
@@ -348,6 +516,12 @@ class Contract(unittest.TestCase):
         doc = c.json_schema()
         Draft202012Validator.check_schema(doc)
         validator = Draft202012Validator(doc)
+        timing = c.Timer(c.Profile.STEP, "media", "down", "wake", "active", 800, 805,
+                         c.LOW_BPS, 1200, 11, c.PollTiming(10, 100, 120, 680, "input_ready"))
+        wake = c.Event(HEADER, 2, 805, "W6", timing).as_dict()
+        validator.validate(wake)
+        del wake["record"]["poll"]["cause"]
+        self.assertFalse(validator.is_valid(wake))
         for value in (*events(), SLOT, ATTEMPT, WORK, KEY, VERSION, HEADER, SCHEDULE, c.Definitions(), sealed()[1]):
             validator.validate(value.as_dict())
         for value in events():

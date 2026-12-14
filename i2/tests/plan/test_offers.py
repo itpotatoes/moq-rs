@@ -134,6 +134,37 @@ class Arithmetic(unittest.TestCase):
             p = x["ideal"]["pictures"][-1]
             self.assertEqual((p["method"], p["j"]), ("H", 419 if arm == c.Arm.FRESH else 416))
 
+    def test_component_capacity(self):
+        masks = plan.paths(order.root(1), c.Speed.V1)["masks"][0]
+        out = o.offers(self.rows, 9, masks, c.Arm.L1, 0)
+        peak = out["maximum"]
+        window = peak["windows"]["episode"]
+        self.assertEqual(window["opens"], 3360)
+        self.assertEqual(window.get("byte_winner_opens"), 3202)
+        self.assertEqual(window["streams_s"], [240, 1])
+        self.assertEqual(window["bursts"]["opens"]["minimum"], 8)
+        p = peak["pictures"][13]
+        self.assertEqual((p["visual_B"], p["opens"], p.get("byte_winner_opens")), (46148, 6, 6))
+        self.assertEqual(p["component_bounds"]["opens"], 8)
+        self.assertEqual(p["component_bounds"].get("base_tick_B"),
+                         p["component_bounds"]["base_B"] + p["tick_B"])
+
+    def test_replicated(self):
+        truth = plan.paths(order.root(1), c.Speed.V1)
+        docs = [o.offers(self.rows, 9, masks, c.Arm.L1, v) for v, masks in enumerate(truth["masks"])]
+        out = o._replicated(docs)["maximum"]
+        self.assertEqual(out["episode"]["opens"], 26992)
+        self.assertEqual(out["episode"].get("byte_winner_opens"), 26834)
+        for name, (lo, hi) in o.WINDOWS.items():
+            windows = [d["maximum"]["windows"][name] for d in docs]
+            for k in ("base_B", "detail_B", "base_tick_B", "total_B", "base_count", "enh_count", "opens"):
+                self.assertEqual(out[name].get(k), sum(w["component_bounds"][k] for w in windows))
+                if k in ("base_B", "detail_B", "base_tick_B"):
+                    self.assertEqual(out[name].get(k), sum(
+                        p["component_bounds"][k] for d in docs for p in d["maximum"]["pictures"][lo:hi]))
+            by_picture = [sum(d["no_report"]["pictures"][i]["opens"] for d in docs) for i in range(lo, hi)]
+            self.assertEqual(out[name]["bursts"]["opens"], o.distribution(by_picture))
+
     def test_ceilings(self):
         series = {(b,s):plan.paths(order.root(b),s)["masks"][0] for b in order.BLOCKS for s in c.Speed}
         actual = o.coverage(self.rows, series)
@@ -154,6 +185,27 @@ class Preflight(unittest.TestCase):
             by_speed, by_phase = {}, {}
             churn = Counter()
             coverage = Counter()
+            checked = set()
+            for entry in index["slots"].values():
+                if "viewers" not in entry:
+                    continue
+                for name in entry["viewers"]:
+                    if name in checked:
+                        continue
+                    checked.add(name)
+                    ledger = decode((path/name).read_bytes())
+                    for label, peak in ledger["maximum"]["windows"].items():
+                        for scenario in ("ideal", "no_report"):
+                            self.assertGreaterEqual(peak["opens"], ledger[scenario]["windows"][label]["opens"])
+                rep = entry["replicated"]
+                for window, peak in rep["maximum"].items():
+                    for scenario in ("ideal", "no_report"):
+                        self.assertGreaterEqual(peak["opens"], rep[scenario][window]["opens"])
+                if (entry["slot"]["block"] == 1 and entry["slot"]["speed"] == c.Speed.V1
+                        and entry["slot"]["arm"] == c.Arm.L1):
+                    self.assertEqual(rep["maximum"]["episode"]["opens"], 26992)
+                    self.assertEqual(rep["maximum"]["episode"]["bursts"]["opens"]["peak"], 72)
+            self.assertEqual(len(checked), 160)
             for a in order.comparison():
                 slot = a.slot
                 entry = index["slots"][slot.stable_id]
@@ -166,6 +218,13 @@ class Preflight(unittest.TestCase):
                     self.assertIn(name, index["files"])
                     self.assertIn(f"-v{v}-", name)
                 self.assertEqual(len(entry["viewers"]), 3)
+                if slot.arm in (c.Arm.FRESH, c.Arm.RELAY):
+                    truth = decode((path/entry["truth"]).read_bytes())["masks"]
+                    for v in (1, 2):
+                        fast = decode((path/entry["viewers"][v]).read_bytes())["ideal"]["pictures"]
+                        j = 419 if slot.arm == c.Arm.FRESH else 416
+                        self.assertEqual((fast[-1]["j"], fast[-1]["raw"]), (j, truth[v][j]))
+                        self.assertEqual([p["raw"] for p in fast[3:]], truth[v][j-416:j+1])
                 if a.cell == "A":
                     continue
                 ideal = decode((path/entry["viewers"][0]).read_bytes())["ideal"]

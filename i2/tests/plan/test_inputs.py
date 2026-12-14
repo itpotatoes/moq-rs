@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, call, patch
 
 from i1.common import decode, digest, encode
 from i1 import plan as inherited
@@ -219,7 +219,14 @@ class Inputs(unittest.TestCase):
             fd = p.role_fd(role)
             self.assertFalse(os.get_inheritable(fd))
             self.assertEqual(fcntl.fcntl(fd, fcntl.F_GET_SEALS), 15)
-            _, reporter, timing = plan.read_role(self.ctx, role, master["hashes"][role+".json"], fd)
+            reader = os.fdopen(fd, "rb")
+            observed = MagicMock(wraps=reader)
+            observed.__enter__.return_value = observed
+            observed.__exit__.side_effect = reader.__exit__
+            with patch.object(os, "fdopen", return_value=observed) as opened:
+                _, reporter, timing = plan.read_role(self.ctx, role, master["hashes"][role+".json"], fd)
+            opened.assert_called_once_with(fd, "rb")
+            self.assertEqual(observed.method_calls, [call.read(65537)])
             with self.assertRaises(OSError):
                 os.fstat(fd)
             self.assertEqual(timing["count"], 1)
@@ -235,6 +242,9 @@ class Inputs(unittest.TestCase):
 
 class Pins(unittest.TestCase):
     def test_fixed(self):
+        for path, expected in pins.FIXED.items():
+            if path.name in ("schema.json", "CONTRACT.md"):
+                self.assertEqual(digest(path.read_bytes()), expected)
         self.assertEqual(len(pins.inputs()), 8)
         with patch.dict(pins.FIXED, {next(iter(pins.FIXED)): "a"*64}):
             with self.assertRaises(ValueError):

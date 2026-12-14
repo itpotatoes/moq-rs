@@ -15,14 +15,14 @@ from .contracts.dispatch import (
     GateInput, Intent, IntentVersion, Join, Order, Ref, ReportCommit, ReportFailure, ReportSample, Scheduled,
 )
 from .contracts.wire import (
-    AddResult, Admission, Charge, Control, Fence, GroupOffer, Incarnation, Install,
+    AddResult, Admission, Charge, Control, ControlRef, Fence, GroupOffer, Incarnation, Install,
     Location, PhysicalKey, Poll, Publication, RawIO, RawStream, ReceiptRef,
     Availability, ReceiveComplete, Session, SessionReadback, Validation,
 )
 from .contracts.evidence import (
     I1_EXTENDED, I1_REUSED, Check, CheckClass, Coverage, DCut, Datagram, Disposition,
     Entry, Exposure, Proof, Quota, RangeDelta, Result, Sample, Scope, Settlement,
-    SourceRow, Storage, Suite, Timer, WriterExposure,
+    PollTiming, SourceRow, Storage, Suite, Timer, WriterExposure,
 )
 
 Producer = Literal["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"]
@@ -57,7 +57,7 @@ class Header(Model):
     slot_id: Hash
     manifest_sha256: Hash
     version: Literal["mv.i2.1"] = VERSION
-    record_version: Literal["mv.i2.records.1"] = "mv.i2.records.1"
+    record_version: Literal["mv.i2.records.2"] = "mv.i2.records.2"
     clock: Literal["CLOCK_MONOTONIC"] = "CLOCK_MONOTONIC"
 
     @classmethod
@@ -103,17 +103,35 @@ class Event(Model):
             require(self.at_us == r.validated_us, "validation time")
         if isinstance(r, Poll):
             require(self.at_us == r.end_us, "poll end")
+        if isinstance(r, Timer) and r.actual_us is not None:
+            require(self.at_us == r.actual_us, "timer event time")
 
     def compact(self):
         """Canonical row for a journal with an immutable shared header."""
-        return encode([self.seq, self.at_us, self.producer, self.record.as_dict()])
+        row = self.record.as_dict()
+        if isinstance(self.record, AddResult) and row["first_useful"] is not None:
+            if row["first_useful"] == row["first_any"]:
+                row["first_useful"] = "@first_any"
+        return encode([self.seq, self.at_us, self.producer, row])
+
+    def journal_row(self):
+        """Check the native row budget before admission. Never truncate an export."""
+        raw = self.compact()
+        require(len(raw) <= 2048, "oversize journal row")
+        return raw
 
     @classmethod
     def expand(cls, header: Header, raw: bytes):
         row = decode(raw)
         require(type(row) is list and len(row) == 4 and encode(row) == raw, "compact row")
-        return cls.loads(encode(dict(header=header.as_dict(), seq=row[0], at_us=row[1],
-                                     producer=row[2], record=row[3])))
+        record = row[3]
+        if type(record) is dict and record.get("kind") == "AddResult":
+            if record.get("first_useful") == "@first_any":
+                record["first_useful"] = record.get("first_any")
+        event = cls.loads(encode(dict(header=header.as_dict(), seq=row[0], at_us=row[1],
+                                      producer=row[2], record=record)))
+        require(event.compact() == raw, "noncanonical compact row")
+        return event
 
 
 @dataclass(frozen=True)
