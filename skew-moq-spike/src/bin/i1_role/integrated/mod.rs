@@ -139,6 +139,7 @@ pub struct Role {
     source:Option<Output>, state:Option<Arc<Mutex<Viewer<Controls>>>>,
     namespace:Option<PublishNamespace>,incoming:Option<PublishedNamespace>,
     barrier:Option<Arc<Barrier>>,
+    children:media::Children,
 }
 impl Role {
     /// Consume W1's verified, detached projection. The publisher and fast
@@ -176,7 +177,7 @@ impl Role {
         let barrier=barrier.map(|s|Barrier::new(plan.clone(),capture.clone(),s).map(Arc::new)).transpose()?;
         Ok(Self{plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,
             legs:vec![],permits:vec![],outputs:Default::default(),source:None,state:None,barrier,
-            namespace:None,incoming:None})
+            namespace:None,incoming:None,children:Default::default()})
     }
 
     fn spawn<E:std::fmt::Display+Send+'static>(&mut self,l:&Arc<Link>,name:&'static str,
@@ -361,11 +362,20 @@ impl Role {
 
     pub async fn produce(&mut self,_release:&Release,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
+        self.production(masks,covered).await
+    }
+    async fn production(&mut self,masks:Option<Vec<u16>>,
+        covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
+        media::CHILDREN.scope(self.children.clone(),self.run_producers(masks,covered)).await
+    }
+    async fn run_producers(&mut self,masks:Option<Vec<u16>>,
+        covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
         // One spawned generator per source/viewer, or one relay clock
         // per downstream leg. The other generator runs inline.
         for leg in &self.legs{
             if self.hub.is_none() || leg.link.viewer.is_some(){
                 let name=if self.hub.is_some(){"relay_clock"}else{"generator"};
+                leg.link.event(json!({"kind":"production_start","owner":name}));
                 self.permits.push(leg.link.task_permit(name)?);
             }
         }
@@ -387,6 +397,11 @@ impl Role {
         let d=self.plan.drain();
         ensure!(self.sink.now()>d,"early shutdown");
         let mut status=Ok(());
+        let children=std::mem::take(&mut *self.children.lock().unwrap());
+        for child in children{
+            let _=child.await;
+            retain(&mut status,Err(anyhow!("cancelled generator")));
+        }
         self.state.take();
         self.namespace.take();
         self.incoming.take();

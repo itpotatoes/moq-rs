@@ -26,5 +26,10 @@
 ["producer_close", {"connection": 1, "fence": true, "id": 2, "peer": 2, "session": 8}],
 ["sub_tombstone", {"connection": 1, "done": null, "id": 2, "observed": 8, "order": {"at_us": 8, "seq": 8}, "peer": 2, "session": 8, "target": 2}],
 ["sub_tombstone", {"connection": 1, "done": [8, 8], "id": 2, "observed": 8, "order": {"at_us": 8, "seq": 8}, "peer": 2, "session": 8, "target": 2}],
-["Charge", {"action": "release", "bytes_B": 4, "charge_id": 8, "dispatch_seq": 8, "order": {"at_us": 8, "domain": "relay", "seq": 8}, "resource": "$7", "work": {"attempt_seq": 8, "binding": {"alias": 2, "data_direction": "relay_to_viewer", "incarnation": 8, "initiator": "viewer_to_relay", "request": 2, "session": {"client_session": 8, "connection": 1, "relay_session": 8, "run": "#8"}, "track": "$16"}, "location": {"group": 2, "object": 1}, "logical": {"index": 2, "media": "visual", "slot_id": "#32", "tier": 1, "viewer": 1}, "subgroup": 1}}]
+["Charge", {"action": "release", "bytes_B": 4, "charge_id": 8, "dispatch_seq": 8, "order": {"at_us": 8, "domain": "relay", "seq": 8}, "resource": "$7", "work": {"attempt_seq": 8, "binding": {"alias": 2, "data_direction": "relay_to_viewer", "incarnation": 8, "initiator": "viewer_to_relay", "request": 2, "session": {"client_session": 8, "connection": 1, "relay_session": 8, "run": "#8"}, "track": "$16"}, "location": {"group": 2, "object": 1}, "logical": {"index": 2, "media": "visual", "slot_id": "#32", "tier": 1, "viewer": 1}, "subgroup": 1}}],
+["input_span", {"buffered": 4, "connection": 1, "cursor": 4, "error": true, "peer": 2, "read": null, "read_at": 8, "reset_code": null, "session": 8, "stream": 8}],
+["input_span", {"buffered": 4, "connection": 1, "cursor": 4, "error": true, "peer": 2, "read": null, "read_at": 8, "reset_code": 8, "session": 8, "stream": 8}],
+["sub_reset", {"code": 4, "connection": 1, "peer": 2, "session": 8, "stream": 8}],
+["poll_totals", {"alias": 2, "connection": 1, "cursor": 4, "data": {"bytes": 8, "calls": 8, "crossings": 8, "errors": 8, "first": [8, 8, 8], "last": [8, 8, 8], "pending": 8, "positive": 8, "start_wait": null, "wait_us": 8}, "group": 2, "object": 2, "peer": 2, "session": 8, "stream": null}],
+["sub_wait", {"action": "$9", "bytes": 4, "connection": 1, "id": 2, "key": [2, 1], "order": {"at_us": 8, "seq": 8}, "peer": 2, "refs": 2, "session": 8}]
 ]

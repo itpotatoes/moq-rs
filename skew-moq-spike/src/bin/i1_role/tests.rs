@@ -406,6 +406,29 @@ async fn setup_withholding(){
 }
 
 #[tokio::test]
+async fn cancelled_generator_is_collected(){
+    let owner=media::Children::default();
+    let (began,start)=tokio::sync::oneshot::channel();
+    let (send,wait)=tokio::sync::oneshot::channel::<()>();
+    let (ran,effect)=tokio::sync::oneshot::channel();
+    let mut parent=Box::pin(media::CHILDREN.scope(owner.clone(),media::join_generators(
+        std::future::pending(),async move{
+            began.send(()).unwrap();
+            wait.await.unwrap();
+            ran.send(()).unwrap();
+            Ok(())
+        })));
+    tokio::select!{_=start=>{},_=&mut parent=>panic!("premature generator end")}
+    drop(parent);
+    let _=send.send(());
+    tokio::task::yield_now().await;
+    assert!(effect.await.is_err(),"no detached generator effect");
+    let jobs=std::mem::take(&mut *owner.lock().unwrap());
+    assert_eq!(jobs.len(),1,"single cancelled generator");
+    for job in jobs{assert!(job.await.unwrap_err().is_cancelled());}
+}
+
+#[tokio::test]
 async fn generator_first_failure(){
     let mut finished=false;
     let (tx,rx)=tokio::sync::oneshot::channel();

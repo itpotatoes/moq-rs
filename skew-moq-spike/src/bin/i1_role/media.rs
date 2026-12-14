@@ -21,6 +21,21 @@ pub(super) fn emit(tracks:&Mutex<Tracks>,obj:wire::Media,generated:u64)->Result<
     let mut tracks=tracks.lock().unwrap();
     checked(if obj.tier==0{tracks.tick(obj.index,body)}else{tracks.visual((obj.index,obj.tier),body)})
 }
+pub(super) type Children=Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>;
+tokio::task_local! { pub(super) static CHILDREN:Children; }
+
+struct Generator(Option<tokio::task::JoinHandle<()>>);
+impl Drop for Generator {
+    fn drop(&mut self){
+        if let Some(handle)=self.0.take(){
+            handle.abort();
+            // A cancelled produce() leaves the role responsible for
+            // collection before it releases permits or closes the tracks.
+            let _=CHILDREN.try_with(|owner|owner.lock().unwrap().push(handle));
+        }
+    }
+}
+
 // Record errors at the producer, before a busy sibling can delay the join.
 pub(super) async fn join_generators(
     pictures:impl std::future::Future<Output=Result<()>>,
@@ -32,9 +47,12 @@ pub(super) async fn join_generators(
         let result=ticks.await;
         retain(&mut tick_status.lock().unwrap(),result);
     });
+    let mut child=Generator(Some(handle));
     let result=pictures.await;
     retain(&mut first.lock().unwrap(),result);
+    let handle=child.0.as_mut().unwrap();
     let joined=handle.await.context("tick task");
+    child.0.take();
     let mut status=first.lock().unwrap();
     retain(&mut status,joined);
     std::mem::replace(&mut *status,Ok(()))

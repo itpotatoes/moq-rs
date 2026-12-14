@@ -590,6 +590,32 @@ fn admission_edges(){
 }
 
 #[test]
+fn queued_fence_ordinals(){
+    for start in [Start::AbsoluteStart,Start::LargestObject] {
+        time(G+40_000);
+        let (l,log)=fixture(start);
+        add(&l,20,BASE,147);
+        for i in [147,148] {
+            visible(&l,i,BASE);
+            complete(&l,i,BASE);
+            join(&l,i);
+        }
+        l.revoke("reader error");
+        let fence=rows(&log,"sub_fence").pop().unwrap();
+        assert_eq!(fence["cause"],"cancel","typed withdrawal");
+        assert_eq!(rows(&log,"revoke")[0]["cause"],"reader error");
+        assert_eq!(rows(&log,"abandon").len(),2);
+        let mut seq=fence["order"]["seq"].as_u64().unwrap();
+        for row in rows(&log,"sub_charge").iter().filter(|e|e["action"]=="release"){
+            seq+=1;
+            assert_eq!(row["order"]["seq"],seq,"release ordinal");
+            assert_eq!(row["order"]["at_us"],G+40_000);
+        }
+        assert_eq!(seq,fence["order"]["seq"].as_u64().unwrap()+2);
+    }
+}
+
+#[test]
 fn ordering_and_duplicates(){
     time(G+1);
     let (l,log)=fixture(Start::LargestObject);

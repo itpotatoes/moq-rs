@@ -97,6 +97,57 @@ async fn all_arms()->Result<()>{
         }
         assert_eq!(head.legs[0].leases.len(),33);
         assert_eq!(count(&logs[0],"sub_readback"),4);
+        if reentry && std::env::var_os("I2_TEST_PRODUCTION").is_some(){
+            // Poll all five production entries with a common synthetic
+            // first epoch. Hold the next picture while the FIFO drains.
+            TIME.set(T+1);
+            super::super::TEST_SCHEDULE.set(Some(T+1));
+            {
+                let [source,v0,v1,v2]=clients else{panic!("owner inventory")};
+                let producers=async{
+                    tokio::join!(head.production(None,|_,_|None),source.production(None,|_,_|None),
+                        v0.production(Some(vec![7;420]),|_,_|None),
+                        v1.production(Some(vec![7;420]),|_,_|None),
+                        v2.production(Some(vec![7;420]),|_,_|None))
+                };
+                tokio::select!{
+                    _=producers=>panic!("producer left the epoch"),
+                    _=async{
+                        wait(&logs[0],"ReportCommit",3).await;
+                        wait(&logs[0],"GateInput",24).await;
+                        wait(&logs[0],"Join",3).await;
+                        for log in &logs[2..]{wait(log,"receipt",9).await;}
+                    }=>{}
+                }
+            }
+            super::super::TEST_SCHEDULE.set(None);
+            assert_eq!(count(&logs[0],"production_start"),3,"three relay clocks");
+            assert_eq!(count(&logs[0],"sub_admission"),8,"all startup layers");
+            for client in clients.iter(){
+                assert_eq!(client.children.lock().unwrap().len(),1,"producer retained for join");
+            }
+            TIME.set(T+17_000_001);
+            let mut tasks=tokio::task::JoinSet::new();
+            let ready=Arc::new(tokio::sync::Barrier::new(owners.len()));
+            for role in owners{
+                let fence=ready.clone();
+                tasks.spawn(role.finish(async move{fence.wait().await;}));
+            }
+            let mut stops=0;
+            while let Some(res)=tasks.join_next().await{
+                if let Err(e)=res?{assert_eq!(e.to_string(),"cancelled generator");stops+=1;}
+            }
+            assert_eq!(stops,4,"cancelled producer collection");
+            for log in &logs{
+                let rows=log.lock().unwrap();
+                for row in rows.iter().filter(|r|r["work"]=="generator" || r["work"]=="relay_clock"){
+                    assert_eq!(rows.iter().filter(|x|x["kind"]=="sub_task" && x["id"]==row["id"]
+                        && x["session"]==row["session"] && x["action"]=="free").count(),1,"producer release");
+                }
+            }
+            for j in journals{j.seal(clock(),json!({}),"closed")?;}
+            continue;
+        }
         let graph=head.hub.as_ref().unwrap();
         for v in 0..3{
             let l=&clients[v+1].legs[0].link;

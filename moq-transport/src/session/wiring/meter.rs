@@ -443,7 +443,7 @@ impl Link {
             return Err(SessionError::RoleViolation);
         }
         m.accept_stop=Some(at);
-        self.event(json!({"kind":"i2_accept_stop","actual":at,"cause":cause}));
+        self.event(json!({"kind":"i2_accept_stop","actual":at,"cause":cause,"closed_observed":cause=="closed"}));
         Ok(())
     }
 

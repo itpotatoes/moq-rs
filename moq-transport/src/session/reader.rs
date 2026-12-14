@@ -165,7 +165,15 @@ impl Reader {
                 return Ok(None);
             }
         }
-        self.decode().await.map(Some)
+        let decoded=self.decode().await;
+        if decoded.is_err() && link.request_limit()==8192{
+            // Decode leaves an incomplete message untouched. Only the
+            // bounded control prefix is evidence, never a media body.
+            link.event(serde_json::json!({"kind":"control_terminal",
+                "prefix":self.buffer.iter().map(|b|format!("{b:02x}")).collect::<String>(),
+                "incomplete":matches!(decoded,Err(SessionError::Decode(DecodeError::More(_))))}));
+        }
+        decoded.map(Some)
     }
 
     pub async fn decode<T: Decode>(&mut self) -> Result<T, SessionError> {

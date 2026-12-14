@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn lossless_frames(){
-        let widths=[429,437,410,73,66,38,59,47,99,96,149,40,76,62,70,45,48,56,41,35,79,29,29,29,30,55,71,166];
+        let widths=[429,437,410,73,66,38,59,47,99,96,149,40,76,62,70,45,48,56,41,35,79,29,29,29,30,55,71,166,52,60,39,141,64];
         assert_eq!(FORMS.len(),widths.len());
         for ((name,form),size) in FORMS.iter().zip(widths){
             let mut entry=json!([2097152,u64::MAX,name,"relay",widest(form)]);
@@ -174,7 +174,7 @@ mod tests {
                 (5,4*(16384+256)),(7,3*11816),(8,3*11817),(10,3*13076),
                 (14,3*11817),(16,3*11817),(17,11816),(15,3*13076),
                 (18,13080),(19,13080),(20,13080),(21,136),(22,136),(23,136),(24,136),
-                (27,3*(11816+160))]{
+                (27,3*(11816+160)),(29,13080),(32,160)]{
             let (kind,shape)=&FORMS[id];
             let mut row=widest(shape);
             row["kind"]=json!(kind);
@@ -190,9 +190,16 @@ mod tests {
             state.put(&tx,"relay",2097152,large.clone());
         }
         println!("relay rows={} canonical={} queue={} slots={}",state.n,state.encoded,state.bytes,state.high);
-        assert_eq!(state.n,442537);
+        assert_eq!(state.n,455777);
         assert!(state.loss.is_none(),"bounded wave lost");
-        assert_eq!(state.bytes,56966731,"bounded byte census");
-        assert_eq!(QUEUE-state.high,978,"bounded margin");
+        assert_eq!(state.bytes,57761771,"bounded byte census");
+        assert_eq!(QUEUE-state.high,534,"bounded margin");
+        // No drain credit. A full carry-in slot costs the same whether
+        // placed before or after this byte-packed wave.
+        for _ in 0..534 {state.put(&tx,"relay",2097152,large.clone());}
+        assert!(state.loss.is_none(),"bounded carry-in");
+        assert_eq!(state.high,QUEUE);
+        state.put(&tx,"relay",2097152,large);
+        assert!(state.loss.is_some(),"unbounded carry-in is not certified");
     }
 }

@@ -543,8 +543,12 @@ impl Link{
                 res=raw::Connection::accept_uni(native),if accepting=>{
                     let Ok(stream)=res else {
                         accepting=false;
-                        if self.i2_meter(){self.i2_accept_stop(self.now(),if native.close_reason().is_some(){"closed"}else{"error"})?;}
+                        let closed=native.close_reason().is_some();
+                        if self.i2_meter(){self.i2_accept_stop(self.now(),if closed{"closed"}else{"error"})?;}
                         self.revoke("accept failed");
+                        // A witnessed connection close is a terminal input.
+                        // Keep every child error and collect outstanding readers.
+                        if self.i2_meter() && closed {continue;}
                         first.get_or_insert(SessionError::Internal);
                         continue;
                     };

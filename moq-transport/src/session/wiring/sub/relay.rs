@@ -157,7 +157,7 @@ impl State {
         Ok(())
     }
 
-    fn withdraw(&mut self,l:&Link,id:u64,cause:&str,order:Order)->Result<u64>{
+    fn withdraw(&mut self,l:&Link,id:u64,cause:&str,order:Order,clock:&mut Clock)->Result<u64>{
         let r=&mut self.relay;
         let reader=r.readers.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
         if reader.fence.is_some(){return Err(SessionError::Duplicate);}
@@ -171,7 +171,7 @@ impl State {
         for key in waiting {r.unwait(l,key,"fenced",order);}
         let mut removed=Vec::new();
         r.ready.retain(|w|{if w.id==id {removed.push(w.key.0);false}else{true}});
-        for i in removed {r.release(l,id,i,order)?;}
+        for i in removed {r.release(l,id,i,clock.next(order.at_us)?)?;}
         for (_,job) in r.jobs.range_mut((id,0)..=(id,usize::MAX)){
             if let Some(w)=job.waker.take(){w.wake();}
         }
@@ -229,11 +229,13 @@ impl Link {
 
     pub(in crate::session) fn remove_sub(&self,id:u64)->Result<message::PublishDone>{
         let mut s=self.port(true)?.state.lock().unwrap();
-        let order=s.stamp(self)?;
+        let mut clock=self.port(true)?.clock.lock().unwrap();
+        let order=clock.begin(self)?;
+        s.relay.expire(self,order);
         let reader=s.relay.readers.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
         if std::mem::replace(&mut reader.removed,true){return Err(SessionError::Duplicate);}
         let prior=reader.fence;
-        let count=if prior.is_some(){reader.opens}else{s.withdraw(self,id,"removal",order)?};
+        let count=if prior.is_some(){reader.opens}else{s.withdraw(self,id,"removal",order,&mut clock)?};
         self.event(json!({"kind":"sub_removal","id":id,"order":order,"prior_fence":prior,"opens":count}));
         Ok(message::PublishDone{id,stream_count:count,status_code:message::PublishDoneCode::SubscriptionEnded.into(),
             reason:ReasonPhrase("unsubscribed".into())})
@@ -411,9 +413,12 @@ impl Link {
         s.relay.expire(self,order);
         let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();
         for id in active {
+            // A local revocation cancels permission. The original diagnostic
+            // remains on revoke. Never infer a peer reset from an IO error.
+            let cause=if revoke{"cancel"}else{cause};
             let terminal=clock.next(at)?;
             self.event(json!({"kind":"sub_terminal","id":id,"cause":cause,"order":terminal}));
-            s.withdraw(self,id,cause,clock.next(at)?)?;
+            s.withdraw(self,id,cause,clock.next(at)?,&mut clock)?;
         }
         if revoke{self.event(json!({"kind":"revoke","cause":cause,"order":order}));}
         Ok(())

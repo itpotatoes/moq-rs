@@ -82,6 +82,14 @@ pub struct Journal {
     pub attempted: [usize;2],
     pub persisted: [usize;2],
 }
+/// Same compact encoding as the operation reader, including its newline.
+pub fn operation_line(index:usize, op:&Op)->Result<Vec<u8>>{
+    let mut line=serde_json::to_vec(&(index,op))?;
+    line.push(b'\n');
+    ensure!(line.len()<=256,"proxy operation width");
+    Ok(line)
+}
+
 impl Journal {
     /// Failure-only seal for the supervisor's reserved path. A failed emit
     /// poisons both classes. Every subsequent attempt belongs to the suffix.
@@ -291,7 +299,10 @@ mod tests {
         let wide=[Op::Poll(u,u,u,u,u,u,Wake::Interrupt),
                   Op::Input(u,u,1,u,4096,262144,262144,u,false),
                   Op::Debit(u,u,262144,262144,u,u,u)];
-        for row in wide {assert!(serde_json::to_vec(&(u,row)).unwrap().len()<256);}
+        for row in wide {
+            let line=operation_line(usize::MAX,&row).unwrap();
+            assert!(line.len()<=256 && line.last()==Some(&b'\n'));
+        }
     }
     #[test]
     fn sticky_proxy_loss(){
