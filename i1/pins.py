@@ -1,4 +1,4 @@
-"""Offline phase A provenance. The live binary and reviewed observation delta are later gates."""
+"""Require the verified A6 base and exact reversible I1 observation delta."""
 import subprocess
 import sys
 from pathlib import Path
@@ -32,9 +32,24 @@ ARCHIVES = {
 FIXTURES = "e5c2ed0fb3b19667dd7436b9f7bb69d90f038e2fdd5d986c092c1d24a2c18cf3"
 
 
+OBSERVED = {
+    "stats.rs": "7ffa8ee5b5801ff6807b6a60f6c59b17bce8f4e499893969923d04e518d39aac",
+    "send_buffer.rs": "10596a97ddbee8df77c81d1405a8b379853765de1bbe10c3a191d0e3488748fe",
+    "streams/state.rs": "e3f04abc5c9e293473b03252b4b11e792f7c9b0064efa3e32da1d450ea128d15",
+    "streams/mod.rs": "1947af3edae8d314103cff310c3c272e250f5c7d11a5fefc39ae9e53d651f2f2",
+    "mod.rs": "df3e0ff03cc31378a80bf2339d2c4ebad4f48d6f1a0ef050e3867ce35c8c8327",
+}
+
+
 def checked(path):
     data = path.read_bytes()
-    require(digest(data) == EXPECTED[path], f"wrong hash {path}")
+    if path.is_relative_to(QUINN):
+        from i1.quinn_delta import BUFFER, render
+        name = str(path.relative_to(QUINN))
+        require(digest(data) == OBSERVED[name], "observation delta "+name)
+        require(digest(render(name, data, True)) == EXPECTED.get(path, BUFFER), "A6 base "+name)
+    else:
+        require(digest(data) == EXPECTED[path], f"wrong hash {path}")
     return data
 
 
@@ -42,7 +57,7 @@ def verify():
     require(sys.version_info[:2] == (3, 14) and sys.implementation.name == "cpython"
             and sys.flags.isolated and sys.dont_write_bytecode, "require CPython 3.14 -I -B")
     subprocess.run(["git", "merge-base", "--is-ancestor", BASE, "HEAD"], cwd=REPO, check=True)
-    pins = {str(p): digest(checked(p)) for p in EXPECTED}
+    pins = {str(p): digest(checked(p)) for p in (*EXPECTED, QUINN/"send_buffer.rs")}
     for name, expected in ARCHIVES.items():
         file, = (Path.home()/".cargo/registry/cache").glob("*/"+name)
         require(digest(file.read_bytes()) == expected, name)
@@ -51,6 +66,6 @@ def verify():
     require(digest(b"".join(map(bytes.fromhex, fixtures.values()))) == FIXTURES, "fixtures")
     # Other, independently versioned checkers may be added after a plan is sealed.
     scripts = {name+".py": digest((REPO/"i1"/(name+".py")).read_bytes())
-               for name in ("common", "oracle", "pins", "plan", "schema", "test_plan")}
+               for name in ("common", "oracle", "pins", "plan", "schema", "test_plan", "quinn_delta")}
     return dict(base=BASE, python=sys.version, executable=digest(Path(sys.executable).read_bytes()),
                 inputs=pins, fixtures=fixtures, harness=scripts)

@@ -25,28 +25,31 @@ enum Input {
 pub struct Reader {
     stream: Input,
     buffer: BytesMut,
+    trace: Option<std::sync::Arc<super::wiring::Link>>,
+    cursor: usize,
 }
 
 impl Reader {
     pub(super) fn raw(s:web_transport::quinn::quinn::RecvStream)->Self{
-        Self{stream:Input::Raw(s),buffer:Default::default()}
+        Self{stream:Input::Raw(s),buffer:Default::default(),trace:None,cursor:0}
     }
     #[cfg(test)]
     pub(super) fn script(raw:u64)->(tokio::sync::mpsc::Sender<Bytes>,Self){
         let (tx,rx)=tokio::sync::mpsc::channel(8);
-        (tx,Self{stream:Input::Script(raw,rx),buffer:Default::default()})
+        (tx,Self{stream:Input::Script(raw,rx),buffer:Default::default(),trace:None,cursor:0})
     }
     #[cfg(test)]
-    pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer}}
+    pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer,trace:None,cursor:0}}
     pub fn new(stream: web_transport::RecvStream) -> Self {
         Self {
             stream: Input::Generic(stream),
+            trace: super::wiring::SETUP.try_with(std::sync::Arc::clone).ok(), cursor:0,
             buffer: Default::default(),
         }
     }
 
     pub(super) fn native(stream: web_transport::quinn::RecvStream) -> Self {
-        Self { stream: Input::Native(stream), buffer: Default::default() }
+        Self { stream: Input::Native(stream), buffer: Default::default(),trace:None,cursor:0 }
     }
 
     pub(super) fn stream_id(&self) -> Option<u64> {
@@ -59,7 +62,18 @@ impl Reader {
         }
     }
 
+    pub(super) fn observe(&mut self,link:std::sync::Arc<super::wiring::Link>){self.trace=Some(link);}
     async fn fill(&mut self) -> Result<Option<usize>, SessionError> {
+        let result=self.fill_inner().await;
+        if let Some(link)=&self.trace{
+            let n=result.as_ref().ok().copied().flatten();
+            link.event(serde_json::json!({"kind":"input_span","stream":self.stream_id(),
+                "cursor":self.cursor,"read":n,"error":result.is_err()}));
+            self.cursor+=n.unwrap_or(0);
+        }
+        result
+    }
+    async fn fill_inner(&mut self) -> Result<Option<usize>, SessionError> {
         match &mut self.stream {
             Input::Generic(s) => Ok(s.read_buf(&mut self.buffer).await?),
             #[cfg(test)] Input::Script(_,rx)=>Ok(rx.recv().await.map(|b|{self.buffer.extend_from_slice(&b);b.len()})),

@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, io::{self,BufRead}};
 #[derive(Deserialize)]
 #[serde(tag="mode", deny_unknown_fields)]
 enum Script {
+    Record {run:u64, events:Vec<Value>, through:u64},
     Catalogue {run:u64, t0:u64, rows:Vec<u16>, offers:Vec<Vec<(u8,usize)>>, reports:Vec<Vec<Report>>},
     Decisions {run:u64, viewer:u8, t0:u64, rows:Vec<u16>, events:Vec<Decision>},
     Gates {run:u64,t0:u64, drain:u64, catalogue:Vec<(usize,Key,usize)>, events:Vec<Event>},
@@ -27,6 +28,12 @@ struct Event {
 
 fn run(script:Script) -> Result<Value> {
     match script {
+        Script::Record {run,events,through} => {
+            use moq_transport::i1::record::Journal;
+            let journal=Journal::<moq_native_ietf::I1Hash>::start(std::path::Path::new("v0"),run,"v0")?;
+            for event in events{(journal.sink())(event);}
+            journal.seal(through,json!({"writers":0}),"closed")
+        }
         Script::Catalogue {run,t0,rows,offers,reports} => catalogue(run,t0,rows,offers,reports),
         Script::Decisions {run,viewer,t0,rows,events} => {
             let viewer=Viewer::new(run, viewer, t0, rows)?;

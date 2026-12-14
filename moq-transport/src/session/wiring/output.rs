@@ -18,31 +18,62 @@ pub fn lengths(alias:u64,group:u64,length:usize)->Result<(usize,usize)>{
 }
 
 struct Output{
+    totals:super::meter::PollTotals,
     link:Arc<Link>,alias:u64,key:Option<Key>,stream:Option<raw::SendStream>,
     offset:usize,ordinal:u64,waiting:Option<u64>,class:&'static str,group:u64,
 }
 impl Drop for Output{
     fn drop(&mut self){
+        self.summary();
+        let mut meter=self.link.meter.lock().unwrap();
+        let key=(self.alias,self.group,self.ordinal);
         if let Some(mut s)=self.stream.take(){
             let reset=s.reset(raw::VarInt::from_u32(0x10c)).is_ok();
+            meter.abandon(key,Some(s.id().into()),reset);
             self.link.event(json!({"kind":"reset","stream":u64::from(s.id()),"cursor":self.offset,
                 "wait":self.waiting,"object":self.ordinal,"reset":reset}));
-        }
+        }else{meter.abandon(key,None,false);}
     }
 }
 impl Output {
+    fn summary(&mut self){
+        if self.totals.empty(){return;}
+        self.totals.settle(self.link.now());
+        self.link.event(json!({"kind":"poll_totals","alias":self.alias,"group":self.group,"object":self.ordinal,
+            "stream":self.stream.as_ref().map(|s|u64::from(s.id())),"cursor":self.offset,
+            "data":std::mem::take(&mut self.totals)}));
+    }
     fn poll<T>(&mut self,stage:Stage,offered:usize,op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
         let link=self.link.clone();
         let mut result=Poll::Pending;
         let drive=|start|{
-            let res=op(self.stream.as_mut());
+            let mut meter=link.meter.lock().unwrap();
+            let poll=meter.poll_id();
+            let res=raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut()));
             let end=link.now();
             let (accepted,state)=match res{
                 Poll::Ready(Ok((n,v)))=>{result=Poll::Ready(Ok(v));(n,"positive")},
                 Poll::Ready(Err(e))=>{result=Poll::Ready(Err(e));(0,"error")},
                 Poll::Pending=>(0,"pending")
             };
-            link.event(json!({"kind":"poll","class":self.class,"alias":self.alias,"group":self.group,
+            if stage!=Stage::Open{
+                self.totals.add(poll,start,end,accepted as u64,state,link.drain);
+                let class=match self.class{"visual"=>0,"tick"=>1,_=>2};
+                let t=&mut meter.traffic[class];
+                t[0]+=u64::from(accepted>0);
+                t[1]+=u64::from(state=="pending");
+                t[2]+=accepted as u64;
+            }
+            if accepted>0 && stage==Stage::Application {
+                if let Some(stream)=self.stream.as_ref() {
+                    let key=(self.alias,self.group,self.ordinal);
+                    if let Err(e)=meter.accepted(key,stream.id().into(),self.offset as u64,accepted as u64){
+                        result=Poll::Ready(Err(e));
+                        link.revoke("cursor");
+                    }
+                }
+            }
+            link.event(json!({"kind":"poll","poll":poll,"class":self.class,"alias":self.alias,"group":self.group,
                 "object":self.ordinal,"stream":self.stream.as_ref().map(|s|u64::from(s.id())),
                 "stage":stage,"start":start,"end":end,"cursor":self.offset,"offered":offered,
                 "accepted":accepted,"result":state,"wait":self.waiting}));
@@ -53,7 +84,12 @@ impl Output {
         if let (Some(key),Some(gate))=(self.key,link.gate.get()){
             let issued=gate.with(|s|{
                 let start=link.now();
-                s.gate().poll(key,stage,start,||drive(start))
+                let gate=s.gate();
+                let result=gate.poll(key,stage,start,||drive(start));
+                if let Some(p)=gate.polls.pop(){
+                    link.event(json!({"kind":"gate_poll","data":p}));
+                }
+                result
             });
             if issued!=Ok(true){return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
         }else{
@@ -116,10 +152,11 @@ impl Link{
         let tier=if report {0}else{wire::tier(group.track.name.as_ref()).map_err(|_|SessionError::RoleViolation)?};
         let priority=(tier!=0) as u8;
         if group.priority!=priority || group.subgroup_id!=0 || tier==0 && group.group_id!=0 {return Err(SessionError::RoleViolation);}
-        let mut out=Output{link:self.clone(),alias,stream:None,offset:0,waiting:None,ordinal:0,
+        let mut out=Output{totals:Default::default(),link:self.clone(),alias,stream:None,offset:0,waiting:None,ordinal:0,
             key:(tier>0).then_some((group.group_id as usize,tier)),group:group.group_id,
             class:if report{"report"}else if tier==0{"tick"}else{"visual"}};
         let native=self.native()?;
+        self.offer((alias,group.group_id,0),out.class,first.size,None)?;
         let open=raw::Connection::open_uni(native);
         tokio::pin!(open);
         let id_group=group.group_id;
@@ -134,6 +171,7 @@ impl Link{
             }
         })).await?;
         let id=u64::from(stream.id());
+        self.meter.lock().unwrap().bind((alias,id_group,0),id)?;
         out.stream=Some(stream);
         let installed=DataPriorityMapping::MoqtV2.to_quinn(priority);
         let stream=out.stream.as_ref().unwrap();
@@ -145,6 +183,7 @@ impl Link{
         let mut next=Some(first);
         while let Some(mut obj)=next{
             wire::check_id(obj.object_id,out.ordinal,tier==0).map_err(|_|SessionError::WrongSize)?;
+            if out.ordinal!=0{self.offer((alias,id_group,out.ordinal),out.class,obj.size,Some(id))?;}
             let frame=framing(alias,id_group,priority,obj.size,out.ordinal==0)?;
             out.write(Stage::Framing,&frame).await?;
             let mut remain=obj.size;
@@ -156,6 +195,7 @@ impl Link{
             let handoff=out.stream.as_ref().unwrap().priority().map_err(|_|SessionError::Internal)?;
             self.event(json!({"kind":"handoff","stream":id,"object":out.ordinal,"priority":handoff,"length":obj.size}));
             if handoff!=installed{return Err(SessionError::RoleViolation);}
+            out.summary();
             out.ordinal+=1;
             next=group.next().await?;
         }
@@ -173,7 +213,7 @@ mod tests{
             let sink=rows.clone();
             let l=Observer::new(1,||12,Arc::new(move|r|sink.lock().unwrap().push(r)))
                 .link(false,None,"127.0.0.1:47800".parse().unwrap(),100).unwrap();
-            let mut out=Output{link:l,alias:1,key:None,stream:None,offset:0,ordinal:0,waiting:None,class:"tick",group:0};
+            let mut out=Output{totals:Default::default(),link:l,alias:1,key:None,stream:None,offset:0,ordinal:0,waiting:None,class:"tick",group:0};
             assert!(out.poll(stage,7,|_|Poll::Ready(Ok((3,())))).is_ready());
             assert!(out.poll::<()>(stage,4,|_|Poll::Pending).is_pending());
             drop(out);

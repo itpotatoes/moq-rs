@@ -12,6 +12,8 @@ use bytes::Buf;
 pub struct Writer {
     stream: web_transport::SendStream,
     buffer: bytes::BytesMut,
+    control: Option<std::sync::Arc<super::wiring::Link>>,
+    cursor: usize,
 }
 
 impl Writer {
@@ -19,6 +21,8 @@ impl Writer {
         Self {
             stream,
             buffer: Default::default(),
+            control: super::wiring::SETUP.try_with(std::sync::Arc::clone).ok(),
+            cursor: 0,
         }
     }
 
@@ -37,9 +41,19 @@ impl Writer {
             encoded_len
         );
 
+        if let Some(link)=&self.control{
+            link.event(serde_json::json!({"kind":"control_offer","cursor":self.cursor,"length":encoded_len}));
+        }
         let mut total_written = 0;
         while !self.buffer.is_empty() {
+            let offered=self.buffer.len();
             let written = self.stream.write_buf(&mut self.buffer).await?;
+            if let Some(link)=&self.control{
+                link.event(serde_json::json!({"kind":"control_progress","cursor":self.cursor,
+                    "offered":offered,"accepted":written}));
+                self.cursor+=written;
+            }
+            if written==0{return Err(SessionError::WrongSize);}
             total_written += written;
             tracing::trace!(
                 "[WRITER] encode: wrote {} bytes to stream (total={}/{}, remaining={})",

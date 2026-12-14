@@ -117,7 +117,18 @@ impl Relay {
     }
     pub fn wake(&mut self)->Result<()>{
         for c in self.viewers.values_mut(){
-            c.owner.with(|s|s.wake(self.clock))?;
+            c.owner.with(|s|{
+                let prior=s.snapshots().len();
+                s.wake(self.clock)?;
+                for snapshot in &s.snapshots()[prior..] {
+                    let mut bitmap=[0u32;14];
+                    for &j in &snapshot.eligible{bitmap[j/32]|=1<<(j%32);}
+                    let mut data=serde_json::to_value(snapshot).map_err(|_|"snapshot")?;
+                    data["eligible"]=json!(bitmap);
+                    (self.sink)(json!({"kind":"snapshot","at":snapshot.freeze,"data":data}));
+                }
+                Ok(())
+            })?;
             Self::dispatch(c)?;
         }
         Ok(())
@@ -165,6 +176,30 @@ impl Relay {
             self.distribute(key,Ok(data))
         }
     }
+    /// After drain and writer settlement, snapshot the actual transition ledger.
+    pub fn audit(&self)->Result<()>{
+        for (&viewer,c) in &self.viewers{
+            c.owner.with(|s|{
+                let at=(self.clock)();
+                let g=s.gate();
+                for i in 0..self.count{
+                    if let Ok(join)=g.join(i){
+                        (self.sink)(json!({"kind":"join_state","viewer":viewer,"index":i,"at":at,"data":join}));
+                    }
+                }
+                for (key,data) in g.inventory(){
+                    (self.sink)(json!({"kind":"clone_state","viewer":viewer,"key":key,"at":at,"data":data}));
+                }
+                for charge in &g.charges{
+                    (self.sink)(json!({"kind":"charge","viewer":viewer,"at":charge.at,"data":charge}));
+                }
+                (self.sink)(json!({"kind":"balance","viewer":viewer,"at":at,
+                    "jobs":g.jobs(),"waiting":g.waiting(),"inversions":g.inversions}));
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
     pub fn finish(&mut self)->Result<()>{
         for c in self.viewers.values_mut(){
             c.owner.with(|s|{s.gate().advance((self.clock)())?;Ok(())})?;
@@ -177,6 +212,17 @@ impl Relay {
 /// Read each subgroup independently, including a new one after a reset.
 /// Keeping this upstream consumer alive is independent of downstream interest.
 pub async fn consume(link:Arc<Link>,reader:TrackReader,relay:Arc<Mutex<Relay>>)->std::result::Result<(),SessionError>{
+    consume_media(link,reader,Some(relay),None).await
+}
+
+/// A receiving viewer has no selector, truth table or future report input.
+pub async fn attest(link:Arc<Link>,reader:TrackReader,table:Arc<Table>,t0:u64,count:usize)
+    ->std::result::Result<(),SessionError>{
+    if link.relay || link.viewer.is_none() || !matches!(count,30|120|420){return Err(SessionError::RoleViolation);}
+    consume_media(link,reader,None,Some((table,t0,count))).await
+}
+async fn consume_media(link:Arc<Link>,reader:TrackReader,relay:Option<Arc<Mutex<Relay>>>,viewer:Option<(Arc<Table>,u64,usize)>)
+    ->std::result::Result<(),SessionError>{
     let tier=wire::tier(reader.name.as_ref()).map_err(|_|SessionError::RoleViolation)?;
     let mut groups=match reader.mode().await{
         Ok(TrackReaderMode::Subgroups(g))=>g,
@@ -190,7 +236,7 @@ pub async fn consume(link:Arc<Link>,reader:TrackReader,relay:Arc<Mutex<Relay>>)-
         tokio::select!{
             group=groups.next(),if !done=>match group{
                 Ok(Some(mut g))=>{
-                    let (link,relay)=(link.clone(),relay.clone());
+                    let (link,relay,viewer)=(link.clone(),relay.clone(),viewer.clone());
                     if children.len()>=16384{return Err(SessionError::TooManyRequests);}
                     children.push(async move{
                         let key=(g.group_id as usize,tier);
@@ -200,21 +246,31 @@ pub async fn consume(link:Arc<Link>,reader:TrackReader,relay:Arc<Mutex<Relay>>)-
                                 Ok(Some(obj))=>obj,
                                 Ok(None) if count>0=>return Ok::<(),&'static str>(()),
                                 _=>{
-                                    if tier!=0 {relay.lock().unwrap().reset(key)?;}
+                                    if let Some(r)=&relay{if tier!=0 {r.lock().unwrap().reset(key)?;}}
                                     return Ok(());
                                 }
                             };
                             let body=match object.read().await{
                                 Ok(Some(b)) if b.len()==object.size=>b,
                                 _=>{
-                                    if tier!=0{relay.lock().unwrap().reset(key)?;}
+                                    if let Some(r)=&relay{if tier!=0 {r.lock().unwrap().reset(key)?;}}
                                     link.event(json!({"kind":"partial_reset","key":key}));
                                     return Ok(());
                                 }
                             };
-                            let (_,wire,read)=link.read_stamp(&object).map_err(|_|"receipt")?;
+                            let (stream,wire,read)=link.read_stamp(&object).map_err(|_|"receipt")?;
                             let k=if tier==0{(count,0)}else{key};
-                            relay.lock().unwrap().receive(k,body,read,wire,object.object_id)?;
+                            if let Some(r)=&relay{
+                                r.lock().unwrap().receive(k,body,read,wire,object.object_id)?;
+                            }else if let Some((table,t0,n))=&viewer{
+                                if k.0>=if tier==0{n*3}else{*n}{return Err("index");}
+                                let length=if tier==0{wire::tick_len(k.0)}else{*table.get(&k).ok_or("unplanned")?};
+                                let m=Media{tier,index:k.0,length,t0:*t0};
+                                let valid=m.validate(wire,object.object_id,&body,read);
+                                link.event(json!({"kind":"attestation","object":wire,"stream":stream,
+                                    "read":read,"gen":valid.as_ref().ok(),"error":valid.as_ref().err()}));
+                                valid?;
+                            }else{return Err("receiver");}
                             count+=1;
                         }
                     });

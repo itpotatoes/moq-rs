@@ -1,0 +1,194 @@
+//! I1 only. Count below Quinn's conversion of non-WouldBlock send errors to Ok.
+use crate::quic::clock_monotonic_us as now;
+use quinn::{udp::{RecvMeta, Transmit, UdpSocketState}, AsyncUdpSocket, UdpPoller};
+use std::{collections::BTreeMap, io::{self, IoSliceMut}, net::SocketAddr,
+          os::fd::AsRawFd, pin::Pin, sync::{Arc,Mutex}, task::{ready,Context,Poll}};
+use tokio::{io::Interest, net::UdpSocket};
+
+#[derive(Default,Clone,Debug,PartialEq)]
+pub struct Traffic {
+    pub bytes:u64, pub datagrams:u64, pub batches:u64,
+    pub segmented:u64, pub short:u64, pub short_bytes:u64,
+}
+impl Traffic {
+    fn add(&mut self,len:usize,stride:usize){
+        self.batches+=1;
+        self.bytes+=len as u64;
+        let n=if stride==0{1}else{len.div_ceil(stride).max(1)};
+        self.datagrams+=n as u64;
+        if n>1{
+            self.segmented+=n as u64;
+            if len%stride!=0{
+                self.short+=1;
+                self.short_bytes+=(len%stride) as u64;
+            }
+        }
+    }
+}
+
+#[derive(Default,Clone,Debug)]
+pub struct Peer {
+    pub sent:Traffic, pub read:Traffic, pub unread:Traffic,
+    pub deferred:Traffic, pub failed:Traffic, pub post:Traffic,
+}
+#[derive(Clone,Debug,Default)]
+pub struct Fence {
+    pub at:u64, pub sequence:u64, pub drops:u64, pub inode:u64,
+    pub peers:BTreeMap<SocketAddr,Peer>, pub errors:u64, pub batches:u64,
+    pub stopped:bool, pub overflow:bool,
+}
+impl Fence {
+    fn peer(&mut self,addr:SocketAddr)->Option<&mut Peer>{
+        if !addr.ip().is_loopback() || (!self.peers.contains_key(&addr) && self.peers.len()>=8){
+            self.overflow=true;
+            return None;
+        }
+        Some(self.peers.entry(addr).or_default())
+    }
+    fn receive(&mut self,meta:&[RecvMeta],drain:bool){
+        self.sequence+=1;
+        self.batches+=1;
+        for item in meta{
+            if let Some(p)=self.peer(item.addr){
+                let counter=if drain{&mut p.unread}else{&mut p.read};
+                counter.add(item.len,item.stride);
+            }
+        }
+    }
+}
+#[derive(Debug)]
+pub struct Socket {
+    io:UdpSocket, state:UdpSocketState, arm:Fence, totals:Mutex<Fence>
+}
+fn identity(io:&UdpSocket)->io::Result<(u64,u64)>{
+    let path=std::fs::read_link(format!("/proc/self/fd/{}",io.as_raw_fd()))?;
+    let inode=path.to_str().and_then(|p|p.strip_prefix("socket:[")).and_then(|p|p.strip_suffix(']'))
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let table=std::fs::read_to_string("/proc/self/net/udp")?;
+    for line in table.lines().skip(1){
+        let fields:Vec<_>=line.split_whitespace().collect();
+        if fields.get(9)==Some(&inode){
+            return Ok((inode.parse().map_err(|_|io::ErrorKind::InvalidData)?,
+                fields.last().unwrap().parse().map_err(|_|io::ErrorKind::InvalidData)?));
+        }
+    }
+    Err(io::ErrorKind::NotFound.into())
+}
+impl Socket {
+    /// Construct immediately after bind, before creating the endpoint. Supply
+    /// this same socket via Config::with_socket_wrapper and retain a fence handle.
+    pub fn arm(bound:&std::net::UdpSocket)->io::Result<Arc<Self>>{
+        if !bound.local_addr()?.ip().is_loopback() || !bound.local_addr()?.is_ipv4(){
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let socket=bound.try_clone()?;
+        socket.set_nonblocking(true)?;
+        let state=UdpSocketState::new((&socket).into())?;
+        let io=UdpSocket::from_std(socket)?;
+        let (inode,drops)=identity(&io)?;
+        let arm=Fence{inode,drops,at:now(),..Default::default()};
+        Ok(Arc::new(Self{io,state,totals:Mutex::new(arm.clone()),arm}))
+    }
+    pub fn start(&self)->Fence{self.arm.clone()}
+    pub fn snapshot(&self)->Fence{
+        let mut s=self.totals.lock().unwrap();
+        s.sequence+=1;
+        let mut out=s.clone();
+        out.at=now();
+        out
+    }
+    /// Caller has fenced senders. Consume unread inventory to EAGAIN and
+    /// irrevocably close receive admission under the same lock as poll_recv.
+    pub fn cutoff(&self)->io::Result<Fence>{
+        let mut s=self.totals.lock().unwrap();
+        if s.stopped{return Err(io::ErrorKind::AlreadyExists.into());}
+        let mut buf=[0u8;65536];
+        let mut meta=[RecvMeta::default()];
+        loop {
+            match self.state.recv((&self.io).into(),&mut [IoSliceMut::new(&mut buf)],&mut meta) {
+                Ok(1)=>s.receive(&meta,true),
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>break,
+                Err(e)=>return Err(e),
+                _=>return Err(io::ErrorKind::InvalidData.into()),
+            }
+        }
+        s.stopped=true;
+        s.sequence+=1;
+        s.at=now();
+        let (id,drops)=identity(&self.io)?;
+        if s.inode!=id || drops<s.drops{return Err(io::ErrorKind::InvalidData.into());}
+        s.drops=drops;
+        Ok(s.clone())
+    }
+}
+struct Writable{
+    socket:Arc<Socket>,
+    wait:Option<Pin<Box<dyn std::future::Future<Output=io::Result<()>>+Send+Sync>>>,
+}
+impl std::fmt::Debug for Writable{
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{f.write_str("I1Writable")}
+}
+impl UdpPoller for Writable {
+    fn poll_writable(mut self:Pin<&mut Self>,cx:&mut Context<'_>)->Poll<io::Result<()>>{
+        if self.wait.is_none(){
+            let socket=self.socket.clone();
+            self.wait=Some(Box::pin(async move{socket.io.writable().await}));
+        }
+        let result=self.wait.as_mut().unwrap().as_mut().poll(cx);
+        if result.is_ready(){self.wait=None;}
+        result
+    }
+}
+impl AsyncUdpSocket for Socket {
+    fn create_io_poller(self:Arc<Self>)->Pin<Box<dyn UdpPoller>>{Box::pin(Writable{socket:self,wait:None})}
+    fn try_send(&self,t:&Transmit<'_>)->io::Result<()>{
+        let mut s=self.totals.lock().unwrap();
+        let result=self.io.try_io(Interest::WRITABLE,||self.state.try_send((&self.io).into(),t));
+        let deferred=matches!(&result,Err(e) if e.kind()==io::ErrorKind::WouldBlock);
+        let stopped=s.stopped;
+        s.sequence+=1;
+        if let Some(p)=s.peer(t.destination){
+            let stat=if deferred{&mut p.deferred}else if result.is_err(){&mut p.failed}
+                else if stopped{&mut p.post}else{&mut p.sent};
+            stat.add(t.contents.len(),t.segment_size.unwrap_or(0));
+        }
+        if deferred{result}else{Ok(())}
+    }
+    fn poll_recv(&self,cx:&mut Context<'_>,bufs:&mut [IoSliceMut<'_>],meta:&mut [RecvMeta])->Poll<io::Result<usize>>{
+        loop{
+            ready!(self.io.poll_recv_ready(cx))?;
+            let mut s=self.totals.lock().unwrap();
+            if s.stopped{return Poll::Pending;}
+            match self.io.try_io(Interest::READABLE,||self.state.recv((&self.io).into(),bufs,meta)){
+                Ok(n)=>{s.receive(&meta[..n],false);return Poll::Ready(Ok(n));}
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>continue,
+                Err(e)=>{s.errors+=1;return Poll::Ready(Err(e));}
+            }
+        }
+    }
+    fn local_addr(&self)->io::Result<SocketAddr>{self.io.local_addr()}
+    fn max_receive_segments(&self)->usize{self.state.gro_segments()}
+    fn max_transmit_segments(&self)->usize{self.state.max_gso_segments()}
+    fn may_fragment(&self)->bool{self.state.may_fragment()}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn segments_and_bounded_peer_identity(){
+        let mut f=Fence::default();
+        let mut m=RecvMeta::default();
+        m.addr="127.0.0.1:47800".parse().unwrap();
+        m.len=3290;m.stride=1200;
+        f.receive(&[m],false);
+        f.receive(&[m],true);
+        let p=&f.peers[&m.addr];
+        assert_eq!(p.unread,p.read);
+        assert_eq!(p.read.datagrams,3);
+        assert_eq!(p.read.short_bytes,890);
+        for port in 47801..47810{m.addr.set_port(port);f.receive(&[m],false);}
+        assert_eq!(f.peers.len(),8);
+        assert!(f.overflow);
+    }
+}

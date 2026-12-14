@@ -2,6 +2,7 @@
 //! both external handles and both IO handles. No process-global "current peer".
 use super::*;
 mod output;
+mod meter;
 pub use output::lengths;
 use crate::{i1::wire,serve::{Track,TrackReader,TrackReaderMode},coding::Encode};
 use serde_json::{json,Value};
@@ -16,6 +17,7 @@ pub struct Observer {
 }
 impl Observer {
     pub fn new(run:u64,clock:fn()->u64,sink:Sink)->Arc<Self>{
+        raw::ConnectionStats::i1_clock(clock);
         Arc::new(Self{run,clock,sink,tracks:Default::default(),peers:Default::default()})
     }
     fn incarnation(&self,track:&Arc<Track>)->Result<usize>{
@@ -28,7 +30,7 @@ impl Observer {
         if peer.ip()!=std::net::Ipv4Addr::LOCALHOST || peer.port()==0 || viewer.is_some_and(|v|v>2) ||
            !self.peers.lock().unwrap().insert(viewer){return Err(SessionError::RoleViolation);}
         Ok(Arc::new(Link{observer:self.clone(),relay,viewer,peer,drain,
-            session:crate::object_trace::next_session_ordinal(),native:OnceLock::new(),
+            session:crate::object_trace::next_session_ordinal(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),
             finished:Default::default(), completion:Default::default(),active:Default::default()}))
@@ -78,6 +80,7 @@ pub(super) struct Receiver{
 }
 pub struct Link{
     pub observer:Arc<Observer>,pub relay:bool,pub viewer:Option<u8>,pub session:u64,
+    meter:Mutex<meter::Meter>,
     peer:SocketAddr,pub drain:u64,native:OnceLock<quinn::Session>,revoked:AtomicBool,
     pub(super) queue:Mutex<()>,pub(super) rx:Mutex<BTreeMap<u64,Receiver>>,
     opened:Mutex<BTreeMap<u64,BTreeSet<u64>>>,finished:Mutex<BTreeSet<u64>>,
@@ -125,6 +128,7 @@ impl Link {
         if native.remote_address()!=self.peer || wt.url().path()!="/" || wt.url().query().is_some()
             || wt.protocol()!=Some("moqt-16") || cc!=if self.relay {"cubic"} else {"bbr"} {return Err(SessionError::RoleViolation);}
         self.native.set(native).map_err(|_|SessionError::Duplicate)?;
+        self.sample(self.now(),true)?;
         let (session,p,s)=SETUP.scope(self.clone(),async{
             if self.relay {
                 let (session,p,s)=Session::accept_with_config(wt,None,Transport::WebTransport,cfg).await?;
@@ -291,6 +295,7 @@ impl Link{
                     tasks.push(async move{
                         let result=async {
                             let mut reader=Reader::raw(stream);
+                            reader.observe(guard.0.clone());
                             for b in super::subscribed::diagnostic_prefix(){
                                 let bytes=reader.read_chunk(1).await?.ok_or(SessionError::WrongSize)?;
                                 if bytes.as_ref()!=[b]{return Err(SessionError::RoleViolation);}
@@ -329,6 +334,8 @@ impl Session {
         branch!("control_in",Self::run_recv(self.recver,self.publisher.clone(),self.subscriber.clone(),self.mlog.clone(),
             self.request_id.clone(),self.pending_requests.clone(),self.trace_session));
         branch!("control_out",Self::run_send(self.sender,self.outgoing,self.mlog.clone(),self.trace_session,self.request_id.clone()));
+        let meter=l.clone();
+        branch!("meter",async move{meter.monitor().await});
         branch!("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
         branch!("datagrams",Self::run_datagrams(self.webtransport,self.subscriber.clone()));
         branch!("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
@@ -349,10 +356,12 @@ impl Session {
                 }
             }
         }
+        if let Err(e)=l.sample(l.drain,true){error.get_or_insert(e);}
         set.abort_all();
         while let Some(r)=set.join_next().await{
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
+        if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
         l.event(json!({"kind":"io_stopped","active":l.active.lock().unwrap().len()}));
         error.map_or(Ok(()),Err)
     }
