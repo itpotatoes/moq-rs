@@ -168,7 +168,7 @@ def decision_versions(script, records):
         count = scope.get("count", 0)
         if not 1 <= count <= len(rows) or any(e["at"] > t0+g(count) for e in events):
             flags.append("fixture_scope")
-    elif len(rows) not in (30, 420):
+    elif len(rows) != (30 if scope.get("schedule") == "lifecycle" else 420):
         flags.append("schedule_length")
     if "event_order" in flags:
         return [], flags
@@ -239,6 +239,8 @@ def audit_gates(script, observed, *, journal=None):
     if scope.get("covered") is not True:
         errors.append("unknown_coverage")
     catalogue = [(v,tuple(k),size) for v,k,size in script["catalogue"]]
+    if scope.get("kind") not in ("fixture", "gate_fixture"):
+        errors.append("scope")
     if "binding" in script:
         ledger, decisions = script["binding"]
         if (run, t0) != (ledger["run"], ledger["t0"]):
@@ -282,10 +284,10 @@ def audit_gates(script, observed, *, journal=None):
     rows = observed.get("final", [])
     if len(logs) != len(viewers):
         errors.append("unknown_coverage")
-    if len(rows) != len(planned) or any(r["v"] not in range(3) for r in rows):
+    if len(rows) != len(planned) or any(r.get("v") not in range(3) for r in rows):
         errors.append("clone_inventory")
     for v, checker in enumerate(viewers):
-        errors.extend(checker.verify([r for r in rows if r["v"] == v], logs[v] if v < len(logs) else None, journal))
+        errors.extend(checker.verify([r for r in rows if r.get("v") == v], logs[v] if v < len(logs) else None, journal))
     return errors
 
 

@@ -104,6 +104,8 @@ pub struct CloneState {
     pub cancel: Option<u64>,
     pub stopped: bool,
     pub job_releases: usize,
+    pub job_release_seq: Option<u64>,
+    pub job_release_at: Option<u64>,
     #[serde(skip)]
     data: Option<Validated>,
     #[serde(skip)]
@@ -128,6 +130,7 @@ pub struct PollRecord {
 #[derive(Serialize)]
 pub struct Balance {
     pub seq: u64,
+    pub at: u64,
     pub key: Key,
     pub add: bool,
     pub size: usize,
@@ -200,7 +203,7 @@ impl Gate {
             let c = self.clones.get_mut(&key).unwrap();
             self.bytes -= c.size;
             c.release = Some(self.seq);
-            self.charges.push(Balance {seq:self.seq,key,add:false,size:c.size,
+            self.charges.push(Balance {seq:self.seq,at:self.last,key,add:false,size:c.size,
                                        refs:self.waiting.len(),bytes:self.bytes});
         }
     }
@@ -210,6 +213,8 @@ impl Gate {
         if let Some(rank) = c.rank.take() {self.ready.remove(&rank);}
         if c.admit.is_some() && c.job_releases == 0 {
             c.job_releases += 1;
+            c.job_release_seq = Some(self.seq);
+            c.job_release_at = Some(self.last);
             self.jobs -= 1;
         }
         c.data = None;
@@ -330,7 +335,7 @@ impl Gate {
             self.waiting.insert(key);
             self.bytes+=c.size;
             c.charge=Some(self.seq);
-            self.charges.push(Balance {seq:self.seq,key,add:true,size:c.size,
+            self.charges.push(Balance {seq:self.seq,at:self.last,key,add:true,size:c.size,
                                        refs:self.waiting.len(),bytes:self.bytes});
         }
         Ok(())
@@ -348,8 +353,9 @@ impl Gate {
     pub fn poll(&mut self,key:Key,kind:Poll,start:u64,op:impl FnOnce()->(usize,u64)) -> Result<bool> {
         let seq=self.advance(start)?;
         let c=self.get(key)?;
-        if self.drained || c.cancel.is_some() || c.admit.is_none() || c.handoff.is_some()
-            {return Ok(false);}
+        if self.drained || c.cancel.is_some() || c.admit.is_none() || c.handoff.is_some() {
+            return Ok(false);
+        }
         let (next, remaining) = if c.open.is_none() {
             (Poll::Open, 1)
         } else if c.prefix < c.prefix_len {

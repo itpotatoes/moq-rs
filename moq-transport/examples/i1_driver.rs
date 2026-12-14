@@ -74,7 +74,9 @@ fn run(script:Script) -> Result<Value> {
                         if matches!(e.op.as_str(),"validate"|"visual") {
                             store.validate(at,|b|b.iter().all(|&x|x==19))?;
                         }
-                        if let Some(result)=store.result() {gate.ingress(key,at,result)?;}
+                        if e.op == "reset" && gate.get(key)?.valid.is_some() {
+                            gate.advance(at)?;
+                        } else if let Some(result)=store.result() {gate.ingress(key,at,result)?;}
                         else {gate.advance(at)?;}
                     }
                     op=>{

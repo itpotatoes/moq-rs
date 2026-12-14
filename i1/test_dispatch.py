@@ -424,6 +424,20 @@ class Dispatch(unittest.TestCase):
             self.assertTrue(actual == planned)
             self.assertTrue([[p["key"], p["kind"], p["accepted"]] for p in log["polls"]] == wanted_polls)
         print("11816 shared visuals, 35448 clone records, 1260 snapshots independently checked",flush=True)
+        # Deleting the same entry from the script and output cannot shrink the ledger.
+        slow = result["viewers"][0]
+        script["offers"][-1].pop()
+        slow["inventory"].pop()
+        rejected = next(r for r in slow["inventory"] if not r["state"]["selected"])
+        rejected["state"].update(selected=True, open=T0+D)
+        rejected["join"]["version"][1] = 2
+        slow["snapshots"][0]["high_water"] += 1
+        slow["snapshots"].pop()
+        slow["polls"].append(copy.deepcopy(slow["polls"][-1]))
+        flags = audit_catalogue(ledger, table, phase, script, result)
+        for fault in ("source_inventory", "clone_inventory", "unintended_forward", "version_join",
+                      "high_water", "skipped_freeze", "raw_poll_inventory", "unexplained"):
+            self.assertIn(fault, flags)
 
     def test_crossing_poll(self):
         key, drain = (419,1), T0+D
@@ -435,7 +449,6 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(output["final"][0]["state"]["first"],drain+1)
         self.assertEqual(output["final"][0]["state"]["application"],0)
         self.assertTrue(output["logs"][0]["polls"][-1]["crossing"])
-
 
     def test_terminal_timestamps(self):
         tokens = ["forward(1)", "forward(2)", "fin(1)", "fin(2)", "done(2)", "close", "join", "retire"]

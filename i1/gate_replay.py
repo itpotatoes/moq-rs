@@ -59,7 +59,7 @@ def state(size):
     return dict(size=size, selected=None, complete=None, valid=None, failed_at=None, at_d=None,
                 charge=None, release=None, earliest=None, admit=None, open=None, first=None,
                 first_app=None, handoff=None, prefix=0, framing=0, application=0, cancel=None,
-                stopped=False, job_releases=0)
+                stopped=False, job_releases=0, job_release_at=None, job_release_seq=None)
 
 
 def result(c, join, deadline, sealed):
@@ -97,6 +97,7 @@ class ViewerReplay:
                              activation=None, closed=False, first_byte=None) for i in self.by_picture}
         self.deadlines = deque((t0+g(i)+TIMELY, i) for i in self.by_picture)
         self.waiting, self.jobs, self.queue = {}, set(), {}
+        self.layers = {}
         self.polls, self.charges, self.errors = [], [], []
         self.seq = self.inversions = 0
         self.last = t0
@@ -118,7 +119,7 @@ class ViewerReplay:
         refs, size = self.balance()
         if refs > 160 or size > 2*1024*1024 or len({key[0] for key in self.waiting}) > 5:
             self.errors.append("reference_capacity")
-        self.charges.append(dict(seq=self.seq, key=list(k), add=add, size=c["size"],
+        self.charges.append(dict(seq=self.seq, at=self.last, key=list(k), add=add, size=c["size"],
                                  refs=refs, bytes=size))
 
     def finish(self, k):
@@ -127,6 +128,7 @@ class ViewerReplay:
         if k in self.jobs:
             self.jobs.remove(k)
             self.states[k]["job_releases"] += 1
+            self.states[k].update(job_release_seq=self.seq, job_release_at=self.last)
 
     def disposition(self, k, sealed=True):
         return result(self.states[k], self.joins[k[0]], self.t0+g(k[0])+TIMELY, sealed)
@@ -179,6 +181,7 @@ class ViewerReplay:
         j[op] = at
         if op == "freeze":
             j.update(version=[self.run, self.v, i], version_seq=self.seq)
+            self.layers[i] = tuple(layers)
             if any(t % 2 == 0 and t-1 not in layers for t in layers):
                 self.errors.append("dependency")
             for k in self.by_picture[i]:
@@ -282,10 +285,10 @@ class ViewerReplay:
         errors = self.errors
         if self.states and not self.drained:
             errors.append("unknown_coverage")
-        if Counter(tuple(r["key"]) for r in rows) != Counter(self.states.keys()):
+        if Counter(tuple(r.get("key", ())) for r in rows) != Counter(self.states.keys()):
             errors.append("clone_inventory")
         for row in rows:
-            k = tuple(row["key"])
+            k = tuple(row.get("key", ()))
             if k not in self.states:
                 continue
             c = row.get("state", {})
@@ -300,7 +303,10 @@ class ViewerReplay:
                 errors.append("terminal")
             if self.joins[k[0]]["version"] is None:
                 errors.append("missing_version")
-        if log is None or not {"run", "v", "charges", "polls", "jobs", "waiting", "inversions", "receives"} <= log.keys():
+        required = {"run", "v", "charges", "polls", "jobs", "waiting", "inversions", "receives"}
+        if log is None or not required <= log.keys():
+            return errors + ["unknown_coverage"]
+        if any(not isinstance(log[name], list) for name in ("polls", "charges", "receives")):
             return errors + ["unknown_coverage"]
         if (log["run"], log["v"]) != (self.run, self.v):
             errors.append("log_identity")
@@ -319,7 +325,12 @@ class ViewerReplay:
                 by_key[key].append(action)
         claims = [dict(key=k, selected=c["selected"], admit=c["admit"], open=c["open"],
                        actions=by_key[k]) for k,c in self.states.items()]
-        actions = [physical(p) for p in log["polls"] if p["accepted"]]
+        actions = []
+        for p in log["polls"]:
+            if not {"key", "kind", "seq", "start", "end", "cursor", "accepted", "crossing"} <= p.keys():
+                errors.append("unknown_coverage")
+            elif p["accepted"]:
+                actions.append(physical(p))
         counts = reconcile(self.states, claims, actions)
         errors.extend(name for name, count in counts.items() if count)
         errors.extend(self.verify_receipts(log["receives"], journal))
@@ -343,10 +354,8 @@ class ViewerReplay:
                 if p.selected is None:
                     errors.append("unknown_coverage")
                     continue
-                tiers = [tier(token) for token in p.selected]
-                for k in self.by_picture.get(p.index, ()):
-                    if self.states[k]["selected"] != (k[1] in tiers):
-                        errors.append("journal_selection")
+                if tuple(tier(t) for t in p.selected) != self.layers.get(p.index):
+                    errors.append("journal_selection")
             covered = set()
             for member, data in journal.members.items():
                 if member.viewer == self.v and member.token != "a":
@@ -354,7 +363,7 @@ class ViewerReplay:
                     covered.add(key)
                     if data.through+member.pts < self.drain-self.t0 or data.holes:
                         errors.append("unknown_coverage")
-            if not self.states.keys() <= covered:
+            if self.states and not self.states.keys() <= covered:
                 errors.append("unknown_coverage")
             for frame in journal.frames.values():
                 if frame.viewer == self.v and frame.kind == "ReceiveComplete" and frame.token != "a":
@@ -366,6 +375,9 @@ class ViewerReplay:
             if len(receipts) < len(expected):
                 errors.append("unknown_coverage")
         for read in receipts + expected:
+            if not {"key", "at", "seq"} <= read.keys():
+                errors.append("unknown_coverage")
+                continue
             c = self.states.get(tuple(read["key"]))
             if c is None:
                 errors.append("unexpected")
