@@ -20,12 +20,16 @@ use crate::{
 };
 
 use crate::watch::Queue;
+#[cfg(feature="i1")]
+use super::wiring::sub::MediaReader;
+#[cfg(not(feature="i1"))]
+type MediaReader=super::Reader;
 
 #[cfg(not(feature = "i1"))]
 use super::RequestIdAllocation;
 use super::{
     PendingRequest, PendingRequests, PublishReceived, PublishReceivedRecv, PublishedNamespace,
-    PublishedNamespaceRecv, Reader, RequestId, Session, SessionConfig,
+    PublishedNamespaceRecv, RequestId, Session, SessionConfig,
     SessionError, Subscribe, SubscribeRecv,
 };
 
@@ -406,6 +410,16 @@ impl Subscriber {
             params: Default::default(),
         });
         // TODO(itzmanish): make async and wait for response?
+    }
+
+    #[cfg(feature = "i1")]
+    pub(super) fn sub_send<M:Into<message::Subscriber>>(&mut self,msg:M)->Result<super::wiring::sub::Order,SessionError>{
+        self.request_id.enqueue_ordered(&mut self.outgoing,msg.into().into())?.ok_or(SessionError::Internal)
+    }
+
+    #[cfg(feature = "i1")]
+    pub(super) fn sub_allocate(&mut self) -> Result<u64, SessionError> {
+        self.request_id.issue(&mut self.outgoing)
     }
 
     /// Subscribe to a track by creating a new subscribe request to the publisher.  Block until subscription is closed.
@@ -883,7 +897,9 @@ impl Subscriber {
         let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
         if !r.life.can_close(fence){return Ok(());}
         let status=r.life.done.map_or(0,|d|d.1);
-        if r.report{
+        if link.dynamic().is_some() && !link.relay && id!=0 {
+            // Dynamic visuals use per-stream validators, no parked producer.
+        }else if r.report{
             self.publishes_received.lock().unwrap().get_mut(&id).ok_or(SessionError::Internal)?.recv_done(status);
         }else{
             self.subscribes.lock().unwrap().get_mut(&id).ok_or(SessionError::Internal)?.end_producer(status);
@@ -912,7 +928,8 @@ impl Subscriber {
         if link.completion.lock().unwrap().keys().any(|(raw,_)|r.life.ids.contains(raw)) {return Err(SessionError::Internal);}
         r.life.join()?;
         link.event(serde_json::json!({"kind":"join","id":id}));
-        if r.report{self.remove_publish_received(id);}else{self.remove_subscribe(id);}
+        if r.report{self.remove_publish_received(id);}
+        else if link.dynamic().is_none() || link.relay || id==0 {self.remove_subscribe(id);}
         r.life.retire()?;
         link.event(serde_json::json!({"kind":"retire","id":id}));
         Ok(())
@@ -1091,8 +1108,9 @@ impl Subscriber {
     /// Handle reception of a new stream from the QUIC session.
     pub(super) async fn recv_stream(
         mut self,
-        mut reader: Reader,
+        reader: impl Into<MediaReader>,
     ) -> Result<(), SessionError> {
+        let mut reader=reader.into();
         tracing::trace!("[SUBSCRIBER] recv_stream: new stream received, decoding header");
 
         // Decode the stream header
@@ -1167,7 +1185,7 @@ impl Subscriber {
     /// Continue handling the reception of a new stream from the QUIC session.
     async fn recv_stream_inner(
         &mut self,
-        reader: Reader,
+        reader: MediaReader,
         stream_header_type: data::StreamHeaderType,
         subgroup_header: data::SubgroupHeader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
@@ -1177,6 +1195,21 @@ impl Subscriber {
             "[SUBSCRIBER] recv_stream_inner: processing stream for track_alias={}",
             track_alias
         );
+
+        #[cfg(feature = "i1")]
+        if let Some(l)=self.request_id.link().filter(|l|
+            l.dynamic().is_some() && !l.relay && track_alias!=0).cloned() {
+            // This profile reserves the request as the alias. Even data
+            // overtaking OK must still reconcile with that exact OK.
+            let track=l.sub_track(track_alias)?;
+            let raw=reader.stream_id().ok_or(SessionError::Internal)?;
+            l.lookup(track_alias,raw,&track,subgroup_header.group_id)?;
+            let _guard=super::wiring::StreamGuard(self.clone(),track_alias,raw);
+            let (mut writer,_retained)=serve::Subgroups{track}.produce();
+            return Self::recv_subgroup_objects(stream_header_type,subgroup_header,reader,mlog,
+                Some(l),|h|Ok(writer.create(serve::Subgroup{group_id:h.group_id,subgroup_id:0,
+                    priority:h.publisher_priority})?)).await;
+        }
 
         let origin = self
             .get_track_origin_by_alias(track_alias, Some(DEFAULT_ALIAS_WAIT_TIME_MS))
@@ -1226,7 +1259,7 @@ impl Subscriber {
     async fn recv_subgroup_objects(
         stream_header_type: data::StreamHeaderType,
         mut subgroup_header: data::SubgroupHeader,
-        mut reader: Reader,
+        mut reader: MediaReader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
         #[cfg(feature = "i1")]
         link:Option<Arc<super::wiring::Link>>,
@@ -1409,6 +1442,7 @@ impl Subscriber {
             #[cfg(feature = "i1")]
             if let Some(l)=&link{
                 crate::i1::wire::check_id(current_object_id,object_writer.object_id,true).map_err(|e|SessionError::ProtocolViolation(e.into()))?;
+                l.barrier_read(subgroup_header.track_alias,subgroup_header.group_id,false);
                 l.event(serde_json::json!({"kind":"visible","stream":reader.stream_id(),"object":current_object_id}));
             }
             crate::object_trace::emit_at(
@@ -1451,12 +1485,13 @@ impl Subscriber {
                     Err(err) => return Err(err),
                 };
                 #[cfg(feature = "i1")]
-                let read=link.as_ref().map(|l|l.now());
+                let read=link.as_ref().map(|l|reader.read_return(l));
                 remaining_bytes -= chunk.len();
                 #[cfg(feature = "i1")]
                 if let Some(l)=&link{
                     let stream=reader.stream_id().ok_or(SessionError::Internal)?;
                     if remaining_bytes==0 {l.complete(stream,current_object_id,read.unwrap());}
+                    else if !chunk.is_empty(){l.barrier_read(subgroup_header.track_alias,subgroup_header.group_id,true);}
                     {
                         l.event(serde_json::json!({"kind":"payload","stream":stream,"object":current_object_id,"read":read,
                             "bytes":object_writer.size-remaining_bytes,"remaining":remaining_bytes}));
@@ -1473,7 +1508,14 @@ impl Subscriber {
                 #[cfg(feature = "i1")]
                 if let Some(body)=&mut assembly{
                     body.extend_from_slice(&chunk);
-                    if remaining_bytes==0{object_writer.write(body.split().freeze())?;}
+                    if remaining_bytes==0{
+                        let l=link.as_ref().unwrap();
+                        if l.dynamic().is_some() && !l.relay && subgroup_header.track_alias!=0 {
+                            l.sub_validate(subgroup_header.track_alias,subgroup_header.group_id as usize,
+                                reader.stream_id().ok_or(SessionError::Internal)?,body)?;
+                        }
+                        object_writer.write(body.split().freeze())?;
+                    }
                 }else{object_writer.write(chunk)?;}
             }
 
@@ -1503,7 +1545,7 @@ impl Subscriber {
         stream_header_type: data::StreamHeaderType,
         subgroup_header: data::SubgroupHeader,
         origin: TrackOrigin,
-        reader: Reader,
+        reader: MediaReader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
     ) -> Result<(), SessionError> {
         let subscribes = self.subscribes.clone();

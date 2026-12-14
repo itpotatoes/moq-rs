@@ -53,7 +53,12 @@ impl Deref for Subgroups {
 }
 
 // State shared between the writer and reader.
+#[cfg(feature = "i1")]
+type Visible = Arc<std::sync::Mutex<Option<(u64, u64)>>>;
+
 struct SubgroupsState {
+    #[cfg(feature = "i1")]
+    visible: Visible,
     // Preserve every announced subgroup in creation order. Keeping only the
     // latest reader silently skipped intermediate frame-per-subgroup groups
     // when several appends occurred before a reader was polled.
@@ -70,6 +75,8 @@ struct SubgroupsState {
 impl Default for SubgroupsState {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "i1")]
+            visible: Default::default(),
             subgroups: VecDeque::new(),
             first_index: 0,
             latest: None,
@@ -79,6 +86,8 @@ impl Default for SubgroupsState {
 }
 
 pub struct SubgroupsWriter {
+    #[cfg(feature = "i1")]
+    fifo: Option<Arc<()>>,
     pub info: Arc<Track>,
     state: State<SubgroupsState>,
     next_subgroup_id: u64, // Not in the state to avoid a lock
@@ -87,10 +96,18 @@ pub struct SubgroupsWriter {
 }
 
 impl SubgroupsWriter {
+    #[cfg(feature = "i1")]
+    pub(super) fn with_fifo(mut self, fifo: Arc<()>) -> Self {
+        self.fifo = Some(fifo);
+        self
+    }
+
     fn new(state: State<SubgroupsState>, track: Arc<Track>) -> Self {
         Self {
             info: track,
             state,
+            #[cfg(feature = "i1")]
+            fifo: None,
             next_subgroup_id: 0,
             next_group_id: 0,
             last_group_id: 0,
@@ -131,6 +148,17 @@ impl SubgroupsWriter {
         let (writer, reader) = subgroup.produce();
 
         let mut state = self.state.lock_mut().ok_or(ServeError::Cancel)?;
+
+        #[cfg(feature = "i1")]
+        let writer = SubgroupWriter {
+            visible: Some(state.visible.clone()),
+            fifo: if writer.group_id == 0 && writer.subgroup_id == 0 && writer.priority == 0 {
+                self.fifo.clone()
+            } else {
+                None
+            },
+            ..writer
+        };
 
         // Groups and subgroups may arrive out of order (independent QUIC
         // streams), so a re-created identity must be detected against the
@@ -239,10 +267,21 @@ impl SubgroupsReader {
     // Returns the largest group/sequence
     pub fn latest(&self) -> Option<(u64, u64)> {
         let state = self.state.lock();
-        state
-            .latest
-            .as_ref()
-            .and_then(|group| group.latest().map(|object_id| (group.group_id, object_id)))
+        #[cfg(feature = "i1")]
+        {
+            // An empty newer subgroup has no object location. This maximum
+            // also survives history eviction and out-of-order object creation.
+            let location = *state.visible.lock().unwrap();
+            location
+        }
+        #[cfg(not(feature = "i1"))]
+        state.latest.as_ref().and_then(|group| group.latest().map(|id| (group.group_id, id)))
+    }
+
+    #[cfg(feature = "i1")]
+    pub(crate) fn retained_visual(&self, group: u64) -> Option<SubgroupReader> {
+        self.state.lock().subgroups.iter()
+            .find(|g| g.group_id == group && g.subgroup_id == 0).cloned()
     }
 
     /// Check if the subgroups writer has been closed or dropped.
@@ -331,6 +370,10 @@ impl Default for SubgroupState {
 
 /// Used to write data to a stream and notify readers.
 pub struct SubgroupWriter {
+    #[cfg(feature = "i1")]
+    fifo: Option<Arc<()>>,
+    #[cfg(feature = "i1")]
+    visible: Option<Visible>,
     // Mutable stream state.
     state: State<SubgroupState>,
 
@@ -342,10 +385,19 @@ pub struct SubgroupWriter {
 }
 
 impl SubgroupWriter {
+    #[cfg(feature = "i1")]
+    pub(crate) fn owns_fifo(&self, fifo: &std::sync::Weak<()>) -> bool {
+        self.fifo.as_ref().is_some_and(|id| fifo.ptr_eq(&Arc::downgrade(id)))
+    }
+
     fn new(state: State<SubgroupState>, group: Arc<SubgroupInfo>) -> Self {
         Self {
             state,
             info: group,
+            #[cfg(feature = "i1")]
+            visible: None,
+            #[cfg(feature = "i1")]
+            fifo: None,
             next_object_id: 0,
         }
     }
@@ -406,6 +458,11 @@ impl SubgroupWriter {
         self.next_object_id += 1;
 
         let mut state = self.state.lock_mut().ok_or(ServeError::Cancel)?;
+        #[cfg(feature = "i1")]
+        if let Some(visible) = &self.visible {
+            let mut high = visible.lock().unwrap();
+            *high = (*high).max(Some((self.group_id, writer.object_id)));
+        }
         state.objects.push(reader);
 
         Ok(writer)
