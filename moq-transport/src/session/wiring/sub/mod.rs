@@ -55,14 +55,16 @@ impl Start {
 pub(super) struct Port {
     start: Option<Start>,
     state: Mutex<State>,
+    clock: Mutex<Clock>,
     setup:Mutex<setup::Setup>,
     ready: tokio::sync::Notify,
 }
 
 #[derive(Default)]
-struct State {
-    sequence:u64,
-    last_us:u64,
+struct Clock { sequence:u64, last_us:u64 }
+
+#[derive(Default)]
+pub(super) struct State {
     relay:relay::Relay,
     viewer:viewer::Viewer,
     reports:usize,
@@ -75,13 +77,18 @@ pub struct Order {
     pub seq:u64,
 }
 
-impl State {
-    fn stamp(&mut self,l:&Link)->Result<Order>{
-        let at_us=l.now();
+impl Clock {
+    fn next(&mut self,at_us:u64)->Result<Order>{
         if at_us<self.last_us{return Err(SessionError::Internal);}
         self.last_us=at_us;
         self.sequence+=1;
-        let order=Order{at_us,seq:self.sequence};
+        Ok(Order{at_us,seq:self.sequence})
+    }
+}
+
+impl State {
+    fn stamp(&mut self,l:&Link)->Result<Order>{
+        let order=l.control_order()?.ok_or(SessionError::RoleViolation)?;
         self.relay.expire(l,order);
         Ok(order)
     }
@@ -96,7 +103,38 @@ impl Link {
             (Profile::Sub(s),Some(0))=>Some(s),
             _=>None,
         };
-        self.i2.set(Port{start,setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+        self.i2.set(Port{start,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+    }
+
+    // Queue, FIFO and gate operations take this short endpoint order at
+    // the operation itself. Never hold it across a suspension.
+    pub(in crate::session) fn control_order(&self)->Result<Option<Order>>{
+        self.i2.get().map(|p|p.clock.lock().unwrap().next(self.now())).transpose()
+    }
+    pub(in crate::session) fn ordered_action<T>(&self,action:impl FnOnce()->T)->Result<(T,Option<Order>)>{
+        let mut clock=self.i2.get().map(|p|p.clock.lock().unwrap());
+        let result=action();
+        let order=clock.as_mut().map(|c|c.next(self.now())).transpose()?;
+        Ok((result,order))
+    }
+
+    pub(in crate::session) async fn dequeue(&self,q:&mut Queue<Message>)->Result<Option<Message>>{
+        use std::future::{Future,poll_fn};
+        let pop=q.pop();
+        tokio::pin!(pop);
+        poll_fn(|cx|{
+            let _queue=self.queue.lock().unwrap();
+            let mut clock=self.i2.get().map(|p|p.clock.lock().unwrap());
+            let msg=std::task::ready!(pop.as_mut().poll(cx));
+            let order=clock.as_mut().map(|c|c.next(self.now())).transpose()?;
+            drop(clock);
+            if let Some(m)=&msg {self.control_at("dequeue",m,order);}
+            std::task::Poll::Ready(Ok(msg))
+        }).await
+    }
+
+    pub(super) fn output_guard(&self)->Option<std::sync::MutexGuard<'_,State>>{
+        self.port(true).ok().map(|p|p.state.lock().unwrap())
     }
 
     pub fn request_limit(&self)->u64 {if self.i2.get().is_some(){8192}else{100}}

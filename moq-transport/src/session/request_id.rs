@@ -123,22 +123,36 @@ impl RequestId {
     #[cfg(feature = "i1")]
     pub(super) fn enqueue(&self, queue:&mut super::Queue<crate::message::Message>, msg:crate::message::Message)
       -> Result<(),SessionError> {
-        if !self.observing(){queue.push(msg).ok();return Ok(());}
+        self.enqueue_ordered(queue,msg).map(|_|())
+    }
+    #[cfg(feature = "i1")]
+    pub(super) fn enqueue_ordered(&self, queue:&mut super::Queue<crate::message::Message>, msg:crate::message::Message)
+      -> Result<Option<super::wiring::sub::Order>,SessionError> {
+        if !self.observing(){queue.push(msg).ok();return Ok(None);}
         let link = self.link();
         let _order = link.map(|l| l.queue.lock().unwrap());
         if let Some(l)=link { l.check(&msg,false).inspect_err(|_|self.fail())?; }
         let trace = link.map(|_|msg.clone());
-        let result=queue.try_push(msg);
+        let (result,order)=if let Some(l)=link{
+            l.ordered_action(||queue.try_push(msg)).inspect_err(|_|self.fail())?
+        }else{(queue.try_push(msg),None)};
         if let (Some(link),Some(msg))=(link,trace) {
-            link.control(if result.is_ok() {"enqueue"} else {"enqueue_failed"},&msg);
+            link.control_at(if result.is_ok() {"enqueue"} else {"enqueue_failed"},&msg,order);
         }
-        result.map_err(|_|{ self.fail(); SessionError::Internal })
+        result.map(|_|order).map_err(|_|{ self.fail(); SessionError::Internal })
     }
     #[cfg(feature = "i1")]
     pub(super) fn issue(&self, queue:&mut super::Queue<crate::message::Message>) -> Result<u64,SessionError> {
-        match self.allocate()? {
+        let (allocation,order)=if let Some(l)=self.link(){
+            l.ordered_action(||self.allocate())?
+        }else{(self.allocate(),None)};
+        match allocation? {
             RequestIdAllocation::Allocated(id) => {
-                if let Some(link)=self.link(){link.event(serde_json::json!({"kind":"allocate","id":id}));}
+                if let Some(link)=self.link(){
+                    let mut row=serde_json::json!({"kind":"allocate","id":id});
+                    if let Some(o)=order{row["order"]=serde_json::json!(o);}
+                    link.event(row);
+                }
                 Ok(id)
             }
             blocked @ RequestIdAllocation::Blocked { max_request_id,.. } => {

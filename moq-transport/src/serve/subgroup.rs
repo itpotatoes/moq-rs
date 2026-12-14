@@ -86,6 +86,8 @@ impl Default for SubgroupsState {
 }
 
 pub struct SubgroupsWriter {
+    #[cfg(feature = "i1")]
+    fifo: Option<Arc<()>>,
     pub info: Arc<Track>,
     state: State<SubgroupsState>,
     next_subgroup_id: u64, // Not in the state to avoid a lock
@@ -94,10 +96,18 @@ pub struct SubgroupsWriter {
 }
 
 impl SubgroupsWriter {
+    #[cfg(feature = "i1")]
+    pub(super) fn with_fifo(mut self, fifo: Arc<()>) -> Self {
+        self.fifo = Some(fifo);
+        self
+    }
+
     fn new(state: State<SubgroupsState>, track: Arc<Track>) -> Self {
         Self {
             info: track,
             state,
+            #[cfg(feature = "i1")]
+            fifo: None,
             next_subgroup_id: 0,
             next_group_id: 0,
             last_group_id: 0,
@@ -140,7 +150,15 @@ impl SubgroupsWriter {
         let mut state = self.state.lock_mut().ok_or(ServeError::Cancel)?;
 
         #[cfg(feature = "i1")]
-        let writer = SubgroupWriter { visible: Some(state.visible.clone()), ..writer };
+        let writer = SubgroupWriter {
+            visible: Some(state.visible.clone()),
+            fifo: if writer.group_id == 0 && writer.subgroup_id == 0 && writer.priority == 0 {
+                self.fifo.clone()
+            } else {
+                None
+            },
+            ..writer
+        };
 
         // Groups and subgroups may arrive out of order (independent QUIC
         // streams), so a re-created identity must be detected against the
@@ -353,6 +371,8 @@ impl Default for SubgroupState {
 /// Used to write data to a stream and notify readers.
 pub struct SubgroupWriter {
     #[cfg(feature = "i1")]
+    fifo: Option<Arc<()>>,
+    #[cfg(feature = "i1")]
     visible: Option<Visible>,
     // Mutable stream state.
     state: State<SubgroupState>,
@@ -365,12 +385,19 @@ pub struct SubgroupWriter {
 }
 
 impl SubgroupWriter {
+    #[cfg(feature = "i1")]
+    pub(crate) fn owns_fifo(&self, fifo: &std::sync::Weak<()>) -> bool {
+        self.fifo.as_ref().is_some_and(|id| fifo.ptr_eq(&Arc::downgrade(id)))
+    }
+
     fn new(state: State<SubgroupState>, group: Arc<SubgroupInfo>) -> Self {
         Self {
             state,
             info: group,
             #[cfg(feature = "i1")]
             visible: None,
+            #[cfg(feature = "i1")]
+            fifo: None,
             next_object_id: 0,
         }
     }

@@ -461,7 +461,7 @@ impl Publisher {
             track_extensions: Default::default(),
         };
         #[cfg(feature = "i1")]
-        if let Some(link)=self.request_id.link(){link.bind(request_id,&track.info,false,true)?;}
+        if let Some(link)=self.request_id.link(){link.bind_report(request_id,&track)?;}
         #[cfg(feature = "i1")]
         self.send_message(msg)?;
         let published = Published::new(self.clone(), info, published_state, track);
@@ -970,8 +970,10 @@ impl Publisher {
         let wait = {
             let link = self.request_id.link();
             let _order = link.map(|l|l.queue.lock().unwrap());
-            let waiter = self.outgoing.push_notified(msg.clone());
-            if let Some(l)=link {l.control(if waiter.is_ok() {"enqueue"} else {"enqueue_failed"}, &msg);}
+            let (waiter,order)=if let Some(l)=link{
+                l.ordered_action(||self.outgoing.push_notified(msg.clone()))?
+            }else{(self.outgoing.push_notified(msg.clone()),None)};
+            if let Some(l)=link {l.control_at(if waiter.is_ok() {"enqueue"} else {"enqueue_failed"}, &msg,order);}
             waiter.map_err(|_| {self.request_id.fail();SessionError::Internal})?
         };
         wait.await.map_err(|_| {self.request_id.fail();SessionError::Internal})

@@ -241,7 +241,10 @@ async fn late_binding(){
     assert_eq!(viewer.sub_retire().unwrap(),24);
     assert!(l.sub_track(2).is_err());
     assert!(l.sub_response(&ok(new)).is_err());
-    assert!(l.sub_response(&ok(6)).is_err(),"an unanswered name also has a tombstone");
+    l.sub_response(&ok(6)).expect("audit a first late response without reviving a name");
+    assert_eq!(rows(&log,"sub_response").last().unwrap()["retired"],true);
+    assert!(l.sub_response(&ok(6)).is_err(),"duplicate late OK");
+    assert!(l.sub_track(6).is_err());
     assert!(viewer.sub_retire().is_err(),"only one retirement");
     assert_eq!(rows(&log,"retire").len(),24);
     assert_eq!(l.balances(),[0;3]);
@@ -443,7 +446,7 @@ async fn wire_session(){
         assert_eq!(rows(&log,"sub_fifo")[0]["id"],18);
         assert!(rows(&log,"lookup").iter().any(|r|r["report"]==true && r["alias"]==18));
         assert!(rows(&log,"lookup").iter().any(|r|r["report"]==false && r["alias"]==66));
-        let spans=rows(&log,"sub_poll_span");
+        let spans=rows(&log,"sub_poll_span").into_iter().filter(|e|e["session"]==relay.session && e["id"]==66).collect::<Vec<_>>();
         assert_eq!(spans[0]["stage"],"Open");
         assert_eq!(spans[0]["accepted"],0);
         assert!(spans.iter().any(|v|v["stage"]=="Prefix" && v["accepted"].as_u64().unwrap()>0));
@@ -453,13 +456,35 @@ async fn wire_session(){
         assert!(rows(&log,"limits").iter().all(|r|r["local"]==8192 && r["peer_limit"]==8192));
         assert_eq!(rows(&log,"priority").iter().map(|r|r["installed"].as_i64().unwrap()).collect::<Vec<_>>(),vec![255,254]);
         receiver.sub_teardown().unwrap();
-        while rows(&log,"sub_fence").len()!=32{tokio::task::yield_now().await;}
+        while rows(&log,"sub_response").iter().filter(|e|e["done"].is_array()).count()!=32{tokio::task::yield_now().await;}
+        let seq=|row:&Value|row["order"]["seq"].as_u64().expect("source sequence");
+        let fifo=rows(&log,"sub_fifo")[0].clone();
+        let requests=rows(&log,"sub_request");
+        let request=requests.iter().find(|e|e["id"]==66 && e["action"]=="add").unwrap();
+        let installs=rows(&log,"sub_install");
+        let install=installs.iter().find(|e|e["id"]==66).unwrap();
+        let controls=rows(&log,"control");
+        let enqueue=controls.iter().filter(|e|e["stage"]=="enqueue" && e["name"]=="Subscribe").last().unwrap();
+        let stages=|stage:&str|controls.iter().find(|e|e["hex"]==enqueue["hex"] && e["stage"]==stage).unwrap();
+        assert!(controls.iter().all(|r|seq(r)>0));
+        assert_eq!(request["order"],enqueue["order"],"stamp actual insertion");
+        let removal=requests.iter().find(|e|e["id"]==66 && e["action"]=="remove").unwrap();
+        assert!(controls.iter().any(|e|e["order"]==removal["order"] && e["stage"]=="enqueue" && e["name"]=="Unsubscribe"));
+        assert!(rows(&log,"allocate").iter().filter(|e|e["session"]==viewer.session).all(|e|seq(e)>0));
+        assert_eq!(fifo["order"]["at_us"],install["order"]["at_us"]);
+        assert!(seq(&fifo)<seq(enqueue) && seq(enqueue)<seq(stages("dequeue")) && seq(stages("dequeue"))<seq(stages("encoded")));
+        assert!(seq(stages("decoded"))<seq(install));
+        assert_eq!(rows(&log,"sub_removal").len(),32);
+        assert_eq!(spans.last().unwrap()["stage"],"Finish");
         viewer.owners_done();
         relay.owners_done();
         time(D+1);
         raw::Connection::close(viewer.native().unwrap(),0u32.into(),b"test");
         let (a,b)=tokio::join!(client_io,server_io);
-        assert!(a.is_ok() && b.is_ok());
+        for result in [a,b]{
+            let inner=result.unwrap();
+            assert!(matches!(inner,Err(SessionError::WebTransport(_))),"explicit shutdown: {inner:?}");
+        }
         assert_eq!(receiver.sub_retire().unwrap(),32);
         assert_eq!(rows(&log,"sub_charge").last().unwrap()["total"],0);
         assert_eq!(rows(&log,"sub_task").iter().filter(|v|v["action"]=="birth").count(),
@@ -570,7 +595,7 @@ fn fifo_commit_only(){
     time(T);
     let (l,_v,_q,log)=client();
     let (writer,reader)=Track::new(l.namespace(true),"view.v0").produce();
-    l.bind(18,&reader.info,false,true).unwrap();
+    l.bind_report(18,&reader).unwrap();
     let mut params=KeyValuePairs::default();
     params.set_forward(true);
     l.control("decoded",&message::PublishOk{id:18,params}.into());
@@ -791,7 +816,10 @@ async fn four_session_setup(){
                 l.owners_done();
                 if !l.relay {raw::Connection::close(l.native().unwrap(),0u32.into(),b"unit");}
             }
-            for result in futures::future::join_all(io).await {result.unwrap().ok();}
+            for result in futures::future::join_all(io).await {
+                let inner=result.unwrap();
+                assert!(matches!(inner,Err(SessionError::WebTransport(_))),"explicit shutdown: {inner:?}");
+            }
             assert!(endpoints.iter().all(|l|l.tasks.lock().unwrap().control==0));
         }
     }).await.unwrap();
@@ -805,7 +833,7 @@ fn ordered_snapshot(){
     v.sub_decision(0,15,None).unwrap();
     let b=l.i2_ordered(Ok).unwrap();
     assert_eq!((a.at_us,b.at_us),(T,T));
-    assert_eq!(b.seq,a.seq+10,"target and eight adds share the same order");
+    assert_eq!(b.seq,a.seq+18,"target, eight allocations and eight adds share the same order");
     time(T-1);
     assert!(l.i2_ordered(Ok).is_err());
 }
@@ -883,6 +911,10 @@ fn prejoin_capacity(){
             assert_eq!(rows(&log,"sub_admission").len(),32);
             assert_eq!(rows(&log,"sub_wait").iter().filter(|e|e["action"]=="activated").count(),32);
             time(g(T,1)+150_001);
+            let cut=link.i2_ordered(Ok).unwrap();
+            let expired=rows(&log,"sub_wait");
+            assert_eq!(expired.last().unwrap()["refs"],96,"release on first post-J advance");
+            assert_eq!(expired.last().unwrap()["order"]["seq"],cut.seq);
             join(&link,1);
             assert_eq!(rows(&log,"sub_wait").iter().filter(|e|e["action"]=="expired").count(),32);
             assert_eq!(rows(&log,"sub_admission").len(),32);
@@ -893,3 +925,6 @@ fn prejoin_capacity(){
         assert_eq!(released.len(),2*refs);
     }
 }
+
+include!("fix.rs");
+include!("transport_tests.rs");

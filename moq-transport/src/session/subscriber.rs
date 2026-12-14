@@ -413,6 +413,11 @@ impl Subscriber {
     }
 
     #[cfg(feature = "i1")]
+    pub(super) fn sub_send<M:Into<message::Subscriber>>(&mut self,msg:M)->Result<super::wiring::sub::Order,SessionError>{
+        self.request_id.enqueue_ordered(&mut self.outgoing,msg.into().into())?.ok_or(SessionError::Internal)
+    }
+
+    #[cfg(feature = "i1")]
     pub(super) fn sub_allocate(&mut self) -> Result<u64, SessionError> {
         self.request_id.issue(&mut self.outgoing)
     }

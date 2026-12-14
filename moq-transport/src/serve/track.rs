@@ -55,6 +55,9 @@ impl Track {
 }
 
 struct TrackState {
+    // Private capability for the single queue installed by TrackWriter.
+    #[cfg(feature = "i1")]
+    fifo: Arc<()>,
     /// The ReaderMode for this track. Set to None on creation.
     reader_mode: Option<TrackReaderMode>,
     /// Watchable closed state
@@ -64,6 +67,8 @@ struct TrackState {
 impl Default for TrackState {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "i1")]
+            fifo: Arc::new(()),
             reader_mode: None,
             closed: Ok(()),
         }
@@ -125,6 +130,8 @@ impl TrackWriter {
         })?;
 
         // Set the Stream mode to TrackReaderMode::Subgroups
+        #[cfg(feature = "i1")]
+        let writer = writer.with_fifo(state.fifo.clone());
         state.reader_mode = Some(reader.into());
         Ok(writer)
     }
@@ -190,6 +197,11 @@ pub struct TrackReader {
 }
 
 impl TrackReader {
+    #[cfg(feature = "i1")]
+    pub(crate) fn fifo(&self) -> std::sync::Weak<()> {
+        Arc::downgrade(&self.state.lock().fifo)
+    }
+
     fn new(state: State<TrackState>, info: Arc<Track>) -> Self {
         Self { state, info }
     }

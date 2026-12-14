@@ -887,9 +887,13 @@ impl Session {
         #[cfg(feature = "i1")]
         ids:RequestId,
     ) -> Result<(), SessionError> {
-        while let Some(msg) = outgoing.pop().await {
+        loop {
+            #[cfg(not(feature = "i1"))]
+            let Some(msg)=outgoing.pop().await else{break};
             #[cfg(feature = "i1")]
-            if let Some(link)=ids.link(){let _lock=link.queue.lock().unwrap(); link.control("dequeue",&msg);}
+            let Some(msg)=(if let Some(link)=ids.link(){
+                link.dequeue(&mut outgoing).await?
+            }else{outgoing.pop().await}) else{break};
             // Emit structured tracing log for sent control messages
             Self::log_control_message(&msg, "sent");
 

@@ -16,6 +16,9 @@ struct Name {
     target:usize,
     response:Option<bool>,
     ended:bool,
+    // Compact terminal evidence survives removal of the live receiver.
+    observed:u64,
+    done:Option<(u64,u64)>,
 }
 
 #[derive(Debug,Eq,PartialEq)]
@@ -69,13 +72,13 @@ impl Subscriber {
         s.viewer.next+=1;
         for t in cyclic(i).filter(|t|!diff.desired.contains(t)){
             if let Some(&id)=s.viewer.active.get(&t) {
-                self.send_message(message::Unsubscribe{id})?;
+                let enqueue=self.sub_send(message::Unsubscribe{id})?;
                 s.viewer.active.remove(&t);
                 let mut rx=l.rx.lock().unwrap();
                 rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?.life.cancelled=true;
                 diff.removed.push(id);
                 l.event(json!({"kind":"sub_request","action":"remove","target":i,"tier":t,
-                    "id":id,"order":s.stamp(l)?}));
+                    "id":id,"order":enqueue}));
             }
         }
         for &tier in &diff.desired {
@@ -85,16 +88,15 @@ impl Subscriber {
             let id=self.sub_allocate()?;
             let result=(|| {
                 l.bind(id,&track,true,false)?;
-                self.send_message(message::Subscribe{id,track_namespace:track.namespace.clone(),
-                    track_name:track.name.clone(),params})?;
-                Ok::<_,SessionError>(())
+                self.sub_send(message::Subscribe{id,track_namespace:track.namespace.clone(),
+                    track_name:track.name.clone(),params})
             })();
-            result.inspect_err(|_|ids.fail())?;
+            let enqueue=result.inspect_err(|_|ids.fail())?;
             s.viewer.active.insert(tier,id);
-            s.viewer.history.insert(id,Name{tier,target:i,response:None,ended:false});
+            s.viewer.history.insert(id,Name{tier,target:i,response:None,ended:false,observed:0,done:None});
             diff.added.push((tier,id));
             l.event(json!({"kind":"sub_request","action":"add","target":i,"tier":tier,
-                "id":id,"start":p.start,"order":s.stamp(l)?}));
+                "id":id,"start":p.start,"order":enqueue}));
         }
         Ok(diff)
     }
@@ -109,11 +111,12 @@ impl Subscriber {
             return Err(SessionError::RoleViolation);
         }
         let count=s.viewer.history.len();
-        for &id in s.viewer.history.keys(){
+        for (&id,entry) in &mut s.viewer.history{
             self.i1_close(id,true)?;
             l.drained(id)?;
             self.i1_retire(id)?;
-            l.rx.lock().unwrap().remove(&id);
+            let r=l.rx.lock().unwrap().remove(&id).ok_or(SessionError::InvalidRequestId)?;
+            entry.observed=r.life.ids.len() as u64;
         }
         s.viewer.active.clear();
         s.viewer.sealed=true;
@@ -132,23 +135,36 @@ impl Link {
             Message::PublishDone(m)=>(m.id,None,Some((m.stream_count,m.status_code))),
             _=>return Err(SessionError::RoleViolation),
         };
-        if s.retired{return Err(SessionError::Duplicate);}
+        let retired=s.retired;
         let order=s.stamp(self)?;
         let v=&mut s.viewer;
         let entry=v.history.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
-        if entry.ended || answer.is_some() && entry.response.is_some(){return Err(SessionError::Duplicate);}
+        if entry.ended || entry.done.is_some() || answer.is_some() && entry.response.is_some(){
+            return Err(SessionError::Duplicate);
+        }
         if let Some(ok)=answer {entry.response=Some(ok);}
         if done.is_some() || answer==Some(false){
-            let mut rx=self.rx.lock().unwrap();
-            let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
-            if let Some((n,code))=done {
-                r.life.end(n,code)?;
-            }else if !r.life.ids.is_empty(){return Err(SessionError::RoleViolation);}
+            entry.done=done;
+            let observed=if retired {
+                entry.observed
+            }else{
+                let mut rx=self.rx.lock().unwrap();
+                let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+                if let Some((n,code))=done {r.life.end(n,code)?;}
+                if answer==Some(false){r.life.refused=true;}
+                r.life.ids.len() as u64
+            };
+            entry.observed=observed;
+            // More opens than decoded headers require the paired sender ledger.
+            if done.is_some_and(|(n,_)|n<observed){
+                return Err(SessionError::ProtocolViolation("stream_count".into()));
+            }
+            if answer==Some(false) && observed!=0{return Err(SessionError::RoleViolation);}
             entry.ended=true;
             if v.active.get(&entry.tier)==Some(&id){v.active.remove(&entry.tier);}
         }
         self.event(json!({"kind":"sub_response","id":id,"tier":entry.tier,"target":entry.target,
-            "order":order,"ok":answer,"done":done,"active":v.active.get(&entry.tier)==Some(&id)}));
+            "order":order,"ok":answer,"done":done,"retired":retired,"observed":entry.observed,"active":v.active.get(&entry.tier)==Some(&id)}));
         self.port(false)?.ready.notify_waiters();
         Ok(())
     }
@@ -181,6 +197,7 @@ impl Link {
     pub(in crate::session) fn sub_validate(&self,id:u64,i:usize,raw:u64,body:&[u8])->Result<()>{
         let s=self.port(false)?.state.lock().unwrap();
         let entry=s.viewer.history.get(&id).ok_or(SessionError::InvalidRequestId)?;
+        if entry.response==Some(false) || s.retired{return Err(SessionError::RoleViolation);}
         let tier=entry.tier;
         let length=self.visual_size((i,tier))?;
         let read=self.completion.lock().unwrap().remove(&(raw,0)).ok_or(SessionError::Internal)?;
@@ -204,15 +221,16 @@ impl Link {
             report.j!=s.reports || report.j>=420 || report.mask.count_ones()!=3 ||
             report.sample_us!=g(self.t0(),report.j) || report.generation_us<report.sample_us ||
             report.generation_us>self.now() || group.group_id!=0 || group.subgroup_id!=0 ||
-            group.priority!=0 || group.len()!=report.j || !self.report_writer(&group.track) ||
+            group.priority!=0 || group.len()!=report.j || !self.report_writer(group) ||
             group.track.namespace!=self.namespace(true) ||
             group.track.name.as_ref()!=format!("view.v{}",report.viewer).as_bytes() {
             return Err(SessionError::RoleViolation);
         }
         if !self.live(){return Err(serve::ServeError::Cancel.into());}
         self.enqueue_object((id,0,report.j as u64),"report",record.len())?;
-        group.write(Bytes::copy_from_slice(&record))?;
-        let order=s.stamp(self)?;
+        let (write,order)=self.ordered_action(||group.write(Bytes::copy_from_slice(&record)))?;
+        write?;
+        let order=order.ok_or(SessionError::Internal)?;
         s.reports+=1;
         commit(order);
         self.event(json!({"kind":"sub_fifo","id":id,"ordinal":report.j,"order":order}));

@@ -46,6 +46,8 @@ struct ReaderState {
     filter:DeliveryFilter,
     install:Order,
     fence:Option<Order>,
+    removed:bool,
+    opens:u64,
     admitted:BTreeSet<usize>,
 }
 
@@ -108,7 +110,7 @@ impl Relay {
 impl State {
     // Called inside the same transition that completed the last prerequisite.
     // History is per reader, deliberately never a logical replay suppressor.
-    fn admit(&mut self,l:&Link,(i,t):Key)->Result<()>{
+    fn admit(&mut self,l:&Link,(i,t):Key,at:u64,clock:&mut Clock)->Result<()>{
         let r=&mut self.relay;
         let Some(track)=r.tracks.get(&t) else{return Ok(())};
         let Some(id)=track.active else{return Ok(())};
@@ -120,21 +122,28 @@ impl State {
         }
         let n=l.visual_size((i,t))?;
         if !r.joins.get(&i).is_some_and(|j|j.latched) {
-            let order=self.stamp(l)?;
+            let order=clock.next(at)?;
             return self.relay.wait(l,(i,t),id,n,order);
         }
         let group=track.reader.retained_visual(i as u64).ok_or(SessionError::Internal)?;
-        let order=self.stamp(l)?;
+        let order=clock.next(at)?;
         if order.at_us>l.drain || order.at_us<g(l.t0(),i){return Ok(());}
         let r=&mut self.relay;
         if r.jobs.len()>=11816 || r.outstanding+n>96*1024*1024{return Err(SessionError::TooManyRequests);}
-        l.offer((id,i as u64,0),"visual",n,None)?;
         let reader=r.readers.get_mut(&id).unwrap();
         reader.admitted.insert(i);
         r.attempt+=1;
         let attempt=r.attempt;
         r.outstanding+=n;
         r.jobs.insert((id,i),Charge{attempt,bytes:n,waker:None});
+        // Charge before the meter can publish its offer. A failed reservation
+        // leaves no phantom reader history or dispatchable job.
+        if let Err(error)=l.offer((id,i as u64,0),"visual",n,None){
+            r.jobs.remove(&(id,i));
+            r.outstanding-=n;
+            reader.admitted.remove(&i);
+            return Err(error);
+        }
         r.ready.push_back(Work{id,key:(i,t),group});
         l.event(json!({"kind":"sub_offer","state":"offered","id":id,"group":i,"tier":t,"order":order}));
         l.event(json!({"kind":"sub_admission","id":id,"key":[i,t],"attempt":attempt,"install":reader.install,"order":order}));
@@ -144,8 +153,7 @@ impl State {
         Ok(())
     }
 
-    fn withdraw(&mut self,l:&Link,id:u64,cause:&str)->Result<u64>{
-        let order=self.stamp(l)?;
+    fn withdraw(&mut self,l:&Link,id:u64,cause:&str,order:Order)->Result<u64>{
         let r=&mut self.relay;
         let reader=r.readers.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
         if reader.fence.is_some(){return Err(SessionError::Duplicate);}
@@ -154,6 +162,7 @@ impl State {
         if track.active.take()!=Some(id){return Err(SessionError::Internal);}
         l.event(json!({"kind":"sub_fence","id":id,"cause":cause,"track_seq":track.next(),"order":order}));
         let count=l.finish_binding(id);
+        reader.opens=count;
         let waiting=r.waiting.iter().filter_map(|(&k,&(owner,_))|(owner==id).then_some(k)).collect::<Vec<_>>();
         for key in waiting {r.unwait(l,key,"fenced",order);}
         let mut removed=Vec::new();
@@ -189,21 +198,30 @@ impl Link {
         if let Some(loc)=high {params.set_largest_object(loc)?;}
         let (available,skipped):(Vec<_>,Vec<_>)=track.groups.iter().filter(|(_,v)|v.visible())
             .map(|(&i,_)|i).partition(|&i|filter.allows(i as u64,0));
+        let mut clock=p.clock.lock().unwrap();
+        let order=clock.next(self.now())?;
         self.bind(m.id,&track.reader.info,false,false)?;
-        let order=s.stamp(self)?;
+        s.relay.expire(self,order);
         let r=&mut s.relay;
         let track=r.tracks.get_mut(&tier).unwrap();
         track.active=Some(m.id);
-        r.readers.insert(m.id,ReaderState{tier,filter,install:order,fence:None,admitted:Default::default()});
-        self.event(json!({"kind":"sub_install","id":m.id,"tier":tier,"start":start,
+        r.readers.insert(m.id,ReaderState{tier,filter,install:order,fence:None,removed:false,opens:0,admitted:Default::default()});
+        let install=json!({"kind":"sub_install","id":m.id,"tier":tier,"start":start,
             "requested":location(info.start_location),"high":location(high),"lower":location(filter.start_location),
-            "track_seq":track.next(),"order":order,"available":available,"skipped":skipped}));
-        for i in available {s.admit(self,(i,tier))?;}
+            "track_seq":track.next(),"order":order,"available":available,"skipped":skipped});
+        for i in available {s.admit(self,(i,tier),order.at_us,&mut clock)?;}
+        self.event(install);
         Ok(message::SubscribeOk{id:m.id,track_alias:m.id,params,track_extensions:Default::default()})
     }
 
     pub(in crate::session) fn remove_sub(&self,id:u64)->Result<message::PublishDone>{
-        let count=self.port(true)?.state.lock().unwrap().withdraw(self,id,"removal")?;
+        let mut s=self.port(true)?.state.lock().unwrap();
+        let order=s.stamp(self)?;
+        let reader=s.relay.readers.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        if std::mem::replace(&mut reader.removed,true){return Err(SessionError::Duplicate);}
+        let prior=reader.fence;
+        let count=if prior.is_some(){reader.opens}else{s.withdraw(self,id,"removal",order)?};
+        self.event(json!({"kind":"sub_removal","id":id,"order":order,"prior_fence":prior,"opens":count}));
         Ok(message::PublishDone{id,stream_count:count,status_code:message::PublishDoneCode::SubscriptionEnded.into(),
             reason:ReasonPhrase("unsubscribed".into())})
     }
@@ -214,7 +232,9 @@ impl Link {
         let (i,t)=key;
         let n=self.visual_size(key)?;
         let mut s=self.port(true)?.state.lock().unwrap();
-        let order=s.stamp(self)?;
+        let mut clock=self.port(true)?.clock.lock().unwrap();
+        let order=clock.next(self.now())?;
+        s.relay.expire(self,order);
         let track=s.relay.tracks.entry(t).or_insert_with(||Serving::new(self,t));
         let previous=track.groups.get_mut(&i);
         let (next,label)=match (previous,step) {
@@ -231,8 +251,8 @@ impl Link {
         };
         let loc=next.visible().then_some((i,0));
         track.groups.insert(i,next);
-        self.event(json!({"kind":"sub_publication","key":key,"stage":label,"order":order,
-            "location":loc,"high":location(track.high()),"track_seq":track.next()}));
+        let publication=json!({"kind":"sub_publication","key":key,"stage":label,"order":order,
+            "location":loc,"high":location(track.high()),"track_seq":track.next()});
         if label=="visible" {
             if let Some(id)=track.active {
                 let allowed=s.relay.readers[&id].filter.allows(i as u64,0);
@@ -240,7 +260,9 @@ impl Link {
                     "state":if allowed{"available"}else{"skipped"}}));
             }
         }
-        s.admit(self,key)
+        let result=s.admit(self,key,order.at_us,&mut clock);
+        self.event(publication);
+        result
     }
 
     /// Record C_i (strictly after g) or the validated anchor registration.
@@ -248,7 +270,9 @@ impl Link {
     pub fn sub_join(&self,i:usize,input:JoinInput)->Result<Order>{
         if i>=420{return Err(SessionError::WrongSize);}
         let mut s=self.port(true)?.state.lock().unwrap();
-        let order=s.stamp(self)?;
+        let mut clock=self.port(true)?.clock.lock().unwrap();
+        let order=clock.next(self.now())?;
+        s.relay.expire(self,order);
         let due=g(self.t0(),i);
         let j=s.relay.joins.entry(i).or_default();
         let field=match input {
@@ -258,11 +282,12 @@ impl Link {
         };
         if std::mem::replace(field,true){return Err(SessionError::Duplicate);}
         j.latched=j.anchor && j.catalogue && order.at_us<=due+150_000;
-        self.event(json!({"kind":"sub_join","group":i,"input":input,"order":order,"latched":j.latched}));
-        if j.latched {
+        let latched=j.latched;
+        if latched {
             for t in cyclic(i) {s.relay.unwait(self,(i,t),"activated",order);}
-            for t in cyclic(i) {s.admit(self,(i,t))?;}
+            for t in cyclic(i) {s.admit(self,(i,t),order.at_us,&mut clock)?;}
         }
+        self.event(json!({"kind":"sub_join","group":i,"input":input,"order":order,"latched":latched}));
         Ok(order)
     }
 }
@@ -285,6 +310,7 @@ impl Drop for Lease {
         let l=&self.link;
         let mut state=l.port(true).unwrap().state.lock().unwrap();
         let released=state.stamp(l).and_then(|o|state.relay.release(l,self.id,self.i,o));
+        drop(state);
         if released.is_err(){l.revoke("sub_release");}
     }
 }
@@ -293,8 +319,11 @@ impl Link {
     pub(in crate::session::wiring) fn sub_poll<T>(&self,id:u64,key:Key,waker:Option<Waker>,
         op:impl FnOnce(Order,&mut meter::Meter)->T)->Result<T>{
         let mut s=self.port(true)?.state.lock().unwrap();
+        // Expiring old waits may emit rows. Sample permission after those
+        // callbacks, immediately before the physical operation.
+        if !s.relay.waiting.is_empty(){s.stamp(self)?;}
         let mut meter=self.meter.lock().unwrap();
-        let order=s.stamp(self)?;
+        let order=self.control_order()?.ok_or(SessionError::Internal)?;
         if order.at_us>self.drain || !self.live() || !s.relay.permitted(id,key){
             return Err(serve::ServeError::Cancel.into());
         }
@@ -303,6 +332,14 @@ impl Link {
         let result=op(order,&mut meter);
         self.event(json!({"kind":"sub_permission","order":order,"attempt":charge.attempt,"id":id,"key":key}));
         Ok(result)
+    }
+
+    // A queued lease can be withdrawn after dequeue but before first poll.
+    // Serialize the meter claim too, so it cannot race queued abandonment.
+    pub(in crate::session::wiring) fn claim_sub(&self,id:u64,key:Key,size:usize)->Result<()>{
+        let s=self.port(true)?.state.lock().unwrap();
+        if !s.relay.permitted(id,key){return Err(serve::ServeError::Cancel.into());}
+        self.begin_output((id,key.0 as u64,0),"visual",size,None)
     }
 
     pub(in crate::session::wiring) fn next_work(self:&Arc<Self>)->Result<Option<(Lease,Work)>>{
@@ -316,9 +353,18 @@ impl Link {
         let header=data::SubgroupHeader{header_type:data::StreamHeaderType::SubgroupIdExt,track_alias:work.id,
             group_id:work.key.0 as u64,subgroup_id:Some(0),publisher_priority:1};
         let result=l.send_group(header,work.group,first).await;
-        if !l.port(true)?.state.lock().unwrap().relay.permitted(work.id,work.key) || l.now()>l.drain {
-            if result.is_err(){l.event(json!({"kind":"sub_cancel","id":work.id,"key":work.key}));}
-            return Ok(());
+        if let Err(error)=&result {
+            let mut s=l.port(true)?.state.lock().unwrap();
+            let order=s.stamp(l)?;
+            let withdrawn=!s.relay.permitted(work.id,work.key) || order.at_us>l.drain || *l.draining.borrow();
+            if withdrawn && matches!(error,SessionError::Serve(serve::ServeError::Cancel)){
+                l.event(json!({"kind":"sub_cancel","id":work.id,"key":work.key,"order":order}));
+                return Ok(());
+            }
+            let stop=match error {SessionError::Serve(serve::ServeError::Closed(code))=>Some(*code),_=>None};
+            l.event(json!({"kind":"sub_writer_terminal","id":work.id,"key":work.key,"order":order,
+                "class":error_class(error),"error":error.to_string(),"stop":stop,"withdrawn":withdrawn}));
+            if stop.is_some(){return Ok(());}
         }
         result
     }
@@ -326,10 +372,27 @@ impl Link {
     /// Fence all installed readers before waking blocked writers at shutdown.
     pub fn sub_stop(&self,cause:&'static str)->Result<()>{
         if !matches!(cause,"terminal"|"disconnect"|"cancel"|"reset"){return Err(SessionError::RoleViolation);}
-        let mut s=self.port(true)?.state.lock().unwrap();
-        let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();
-        for id in active {s.withdraw(self,id,cause)?;}
+        self.stop_readers(cause,false)
+    }
+
+    pub(in crate::session::wiring) fn revoke_sub(&self,cause:&str){
+        if self.stop_readers(cause,true).is_err(){
+            self.event(json!({"kind":"sub_fence_error","cause":cause}));
+        }
+    }
+
+    fn stop_readers(&self,cause:&str,revoke:bool)->Result<()>{
+        let p=self.port(true)?;
+        let mut s=p.state.lock().unwrap();
+        let mut clock=p.clock.lock().unwrap();
+        let at=self.now();
+        if revoke{self.revoke_binding();}
+        let order=clock.next(at)?;
         s.relay.closed=true;
+        s.relay.expire(self,order);
+        let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();
+        for id in active {s.withdraw(self,id,cause,clock.next(at)?)?;}
+        if revoke{self.event(json!({"kind":"revoke","cause":cause,"order":order}));}
         Ok(())
     }
 
@@ -337,6 +400,7 @@ impl Link {
     pub(in crate::session) async fn run_sub_output(self:&Arc<Self>)->Result<()>{
         let p=self.port(true)?;
         let mut writing=FuturesUnordered::new();
+        let mut first=None;
         loop {
             while let Some(work)=self.next_work()? {
                 writing.push(Self::dispatch_sub(work));
@@ -344,10 +408,10 @@ impl Link {
             tokio::select!{
                 biased;
                 _=Self::wait(&self.draining)=>break,
-                Some(res)=writing.next(),if !writing.is_empty()=>res?,
+                Some(res)=writing.next(),if !writing.is_empty()=>keep_error(&mut first,res),
                 _=p.ready.notified()=>{}
             }
         }
-        Ok(())
+        first.map_or(Ok(()),Err)
     }
 }
