@@ -18,7 +18,7 @@ def run(dest, selected):
     failed = []
     def suite(h):
         ext = h["path"].split(".")[-1]
-        return h["control_keys"] if h["id"].startswith("lite_") else ext
+        return h["control_keys"] if h["control_keys"].startswith("lite_") else ext
     for group in ("rs", "py", "lite_control", "lite_role", "lite_py"):
         language = "py" if group in ("py","lite_py") else "rs"
         batch = [hooks[n] for n in selected or hooks if suite(hooks[n])==group]
@@ -55,15 +55,17 @@ def run(dest, selected):
                     if group=="lite_role":
                         cmd += ["-p","skew-moq-spike","--bin","i1_role"]
                     elif group=="lite_control":
-                        cmd += ["-p","moq-transport","--lib","lite_control_boundary"]
+                        cmd += ["-p","moq-transport","--lib"]
                     else:
                         cmd += ["--lib"]
                         for crate in ("moq-native-ietf","moq-transport"):
                             if not h or (crate=="moq-native-ietf")==h["path"].startswith("moq-native"):
                                 cmd += ["-p",crate]
-                    if h and group!="lite_control":
+                    if h:
                         cmd += [h["assertion"]]
                     cmd += ["--","--test-threads=1"]
+                    if group=="lite_control" and not h:
+                        cmd += sorted({x["assertion"] for x in batch})
                 else:
                     if group=="lite_py":
                         assert Path(env["I1_LITE_RECORDED"]).is_dir(), "set recorded attempt directory"
@@ -83,6 +85,12 @@ def run(dest, selected):
                 else:
                     ok = (rc==1 and "FAIL: "+h["assertion"].split(".")[-1]+" " in data
                           and "AssertionError" in data and "\nERROR:" not in data)
+                if h and h.get("failure_reason"):
+                    site = h["failure_at"]
+                    if language=="py":
+                        path, line = site.split(":")[:2]
+                        site = f'{path}", line {line},'
+                    ok = ok and site in data and h["failure_reason"] in data
                 print(name, "ok" if ok else "ERROR", h["assertion"] if h else "",flush=True)
                 if not ok:
                     failed.append(name)
