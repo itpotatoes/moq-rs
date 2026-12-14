@@ -710,6 +710,20 @@ async fn sub_cancel_poll_orders() {
 }
 
 #[tokio::test]
+async fn revoked_writer_never_invokes_raw(){
+    let (_client,server)=super::loopback::endpoints().await;
+    let l=Observer::new(1,||18_000_000,Arc::new(|_|{})).link(true,Some(0),server.remote_address(),18_000_000).unwrap();
+    l.configure_i2(sub::Profile::Persistent).unwrap();
+    l.native.set(server).unwrap();
+    let mut out=Output{totals:Default::default(),link:l.clone(),alias:0,key:None,stream:None,
+        offset:0,ordinal:0,waiting:None,class:"tick",group:0};
+    let mut invoked=false;
+    l.revoke("test");
+    let result=out.poll::<()>(Stage::Open,1,|_|{invoked=true;Poll::Pending});
+    assert!(!invoked && matches!(result,Poll::Ready(Err(_))),"revoked raw poll");
+}
+
+#[tokio::test]
 async fn terminal_source_clock(){
     use sub::tests::{add,complete,join,rows,visible,BASE,D,G};
     use std::cell::Cell;

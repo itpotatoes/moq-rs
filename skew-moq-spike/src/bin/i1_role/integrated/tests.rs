@@ -130,6 +130,10 @@ async fn all_arms()->Result<()>{
             assert_eq!(count(log,"sub_fifo"),1);
             assert_eq!(count(log,"ReportCommit"),1);
             assert_eq!(count(log,"i2_report_binding"),1);
+            let events=log.lock().unwrap();
+            let first=|kind:&str|events.iter().find(|e|e["kind"]==kind).unwrap();
+            assert_eq!(first("sub_fifo")["order"]["seq"],first("ReportCommit")["order"]["seq"],"FIFO ordinal");
+            assert_eq!(first("sub_fifo")["order"]["at_us"],first("ReportCommit")["order"]["at_us"],"FIFO clock");
         }
         assert_eq!(count(&logs[0],"Admission")+count(&logs[0],"sub_admission"),3);
         assert_eq!(count(&logs[0],"Anchor"),3);
@@ -172,6 +176,8 @@ async fn all_arms()->Result<()>{
                 wait(&logs[0],"ReportCommit",3*(i+1)).await;
             }
             assert_eq!(count(&logs[0],"sub_admission"),35);
+            assert_eq!(logs[0].lock().unwrap().iter().filter(|e|e["kind"]=="sub_offer" &&
+                e["state"]=="eligible").count(),35,"eligible re-entry");
         }
         // A terminal writer is an intentional negative control. Sampling must
         // continue with a distinct failure proof for each later opportunity.
@@ -234,7 +240,10 @@ async fn all_arms()->Result<()>{
 fn inclusive_catalogue_latch() -> Result<()>{
     let logs:Rows=Default::default();
     let logs2=logs.clone();
-    let sink:Sink=Arc::new(move|r|logs2.lock().unwrap().push(r));
+    let sink:Sink=Arc::new(move|r|{
+        if r["kind"]=="sub_join" && r["latched"]==true {TIME.set(T+150001);}
+        logs2.lock().unwrap().push(r)
+    });
     let mut frames=[[[0usize,0];16];15]; for row in &mut frames{row[..4].fill([8,2]);}
     let p=checked(d::Plan::new(RUN,T,"b".repeat(64),d::Fixture::Comparison,Some(d::Arm::Sub),&frames,0))?;
     let capture:d::Sink=Arc::new(Capture{clock,role:"relay".into(),emit:sink.clone(),records:0.into(),order:0.into()});
@@ -251,9 +260,13 @@ fn inclusive_catalogue_latch() -> Result<()>{
     checked(hub.tick(0,input,0,0,read,|_,_,_|Ok(())))?;
     TIME.set(T+150000);
     let result=leg.lock().unwrap().scheduled(0);
-    for row in logs.lock().unwrap().iter().filter(|x|matches!(x["kind"].as_str(),Some("Anchor"|"CatalogueCommit"|"Join"|"sub_join"))){println!("{row}");}
-    println!("W2 activated={} scheduled={result:?}",leg.lock().unwrap().activated(0));
+    assert_eq!(clock(),T+150001,"J advanced after latch");
     assert_eq!(result,Ok(()));
+    let orders:Vec<_>=logs.lock().unwrap().iter().filter(|x|x["kind"]=="Join" || x["kind"]=="CatalogueCommit")
+        .map(|x|x["order"].clone()).collect();
+    assert_eq!(orders.len(),2);
+    assert_eq!(orders[1]["at_us"],T+150000,"Join retained J");
+    assert_eq!(orders[1]["seq"].as_u64(),Some(orders[0]["seq"].as_u64().unwrap()+1),"reserved Join order");
     assert!(leg.lock().unwrap().activated(0));
     assert!(logs.lock().unwrap().iter().any(|x|x["kind"]=="sub_join" && x["latched"]==true &&
         x["order"]["at_us"]==T+150000));
