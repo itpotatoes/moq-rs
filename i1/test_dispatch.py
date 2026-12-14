@@ -413,3 +413,16 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(output["final"][0]["state"]["first"],drain+1)
         self.assertEqual(output["final"][0]["state"]["application"],0)
         self.assertTrue(output["logs"][0]["polls"][-1]["crossing"])
+
+
+    def test_terminal_timestamps(self):
+        tokens = ["forward(1)", "forward(2)", "fin(1)", "fin(2)", "done(2)", "close", "join", "retire"]
+        audit = {}
+        self.assertEqual(terminal("visual", tokens, timestamps=[D, D+1]+[D+2]*6, audit=audit),
+                         ("OUTCOME", [], 1))
+        self.assertEqual(audit["reads"], {1:(D, 0, True), 2:(D+1, 1, False)})
+        self.assertEqual(audit["settlements"][2], ("fin", (D+2, 3, False)))
+        self.assertEqual(audit["validated"], {1, 2})
+        tokens = ["stream(0)", "report(0..5)", "D", "report(6..419)", "fin(0)", "done(1)",
+                  "close", "join", "retire"]
+        self.assertEqual(terminal("report", tokens), ("OUTCOME", [], 6))
