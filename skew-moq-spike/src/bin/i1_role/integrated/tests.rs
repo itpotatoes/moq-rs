@@ -99,30 +99,53 @@ async fn all_arms()->Result<()>{
         assert_eq!(count(&logs[0],"sub_readback"),4);
         if reentry && std::env::var_os("I2_TEST_PRODUCTION").is_some(){
             // Poll all five production entries with a common synthetic
-            // first epoch. Hold the next picture while the FIFO drains.
+            // clock. Advance only after each FIFO and writer cohort drains.
             TIME.set(T+1);
             super::super::TEST_SCHEDULE.set(Some(T+1));
             {
                 let [source,v0,v1,v2]=clients else{panic!("owner inventory")};
+                let mut masks=vec![7;420];
+                masks[..6].copy_from_slice(&[7,14,7,14,7,14]);
+                let due:Vec<_>=(0..6).map(|i|head.plan.due(i)+1).collect();
+                // Delay only the source picture future on refreshes. The
+                // independent tick producer and all controls keep running.
+                let pictures=async{
+                    let mut owner=std::pin::pin!(source.production(None,|_,_|None));
+                    std::future::poll_fn(|cx|{
+                        let expected=if clock()>=due[5]{12}else if clock()>=due[4]{10}else{8};
+                        if count(&logs[0],"sub_install")<expected{
+                            cx.waker().wake_by_ref();
+                            return std::task::Poll::Pending;
+                        }
+                        owner.as_mut().poll(cx)
+                    }).await
+                };
                 let producers=async{
-                    tokio::join!(head.production(None,|_,_|None),source.production(None,|_,_|None),
-                        v0.production(Some(vec![7;420]),|_,_|None),
-                        v1.production(Some(vec![7;420]),|_,_|None),
-                        v2.production(Some(vec![7;420]),|_,_|None))
+                    tokio::join!(head.production(None,|_,_|None),pictures,
+                        v0.production(Some(masks.clone()),|_,_|None),
+                        v1.production(Some(masks.clone()),|_,_|None),
+                        v2.production(Some(masks),|_,_|None))
                 };
                 tokio::select!{
                     _=producers=>panic!("producer left the epoch"),
                     _=async{
-                        wait(&logs[0],"ReportCommit",3).await;
-                        wait(&logs[0],"GateInput",24).await;
-                        wait(&logs[0],"Join",3).await;
-                        for log in &logs[2..]{wait(log,"receipt",9).await;}
+                        for (i,t) in due.iter().copied().enumerate(){
+                            TIME.set(t);
+                            super::super::TEST_SCHEDULE.set(Some(t));
+                            wait(&logs[0],"ReportCommit",3*(i+1)).await;
+                            wait(&logs[0],"GateInput",24*(i+1)).await;
+                            wait(&logs[0],"Join",3*(i+1)).await;
+                            let visuals=8*(i+1).min(3)+6*i.saturating_sub(2);
+                            wait(&logs[2],"sub_validation",visuals).await;
+                            for log in &logs[2..]{wait(log,"receipt",visuals+3*i+1).await;}
+                            if i>=4{wait(&logs[0],"sub_install",8+2*(i-3)).await;}
+                        }
                     }=>{}
                 }
             }
             super::super::TEST_SCHEDULE.set(None);
             assert_eq!(count(&logs[0],"production_start"),3,"three relay clocks");
-            assert_eq!(count(&logs[0],"sub_admission"),8,"all startup layers");
+            assert_eq!(count(&logs[0],"sub_admission"),42,"startup and changed SUB names");
             for client in clients.iter(){
                 assert_eq!(client.children.lock().unwrap().len(),1,"producer retained for join");
             }

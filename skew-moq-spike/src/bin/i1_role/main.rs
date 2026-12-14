@@ -24,8 +24,8 @@ fn checked<T>(r:i1::Result<T>)->Result<T>{r.map_err(|e|anyhow!(e))}
 thread_local!{static TEST_SCHEDULE:std::cell::Cell<Option<u64>>=const{std::cell::Cell::new(None)};}
 async fn until(target:u64){
     #[cfg(test)]
-    if let Some(limit)=TEST_SCHEDULE.get(){
-        if target>limit {std::future::pending::<()>().await;}
+    if TEST_SCHEDULE.get().is_some(){
+        while TEST_SCHEDULE.get().is_none_or(|limit|target>limit){tokio::task::yield_now().await;}
         return;
     }
     while now()<target {sleep(Duration::from_micros(target.saturating_sub(now()))).await;}
