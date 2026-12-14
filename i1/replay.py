@@ -1,6 +1,6 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
 from collections import Counter
-from i1.common import TIMELY, g
+from i1.common import D, TIMELY, g
 
 
 def ages(t0, count, j, generation, read, commit, i=None, freeze=None, activation=None,
@@ -24,7 +24,11 @@ def ages(t0, count, j, generation, read, commit, i=None, freeze=None, activation
 
 def history(events, run, viewer, t0, length):
     first, faults = {}, []
+    last = t0
     for e in events:
+        if e["at"] < last:
+            faults.append("event_order")
+        last = e["at"]
         r = e.get("report")
         if r is None:
             continue
@@ -118,30 +122,80 @@ def snapshot_flags(expected, first, logged):
     return faults
 
 
-def audit_snapshots(script, records):
-    first, flags = history(script["events"], script["run"], script["viewer"],
-                           script["t0"], len(script["rows"]))
-    wakes = [e["at"] for e in script["events"] if "report" not in e]
-    due = [i for i in range(len(script["rows"])) if wakes and script["t0"]+g(i) < max(wakes)]
-    if [r["index"] for r in records] != due:
+def expected_snapshot(t0, run, viewer, i, occupied, first, sequences, freeze, seq, high_water):
+    version = reconstruct(t0, viewer, i, occupied, first)
+    j = version["candidate"]
+    if j is not None:
+        version["candidate"] = dict(record=first[j]["report"], commit_us=first[j]["at"],
+                                    seq=sequences[j], first_index=j+3, first_us=t0+g(j+3))
+    winner = version["winner"]
+    version.update(run=run, freeze=freeze, seq=seq, high_water=high_water,
+                   freeze_age=None if winner is None else freeze-t0-g(winner))
+    return version
+
+
+def compare_snapshots(expected, records, count, covered):
+    flags = [] if covered else ["unknown_coverage"]
+    if ([r.get("index") for r in records] != list(range(count)) or len(expected) != count):
         flags.append("snapshot_inventory")
-    for i, rec in zip(due, records):
-        expected = reconstruct(script["t0"], script["viewer"], i, script["rows"][i], first)
-        freeze = next(t for t in wakes if t > expected["cutoff"])
-        expected.update(run=script["run"], freeze=freeze, freeze_age=None if
-                        expected["winner"] is None else freeze-script["t0"]-g(expected["winner"]))
-        candidate = rec["candidate"]
-        if expected["candidate"] is not None and candidate is not None:
-            j = expected["candidate"]
-            if (candidate["record"] != first[j]["report"] or candidate["commit_us"] != first[j]["at"]
-                    or candidate["first_index"] != j+3 or candidate["first_us"] != script["t0"]+g(j+3)
-                    or not 0 < candidate["seq"] <= rec["high_water"] < rec["seq"]):
-                flags.append("candidate_evidence")
-        if not expected.keys() <= rec.keys():
+        if covered:
+            flags.append("skipped_freeze")
+    for version, rec in zip(expected, records):
+        if not version.keys() <= rec.keys():
             flags.append("missing_snapshot_fields")
-        flags.extend(snapshot_flags(expected, first, dict(rec, candidate=None if candidate is None
-                                                          else candidate["record"]["j"])))
+        for field, value in version.items():
+            if field not in rec or rec[field] != value or type(rec[field]) is not type(value):
+                flags.append("candidate_evidence" if field == "candidate" else field)
+        layers = rec.get("layers") or []
+        if any(k % 2 == 0 and k-1 not in layers for k in layers):
+            flags.append("dependency")
     return flags
+
+
+def decision_versions(script, records):
+    """Replay a decision-only history. A fixture declares its last required
+    index before execution. Episode coverage comes from an independent seal.
+    """
+    events, rows = script["events"], script["rows"]
+    t0, run, v = script["t0"], script["run"], script["viewer"]
+    first, flags = history(events, run, v, t0, len(rows))
+    scope = script.get("scope", {})
+    covered = scope.get("covered") is True and scope.get("kind") in ("episode", "fixture")
+    count = len(rows)
+    if scope.get("kind") == "fixture":
+        count = scope.get("count", 0)
+        if not 1 <= count <= len(rows) or any(e["at"] > t0+g(count) for e in events):
+            flags.append("fixture_scope")
+    elif len(rows) not in (30, 420):
+        flags.append("schedule_length")
+    if "event_order" in flags:
+        return [], flags
+    expected, sequences = [], {}
+    seq = high = 0
+    # Each commit, freeze and unsuccessful due check acquires the viewer
+    # clock. Duplicate records advance the clock but cannot refresh history.
+    for event in events:
+        at = event["at"]
+        if "report" in event:
+            seq += 1
+            j = event["report"]["j"]
+            if first.get(j) is event and j not in sequences:
+                sequences[j] = high = seq
+            continue
+        while len(expected) < len(rows):
+            seq += 1
+            i = len(expected)
+            if at <= t0+g(i):
+                break
+            if at > t0+g(len(rows))+3_000_000:
+                flags.append("freeze_after_d")
+            expected.append(expected_snapshot(t0, run, v, i, rows[i], first, sequences, at, seq, high))
+    flags.extend(compare_snapshots(expected, records, count, covered))
+    return expected, flags
+
+
+def audit_snapshots(script, records):
+    return decision_versions(script, records)[1]
 
 
 def clone_flags(selected, freeze, anchor, complete, valid, logged, drain, cancelled=None):

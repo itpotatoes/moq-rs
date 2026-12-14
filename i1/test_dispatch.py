@@ -16,6 +16,8 @@ DRIVER = REPO/"target/debug/examples/i1_driver"
 
 
 def run(script):
+    # Coverage and immutable evidence belong exclusively to the offline checker.
+    script = {k:v for k,v in script.items() if k not in ("scope", "binding")}
     return decode(subprocess.run([DRIVER], input=encode(script), stdout=subprocess.PIPE,
                                  check=True, timeout=10).stdout)
 
@@ -48,7 +50,8 @@ def decisions(v, i, occupied, reports, freeze=5):
         events.append(report(v, int(j), mask(raw), T0+g(i)+int(read), T0+g(i)+int(commit)))
     events.append(dict(at=T0+g(i)+freeze))
     events.sort(key=lambda e:e["at"])
-    return dict(mode="Decisions", run=RUN, viewer=v, t0=T0, rows=rows, events=events)
+    return dict(mode="Decisions", run=RUN, viewer=v, t0=T0, rows=rows, events=events,
+                scope=dict(kind="fixture", count=i+1, covered=True))
 
 
 def rebuild(script, i):
@@ -187,7 +190,8 @@ class Dispatch(unittest.TestCase):
             events = [report(v,j,b,T0+g(j)+1,T0+g(j)+2) for j,b in enumerate(raw)]
             # One late wake after all commits must reconstruct all 420 historical cuts.
             events.append(dict(at=T0+g(419)+150001))
-            script = dict(mode="Decisions",run=RUN,viewer=v,t0=T0,rows=occ,events=events)
+            script = dict(mode="Decisions",run=RUN,viewer=v,t0=T0,rows=occ,events=events,
+                          scope=dict(kind="episode", covered=True))
             result = run(script)["snapshots"]
             self.assertEqual(len(result),420)
             self.assertEqual(audit_snapshots(script,result),[])
