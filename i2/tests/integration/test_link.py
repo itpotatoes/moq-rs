@@ -68,3 +68,16 @@ class Bridge(TestCase):
             self.assertTrue(result.journal.seal.verify(result.journal.rows))
             self.assertTrue(any(isinstance(e.record, c.Timer) and e.record.poll for e in result.journal.rows))
             self.assertTrue(all(e.producer == "W6" for e in result.journal.rows))
+            from i2.replay import Trace
+            from i2.replay.link import media_link
+            def checks(journal):
+                trace = Trace(a, time, ("link.media",), {"link.media": journal})
+                media_link(trace)
+                return [(x.witness, x.status) for x in trace.checks]
+            self.assertEqual(checks(result.journal), [])
+            sockets, cuts = self.carriers()
+            sockets[47803, 47800][1].update(read=(0, 0), unread=(1200, 1))
+            changed = api.link(d, a, "media", f.PIN, inventory(d), timeline=time, handoff=handoff,
+                               approved_sha256=digest(encode(handoff)), legs=api.carrier_legs(sockets, cuts, False))
+            self.assertEqual(checks(changed.journal), [("media_pending", "unknown")])
+            self.assertNotEqual(result.journal.seal, changed.journal.seal)

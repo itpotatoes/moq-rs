@@ -177,7 +177,15 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     delays = tuple(decisions.delays(work.polls, work.first_open))
     measure = {}
     if t.spec.fixture is c.Fixture.PRESSURE:
-        measure = pressure(t, inputs.bins, inputs.telemetry)
+        # The reverse sender's closing samples must independently cover the same second.
+        from collections import Counter
+        reverse = Counter(e.record.scheduled_us for e in t[c.Sample] if e.header.role == "v0"
+                          and e.header.role in t.seals and e.producer == "W4" and e.record.connection == 1
+                          and e.record.series == "writer" and e.record.valid and e.record.evidence
+                          and e.record.scheduled_us <= e.at_us < e.record.scheduled_us+10000)
+        seconds = {s for s in inputs.telemetry if all(reverse[t.time.t0_us+10000*k] == 1
+                   for k in range(s*100, (s+1)*100))}
+        measure = pressure(t, inputs.bins, seconds)
     bits = {} if t.spec.fixture == c.Fixture.COMPARISON else exercises(
         t, inputs.frames, wire, work, decisions, delays, closed, inputs.certified)
     if t.spec.fixture == c.Fixture.PRESSURE:
@@ -193,17 +201,36 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
                    and rule.matches(row, e.header.role) and all(r in t.by_ref and r.role in t.seals for r in row.evidence),
                    "unregistered_external", ref(e)):
             t.checks.append(row)
+    # A W8 observation must name the predicate, commit to its sealed inputs
+    # and point at the actual evidence. An untyped observation proves nothing.
+    def attested(name, address):
+        from i1.common import digest, encode
+        event = t.resolve(address, c.Entry)
+        if not event or event.producer != "W8" or address.role not in t.seals:
+            return False
+        entry = event.record
+        return (entry.action == "observe" and entry.participant == name and bool(entry.evidence)
+                and all(r in t.by_ref and r.role in t.seals and r != address for r in entry.evidence)
+                and entry.permission_sha256 == digest(encode([name, inputs.attempt.run,
+                    [digest(t.by_ref[r].compact()) for r in entry.evidence]])))
+
+    produced = [e.record.schedule.key for e in t[c.Generation] if e.record.schedule.key.media != "report"]
+    expected = {k for k in planned if k.media == "tick" and
+                (k.viewer is None or t.spec.fixture == c.Fixture.PRESSURE)}
+    expected.update(c.OpportunityKey(t.attempt.slot.stable_id, v, "picture", i)
+                    for v in inputs.truth for i in range(t.spec.pictures))
+    t.check("shared", True if len(produced) == len(expected) and set(produced) == expected else None, "generation")
     # Mandatory independent production attestations outside this package.
     for name in ("pins", "safety", "tasks", "clock", "priority", "socket", "resource",
                  "capture", "generation", "terminal", "isolation", "control", "transport"):
         evidence = inputs.certified.get(name, ())
         t.check("safety" if name in ("safety", "tasks", "resource") else "shared",
-                True if evidence and all(r in t.by_ref and r.role in t.seals for r in evidence) else None,
+                True if evidence and all(attested(name, r) for r in evidence) else None,
                 name, *sorted(evidence, key=lambda r: (r.role, r.seq)))
     media_link(t)
     if inputs.attempt.slot.profile:
         link = inputs.certified.get("link", ())
-        t.check("link", True if link and all(r in t.by_ref and r.role in t.seals for r in link)
+        t.check("link", True if link and "link.media" in t.seals and all(attested("link", r) for r in link)
                 and any(e.record.profile == inputs.attempt.slot.profile and e.record.stage == "media"
                         for e in t[c.Datagram]) else None, "applied_profile", *sorted(link, key=lambda r: (r.role, r.seq)))
     return Replay(t, planned, wire, decisions, work, proofs, adds, delays, measure, changes, ideal, bits)

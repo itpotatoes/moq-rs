@@ -65,6 +65,7 @@ class AttemptResult(c.Model):
     finished_us: c.UInt
     actual_media_us: c.UInt | None
     deviations: tuple[c.Tag, ...]
+    protocol_terminal: c.Ref | None = None
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,11 @@ class State:
         elif not d.permitted:
             self.stopped = "held"
         elif (outcome.finished_us < p.launch_us + PUBLICATION_US
+              or (d.verdict == "CLEAN" and outcome.actual_media_us != 14_000_000)
+              or (outcome.actual_media_us is not None and outcome.actual_media_us > 14_000_000)
+              or (outcome.actual_media_us == 0 and not outcome.zero_production)
+              or (d.verdict == "OUTCOME" and outcome.actual_media_us != 14_000_000 and
+                  (outcome.protocol_terminal is None or outcome.protocol_terminal not in d.checks))
               or (outcome.actual_media_us and
                   outcome.finished_us < p.launch_us + MEDIA_START_US + outcome.actual_media_us)
               or (outcome.zero_production and (outcome.actual_media_us or d.verdict == "CLEAN"))):

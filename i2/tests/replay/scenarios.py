@@ -239,7 +239,13 @@ def scenario(case):
             cuts.append(cuts[0])
         refs = []
         for name in fields:
-            r = f.emit(c.Entry('terminal', 'v0', 1, None, ()), d + 2)
+            if name == "transport_disposal":
+                from i2.capture.integrate import disposal_digest
+                source = c.Ref("fixture", 1)
+                pin = disposal_digest(SESSION, direction, source, d+2, inventory([]))
+                r = f.emit(c.Sample("resource", d+2, 1, True, pin, source), d+2)
+            else:
+                r = f.emit(c.Entry('terminal', 'v0', 1, None, ()), d + 2)
             refs.append(r)
             cert[name].add(r)
         settled = f.emit(c.Settlement(SESSION, direction, tuple(cuts), inventory([]), *refs, 0, 0, 0, 0, 0), d + 4)
@@ -258,17 +264,20 @@ def scenario(case):
     bins = []
     for j in range(100):
         at = T + 2000000 + j * 10000
-        sample = c.Sample('transport', at, 1, True, HASH, None)
-        r = f.emit(sample, at)
+        from .test_meter import bound_sample
+        item = bound_sample(f, at, ((at + 1, 'cc'),) if j < 50 else ())
+        sample = f.rows[-1].record
         if case == 'duplicate_sample' and j == 7:
             f.emit(sample, at + 1)
-        bins.append(MeterBin(r, 1, ((at + 1, 'cc'),) if j < 50 else (), True))
+        bins.append(item)
     for kind in ('tick', 'report'):
         rev = kind == 'report'
         index = 59 if rev else 180
         b = assigned[33 if rev else 0]
         w = c.PhysicalKey(schedule(kind, index).key, b, 1, c.Location(0, index))
         at = T + (1999990 if rev else 2000001)
+        first = replace(w, logical=replace(w.logical, index=0), location=c.Location(0, 0))
+        f.emit(c.Poll(first, "Open", 7, c.Order(T, 1, "transport"), T, 0, 0, 0, "acquired", False, 0), T)
         order = c.Order(at, 601, 'transport')
         poll = f.emit(c.Poll(w, 'Application', 7, order, at, 0, 32, 0, 'pending', False, 0), at)
         if rev and case in ('reset', 'reset_clipped'):

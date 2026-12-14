@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 
-from i1.common import require, integer
+from i1.common import require, integer, digest, encode
 from i2 import plan, schema as c
 from i2.analysis import adapter, cost, pairs, report
 from i2.capture import storage, telemetry
@@ -10,7 +10,7 @@ from i2.capture.integrate import direction, indexed, seal
 from i2.link import media
 from i2.link.verify import verify_stage
 from i2.replay.evidence import path
-from i2.replay.meter import MeterBin
+from i2.replay.meter import MeterBin, operand_digest
 
 
 def schedule(attempt, timeline, rows, phase):
@@ -55,6 +55,13 @@ class LinkEvidence:
     summary: dict
 
 
+def grades(summary):
+    # Independent W6 checks include poll returns, required series and all carrier cuts.
+    pin = digest(encode(report.plain(summary)))
+    return tuple(c.Sample(series, summary["through"], None, not summary[status], pin, c.Ref("link.media", 1))
+                 for series, status in (("safety", "faults"), ("resource", "pending")))
+
+
 def link(path, attempt, stage, pin, files, *, timeline=None, handoff=None, approved_sha256=None, legs=None):
     """Replay native nine-field input and poll records under a unique derivative header."""
     header = c.Header.for_attempt(attempt, "link."+stage)
@@ -71,6 +78,9 @@ def link(path, attempt, stage, pin, files, *, timeline=None, handoff=None, appro
                        services=trace.services, series=trace.series, queue=trace.queue,
                        faults=trace.faults, pending=trace.pending)
         end = trace.end
+        summary.update(handoff=approved_sha256, legs=legs, files=files, through=end)
+        for item in grades(summary):
+            events.append(c.Event(header, len(events)+1, end, "W6", item))
     else:
         result = verify_stage(path, attempt, stage, pin, files, emit)
         trace, summary, end = result.trace, result.summary(), result.stopped
@@ -167,10 +177,15 @@ def readings(capture, role, n):
         # Only the pressure downlink provides W5's single transport grid.
         series = "transport" if n == 1 and role == "relay" else "writer"
         rows = sample(capture, role, r.evidence.evidence, r.actual, r.evidence.scheduled_us,
-                      n, series, values, valid)
+                      n, "writer", values, valid)
         result.extend(rows)
         if series == "transport":
-            bins.append(MeterBin(rows[0].source, pending, tuple(denied[k]), valid))
+            source, scheduled = rows[0].source, r.evidence.scheduled_us
+            denials = tuple(denied[k])
+            bound = operand_digest(source, r.actual, scheduled, cost.sample_digest(rows), pending, denials, valid)
+            marker = c.Sample("transport", scheduled, n, valid, bound, source)
+            address = capture.put(role, r.evidence.evidence.seq, r.actual, marker, producer="W4")
+            bins.append(MeterBin(address, pending, denials, valid))
     return tuple(result), tuple(bins)
 
 
@@ -183,14 +198,38 @@ def analyze(capture, inputs, scheduled, projection_sha256, phase, *, extra=None,
         journals[role] = journal
     require(set(journals) == set(inputs.roles), "manifest roles")
     replay = adapter.replay_bound(inputs, journals, projection_sha256=projection_sha256)
+    for _, _, _, result in capture.meters.values():
+        if result is None:
+            continue
+        status = result["status"]
+        replay.trace.check("settlement", False if status == "fault" else
+                           True if status == "settled" else None, "native_settlement")
+    for issue in capture.issues:
+        replay.trace.check("shared", None if issue[2] == "missing_meter" else False, "capture")
     table = None
     if inputs.attempt.slot.fixture in (c.Fixture.COMPARISON, c.Fixture.CONCURRENT):
-        accounts = replace(accounts, teardown_controls=accounts.teardown_controls | frozenset(capture.teardown))
+        accounts = replace(accounts, accepted_controls=tuple(capture.accepted.items()),
+                           teardown_controls=accounts.teardown_controls | frozenset(capture.teardown))
         table = report.analyze(inputs, replay, phase=phase, accounts=accounts)
     return replay, table
 
 
 def metric(table, measure, first, facts, checks, states, **proofs):
+    diagnostic = table["diagnostic"]
+    require(first == table["attempt"] and facts.entry == "yes", "first entry binding")
+    # Caller may add independent W8 checks. Preserve every W5 occurrence, even repeats.
+    checks = dict(checks)
+    available = Counter(checks.values())
+    for i, item in enumerate(diagnostic["checks"], 1):
+        if available[item]:
+            available[item] -= 1
+        else:
+            address = c.Ref("w5.metric", i)
+            require(address not in checks, "check collision")
+            checks[address] = item
+    exercises = diagnostic["exercises"]
+    require("required" not in proofs and "completed" not in proofs, "exercise override")
+    proofs.update(required=tuple(exercises), completed=tuple(k for k, ok in exercises.items() if ok))
     verdicts = pairs.reduce_metrics(table["attempt"], table["timeline"], measure, facts, checks, states, **proofs)
     return report.metric_run(table, measure, first, verdicts)
 
@@ -209,6 +248,8 @@ def native_costs(capture, *, sockets, host, link_evidence=None):
     rows = []
     for (role, n), peer in sockets.items():
         way = direction(n, role == "relay")
+        incoming = (f"reverse{n-1}" if role == "relay" else f"down{n-1}") if n else (
+            "upload" if role == "relay" else "relay_to_source")
         hop = (f"down{n-1}" if role == "relay" else f"reverse{n-1}") if n else (
             "relay_to_source" if role == "relay" else "upload")
         src = capture.sources[role]
@@ -217,7 +258,7 @@ def native_costs(capture, *, sockets, host, link_evidence=None):
                 continue
             # The native bin's event is emitted at final cutoff. Preserve
             # the scheduled bin separately and never date it by a packet guess.
-            values = [(hop, action, unit, x[action][j], False)
+            values = [(incoming if action in ("read", "unread") else hop, action, unit, x[action][j], False)
                       for action in telemetry.COUNTERS for j, unit in enumerate(("B", "datagrams"))]
             scheduled = x["t0"]+100_000*x["bin"]
             rows.extend(sample(capture, role, c.Ref(role, seq), at, scheduled, n, "socket", values, True))
@@ -259,6 +300,10 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
     require(set(meters) == set(capture.links), "meter roster")
     bins, samples = [], []
     for (role, n), witnesses in meters.items():
+        if witnesses is None:
+            capture.writer_prefix(role, n)
+            capture.issues.append((role, n, "missing_meter"))
+            continue
         capture.meter(role, n, **witnesses)
         observations, points = readings(capture, role, n)
         samples.extend(observations)
@@ -268,18 +313,28 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
     if link_evidence:
         journal = link_evidence.journal
         require(journal.seal.header == c.Header.for_attempt(inputs.attempt, "link.media") and
-                "link.media" not in extra, "proxy derivative")
+                "link.media" not in extra and journal.seal.verify(journal.rows) and
+                tuple(e.record for e in journal.rows[-2:]) == grades(link_evidence.summary) and
+                link_evidence.summary["pending"] == link_evidence.trace.pending and
+                link_evidence.summary["faults"] == link_evidence.trace.faults, "proxy derivative")
         extra["link.media"] = journal
     samples.extend(native_costs(capture, link_evidence=link_evidence, **sections))
     accounts = replace(accounts, readings=accounts.readings+tuple(samples))
-    inputs = replace(inputs, bins=tuple(bins), telemetry=tuple(certified_seconds))
+    seconds = set(certified_seconds)
+    if inputs.attempt.slot.fixture == c.Fixture.PRESSURE:
+        for sender in ("relay", "v0"):
+            grid = capture.meters.get((sender, 1))
+            seconds = {s for s in seconds if grid and set(range(s*100, (s+1)*100)) <= grid[2]["valid"]}
+    inputs = replace(inputs, bins=tuple(bins), telemetry=tuple(sorted(seconds)))
     replay, table = analyze(capture, inputs, scheduled, projection_sha256, phase, extra=extra, accounts=accounts)
     return replay, table, rx
 
 
 def first_metric(table, measure, history, facts, checks, states, **proofs):
     from i2.validity import first_entries
+    history = tuple(history)
     picked, deviations = first_entries(history)
     first = picked.get(table["attempt"].slot)
     require(first is not None, "unentered slot")
+    require([f for a, f in history if a == first] == [facts], "entry history")
     return metric(table, measure, first, facts, checks, states, **proofs), deviations

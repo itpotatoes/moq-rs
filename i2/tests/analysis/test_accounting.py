@@ -136,6 +136,9 @@ class AccountingTest(unittest.TestCase):
         table = costs(ledger, accounts)
         self.assertEqual(rows("setup")[-1], (None,"reverse0","setup",1,11))
         self.assertEqual([x[0] for x in rows("setup", "deadline")], [0])
+        split = costs(ledger, replace(accounts, accepted_controls=((closing, 9),)))
+        actual = {r["stage"]: r["B"] for r in split["actual"] if r["kind"] == "control"}
+        self.assertEqual((actual["accepted_remove"], actual["unsent_remove"]), (9, 7))
 
     def test_startup_native(self):
         ledger, _ = setup()

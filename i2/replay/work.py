@@ -132,6 +132,14 @@ class Work:
                             permissions[interval.install] = when
                 elif choice and actual and k.tier in choice.layers and start[0] <= drain:
                     permissions[None] = start
+            if dynamic:
+                for interval in wire.by_layer[k.tier]:
+                    eligible = [e for e in wire.offers[interval.binding]
+                                if e.record.group == k.index and e.record.state == "eligible"]
+                    ready = permissions.get(interval.install)
+                    t.check("range", len(eligible) == int(ready is not None) and
+                            all(ready < stamp(e.record.order) for e in eligible),
+                            "group_offer", *map(ref, eligible))
             if gated:
                 t.check("admission", True if permissions.keys() <= {e.record.install for e in rows}
                         else None, "first_ready")
@@ -164,8 +172,20 @@ class Work:
                                 stamp(acquire[0].record.order) < stamp(p.record.start)
                                 < stamp(release[0].record.order) and p.at_us <= release[0].at_us
                                 for p in writes))
-                    t.check("charge", live if owned else None, "physical_charges", *map(ref, owned))
-                    t.check("permission", True if admitted and (writes or
+                    reservations = [e.record for e in charges if e.record.work == attempt
+                                    and e.record.resource == "sub_job"]
+                    fence = wire.fences.get(attempt.binding) if dynamic else None
+                    cancelled = (fence and len(reservations) == 2 and
+                                 [r.action for r in reservations] == ["acquire", "release"] and
+                                 reservations[0].charge_id == reservations[1].charge_id and
+                                 reservations[0].bytes_B == reservations[1].bytes_B == planned[k] and
+                                 reservations[1].order == fence.record.order and
+                                 stamp(reservations[0].order) < stamp(fence.record.order))
+                    unclaimed = (admitted and not writes and not owned and (cancelled or
+                                 ref(admitted[0]) in self.certified.get("cancel_before_open", ())))
+                    t.check("charge", live if owned else True if unclaimed else None,
+                            "physical_charges", *map(ref, owned))
+                    t.check("permission", True if admitted and (writes or unclaimed or
                             ref(admitted[0]) in self.certified.get("cancel_before_open", ())) else None,
                             "job_inventory", *map(ref, admitted))
             if visual and gated and (polls or rows) and gate is None:
@@ -200,12 +220,19 @@ class Work:
             if key.media != "visual":
                 for e in polls:
                     p = e.record
-                    if p.stream is not None:
-                        by_stream[p.work.binding, p.stream].append(e)
+                    by_stream[p.work.binding].append(e)
         for events in by_stream.values():
-            previous = None
+            previous = stream = None
             for e in sorted(events, key=lambda x: stamp(x.record.start)):
                 p = e.record
+                if p.stage == "Open":
+                    self.trace.check("permission", stream is None and p.work.logical.index == 0,
+                                     "fifo_open", ref(e))
+                    if p.result == "acquired":
+                        stream = p.stream
+                else:
+                    self.trace.check("permission", stream is not None and stream == p.stream,
+                                     "fifo_binding", ref(e))
                 if previous:
                     self.trace.check("permission", previous.result not in (
                         "reset", "cancelled", "error", "finished") and
@@ -226,6 +253,9 @@ class Work:
                               (*self.wire.installs.values(), *self.wire.fences.values()))
         for rows in transitions.values():
             rows.sort()
+        from i1.common import digest
+        spans = {e.record.evidence: e.record for e in self.trace[c.Sample]
+                 if e.producer == "W4" and e.record.series == "writer" and e.record.valid}
         for k, rows in self.admissions.items():
             for e in rows:
                 ready = self.physical.get(k, {}).get("ready", {}).get(e.record.install)
@@ -234,7 +264,10 @@ class Work:
                     pos = bisect_right(seq, ready)
                     # Distinct clocks require W2/W3 proof that the lock was not
                     # released between readiness and dispatch. No elapsed-time tolerance.
-                    same_transition = (e.at_us == ready[0] or
+                    span = spans.get(ref(e))
+                    locked = (span and span.connection == k.viewer+1 and span.scheduled_us == ready[0]
+                              and span.inventory_sha256 == digest(c.Order(*ready, "relay").dumps()))
+                    same_transition = (e.at_us == ready[0] or locked or
                                        ref(e) in self.certified.get("first_transition", ()))
                     next_event = pos == len(seq) or stamp(e.record.order) < seq[pos]
                     proved = (True if same_transition else None) if next_event else False
@@ -249,7 +282,8 @@ class Work:
         for e in polls:
             p, w = e.record, e.record.work
             b = w.binding
-            ok = p.start.at_us <= drain and p.crosses_D == (p.start.at_us <= drain < p.end_us)
+            disposal = p.stage in ("Reset", "Finish") and not p.offered_B and not p.accepted_B
+            ok = (disposal or p.start.at_us <= drain) and p.crosses_D == (p.start.at_us <= drain < p.end_us)
             ok &= w not in closed and p.start.at_us >= last_end.get(w, 0)
             last_end[w] = p.end_us
             if p.stage == "Open":
@@ -268,7 +302,7 @@ class Work:
             if k.media == "visual":
                 ok &= p.start.at_us >= due and any(a.record.work == w and
                         stamp(a.record.order) < stamp(p.start) for a in admissions)
-            if dynamic:
+            if dynamic and not disposal:
                 interval = self.wire.intervals.get(b)
                 ok &= bool(interval and interval.permits(k.index, due, drain, p.start))
             if p.stage == "Open":

@@ -16,12 +16,20 @@ class Accounting(TestCase):
         r = fixture()[1, "B", c.Arm.L1]
         viewers = {v: {"O": dict(groups=dict(middle=dict(pictures=dict(sync_rate=x))))}
                    for v, x in enumerate(r.levels)}
-        report = dict(attempt=r.attempt, timeline=r.timeline, diagnostic=dict(subscription=None),
+        report = dict(attempt=r.attempt, timeline=r.timeline, diagnostic=dict(subscription=None, checks=(), exercises={}),
                       score=dict(viewers=viewers), signature=r.signature, balance={})
         facts = EntryFacts("yes")
         run, _ = api.first_metric(report, M, [(r.attempt, facts)], facts, {}, ("valid",)*3)
         self.assertEqual((run.first_run, run.levels), (r.attempt.run, r.levels))
         self.assertEqual(len(run.dispositions), 3)
+        from i2.validity import Audit
+        audit = Audit()
+        audit.check("shared", None, "clock")
+        report["diagnostic"]["checks"] = tuple(audit.checks)
+        withheld, _ = api.first_metric(report, M, [(r.attempt, facts)], facts, {}, ("valid",)*3)
+        self.assertEqual([v.disposition.verdict for v in withheld.dispositions], ["UNKNOWN"]*3)
+        with self.assertRaisesRegex(ValueError, "entry history"):
+            api.first_metric(report, M, [(r.attempt, facts)], EntryFacts("unknown"), {}, ("valid",)*3)
         waiting = EntryFacts("no", withheld=True, zero_production=True, ordinary_cause=True, reaped=True)
         with self.assertRaisesRegex(ValueError, "unentered slot"):
             api.first_metric(report, M, [(r.attempt, waiting)], facts, {}, ("valid",)*3)
@@ -63,6 +71,16 @@ class Accounting(TestCase):
         self.assertEqual([(r.path, r.unit, r.value) for r in samples if r.name == "sent"],
                          [("down0", "B", 2400), ("down0", "datagrams", 2)])
         self.assertEqual(samples[-1].value, 3100)
+        self.assertEqual({r.path for r in samples if r.name in ("read", "unread")}, {"reverse0"})
+        trace = SimpleNamespace(time=SimpleNamespace(t0_us=200000), seals={"relay": True},
+                by_ref={c.Ref("relay", e.seq): e for e in cap.rows["relay"]})
+        ledger = SimpleNamespace(replay=SimpleNamespace(trace=trace))
+        series = api.cost.native(ledger, api.cost.Accounting(readings=samples,
+                 complete_series=frozenset({("down0", "sent", "B")})))
+        row, = [x for x in series if x["name"] == "sent" and x["unit"] == "B"]
+        self.assertEqual(row["bins"], [dict(bin=3, observed=2400)])
+        self.assertEqual(api.cost.native_window(row, 500000, 600000)["value"], 2400)
+        self.assertFalse(api.cost.native_window(row, 500001, 600000)["complete"])
         self.assertEqual(cap.rows["relay"][0].record.scheduled_us, 500000)
         for event in cap.rows["relay"]:
             group = [r for r in samples if r.source == c.Ref("relay", event.seq)]

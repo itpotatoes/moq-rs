@@ -41,7 +41,7 @@ WITNESSES = {
     "range": "decoded_add decoded_removal first_withdrawal frozen_install group_offer install_route "
              "prebind_install publication_maximum",
     "admission": "authorized_admission delayed_admission first_ready",
-    "permission": "fifo_stream job_inventory poll_permission suppression_leak unexplained_receipt",
+    "permission": "fifo_open fifo_binding fifo_stream job_inventory poll_permission suppression_leak unexplained_receipt",
     "duplicate": "duplicate_media duplicate_report full_copy reentry_work",
     "charge": "physical_charges reacquired unbalanced_release",
     "decision": "decision_evidence desired_T one_version orphan_trigger pressure_selector "
@@ -52,10 +52,10 @@ WITNESSES = {
     "join": "activation catalogue_commit execution missing_catalogue missing_join",
     "propagation": "control_delay fresh_self",
     "ingress": "anchor_read anchor_registration missing_gate_input missing_ingress validated_gate",
-    "settlement": "delta_route disposal final_directions inclusive_D meter_sequence missing_accept missing_job "
+    "settlement": "native_settlement delta_route disposal final_directions inclusive_D meter_sequence missing_accept missing_job "
                   "pressure_offers range_delta unknown_cut",
     "link": "applied_edge applied_profile direct_path early_send edge_schedule missing_service "
-            "missing_timer orphan_packet packet_balance profile proxy_packet timer_clock",
+            "media_grade media_pending media_fault missing_timer orphan_packet packet_balance profile proxy_packet timer_clock",
     "shared": "pins clock priority socket capture generation terminal isolation control transport "
               "schedule schedule_missing",
     "safety": "safety tasks resource watchdog",
@@ -100,6 +100,9 @@ def registered(check):
     if (check.hook_id != "w5_"+name or check.witness not in WITNESSES.get(name, ())
             or check.next_action != consequence(check.check_class)):
         return False
+    if check.check_class in (C.SAFETY, C.ENGINEERING) and s.final_boundary is not None:
+        return (s.start_us is not None and s.final_boundary in check.evidence and
+                s == scope(start=s.start_us, boundary=s.final_boundary))
     if name == "link" and check.witness in TIMERS:
         return (s.start_us is not None and s.final_boundary is not None
                 and check.evidence == (s.final_boundary,)
@@ -253,6 +256,14 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
                     continue
                 if target.through_us is not None and s.start_us is not None and target.through_us < s.start_us:
                     continue
+            if (check.check_class in (C.SAFETY, C.ENGINEERING) and s.final_boundary is not None
+                    and target.through_us is not None and s.start_us is not None
+                    and target.through_us < s.start_us):
+                boundary = (boundaries or {}).get(s.final_boundary)
+                if (boundary and target.through_us <= boundary.at_us and
+                        boundary.closed(s.start_us, certified or {})):
+                    # Still included in the worst attempt flag and stop decision.
+                    continue
             refs.append(ref)
             unmatched.pop(ref, None)
             cls = check.check_class
@@ -311,9 +322,15 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
 
 
 def first_entries(attempts):
-    picked, deviations = {}, []
+    picked, deviations, seen = {}, [], defaultdict(list)
     for attempt, facts in sorted(attempts, key=lambda row: row[0].number):
         slot = attempt.slot
+        previous = seen[slot]
+        if attempt.number != len(previous)+1 or attempt.run in previous:
+            picked[slot] = None
+            deviations.append(attempt)
+            continue
+        previous.append(attempt.run)
         if slot in picked:
             deviations.append(attempt)
         elif (facts.entry != "no" or not facts.retry_evidence or attempt.number >= 3

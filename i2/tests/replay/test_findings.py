@@ -106,13 +106,14 @@ class Findings(unittest.TestCase):
             w = c.PhysicalKey(k, b, 1, c.Location(0, j))
             plan[k] = 32
             at = T+g(j)
-            p = c.Poll(w, "Application" if j else "Reset", 7, c.Order(at, j+1, "viewer"),
+            p = c.Poll(w, "Application" if j else "Reset", 7+4*j, c.Order(at, j+1, "viewer"),
                        at, 0, j*32, j*32, "progress" if j else "reset", False, 0)
             f.emit(p, at)
         t = f.trace()
         wire = NS(sub=False, complete=True, bindings={b}, installs={}, fences={})
         Work(t, plan, wire, NS(choices={}, anchors={}, records={}), NS(positive={}))
         self.assertIn("fifo_stream", witnesses(t))
+        self.assertIn("fifo_binding", witnesses(t))
 
     def test_jobs(self):
         for case, tag in (("open_only", "unexplained_receipt"), ("reset_then_write", "poll_permission"),
@@ -178,9 +179,11 @@ class Findings(unittest.TestCase):
 
     def test_cut_inventory(self):
         out, row = scenario("control")
-        self.assertFalse(out.checks)
-        self.assertEqual(row.completed_exercises, ("M6", "settlement"))
-        self.assertEqual(row.next_action, "review_next_gate")
+        self.assertFalse(out.exercises["M6"])
+        self.assertEqual(sum(r.witness == "generation" for r in out.checks), 2)
+        self.assertTrue({"generation", "applied_profile", "clock", "M6"} <= {x.witness for x in out.checks})
+        self.assertEqual(row.completed_exercises, ("settlement",))
+        self.assertEqual((row.verdict, row.next_action), ("UNKNOWN", "stop"))
         self.assertFalse(row.permitted)
         for case in ("duplicate_D", "wrong_D", "lost_offer", "extra"):
             out, row = scenario(case)
@@ -192,7 +195,8 @@ class Findings(unittest.TestCase):
             out, row = scenario(case)
             self.assertFalse(out.pressure[2]["exercise"], case)
             self.assertNotIn("M6", row.completed_exercises)
-            self.assertEqual(row.next_action, "carry_pressure_pending" if case == "reset_clipped" else "stop")
+            self.assertEqual(row.next_action, "stop")
+            self.assertEqual(any(x.witness == "writer_lifetime" for x in out.checks), case == "reset")
 
     def test_lags(self):
         self.assertEqual(history("baseline")[2]["freeze_age_us"][0], 100002)

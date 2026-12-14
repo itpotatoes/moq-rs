@@ -50,6 +50,21 @@ class Validity(unittest.TestCase):
         rows = reduce_attempt(attempt(), EntryFacts("yes"), check, values, edges=edges)
         self.assertTrue(all(r.verdict == "FAULT" and r.next_action == "stop" for r in rows.values()))
 
+    def test_proved_isolation(self):
+        target = scope(0, through=80, shared=False)
+        key = c.Ref("incident", 1)
+        end = Boundary(90, {name: c.Ref("proof", i+1) for i, name in enumerate(sorted(FINAL))})
+        pins = {(name, r): 89 for name, r in end.proofs.items()}
+        for family, reason in (("leak", "task"), ("integration", "start_review"), ("safety", "watchdog")):
+            a = Audit()
+            a.check(family, False, reason, key, affected=scope(start=100, boundary=key))
+            def verdict(cert):
+                return reduce_attempt(attempt(), EntryFacts("yes"), {key: a.checks[0]}, {target: "valid"},
+                                      boundaries={key: end}, certified=cert)[target]
+            d = verdict(pins)
+            self.assertEqual((d.verdict, d.next_action, d.worst_attempt), ("CLEAN", "stop", "FAULT"))
+            self.assertEqual(verdict({}).verdict, "FAULT")
+
     def test_observation_scope(self):
         from i2.replay.evidence import observation_scope, receive_scope
         k = c.OpportunityKey(attempt().slot.stable_id, 1, "tick", 3)
@@ -92,7 +107,8 @@ class Validity(unittest.TestCase):
             r = reduce(a, replace(f, **{field: not getattr(f, field)}), l1="NA")
             self.assertEqual(r.next_action, "stop")
         one = attempt()
-        two = replace(one, number=2)
+        two = replace(one, number=2, run="1111111111111111")
+        self.assertIsNone(first_entries([(two, EntryFacts("yes"))])[0][one.slot])
         picked, deviations = first_entries([(two, EntryFacts("yes")), (one, EntryFacts("yes"))])
         self.assertEqual((picked[one.slot], deviations), (one, (two,)))
         a.check("pressure", False, "M6", pending=True)

@@ -7,7 +7,7 @@ an attempt once even if several fragments hit the bin. Never sum bin counts
 to obtain unique objects. WT and MoQT bytes have their own columns.
 """
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from i1.common import TIMELY, digest, encode, g, integer, require
@@ -35,6 +35,7 @@ class Reading:
     value: int
     gauge: bool = False
     series: str = "transport"
+    bin_start_us: int | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ class Accounting:
     # Independently attested [start,end) windows, including local evidence
     # that remains usable despite a gap elsewhere in the series.
     complete_intervals: frozenset[tuple[str, str, str, int, int]] = frozenset()
+    accepted_controls: tuple[tuple[c.Ref, int], ...] = ()
 
 
 def path(k):
@@ -185,10 +187,19 @@ def sample_digest(readings):
 
 
 def native_window(series, lo, hi):
-    values = [r.value for r in series["readings"] if lo <= r.at_us < hi]
+    values, partial = [], False
+    for r in series["readings"]:
+        start = r.bin_start_us
+        if start is None:
+            if lo <= r.at_us < hi:
+                values.append(r.value)
+        elif lo <= start and start+BIN_US <= hi:
+            values.append(r.value)
+        elif start < hi and start+BIN_US > lo:
+            partial = True
     observed = (max(values) if series["gauge"] else sum(values)) if values else UNKNOWN
     covered = series["complete"] or any(a <= lo and hi <= b for a, b in series["intervals"])
-    complete = covered and bool(values) and not any(
+    complete = covered and not partial and bool(values) and not any(
         lo <= at < hi for at in series["rejected_us"])
     return dict(observed=observed, complete=complete, value=observed if complete else UNKNOWN)
 
@@ -219,9 +230,13 @@ def native(ledger, accounts):
                     0 if r.path in ("upload", "relay_to_source") else None)
             if (attested and sample.connection == conn and event.at_us == r.at_us
                     and sample.series == r.series and type(r.gauge) is bool):
-                series[key].append(r)
+                start = sample.scheduled_us if sample.series == "socket" and conn is not None else None
+                require(start is None or (start-t0) % BIN_US == 0, "socket grid")
+                series[key].append(replace(r, bin_start_us=start))
             else:
                 rejected[key].extend((r.at_us, event.at_us))
+                if isinstance(sample, c.Sample):
+                    rejected[key].append(sample.scheduled_us)
     intervals = defaultdict(list)
     for hop, name, unit, lo, hi in sorted(accounts.complete_intervals):
         require(0 <= lo < hi, "native interval")
@@ -232,7 +247,8 @@ def native(ledger, accounts):
         require(len({r.gauge for r in entries}) <= 1, "mixed deltas and gauges")
         bins = defaultdict(list)
         for r in entries:
-            bins[(r.at_us-t0)//BIN_US].append(r.value)
+            at = r.at_us if r.bin_start_us is None else r.bin_start_us
+            bins[(at-t0)//BIN_US].append(r.value)
         gauge = entries[0].gauge if entries else None
         reduce = max if gauge else sum
         complete = key in accounts.complete_series and bool(entries) and not rejected[key]
@@ -347,20 +363,28 @@ def costs(ledger, accounts=Accounting()):
             actual.add((e.at_us-t0)//BIN_US, path(k), category(k), "generated", k,
                        ledger.replay.planned[k])
     controls = []
+    accepted = dict(accounts.accepted_controls)
     for e in t[c.Control]:
         r = e.record
-        if r.stage == "encoded":
+        if r.stage == "encoded" or r.stage == "encode_failed" and ref(e) in accepted:
             conn = r.reference.session.connection
             direction = ("reverse" if r.reference.sender == "viewer_to_relay" else "down")+str(conn-1) if conn else (
                 "relay_to_source" if r.reference.sender == "relay_to_source" else "upload")
             actual.add((e.at_us-t0)//BIN_US, direction, "control", r.action, ref(e), r.wire_B, app=False)
+            if ref(e) in accepted:
+                size = integer(accepted[ref(e)], 0, r.wire_B)
+                actual.add((e.at_us-t0)//BIN_US, direction, "control", "accepted_"+r.action,
+                           ref(e), size, app=False)
+                if size < r.wire_B:
+                    actual.add((e.at_us-t0)//BIN_US, direction, "control", "unsent_"+r.action,
+                               ref(e), r.wire_B-size, app=False)
             i = r.target
             setup = (r.action in ("setup", "namespace") or i is None and r.action == "publish" or
                      i == 0 and r.action in ("add", "publish", "ok", "error"))
             phase = ("teardown" if ref(e) in accounts.teardown_controls else "setup" if setup else
                      "unassigned" if i is None else "media")
             item = dict(path=direction, kind="control", stage=r.action, target=i, phase=phase,
-                        source=ref(e), objects=1, B=r.wire_B)
+                        source=ref(e), objects=1, B=r.wire_B, accepted_B=accepted.get(ref(e)))
             deadline = t0+g(i)+TIMELY if i is not None else None
             for h, limit in (("deadline", deadline), ("O", t.time.observation_us), ("D", drain)):
                 if limit is None:

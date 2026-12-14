@@ -28,7 +28,7 @@ CASES = dict(Full=c.Arm.FULL, AllBase=c.Arm.ALLBASE, Blind=c.Arm.BLIND,
              AbsoluteStart=c.Arm.SUB, LargestObject=c.Arm.SUB)
 
 
-def fixtures(root):
+def fixtures(root, *, reentry=False):
     for name, arm in CASES.items():
         a = Events(arm).attempt
         d = root/name
@@ -42,7 +42,7 @@ def fixtures(root):
             (d/(role+".json")).write_bytes(encode(doc))
     subprocess.run(["cargo", "test", "--offline", "--locked", "--features", "i1", "-p", "skew-moq-spike",
                     "--bin", "i1_role", "integrated::tests::all_arms", "--", "--exact"],
-                   check=True, env=dict(os.environ, INT2A_SYNTHETIC=str(root)))
+                   check=True, env=dict(os.environ, INT2A_SYNTHETIC=str(root), **({"I2_TEST_REENTRY": "1"} if reentry else {})))
 
 
 def load(root, name):
@@ -118,6 +118,8 @@ class Integrated(TestCase):
                 if arm == c.Arm.SUB:
                     allowed.update(("control_delay", "missing_catalogue"))
                 self.assertEqual({x.witness for x in t.checks}, allowed)
+                self.assertEqual(sum(x.witness == "decision_evidence" for x in t.checks),
+                                 1257 if arm in (c.Arm.RELAY, c.Arm.FRESH) else 1248)
 
     def test_raw_joins(self):
         from dataclasses import replace
@@ -145,6 +147,45 @@ class Integrated(TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 Capture(cap.attempt, cap.time, sources)
 
+    def test_omissions(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        for role, kind, reason in [
+            ("relay", "sub_task", "owner permits"), ("relay", "sub_permission", "permission inventory"),
+            ("relay", "sub_join", "prerequisite inventory"), ("relay", "sub_charge", "reservation inventory"),
+            ("relay", "handoff", "handoff inventory"), ("relay", "PersistentInstall", "persistent inventory"),
+            ("v0", "sub_response", "response inventory"), ("v0", "sub_retire", "response inventory")]:
+            src = cap.sources[role]
+            rows = tuple(row for row in src.rows if row[2] != kind)
+            self.assertLess(len(rows), len(src.rows))
+            with self.assertRaisesRegex(ValueError, reason):
+                Capture(cap.attempt, cap.time, dict(cap.sources, **{role: replace(src, rows=rows)}))
+
+    def test_wire(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        raw = next(x["hex"] for _, _, k, x in cap.links["v0", 1] if k == "control" and
+                   x["request"] == 2 and x["name"] == "Subscribe")
+        src = {}
+        for role, source in cap.sources.items():
+            rows = []
+            for seq, at, kind, row in source.rows:
+                for field in ("hex", "wire"):
+                    if row.get(field) == raw:
+                        row = dict(row, **{field: "00"*(len(raw)//2)})
+                rows.append((seq, at, kind, row))
+            src[role] = replace(source, rows=tuple(rows))
+        with self.assertRaisesRegex(ValueError, "SUBSCRIBE wire options"):
+            Capture(cap.attempt, cap.time, src)
+        source = cap.sources["v0"]
+        last = max(s for s, _, k, _ in cap.links["v0", 1] if k == "control_progress")
+        rows = tuple((s, a, k, dict(x, accepted=x["accepted"]-1) if s == last else x)
+                     for s, a, k, x in source.rows)
+        partial = Capture(cap.attempt, cap.time, dict(cap.sources, v0=replace(source, rows=rows)))
+        trace = Trace(cap.attempt, cap.time, ROLES, partial.journals())
+        self.assertFalse(Wire(trace, FRAMES[0], "LargestObject").complete)
+        self.assertIn("control_chain", {r.witness for r in trace.checks})
+
     def test_coverage(self):
         cap = load(self.root, "LargestObject")
         journal = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
@@ -163,19 +204,49 @@ class Integrated(TestCase):
     def test_analysis(self):
         cap = load(self.root, "Full")
         journal = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
-        for role, n in cap.links:
-            cap.writer_prefix(role, n)
-        api.receivers(cap, journal, *pin_endpoints(cap, journal))
         inputs = Inputs(cap.attempt, cap.time, ROLES+("schedule",), FRAMES, TRUTH)
         with self.assertRaisesRegex(ValueError, "manifest projection"):
             api.analyze(cap, inputs, journal, "e"*64, PHASE)
-        replay, table = api.analyze(cap, inputs, journal, Projection.capture(inputs).sha256, PHASE)
+        replay, table, rx = api.derive(cap, inputs, journal, Projection.capture(inputs).sha256, PHASE,
+            endpoints=pin_endpoints(cap, journal), meters=dict.fromkeys(cap.links),
+            sections=dict(sockets={}, host=[]), certified_seconds=())
+        self.assertEqual(len(rx), 7)
+        self.assertEqual(sum(x.witness == "capture" for x in replay.checks), len(cap.links)+1)
         self.assertEqual(len(replay.proofs), 59220)
         self.assertEqual(len(table["score"]["objects"]), 13860)
         self.assertEqual(sum(p.presence == "present" for p in replay.proofs), 33)
         self.assertFalse(any(p.presence == "unknown" for p in replay.proofs))
         self.assertIn("transport", {x.witness for x in replay.checks})
         self.assertFalse({"missing_accept", "missing_job", "schedule_missing"} & {x.witness for x in replay.checks})
+
+    def test_reentry(self):
+        from collections import Counter
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixtures(root, reentry=True)
+            for branch in ("LargestObject", "AbsoluteStart"):
+                cap = load(root, branch)
+                journal = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
+                truth = dict.fromkeys(range(3), (7, 14, 7, 14, 7, 14)+(7,)*414)
+                inputs = Inputs(cap.attempt, cap.time, ROLES+("schedule",), FRAMES, truth, branch)
+                replay, table, _ = api.derive(cap, inputs, journal, Projection.capture(inputs).sha256, PHASE,
+                    endpoints=pin_endpoints(cap, journal), meters=dict.fromkeys(cap.links),
+                    sections=dict(sockets={}, host=[]), certified_seconds=())
+                self.assertTrue(replay.wire.complete)
+                self.assertEqual(len(replay.work.rx.positive), 234)
+                self.assertEqual(len(replay.wire.intervals), 12)
+                self.assertEqual(Counter(r.witness for r in replay.checks)["control_delay"], 24)
+                self.assertEqual(Counter(r.witness for r in replay.checks)["decision_evidence"], 1242)
+                self.assertFalse({"group_offer", "first_ready", "reentry_work", "physical_charges",
+                                  "fifo_binding", "control_chain"} & {r.witness for r in replay.checks})
+                adds = table["diagnostic"]["subscription"]["transitions"]
+                self.assertEqual({(r["binding"].request, r["first_eligible"]) for r in adds
+                                  if r["binding"].request >= 20 and r["action"] == "add"},
+                                 {(20, 4), (22, 4), (24, 5), (26, 5)})
+                costs = [r for r in table["cost"]["scheduled"] if r["kind"] == "control"
+                         and r["bucket"][-1] == "D" and r["target"] in (4, 5)]
+                self.assertTrue({"ok", "done", "add", "remove"} <= {r["stage"] for r in costs})
+                self.assertTrue(all(r["accepted_B"] == r["B"] > 0 for r in costs))
 
     def test_reader_links(self):
         from collections import defaultdict

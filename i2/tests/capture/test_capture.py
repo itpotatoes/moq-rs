@@ -551,6 +551,34 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "shutdown"):
             m.grid(inv, 100, 1, 120)
 
+    def test_simultaneous(self):
+        proof = st.concurrent()
+        self.assertEqual(proof["roles"]["relay"]["batch_rows"], 4*(5462*2+1350))
+        self.assertLess(proof["roles"]["relay"]["empty_queue_slots"], 32768)
+        self.assertEqual(proof["one_byte_polls"], 2268672)
+        self.assertLess(proof["remaining_media_B"], 0)
+        self.assertFalse(proof["lossless"])
+        self.assertLess(proof["outer_B"], 12*st.GIB)
+        for name in ("setup", "suite", "media", "common"):
+            for delta in (-1, 0, 1):
+                store = st.Storage(suite=name == "suite", block=1)
+                args = (st.Remaining(), 10**13, 4*st.GIB, 0)
+                store.quota(*args)
+                if name == "media":
+                    store.quota(*args, release=True)
+                if name == "common":
+                    store.used = store.caps.common-2+delta
+                    category = "common"
+                else:
+                    store.charged = getattr(store.caps, name)-st.RESERVE-2+delta
+                    category = "journal"
+                if delta > 0:
+                    with self.assertRaisesRegex(ValueError, "quota"):
+                        store._charge(category, 1, b"x")
+                else:
+                    store._charge(category, 1, b"x")
+                self.assertEqual(store.failed, delta > 0)
+
     def test_quota(self):
         bounds = st.worksheet()
         self.assertLessEqual(bounds["queue_B"], 64*M)
@@ -561,7 +589,10 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inactive storage"):
             store.append("journal", "unreserved", b"x")
         remaining = st.Remaining()
-        free = bounds["series_B"]+st.RESERVE
+        free = bounds["required_free_B"]
+        self.assertEqual(free, 323205726208)
+        with self.assertRaises(ValueError):
+            st.Caps(media=2048*M)
         store.quota(remaining, free, 4096*M, 1)
         a = store.append("failed_stage", "try1", b"abc")
         b = store.append("failed_stage", "try1", b"def")
@@ -593,7 +624,7 @@ class Capture(unittest.TestCase):
         remaining = st.Remaining((0, 1, 1), 0, 0)
         self.assertEqual(remaining.bound(caps), 2*caps.media+caps.setup+caps.common)
         caps = st.Caps(st.RESERVE+8192, 16*M, st.RESERVE+8192, 8192)
-        host = 13*st.GIB, 4*st.GIB, 0
+        host = 13*st.GIB+remaining.bound(caps)+st.RESERVE, 4*st.GIB, 0
         store = st.Storage(caps)
         with self.assertRaisesRegex(ValueError, "insufficient capacity"):
             store.quota(remaining, 13*st.GIB-1, 4*st.GIB, 0)
@@ -601,10 +632,19 @@ class Capture(unittest.TestCase):
         store.append("common", "cmd", b"one")
         with self.assertRaisesRegex(ValueError, "common quota"):
             store.append("common", "cmd", b"two")
-        store.append("journal", "j", b"raw")
+        self.assertTrue(store.failed)
+        with self.assertRaisesRegex(ValueError, "remaining inventory"):
+            store.quota(remaining, *host, release=True)
         for category in ["journal", "private_archive", "export", "failed_stage", "other"]:
+            store = st.Storage(caps)
+            store.quota(remaining, *host)
+            store.append("journal", "j", b"raw")
             with self.assertRaisesRegex(ValueError, "attempt quota"):
                 store.append(category, "new", b"extra")
+            self.assertTrue(store.failed)
+        store = st.Storage(caps)
+        store.quota(remaining, *host)
+        store.append("journal", "j", b"raw")
         with self.assertRaisesRegex(ValueError, "remaining inventory"):
             store.quota(st.Remaining((0,0,1), 0, 0), *host, release=True)
         store.quota(remaining, *host, release=True)
@@ -612,6 +652,10 @@ class Capture(unittest.TestCase):
         store.append("private_archive", "a", b"zip")
         with self.assertRaisesRegex(ValueError, "attempt quota"):
             store.append("export", "large", bytes(7*M))
+        self.assertTrue(store.failed)
+        store = st.Storage(caps)
+        store.quota(remaining, *host)
+        store.quota(remaining, *host, release=True)
         with self.assertRaisesRegex(ValueError, "release reservation"):
             store.quota(remaining, *host, release=True)
         store.reserve_native("v0", 2*M)
@@ -1180,3 +1224,23 @@ class Capture(unittest.TestCase):
         g = grid(pacing)
         self.assertFalse(g["blocked"])
         self.assertEqual(len(g["positive"]), 101)
+
+
+class Withdrawal(unittest.TestCase):
+    def test_partial(self):
+        for n in (0, 1, 3, 5, 8):
+            raw = c.RawStream(SESSION, DOWN, 3)
+            records = [c.RawIO(raw, 1, "accept", 0, 0, None, "ok")]
+            if n:
+                records.append(c.RawIO(raw, 2, "read", 0, n, None, "ok"))
+            records.append(c.RawIO(raw, len(records)+1, "reset", n, 0, None, "withdrawal"))
+            events = [c.Event(H, j, T+j, "W4", row) for j, row in enumerate(records, 1)]
+            f = replace(EMPTY, native=facts(events), attempted_io=len(events), streams=((3, n),))
+            parts = ((replace(PARTS[0], end=n, kind="partial_prefix"),) if n < 3 else
+                     (PARTS[0], replace(PARTS[1], end=n, kind="partial_header")))
+            proof = endpoint(parts)
+            def replay(withdrawals):
+                return rx.Receiver(SESSION, DOWN, H, events, seal(events), f, (), (work().binding,),
+                                   proof, proof.digest(), withdrawals=withdrawals)
+            self.assertIn("unproved withdrawal", replay(()).errors)
+            self.assertFalse(replay(((3, n, events[-1].at_us),)).errors)

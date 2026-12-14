@@ -270,6 +270,11 @@ class Evidence(unittest.TestCase):
                 wire.trace, wire.branch, wire.bindings = t, start, {b, new}
                 wire.setup, wire.installs, wire.fences, wire.intervals = {1: []}, {}, {}, {}
                 wire.by_layer = {13: []}
+                wire.offers = {b: [replace(t[c.Admission][0], producer="W3", record=c.GroupOffer(
+                    b, 147, "eligible", "fixture", order(24, 2000)))], new: []}
+                if start == "AbsoluteStart":
+                    wire.offers[new].append(replace(t[c.Admission][0], at_us=due+23000, producer="W3", record=c.GroupOffer(
+                        new, 147, "eligible", "fixture", order(36, 23000))))
                 wire._intervals()
                 self.assertFalse(t.checks)
                 self.assertEqual(wire.intervals[new].reaches(147, due, due+150000),

@@ -35,10 +35,10 @@ class Caps:
     common: int = COMMON
 
     def __post_init__(self):
-        integer(self.setup, RESERVE, ATTEMPT)
-        integer(self.media, self.setup, ATTEMPT)
-        integer(self.suite, RESERVE, ATTEMPT)
-        integer(self.common)
+        integer(self.setup, RESERVE, 128*MIB)
+        integer(self.media, self.setup, 1536*MIB)
+        integer(self.suite, RESERVE, 512*MIB)
+        integer(self.common, 0, COMMON)
 
 
 @dataclass(frozen=True)
@@ -58,12 +58,52 @@ class Remaining:
                 integer(self.suites, 0, 6)*caps.suite + caps.common)
 
 
+def concurrent(caps=Caps()):
+    """Simultaneous maximum packed batches, with no drain credit.
+
+    The byte cap per retained role applies independently of the line ceiling.
+    Count branch, range and disposal batches separately. Even this subset
+    of the concurrent producers can exhaust admission under an extended stall.
+    """
+    by_role = {}
+    for role, n in CAP.items():
+        sessions = 4 if role == "relay" else 0 if role in ("proxy", "launcher") else 1
+        chunks = sessions*(2*ceil(32768/6)+ceil(13496/10))
+        # Maximum u64s including a full sequence, timestamps and session.
+        u = (1 << 64)-1
+        def width(tag, **fields):
+            return len(encode([n, u, tag, role, fields]))
+        base = dict(connection=3, session=u, actual=u, peer=47805, lock_order=u)
+        branches = width("i2_branches", **base, first=u, data="f"*(6*8*16))
+        pending = width("i2_pending", **base, data="f"*(10*5*16))
+        tail = width("i2_tail", observer=u, data="f"*(6*8*16))
+        require(max(branches, pending, tail) <= WIDTH, "packed width")
+        batch = sessions*((branches+tail)*ceil(32768/6)+pending*ceil(13496/10))
+        framing = 2*WIDTH*ceil(n/SHARD)
+        by_role[role] = dict(rows=n, queue_B=SLOTS*WIDTH, batch_rows=chunks, batch_B=batch,
+                             empty_queue_slots=ceil(batch/WIDTH), framing_B=framing,
+                             retained_B=n*1024+framing+MIB)
+    # Charge all admitted journal bytes, shards and seals. Auxiliary
+    # categories include writes for partial attempts, corrections and exports.
+    native = sum(r["retained_B"] for r in by_role.values())
+    outer = sum(LIMITS.values())
+    require(native <= JOURNAL+RESERVE and outer <= ATTEMPT, "outer bound")
+    # Producers may make one byte of Application progress per poll. This
+    # finite counterexample already exceeds the relay row budget. Pending
+    # polls are additional and have no lower bound on spacing.
+    polls = 3*11816*64
+    return dict(roles=by_role, native_B=native, outer_B=outer,
+                one_byte_polls=polls, remaining_media_B=caps.media-native,
+                lossless=native <= caps.media and polls <= CAP["relay"])
+
+
 def worksheet(caps=Caps(), remaining=Remaining()):
     memory = SLOTS*(WIDTH+128)+2*WIDTH
     total = sum(LIMITS.values())
     require(memory <= 64*MIB and total <= ATTEMPT, "capacity")
     return dict(queue_B=memory, encoded_B=total, margin_B=ATTEMPT-total,
-                series_B=remaining.bound(caps), combined_burst_proved=False)
+                series_B=remaining.bound(caps), required_free_B=remaining.bound(caps)+13*GIB+RESERVE,
+                 combined_burst_proved=concurrent(caps)["lossless"])
 
 
 def burst(role, occupied_slots, producers, expected):
@@ -180,13 +220,18 @@ class Storage:
             remaining = full-integer(allocated_B, 0, self.charged+self.used)
             q = c.Quota(self.inventory.hexdigest(), self.charged, self.used, self.caps.common,
                         remaining, RESERVE, free, available, rss)
-            require(free >= max(q.launch_free_min_B, remaining+RESERVE) and available >= q.memory_min_B
+            require(free >= q.launch_free_min_B+remaining+RESERVE and available >= q.memory_min_B
                     and rss <= q.rss_limit_B and self.charged <= q.attempt_limit_B, "insufficient capacity")
             if release:
                 require(self.remaining is not None and self.stage == "setup", "release reservation")
                 self.stage = "media"
             self.remaining = r
             return q
+
+    def _limit(self, ok, reason):
+        if not ok:
+            self.failed = True
+            raise ValueError(reason)
 
     def _charge(self, category, n, ledger):
         require(self.remaining is not None and not self.failed, "inactive storage")
@@ -196,12 +241,12 @@ class Storage:
             return max(1, (size+self.block-1)//self.block)*self.block
         cost = allocated(n)+allocated(len(ledger))
         if category == "common":
-            require(self.used+cost <= self.caps.common, "common quota")
+            self._limit(self.used+cost <= self.caps.common, "common quota")
             self.used += cost
         else:
             cap = getattr(self.caps, self.stage)
             seal = self.seals + (n if category == "seal" else 0)
-            require(seal <= RESERVE and self.charged+cost+RESERVE-seal <= cap, "attempt quota")
+            self._limit(seal <= RESERVE and self.charged+cost+RESERVE-seal <= cap, "attempt quota")
             self.seals = seal
             self.charged += cost
         self.inventory.update(ledger)
@@ -214,7 +259,7 @@ class Storage:
             require(self.raw is None and artifact not in self.files and artifact not in self.pending,
                     "immutable artifact")
             integer(n, MIB, ATTEMPT)
-            require(self.totals["journal"]+n <= LIMITS["journal"], "journal allocation")
+            self._limit(self.totals["journal"]+n <= LIMITS["journal"], "journal allocation")
             self._charge("journal", n, encode(["reserve", artifact, n]))
             self.totals["journal"] += n
             self.pending[artifact] = n
@@ -225,7 +270,7 @@ class Storage:
             require(self.stage == "media" and artifact in self.pending, "media reservation")
             old = self.pending[artifact]
             integer(n, old+1, ATTEMPT)
-            require(self.totals["journal"]+n-old <= LIMITS["journal"], "journal allocation")
+            self._limit(self.totals["journal"]+n-old <= LIMITS["journal"], "journal allocation")
             self._charge("journal", n-old, encode(["extend", artifact, old, n]))
             self.totals["journal"] += n-old
             self.pending[artifact] = n
@@ -265,7 +310,7 @@ class Storage:
         h, old, kind = self.files.get(artifact, (sha256(), 0, category))
         require(kind == category and type(chunk) is bytes, "artifact type")
         limit = self.caps.common if category == "common" else LIMITS[category]
-        require(len(chunk)+self.totals[category] <= limit, "storage quota")
+        self._limit(len(chunk)+self.totals[category] <= limit, "storage quota")
         prev = h.hexdigest() if artifact in self.files else None
         new = h.copy()
         new.update(chunk)

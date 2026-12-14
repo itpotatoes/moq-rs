@@ -7,14 +7,22 @@ from i2.replay.evidence import inventory
 from i2.tests.replay.support import Events, SESSION, T, HASH, binding
 
 
-def window(blocks=50, service=0, end=3000001, invalid=False, duplicate=False, dead=False):
+def bound_sample(f, at, denials, valid=True):
+    from i2.replay.meter import operand_digest
+    source = f.emit(c.Sample("writer", at, 1, valid, HASH, None), at)
+    pin = operand_digest(source, at, at, HASH, 1, denials, valid)
+    sample = f.emit(c.Sample("transport", at, 1, valid, pin, source), at)
+    return MeterBin(sample, 1, denials, valid)
+
+
+def window(blocks=50, service=0, end=3000001, invalid=False, duplicate=False, dead=False, tamper=False):
     f = Events(None)
     bins = []
     for n in range(100):
         at = T+2_000_000+n*10000
-        sample = f.emit(c.Sample("transport", at, 1, True, HASH, None), at)
-        bins.append(MeterBin(sample, 1, ((at+1, "cc" if n < blocks else "pacing"), (at+1, "local")),
-                             not invalid or n < 99))
+        item = bound_sample(f, at, ((at+1, "cc" if n < blocks else "pacing"), (at+1, "local")),
+                            not invalid or n < 99)
+        bins.append(replace(item, pending_B=10) if tamper else item)
     if duplicate:
         bins.append(bins[17])
     f.emit(c.Datagram(c.Profile.PRESSURE, "media", "down", 1, "queued", 1200, 0, 1200,
@@ -38,6 +46,7 @@ def window(blocks=50, service=0, end=3000001, invalid=False, duplicate=False, de
 class Meter(unittest.TestCase):
     def test_m6(self):
         self.assertTrue(window()[2]["exercise"])
+        self.assertFalse(window(tamper=True)[2]["exercise"])
         self.assertFalse(window(49)[2]["exercise"])
         self.assertTrue(window(0, 1_615_000)[2]["exercise"])
         self.assertFalse(window(49, 1_614_999)[2]["exercise"])
@@ -106,6 +115,9 @@ class Meter(unittest.TestCase):
         fields = ("transport_disposal", "terminal_fence", "socket_fence", "proxy_drain",
                   "producer_close", "child_joins", "releases")
         refs = [f.emit(c.Entry("terminal", "v0", 1, None, ()), d+5) for _ in fields]
+        from i2.capture.integrate import disposal_digest
+        pin = disposal_digest(SESSION, b.data_direction, refs[0], d+5, inventory(rows[-1:]))
+        refs[0] = f.emit(c.Sample("resource", d+5, 1, True, pin, refs[0]), d+5)
         proof = f.emit(c.Settlement(SESSION, b.data_direction, (cut,), inventory(rows[-1:]),
                                     *refs, 0, 0, 0, 0, 0), d+6)
         verified = {x: {r} for x, r in zip(fields, refs)}

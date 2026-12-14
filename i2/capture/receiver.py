@@ -70,7 +70,7 @@ class Fence:
 def valid_result(action, n, result):
     if action == "read":
         return n > 0 and result == "ok"
-    return n == 0 and result in {"accept": ("ok",), "reset": ("drain",), "eof": ("fin",),
+    return n == 0 and result in {"accept": ("ok",), "reset": ("drain", "withdrawal"), "eof": ("fin",),
                                  "abort": ("cancel", "drain", "read_error")}.get(action, ())
 
 
@@ -93,7 +93,7 @@ def raw(session, direction, x, binding=None):
 
 class Receiver:
     """One endpoint data direction. Incomplete proof never creates a negative."""
-    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings, endpoint=None, endpoint_sha256=None):
+    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings, endpoint=None, endpoint_sha256=None, *, withdrawals=()):
         self.session, self.direction, self.header = session, direction, expected_header
         self.fence = f = fence
         self.errors = set()
@@ -173,6 +173,11 @@ class Receiver:
                 self.raw_refs[ref] = fact[0]
             if not valid_result(r.action, r.length_B, r.result):
                 self.errors.add("impossible return")
+                ambiguous.add(sid)
+            if r.result == "withdrawal" and not (
+                    session.connection == 1 and direction == "relay_to_viewer" and
+                    self.header.role == "v0" and (sid, r.cursor_B, at) in withdrawals):
+                self.errors.add("unproved withdrawal")
                 ambiguous.add(sid)
             if r.action == "abort" and r.result != "drain":
                 self.errors.add("child interrupted")

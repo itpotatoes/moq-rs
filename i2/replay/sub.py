@@ -44,6 +44,9 @@ class Wire:
         if self.sub:
             trace.check("integration", True if branch in ("AbsoluteStart", "LargestObject") else None,
                         "start_review")
+        for event in trace[c.Sample]:
+            if event.producer == "W4" and event.record.series == "safety" and not event.record.valid:
+                trace.check("controls", False, "control_chain", ref(event))
         self._sessions(first)
         if self.sub:
             self._intervals()
@@ -151,6 +154,10 @@ class Wire:
                 t.check("controls", len(rows) == sum(a == action for a, _ in stages),
                         "duplicate_control", ref(events[0]))
                 order = (("allocate",) if action == "add" else ()) + ("enqueue", "dequeue", "encoded", "decode")
+                for failed, stage in (("enqueue_failed", "enqueue"), ("encode_failed", "encoded")):
+                    if failed in rows:
+                        order = order[:order.index(stage)]+(failed,)
+                        break
                 stages_in_order = [rows[s] for s in order if s in rows]
                 if not stages_in_order:
                     continue

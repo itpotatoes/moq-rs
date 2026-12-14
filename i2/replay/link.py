@@ -40,6 +40,16 @@ def media_link(t):
     if profile is None:
         t.check("link", not packets and not series, "direct_path")
         return {}
+    if "link.media" in t.seals or any(e.header.role == "link.media" for e in t[c.Datagram]):
+        grades = [e for e in t[c.Sample] if e.header.role == "link.media"]
+        ok = ("link.media" in t.seals and [x.record.series for x in grades] == ["safety", "resource"]
+              and all(x.producer == "W6" and x.at_us == x.record.scheduled_us and
+                      x.record.evidence == c.Ref("link.media", 1) and
+                      x.record.inventory_sha256 == grades[0].record.inventory_sha256 for x in grades))
+        if t.check("link", True if ok else None, "media_grade"):
+            for event, witness in zip(grades, ("media_fault", "media_pending")):
+                t.check("link", True if event.record.valid else False if witness == "media_fault" else None,
+                        witness, ref(event))
     expected = next(s for s in c.SERVICES if s.profile == profile)
     planned = [(t.time.t0_us+e.offset_us, e.rate_bps) for e in expected.edges]
     t.check("link", True if sorted(edges) == planned else None if len(edges) < len(planned)

@@ -15,6 +15,11 @@ class MeterBin:
     closing_batch_valid: bool
 
 
+def operand_digest(source, at, scheduled, inventory_hash, pending, denials, valid):
+    from i1.common import digest, encode
+    return digest(encode([source.as_dict(), at, scheduled, inventory_hash, pending, denials, valid]))
+
+
 def pressure(t, bins, telemetry):
     by_slot = defaultdict(list)
     blocked, queue, service = set(), set(), defaultdict(int)
@@ -44,6 +49,16 @@ def pressure(t, bins, telemetry):
         if not e or e.record.series != "transport" or e.record.connection != 1:
             t.check("pressure", None, "sample_binding")
             continue
+        source = t.resolve(e.record.evidence, c.Sample)
+        bound = (source and source.producer == e.producer == "W4" and
+                 e.header.role == source.header.role and e.header.role in t.seals and
+                 source.record.series == "writer" and source.record.connection == 1 and
+                 source.record.scheduled_us == e.record.scheduled_us and source.at_us == e.at_us and
+                 source.record.valid == e.record.valid == row.closing_batch_valid and
+                 e.record.inventory_sha256 == operand_digest(e.record.evidence, e.at_us, e.record.scheduled_us,
+                     source.record.inventory_sha256, row.pending_B, row.denials, row.closing_batch_valid))
+        if not t.check("pressure", bool(bound), "sample_binding", row.sample):
+            continue
         offset = e.record.scheduled_us-start
         n = offset//10_000
         valid = (grid[e.record.scheduled_us] == 1 and offset % 10_000 == 0 and (e.at_us-start)//10_000 == n and e.record.valid
@@ -51,7 +66,7 @@ def pressure(t, bins, telemetry):
         by_slot[n].append((valid, row.pending_B))
         if valid:
             for at, cause in row.denials:
-                if cause in ("cc", "conn", "stream"):
+                if (at-start)//10_000 == n and cause in ("cc", "conn", "stream"):
                     blocked.add((at-start)//10_000)
     for e in t[c.Datagram]:
         r = e.record
@@ -267,6 +282,18 @@ def settlement(t, sessions, planned, certified, bindings=None):
             fields.append("proxy_drain")
         live = (r.live_tasks, r.live_bindings, r.live_writers, r.live_permits, r.live_leases)
         t.check("leak", False if any(live) else None if None in live else True, "ownership", ref(e))
+        disposal = t.resolve(r.transport_disposal, c.Sample)
+        if disposal:
+            from i2.capture.integrate import disposal_digest
+            sample = disposal.record
+            if not (disposal.producer == "W4" and sample.series == "resource" and sample.valid and
+                    sample.connection == r.session.connection and sample.evidence and
+                    sample.evidence.role == disposal.header.role and sample.scheduled_us == disposal.at_us and
+                    sample.inventory_sha256 == disposal_digest(r.session, r.direction, sample.evidence,
+                                                                disposal.at_us, inventory(tail[tag]))):
+                problems.add(tag)
+        else:
+            problems.add(tag)
         ok = (tag in directions and counts[tag] == 1 and tag not in problems
               and e.at_us >= drain and set(r.cuts) == cuts[tag]
               and {k[2] for k in complete if k[:2] == tag} == classes[r.direction]

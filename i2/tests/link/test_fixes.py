@@ -271,10 +271,17 @@ class History(TestCase):
                 self.assertRaises(ValueError, suite.settle, g, guard(g), clock=lambda: t)
             self.assertTrue((g.path/"outcome").exists())
             self.assertEqual((g.path/"completion").exists(), delay == "completion")
+            self.assertFalse((g.path/"observed").exists())
+            if delay == "completion":
+                from i1.common import digest
+                pin = digest((g.path/"completion").read_bytes())
+                with self.assertRaisesRegex(ValueError, "missing completion observation"):
+                    suite.prior(grant(g.root, number=2, previous=pin, start=g.deadline+1))
         g = self.spend()
         times = iter([g.start+1, g.start+2, g.start+3])
         signed = suite.settle(g, guard(g), clock=lambda: next(times))
-        self.assertEqual(suite.sealed(g.path, signed)[1], g.start+2)
+        self.assertEqual(verify.read(g.path/"completion")["at"], g.start+2)
+        self.assertEqual(suite.sealed(g.path, signed)[1], g.start+3)
         self.assertRaises(ValueError, suite.prior, grant(g.root, number=2, previous=signed, start=g.start+1))
 
     def test_control_inventory(self):

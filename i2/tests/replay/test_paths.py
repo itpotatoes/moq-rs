@@ -49,6 +49,9 @@ def dispatch(arm, propagation=11000):
             fifo = c.Order(due+1, seq+1, "viewer")
             front = f.emit(c.ReportCommit(v, i, 7, gen, None, sm, fifo, None))
             w = c.PhysicalKey(k, b, 1, c.Location(0, i))
+            if not i:
+                f.emit(c.Poll(w, "Open", 7, c.Order(due, 1, "transport"), due,
+                              0, 0, 0, "acquired", False, 0), due)
             poll = c.Order(due+2, seq+2, "viewer")
             f.emit(c.Poll(w, "Application", 7, poll, due+3, 0, 32, 32, "progress", False, 0), due+3)
             at = due+3+propagation

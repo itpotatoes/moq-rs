@@ -114,7 +114,7 @@ CONTROLS = ("reserved", "started", "checked",
 def controls(path):
     """The absent entries are part of the signed evidence, even on a crash."""
     require(path.is_dir() and not path.is_symlink(), "suite directory")
-    require({p.name for p in path.iterdir()} <= {*CONTROLS, *STAGES, "outcome", "completion"},
+    require({p.name for p in path.iterdir()} <= {*CONTROLS, *STAGES, "outcome", "completion", "observed"},
             "unexpected suite file")
     result = {}
     for name in CONTROLS:
@@ -164,11 +164,15 @@ def sealed(path, signed):
     require(not (path/"completion").is_symlink() and not (path/"outcome").is_symlink(), "aliased seal")
     completion = read(path/"completion")
     outcome = read(path/"outcome")
-    require(digest(encode(completion)) == signed and completion["outcome"] == digest(encode(outcome)),
+    require(completion["outcome"] == digest(encode(outcome)),
             "signed outcome")
     require(outcome["controls"] == controls(path), "control history changed")
     at = integer(completion["at"], outcome["stop"], outcome["guard"]["deadline"])
-    return outcome, at
+    require((path/"observed").is_file() and not (path/"observed").is_symlink(), "missing completion observation")
+    observed = read(path/"observed")
+    require(digest(encode(observed)) == signed and observed["completion"] == digest(encode(completion)),
+            "signed outcome completion observation")
+    return outcome, integer(observed["at"], at, outcome["guard"]["deadline"])
 
 
 def evaluate(grant, hashes, start):
@@ -306,8 +310,9 @@ def settle(grant, guard, *, clock=now):
     completed = clock()
     require(stop <= completed <= grant.deadline, "outcome seal wall")
     signed = immutable(path/"completion", dict(outcome=outcome, at=completed))
-    require(completed <= clock() <= grant.deadline, "completion seal wall")
-    return signed
+    observed = clock()
+    require(completed <= observed <= grant.deadline, "completion seal wall")
+    return immutable(path/"observed", dict(completion=signed, at=observed))
 
 
 def handoff(grant, signed_outcome, review_sha256):

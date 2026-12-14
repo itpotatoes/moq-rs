@@ -34,10 +34,50 @@ class CaptureBridge(TestCase):
         samples, bins = api.readings(cap, "relay", 1)
         self.assertEqual(bins[0].pending_B, 16)
         self.assertEqual(bins[0].denials, ((120, "cc"),))
-        self.assertEqual(cap.rows["relay"][-1].record.inventory_sha256, api.cost.sample_digest(samples))
+        self.assertEqual(cap.rows["relay"][-2].record.inventory_sha256, api.cost.sample_digest(samples))
+        self.assertEqual(cap.rows["relay"][-1].record.evidence, samples[0].source)
+        s, = [e.record for e in cap.rows["relay"] if isinstance(e.record, c.Settlement)]
+        self.assertLessEqual(s.transport_disposal.seq, len(cap.rows["relay"]))
+        disposal = cap.rows["relay"][s.transport_disposal.seq-1].record
+        self.assertEqual(cap.native_ref[s.transport_disposal], disposal.evidence)
+        self.assertEqual(disposal.series, "resource")
         self.assertEqual({r.record.media for r in cap.rows["relay"] if isinstance(r.record, c.DCut)}, {"visual", "tick"})
         with self.assertRaisesRegex(ValueError, "repeated meter"):
             cap.writer_prefix("relay", 1)
+
+    def test_wire_options(self):
+        from i2.capture.integrate import subscription
+        fields = ("1234567890abcdef", 2, "pc.t0.base")
+        self.assertEqual(subscription(*fields, "LargestObject", 0),
+            "03003002030269321031323334353637383930616263646566056d656469610a70632e74302e62617365031001104080010102")
+        self.assertTrue(subscription(*fields, "AbsoluteStart", 147).endswith("0403409300"))
+
+    def test_writer_end(self):
+        from i2.capture.integrate import writer_ends
+        rows = [(1, 2999998, "poll", dict(stream=3, poll=1, start=2999997, end=2999998)),
+                (2, 2999999, "revoke", {}),
+                (3, 3010000, "sub_poll_span", dict(stage="Reset", stream=3, order=dict(at_us=3010000)))]
+        self.assertEqual(writer_ends(rows)[1], 2999999)
+        self.assertEqual(writer_ends(rows[::2])[1], 3010000)
+        self.assertIsNone(writer_ends(rows[:1])[1])
+
+    def test_committed_suffix(self):
+        from i2.tests.replay.support import Events, binding, T
+        f = Events()
+        cap = Capture.__new__(Capture)
+        cap.attempt, cap.time = f.attempt, f.time
+        cap.dispatch, cap.work, cap.jobs, cap.native_ref = (), {}, {}, {}
+        cap.rows, cap.headers = {"v0": []}, {"v0": c.Header.for_attempt(f.attempt, "v0")}
+        cap.bindings = {(1, 18): binding(18, "view.v0")}
+        cap.samples = {(0, i): {"dispatch_seq": 5+i} for i in (0, 1)}
+        cap.fifo = {("v0", i): {} for i in (0, 1)}
+        cap.links = {("v0", 1): [
+            (1, T, "offer", dict(job=[18, 0, 0], lock_order=1, n=32, **{"class":"report"})),
+            (2, T+33333, "offer", dict(job=[18, 0, 1], lock_order=2, n=32, **{"class":"report"})),
+            (3, T+33334, "abandon", dict(job=[18, 0, 1], lock_order=3, bytes=32))]}
+        cap.writers()
+        self.assertEqual([(e.record.index, e.record.evidence) for e in cap.rows["v0"]
+                          if isinstance(e.record, c.ReportFailure)], [(1, c.Ref("v0", 6))])
 
     def test_socket(self):
         values = {key: [0]*6 for key in telemetry.COUNTERS}

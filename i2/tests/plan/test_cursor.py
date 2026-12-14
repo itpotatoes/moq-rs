@@ -20,6 +20,8 @@ def result(reservation, entry="yes", verdict="CLEAN", action="advance", treatmen
     attempt = c.Attempt(ctx.slot, p.number, ctx.run, digest(encode(ctx.run)))
     scope = c.Scope(None, None, None, None, None, ("slot",), True, None)
     d = c.Disposition(scope, (), entry, treatment, "NA", (), (), (), verdict, verdict, action, permitted)
+    if changes.get("protocol_terminal"):
+        d = replace(d, checks=(changes["protocol_terminal"],))
     setup = entry == "no"
     return replace(r.AttemptResult(p.stable_id, attempt, d, "e"*64, True, True, False,
                                    setup, setup, setup, p.launch_us+45000000, 0 if setup else 14000000,
@@ -146,7 +148,13 @@ class CursorTests(unittest.TestCase):
 
     def test_release_bounds(self):
         for label, duration, zero, verdict, elapsed, stopped in (
+                ("short", 1, False, "CLEAN", 45_000_000, "inconsistent_release"),
+                ("empty_terminal", 0, False, "OUTCOME", 45_000_000, "inconsistent_release"),
+                ("overrun_terminal", 15_000_000, False, "OUTCOME", 45_000_000, "inconsistent_release"),
+                ("empty", 0, False, "CLEAN", 18_500_000, "inconsistent_release"),
+                ("overrun", 15_000_000, False, "CLEAN", 45_000_000, "inconsistent_release"),
                 ("early", 0, True, "OUTCOME", 18_499_999, "inconsistent_release"),
+                ("unproved", 0, True, "OUTCOME", 18_500_000, "inconsistent_release"),
                 ("terminal", 0, True, "OUTCOME", 18_500_000, None),
                 ("clock", 0, True, "OUTCOME", -1, "result_clock"),
                 ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"),
@@ -155,7 +163,8 @@ class CursorTests(unittest.TestCase):
                 ("clean", 0, True, "CLEAN", 45_000_000, "inconsistent_release")):
             with self.subTest(label=label):
                 state = self.settle_case(label, lambda t: result(
-                    t, verdict=verdict, actual_media_us=duration, zero_production=zero,
+                    t, protocol_terminal=c.Ref("terminal", 1) if label.endswith("terminal") else None,
+                    verdict=verdict, actual_media_us=duration, zero_production=zero,
                     finished_us=t.permission.launch_us+elapsed))
                 self.assertEqual(state.stopped, stopped)
                 self.assertEqual(state.index, int(stopped is None))
@@ -302,7 +311,8 @@ class CursorTests(unittest.TestCase):
 
     def test_consumed(self):
         def terminal(t):
-            return result(t, verdict="OUTCOME", actual_media_us=0, zero_production=True)
+            return result(t, verdict="OUTCOME", actual_media_us=0, zero_production=True,
+                          protocol_terminal=c.Ref("terminal", 1))
         state = self.cursor.step(self.first,terminal)
         self.assertEqual(state.index,1)
         def isolated(t):
