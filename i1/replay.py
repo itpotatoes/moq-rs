@@ -1,7 +1,7 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
 from collections import Counter
 
-from i1.gate_replay import Source, ViewerReplay, reconcile, same, tier
+from i1.gate_replay import Source, ViewerReplay, reconcile, same, tier, without
 from i1.common import D, TIMELY, g
 from i1.report_audit import projection_matches, report_faults
 
@@ -141,15 +141,24 @@ def expected_snapshot(t0, run, viewer, i, occupied, first, sequences, freeze, se
     return version
 
 
-def compare_snapshots(expected, records, count, covered):
+def compare_snapshots(expected, records, count, covered, unknown_selection=()):
     flags = [] if covered else ["unknown_coverage"]
     if ([r.get("index") for r in records] != list(range(count)) or len(expected) != count):
         flags.append("snapshot_inventory")
         if covered:
             flags.append("skipped_freeze")
+    gap = min(unknown_selection, default=count)
     for version, rec in zip(expected, records):
         if not version.keys() <= rec.keys():
             flags.append("missing_snapshot_fields")
+        i = version["index"]
+        if i in unknown_selection:
+            version = without(version, "candidate", "winner", "reason", "layers", "freeze_age", "frames")
+        if i > gap:
+            version = without(version, "seq", "high_water")
+            if i-3 > gap and version.get("candidate") and isinstance(rec.get("candidate"), dict):
+                version["candidate"] = without(version["candidate"], "seq")
+                rec = dict(rec, candidate=without(rec["candidate"], "seq"))
         for field, value in version.items():
             if field not in rec or not same(rec[field], value):
                 flags.append("candidate_evidence" if field == "candidate" else field)
@@ -178,9 +187,7 @@ def decision_versions(script, records):
             flags.append("fixture_scope")
     elif len(rows) != (30 if scope.get("schedule") == "lifecycle" else 420):
         flags.append("schedule_length")
-    if "event_order" in flags:
-        return [], flags
-    expected, sequences = [], {}
+    expected, sequences, committed = [], {}, {}
     seq = high = 0
     # Each commit, freeze and unsuccessful due check acquires the viewer
     # clock. Duplicate records advance the clock but cannot refresh history.
@@ -192,6 +199,7 @@ def decision_versions(script, records):
             j = record.get("j") if isinstance(record, dict) else None
             if type(j) is int and first.get(j) is event and j not in sequences:
                 sequences[j] = high = seq
+                committed[j] = event
             continue
         while len(expected) < len(rows):
             seq += 1
@@ -200,7 +208,7 @@ def decision_versions(script, records):
                 break
             if at > t0+g(len(rows))+3_000_000:
                 flags.append("freeze_after_d")
-            expected.append(expected_snapshot(t0, run, v, i, rows[i], first, sequences, at, seq, high))
+            expected.append(expected_snapshot(t0, run, v, i, rows[i], committed, sequences, at, seq, high))
     flags.extend(compare_snapshots(expected, records, count, covered))
     return expected, flags
 
@@ -261,6 +269,30 @@ def fixture_occupancy(ledger, planned, decisions, journal, errors):
     return masks
 
 
+def audit_flags(errors):
+    """Coverage is one status alongside the individual proven faults."""
+    if "unknown_coverage" not in errors:
+        return errors
+    return [e for e in errors if e != "unknown_coverage"] + ["unknown_coverage"]
+
+
+def viewer_channels(channels, errors, *, reports=False):
+    """An absent viewer must not reassign the remaining evidence to its neighbor."""
+    channels = channels or []
+    if len(channels) == 3:
+        return channels
+    errors.append("unknown_coverage")
+    slots = [None]*3
+    for index, channel in enumerate(channels):
+        item = (channel[0] if channel else None) if reports else channel
+        v = item.get("viewer" if reports else "v", index) if isinstance(item, dict) else index
+        if not isinstance(v, int) or v not in range(3) or slots[v] is not None:
+            errors.append("report_inventory" if reports else "log_identity")
+        else:
+            slots[v] = channel
+    return slots
+
+
 def audit_gates(script, observed, *, journal=None):
     """Bound replay of injected gate events. Only explicitly isolated §3.4
     gate fixtures can supply pre-frozen layers without decision evidence.
@@ -292,10 +324,10 @@ def audit_gates(script, observed, *, journal=None):
                 if key in versions:
                     errors.append("duplicate_version")
                 versions[key] = snap
-    elif scope.get("kind") == "gate_fixture":
-        planned, versions = catalogue, None
     else:
-        return errors + ["missing_binding"]
+        if scope.get("kind") != "gate_fixture":
+            errors.extend(["missing_binding", "unknown_coverage"])
+        planned, versions = catalogue, None
     if drain != t0+D or len({(v,k) for v,k,_ in planned}) != len(planned):
         errors.append("scope")
     viewers = [ViewerReplay(run, v, t0, drain, {k:n for w,k,n in planned if v == w})
@@ -307,7 +339,7 @@ def audit_gates(script, observed, *, journal=None):
         errors.append("adapter_rejection")
     if observed.get("stores") != len({k for _,k,_ in planned}):
         errors.append("copies")
-    steps = observed.get("steps", [])
+    steps = observed.get("steps") or []
     if len(steps) != len(script["events"]):
         errors.append("unknown_coverage")
     for idx, e in enumerate(script["events"]):
@@ -318,15 +350,13 @@ def audit_gates(script, observed, *, journal=None):
             errors.append("poll_authority")
         if not same(steps[idx], expected):
             errors.append("step_evidence")
-    logs = observed.get("logs", [])
-    rows = observed.get("final", [])
-    if len(logs) != len(viewers):
-        errors.append("unknown_coverage")
+    logs = viewer_channels(observed.get("logs"), errors)
+    rows = observed.get("final") or []
     if len(rows) != len(planned) or any(r.get("v") not in range(3) for r in rows):
         errors.append("clone_inventory")
     for v, checker in enumerate(viewers):
-        errors.extend(checker.verify([r for r in rows if r.get("v") == v], logs[v] if v < len(logs) else None, journal))
-    return errors
+        errors.extend(checker.verify([r for r in rows if r.get("v") == v], logs[v], journal))
+    return audit_flags(errors)
 
 
 def visual_inventory(ledger, table, phase, t0):
@@ -396,17 +426,25 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     if (not same(script["rows"], occupied) or observed.get("sources") != len(planned[0]) or
             not same([[tuple(pair) for pair in pic] for pic in script["offers"]], offers)):
         flags.append("source_inventory")
-    logs = observed.get("viewers", [])
-    if len(logs) != 3 or len(script["reports"]) != 3:
-        return flags + ["unknown_coverage"]
-    for v, log in enumerate(logs):
-        flags.extend(report_faults(script["reports"][v], run, v))
-        events = [dict(report=r, at=t0+g(i)+2) for i,r in enumerate(script["reports"][v])]
+    logs = viewer_channels(observed.get("viewers"), flags)
+    reports = viewer_channels(script.get("reports"), flags, reports=True)
+    for v in range(3):
+        log = logs[v] if isinstance(logs[v], dict) else {}
+        records = reports[v] if isinstance(reports[v], list) else []
+        flags.extend(report_faults(records, run, v))
+        # A missing record cannot shift the independent clock of every
+        # subsequent slot. The adapter commits j at its scheduled origin + 2.
+        events = []
+        for r in records:
+            j = r.get("j") if isinstance(r, dict) else None
+            if type(j) is int and 0 <= j < 420:
+                events.append(dict(report=r, at=t0+g(j)+2))
         first, errors = history(events, run, v, t0, 420)
         flags.extend(errors)
-        if [e["report"]["j"] for e in events] != list(range(420)) or errors:
+        if len(records) != 420 or [e["report"]["j"] for e in events] != list(range(420)) or errors:
             flags.append("report_inventory")
-            continue
+        if len(first) != 420:
+            flags.append("unknown_coverage")
         checker = ViewerReplay(run, v, t0, t0+D, planned[v])
         sequences, versions = {}, []
         for i, picture in enumerate(offers):
@@ -415,6 +453,14 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
             freeze_seq = checker.advance(origin+5)
             version = expected_snapshot(t0, run, v, i, occupied[i], first, sequences,
                                         origin+5, freeze_seq, sequences[i])
+            if len(first) != 420:
+                # All 420 commit slots are fixed in this adapter. Only the
+                # mask at j=i-3 determines this selection. Never substitute
+                # a held report, private truth or the logged selection.
+                version["eligible"] = list(range(i-2))
+                if i >= 3 and i-3 not in first:
+                    checker.unknown_selection.add(i)
+                    version["layers"] = []
             versions.append(version)
             checker.join(i, "freeze", origin+5, version["layers"])
             if i < 419:
@@ -431,6 +477,7 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
                     checker.advance(origin+21)
                     checker.poll(key, op, origin+21, origin+21, n)
         checker.advance(t0+D+1)
-        flags.extend(compare_snapshots(versions, log.get("snapshots", []), 420, covered))
-        flags.extend(checker.verify(log.get("inventory", []), log, journal))
-    return flags
+        flags.extend(compare_snapshots(versions, log.get("snapshots") or [], 420,
+                                       covered and "snapshots" in log, checker.unknown_selection))
+        flags.extend(checker.verify(log.get("inventory") or [], log, journal))
+    return audit_flags(flags)

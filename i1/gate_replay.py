@@ -24,6 +24,10 @@ def same(actual, expected):
     return actual == expected
 
 
+def without(record, *fields):
+    return {k:v for k,v in record.items() if k not in fields}
+
+
 @dataclass(frozen=True)
 class Source:
     """One writer per key. Observers do not advance the source clock."""
@@ -154,6 +158,7 @@ class ViewerReplay:
         self.seq = self.inversions = 0
         self.last = t0
         self.drained = False
+        self.unknown_selection = set()
 
     def balance(self):
         return [len(self.waiting), sum(self.waiting.values())]
@@ -328,58 +333,113 @@ class ViewerReplay:
 
     def verify(self, rows, log, journal=None):
         errors = self.errors
+        gap = min(self.unknown_selection, default=420)
         if self.states and not self.drained:
             errors.append("unknown_coverage")
         if Counter(tuple(r.get("key", ())) for r in rows) != Counter(self.states.keys()):
             errors.append("clone_inventory")
+            if len(rows) < len(self.states):
+                errors.append("unknown_coverage")
         for row in rows:
             k = tuple(row.get("key", ()))
+            if any(type(x) is not int for x in k):
+                errors.append("clone_inventory")
             if k not in self.states:
                 continue
-            c = row.get("state", {})
-            if not self.states[k]["selected"] and any(c.get(field) is not None for field in
-                                                      ("admit", "open", "first", "handoff")):
-                errors.append("unintended_forward")
-            if not same(row.get("v"), self.v) or not same(row.get("join"), self.joins[k[0]]):
+            i = k[0]
+            c, join = row.get("state") or {}, row.get("join") or {}
+            expected, binding = self.states[k], self.joins[i]
+            if i in self.unknown_selection:
+                # The catalogue still fixes the ingress and join times. It
+                # cannot establish selection-dependent writer activity.
+                fields = ("size", "complete", "valid", "failed_at", "cancel")
+                if any(not same(c.get(f), expected[f]) for f in fields):
+                    errors.append("clone_state")
+                binding, join = without(binding, "first_byte"), without(join, "first_byte")
+            else:
+                if expected["selected"] is False and any(c.get(f) is not None for f in
+                                                         ("admit", "open", "first", "handoff")):
+                    errors.append("unintended_forward")
+                if i > gap:
+                    clocks = ("charge", "release", "job_release_seq")
+                    expected, c = without(expected, *clocks), without(c, *clocks)
+                if not same(c, expected):
+                    errors.append("clone_state")
+                if row.get("result") != self.disposition(k):
+                    errors.append("terminal")
+            if i > gap:
+                binding, join = without(binding, "version_seq"), without(join, "version_seq")
+            if not same(row.get("v"), self.v) or not same(join, binding):
                 errors.append("version_join")
-            if not same(c, self.states[k]):
-                errors.append("clone_state")
-            if row.get("result") != self.disposition(k):
-                errors.append("terminal")
-            if self.joins[k[0]]["version"] is None:
+            if self.joins[i]["version"] is None:
                 errors.append("missing_version")
-        required = {"run", "v", "charges", "polls", "jobs", "waiting", "inversions", "receives"}
-        if log is None or not required <= log.keys():
-            return errors + ["unknown_coverage"]
-        if any(not isinstance(log[name], list) for name in ("polls", "charges", "receives")):
-            return errors + ["unknown_coverage"]
-        if not same((log["run"], log["v"]), (self.run, self.v)):
-            errors.append("log_identity")
-        if not same(log["charges"], self.charges):
-            errors.append("reference_lifetime")
-        if not same((log["waiting"], log["jobs"], log["inversions"]), (self.balance(), len(self.jobs), self.inversions)):
-            errors.append("balance")
-        if not same(log["polls"], self.polls):
+        log = log or {}
+        for flag, values in (("log_identity", dict(run=self.run, v=self.v)),
+                             ("balance", dict(waiting=self.balance(), jobs=len(self.jobs),
+                                              inversions=self.inversions))):
+            if not values.keys() <= log.keys():
+                errors.append("unknown_coverage")
+            if any(not same(log[k], val) for k, val in values.items() if k in log):
+                errors.append(flag)
+        channels = {}
+        for name in ("charges", "polls", "receives"):
+            if isinstance(log.get(name), list):
+                channels[name] = log[name]
+            else:
+                errors.append("unknown_coverage")
+        if "charges" in channels:
+            charges = self.independent_actions(channels["charges"], gap)
+            expected = self.independent_actions(self.charges, gap)
+            if not same(charges, expected):
+                errors.append("reference_lifetime")
+            if len(charges) < len(expected):
+                errors.append("unknown_coverage")
+        if "polls" in channels:
+            self.verify_polls(channels["polls"], gap)
+        errors.extend(self.verify_receipts(channels.get("receives"), journal))
+        return errors
+
+    def independent_actions(self, rows, gap):
+        """Keep ordered actions outside a missing mask's own picture.
+
+        In the catalogue the number of poll locks depends on that mask.
+        Use picture order for later actions instead of guessing a lock offset.
+        """
+        if not self.unknown_selection:
+            return rows
+        result = []
+        for row in rows:
+            key = tuple(row.get("key", ()))
+            if key in self.states and key[0] in self.unknown_selection:
+                continue
+            if key and type(key[0]) is int and type(row.get("seq")) is int:
+                row = dict(row, seq=(key[0], row["seq"] if key[0] <= gap else None))
+            result.append(row)
+        return result
+
+    def verify_polls(self, polls, gap):
+        errors = self.errors
+        expected = self.independent_actions(self.polls, gap)
+        polls = self.independent_actions(polls, gap)
+        if not same(polls, expected):
             errors.append("raw_poll_inventory")
-        if len(log["polls"]) < len(self.polls) or len(log["charges"]) < len(self.charges):
+        if len(polls) < len(expected):
             errors.append("unknown_coverage")
         by_key = defaultdict(list)
-        for poll in self.polls:
+        for poll in expected:
             if poll["accepted"]:
                 key, *action = physical(poll)
                 by_key[key].append(action)
         claims = [dict(key=k, selected=c["selected"], admit=c["admit"], open=c["open"],
                        actions=by_key[k]) for k,c in self.states.items()]
         actions = []
-        for p in log["polls"]:
+        for p in polls:
             if not {"key", "kind", "seq", "start", "end", "cursor", "accepted", "crossing"} <= p.keys():
                 errors.append("unknown_coverage")
             elif p["accepted"]:
                 actions.append(physical(p))
         counts = reconcile(self.states, claims, actions)
         errors.extend(name for name, count in counts.items() if count)
-        errors.extend(self.verify_receipts(log["receives"], journal))
-        return errors
 
     def verify_receipts(self, receipts, journal):
         """Join every raw visual completion (including shutdown races) to
@@ -396,7 +456,7 @@ class ViewerReplay:
             for p in journal.pictures:
                 if p.viewer != self.v:
                     continue
-                if p.selected is None:
+                if p.selected is None or p.index in self.unknown_selection:
                     errors.append("unknown_coverage")
                     continue
                 if tuple(tier(t) for t in p.selected) != self.layers.get(p.index):
@@ -415,21 +475,29 @@ class ViewerReplay:
                     expected.append(dict(key=[frame.index, tier(frame.token)],
                                          seq=frame.seq, at=frame.time_us))
             expected.sort(key=lambda r:r["seq"])
-        if not same(receipts, expected):
+        if receipts is not None and journal is not None and not same(receipts, expected):
             errors.append("receipt_inventory")
             if len(receipts) < len(expected):
                 errors.append("unknown_coverage")
-        for read in receipts + expected:
-            if not {"key", "at", "seq"} <= read.keys():
+        # Keep all conflicting claims for the inventory comparison. Count a
+        # causal fault only once per endpoint event, even across both logs.
+        faults = set()
+        for read in (receipts or []) + expected:
+            if (not isinstance(read, dict) or not isinstance(read.get("key"), list)
+                    or len(read["key"]) != 2 or any(type(n) is not int for n in
+                                                 (*read["key"], read.get("at"), read.get("seq")))):
                 errors.append("unknown_coverage")
                 continue
             c = self.states.get(tuple(read["key"]))
             if c is None:
-                errors.append("unexpected")
-            elif not c["selected"]:
-                errors.append("unintended_forward")
+                faults.add((read["seq"], "unexpected"))
+            elif read["key"][0] in self.unknown_selection:
+                errors.append("unknown_coverage")
+            elif c["selected"] is False:
+                faults.add((read["seq"], "unintended_forward"))
             elif c["handoff"] is None or c["handoff"] > read["at"]:
-                errors.append("receipt_without_handoff")
+                faults.add((read["seq"], "receipt_without_handoff"))
+        errors.extend(name for _, name in sorted(faults))
         return errors
 
 

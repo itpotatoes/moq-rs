@@ -110,6 +110,18 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(self.audit(out=output, journal=journal).count("unintended_forward"), 4)
         self.assertEqual(self.audit(other, output, journal), ["report_truth"])
 
+    def test_N2_missing_middle_does_not_renumber_later_actions(self):
+        script = deepcopy(self.script)
+        script["reports"][0].pop(12)
+        self.assertCountEqual(self.audit(script, journal=self.base),
+                              ["report_inventory", "unknown_coverage"])
+        later = next(r for r in self.slow["inventory"]
+                     if r["key"][0] == 100 and not r["state"]["selected"])
+        with patch.dict(later["state"], open=T+D):
+            flags = self.audit(script)
+            self.assertEqual(flags.count("unintended_forward"), 1)
+            self.assertEqual(flags.count("clone_state"), 1)
+
     def test_N3_unused_tail_and_duplicate(self):
         for repeat in (False, True):
             other = deepcopy(self.script)
@@ -119,6 +131,18 @@ class Catalogue(unittest.TestCase):
             reports[-1]["mask"] = 7 if self.masks[2][-1] != 7 else 56
             with self.subTest(repeat=repeat):
                 self.assertEqual(self.audit(other, journal=self.base).count("report_truth"), 1)
+
+    def test_N2_lost_viewer_channels_preserve_other_evidence(self):
+        script = deepcopy(self.script)
+        del script["reports"][1]
+        viewers = self.out["viewers"][1:]
+        row = next(r for r in viewers[1]["inventory"] if not r["state"]["selected"])
+        with patch.dict(row["state"], open=T+D):
+            flags = self.audit(script, dict(self.out, viewers=viewers))
+            self.assertIn("unknown_coverage", flags)
+            self.assertEqual(flags.count("unintended_forward"), 1)
+            self.assertNotIn("log_identity", flags)
+            self.assertNotIn("report_identity", flags)
 
     def test_N4_complete_journal_opportunities(self):
         pics = list(self.base.pictures)
@@ -288,6 +312,11 @@ class Linked(unittest.TestCase):
         del out["logs"][0]["charges"]
         out["logs"][0]["polls"].append(dict(out["logs"][0]["polls"][0]))
         self.assertIn("unexplained", replay.audit_gates(script, out, journal=journal))
+        out["logs"][0]["receives"].append(dict(key=list(K), seq=8, at=G+13))
+        flags = replay.audit_gates(script, out, journal=journal)
+        self.assertEqual(flags.count("receipt_without_handoff"), 2)
+        flags = replay.audit_gates(script, dict(out, logs=[]), journal=journal)
+        self.assertEqual(flags.count("receipt_without_handoff"), 1)
 
 
 class Reductions(unittest.TestCase):
