@@ -847,6 +847,9 @@ impl Session {
     /// inbound control messages, receiving and processing new inbound uni-directional QUIC streams,
     /// and receiving and processing QUIC datagrams received
     pub async fn run(self) -> Result<(), SessionError> {
+        if let Some(link)=self.request_id.link().cloned(){
+            return self.run_i1(link).await;
+        }
         tokio::select! {
             res = Self::run_recv(self.recver, self.publisher.clone(), self.subscriber.clone(), self.mlog.clone(), self.request_id.clone(), self.pending_requests.clone(), self.trace_session) => res,
             res = Self::run_send(self.sender, self.outgoing, self.mlog.clone(), self.trace_session,self.request_id.clone()) => res,

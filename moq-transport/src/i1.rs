@@ -1,6 +1,7 @@
 //! I1 offline-testable handler state. One owner per viewer. The clock is sampled
 //! inside the viewer lock. No background timers, protocol IO or async locking.
 pub mod gate;
+pub mod fanout;
 mod policy;
 pub mod wire;
 

@@ -572,7 +572,8 @@ impl ObjectForwarder {
         let state = self.state.clone();
         let mlog = self.mlog.clone();
         let track_alias = self.track_alias;
-        Self::forward_subgroups(subgroups, self.closed(), move |subgroup| {
+        let i1=publisher.request_id.link().cloned();
+        Self::drive_groups(subgroups,self.closed(),i1,move |subgroup| {
             let header = data::SubgroupHeader {
                 header_type: data::StreamHeaderType::SubgroupIdExt,
                 track_alias,
@@ -600,9 +601,20 @@ impl ObjectForwarder {
     /// ([`subgroup_reader_error`]). The parent therefore never substitutes a
     /// stored terminal for a child error, so a real object abort observed
     /// after a racing UNSUBSCRIBE stays a fault.
+    #[cfg(test)]
     async fn forward_subgroups<F, Fut>(
+        subgroups: serve::SubgroupsReader,
+        closed: impl std::future::Future<Output = Result<(), ServeError>>,
+        forward: F,
+    ) -> Result<(),SessionError>
+    where F:FnMut(serve::SubgroupReader)->Fut,Fut:std::future::Future<Output=Result<(),SessionError>> {
+        Self::drive_groups(subgroups,closed,None,forward).await
+    }
+
+    async fn drive_groups<F, Fut>(
         mut subgroups: serve::SubgroupsReader,
         closed: impl std::future::Future<Output = Result<(), ServeError>>,
+        link: Option<Arc<super::wiring::Link>>,
         mut forward: F,
     ) -> Result<(), SessionError>
     where
@@ -612,6 +624,7 @@ impl ObjectForwarder {
         let mut tasks: FuturesUnordered<Fut> = FuturesUnordered::new();
         let mut done = false;
         let mut close_seen = false;
+        let mut first_error=None;
         tokio::pin!(closed);
         loop {
             tokio::select! {
@@ -629,7 +642,13 @@ impl ObjectForwarder {
                         // Already classified at the source (see the doc
                         // comment above); ordinary end-of-subgroup and the
                         // DELIVERY_TIMEOUT paths returned Ok inside the child.
-                        result?;
+                        if let Err(err)=result {
+                            let Some(l)=&link else{return Err(err)};
+                            l.event(serde_json::json!({"kind":"child_terminal","error":err.to_string()}));
+                            if !matches!(err,SessionError::Serve(ServeError::Closed(_)|ServeError::Cancel)){
+                                first_error.get_or_insert(err);
+                            }
+                        }
                     }
                 }
                 result = subgroups.next(), if !done => match result {
@@ -650,7 +669,7 @@ impl ObjectForwarder {
                     Ok(None) | Err(ServeError::Done) => done = true,
                     Err(err) => return Err(err.into()),
                 },
-                _ = std::future::ready(()), if done && tasks.is_empty() => return Ok(()),
+                _ = std::future::ready(()), if done && tasks.is_empty() => return first_error.map_or(Ok(()),Err),
             }
         }
     }

@@ -308,3 +308,52 @@ impl Link{
 }
 
 #[cfg(test)] mod tests;
+
+impl Session {
+    // IO termination is scoped to this connection. A lost control stream
+    // revokes readiness immediately, but cannot discard already readable data.
+    pub(super) async fn run_i1(self,l:Arc<Link>)->Result<()>{
+        let mut set=tokio::task::JoinSet::new();
+        macro_rules! branch {
+            ($kind:literal,$future:expr) => {{
+                let link=l.clone();
+                let work=$future;
+                link.event(json!({"kind":"io_start","work":$kind}));
+                set.spawn(async move{
+                    let res=work.await;
+                    link.event(json!({"kind":"io_end","work":$kind,"error":res.as_ref().err().map(|e|e.to_string())}));
+                    ($kind,res)
+                });
+            }}
+        }
+        branch!("control_in",Self::run_recv(self.recver,self.publisher.clone(),self.subscriber.clone(),self.mlog.clone(),
+            self.request_id.clone(),self.pending_requests.clone(),self.trace_session));
+        branch!("control_out",Self::run_send(self.sender,self.outgoing,self.mlog.clone(),self.trace_session,self.request_id.clone()));
+        branch!("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
+        branch!("datagrams",Self::run_datagrams(self.webtransport,self.subscriber.clone()));
+        branch!("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
+        let mut error=None;
+        let end=tokio::time::sleep(std::time::Duration::from_micros(l.drain.saturating_sub(l.now())+1));
+        tokio::pin!(end);
+        loop{
+            tokio::select!{
+                _=&mut end=>break,
+                event=set.join_next()=>match event{
+                    Some(Ok((kind,res)))=>{
+                        l.revoke(kind);
+                        if let Err(e)=res{error.get_or_insert(e);}
+                        if l.native()?.close_reason().is_some(){break;}
+                    }
+                    Some(Err(_))=>{l.revoke("panic");error=Some(SessionError::Internal);}
+                    None=>break
+                }
+            }
+        }
+        set.abort_all();
+        while let Some(r)=set.join_next().await{
+            if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
+        }
+        l.event(json!({"kind":"io_stopped","active":l.active.lock().unwrap().len()}));
+        error.map_or(Ok(()),Err)
+    }
+}

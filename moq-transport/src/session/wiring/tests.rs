@@ -254,3 +254,198 @@ fn exact_four_connection_request_inventory_and_immutable_roles(){
     }
     assert_eq!(counts,[1,132,3]);
 }
+
+use crate::i1::fanout::{Relay,Owner};
+
+#[tokio::test]
+async fn namespace_leases_partial_latches_and_sparse_resume(){
+    static TIME:AtomicU64=AtomicU64::new(T);
+    fn now()->u64{TIME.load(Ordering::SeqCst)}
+    let rows=Arc::new(Mutex::new(Vec::new()));let events=rows.clone();
+    let obs=Observer::new(RUN,now,Arc::new(move|r|events.lock().unwrap().push(r)));
+    let l=obs.link(true,None,"127.0.0.1:47801".parse().unwrap(),T+4_000_000).unwrap();
+    let (mut sub,mut control)=incoming(&l);
+    let mut peer=sub.clone();
+    let mut owner=Owner::new(obs.sink.clone(),now);
+    let sizes=BTreeMap::from([((3,7),1082),((3,8),1083),((4,7),120),((5,7),120),((6,7),120)]);
+    let shared=Arc::new(Mutex::new(Relay::new(RUN,T,30,sizes,now,obs.sink.clone()).unwrap()));
+    let (v0,readers)=shared.lock().unwrap().register(0).unwrap();
+    let (v1,_)=shared.lock().unwrap().register(1).unwrap();
+    peer.recv_message(message::PublishNamespace{id:0,track_namespace:namespace(RUN,false),params:Default::default()}.into()).unwrap();
+    let accept=async{
+        assert!(matches!(control.pop().await,Some(Message::RequestOk(_))));
+        for tier in 0..33{
+            let Some(Message::Subscribe(m))=control.pop().await else{panic!()};
+            assert_eq!(m.id,2*tier+1);
+            peer.recv_message(message::SubscribeOk{id:m.id,track_alias:m.id,params:Default::default(),track_extensions:Default::default()}.into()).unwrap();
+        }
+    };
+    let (ok,_)=tokio::join!(owner.upstream(l.clone(),&mut sub,shared.clone()),accept);ok.unwrap();
+    assert!(owner.upstream(l.clone(),&mut sub,shared.clone()).await.is_err());
+    peer.recv_message(message::PublishNamespaceDone{id:0}.into()).unwrap();
+    tokio::task::yield_now().await;
+    assert_eq!(owner.active(),33);
+    TIME.store(T+2,Ordering::SeqCst);
+    let report=Report{mask:(1<<12)|12,read_us:T+2,..record(0,0)};
+    v0.with(|s|s.commit(report,now)).unwrap();
+    TIME.store(T+100005,Ordering::SeqCst);
+    shared.lock().unwrap().wake().unwrap();
+    for j in 0..=9{
+        let m=Media{tier:0,index:j,length:tick_len(j),t0:T};
+        shared.lock().unwrap().receive((j,0),m.encode(m.scheduled()).unwrap(),now(),j as u64,j as u64).unwrap();
+    }
+    let (tx,r)=Reader::script(6);
+    let receive=tokio::spawn(peer.clone().recv_stream(r));
+    let (held,h)=Reader::script(10);
+    let enh=tokio::spawn(peer.clone().recv_stream(h));
+    let mut base=output::framing(15,3,1,1082,true).unwrap();
+    let body=Media{tier:7,index:3,length:1082,t0:T}.encode(T+100000).unwrap();
+    base.extend_from_slice(&body[..500]);
+    let mut incomplete=output::framing(17,3,1,1083,true).unwrap();incomplete.extend_from_slice(&[1;100]);
+    held.send(incomplete.into()).await.unwrap();
+    tx.send(base.into()).await.unwrap();
+    tokio::task::yield_now().await;
+    {
+        let evidence=rows.lock().unwrap();
+        for raw in [6,10]{
+            assert!(evidence.iter().any(|e|e["kind"]=="visible"&&e["stream"]==raw));
+            assert!(evidence.iter().any(|e|e["kind"]=="payload"&&e["stream"]==raw&&e["remaining"]!=0&&e["bytes"]!=0));
+        }
+    }
+    v0.with(|s|{
+        assert_eq!(s.snapshots()[3].winner,Some(0));
+        assert!(s.snapshots()[3].layers.contains(&7));
+        assert!(s.gate().join(3)?.activation.is_some());
+        assert!(s.gate().get((3,7))?.open.is_none());assert_eq!(s.gate().jobs(),0);Ok(())
+    }).unwrap();
+    tx.send(body.slice(500..)).await.unwrap();drop(tx);
+    receive.await.unwrap().unwrap();tokio::task::yield_now().await;
+    let TrackReaderMode::Subgroups(mut groups)=readers[7].mode().await.unwrap() else{panic!()};
+    let mut group=groups.next().await.unwrap().unwrap();
+    assert_eq!(group.group_id,3);
+    assert_eq!(group.read_next().await.unwrap().unwrap(),body);
+    v0.with(|s|{assert!(s.gate().get((3,7))?.admit.is_some());assert!(s.gate().get((3,8))?.admit.is_none());Ok(())}).unwrap();
+    let (late,_)=shared.lock().unwrap().register(2).unwrap();
+    late.with(|s|s.wake(now)).unwrap();
+    let ptr=|owner:&Viewer|owner.with(|s|Ok(s.gate().data((3,7)).unwrap().as_ptr() as usize)).unwrap();
+    assert_eq!(ptr(&v0),ptr(&v1));assert_eq!(ptr(&v0),ptr(&late));
+    drop(held);assert!(enh.await.unwrap().is_err());tokio::task::yield_now().await;
+    shared.lock().unwrap().cancel(1).unwrap();
+    assert!(shared.lock().unwrap().cancel(1).is_err());
+    TIME.store(T+200005,Ordering::SeqCst);
+    shared.lock().unwrap().wake().unwrap();
+    for j in 10..=18{
+        let m=Media{tier:0,index:j,length:tick_len(j),t0:T};
+        shared.lock().unwrap().receive((j,0),m.encode(m.scheduled()).unwrap(),now(),j as u64,j as u64).unwrap();
+    }
+    for (raw,i) in [(14,6),(18,4)]{
+        let (tx,r)=Reader::script(raw);
+        let mut frame=output::framing(15,i,1,120,true).unwrap();
+        let m=Media{tier:7,index:i as usize,length:120,t0:T};
+        frame.extend_from_slice(&m.encode(m.scheduled()).unwrap());
+        tx.send(frame.into()).await.unwrap();drop(tx);
+        peer.clone().recv_stream(r).await.unwrap();
+    }
+    tokio::task::yield_now().await;
+    for i in [6,4]{assert_eq!(groups.next().await.unwrap().unwrap().group_id,i);}
+    v1.with(|s|{assert_eq!(s.gate().jobs(),0);assert!(s.gate().get((6,7))?.admit.is_none());Ok(())}).unwrap();
+    for v in [0,2]{shared.lock().unwrap().cancel(v).unwrap();}
+    assert!(control.pop().now_or_never().is_none());
+    let (tx,r)=Reader::script(22);
+    let mut frame=output::framing(15,5,1,120,true).unwrap();
+    frame.extend_from_slice(&Media{tier:7,index:5,length:120,t0:T}.encode(g(T,5)).unwrap());
+    tx.send(frame.into()).await.unwrap();drop(tx);peer.clone().recv_stream(r).await.unwrap();
+    for t in 0..33{
+        let n=match t{7=>4,8=>1,_=>0};
+        peer.recv_message(done(2*t+1,n).into()).unwrap();
+    }
+    TIME.store(T+4000001,Ordering::SeqCst);
+    shared.lock().unwrap().finish().unwrap();
+    owner.shutdown(T+6000000).await.unwrap();
+    for t in 0..33{peer.i1_retire(2*t+1).unwrap();}
+    for viewer in [&v0,&v1,&late]{
+        viewer.with(|s|{assert_eq!(s.gate().jobs(),0);assert_eq!(s.gate().waiting(),(0,0));Ok(())}).unwrap();
+    }
+    let rows=rows.lock().unwrap();
+    assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==true).count(),33);
+    assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==false).count(),33);
+    assert!(rows.iter().any(|e|e["kind"]=="validated"&&e["key"]==json!([5,7])));
+    assert_eq!(rows.iter().filter(|e|e["kind"]=="retire").count(),33);
+    assert_eq!(rows.iter().filter(|e|e["kind"]=="task_end").count(),34);
+}
+#[tokio::test]
+async fn owner_failure_abort_and_join_budget(){
+    let rows=Arc::new(Mutex::new(Vec::new()));let sink=rows.clone();
+    let mut owner=Owner::new(Arc::new(move|r|sink.lock().unwrap().push(r)),||10);
+    let (tx,rx)=tokio::sync::oneshot::channel();
+    owner.spawn("second",async move{rx.await}).unwrap();
+    owner.spawn("first",async{Err("reset")}).unwrap();
+    let lease=owner.spawn("lease",std::future::pending::<std::result::Result<(),&str>>()).unwrap();
+    tokio::task::yield_now().await;
+    assert_eq!(owner.active(),2);
+    lease.abort();
+    owner.spawn("later",async move{tx.send(()).map_err(|_|"missing sibling")}).unwrap();
+    owner.shutdown(1000010).await.unwrap();
+    let mut stalled=Owner::new(Arc::new(|_|{}),||11);
+    stalled.spawn("hung",std::future::pending::<std::result::Result<(),&str>>()).unwrap();
+    assert_eq!(stalled.shutdown(11).await,Err("join budget"));
+    let r=rows.lock().unwrap();
+    assert_eq!(r.iter().filter(|e|e["result"]=="completed").count(),2);
+    assert_eq!(r.iter().filter(|e|e["result"]=="aborted").count(),1);
+    assert!(r.iter().any(|e|e["result"]=="reset"));
+}
+
+#[test]
+fn fixture_lifetimes_through_producer_close(){
+    let f:Value=serde_json::from_slice(&std::fs::read("/home/yjlee/바탕화면/Skew/analysis_workspace/20261212_mv_bed/realstack_plan/I1/fixtures_v2_1/replay.json").unwrap()).unwrap();
+    let cases=f["terminal_cases"].as_array().unwrap();assert_eq!(cases.len(),17);
+    for case in cases{
+        let mut life=Lifetime::default();
+        let mut fence=false;
+        let mut fault=None;
+        let mut valid=0;
+        let mut outcome=false;
+        let mut sender=BTreeSet::new();
+        for token in case["events"].as_array().unwrap(){
+            let token=token.as_str().unwrap();
+            let (op,arg)=token.split_once('(').unwrap_or((token,"0"));
+            let arg=arg.trim_end_matches(')');
+            let n=arg.split("..").next().unwrap().parse().unwrap();
+            let result=match op{
+                "stream"|"forward"|"partial"|"read_at_D"=>{
+                    if op=="forward"{valid+=1;}
+                    sender.insert(n);life.begin(n)
+                }
+                "raw"=>{sender.insert(n);Ok(())}
+                "validate"=>{valid+=1;Ok(())}
+                "report"=>{
+                    assert_eq!(valid,n);valid=arg.split_once("..").unwrap().1.parse::<u64>().unwrap()+1;Ok(())
+                }
+                "fin"=>life.settle(n),
+                "reset"=>{outcome=true;if life.ids.contains(&n){life.settle(n)}else{Ok(())}}
+                "done"=>life.end(n,2),
+                "D"=>{outcome=true;fence=true;Ok(())}
+                "unsubscribe"=>{life.cancelled=true;outcome=true;Ok(())}
+                "last_viewer_cancel"=>{outcome=true;Ok(())}
+                "close"=>{
+                    if life.cancelled && !fence{assert!(!life.can_close(false));fence=true;}
+                    life.close(fence)
+                }
+                "join"=>life.join(),
+                "retire"=>life.retire(),
+                "mode_done"=>{assert!(life.closed);Ok(())}
+                "suppress"|"lookup_failed"|"task_ok"=>Ok(()),
+                _=>panic!("{token}")
+            };
+            if let Err(e)=result{fault.get_or_insert(match e{
+                SessionError::Duplicate=>"duplicate_done".into(),
+                SessionError::ProtocolViolation(s)=>s,
+                _=>e.to_string()
+            });}
+        }
+        if life.done.is_some_and(|(n,_)|n!=sender.len() as u64){fault.get_or_insert("stream_count".into());}
+        assert_eq!(valid,case["validated"]);
+        assert_eq!(case["expected"],if fault.is_some(){"FAULT"}else if outcome{"OUTCOME"}else{"CLEAN"});
+        if let Some(required)=case.get("required_flag"){assert_eq!(fault.unwrap(),*required);}
+    }
+}

@@ -17,6 +17,7 @@ fn raw_error(e:web_transport::quinn::quinn::ReadError)->SessionError{
 enum Input {
     Raw(web_transport::quinn::quinn::RecvStream),
     #[cfg(test)] Fixture,
+    #[cfg(test)] Script(u64,tokio::sync::mpsc::Receiver<Bytes>),
     Generic(web_transport::RecvStream),
     Native(web_transport::quinn::RecvStream),
 }
@@ -29,6 +30,11 @@ pub struct Reader {
 impl Reader {
     pub(super) fn raw(s:web_transport::quinn::quinn::RecvStream)->Self{
         Self{stream:Input::Raw(s),buffer:Default::default()}
+    }
+    #[cfg(test)]
+    pub(super) fn script(raw:u64)->(tokio::sync::mpsc::Sender<Bytes>,Self){
+        let (tx,rx)=tokio::sync::mpsc::channel(8);
+        (tx,Self{stream:Input::Script(raw,rx),buffer:Default::default()})
     }
     #[cfg(test)]
     pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer}}
@@ -47,6 +53,7 @@ impl Reader {
         match &self.stream {
             Input::Native(s) => Some(s.quic_id().into()),
             Input::Raw(s)=>Some(s.id().into()),
+            #[cfg(test)] Input::Script(id,_)=>Some(*id),
             #[cfg(test)] Input::Fixture=>Some(6),
             Input::Generic(_) => None,
         }
@@ -55,6 +62,7 @@ impl Reader {
     async fn fill(&mut self) -> Result<Option<usize>, SessionError> {
         match &mut self.stream {
             Input::Generic(s) => Ok(s.read_buf(&mut self.buffer).await?),
+            #[cfg(test)] Input::Script(_,rx)=>Ok(rx.recv().await.map(|b|{self.buffer.extend_from_slice(&b);b.len()})),
             #[cfg(test)] Input::Fixture=>Ok(None),
             Input::Raw(s)=>{
                 let Some(chunk)=s.read_chunk(8192,true).await.map_err(raw_error)? else{return Ok(None)};
@@ -165,6 +173,7 @@ impl Reader {
         let chunk = match &mut self.stream {
             Input::Generic(s) => s.read(max).await?,
             Input::Raw(s)=>s.read_chunk(max,true).await.map_err(raw_error)?.map(|c|c.bytes),
+            #[cfg(test)] Input::Script(_,rx)=>rx.recv().await,
             #[cfg(test)] Input::Fixture=>None,
             Input::Native(s) => s.read_chunk(max, true).await.map_err(web_transport::Error::from)?
                 .map(|c| c.bytes),

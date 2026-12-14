@@ -1340,6 +1340,9 @@ impl Subscriber {
                 );
             }
 
+            // Keep one physical store for I1 even when the network splits an
+            // object. The published reader cannot see a complete result yet.
+            let mut assembly=link.as_ref().map(|_|bytes::BytesMut::with_capacity(remaining_bytes));
             while remaining_bytes > 0 {
                 let chunk = match reader.read_chunk(remaining_bytes).await {
                     Ok(Some(chunk)) => chunk,
@@ -1378,7 +1381,10 @@ impl Subscriber {
                     // the last chunk so forwarding completion cannot race ahead.
                     receive_trace.finish(crate::object_trace::Boundary::ReceiveComplete);
                 }
-                object_writer.write(chunk)?;
+                if let Some(body)=&mut assembly{
+                    body.extend_from_slice(&chunk);
+                    if remaining_bytes==0{object_writer.write(body.split().freeze())?;}
+                }else{object_writer.write(chunk)?;}
             }
 
             object_count += 1;

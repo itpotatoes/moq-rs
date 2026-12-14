@@ -3,7 +3,7 @@
 use super::{g, Result};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use bytes::Bytes;
 
 pub type Key = (usize, u8); // picture, visual tier
 type Rank = (u64, usize, usize, u64, Key);
@@ -34,11 +34,20 @@ pub struct Failure {
 #[derive(Clone)]
 pub struct Validated {
     key: Key,
-    bytes: Arc<Vec<u8>>,
+    bytes: Bytes,
     complete: u64,
     valid: u64,
 }
 
+impl Validated {
+    pub(super) fn attest(media:super::wire::Media, body:Bytes, wire:u64, local:u64, complete:u64,
+                         clock:impl FnOnce()->u64)->Result<(Self,u64)> {
+        let generation=media.validate(wire,local,&body,complete)?;
+        let valid=clock();
+        if valid<complete {return Err("validation order");}
+        Ok((Self{key:(media.index,media.tier),bytes:body,complete,valid},generation))
+    }
+}
 impl Ingress {
     pub fn new(key: Key, size: usize) -> Result<Self> {
         if !(33..=262144).contains(&size) {return Err("declared visual length");}
@@ -61,7 +70,7 @@ impl Ingress {
             self.fail("content");
             return Err("content");
         }
-        self.terminal = Some(Ok(Validated {key:self.key, bytes:Arc::new(std::mem::take(&mut self.buf)),
+        self.terminal = Some(Ok(Validated {key:self.key, bytes:Bytes::from(std::mem::take(&mut self.buf)),
                                            complete, valid:stamp}));
         Ok(())
     }
@@ -220,9 +229,27 @@ impl Gate {
     pub fn next_open(&self) -> Option<Key> {self.ready.first().map(|rank|rank.4)}
     pub fn jobs(&self) -> usize {self.jobs}
     pub fn data(&self, key: Key) -> Option<&[u8]> {
-        self.clones.get(&key)?.data.as_ref().map(|v|v.bytes.as_slice())
+        self.clones.get(&key)?.data.as_ref().map(|v|v.bytes.as_ref())
     }
 
+    pub(super) fn ready_bytes(&self)->impl Iterator<Item=(Key,Bytes)>+'_ {
+        self.ready.iter().filter_map(|rank|{
+            let key=rank.4;
+            self.clones.get(&key)?.data.as_ref().map(|v|(key,v.bytes.clone()))
+        })
+    }
+    pub fn inventory(&self)->impl Iterator<Item=(Key,&CloneState)>+'_ {
+        self.clones.iter().map(|(k,v)|(*k,v))
+    }
+    pub fn disconnect(&mut self,now:u64)->Result<()>{
+        self.advance(now)?;
+        for key in self.clones.keys().copied().collect::<Vec<_>>(){
+            let c=self.clones.get_mut(&key).unwrap();
+            if !c.stopped && c.handoff.is_none(){c.cancel.get_or_insert(now);}
+            self.finish(key);
+        }
+        Ok(())
+    }
     fn release_wait(&mut self, key: Key) {
         if self.waiting.remove(&key) {
             let c = self.clones.get_mut(&key).unwrap();
