@@ -197,6 +197,7 @@ class Capture:
             auxiliary_loss(attempt, *row) for row in auxiliary_failures)
         require(len({x.role for x in self.losses}) == len(self.losses), "duplicate loss seal")
         self.incomplete = None
+        self.unjoined = {}
         try:
             self._normalize(attempt, sources)
         except (ValueError, KeyError, IndexError) as exc:
@@ -1107,7 +1108,23 @@ class Capture:
         Counts describe the full physical path, not just delivered objects.
         """
         self.lifecycle = {}
-        for role, src in self.sources.items():
+        # Joins below this point only check inventories. A missing release
+        # on one failed producer must never suppress another owner's audit.
+        # No prefix can certify its own terminal or authorize a clean result.
+        failed = {x.role: x for x in self.losses}
+        for role, source in self.sources.items():
+            links = {k: v for k, v in self.links.items() if k[0] == role}
+            try:
+                self._inventory({role: source}, links)
+            except (ValueError, KeyError, IndexError) as exc:
+                if role not in failed:
+                    raise
+                self.unjoined[role] = str(exc) or type(exc).__name__
+                for key in links:
+                    self.lifecycle.pop(key, None)
+
+    def _inventory(self, sources, links):
+        for role, src in sources.items():
             starts = Counter(x["id"] for _, _, k, x in src.rows if k == "task_start")
             ends = Counter(x["id"] for _, _, k, x in src.rows if k == "task_end")
             require(starts == ends and all(v == 1 for v in starts.values()), "role task join")
@@ -1116,7 +1133,7 @@ class Capture:
             require(all(permits[k] == count for k, count in expected.items()), "owner permits")
             require(sum(n == role for n, _ in self.links) == permits["session"] and
                     sum(role in ("relay", endpoint(n)) for n, _ in self.bindings) <= 16384, "identity roster")
-        for (role, n), rows in self.links.items():
+        for (role, n), rows in links.items():
             kinds = defaultdict(list)
             for seq, at, k, x in rows:
                 kinds[k].append((seq, at, x))

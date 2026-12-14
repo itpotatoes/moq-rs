@@ -40,7 +40,7 @@ def receivers(capture, scheduled, permissions, pins):
     result = {}
     for (n, way), ops in groups.items():
         role = "relay" if way != "relay_to_viewer" else f"v{n-1}"
-        if any(x.role == role for x in getattr(capture, "losses", ())):
+        if n not in capture.connections or any(x.role == role for x in getattr(capture, "losses", ())):
             continue
         endpoint = capture.endpoint(role, n, ops)
         rx = capture.receiver(role, n, endpoint, pins[n, way])
@@ -209,6 +209,9 @@ def analyze(capture, inputs, scheduled, projection_sha256, phase, *, extra=None,
         from i2.replay.loss import LossReplay
         require(adapter.Projection.capture(inputs).sha256 == projection_sha256, "manifest projection")
         failure = LossReplay(inputs.attempt, losses)
+        for loss in losses:
+            if loss.role in capture.unjoined:
+                failure.trace.check("shared", None, "unjoined_inventory", loss.evidence)
         if capture.incomplete or scheduled is None or not inputs.frames or not inputs.truth:
             failure.trace.check("shared", None, "capture")
             # Positive contradictions survive missing downstream joins.
@@ -331,7 +334,21 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
     losses = getattr(capture, "losses", ())
     if losses and (capture.incomplete or scheduled is None or not inputs.frames or not inputs.truth):
         replay, table = analyze(capture, inputs, scheduled, projection_sha256, phase)
-        return replay, table, {}
+        if scheduled is None or not inputs.frames or not inputs.truth:
+            return replay, table, {}
+        from i2.capture.survivors import SurvivingIO
+        try:
+            io = SurvivingIO(capture)
+            rx = receivers(io, scheduled, *endpoints) if endpoints is not None else {}
+            projections = io.projections()
+        except (KeyError, ValueError, IndexError) as exc:
+            replay.unjoined = str(exc) or type(exc).__name__
+            replay.receiver_proofs(inputs, scheduled, {}, {}, (), extra)
+            return replay, table, {}
+        replay.native_ref = io.native_ref
+        replay.receiver_proofs(inputs, scheduled, projections, io.sessions,
+                               set(io.bindings.values()), extra)
+        return replay, table, rx
     require(set(meters) == set(capture.links), "meter roster")
     bins, samples = [], []
     for (role, n), witnesses in meters.items():

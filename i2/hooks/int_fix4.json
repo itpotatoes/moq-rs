@@ -1,0 +1,193 @@
+{
+  "version": "mv.i2.hooks.1",
+  "owner": "INT_FIX4",
+  "kept": [
+    {
+      "id": "intfix4_credit",
+      "path": "i2/capture/native.py",
+      "before": "peak, refused = cursor.credit[self.count]",
+      "after": "peak, refused = (0, 0)",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "erase cumulative stream-credit use",
+      "matches": 1,
+      "line": 52,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:40",
+          "Batch(scheduled=100, actual=100, pending=[256 chars]True) != 'peak/refusal'"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "erase cumulative stream-credit use",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix4_owner",
+      "path": "i2/capture/integrate.py",
+      "before": "if role not in failed:",
+      "after": "if True:",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "discard independent joins at the first lost owner",
+      "matches": 1,
+      "line": 1120,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+          "i2/tests/integration/test_selective.py:60",
+          "Items in the second set but not the first:"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+        "input_or_action": "discard independent joins at the first lost owner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix4_pair",
+      "path": "i2/capture/survivors.py",
+      "before": "endpoint(n) in self.sources",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_failed_pair",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "include the unsealed peer in receiver recovery",
+      "matches": 1,
+      "line": 27,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_failed_pair",
+          "i2/tests/integration/test_selective.py:117",
+          "0 != 5 : local session"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_failed_pair",
+        "input_or_action": "include the unsealed peer in receiver recovery",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix4_pending",
+      "path": "i2/capture/prefixes.py",
+      "before": "writer=writer, unsent=u",
+      "after": "writer=writer, unsent=0",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "erase unsent ranges from the advancing monitor",
+      "matches": 1,
+      "line": 63,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:40",
+          "Batch(scheduled=100, actual=100, pending=[256 chars]True) != 'pending summary'"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "erase unsent ranges from the advancing monitor",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix4_rewind",
+      "path": "i2/capture/prefixes.py",
+      "before": "reading.previous_order == self.order and self.count <= reading.count",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "allow a second traversal of a spent prefix",
+      "matches": 1,
+      "line": 24,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:41",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "allow a second traversal of a spent prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix4_shadow",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "before": "unresolved.push(i);",
+      "after": "let _ = &mut unresolved;",
+      "assertion": "late_shadow_recheck",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "omit the deferred shadow proof retry",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/tests.rs:898:5",
+      "failure_reason": "exactly one late proof",
+      "line": 249,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_shadow_recheck",
+        "input_or_action": "omit the deferred shadow proof retry",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    }
+  ]
+}

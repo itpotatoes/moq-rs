@@ -10,6 +10,7 @@ from hashlib import sha256
 from i1.common import digest, encode, integer, require
 from i2 import schema as c
 from . import transport as tx, telemetry as tm
+from .prefixes import Prefixes
 
 
 @dataclass(frozen=True)
@@ -29,10 +30,14 @@ class Reading:
 
     def verify(self, inventory):
         """Use lock-prefix Inventory for tied sample/branch timestamps."""
-        require(self.evidence.valid, "invalid meter batch")
+        cursor = inventory if isinstance(inventory, Prefixes) else None
         prefix = self.order, self.count
         expected = [[0, 0, 0] for _ in range(3)]
-        for p in inventory.polls.values():
+        if cursor is not None:
+            inventory = cursor.inv
+            cursor.advance(self)
+        require(self.evidence.valid, "invalid meter batch")
+        for p in inventory.polls.values() if cursor is None else cursor.polls:
             if self.previous_order < p.start.seq < self.order and p.stage in ("Prefix", "Framing", "Application"):
                 require(p.end_us <= self.actual, "poll after sample")
                 triple = expected[("visual", "tick", "report").index(p.work.logical.media)]
@@ -40,12 +45,19 @@ class Reading:
                 triple[1] += int(p.result == "pending")
                 triple[2] += p.accepted_B
         require(tuple(map(tuple, expected)) == self.writers, "writer interval")
-        credit = tx.credit(inventory.rows[:self.count], inventory.server, inventory.opens, False,
-                           inventory.infrastructure, prefix=True)
+        if cursor is None:
+            credit = tx.credit(inventory.rows[:self.count], inventory.server, inventory.opens, False,
+                               inventory.infrastructure, prefix=True)
+        else:
+            peak, refused = cursor.credit[self.count]
+            credit = dict(peak=peak, refused=refused)
         require(tuple(self.stats["a6"][4:]) == (credit["peak"], credit["refused"]), "peak/refusal")
         pending, known = [], []
         for media, summary in zip(("visual", "tick", "report"), self.stats["pending"], strict=True):
-            totals, spans, _ = inventory.snapshot(self.actual, media, prefix)
+            if cursor is None:
+                totals, spans, _ = inventory.snapshot(self.actual, media, prefix)
+            else:
+                totals, spans = cursor.pending(media)
             known.extend(spans)
             w, u, r = (totals[k] for k in ("writer", "unsent", "retry"))
             require(tuple(map(integer, summary)) == (w, u, r, w+u+r, totals["jobs"]),
@@ -266,6 +278,7 @@ class MeterLog:
         """Independently sealed bounds. A corrupt boundary spoils both adjacent intervals."""
         require((self.monitor_start, self.monitor_end) == (established, terminal), "shutdown bounds")
         batches = []
+        inv = Prefixes(inv) if len(self.readings) > 32 else inv
         for r in self.readings:
             try:
                 batches.append(r.verify(inv))
@@ -289,6 +302,7 @@ class MeterLog:
             inv = self.inventory(direction, jobs, early if early[1] is not None else None)
             result = tx.settlement(inv, cuts, s, proxied)
             fault |= result["status"] == "fault"
+            inv = Prefixes(inv) if len(self.readings) > 32 else inv
             for reading in self.readings:
                 reading.verify(inv)
             return s, result

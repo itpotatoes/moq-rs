@@ -64,7 +64,7 @@
     {
       "id": "successful_open",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 329,
+      "line": 336,
       "before": "self.opened(alias,u64::from(s.id()),id_group)?;",
       "after": "",
       "matches": 1,
@@ -94,7 +94,7 @@
     {
       "id": "raw_accept",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 557,
+      "line": 560,
       "before": "self.event(json!({\"kind\":\"raw_accept\",\"stream\":id}));",
       "after": "",
       "matches": 1,
@@ -109,7 +109,7 @@
     {
       "id": "raw_prefix",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 507,
+      "line": 510,
       "before": "self.event(json!({\"kind\":\"prefix_read\",\"stream\":id}));",
       "after": "",
       "occurrence": 0,
@@ -125,7 +125,7 @@
     {
       "id": "direct_read",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 264,
+      "line": 270,
       "before": "if self.trace.is_some() && self.buffer.is_empty()",
       "after": "if false",
       "matches": 1,
@@ -170,7 +170,7 @@
     {
       "id": "origin",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 337,
+      "line": 340,
       "before": "!Arc::ptr_eq(track,&r.track)",
       "after": "false",
       "matches": 1,
@@ -200,7 +200,7 @@
     {
       "id": "suffix",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 432,
+      "line": 435,
       "before": "if count!=n &&",
       "after": "if false &&",
       "matches": 1,
@@ -230,7 +230,7 @@
     {
       "id": "declared_size",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 143,
+      "line": 146,
       "before": "if self.catalogue.get().and_then(|t|t.get(&key))!=Some(&n)",
       "after": "if false",
       "matches": 1,
@@ -307,7 +307,7 @@
     {
       "id": "observer_correlation",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 123,
+      "line": 125,
       "before": "raw::ConnectionStats::i1_poll(poll,",
       "after": "raw::ConnectionStats::i1_poll(0,",
       "matches": 1,
@@ -369,7 +369,7 @@
     {
       "id": "drain_commit",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 435,
+      "line": 438,
       "before": "self.drained(self.report_alias())?;",
       "after": "",
       "matches": 1,
@@ -384,7 +384,7 @@
     {
       "id": "terminal_evidence",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 527,
+      "line": 530,
       "before": "guard.2=true;",
       "after": "guard.2=false;",
       "matches": 2,
@@ -399,7 +399,7 @@
     {
       "id": "fence_count",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 328,
+      "line": 331,
       "before": "let count=all.get(&alias).map_or(0,|s|s.len() as u64);",
       "after": "let count=0;",
       "matches": 1,
@@ -414,7 +414,7 @@
     {
       "id": "handoff",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 365,
+      "line": 376,
       "before": "\"kind\":\"handoff\"",
       "after": "\"kind\":\"missing_handoff\"",
       "matches": 1,
@@ -429,7 +429,7 @@
     {
       "id": "priority",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 342,
+      "line": 349,
       "before": "\"kind\":\"priority\"",
       "after": "\"kind\":\"missing_priority\"",
       "matches": 1,
@@ -444,7 +444,7 @@
     {
       "id": "stop",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 264,
+      "line": 271,
       "before": "\"kind\":\"stopped\"",
       "after": "\"kind\":\"missing_stop\"",
       "matches": 1,
@@ -519,7 +519,7 @@
     {
       "id": "receiver_inventory",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 363,
+      "line": 366,
       "before": "\"kind\":\"receiver_inventory\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -549,7 +549,7 @@
     {
       "id": "suffix_ledger",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 422,
+      "line": 425,
       "before": "\"kind\":\"report_suffix\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -609,7 +609,7 @@
     {
       "id": "fin_serialization",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 375,
+      "line": 386,
       "before": "let _meter=self.meter.lock().unwrap();",
       "after": "",
       "matches": 1,
@@ -624,7 +624,7 @@
     {
       "id": "gate_poll",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 192,
+      "line": 194,
       "before": "\"kind\":\"gate_poll\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -699,7 +699,7 @@
     {
       "id": "ingress_reservation",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 157,
+      "line": 160,
       "before": "\"kind\":\"declared\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -820,7 +820,7 @@
     {
       "id": "accept_failure",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 548,
+      "line": 551,
       "before": "self.revoke(\"accept failed\");",
       "after": "",
       "matches": 1,
@@ -835,7 +835,7 @@
     {
       "id": "io_abort",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 582,
+      "line": 585,
       "before": "if !self.2{self.0.event",
       "after": "if false{self.0.event",
       "matches": 1,
@@ -850,7 +850,7 @@
     {
       "id": "wake_registration",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 189,
+      "line": 191,
       "before": "gate.wait_writer(key,&w);",
       "after": "",
       "matches": 1,
@@ -882,7 +882,7 @@
     {
       "id": "pressure_commit",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 411,
+      "line": 414,
       "before": "}else if n==120{",
       "after": "}else if false{",
       "matches": 1,
@@ -897,7 +897,7 @@
     {
       "id": "fin",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 248,
+      "line": 255,
       "before": "\"kind\":\"fin\"",
       "after": "\"kind\":\"missing_fin\"",
       "matches": 1,
@@ -912,7 +912,7 @@
     {
       "id": "raw_magic",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 505,
+      "line": 508,
       "before": "if bytes.as_ref()!=[b]",
       "after": "if false",
       "matches": 1,
@@ -957,7 +957,7 @@
     {
       "id": "fence_guard",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 319,
+      "line": 322,
       "before": "self.finished.lock().unwrap().contains(&alias)",
       "after": "false",
       "matches": 1,
@@ -972,7 +972,7 @@
     {
       "id": "peer_identity",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 211,
+      "line": 214,
       "before": "native.remote_address()!=self.peer",
       "after": "false",
       "matches": 1,
@@ -1033,7 +1033,7 @@
     {
       "id": "data_priority_set",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 340,
+      "line": 347,
       "before": "stream.set_priority(installed).map_err(|_|SessionError::Internal)?;",
       "after": "",
       "matches": 1,
@@ -1048,7 +1048,7 @@
     {
       "id": "handoff_readback",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 234,
+      "line": 241,
       "before": "out.stream.as_ref().unwrap().priority().map_err(|_|SessionError::Internal)?",
       "after": "installed",
       "matches": 1,
@@ -1064,7 +1064,7 @@
     {
       "id": "io_error",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 587,
+      "line": 590,
       "before": "if let Err(e)=res{error.get_or_insert(e);}",
       "after": "let _=res;",
       "matches": 1,
@@ -1125,7 +1125,7 @@
     {
       "id": "wt_path",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 199,
+      "line": 202,
       "before": "path==\"/\"",
       "after": "true",
       "matches": 1,
@@ -1140,7 +1140,7 @@
     {
       "id": "wt_query",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 199,
+      "line": 202,
       "before": "query.is_none()",
       "after": "true",
       "matches": 1,
@@ -1155,7 +1155,7 @@
     {
       "id": "wt_protocol",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 199,
+      "line": 202,
       "before": "protocol==Some(\"moqt-16\")",
       "after": "true",
       "matches": 1,
@@ -1170,7 +1170,7 @@
     {
       "id": "controller",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 199,
+      "line": 202,
       "before": "cc==if self.relay {\"cubic\"} else {\"bbr\"}",
       "after": "true",
       "matches": 1,
@@ -1185,7 +1185,7 @@
     {
       "id": "raw_cap",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 470,
+      "line": 473,
       "before": "count<16384",
       "after": "true",
       "matches": 1,
@@ -1200,7 +1200,7 @@
     {
       "id": "raw_duplicate",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 470,
+      "line": 473,
       "before": "self.active.lock().unwrap().insert(id)",
       "after": "true",
       "matches": 1,
@@ -1215,7 +1215,7 @@
     {
       "id": "connection_event",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 207,
+      "line": 210,
       "before": "\"kind\":\"connection\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1245,7 +1245,7 @@
     {
       "id": "control_priority_event",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 126,
+      "line": 129,
       "before": "\"kind\":\"control_priority\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1260,7 +1260,7 @@
     {
       "id": "lookup_event",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 340,
+      "line": 343,
       "before": "\"kind\":\"lookup\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1275,7 +1275,7 @@
     {
       "id": "report_event",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 416,
+      "line": 419,
       "before": "\"kind\":\"report\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1290,7 +1290,7 @@
     {
       "id": "io_stopped_event",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 718,
+      "line": 727,
       "before": "\"kind\":\"io_stopped\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1305,7 +1305,7 @@
     {
       "id": "poll_event",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 154,
+      "line": 156,
       "before": "\"kind\":\"poll\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1350,7 +1350,7 @@
     {
       "id": "done_count",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 67,
+      "line": 70,
       "before": "if count<self.ids.len() as u64",
       "after": "if false",
       "matches": 1,
@@ -1672,7 +1672,7 @@
     {
       "id": "fin_action",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 239,
+      "line": 246,
       "before": "let finished=stream.finish().is_ok();",
       "after": "let finished=true;",
       "matches": 1,
@@ -1733,7 +1733,7 @@
     {
       "id": "observer_join",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 281,
+      "line": 288,
       "before": "\"kind\":\"observer_join\"",
       "after": "\"kind\":\"omitted\"",
       "matches": 1,
@@ -1748,7 +1748,7 @@
     {
       "id": "observer_drain",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 714,
+      "line": 723,
       "before": "if let Err(e)=l.join_observers().await{error.get_or_insert(e);}",
       "after": "",
       "matches": 1,
@@ -1793,7 +1793,7 @@
     {
       "id": "read_control",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 125,
+      "line": 128,
       "before": "let installed=raw::ConnectionStats::i1_take_priority();",
       "after": "let installed=None;",
       "matches": 1,
@@ -1808,7 +1808,7 @@
     {
       "id": "check_grants",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 340,
+      "line": 345,
       "before": "grants[..4]!=[16384;4]",
       "after": "false",
       "matches": 1,
@@ -1824,7 +1824,7 @@
     {
       "id": "check_overflow",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 340,
+      "line": 345,
       "before": " || lost>0",
       "after": "",
       "matches": 1,
@@ -1855,7 +1855,7 @@
     {
       "id": "live_writer",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 156,
+      "line": 158,
       "before": "\"live\":live",
       "after": "\"live\":false",
       "matches": 1,
@@ -1975,7 +1975,7 @@
     {
       "id": "typed_raw",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 451,
+      "line": 454,
       "before": "=>\"integrity\"",
       "after": "=>\"unresolved\"",
       "matches": 1,
@@ -4406,7 +4406,7 @@
     {
       "id": "lite_control_boundary",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 159,
+      "line": 163,
       "before": "if self.buffer.is_empty() {\n            let (result,read_at)",
       "after": "if true {\n            let (result,read_at)",
       "occurrence": 0,
@@ -4422,7 +4422,7 @@
     {
       "id": "lite_control_deadline",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 162,
+      "line": 166,
       "before": "read_at <= link.drain",
       "after": "read_at < link.drain",
       "occurrence": 0,
@@ -4454,7 +4454,7 @@
     {
       "id": "lite_digest",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 60,
+      "line": 64,
       "before": "format!(\"{:x}\",Sha256::digest(bytes))==pin",
       "after": "true",
       "occurrence": 0,
@@ -4470,7 +4470,7 @@
     {
       "id": "lite_role",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 66,
+      "line": 70,
       "before": "p.role==role && ",
       "after": "",
       "occurrence": 0,
@@ -4486,7 +4486,7 @@
     {
       "id": "lite_projection",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 69,
+      "line": 73,
       "before": "role.starts_with('v')==masks.is_some() && ",
       "after": "",
       "occurrence": 0,
@@ -4502,7 +4502,7 @@
     {
       "id": "lite_mask_width",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 70,
+      "line": 74,
       "before": "v.count_ones()==3",
       "after": "true",
       "occurrence": 0,
@@ -4518,7 +4518,7 @@
     {
       "id": "lite_proxy_leg",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 47,
+      "line": 51,
       "before": "self.profile==\"step\" && self.role==\"v0\"",
       "after": "self.profile==\"step\"",
       "occurrence": 0,
@@ -4534,7 +4534,7 @@
     {
       "id": "lite_pressure_table",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 50,
+      "line": 54,
       "before": "(30..120).flat_map",
       "after": "(31..120).flat_map",
       "occurrence": 0,
@@ -4550,7 +4550,7 @@
     {
       "id": "lite_alias_join",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 109,
+      "line": 113,
       "before": "(true,None)=>(1..66)",
       "after": "(true,None)=>(3..66)",
       "occurrence": 0,
@@ -4566,7 +4566,7 @@
     {
       "id": "lite_reverse_retire",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 110,
+      "line": 114,
       "before": "(true,Some(_))=>vec![66]",
       "after": "(true,Some(_))=>vec![]",
       "occurrence": 0,
@@ -4582,7 +4582,7 @@
     {
       "id": "lite_source_serve",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 179,
+      "line": 183,
       "before": "h.serve_accepted(reader)",
       "after": "async move{let _hold=(h,reader);std::future::pending::<Result<()>>().await}",
       "occurrence": 0,
@@ -4598,7 +4598,7 @@
     {
       "id": "lite_viewer_attest",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 158,
+      "line": 162,
       "before": "fanout::attest(link.clone(),reader,self.table.clone(),p.t0_us,p.pictures)",
       "after": "async move{let _hold=reader;std::future::pending::<Result<()>>().await}",
       "occurrence": 0,
@@ -4614,7 +4614,7 @@
     {
       "id": "lite_persistent_subscribe",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 157,
+      "line": 161,
       "before": "leases.push(lease);",
       "after": "drop(lease);",
       "occurrence": 0,
@@ -4630,7 +4630,7 @@
     {
       "id": "lite_reverse_publish",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 162,
+      "line": 166,
       "before": "checked(self.owner.spawn(\"publish\",reports.serve()))?;",
       "after": "drop(reports);",
       "occurrence": 0,
@@ -4646,7 +4646,7 @@
     {
       "id": "lite_relay_ingress",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 142,
+      "line": 146,
       "before": "self.owner.upstream(link.clone(),&mut sub,core).await?;",
       "after": "drop(core);",
       "occurrence": 0,
@@ -4662,7 +4662,7 @@
     {
       "id": "lite_relay_downstream",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 145,
+      "line": 149,
       "before": "self.owner.downstream(link.clone(),&mut publisher,&mut sub,core).await?;",
       "after": "drop(core);",
       "occurrence": 0,
@@ -4678,7 +4678,7 @@
     {
       "id": "lite_keep_error",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 118,
+      "line": 122,
       "before": "if first.is_ok()",
       "after": "if first.is_err()",
       "occurrence": 0,
@@ -4838,7 +4838,7 @@
     {
       "id": "lite_buffer",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 128,
+      "line": 132,
       "before": "\"buffered\":self.buffer.len()",
       "after": "\"buffered\":1",
       "occurrence": 0,
@@ -4950,7 +4950,7 @@
     {
       "id": "lite_bootstrap",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 75,
+      "line": 79,
       "before": "\"read\":read,\"parsed\":parsed",
       "after": "\"read\":parsed,\"parsed\":read",
       "occurrence": 0,
@@ -4966,7 +4966,7 @@
     {
       "id": "lite_setup_allowance",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 81,
+      "line": 85,
       "before": "at<=p.t0_us-2_000_000",
       "after": "at<=p.t0_us",
       "occurrence": 0,
@@ -4982,7 +4982,7 @@
     {
       "id": "lite_arm_id",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 86,
+      "line": 90,
       "before": "run==p.run && ",
       "after": "",
       "occurrence": 0,
@@ -4998,7 +4998,7 @@
     {
       "id": "lite_arm_time",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 86,
+      "line": 90,
       "before": "at<p.t0_us",
       "after": "at<=p.t0_us",
       "occurrence": 0,
@@ -5014,7 +5014,7 @@
     {
       "id": "lite_arm_stamp",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 87,
+      "line": 91,
       "before": "\"t0\":p.t0_us",
       "after": "\"t0\":at",
       "occurrence": 0,
@@ -5030,7 +5030,7 @@
     {
       "id": "lite_drain",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 43,
+      "line": 47,
       "before": "self.end()+3_000_000",
       "after": "self.end()+2_000_000",
       "occurrence": 0,
@@ -6134,7 +6134,7 @@
     {
       "id": "lite_fin_return",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 162,
+      "line": 166,
       "before": "read_at <= link.drain",
       "after": "link.now() <= link.drain",
       "occurrence": 0,
@@ -6150,7 +6150,7 @@
     {
       "id": "lite_fin_event",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 163,
+      "line": 167,
       "before": "\"kind\":\"control_eof\",\"cursor\":self.cursor,\n                    \"read_at\":read_at",
       "after": "\"kind\":\"control_eof\",\"cursor\":self.cursor,\n                    \"read_at\":0",
       "occurrence": 0,
@@ -6166,7 +6166,7 @@
     {
       "id": "lite_eof_span",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 128,
+      "line": 132,
       "before": "\"read_at\":read_at,\"buffered\"",
       "after": "\"read_at\":0,\"buffered\"",
       "occurrence": 0,
@@ -6182,7 +6182,7 @@
     {
       "id": "lite_raw_cursor",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 131,
+      "line": 135,
       "before": "link.raw_progress(id,self.cursor);",
       "after": "",
       "occurrence": 0,
@@ -6198,7 +6198,7 @@
     {
       "id": "lite_raw_drain",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 481,
+      "line": 484,
       "before": "self.draining.send_replace(true);",
       "after": "",
       "occurrence": 0,
@@ -6214,7 +6214,7 @@
     {
       "id": "lite_rx_terminal",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 525,
+      "line": 528,
       "before": "\"drain_stop\":drained",
       "after": "\"drain_stop\":false",
       "occurrence": 0,
@@ -6230,7 +6230,7 @@
     {
       "id": "lite_write_wake",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 293,
+      "line": 300,
       "before": "_=Self::wait(&self.draining)",
       "after": "_=std::future::pending::<()>()",
       "occurrence": 0,
@@ -6278,7 +6278,7 @@
     {
       "id": "lite_pressure_handler",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 393,
+      "line": 396,
       "before": "self.drain_reports(reader,t0,n,None).await",
       "after": "Ok(0)",
       "occurrence": 0,
@@ -6310,7 +6310,7 @@
     {
       "id": "lite_pressure_drain",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 186,
+      "line": 190,
       "before": "l.pressure_reports(r,t,n).await",
       "after": "{let _hold=(l,r);std::future::pending::<Result<usize>>().await}",
       "occurrence": 0,
@@ -6326,7 +6326,7 @@
     {
       "id": "lite_lease_acquire",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 156,
+      "line": 160,
       "before": "\"kind\":\"lease\",\"id\":lease.id",
       "after": "\"kind\":\"other\",\"id\":lease.id",
       "occurrence": 0,
@@ -6342,7 +6342,7 @@
     {
       "id": "lite_lease_release",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 104,
+      "line": 108,
       "before": "\"kind\":\"lease\",\"id\":id",
       "after": "\"kind\":\"other\",\"id\":id",
       "occurrence": 0,
@@ -6358,7 +6358,7 @@
     {
       "id": "lite_lease_clear",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 257,
+      "line": 261,
       "before": "s.release();",
       "after": "",
       "occurrence": 0,
@@ -6374,7 +6374,7 @@
     {
       "id": "lite_retire_alias",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 255,
+      "line": 259,
       "before": "retain(&mut status,s.sub.i1_retire(alias).map_err(Into::into));",
       "after": "",
       "occurrence": 0,
@@ -6390,7 +6390,7 @@
     {
       "id": "lite_final_sample",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 271,
+      "line": 275,
       "before": "retain(&mut status,s.final_sample());",
       "after": "",
       "occurrence": 0,
@@ -6406,7 +6406,7 @@
     {
       "id": "lite_connection_end",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 272,
+      "line": 276,
       "before": "\"kind\":\"connection_end\"",
       "after": "\"kind\":\"omitted\"",
       "occurrence": 0,
@@ -6422,7 +6422,7 @@
     {
       "id": "lite_inventory",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 259,
+      "line": 263,
       "before": "retain(&mut status,s.link.receiver_inventory().map_err(Into::into));",
       "after": "",
       "occurrence": 0,
@@ -6438,7 +6438,7 @@
     {
       "id": "lite_production",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 231,
+      "line": 235,
       "before": "status=work.produce(p,&self.table,self.core.as_ref(),&self.observer.sink).await;",
       "after": "drop(work);status=Err(anyhow!(\"schedule\"));",
       "occurrence": 0,
@@ -6454,7 +6454,7 @@
     {
       "id": "lite_production_error",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 231,
+      "line": 235,
       "before": "status=work.produce",
       "after": "let _=work.produce",
       "occurrence": 0,
@@ -6470,7 +6470,7 @@
     {
       "id": "lite_owner_shutdown",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 242,
+      "line": 246,
       "before": "retain(&mut status,checked(self.owner.shutdown(p.drain()+1_700_000).await));",
       "after": "drop(self.owner);",
       "occurrence": 0,
@@ -6486,7 +6486,7 @@
     {
       "id": "lite_settle",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 285,
+      "line": 289,
       "before": "let result=network::settle(socket,cut,role,sink,deadline,dir);",
       "after": "let result=Ok::<(),anyhow::Error>(());",
       "occurrence": 0,
@@ -6502,7 +6502,7 @@
     {
       "id": "lite_production_end",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 233,
+      "line": 237,
       "before": "\"kind\":\"production_end\"",
       "after": "\"kind\":\"absent\"",
       "occurrence": 0,
@@ -6518,7 +6518,7 @@
     {
       "id": "lite_settlement_end",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 286,
+      "line": 290,
       "before": "\"kind\":\"settlement_end\"",
       "after": "\"kind\":\"absent\"",
       "occurrence": 0,
@@ -6582,7 +6582,7 @@
     {
       "id": "lite_withheld_run",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 293,
+      "line": 297,
       "before": "as_deref().ok()==Some(run)",
       "after": "is_ok()",
       "occurrence": 0,
@@ -6598,7 +6598,7 @@
     {
       "id": "lite_withheld_event",
       "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-      "line": 294,
+      "line": 298,
       "before": "\"kind\":\"setup_withheld\"",
       "after": "\"kind\":\"other\"",
       "occurrence": 0,
@@ -7798,7 +7798,7 @@
     {
       "id": "lite_drain_signal",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 693,
+      "line": 702,
       "before": "l.signal_drain();",
       "after": "",
       "occurrence": 0,
@@ -7814,7 +7814,7 @@
     {
       "id": "lite_reader_proof",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 572,
+      "line": 575,
       "before": "self.drained_io.send_replace(true);",
       "after": "",
       "occurrence": 0,
@@ -7918,7 +7918,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 273,
+      "line": 280,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:599:9",
       "failure_reason": "assertion `left == right` failed: inclusive D reset stays fatal"
@@ -7934,7 +7934,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 273,
+      "line": 280,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:597:9",
       "failure_reason": "assertion `left == right` failed: unexplained reset stays fatal"
@@ -7998,7 +7998,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 123,
+      "line": 127,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:636:9",
       "failure_reason": "unproved reset rejected"
@@ -8014,7 +8014,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 124,
+      "line": 128,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:604:9",
       "failure_reason": "assertion `left == right` failed: short validated suffix"
@@ -8030,7 +8030,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "killed",
-      "line": 513,
+      "line": 516,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/tests.rs:838:5",
       "failure_reason": "local drain marked"
@@ -8046,7 +8046,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 515,
+      "line": 518,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:601:9",
       "failure_reason": "post-D reset preserved receiver"
@@ -8062,7 +8062,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 525,
+      "line": 528,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:610:9",
       "failure_reason": "peer reset terminal"
@@ -8078,7 +8078,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 432,
+      "line": 435,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:604:9",
       "failure_reason": "assertion `left == right` failed: short validated suffix"
@@ -8094,7 +8094,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 422,
+      "line": 425,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:612:9",
       "failure_reason": "suffix evidence"
@@ -8110,7 +8110,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 489,
+      "line": 492,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:604:9",
       "failure_reason": "assertion `left == right` failed: short validated suffix"
@@ -8254,7 +8254,7 @@
       "control_batch": "lite_fix2/rust1",
       "control_keys": "lite_control",
       "result": "pending_merge",
-      "line": 404,
+      "line": 407,
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:604:9",
       "failure_reason": "assertion `left == right` failed: short validated suffix"
@@ -11962,7 +11962,7 @@
     {
       "id": "int2a_closed",
       "path": "i2/capture/integrate.py",
-      "line": 1296,
+      "line": 1313,
       "matches": 1,
       "occurrence": 0,
       "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
@@ -11995,7 +11995,7 @@
     {
       "id": "int2a_cost",
       "path": "i2/integration.py",
-      "line": 293,
+      "line": 296,
       "matches": 1,
       "occurrence": 0,
       "before": "enumerate((\"B\", \"datagrams\"))",
@@ -12028,7 +12028,7 @@
     {
       "id": "int2a_cut",
       "path": "i2/capture/integrate.py",
-      "line": 1030,
+      "line": 1031,
       "matches": 1,
       "occurrence": 0,
       "before": "for name in (\"deadline\", \"O\", \"D\"):",
@@ -12094,7 +12094,7 @@
     {
       "id": "int2a_fifo",
       "path": "i2/capture/integrate.py",
-      "line": 899,
+      "line": 900,
       "matches": 1,
       "occurrence": 0,
       "before": "self.fifo[role, x[\"index\"]][\"id\"] == next",
@@ -12127,7 +12127,7 @@
     {
       "id": "int2a_first",
       "path": "i2/integration.py",
-      "line": 373,
+      "line": 390,
       "matches": 1,
       "occurrence": 0,
       "before": "first = picked.get(table[\"attempt\"].slot)",
@@ -12160,7 +12160,7 @@
     {
       "id": "int2a_handoff",
       "path": "i2/capture/integrate.py",
-      "line": 1231,
+      "line": 1248,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"priority\"] == priorities[sid][\"installed\"] and",
@@ -12193,7 +12193,7 @@
     {
       "id": "int2a_ingress",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 712,
+      "line": 721,
       "matches": 1,
       "occurrence": 0,
       "before": "if l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}",
@@ -12219,7 +12219,7 @@
     {
       "id": "int2a_io_join",
       "path": "i2/capture/integrate.py",
-      "line": 1293,
+      "line": 1310,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
@@ -12278,7 +12278,7 @@
     {
       "id": "int2a_lookup",
       "path": "i2/capture/integrate.py",
-      "line": 1322,
+      "line": 1339,
       "matches": 1,
       "occurrence": 0,
       "before": "and b.incarnation == x[\"inc\"]",
@@ -12370,7 +12370,7 @@
     {
       "id": "int2a_owner",
       "path": "i2/capture/integrate.py",
-      "line": 1113,
+      "line": 1130,
       "matches": 1,
       "occurrence": 0,
       "before": "starts == ends and all(v == 1",
@@ -12403,7 +12403,7 @@
     {
       "id": "int2a_panel",
       "path": "i2/integration.py",
-      "line": 271,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "ledger.append(\"score\", artifact, raw, write=write)",
@@ -12488,7 +12488,7 @@
     {
       "id": "int2a_projection",
       "path": "i2/integration.py",
-      "line": 229,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "projection_sha256=projection_sha256)",
@@ -12580,7 +12580,7 @@
     {
       "id": "int2a_reader",
       "path": "i2/capture/integrate.py",
-      "line": 771,
+      "line": 772,
       "matches": 1,
       "occurrence": 0,
       "before": "read[\"cursor\"] <= end-length < end <= read[\"cursor\"]+read[\"length\"]",
@@ -12613,7 +12613,7 @@
     {
       "id": "int2a_removal",
       "path": "i2/capture/integrate.py",
-      "line": 1245,
+      "line": 1262,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"opens\"] == values(\"open\", \"alias\")[x[\"id\"]]",
@@ -12804,7 +12804,7 @@
     {
       "id": "int2a_setup",
       "path": "i2/capture/integrate.py",
-      "line": 1287,
+      "line": 1304,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
@@ -12870,7 +12870,7 @@
     {
       "id": "int2a_span",
       "path": "i2/capture/integrate.py",
-      "line": 1319,
+      "line": 1336,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(observed) == Counter(actual)",
@@ -12903,7 +12903,7 @@
     {
       "id": "int2a_sub_job",
       "path": "i2/capture/integrate.py",
-      "line": 1240,
+      "line": 1257,
       "matches": 1,
       "occurrence": 0,
       "before": "require((w.attempt_seq, w.logical.tier) ==",
@@ -12936,7 +12936,7 @@
     {
       "id": "int2a_terminal",
       "path": "i2/capture/integrate.py",
-      "line": 1312,
+      "line": 1329,
       "matches": 1,
       "occurrence": 0,
       "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
@@ -12995,7 +12995,7 @@
     {
       "id": "int2a_validator",
       "path": "i2/capture/integrate.py",
-      "line": 1300,
+      "line": 1317,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
@@ -13028,7 +13028,7 @@
     {
       "id": "int2a_visible",
       "path": "i2/capture/integrate.py",
-      "line": 1327,
+      "line": 1344,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
@@ -13218,7 +13218,7 @@
       "occurrence": 0,
       "reason": "lose the control prefix finding at normalization",
       "matches": 1,
-      "line": 345,
+      "line": 346,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_unpaired_response",
@@ -13467,7 +13467,7 @@
       "occurrence": 0,
       "reason": "accept a missing monitor with balanced counts",
       "matches": 1,
-      "line": 1162,
+      "line": 1179,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
@@ -13782,7 +13782,7 @@
       "occurrence": 0,
       "reason": "omit the visual child inventory",
       "matches": 1,
-      "line": 1206,
+      "line": 1223,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -13815,7 +13815,7 @@
       "occurrence": 0,
       "reason": "drop early disposal at the native capture bridge",
       "matches": 1,
-      "line": 910,
+      "line": 911,
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Capture.test_native_ingress",
@@ -14107,7 +14107,7 @@
       "occurrence": 0,
       "reason": "ignore absent subscription leases",
       "matches": 1,
-      "line": 1203,
+      "line": 1220,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14140,7 +14140,7 @@
       "occurrence": 0,
       "reason": "omit the engineering stop when deriving a damaged production prefix",
       "matches": 1,
-      "line": 231,
+      "line": 234,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_production_prefix",
@@ -14173,7 +14173,7 @@
       "occurrence": 0,
       "reason": "ignore omitted physical offer evidence",
       "matches": 1,
-      "line": 527,
+      "line": 528,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14234,7 +14234,7 @@
       "occurrence": 0,
       "reason": "ignore permission timestamp changes",
       "matches": 1,
-      "line": 1188,
+      "line": 1205,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14300,7 +14300,7 @@
       "occurrence": 0,
       "reason": "reuse completion as validation",
       "matches": 1,
-      "line": 505,
+      "line": 506,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14460,7 +14460,7 @@
       "occurrence": 0,
       "reason": "drop all observer stops",
       "matches": 1,
-      "line": 1216,
+      "line": 1233,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14493,7 +14493,7 @@
       "occurrence": 0,
       "reason": "deny a matched peer terminal and accepted prefix",
       "matches": 1,
-      "line": 398,
+      "line": 399,
       "failure_sites": [
         [
           "i2.tests.integration.test_final.Final.test_control_bins",
@@ -14526,7 +14526,7 @@
       "occurrence": 0,
       "reason": "claim verified treatment from empty journals",
       "matches": 1,
-      "line": 213,
+      "line": 216,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_local",
@@ -14677,6 +14677,199 @@
       "owner": "INT_FIX3"
     },
     {
+      "id": "intfix4_credit",
+      "path": "i2/capture/native.py",
+      "before": "peak, refused = cursor.credit[self.count]",
+      "after": "peak, refused = (0, 0)",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "erase cumulative stream-credit use",
+      "matches": 1,
+      "line": 52,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:40",
+          "Batch(scheduled=100, actual=100, pending=[256 chars]True) != 'peak/refusal'"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "erase cumulative stream-credit use",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
+      "id": "intfix4_owner",
+      "path": "i2/capture/integrate.py",
+      "before": "if role not in failed:",
+      "after": "if True:",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "discard independent joins at the first lost owner",
+      "matches": 1,
+      "line": 1120,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+          "i2/tests/integration/test_selective.py:60",
+          "Items in the second set but not the first:"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_broken_inventory",
+        "input_or_action": "discard independent joins at the first lost owner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
+      "id": "intfix4_pair",
+      "path": "i2/capture/survivors.py",
+      "before": "endpoint(n) in self.sources",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_failed_pair",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "include the unsealed peer in receiver recovery",
+      "matches": 1,
+      "line": 27,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_failed_pair",
+          "i2/tests/integration/test_selective.py:117",
+          "0 != 5 : local session"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_failed_pair",
+        "input_or_action": "include the unsealed peer in receiver recovery",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
+      "id": "intfix4_pending",
+      "path": "i2/capture/prefixes.py",
+      "before": "writer=writer, unsent=u",
+      "after": "writer=writer, unsent=0",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "erase unsent ranges from the advancing monitor",
+      "matches": 1,
+      "line": 63,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:40",
+          "Batch(scheduled=100, actual=100, pending=[256 chars]True) != 'pending summary'"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "erase unsent ranges from the advancing monitor",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
+      "id": "intfix4_rewind",
+      "path": "i2/capture/prefixes.py",
+      "before": "reading.previous_order == self.order and self.count <= reading.count",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_selective.Selective.test_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "allow a second traversal of a spent prefix",
+      "matches": 1,
+      "line": 24,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_selective.Selective.test_prefixes",
+          "i2/tests/integration/test_selective.py:41",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_selective.Selective.test_prefixes",
+        "input_or_action": "allow a second traversal of a spent prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
+      "id": "intfix4_shadow",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "before": "unresolved.push(i);",
+      "after": "let _ = &mut unresolved;",
+      "assertion": "late_shadow_recheck",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "omit the deferred shadow proof retry",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/tests.rs:898:5",
+      "failure_reason": "exactly one late proof",
+      "line": 249,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_shadow_recheck",
+        "input_or_action": "omit the deferred shadow proof retry",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "owner": "INT_FIX4"
+    },
+    {
       "id": "intfix_answers",
       "path": "i2/capture/integrate.py",
       "before": "values(\"sub_response\", \"id\") == Counter",
@@ -14685,7 +14878,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1176,
+      "line": 1193,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -14850,7 +15043,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 260,
+      "line": 263,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -14883,7 +15076,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1156,
+      "line": 1173,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -14949,7 +15142,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 340,
+      "line": 357,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_analysis",
@@ -14982,7 +15175,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 292,
+      "line": 295,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_cost",
@@ -15015,7 +15208,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1074,
+      "line": 1075,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
@@ -15175,7 +15368,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 375,
+      "line": 392,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -15208,7 +15401,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 897,
+      "line": 898,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -15274,7 +15467,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 897,
+      "line": 898,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -15429,7 +15622,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1225,
+      "line": 1242,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15495,7 +15688,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1190,
+      "line": 1207,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15617,7 +15810,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1185,
+      "line": 1202,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -15685,7 +15878,7 @@
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:828:5",
       "failure_reason": "tick took meter before admission guard",
-      "line": 200,
+      "line": 202,
       "reason": "take the meter without the admission guard",
       "result": "pending_merge",
       "dependency": {
@@ -15876,7 +16069,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1173,
+      "line": 1190,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15939,7 +16132,7 @@
       "matches": 1,
       "failure_at": "moq-transport/src/session/wiring/output.rs:888:9",
       "failure_reason": "assertion `left == right` failed: physical permission after meter wait",
-      "line": 173,
+      "line": 175,
       "reason": "reuse the pre-meter dispatch timestamp",
       "result": "pending_merge",
       "dependency": {
@@ -15998,7 +16191,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1183,
+      "line": 1200,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16125,7 +16318,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 568,
+      "line": 569,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -16158,7 +16351,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1193,
+      "line": 1210,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16224,7 +16417,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 460,
+      "line": 461,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reentry",
@@ -16257,7 +16450,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1175,
+      "line": 1192,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16455,7 +16648,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 707,
+      "line": 708,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
@@ -16587,7 +16780,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 468,
+      "line": 469,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_wire",
@@ -25471,7 +25664,7 @@
     {
       "id": "w2_continuation",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 203,
+      "line": 219,
       "matches": 1,
       "occurrence": 0,
       "before": "checked(owner.lock().unwrap().finish_anchor(i))?;",
@@ -25497,7 +25690,7 @@
     {
       "id": "w2_controller",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 248,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "owners.into_iter().enumerate()",
@@ -25887,7 +26080,7 @@
     {
       "id": "w2_driver_fault",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 185,
+      "line": 201,
       "matches": 1,
       "occurrence": 0,
       "before": "retain(&mut self.status,checked(writers));",
@@ -25913,7 +26106,7 @@
     {
       "id": "w2_driver_owners",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 174,
+      "line": 180,
       "matches": 1,
       "occurrence": 0,
       "before": "while let Some((i,registration))=rx.recv().await{",
@@ -26461,7 +26654,7 @@
     {
       "id": "w2_hold_call",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 126,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
       "before": "barrier.as_ref().filter(|b|b.matches(key))",
@@ -27139,7 +27332,7 @@
     {
       "id": "w2_physical_tick",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 114,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "retain(&mut status,media::emit(&ticks,obj,stamp));",
@@ -27165,7 +27358,7 @@
     {
       "id": "w2_picture",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 123,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "p.generation(&sink,None,\"picture\",i,stamp);",
@@ -27373,7 +27566,7 @@
     {
       "id": "w2_queue",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 187,
+      "line": 203,
       "matches": 1,
       "occurrence": 0,
       "before": "self.queues[v].try_send((j/3,registration)).is_err()",
@@ -27607,7 +27800,7 @@
     {
       "id": "w2_report_commit",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 148,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "let result=checked(relay.lock().unwrap().receive_report(v,wire,local,bytes,read,refs.clone()))?;",
@@ -27685,7 +27878,7 @@
     {
       "id": "w2_role_seal",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 202,
+      "line": 218,
       "matches": 1,
       "occurrence": 0,
       "before": "if let Some(t)=wait{until(t).await;}",
@@ -28309,7 +28502,7 @@
     {
       "id": "w2_tick_event",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 113,
+      "line": 117,
       "matches": 1,
       "occurrence": 0,
       "before": "plan.generation(&record,None,\"tick\",j,stamp);",
@@ -28491,7 +28684,7 @@
     {
       "id": "w2_timers",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 221,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "if !a1{events.push",
@@ -28855,7 +29048,7 @@
     {
       "id": "w2_worker_finish",
       "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
-      "line": 195,
+      "line": 211,
       "matches": 1,
       "occurrence": 0,
       "before": "settle(self.tasks,self.status).await",
@@ -29219,7 +29412,7 @@
     {
       "id": "w3_control",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 258,
+      "line": 261,
       "matches": 1,
       "occurrence": 0,
       "before": "let local=self.sub_control(msg)",
@@ -29531,7 +29724,7 @@
     {
       "id": "w3_control_stamp",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 246,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "row[\"order\"]=json!(o)",
@@ -29713,7 +29906,7 @@
     {
       "id": "w3_dupe",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 151,
+      "line": 154,
       "matches": 1,
       "occurrence": 0,
       "before": "self.dynamic().is_some() && store.0.contains(&key)",
@@ -29999,7 +30192,7 @@
     {
       "id": "w3_fin_end",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 247,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "self.terminal_span(\"Finish\",order,end,id",
@@ -30025,7 +30218,7 @@
     {
       "id": "w3_fin_source",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 372,
+      "line": 383,
       "matches": 1,
       "occurrence": 0,
       "before": "self.sub_poll(alias,key,None,|order,_|out.finish(Some(order)))?",
@@ -30181,7 +30374,7 @@
     {
       "id": "w3_idcap",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 303,
+      "line": 306,
       "matches": 1,
       "occurrence": 0,
       "before": "history.len()>=16384",
@@ -30207,7 +30400,7 @@
     {
       "id": "w3_incarnation",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 306,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "id as usize+1",
@@ -30339,7 +30532,7 @@
     {
       "id": "w3_join_row",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 621,
+      "line": 624,
       "matches": 1,
       "occurrence": 0,
       "before": "\"kind\":\"io_join\",\"work\":work,\"inline\":true",
@@ -30601,7 +30794,7 @@
     {
       "id": "w3_poll",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 150,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "\"crosses_D\":end>link.drain",
@@ -30627,7 +30820,7 @@
     {
       "id": "w3_poll_span",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 152,
+      "line": 154,
       "matches": 1,
       "occurrence": 0,
       "before": "\"accepted\":if stage==Stage::Open{0}else{accepted}",
@@ -30705,7 +30898,7 @@
     {
       "id": "w3_prefix",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 344,
+      "line": 351,
       "matches": 1,
       "occurrence": 0,
       "before": "self.before_prefix(out.key).await?;",
@@ -30861,7 +31054,7 @@
     {
       "id": "w3_raw_reset",
       "path": "moq-transport/src/session/wiring/sub/input.rs",
-      "line": 66,
+      "line": 69,
       "matches": 1,
       "occurrence": 0,
       "before": "serve::ServeError::Closed(c.into_inner())",
@@ -31017,7 +31210,7 @@
     {
       "id": "w3_refuse_register",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 57,
+      "line": 60,
       "matches": 1,
       "occurrence": 0,
       "before": "if self.refused{return Err",
@@ -31459,7 +31652,7 @@
     {
       "id": "w3_revoke_gate",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 178,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "self.revoke_sub(cause);",
@@ -31615,7 +31808,7 @@
     {
       "id": "w3_setup_after",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 232,
+      "line": 235,
       "matches": 1,
       "occurrence": 0,
       "before": "o.at_us<self.drain-17_000_000",
@@ -31641,7 +31834,7 @@
     {
       "id": "w3_setup_loss",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 238,
+      "line": 241,
       "matches": 1,
       "occurrence": 0,
       "before": "if lost_setup {self.revoke",
@@ -31693,7 +31886,7 @@
     {
       "id": "w3_setup_visual",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 233,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
       "before": "Message::PublishDone(d)=>self.dynamic().is_none() || d.id<=self.report_alias()",
@@ -31745,7 +31938,7 @@
     {
       "id": "w3_startup",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 604,
+      "line": 607,
       "matches": 1,
       "occurrence": 0,
       "before": "names.into_iter().map(|name|l.task_permit(name))",
@@ -31771,7 +31964,7 @@
     {
       "id": "w3_stop_code",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 223,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "serve::ServeError::Closed(code.into_inner()).into()",
@@ -31875,7 +32068,7 @@
     {
       "id": "w3_task_inline",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 610,
+      "line": 613,
       "matches": 1,
       "occurrence": 0,
       "before": "self.children.push(Box::pin(work));",
@@ -31901,7 +32094,7 @@
     {
       "id": "w3_task_join",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 627,
+      "line": 630,
       "matches": 1,
       "occurrence": 0,
       "before": "        self.abort_all();\n        self.permits.clear();",
@@ -32421,7 +32614,7 @@
     {
       "id": "w4_accept_quiescence",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 461,
+      "line": 466,
       "matches": 1,
       "occurrence": 0,
       "before": "if m.accept_stop.is_some(){",
@@ -32447,7 +32640,7 @@
     {
       "id": "w4_accept_required",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 483,
+      "line": 488,
       "matches": 1,
       "occurrence": 0,
       "before": "open!=0 || m.accept_stop.is_none()",
@@ -32473,7 +32666,7 @@
     {
       "id": "w4_accept_result",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 458,
+      "line": 463,
       "matches": 1,
       "occurrence": 0,
       "before": "(\"accept\"|\"read\",\"ok\")",
@@ -32499,7 +32692,7 @@
     {
       "id": "w4_accept_stop",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 445,
+      "line": 450,
       "matches": 1,
       "occurrence": 0,
       "before": "m.accept_stop=Some(at);",
@@ -32551,7 +32744,7 @@
     {
       "id": "w4_activate_meter",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 419,
+      "line": 424,
       "matches": 1,
       "occurrence": 0,
       "before": "m.i2=true;",
@@ -32603,7 +32796,7 @@
     {
       "id": "w4_all_inventories",
       "path": "i2/capture/native.py",
-      "line": 237,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "and self.end_summary and self.actual",
@@ -33389,7 +33582,7 @@
     {
       "id": "w4_monitor_final",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 333,
+      "line": 338,
       "matches": 1,
       "occurrence": 0,
       "before": "sample(end,true)?;",
@@ -33415,7 +33608,7 @@
     {
       "id": "w4_monitor_lifetime",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 326,
+      "line": 331,
       "matches": 1,
       "occurrence": 0,
       "before": "if slot<=edge {",
@@ -33441,7 +33634,7 @@
     {
       "id": "w4_monitor_proof",
       "path": "i2/capture/native.py",
-      "line": 267,
+      "line": 279,
       "matches": 1,
       "occurrence": 0,
       "before": "(self.monitor_start, self.monitor_end) == (established, terminal)",
@@ -33474,7 +33667,7 @@
     {
       "id": "w4_monitor_skip",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 328,
+      "line": 333,
       "matches": 1,
       "occurrence": 0,
       "before": "skip(slot,missed);",
@@ -33526,7 +33719,7 @@
     {
       "id": "w4_native_batch",
       "path": "i2/capture/native.py",
-      "line": 163,
+      "line": 175,
       "matches": 1,
       "occurrence": 0,
       "before": "s[\"ranges\"] == len(self.ranges)",
@@ -33592,7 +33785,7 @@
     {
       "id": "w4_native_final_fence",
       "path": "i2/capture/native.py",
-      "line": 195,
+      "line": 207,
       "matches": 1,
       "occurrence": 0,
       "before": "self.readings[-1].evidence.valid",
@@ -33625,7 +33818,7 @@
     {
       "id": "w4_native_pending_set",
       "path": "i2/capture/native.py",
-      "line": 54,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "sorted(known) == sorted(self.ranges)",
@@ -33658,7 +33851,7 @@
     {
       "id": "w4_native_session",
       "path": "i2/capture/native.py",
-      "line": 140,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"session\"] == expected",
@@ -33691,7 +33884,7 @@
     {
       "id": "w4_native_tail_loss",
       "path": "i2/capture/native.py",
-      "line": 196,
+      "line": 208,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"lost\"] == 0 and len(self.tail)",
@@ -33724,7 +33917,7 @@
     {
       "id": "w4_native_terminal",
       "path": "i2/capture/native.py",
-      "line": 253,
+      "line": 265,
       "matches": 1,
       "occurrence": 0,
       "before": "(reading.actual, reading.order) < retired[sid]",
@@ -33842,7 +34035,7 @@
     {
       "id": "w4_poll_cursor",
       "path": "i2/capture/transport.py",
-      "line": 273,
+      "line": 277,
       "matches": 1,
       "occurrence": 0,
       "before": "p.offered_B <= job.size-accepted",
@@ -33875,7 +34068,7 @@
     {
       "id": "w4_polls",
       "path": "i2/capture/transport.py",
-      "line": 274,
+      "line": 278,
       "matches": 1,
       "occurrence": 0,
       "before": "(p.result == \"progress\") == (p.accepted_B > 0)",
@@ -34376,7 +34569,7 @@
     {
       "id": "w4_raw_cursor",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 468,
+      "line": 473,
       "matches": 1,
       "occurrence": 0,
       "before": "r.0!=cursor",
@@ -34402,7 +34595,7 @@
     {
       "id": "w4_raw_end",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 483,
+      "line": 488,
       "matches": 1,
       "occurrence": 0,
       "before": "!m.i2 || open!=0",
@@ -34428,7 +34621,7 @@
     {
       "id": "w4_read_return",
       "path": "moq-transport/src/session/reader.rs",
-      "line": 114,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "Ok(None)=>(\"eof\",0,\"fin\")",
@@ -34942,7 +35135,7 @@
     {
       "id": "w4_report_request",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 429,
+      "line": 434,
       "matches": 1,
       "occurrence": 0,
       "before": "self.viewer==Some(0) && request==18",
@@ -37085,7 +37278,7 @@
     {
       "id": "w4_settle_disposal",
       "path": "i2/capture/native.py",
-      "line": 284,
+      "line": 297,
       "matches": 1,
       "occurrence": 0,
       "before": "tail.ref if tail else None",
@@ -37300,7 +37493,7 @@
     {
       "id": "w4_source_digest",
       "path": "i2/capture/native.py",
-      "line": 318,
+      "line": 332,
       "matches": 1,
       "occurrence": 0,
       "before": "role, seq, digest(encode(values))",
@@ -37333,7 +37526,7 @@
     {
       "id": "w4_source_seal",
       "path": "i2/capture/native.py",
-      "line": 309,
+      "line": 323,
       "matches": 1,
       "occurrence": 0,
       "before": "file_digest(f, \"sha256\").hexdigest() == seal_hash",
@@ -38170,7 +38363,7 @@
     {
       "id": "w4_tm_bounds",
       "path": "i2/capture/native.py",
-      "line": 275,
+      "line": 288,
       "matches": 1,
       "occurrence": 0,
       "before": "batches[-1].actual >= terminal",
@@ -38533,7 +38726,7 @@
     {
       "id": "w4_transport_abandon",
       "path": "i2/capture/transport.py",
-      "line": 371,
+      "line": 375,
       "matches": 1,
       "occurrence": 0,
       "before": "job.abandon_us <= at",
@@ -38566,7 +38759,7 @@
     {
       "id": "w4_transport_accepted",
       "path": "i2/capture/transport.py",
-      "line": 363,
+      "line": 367,
       "matches": 1,
       "occurrence": 0,
       "before": "p.end_us <= at:",
@@ -38731,7 +38924,7 @@
     {
       "id": "w4_transport_credit_disposal",
       "path": "i2/capture/transport.py",
-      "line": 120,
+      "line": 124,
       "matches": 1,
       "occurrence": 0,
       "before": "disposed or not (live or waits)",
@@ -38764,7 +38957,7 @@
     {
       "id": "w4_transport_credit_max",
       "path": "i2/capture/transport.py",
-      "line": 75,
+      "line": 77,
       "matches": 1,
       "occurrence": 0,
       "before": "(n, limit) == (next_id[direction], maximum[direction])",
@@ -38797,7 +38990,7 @@
     {
       "id": "w4_transport_credit_refused",
       "path": "i2/capture/transport.py",
-      "line": 86,
+      "line": 88,
       "matches": 1,
       "occurrence": 0,
       "before": "(tag == 2) == (n >= limit)",
@@ -38830,7 +39023,7 @@
     {
       "id": "w4_transport_cut",
       "path": "i2/capture/transport.py",
-      "line": 349,
+      "line": 353,
       "matches": 1,
       "occurrence": 0,
       "before": "if when > at:",
@@ -38863,7 +39056,7 @@
     {
       "id": "w4_transport_deltas",
       "path": "i2/capture/transport.py",
-      "line": 327,
+      "line": 331,
       "matches": 1,
       "occurrence": 0,
       "before": "9: \"ack\"",
@@ -38896,7 +39089,7 @@
     {
       "id": "w4_transport_fault",
       "path": "i2/capture/transport.py",
-      "line": 429,
+      "line": 433,
       "matches": 1,
       "occurrence": 0,
       "before": "any(n for n in live)",
@@ -38962,7 +39155,7 @@
     {
       "id": "w4_transport_overload",
       "path": "i2/capture/transport.py",
-      "line": 436,
+      "line": 440,
       "matches": 1,
       "occurrence": 0,
       "before": "terminal == \"settled\" and bool(queued)",
@@ -38995,7 +39188,7 @@
     {
       "id": "w4_transport_pending",
       "path": "i2/capture/transport.py",
-      "line": 387,
+      "line": 391,
       "matches": 1,
       "occurrence": 0,
       "before": "totals[\"jobs\"]) and",
@@ -39028,7 +39221,7 @@
     {
       "id": "w4_transport_proof",
       "path": "i2/capture/transport.py",
-      "line": 421,
+      "line": 425,
       "matches": 1,
       "occurrence": 0,
       "before": "cut == inv.cut(cut.media)",
@@ -39061,7 +39254,7 @@
     {
       "id": "w4_transport_range_ack",
       "path": "i2/capture/transport.py",
-      "line": 202,
+      "line": 206,
       "matches": 1,
       "occurrence": 0,
       "before": "self.retry = minus(self.retry, x, y)",
@@ -39094,7 +39287,7 @@
     {
       "id": "w4_transport_range_contiguous",
       "path": "i2/capture/transport.py",
-      "line": 179,
+      "line": 183,
       "matches": 1,
       "occurrence": 0,
       "before": "a == self.end",
@@ -39127,7 +39320,7 @@
     {
       "id": "w4_transport_range_limit",
       "path": "i2/capture/transport.py",
-      "line": 192,
+      "line": 196,
       "matches": 1,
       "occurrence": 0,
       "before": "b <= self.sent and tag in (8, 9)",
@@ -39160,7 +39353,7 @@
     {
       "id": "w4_transport_range_poll",
       "path": "i2/capture/transport.py",
-      "line": 359,
+      "line": 363,
       "matches": 1,
       "occurrence": 0,
       "before": "p.start.at_us <= at < p.end_us",
@@ -39193,7 +39386,7 @@
     {
       "id": "w4_transport_range_reset",
       "path": "i2/capture/transport.py",
-      "line": 206,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "if self.released or self.reset:",
@@ -39226,7 +39419,7 @@
     {
       "id": "w4_transport_range_union",
       "path": "i2/capture/transport.py",
-      "line": 195,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "self.retry = union(self.retry, a, b)",
@@ -39292,7 +39485,7 @@
     {
       "id": "w4_transport_unsettled",
       "path": "i2/capture/transport.py",
-      "line": 427,
+      "line": 431,
       "matches": 1,
       "occurrence": 0,
       "before": "None in required",
@@ -39358,7 +39551,7 @@
     {
       "id": "w4_tx_a6",
       "path": "i2/capture/native.py",
-      "line": 168,
+      "line": 180,
       "matches": 1,
       "occurrence": 0,
       "before": "len(s[\"a6\"]) == 6",
@@ -39391,7 +39584,7 @@
     {
       "id": "w4_tx_a6_counters",
       "path": "i2/capture/native.py",
-      "line": 45,
+      "line": 54,
       "matches": 1,
       "occurrence": 0,
       "before": "tuple(self.stats[\"a6\"][4:]) == (credit[\"peak\"], credit[\"refused\"])",
@@ -39424,7 +39617,7 @@
     {
       "id": "w4_tx_early",
       "path": "i2/capture/native.py",
-      "line": 240,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
       "before": "terminal and isinstance(terminal[0], c.Ref) and terminal[0] != self.disposal.ref\n                    and terminal[0].role == self.role and 0 <= terminal[1] <= self.disposal.at",
@@ -39457,7 +39650,7 @@
     {
       "id": "w4_tx_early_cut",
       "path": "i2/capture/transport.py",
-      "line": 375,
+      "line": 379,
       "matches": 1,
       "occurrence": 0,
       "before": "accepted and at <= self.through",
@@ -39490,7 +39683,7 @@
     {
       "id": "w4_tx_fence",
       "path": "i2/capture/native.py",
-      "line": 293,
+      "line": 307,
       "matches": 1,
       "occurrence": 0,
       "before": "                reading.verify(inv)\n            return s, result",
@@ -39523,7 +39716,7 @@
     {
       "id": "w4_tx_gate",
       "path": "i2/capture/transport.py",
-      "line": 438,
+      "line": 442,
       "matches": 1,
       "occurrence": 0,
       "before": "gate_complete=not missing and terminal == \"settled\"",
@@ -39556,7 +39749,7 @@
     {
       "id": "w4_tx_infra",
       "path": "i2/capture/transport.py",
-      "line": 97,
+      "line": 99,
       "matches": 1,
       "occurrence": 0,
       "before": "stream in infrastructure, \"unregistered",
@@ -39589,7 +39782,7 @@
     {
       "id": "w4_tx_live",
       "path": "i2/capture/native.py",
-      "line": 286,
+      "line": 299,
       "matches": 1,
       "occurrence": 0,
       "before": "fault = bool(any(balances.get(k) for k in live))",
@@ -39622,7 +39815,7 @@
     {
       "id": "w4_tx_lock_seq",
       "path": "i2/capture/transport.py",
-      "line": 245,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "ordinal > lock, \"Quinn ordinal\"",
@@ -39655,7 +39848,7 @@
     {
       "id": "w4_tx_member",
       "path": "i2/capture/transport.py",
-      "line": 95,
+      "line": 97,
       "matches": 1,
       "occurrence": 0,
       "before": "member not in acquired",
@@ -39688,7 +39881,7 @@
     {
       "id": "w4_tx_missing_d",
       "path": "i2/capture/transport.py",
-      "line": 432,
+      "line": 436,
       "matches": 1,
       "occurrence": 0,
       "before": "None if missing else amount",
@@ -39721,7 +39914,7 @@
     {
       "id": "w4_tx_offer_tie",
       "path": "i2/capture/transport.py",
-      "line": 317,
+      "line": 321,
       "matches": 1,
       "occurrence": 0,
       "before": "job.offered_us, job.offer_order, w",
@@ -39754,7 +39947,7 @@
     {
       "id": "w4_tx_open_id",
       "path": "i2/capture/transport.py",
-      "line": 89,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
       "before": "poll not in seen and isinstance(p, c.Poll)",
@@ -39787,7 +39980,7 @@
     {
       "id": "w4_tx_ordinal",
       "path": "i2/capture/transport.py",
-      "line": 304,
+      "line": 308,
       "matches": 1,
       "occurrence": 0,
       "before": "len(set(ordinals)) == len(ordinals)",
@@ -39820,7 +40013,7 @@
     {
       "id": "w4_tx_poll_tie",
       "path": "i2/capture/transport.py",
-      "line": 323,
+      "line": 327,
       "matches": 1,
       "occurrence": 0,
       "before": "p.end_us, p.start.seq, w",
@@ -39853,7 +40046,7 @@
     {
       "id": "w4_tx_prefix",
       "path": "i2/capture/native.py",
-      "line": 33,
+      "line": 34,
       "matches": 1,
       "occurrence": 0,
       "before": "self.order, self.count",
@@ -39886,7 +40079,7 @@
     {
       "id": "w4_tx_release",
       "path": "i2/capture/transport.py",
-      "line": 166,
+      "line": 170,
       "matches": 1,
       "occurrence": 0,
       "before": "if not self.reset and not (self.fin_ack",
@@ -39919,7 +40112,7 @@
     {
       "id": "w4_tx_release_fin",
       "path": "i2/capture/transport.py",
-      "line": 166,
+      "line": 170,
       "matches": 1,
       "occurrence": 0,
       "before": "self.fin_ack and self.sent == self.end",
@@ -39952,7 +40145,7 @@
     {
       "id": "w4_tx_release_full",
       "path": "i2/capture/transport.py",
-      "line": 167,
+      "line": 171,
       "matches": 1,
       "occurrence": 0,
       "before": "self.ack == [(0, self.end)]",
@@ -39985,7 +40178,7 @@
     {
       "id": "w4_tx_resend",
       "path": "i2/capture/transport.py",
-      "line": 183,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "a < self.sent and not any(x <= a < b <= y for x, y in self.queued)",
@@ -40018,7 +40211,7 @@
     {
       "id": "w4_tx_stream",
       "path": "i2/capture/transport.py",
-      "line": 92,
+      "line": 94,
       "matches": 1,
       "occurrence": 0,
       "before": "p.stream == (stream if tag == 1 else None)",
@@ -40051,7 +40244,7 @@
     {
       "id": "w4_tx_stream_binding",
       "path": "i2/capture/transport.py",
-      "line": 298,
+      "line": 302,
       "matches": 1,
       "occurrence": 0,
       "before": "if p.stage != \"Open\"), \"unbound",
@@ -40084,7 +40277,7 @@
     {
       "id": "w4_tx_terminal",
       "path": "i2/capture/transport.py",
-      "line": 430,
+      "line": 434,
       "matches": 1,
       "occurrence": 0,
       "before": "queued = sum(t[\"unsent\"]+t[\"retry\"] for t in final)",
@@ -40117,7 +40310,7 @@
     {
       "id": "w4_tx_wait",
       "path": "i2/capture/transport.py",
-      "line": 119,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "not waits, \"unterminated",
@@ -40150,7 +40343,7 @@
     {
       "id": "w4_tx_writer",
       "path": "i2/capture/transport.py",
-      "line": 429,
+      "line": 433,
       "matches": 1,
       "occurrence": 0,
       "before": "any(t[\"writer\"] for t in final)",
@@ -40183,7 +40376,7 @@
     {
       "id": "w4_tx_writer_progress",
       "path": "i2/capture/native.py",
-      "line": 42,
+      "line": 47,
       "matches": 1,
       "occurrence": 0,
       "before": "tuple(map(tuple, expected)) == self.writers",
@@ -40315,7 +40508,7 @@
     {
       "id": "w4_writer_accept",
       "path": "i2/capture/native.py",
-      "line": 233,
+      "line": 245,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"stream\"], x[\"accepted\"]) == (p.stream, p.accepted_B)",
@@ -40348,7 +40541,7 @@
     {
       "id": "w4_writer_all",
       "path": "i2/capture/native.py",
-      "line": 220,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "inv.polls.keys() == self.polls.keys()",
@@ -40381,7 +40574,7 @@
     {
       "id": "w4_writer_id",
       "path": "i2/capture/native.py",
-      "line": 225,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"lock_order\"], x[\"start\"]",
@@ -40414,7 +40607,7 @@
     {
       "id": "w4_writer_offer",
       "path": "i2/capture/native.py",
-      "line": 219,
+      "line": 231,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == self.offers",
@@ -40447,7 +40640,7 @@
     {
       "id": "w4_writer_open",
       "path": "i2/capture/native.py",
-      "line": 230,
+      "line": 242,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"accepted\"] == int(p.result == \"acquired\")",
@@ -40480,7 +40673,7 @@
     {
       "id": "w4_writer_poll_seq",
       "path": "i2/capture/native.py",
-      "line": 113,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "pid == len(self.polls)+1",
@@ -40513,7 +40706,7 @@
     {
       "id": "w4_writer_state",
       "path": "i2/capture/native.py",
-      "line": 234,
+      "line": 246,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"result\"] == result",
@@ -64823,7 +65016,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "755e7a15885eca4cb5a78b52bc64c04f044b467121f55346d958fd2dbad45c83",
+  "inventory_sha256": "d2c6eac39c29c3dfd3ee31551805b5d85a7560cb047fbdbe29a15c7b02d6ba62",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i2/analysis/adapter.py": "6db927d45ae8b2bb53ff36cef2659eab93f4bb5ddc8468a1aa117f4c94264d5c",
@@ -64834,23 +65027,25 @@
     "i2/analysis/report.py": "84444de3d3d5724788ab6fb3ec5d801ea2e7a1897137284440c1a4f59f00b55e",
     "i2/analysis/score.py": "8c4afb71df7f07704163754631f3003e4209c44010dc83cba2bb202a7f9cd4e2",
     "i2/capture/burst.py": "8de8237299980bb41c02927e66ca79c3e19e73b06f98399934b8502d6201fcb4",
-    "i2/capture/integrate.py": "7eb6c3526f23a99b52ff0d980e9e7f7a7ebc5d31da44ebb4c0a3d41990c2c7c8",
+    "i2/capture/integrate.py": "5e26bfe6ea860357a35bb7127c5f9fbc09bfe5cfe9c31b48bce1ccfeaf4cd439",
     "i2/capture/loss.py": "009c15e7bfdccf177d6858ea168be008c944e61becb61367525eaa71f0ed9d98",
-    "i2/capture/native.py": "035a3073863ca6ab4d1e3b2db7581ca14385f6f71994aec0cd59b7d6bcfeee63",
+    "i2/capture/native.py": "2389bc502a307c7dff6637916516fbfcdebe3e2f6205fa2b802d37278a9c57bc",
+    "i2/capture/prefixes.py": "a3a20918d3a66bb7d33ede6c7bb16b4039f8573d48bda7803ae9c1fd3dee23f1",
     "i2/capture/quinn.py": "c5fd595594e389ea4a6b2410dfde2fac34aecad676d728cee1a75f1c32b18a01",
     "i2/capture/receiver.py": "9a98272599448c2da20b911b76a9b6094ce6fb0cefc6b0d0db8c9f6ea9448c36",
     "i2/capture/safety.py": "424c79490ab2a098f591307c05035117f3b05c6da5aaa04be03da23b36082abe",
     "i2/capture/storage.py": "e0d21e458a1d18b11166eed217396ea6fda378aa3a16be02283c1ec56c85d5a8",
+    "i2/capture/survivors.py": "fc1cf1086c42a6e3efb1de62840a9c1491af8970f3e8b19eb0ddc40429f301a4",
     "i2/capture/telemetry.py": "744fd24d2cc4c9cebe9550797f30efb6aac8aead433aaf4ac52e2965c6e5593e",
-    "i2/capture/transport.py": "08dc660429adf594ec7f86292b3fa9b0a37fad3b681aae9069a0fbab1d45f2d2",
+    "i2/capture/transport.py": "44a2c231114578ef1f83527dc901bd94c43970d08dda7c3021b324331e5b8ff5",
     "i2/contracts/codec.py": "52621a9499e22a52061170627a71172be28b624b8dd2c5e2a5c48134e6dca3f5",
     "i2/contracts/dispatch.py": "e9d2be6608dc3ab47e84d6f29856dbc521025f8f3189e4851d401bb20c84b0f1",
     "i2/contracts/evidence.py": "aae387a5a305eb0ac13f0873b5a6b6bb3326c7a5d94dccc8f20d21ba2208170c",
     "i2/contracts/inputs.py": "c09b6df256e1a77b87caf5f3d2ea09ee7c1d97fede00f4084011de2ddf134c9b",
     "i2/contracts/wire.py": "dbc73c8c3afa32a84724de8a7aab2af3e4994c91a053a7da01c9e8ede9b29810",
     "i2/cursor.py": "e4598b8b2c6f50b3aa1b6f28ff2324384630afb8fd4919ae7579bfd51724b8ba",
-    "i2/hook_merge.py": "2e7f370ebafd1e566d09be34ced7599d27e6678fc0272dada954ba15c7e1a794",
-    "i2/integration.py": "80177777a31f1bedbb5b9da6eb9d339234754ede82825a0a4caac87542f16b9b",
+    "i2/hook_merge.py": "1a427cf74e6b64ef877ffa7526f7a9927a42a3e4324a88536d06b8441c51a080",
+    "i2/integration.py": "cb8f9835b4260884f9ba3104577c30fe051df04cc04825beaf21cf2a7ded34ae",
     "i2/link/media.py": "8ed17c097573cde3df6f07e116e8b8a39a79bc05fdc283dedbe86f98191f21ac",
     "i2/link/protocol.py": "8514b629de663bcb5d8a402ea62b65b630f063d844cac59a47b6213a38ff9eff",
     "i2/link/replay.py": "0f3f5ca2b237931158e7a77ccf1d31992124a730ac5620444758cb3bf25b6671",
@@ -64864,7 +65059,7 @@
     "i2/replay/choice.py": "cec232ee7f0b7f3af349bfccf1e50b35f8ad723598877a1b9be98dfbf3db01d4",
     "i2/replay/evidence.py": "fddb74aeb99712904cfe31b529a00101a83311e1ca81439b312e7666e09da9ab",
     "i2/replay/link.py": "ecf069f40811c10e79c0a13e52921cc2ce34b5015f3a5588c1403d116b536574",
-    "i2/replay/loss.py": "71d2d47ba3518257ba2e6c162f3b201c97feee58d24b7cd66c810c8396e41143",
+    "i2/replay/loss.py": "10b7249e18a662ff303097f0406f1caf63c43fb33520ae0d6e167cc05b2eea8b",
     "i2/replay/meter.py": "52136b6c16730187bd74a5ffb6a2d148f398a7dd4a1cfe70d2da8faea5995eb5",
     "i2/replay/sub.py": "af32ea29b3101f53ab34998872a00cc00257c0f7a1b97178d9ac4354403eea3d",
     "i2/replay/timing.py": "2ee88e1afd9f63afa9a4b6793ca9c04607a128501e8a6b141efa6ead8e2db672",
@@ -64881,13 +65076,17 @@
     "i2/tests/capture/probe.rs": "a4102df991b57fa19fa0b9a905e1d5e76ed2b4460987715631b8df72954af204",
     "i2/tests/capture/test_capture.py": "833b765a4c9de5e1cbc59a76ba9f68ac0b58b73523c05f7a4fb1f3d946f716b7",
     "i2/tests/contract/test_contract.py": "e19994e2be7331bc4f69c91638d507b093056be920dde65eb64ccf55a334fddf",
+    "i2/tests/integration/joined.py": "625102415f0fe7cb7ed7f4d6859504f4352f02a8333727cb5469da7df77a8b53",
+    "i2/tests/integration/production.py": "0979b921b82786f846e732c22d30231bb07a5eadc3688bc6bc3113fdc48ca928",
     "i2/tests/integration/sub_controls.py": "aa948a09bee3db66f3aa60a5a50c76e54ef697b2f73193ab4b94b6ecd711249e",
     "i2/tests/integration/test_accounting.py": "af81c2f511057a9f06b6f0f0dbf276969d35c1b1dd9070b149fb176f1fa4a491",
     "i2/tests/integration/test_capture_bridge.py": "bb7fb8849cba660e5e6f2e2540bab2ad3252ef316d1e63faabebda3a023bc74c",
     "i2/tests/integration/test_final.py": "f4f1ce81f630203e847378580d0256755ac24bfc3d6c70e6467a7eeb4cc65f2d",
-    "i2/tests/integration/test_join.py": "90a6d13c332a2ff8eea561c9e1498255bdd34e588a63ff5752efa1cbe1f537c8",
+    "i2/tests/integration/test_join.py": "ffe080ab4d74d79336c67d66650802a0546138e3dd7f8a5767bec3bc37193dda",
     "i2/tests/integration/test_link.py": "6735103e9db5ad190aa0b220358b47a56f12e1169ac180413cc9dcf39b48c447",
     "i2/tests/integration/test_recorder.py": "21bb18a9b571959300f0ed770f18d248850d495f4e9bb9496378fccde690f0b9",
+    "i2/tests/integration/test_selective.py": "0e64cf32786f7e69419f62209e2fd871fddcbef6c38443f9f1f3dfda0e8adf93",
+    "i2/tests/integration/witness.py": "112a936e862d32c42cbd199bdbbe0561a833d2778ca34c52e46322c6a0143e7d",
     "i2/tests/link/__init__.py": "4dcccda88327025f815e30907bafae12690aae7edf9b2482fd03d4b90d33f367",
     "i2/tests/link/fixtures.py": "f625f4af5da6285ef8380d51bb52dac3b18d9825794c0369be5976bf98b203aa",
     "i2/tests/link/test_fixes.py": "1bab8c328cf2be7b8801ed09151f9f0ad3e0435d68fa43bafdbd463febddee32",
@@ -64926,20 +65125,20 @@
     "moq-transport/src/serve/track.rs": "0e47cad4bfb4878ffc5188a4605f279597107df584b5263efbf89dfb0c37a55a",
     "moq-transport/src/session/mod.rs": "a4591853054f84bae0790c0070d785c98ae2a8cd0def8fe734e04893fddc930c",
     "moq-transport/src/session/publisher.rs": "c0d99eeb621af268d0d97ecb50574db47946ee7696b8fd38d559e1d37cee17be",
-    "moq-transport/src/session/reader.rs": "51b91c5abe8fdeecbff54df850d0d7b97c0947300bccb071ad5fe71f3fb7c5b4",
+    "moq-transport/src/session/reader.rs": "5cc2ccb5f4c1e8af95ae49d95b7f03b56871b0286e87bfaab9aa97f504918af0",
     "moq-transport/src/session/request_id.rs": "1d7bd15122094b8ca33e2da1636d8e0015e7a8c5a8251fab6fb71852098aca41",
     "moq-transport/src/session/subscriber.rs": "ba9432abe4cfd57f9dece5c8ade529ab79727be382cecbff68cceef8e27eddbd",
-    "moq-transport/src/session/wiring/meter.rs": "048b7840bc78576de74ccc0e0bd2db1bb5cb86414002865a30034e892a6de408",
-    "moq-transport/src/session/wiring/output.rs": "edaad88c6921ef44a00f18e63c032f80986b69d0e216eafe932bd0fa6ae86d24",
+    "moq-transport/src/session/wiring/meter.rs": "2131f1009a4d85a628c4c30b39d6152c09af014acc86dfd9a7aaae8e29207e6b",
+    "moq-transport/src/session/wiring/output.rs": "80fdf1822438e5045bd7da807c416d02921e4c52e7704e9915260acc25fb7b4e",
     "moq-transport/src/session/wiring/sub/barrier.rs": "d993cd71800561e18294c87474d7e7e209362f4764e60874e46fedfb592c72ba",
-    "moq-transport/src/session/wiring/sub/input.rs": "bce7a4ef7defdb1952b0ab416ed30e24c3bd72fae0fe38ef91abb1397547e20e",
+    "moq-transport/src/session/wiring/sub/input.rs": "b42b156534f5d5176fc5b904d8cede1955e3603b5e9e9f7e19a76ddc997b89cd",
     "moq-transport/src/session/wiring/sub/mod.rs": "b560baf0a4d5713238515c9bef4d699496fa3cb3f8aac34ef541f1982a7982b6",
     "moq-transport/src/session/wiring/sub/relay.rs": "9ab376ce54d48f907e151fa904059ff98b8cd2060d1045de41c6ba77eae725a9",
     "moq-transport/src/session/wiring/sub/setup.rs": "76c920bdcffbf4c6b9a5bd7b155f7fd7c3c2410738a9f7f4e1ea160e42c96a58",
     "moq-transport/src/session/wiring/sub/viewer.rs": "87766d753532aaa22dca218b4340b5b84905834a4f0c814fa30042f44cbe1362",
-    "moq-transport/src/session/wiring.rs": "12fa9103e49416c2a72c112c98b81ed3435cb609f93d013c266f53fd276c28ed",
+    "moq-transport/src/session/wiring.rs": "d5a8a82ea30170d3761ab2f57c961dd9af569659beddccf3f4b2258a274f764a",
     "skew-moq-spike/src/bin/i1_role/controller/barrier.rs": "14b6084af58013556d2a2a31a41b492e1535d3ac78cdad51ae2c050070b47b2e",
-    "skew-moq-spike/src/bin/i1_role/controller/mod.rs": "12ceb6889532e70c38eafa946cc86dfe58b129afed83b0b3efeb3009b88ea581",
+    "skew-moq-spike/src/bin/i1_role/controller/mod.rs": "56b47552b8db1f4f1a284d815f2828cd5452a260bb68e760bfc5bc520b9c45ac",
     "skew-moq-spike/src/bin/i1_role/integrated/data.rs": "96aab67d7a8ae16ce76ada2f2d246abb3a285b56c26a62551dde99f8b67ff960",
     "skew-moq-spike/src/bin/i1_role/integrated/mod.rs": "90e1fab4a2e5b36f858cce58e27607442a3bee19ba51eb1f50b0b7d9d5439a02",
     "skew-moq-spike/src/bin/i1_role/media.rs": "f645e7ff4ef545bfd224ebc643cb2926dbde1d96c39d585f63f18dc0c213591b",

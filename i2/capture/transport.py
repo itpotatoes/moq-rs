@@ -56,7 +56,7 @@ class Fault(ValueError):
     """Contradiction in a complete transport trajectory."""
 
 
-def credit(rows, server, polls, disposed, infrastructure=(), cancellations=None, *, prefix=False):
+def credit(rows, server, polls, disposed, infrastructure=(), cancellations=None, *, prefix=False, history=None):
     """Join Open poll IDs to W3 Polls and unlabelled successes to registered
     WT/MoQT stream IDs. A pending wait requires acquisition or a dated end.
     """
@@ -67,6 +67,8 @@ def credit(rows, server, polls, disposed, infrastructure=(), cancellations=None,
     seen, acquired = set(), set()
     buffers = defaultdict(Buffer)
     for at, poll, tag, raw, n, limit, value, _ in rows:
+        if history is not None:
+            history.append((peak, refused))
         if tag in (4, 6, 7, 8, 9, 10):
             buffers[raw].apply(tag, n, limit, value)
         if tag > 4:
@@ -110,6 +112,8 @@ def credit(rows, server, polls, disposed, infrastructure=(), cancellations=None,
             next_id[direction] += 1
             uni += direction
             peak = max(peak, uni)
+    if history is not None:
+        history.append((peak, refused))
     if not prefix:
         require(seen == set(polls) and infra == set(infrastructure), "open inventory")
         for member, end in (cancellations or {}).items():

@@ -287,6 +287,9 @@ class Integrated(TestCase):
         self.assertFalse({"missing_accept", "missing_job", "schedule_missing"} & {x.witness for x in replay.checks})
 
     def test_reentry(self):
+        # Negative control. Stopping at six pictures against a full ledger
+        # and decoding direct loopback controls with no carrier lag must
+        # remain detectable. Production.test_joined closes all three gaps.
         from collections import Counter
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -304,6 +307,7 @@ class Integrated(TestCase):
                 self.assertEqual(len(replay.wire.intervals), 12)
                 self.assertEqual(Counter(r.witness for r in replay.checks)["control_delay"], 24)
                 self.assertEqual(Counter(r.witness for r in replay.checks)["decision_evidence"], 1242)
+                self.assertEqual(Counter(r.witness for r in replay.checks)["missing_catalogue"], 414)
                 self.assertFalse({"group_offer", "first_ready", "reentry_work", "physical_charges",
                                   "fifo_binding", "control_chain"} & {r.witness for r in replay.checks})
                 adds = table["diagnostic"]["subscription"]["transitions"]
