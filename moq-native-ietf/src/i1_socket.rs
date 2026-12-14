@@ -37,8 +37,41 @@ pub struct Fence {
     pub peers:BTreeMap<SocketAddr,Peer>, pub errors:u64, pub batches:u64,
     pub stopped:bool, pub overflow:bool, pub truncated:u64,
     peer_cut:std::collections::BTreeSet<SocketAddr>,
+    pub windows:Option<Windows>,
+}
+/// Physical return-time cut. A delayed snapshot never supplies an earlier D.
+#[derive(Clone,Debug,Default)]
+pub struct Windows {
+    pub t0:u64, pub drain:u64, pub last:u64,
+    pub bins:BTreeMap<(SocketAddr,i64,bool),Peer>,
+}
+
+#[derive(Copy,Clone)]
+enum Side { Sent, Read, Unread, Deferred, Failed, Post }
+
+impl Peer {
+    fn add(&mut self,kind:Side,len:usize,stride:usize){
+        match kind {
+            Side::Sent=>&mut self.sent, Side::Read=>&mut self.read,
+            Side::Unread=>&mut self.unread, Side::Deferred=>&mut self.deferred,
+            Side::Failed=>&mut self.failed, Side::Post=>&mut self.post,
+        }.add(len,stride);
+    }
 }
 impl Fence {
+    fn account(&mut self,at:u64,addr:SocketAddr,kind:Side,len:usize,stride:usize) {
+        let Some(peer)=self.peer(addr) else{return};
+        peer.add(kind,len,stride);
+        if let Some(w)=self.windows.as_mut(){
+            let bin=(at as i128-w.t0 as i128).div_euclid(100_000);
+            if at<w.last || !(-200..=250).contains(&bin){
+                self.overflow=true;
+                return;
+            }
+            w.last=at;
+            w.bins.entry((addr,bin as i64,at<=w.drain)).or_default().add(kind,len,stride);
+        }
+    }
     fn peer(&mut self,addr:SocketAddr)->Option<&mut Peer>{
         if !addr.ip().is_loopback() || (!self.peers.contains_key(&addr) && self.peers.len()>=8){
             self.overflow=true;
@@ -52,13 +85,11 @@ impl Fence {
         Ok(())
     }
     fn receive(&mut self,meta:&[RecvMeta],drain:bool){
+        let at=now();
         self.sequence+=1;
         self.batches+=1;
         for item in meta{
-            if let Some(p)=self.peer(item.addr){
-                let counter=if drain{&mut p.unread}else{&mut p.read};
-                counter.add(item.len,item.stride);
-            }
+            self.account(at,item.addr,if drain{Side::Unread}else{Side::Read},item.len,item.stride);
         }
     }
 }
@@ -84,6 +115,13 @@ impl Socket {
     /// Construct immediately after bind, before creating the endpoint. Supply
     /// this same socket via Config::with_socket_wrapper and retain a fence handle.
     pub fn arm(bound:&std::net::UdpSocket)->io::Result<Arc<Self>>{
+        Self::arm_inner(bound,None)
+    }
+    pub fn arm_i2(bound:&std::net::UdpSocket,t0:u64,drain:u64)->io::Result<Arc<Self>>{
+        if drain<=t0{return Err(io::ErrorKind::InvalidInput.into());}
+        Self::arm_inner(bound,Some(Windows{t0,drain,..Default::default()}))
+    }
+    fn arm_inner(bound:&std::net::UdpSocket,windows:Option<Windows>)->io::Result<Arc<Self>>{
         if !bound.local_addr()?.ip().is_loopback() || !bound.local_addr()?.is_ipv4(){
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -92,7 +130,7 @@ impl Socket {
         let state=UdpSocketState::new((&socket).into())?;
         let io=UdpSocket::from_std(socket)?;
         let (inode,drops)=identity(&io)?;
-        let arm=Fence{inode,drops,at:now(),..Default::default()};
+        let arm=Fence{inode,drops,at:now(),windows,..Default::default()};
         Ok(Arc::new(Self{io,state,totals:Mutex::new(arm.clone()),arm}))
     }
     /// The caller holds the common leg fence while stopping the peer receiver.
@@ -160,11 +198,9 @@ impl AsyncUdpSocket for Socket {
         let deferred=matches!(&result,Err(e) if e.kind()==io::ErrorKind::WouldBlock);
         let stopped=s.peer_cut.contains(&t.destination);
         s.sequence+=1;
-        if let Some(p)=s.peer(t.destination){
-            let stat=if deferred{&mut p.deferred}else if result.is_err(){&mut p.failed}
-                else if stopped{&mut p.post}else{&mut p.sent};
-            stat.add(t.contents.len(),t.segment_size.unwrap_or(0));
-        }
+        let kind=if deferred{Side::Deferred}else if result.is_err(){Side::Failed}
+            else if stopped || s.stopped{Side::Post}else{Side::Sent};
+        s.account(now(),t.destination,kind,t.contents.len(),t.segment_size.unwrap_or(0));
         result
     }
     fn poll_recv(&self,cx:&mut Context<'_>,bufs:&mut [IoSliceMut<'_>],meta:&mut [RecvMeta])->Poll<io::Result<usize>>{
@@ -250,4 +286,20 @@ mod tests {
         assert_eq!(f.peers.len(),8);
         assert!(f.overflow);
     }
+}
+
+#[test]
+fn w4_socket_cut(){
+    let addr="127.0.0.1:47800".parse().unwrap();
+    let mut f=Fence{windows:Some(Windows{t0:100,drain:100100,..Default::default()}),..Default::default()};
+    f.account(99,addr,Side::Deferred,10,0);
+    f.account(100100,addr,Side::Sent,2410,1200);
+    f.account(100101,addr,Side::Post,23,0);
+    let b=&f.windows.as_ref().unwrap().bins;
+    assert_eq!(b[&(addr,-1,true)].deferred.bytes,10);
+    assert_eq!(b[&(addr,1,true)].sent.datagrams,3);
+    assert_eq!(b[&(addr,1,true)].sent.short_bytes,10);
+    assert_eq!(b[&(addr,1,false)].post.bytes,23);
+    f.account(100100,addr,Side::Read,5,0);
+    assert!(f.overflow);
 }

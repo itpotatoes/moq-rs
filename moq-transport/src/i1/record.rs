@@ -34,14 +34,15 @@ fn create(path:&Path)->Result<File>{
 // Whole-record admission, byte-packed slots. A line of at most WIDTH bytes
 // crosses at most one slot boundary. Reserve the second slot and its wake
 // before touching the tail. A failed enqueue leaves only complete records.
-struct Slot{len:usize,bytes:[u8;WIDTH]}
+struct Slot<const W:usize>{len:usize,bytes:[u8;W]}
 #[derive(Default)]
-struct State{
+struct State<const W:usize>{
+    encoded:u64,
     attempted:BTreeMap<String,u64>,
-    n:u64,bytes:usize,slots:VecDeque<Slot>,high:usize,peak:usize,
+    n:u64,bytes:usize,slots:VecDeque<Slot<W>>,high:usize,peak:usize,
     loss:Option<Value>, closed:bool,
 }
-impl State{
+impl<const W:usize> State<W>{
     fn put(&mut self,tx:&mpsc::SyncSender<bool>,role:&str,cap:u64,mut row:Value){
         self.n+=1;
         let at=row["at"].as_u64();
@@ -55,10 +56,10 @@ impl State{
         row.as_object_mut().unwrap().remove("at");
         row.as_object_mut().unwrap().remove("kind");
         let raw=encode(&json!([self.n,at,kind,role,row]));
-        if raw.len()>WIDTH{
+        if raw.len()>W || self.encoded+raw.len() as u64>cap*WIDTH as u64{
             self.loss=Some(json!([self.n,at,role,"width"]));return;
         }
-        let head=self.slots.back().map_or(0,|s|(WIDTH-s.len).min(raw.len()));
+        let head=self.slots.back().map_or(0,|s|(W-s.len).min(raw.len()));
         if head<raw.len() && (self.slots.len()==QUEUE || tx.try_send(true).is_err()){
             self.loss=Some(json!([self.n,at,role,"queue"]));return;
         }
@@ -68,10 +69,11 @@ impl State{
             tail.len+=head;
         }
         if head<raw.len(){
-            let mut slot=Slot{len:raw.len()-head,bytes:[0;WIDTH]};
+            let mut slot=Slot{len:raw.len()-head,bytes:[0;W]};
             slot.bytes[..slot.len].copy_from_slice(&raw[head..]);
             self.slots.push_back(slot);
         }
+        self.encoded+=raw.len() as u64;
         self.bytes+=raw.len();
         self.high=self.high.max(self.slots.len());
         self.peak=self.peak.max(self.bytes);
@@ -115,31 +117,37 @@ impl<H:Hash> Consumer<H>{
     }
 }
 
-pub struct Journal<H:Hash>{
-    stop:mpsc::SyncSender<bool>,sink:Sink,state:Arc<Mutex<State>>,
+/// Slots fit a maximum compact event. Total admitted row bytes are still
+/// capped at 1 KiB times the role cap, including framing and LF.
+pub type I2Journal<H> = Journal<H,1792>;
+
+pub struct Journal<H:Hash,const W:usize=WIDTH>{
+    stop:mpsc::SyncSender<bool>,sink:Sink,state:Arc<Mutex<State<W>>>,
     writer:thread::JoinHandle<Result<Consumer<H>>>,reserve:File,cap:u64,
 }
-impl<H:Hash> Journal<H>{
+impl<H:Hash,const W:usize> Journal<H,W>{
     pub fn start(root:&Path,run:u64,role:&'static str)->Result<Self>{
         Self::start_after(root,run,role,||{})
     }
     fn start_after(root:&Path,run:u64,role:&'static str,before_drain:impl FnOnce()+Send+'static)->Result<Self>{
+        if W!=WIDTH && W!=1792{return Err("queue size");}
         let cap=match role{"relay"=>2097152,"shared"|"v0"|"v1"|"v2"=>1048576,_=>return Err("role")};
         std::fs::create_dir(root).map_err(|_|"journal directory")?;
         let mut reserve=create(&root.join("seal"))?;
         reserve.write_all(&vec![0;RESERVE]).and_then(|_|reserve.sync_all()).map_err(|_|"reserve")?;
-        let id=json!(["mv.i1.records.1",format!("{run:016x}"),role]);
+        let version=if W==WIDTH{"mv.i1.records.1"}else{"mv.i2.native.1"};
+        let id=json!([version,format!("{run:016x}"),role]);
         let mut consumer=Consumer::<H>{root:root.into(),chain:hash::<H>(&encode(&id)),id,
             shards:0,n:0,first:0,last:0,counts:Default::default(),hash:H::default(),file:None};
         let (tx,rx)=mpsc::sync_channel::<bool>(QUEUE+1);
         let stop=tx.clone();
-        let state=Arc::new(Mutex::new(State{slots:VecDeque::with_capacity(QUEUE),..State::default()}));
+        let state=Arc::new(Mutex::new(State::<W>{slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
         let sink:Sink=Arc::new(move|row|s.lock().unwrap().put(&tx,role,cap,row));
         let s=state.clone();
         let writer=thread::spawn(move||{
             before_drain();
-            let mut line=Vec::with_capacity(WIDTH);
+            let mut line=Vec::with_capacity(W);
             for more in rx{
                 if !more{break;}
                 let slot={
@@ -149,7 +157,7 @@ impl<H:Hash> Journal<H>{
                     slot
                 };
                 for raw in slot.bytes[..slot.len].split_inclusive(|&b|b==b'\n'){
-                    if line.len()+raw.len()>WIDTH{return Err("record width");}
+                    if line.len()+raw.len()>W{return Err("record width");}
                     line.extend_from_slice(raw);
                     if raw.ends_with(b"\n"){
                         consumer.record(&line)?;
@@ -162,6 +170,11 @@ impl<H:Hash> Journal<H>{
             Ok(consumer)
         });
         Ok(Self{stop,sink,state,writer,reserve,cap})
+    }
+    /// Queue peak (bytes, slots), cumulative admitted bytes and sticky loss.
+    pub fn watermark(&self)->(usize,usize,u64,bool) {
+        let s=self.state.lock().unwrap();
+        (s.peak,s.high,s.encoded,s.loss.is_some())
     }
     pub fn sink(&self)->Sink{self.sink.clone()}
     pub fn seal(mut self,through:u64,balances:Value,status:&str)->Result<Value>{
@@ -191,10 +204,14 @@ impl<H:Hash> Journal<H>{
         let state=self.state.lock().unwrap();
         let error=outstanding.then_some("outstanding producers");
         let status=if outstanding || state.loss.is_some() {"failed"} else {status};
-        let seal=json!({"id":c.id,"cap":self.cap,"queue":QUEUE,"shard":SHARD,"shards":c.shards,
+        let mut seal=json!({"id":c.id,"cap":self.cap,"queue":QUEUE,"shard":SHARD,"shards":c.shards,
             "chain":c.chain,"attempted":state.attempted,"persisted":c.counts,"last":c.n,"lost":state.n-c.n,
             "high":state.high,"bytes_high":state.peak,"first_loss":state.loss,"through":through,
             "balances":balances,"status":status,"error":error});
+        if W!=WIDTH{
+            seal["encoded_B"]=json!(state.encoded);
+            seal["slot_B"]=json!(W);
+        }
         let raw=encode(&json!([seal,hash::<H>(&encode(&seal))]));
         if raw.len()>RESERVE{return Err("seal overflow");}
         self.reserve.rewind().and_then(|_|self.reserve.write_all(&raw))
@@ -354,4 +371,45 @@ fn lite_outstanding_sink() {
     assert_eq!(seal[0]["error"],"outstanding producers");
     assert_eq!(seal[0]["last"],1,"recoverable prefix");
     drop(late);
+}
+
+/// Lowercase hex, little-endian u64 arrays. No float or delimiter ambiguity.
+pub fn packed<const N:usize>(rows:&[[u64;N]])->String {
+    const HEX:&[u8]=b"0123456789abcdef";
+    let mut out=String::with_capacity(rows.len()*N*16);
+    for byte in rows.iter().flatten().flat_map(|x|x.to_le_bytes()) {
+        out.push(HEX[(byte>>4) as usize] as char);
+        out.push(HEX[(byte&15) as usize] as char);
+    }
+    out
+}
+
+#[test]
+fn w4_aggregate_and_burst(){
+    let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
+    let mut state=State::<1792>::default();
+    assert_eq!(packed(&[[1,0x1234]]),"01000000000000003412000000000000");
+    let max=u64::MAX;
+    let cap=2097152;
+    // No consumer. Four simultaneous branch rings and full job inventories,
+    // churn, then full bursts of compact terminal and poll records.
+    for (n,bytes,kind) in [
+        (4*32768usize.div_ceil(6),768,"i2_branches"),
+        (4*13496usize.div_ceil(10),800,"i2_pending"),
+        (4*3,1300,"i2_stats"),
+        (3360*2,256,"control"),
+        (53564,64,"terminal"),
+        (53564,64,"poll_totals")
+    ] {
+        let row=json!({"kind":kind,"at":max,"data":"f".repeat(bytes),"connection":3,
+            "session":max,"peer":47805,"actual":max,"first":max});
+        for _ in 0..n {state.put(&tx,"relay",cap,row.clone());}
+    }
+    assert_eq!(state.loss,None,"combined burst");
+    assert_eq!(state.high,state.bytes.div_ceil(1792));
+    assert!(state.high<QUEUE);
+    println!("W4 peak slots={} bytes={} rows={}",state.high,state.bytes,state.n);
+    state.encoded=cap*1024;
+    state.put(&tx,"relay",cap,json!({"kind":"disconnect","at":max}));
+    assert!(state.loss.is_some(),"total encoded cap");
 }

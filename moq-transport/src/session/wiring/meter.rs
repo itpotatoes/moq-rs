@@ -39,9 +39,14 @@ struct Job {
     accepted:u64,
     reset:bool,
     claimed:bool,
+    abandoned:bool,
 }
 #[derive(Default)]
 pub(super) struct Meter {
+    i2:bool,
+    reporter:Option<(u64,u64,u64)>,
+    io_seq:u64,
+    ingress:BTreeMap<u64,(usize,u64,bool)>,
     jobs:BTreeMap<Key,Job>,
     media_bytes:u64,visual_count:usize,
     poll:u64,
@@ -56,7 +61,7 @@ impl Meter {
         if self.jobs.len()>=13496 || self.jobs.contains_key(&key) || n==0 {
             return Err(SessionError::TooManyRequests);
         }
-        if class==0 && (n>262144 || key.1>=420 || self.visual_count>=11816) ||
+        if class>2 || class==0 && (n>262144 || key.1>=420 || self.visual_count>=11816) ||
            class==1 && (key.2>=1260 || n!=wire::tick_len(key.2 as usize) as u64) ||
            class==2 && (key.2>=420 || n!=32) {return Err(SessionError::WrongSize);}
         if class!=2{
@@ -64,19 +69,24 @@ impl Meter {
             self.media_bytes+=n;
             self.visual_count+=usize::from(class==0);
         }
-        self.jobs.insert(key,Job{class,offered:n,bound:stream,start:None,accepted:0,reset:false,claimed:false});
+        self.jobs.insert(key,Job{class,offered:n,bound:stream,start:None,accepted:0,reset:false,claimed:false,abandoned:false});
         Ok(())
     }
     pub(super) fn poll_id(&mut self)->u64{self.poll+=1;self.poll}
     pub(super) fn bind(&mut self,key:Key,id:u64)->Result<()>{
         let job=self.jobs.get_mut(&key).ok_or(SessionError::Internal)?;
-        if job.bound.replace(id).is_some(){return Err(SessionError::Duplicate);}
+        if job.bound.is_some() || job.abandoned{return Err(SessionError::Duplicate);}
+        job.bound=Some(id);
         Ok(())
     }
     pub(super) fn accepted(&mut self,key:Key,stream:u64,cursor:u64,n:u64)->Result<()> {
         let job=self.jobs.get_mut(&key).ok_or(SessionError::Internal)?;
-        if job.reset || job.bound!=Some(stream) || job.accepted+n>job.offered ||
-            *job.start.get_or_insert(cursor)+job.accepted!=cursor{return Err(SessionError::WrongSize);}
+        if job.reset || job.abandoned || job.bound!=Some(stream) || n==0 ||
+            n>job.offered-job.accepted || cursor.checked_add(n).is_none() ||
+            job.start.is_some_and(|a|a.checked_add(job.accepted)!=Some(cursor)){
+            return Err(SessionError::WrongSize);
+        }
+        job.start.get_or_insert(cursor);
         job.accepted+=n;
         Ok(())
     }
@@ -84,7 +94,7 @@ impl Meter {
         if reset && stream.is_some(){
             for j in self.jobs.values_mut().filter(|j| j.bound==stream){j.reset=true;}
         }
-        if let Some(j)=self.jobs.get_mut(&key){j.offered=j.accepted;}
+        if let Some(j)=self.jobs.get_mut(&key){j.abandoned=true;}
     }
     fn ranges(&self)->Vec<[u64;5]>{
         self.jobs.values().filter(|j|!j.reset && j.accepted>0).map(|j|{
@@ -97,10 +107,10 @@ impl Meter {
         let mut spans=spans.iter();
         for j in self.jobs.values().filter(|j|!j.reset){
             let p=&mut pending[j.class];
-            let writer=j.offered-j.accepted;
+            let writer=if j.abandoned{0}else{j.offered-j.accepted};
             let (unsent,retry)=if j.accepted==0{(0,0)}else{
                 let [id,a,b,u,r]=*spans.next().ok_or(SessionError::Internal)?;
-                if Some(id)!=j.bound || Some(a)!=j.start || b!=a+j.accepted || u+r>j.accepted {
+                if Some(id)!=j.bound || Some(a)!=j.start || b!=a+j.accepted || u.checked_add(r).is_none_or(|x|x>j.accepted) {
                     return Err(SessionError::Internal);
                 }
                 (u,r)
@@ -122,7 +132,11 @@ impl Link {
         }
         self.event(json!({"kind":"report_sample","ordinal":report.j,"sample":report.sample_us,
             "generation":report.generation_us}));
-        self.enqueue_object((66,0,report.j as u64),"report",32)?;
+        let alias={
+            let m=self.meter.lock().unwrap();
+            if m.i2 {m.reporter.ok_or(SessionError::InvalidRequestId)?.1} else {66}
+        };
+        self.enqueue_object((alias,0,report.j as u64),"report",32)?;
         Ok(report.encode())
     }
     /// Register at producer enqueue, before making the object visible to a track reader.
@@ -136,7 +150,7 @@ impl Link {
     pub(super) fn begin_output(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
         let mut meter=self.meter.lock().unwrap();
         let job=meter.jobs.get_mut(&key).ok_or(SessionError::InvalidRequestId)?;
-        if job.claimed || job.reset || job.bound.is_some() || job.offered!=n as u64 || ["visual","tick","report"][job.class]!=class {
+        if job.abandoned || job.claimed || job.reset || job.bound.is_some() || job.offered!=n as u64 || ["visual","tick","report"][job.class]!=class {
             return Err(SessionError::WrongSize);
         }
         job.claimed=true;
@@ -161,25 +175,26 @@ impl Link {
     pub(crate) fn cancel_queued(&self,alias:Option<u64>){
         let mut meter=self.meter.lock().unwrap();
         for (&key,j) in &mut meter.jobs{
-            if !j.claimed && j.offered>j.accepted && alias.is_none_or(|a|a==key.0){
+            if !j.claimed && !j.abandoned && j.offered>j.accepted && alias.is_none_or(|a|a==key.0){
                 let remaining=j.offered-j.accepted;
-                j.offered=j.accepted;
+                j.abandoned=true;
                 self.event(json!({"kind":"abandon","job":key,"bytes":remaining}));
             }
         }
     }
     /// Called by the connection owner. The inventory grid extends backwards
     /// from D in whole 10 ms slots through setup. Never backfill a missed bin.
-    pub(super) async fn monitor(&self)->Result<()>{
+    pub async fn monitor(&self)->Result<()>{
         let aligned=|at:u64|self.drain.saturating_sub((self.drain.saturating_sub(at)/10000)*10000);
         let mut slot=aligned(self.now());
-        while slot<=self.drain{
+        let continuous=self.i2_meter();
+        while continuous || slot<=self.drain{
             let now=self.now();
             if now<slot{
                 tokio::time::sleep(std::time::Duration::from_micros(slot-now)).await;
                 continue;
             }
-            if now>self.drain{
+            if !continuous && now>self.drain{
                 self.sample(self.drain,true)?;
                 break;
             }
@@ -188,7 +203,7 @@ impl Link {
                 self.event(json!({"kind":"skipped_samples","first":slot,"count":skipped}));
                 slot+=skipped*10000;
             }
-            self.sample(slot,slot==self.drain)?;
+            self.sample(slot,!continuous && slot==self.drain)?;
             slot+=10000;
         }
         std::future::pending().await
@@ -213,21 +228,46 @@ impl Link {
             delta[i]=cumulative[i].checked_sub(meter.prior[i]).ok_or(SessionError::Internal)?;
         }
         meter.prior=cumulative;
-        for row in rows {
-            meter.branch+=1;
-            self.event(json!({"kind":"quinn_branch","seq":meter.branch,"event":row}));
+        if meter.i2 {
+            for chunk in rows.chunks(6) {
+                self.event(json!({"kind":"i2_branches","first":meter.branch+1,
+                    "actual":actual,"data":crate::i1::record::packed(chunk)}));
+                meter.branch+=chunk.len() as u64;
+            }
+        }else{
+            for row in rows {
+                meter.branch+=1;
+                self.event(json!({"kind":"quinn_branch","seq":meter.branch,"event":row}));
+            }
         }
         // Positive range deltas only. The summary closes this ordered set.
         let mut ranges=0;
-        for span in spans.iter().filter(|s|s[3]+s[4]>0){
-            self.event(json!({"kind":"pending_range","actual":actual,"span":span}));
-            ranges+=1;
+        if meter.i2 {
+            let active:Vec<_>=spans.into_iter().filter(|s|s[3]+s[4]>0).collect();
+            ranges=active.len();
+            for part in active.chunks(10){
+                self.event(json!({"kind":"i2_pending","actual":actual,"data":crate::i1::record::packed(part)}));
+            }
+        }else{
+            for span in spans.iter().filter(|s|s[3]+s[4]>0){
+                self.event(json!({"kind":"pending_range","actual":actual,"span":span}));
+                ranges+=1;
+            }
         }
+        if meter.i2 {
+            self.event(json!({"kind":"i2_counters","actual":actual,"last":meter.branch,
+                "data":crate::i1::record::packed(&[cumulative,delta])}));
+            self.event(json!({"kind":"i2_stats","ranges":ranges,"scheduled":scheduled,"actual":actual,
+                "inventory":fence,"a6":stats.a6,"flight":observed[7],"cwnd":stats.path.cwnd,
+                "rtt_us":stats.path.rtt.as_micros() as u64,"pending":pending,"lost":lost,
+                "duplicate":duplicate,"missed":missed,"in_bin":actual>=scheduled && actual-scheduled<10000}));
+        }else{
         self.event(json!({"kind":"stats","ranges":ranges,"scheduled":scheduled,"actual":actual,"inventory":fence,
             "cumulative":cumulative,"delta":delta,"a6":stats.a6,"flight":observed[7],
             "cwnd":stats.path.cwnd,"rtt_us":stats.path.rtt.as_micros() as u64,"pending":pending,
             "lost":lost,"duplicate":duplicate,"missed":missed,
             "in_bin":actual>=scheduled && actual-scheduled<10000}));
+        }
         self.event(json!({"kind":"writer_interval","scheduled":scheduled,"actual":actual,
             "classes":std::mem::take(&mut meter.traffic)}));
         check_sample(&stats.a6,lost)
@@ -304,5 +344,119 @@ mod tests {
             assert_eq!(causes(true),mask);
             assert_eq!(causes(false),0);
         }
+    }
+}
+
+// Arm before establish. W3 supplies the verified PUBLISH request and actual
+// alias separately, after OK. A numeric alias alone is never a binding.
+impl Link {
+    pub fn enable_i2_meter(&self)->Result<()> {
+        let mut m=self.meter.lock().unwrap();
+        if m.i2 || self.native.get().is_some() || !m.jobs.is_empty(){return Err(SessionError::Duplicate);}
+        m.i2=true;
+        self.event(json!({"kind":"i2_arm","since":self.since,"drain":self.drain}));
+        Ok(())
+    }
+
+    pub(in crate::session) fn i2_meter(&self)->bool {self.meter.lock().unwrap().i2}
+
+    pub fn bind_i2_report(&self,request:u64,alias:u64,inc:u64)->Result<()> {
+        let mut m=self.meter.lock().unwrap();
+        if !m.i2 || self.relay || self.viewer.is_none() || inc==0 || m.reporter.is_some() ||
+            !(request==66 || self.viewer==Some(0) && request==18) {
+            return Err(SessionError::InvalidRequestId);
+        }
+        m.reporter=Some((request,alias,inc));
+        self.event(json!({"kind":"i2_report_binding","request":request,"alias":alias,"inc":inc}));
+        Ok(())
+    }
+
+    /// W3 calls accept before spawning, then abort on cancellation without a
+    /// read return. read/eof/reset are emitted at Reader::acquire itself.
+    pub fn i2_raw(&self,id:u64,action:&str,at:u64,cursor:usize,n:usize,result:&str)->Result<()> {
+        let mut m=self.meter.lock().unwrap();
+        if !m.i2{return Ok(());}
+        if id%4!=if self.relay{2}else{3} || at<self.since || at>self.now() {
+            return Err(SessionError::RoleViolation);
+        }
+        if action=="accept"{
+            if cursor!=0 || n!=0 || m.ingress.len()>=16384 || m.ingress.contains_key(&id) {
+                return Err(SessionError::Duplicate);
+            }
+            m.ingress.insert(id,(0,at,false));
+        }else{
+            let r=m.ingress.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+            if r.2 || r.0!=cursor || at<r.1 || !matches!(action,"read"|"eof"|"reset"|"abort") ||
+                (action=="read")!=(n>0) {return Err(SessionError::WrongSize);}
+            *r=(cursor.checked_add(n).ok_or(SessionError::WrongSize)?,at,action!="read");
+        }
+        m.io_seq+=1;
+        self.event(json!({"kind":"i2_raw","io_seq":m.io_seq,"stream":id,"action":action,
+            "actual":at,"cursor":cursor,"length":n,"result":result}));
+        Ok(())
+    }
+
+    pub fn i2_ingress_end(&self)->Result<()> {
+        let m=self.meter.lock().unwrap();
+        let open=m.ingress.values().filter(|r|!r.2).count();
+        self.event(json!({"kind":"i2_ingress_end","streams":m.ingress.len(),"attempted":m.io_seq,
+            "open":open,"through":self.now()}));
+        if !m.i2 || open!=0{return Err(SessionError::Internal);}
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod w4 {
+    use super::*;
+    fn client(v:u8)->Arc<Link>{
+        let l=Observer::new(1,||100,Arc::new(|_|{})).link(false,Some(v),"127.0.0.1:47801".parse().unwrap(),90).unwrap();
+        l.enable_i2_meter().unwrap();
+        l
+    }
+    #[test]
+    fn reporter(){
+        for (v,p) in [(0,18),(0,66),(1,66),(2,66)] {
+            let l=client(v);
+            let r=crate::i1::Report{run:1,viewer:v,j:0,mask:7,sample_us:10,generation_us:11,read_us:0};
+            assert!(l.enqueue_report(r).is_err());
+            if v!=0 {assert!(l.bind_i2_report(18,45,1).is_err());}
+            l.bind_i2_report(p,45,7).unwrap();
+            assert!(l.bind_i2_report(p,45,8).is_err());
+            assert!(l.enqueue_report(r).is_ok());
+            assert!(l.meter.lock().unwrap().jobs.contains_key(&(45,0,0)));
+        }
+    }
+    #[test]
+    fn raw(){
+        let l=client(0);
+        assert!(l.i2_raw(3,"read",100,0,1,"ok").is_err());
+        l.i2_raw(3,"accept",100,0,0,"ok").unwrap();
+        assert!(l.i2_ingress_end().is_err());
+        l.i2_raw(3,"read",100,0,1,"ok").unwrap();
+        assert!(l.i2_raw(3,"read",100,0,1,"ok").is_err());
+        l.i2_raw(3,"abort",100,1,0,"cancel").unwrap();
+        assert!(l.i2_raw(3,"read",100,1,1,"ok").is_err());
+        assert_eq!(l.meter.lock().unwrap().io_seq,3);
+        assert!(l.i2_ingress_end().is_ok());
+    }
+    #[test]
+    fn suffix(){
+        let l=client(0);
+        let k=(5,7,0);
+        l.enqueue_object(k,"visual",100).unwrap();
+        l.cancel_queued(Some(5));
+        assert!(l.begin_output(k,"visual",100,None).is_err());
+        let mut m=l.meter.lock().unwrap();
+        assert_eq!(m.jobs[&k].offered,100);
+        assert_eq!(m.pending(&[]).unwrap()[0],[0;5]);
+        let k=(7,8,0);
+        m.register(k,0,100,Some(3)).unwrap();
+        assert!(m.accepted(k,3,u64::MAX,1).is_err());
+        m.accepted(k,3,10,50).unwrap();
+        assert!(m.pending(&[[3,10,60,u64::MAX,2]]).is_err());
+        m.abandon(k,None,false);
+        assert_eq!(m.pending(&[[3,10,60,12,8]]).unwrap()[0],[0,12,8,20,1]);
+        assert!(m.accepted(k,3,60,1).is_err());
     }
 }
