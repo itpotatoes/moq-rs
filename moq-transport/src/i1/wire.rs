@@ -97,12 +97,29 @@ impl Reports {
         let j=u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
         check_id(wire,local,true)?;
         if j!=self.next || j>=self.limit || wire!=j as u64 {return Err("sequence");}
+        let report=self.payload(peer,j,mask,b,read)?;
+        self.next+=1;
+        Ok(report)
+    }
+    /// Diagnostic identity after a sequence fault. Never advances the
+    /// decoder or authorizes insertion of a new logical sample.
+    pub(super) fn rejected_identity(&self,peer:u8,b:&[u8],read:u64)->Result<Report>{
+        if b.len()!=32 || b[0]!=1 || peer!=self.viewer || b[1]!=peer{return Err("identity")}
+        let j=u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
+        if j>=self.limit{return Err("sequence")}
+        let mask=u16::from_le_bytes(b[2..4].try_into().unwrap());
+        if mask.count_ones()!=3{return Err("popcount")}
+        self.payload(peer,j,mask,b,read)
+    }
+    fn payload(&self,peer:u8,j:usize,mask:u16,b:&[u8],read:u64)->Result<Report>{
         let word=|offset|u64::from_le_bytes(b[offset..offset+8].try_into().unwrap());
         let (run,sample_us,generation_us)=(word(8),word(16),word(24));
         if run!=self.run{return Err("foreign_run");}
         if sample_us!=g(self.t0,j) || generation_us<sample_us{return Err("schedule");}
         if generation_us>read{return Err("future");}
-        self.next+=1;
         Ok(Report{run,viewer:peer,j,mask,sample_us,generation_us,read_us:read})
     }
+}
+pub fn i2_namespace(run:u64,reports:bool)->TrackNamespace {
+    TrackNamespace::from_utf8_path(&format!("i2/{run:016x}/{}",if reports {"reports"} else {"media"}))
 }

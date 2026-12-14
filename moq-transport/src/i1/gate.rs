@@ -40,6 +40,7 @@ pub struct Validated {
 }
 
 impl Validated {
+    pub(super) fn shared_bytes(&self) -> Bytes { self.bytes.clone() }
     pub(super) fn attest(media:super::wire::Media, body:Bytes, wire:u64, local:u64, complete:u64,
                          clock:impl FnOnce()->u64)->Result<(Self,u64)> {
         let generation=media.validate(wire,local,&body,complete)?;

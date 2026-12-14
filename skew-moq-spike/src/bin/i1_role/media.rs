@@ -16,7 +16,7 @@ pub(super) fn picture(table:&Table,t0:u64,i:usize,pressure:bool)->impl Iterator<
 fn sample(run:u64,v:u8,t:u64,j:usize,mask:u16,generation_us:u64)->Report{
     Report{viewer:v,run,j,mask,sample_us:g(t,j),generation_us,read_us:0}
 }
-fn emit(tracks:&Mutex<Tracks>,obj:wire::Media,generated:u64)->Result<()>{
+pub(super) fn emit(tracks:&Mutex<Tracks>,obj:wire::Media,generated:u64)->Result<()>{
     let body=checked(obj.encode(generated))?;
     let mut tracks=tracks.lock().unwrap();
     checked(if obj.tier==0{tracks.tick(obj.index,body)}else{tracks.visual((obj.index,obj.tier),body)})

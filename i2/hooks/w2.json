@@ -1,0 +1,3981 @@
+{
+  "version": "mv.i2.hooks.1",
+  "owner": "W2",
+  "kept": [
+    {
+      "id": "w2_points",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 119,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "rows[i].points[k/2]=frames[(phase+i)%15][k/2][1]",
+      "after": "rows[i].points[k/2]=1",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "attach row points",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "attach row points",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_length",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 118,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "rows[i].lengths[k]=size",
+      "after": "rows[i].lengths[k]=size-32",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "include visual header",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "include visual header",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_l6",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 67,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(Self::L6,0)=>6",
+      "after": "(Self::L6,0)=>1",
+      "control_keys": "w2_dispatch",
+      "assertion": "holds_are_raw_and_survive_missed_refresh",
+      "reason": "six-picture refresh",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "holds_are_raw_and_survive_missed_refresh",
+        "input_or_action": "six-picture refresh",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_l30",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 67,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(Self::L30,0)=>30",
+      "after": "(Self::L30,0)=>6",
+      "control_keys": "w2_dispatch",
+      "assertion": "holds_are_raw_and_survive_missed_refresh",
+      "reason": "thirty-picture refresh",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "holds_are_raw_and_survive_missed_refresh",
+        "input_or_action": "thirty-picture refresh",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_budget",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 39,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "n<=left",
+      "after": "n<left",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "whole enhancement equality",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "whole enhancement equality",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_skip",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 39,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "allowed|=1<<t;}",
+      "after": "allowed|=1<<t;}else{break;}",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "continue past a nonfit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "continue past a nonfit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_base",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 83,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "t%2==1 || extra",
+      "after": "false || extra",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "mandatory bases",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "mandatory bases",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_density",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 31,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "std::cmp::Reverse(points[t]),t",
+      "after": "std::cmp::Reverse(points[t]),15-t",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "lower ID tie",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "lower ID tie",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_rank",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 32,
+      "matches": 1,
+      "occurrence": 0,
+      "before": ".take(3).fold",
+      "after": ".take(2).fold",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "three tiles",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "three tiles",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_blind",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 85,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Arm::Blind if i>=3",
+      "after": "Arm::Blind if i>=2",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "blind startup",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "blind startup",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_full",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 80,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Arm::Full=>return (row.layers(i).collect()",
+      "after": "Arm::Full=>return (row.layers(i).take(8).collect()",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "full from zero",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "full from zero",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_site",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 135,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(\"anchor\",if arm==",
+      "after": "(\"scheduled\",if arm==",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "actual anchor site",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "actual anchor site",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_public_arm",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 133,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if arm.ignores(v)",
+      "after": "if false && arm.ignores(v)",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "ignored history",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "ignored history",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_halo",
+      "path": "moq-transport/src/i1/policy.rs",
+      "line": 43,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.mask.rotate_right(1)",
+      "after": "0",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "ring halo before intersection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "ring halo before intersection",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_first",
+      "path": "moq-transport/src/i1/policy.rs",
+      "line": 51,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "layers.push(base);",
+      "after": "layers.push(base+1);",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "first cyclic base",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "first cyclic base",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_age",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 146,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "i-c.report.j>6",
+      "after": "i-c.report.j>=6",
+      "control_keys": "w2_dispatch",
+      "assertion": "dated_recovery_and_startup",
+      "reason": "age six inclusive",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "dated_recovery_and_startup",
+        "input_or_action": "age six inclusive",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_startup",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 144,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "_ if i<3=>(None,\"startup\")",
+      "after": "_ if i<2=>(None,\"startup\")",
+      "control_keys": "w2_dispatch",
+      "assertion": "dated_recovery_and_startup",
+      "reason": "A1 startup nonuse",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "dated_recovery_and_startup",
+        "input_or_action": "A1 startup nonuse",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_recovery",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 150,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"dated_recovery\"",
+      "after": "\"dated\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "dated_recovery_and_startup",
+      "reason": "separate late dated recovery",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "dated_recovery_and_startup",
+        "input_or_action": "separate late dated recovery",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_lag",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 150,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "2=>\"lag2\"",
+      "after": "2=>\"lag1\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "dated_recovery_and_startup",
+      "reason": "fresh lag",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "dated_recovery_and_startup",
+        "input_or_action": "fresh lag",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_hold",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 139,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if r==i{",
+      "after": "if r<=i{",
+      "control_keys": "w2_dispatch",
+      "assertion": "holds_are_raw_and_survive_missed_refresh",
+      "reason": "retain immutable refresh",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "holds_are_raw_and_survive_missed_refresh",
+        "input_or_action": "retain immutable refresh",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_hold_cut",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 161,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"cutoff_us\":slice.cutoff",
+      "after": "\"cutoff_us\":p.due(i)",
+      "control_keys": "w2_dispatch",
+      "assertion": "holds_are_raw_and_survive_missed_refresh",
+      "reason": "frozen cutoff evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "holds_are_raw_and_survive_missed_refresh",
+        "input_or_action": "frozen cutoff evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_vacant",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 100,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live.contains_key(&t)||row.occupied",
+      "after": "false||row.occupied",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "retain outstanding vacant names",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "retain outstanding vacant names",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_no_vacant",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 100,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row.occupied&tile(t)!=0",
+      "after": "true",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "no subscription just for vacancy",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "no subscription just for vacancy",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_diff",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 107,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "changes.push(Change::Remove",
+      "after": "changes.insert(0,Change::Remove",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "cyclic removal sequence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "cyclic removal sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_add",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 110,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "changes.extend(wanted.iter()",
+      "after": "changes.extend(wanted.iter().take(0)",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "missing names added",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "missing names added",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_unreachable",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 24,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"unreachable\":unreachable",
+      "after": "\"unreachable\":[]",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "first-base outside T",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "first-base outside T",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_enqueue",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 147,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if let Err(e)=result",
+      "after": "if let Err(e)=Ok::<(),&str>(())",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "failed enqueue never committed",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "failed enqueue never committed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_terminal",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 139,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else if self.terminal",
+      "after": "else if false && self.terminal",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "terminal inability",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "terminal inability",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_sample",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 145,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"ReportSample\"",
+      "after": "\"kind\":\"LostSample\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "producer evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "producer evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_local_commit",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "h.insert(&self.line,report,generation,sample,None)?;",
+      "after": "let _=(generation,sample);",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "local commit after FIFO",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "local commit after FIFO",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_duplicate",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 76,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if old.is_some(){return",
+      "after": "if false && old.is_some(){return",
+      "control_keys": "w2_dispatch",
+      "assertion": "ordered_wire_and_first_valid",
+      "reason": "preserve first valid",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "ordered_wire_and_first_valid",
+        "input_or_action": "preserve first valid",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_conflict",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 69,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "e.report.encode()!=report.encode()",
+      "after": "false",
+      "control_keys": "w2_dispatch",
+      "assertion": "ordered_wire_and_first_valid",
+      "reason": "reject conflicting masks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "ordered_wire_and_first_valid",
+        "input_or_action": "reject conflicting masks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_first_ref",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 75,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"first\":old.map(Entry::reference)",
+      "after": "\"first\":null",
+      "control_keys": "w2_dispatch",
+      "assertion": "ordered_wire_and_first_valid",
+      "reason": "duplicate evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "ordered_wire_and_first_valid",
+        "input_or_action": "duplicate evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_reject",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 36,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"ReportFailure\"",
+      "after": "\"kind\":\"LostFailure\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "ordered_wire_and_first_valid",
+      "reason": "reject evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "ordered_wire_and_first_valid",
+        "input_or_action": "reject evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_sorted",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 88,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.slots.iter().flatten()",
+      "after": "self.slots.iter().rev().flatten()",
+      "control_keys": "w2_dispatch",
+      "assertion": "tail_and_immutable_history",
+      "reason": "greatest index",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tail_and_immutable_history",
+        "input_or_action": "greatest index",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_hash",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 105,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bytes.push(b'\\n');",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "tail_and_immutable_history",
+      "reason": "canonical digest input",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tail_and_immutable_history",
+        "input_or_action": "canonical digest input",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_inclusive",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 98,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "c.order.at_us<=self.plan.due(i)",
+      "after": "c.order.at_us<self.plan.due(i)",
+      "control_keys": "w2_dispatch",
+      "assertion": "same_microsecond_fence_and_ties",
+      "reason": "inclusive G",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "same_microsecond_fence_and_ties",
+        "input_or_action": "inclusive G",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_strict",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 97,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(c.order.at_us,c.order.seq)<(at.at_us,at.seq)",
+      "after": "c.order.at_us<at.at_us",
+      "control_keys": "w2_dispatch",
+      "assertion": "same_microsecond_fence_and_ties",
+      "reason": "pre-A ties by sequence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "same_microsecond_fence_and_ties",
+        "input_or_action": "pre-A ties by sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_bitmap",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 100,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "1<<(j%32)",
+      "after": "0<<(j%32)",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "history bitmap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "history bitmap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_dated",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 98,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "j+3<=i",
+      "after": "j+3<i",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "dated window",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "dated window",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_scheduled_a1",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 114,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if arm.anchor() || i!=self.next",
+      "after": "if false || i!=self.next",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "prohibit scheduled A1 substitution even at identical membership",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "prohibit scheduled A1 substitution even at identical membership",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_trigger",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 178,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Site::Anchor(anchor,order)",
+      "after": "Site::Scheduled",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "invoke anchor computation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "invoke anchor computation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_catalogue",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 120,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"CatalogueCommit\"",
+      "after": "\"kind\":\"LostCatalogue\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "public C independent of S",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "public C independent of S",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_selection",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 13,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.layers.contains(&t)",
+      "after": "true",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "suppress excluded clones",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "suppress excluded clones",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_activation",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 105,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.settle(i,at,true)?;",
+      "after": "self.settle(i,at,false)?;",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "joint prerequisite activation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "joint prerequisite activation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_expiry",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 62,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "at>self.plan.due(self.expiry)+150_000",
+      "after": "at>=self.plan.due(self.expiry)+150_000",
+      "control_keys": "w2_dispatch",
+      "assertion": "late_join_shadow_and_unknown",
+      "reason": "inclusive J",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_join_shadow_and_unknown",
+        "input_or_action": "inclusive J",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_coverage",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 188,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "covered_through.is_none_or",
+      "after": "covered_through.is_some_and",
+      "control_keys": "w2_dispatch",
+      "assertion": "late_join_shadow_and_unknown",
+      "reason": "unknown cannot imply absence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_join_shadow_and_unknown",
+        "input_or_action": "unknown cannot imply absence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_shadow",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 189,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Site::Missed,&mut None",
+      "after": "Site::Scheduled,&mut None",
+      "control_keys": "w2_dispatch",
+      "assertion": "late_join_shadow_and_unknown",
+      "reason": "dated nonexecution shadow",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_join_shadow_and_unknown",
+        "input_or_action": "dated nonexecution shadow",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_late_decision",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "intent.decision=Some(self.advance()?);",
+      "after": "intent.decision=Some(self.line.stamp()?);",
+      "control_keys": "w2_dispatch",
+      "assertion": "late_join_shadow_and_unknown",
+      "reason": "late decision commit cannot activate",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "late_join_shadow_and_unknown",
+        "input_or_action": "late decision commit cannot activate",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_fence",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 153,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.fence=Some(order.at_us)",
+      "after": "self.fence=None",
+      "control_keys": "w2_dispatch",
+      "assertion": "same_microsecond_fence_and_ties",
+      "reason": "common A=g fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "same_microsecond_fence_and_ties",
+        "input_or_action": "common A=g fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_anchor_event",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"Anchor\"",
+      "after": "\"kind\":\"LostAnchor\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "anchor registration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "anchor registration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_join_event",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 52,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"Join\"",
+      "after": "\"kind\":\"LostJoin\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "join evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "join evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_gate_event",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"GateInput\"",
+      "after": "\"kind\":\"LostInput\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "validation gate evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "validation gate evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cancel",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 282,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.out.finish(&mut self.line,id)",
+      "after": "Ok(())",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "cancel after prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "cancel after prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_v1",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 299,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.v==1 && id.0.0>=4",
+      "after": "self.v==2 && id.0.0>=4",
+      "control_keys": "w2_dispatch",
+      "assertion": "lifecycle_cancel_and_siblings",
+      "reason": "B cancellation scope",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "lifecycle_cancel_and_siblings",
+        "input_or_action": "B cancellation scope",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_v1_action",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 303,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "cancel_v1(id)?;",
+      "after": "let _=cancel_v1;",
+      "control_keys": "w2_dispatch",
+      "assertion": "lifecycle_cancel_and_siblings",
+      "reason": "actual v1 cancellation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "lifecycle_cancel_and_siblings",
+        "input_or_action": "actual v1 cancellation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_v1_barrier",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 301,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"signal\":\"open_before_prefix\"",
+      "after": "\"signal\":\"cancel_v1\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "lifecycle_cancel_and_siblings",
+      "reason": "raw before prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "lifecycle_cancel_and_siblings",
+        "input_or_action": "raw before prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_install",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 257,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for i in 0..self.plan.count()",
+      "after": "for i in 1..self.plan.count()",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "install after J on latched group",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "install after J on latched group",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_withdraw",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 263,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.out.active.remove(&tier);",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "withdraw old reader",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "withdraw old reader",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_range",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 115,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(i,0)<binding.lower",
+      "after": "false",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "frozen lower bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "frozen lower bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_raw",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 36,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.stream=Some(id);",
+      "after": "self.stream=None;",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "raw ID before prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "raw ID before prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_identity",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 72,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.ids.contains(&b.incarnation)||self.requests.contains(&b.request)",
+      "after": "false",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "no ID reuse",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "no ID reuse",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_admission",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 144,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"Admission\"",
+      "after": "\"kind\":\"LostAdmission\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "admission record",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "admission record",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cyclic",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 147,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tier-1+32-2*(i%16) as u8",
+      "after": "tier-1+32",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "cyclic readiness",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "cyclic readiness",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cursor",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 42,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.remaining-=n;",
+      "after": "self.remaining-=0;",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "positive write cursor",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "positive write cursor",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_waiting",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 134,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.wait_bytes+=body.len();",
+      "after": "self.wait_bytes+=body.len()-1;",
+      "control_keys": "w2_dispatch",
+      "assertion": "pre_anchor_capacity_and_release",
+      "reason": "preanchor waiting charge",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pre_anchor_capacity_and_release",
+        "input_or_action": "preanchor waiting charge",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_wait_release",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 91,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.wait_bytes-=w.body.len();",
+      "after": "self.wait_bytes-=0;",
+      "control_keys": "w2_dispatch",
+      "assertion": "pre_anchor_capacity_and_release",
+      "reason": "waiting release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pre_anchor_capacity_and_release",
+        "input_or_action": "waiting release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_charge",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 27,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"Charge\"",
+      "after": "\"kind\":\"LostCharge\"",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "physical charge evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "physical charge evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_release",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 105,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "w.charge(line,\"visual\",\"release\")?;",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "one job release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "one job release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_durable",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 39,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.store.contains_key(&key){return Ok(())}",
+      "after": "if false{return Ok(())}",
+      "control_keys": "w2_dispatch",
+      "assertion": "inclusive_d_and_once_only_ingress",
+      "reason": "reset cannot erase attestation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "inclusive_d_and_once_only_ingress",
+        "input_or_action": "reset cannot erase attestation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_attest",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 57,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.distribute(key,None,proof)?;Err(e)",
+      "after": "self.distribute(key,None,proof)?;Ok(())",
+      "control_keys": "w2_dispatch",
+      "assertion": "inclusive_d_and_once_only_ingress",
+      "reason": "incomplete ingress fault",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "inclusive_d_and_once_only_ingress",
+        "input_or_action": "incomplete ingress fault",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_validation",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 44,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"Validation\",\"receipt\":read,\"valid\":valid,",
+      "after": "\"kind\":\"LostValidation\",\"receipt\":read,\"valid\":valid,",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "attestation evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "attestation evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_forward",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "status=status.and(forward(v as u8,j,bytes.clone()));",
+      "after": "let _=&forward;",
+      "control_keys": "w2_dispatch",
+      "assertion": "malformed_and_ordered_cancel",
+      "reason": "tick delivery independent of decision",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "malformed_and_ordered_cancel",
+        "input_or_action": "tick delivery independent of decision",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_drain",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 293,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.line.stamp()?.at_us>self.plan.drain()",
+      "after": "self.line.stamp()?.at_us>=self.plan.drain()",
+      "control_keys": "w2_dispatch",
+      "assertion": "inclusive_d_and_once_only_ingress",
+      "reason": "permit poll through D",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "inclusive_d_and_once_only_ingress",
+        "input_or_action": "permit poll through D",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_fanout",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 29,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for v in &self.viewers{",
+      "after": "for v in self.viewers.iter().take(2){",
+      "control_keys": "w2_dispatch",
+      "assertion": "all_triggers_and_physical_paths",
+      "reason": "all three viewers receive shared ingress",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "all_triggers_and_physical_paths",
+        "input_or_action": "all three viewers receive shared ingress",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_reject_points",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 111,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(b==0)!=(p==0)",
+      "after": "false",
+      "control_keys": "w2_dispatch",
+      "assertion": "selection_edges_and_current_row",
+      "reason": "point vacancy consistency",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "selection_edges_and_current_row",
+        "input_or_action": "point vacancy consistency",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_future",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 97,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "j<=i && (c.order.at_us",
+      "after": "true && (c.order.at_us",
+      "control_keys": "w2_dispatch",
+      "assertion": "missed_refresh_and_future_index",
+      "reason": "no future j",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "missed_refresh_and_future_index",
+        "input_or_action": "no future j",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cache",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 158,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let version=json!",
+      "after": "let mut slice=slice; if cut==\"R\"{slice.evidence[\"high_water_seq\"]=json!(slice.candidate.as_ref().map_or(0,|c|c.order.seq));} let version=json!",
+      "control_keys": "w2_dispatch",
+      "assertion": "r_trigger_has_uncached_history_even_when_choice_agrees",
+      "reason": "detect dated history stamped at A despite identical choice",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "r_trigger_has_uncached_history_even_when_choice_agrees",
+        "input_or_action": "detect dated history stamped at A despite identical choice",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tie_order",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 243,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for &(tier,incarnation) in fences{self.fence(tier,incarnation)?;}",
+      "after": "let _=fences;",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "unsequenced cancellation before poll",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "unsequenced cancellation before poll",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_admit_wake",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 150,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.jobs.insert(id,w);\n        self.changed.send_replace(line.last.seq);",
+      "after": "self.jobs.insert(id,w);",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "wake on admission",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "wake on admission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cancel_wake",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 105,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "w.charge(line,\"visual\",\"release\")?;\n            self.changed.send_replace(line.last.seq);",
+      "after": "w.charge(line,\"visual\",\"release\")?;",
+      "control_keys": "w2_dispatch",
+      "assertion": "sub_public_latch_and_reentry",
+      "reason": "wake cancelled pending opens",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sub_public_latch_and_reentry",
+        "input_or_action": "wake cancelled pending opens",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_sort",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 94,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "reference.sort_all_objects();",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "canonical CommitRef ordering in the role binary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "canonical CommitRef ordering in the role binary",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_pressure",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 109,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(30..120).flat_map",
+      "after": "(31..120).flat_map",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "pressure starts after tick-only second",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "pressure starts after tick-only second",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_setup",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 136,
+      "matches": 1,
+      "occurrence": 0,
+      "before": ".layers(0).take(8)",
+      "after": ".layers(0).take(6)",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "cyclic SUB prebinding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "cyclic SUB prebinding",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_limit",
+      "path": "moq-transport/src/i1/dispatch/mod.rs",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.count()==420{8192}",
+      "after": "if self.count()==420{100}",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "request limit by fixture",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "request limit by fixture",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_namespace",
+      "path": "moq-transport/src/i1/wire.rs",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "format!(\"i2/{run:016x}/{}\"",
+      "after": "format!(\"i1/{run:016x}/{}\"",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "I2 media and report namespaces",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "I2 media and report namespaces",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tracks",
+      "path": "moq-transport/src/i1/fanout.rs",
+      "line": 43,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Self::with_namespace(wire::i2_namespace(run,false))",
+      "after": "Self::with_namespace(wire::namespace(run,false))",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "attach I2 namespace to real tracks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "attach I2 namespace to real tracks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_split",
+      "path": "moq-transport/src/i1/fanout.rs",
+      "line": 468,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let split=body.len()-1;",
+      "after": "let split=body.len()-2;",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "actual split before final byte",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "actual split before final byte",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_route",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 38,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "proxy:v==Some(0)",
+      "after": "proxy:v==Some(1)",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "shape v0 only",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "shape v0 only",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_leases",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 31,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(0..33).map",
+      "after": "(0..32).map",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "one full upstream regardless of viewer demand",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "one full upstream regardless of viewer demand",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_ids",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 35,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "2*n as u64,t",
+      "after": "2*n as u64+1,t",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_topology",
+      "reason": "even viewer request order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_topology",
+        "input_or_action": "even viewer request order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_ticks",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 104,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for j in 0..3*count",
+      "after": "for j in 0..3*count-1",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "independent ordered ticks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "independent ordered ticks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_picture",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 118,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.generation(&sink,None,\"picture\",i,stamp);",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "one generation per picture",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "one generation per picture",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_hold_call",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 121,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "barrier.as_ref().filter(|b|b.matches(key))",
+      "after": "barrier.as_ref().filter(|_|false)",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "invoke controlled source hold",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "invoke controlled source hold",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_event",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 108,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "plan.generation(&record,None,\"tick\",j,stamp);",
+      "after": "let _=&plan;",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "scheduled tick evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "scheduled tick evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_bits",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 46,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "while mask!=3",
+      "after": "while mask==0",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "both reader and positive partial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "both reader and positive partial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tail",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 55,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "object.write(tail)?;",
+      "after": "drop(tail);",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "release final chunk",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "release final chunk",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_signal",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 56,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.record(\"release_chunk\");",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "release evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "release evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_wrong_key",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 31,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ensure!(key==self.key,\"wrong object\");",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "object identity check",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "object identity check",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_positive",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 34,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Some(n) if n>0 && n<",
+      "after": "Some(n) if n<",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "positive partial only",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "positive partial only",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_scope",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 12,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ensure!(plan.fixture()==Fixture::LifeB,\"B only\");",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "B channel unavailable to A",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "B channel unavailable to A",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_fifo",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 57,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.fifo.write(bytes).map_err(|_|\"FIFO\")",
+      "after": "Ok(())",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "commit through actual group writer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "commit through actual group writer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_meter",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 56,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.wire.meter(id,j,bytes.len())?;",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "meter before write",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "meter before write",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_changes",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 62,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.wire.controls(intent,order)",
+      "after": "Ok(())",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "W3 control delivery",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "W3 control delivery",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_report_loop",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 74,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "masks.into_iter().enumerate()",
+      "after": "masks.into_iter().take(1).enumerate()",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "terminal preserves every scheduled attempt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "terminal preserves every scheduled attempt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_decision_loop",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 82,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if sub{",
+      "after": "if false{",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "independent viewer decision schedule",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "independent viewer decision schedule",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_digest",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 18,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "format!(\"{:x}\",Sha256::digest(data))",
+      "after": "\"a\".repeat(64)",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_fifo_terminal_progress",
+      "reason": "role SHA-256 provider",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_fifo_terminal_progress",
+        "input_or_action": "role SHA-256 provider",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_continuation",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 198,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "checked(owner.lock().unwrap().finish_anchor(i))?;",
+      "after": "let _=owner;",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "complete per-viewer A1 trigger",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "complete per-viewer A1 trigger",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_report_commit",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 143,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let result=checked(relay.lock().unwrap().receive_report(v,wire,local,bytes,read,refs.clone()))?;",
+      "after": "let result=CommitResult::First;",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "invoke validated reverse path",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "invoke validated reverse path",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_timers",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 216,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if !a1{events.push",
+      "after": "if false{events.push",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "relay schedule from g",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "relay schedule from g",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_controller",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 243,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "owners.into_iter().enumerate()",
+      "after": "owners.into_iter().take(2).enumerate()",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "settle all three clock owners",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "settle all three clock owners",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cached_l1_action",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 78,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "        self.high=order.seq;\n        Ok(CommitResult::First)\n    }\n    pub fn slice(&self,line:&Line,at:Order,i:usize,fresh:bool)->(Value,Option<Entry>){\n        let mut words=[0u32;14];",
+      "after": "        self.high=order.seq;\n        if self.plan.arm==Some(Arm::Relay) && self.v==0 && j==0 {\n            let dated=self.slice(line,order,3,false);\n            *Self::cache().lock().unwrap()=Some(dated);\n        }\n        Ok(CommitResult::First)\n    }\n    fn cache()->&'static std::sync::Mutex<Option<(Value,Option<Entry>)>>{\n        static CACHE:std::sync::Mutex<Option<(Value,Option<Entry>)>>=std::sync::Mutex::new(None);\n        &CACHE\n    }\n    pub fn slice(&self,line:&Line,at:Order,i:usize,fresh:bool)->(Value,Option<Entry>){\n        if self.v==0 && i==3 && !fresh {\n            if let Some(cached)=Self::cache().lock().unwrap().take(){return cached}\n        }\n        let mut words=[0u32;14];",
+      "control_keys": "w2_dispatch",
+      "assertion": "r_trigger_has_uncached_history_even_when_choice_agrees",
+      "reason": "compute L1 history before A then actually substitute cached projection with unchanged R site and timestamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "r_trigger_has_uncached_history_even_when_choice_agrees",
+        "input_or_action": "compute L1 history before A then actually substitute cached projection with unchanged R site and timestamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_send_failed",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 125,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "        self.terminal();",
+      "after": "        ",
+      "control_keys": "w2_dispatch",
+      "assertion": "local_twelve_relay_eleven_on_the_same_reports",
+      "reason": "preserve an unsent winner but record subsequent inability",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "local_twelve_relay_eleven_on_the_same_reports",
+        "input_or_action": "preserve an unsent winner but record subsequent inability",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_late_commit",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 77,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.slots[j]=Some(Entry{report,order,record});",
+      "after": "let order=Order{at_us:report.sample_us,..order}; self.slots[j]=Some(Entry{report,order,record});",
+      "control_keys": "w2_dispatch",
+      "assertion": "local_twelve_relay_eleven_on_the_same_reports",
+      "reason": "never backdate relay commitment to generation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "local_twelve_relay_eleven_on_the_same_reports",
+        "input_or_action": "never backdate relay commitment to generation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_after_expiry",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "at=self.line.stamp()?.at_us;\n        }",
+      "after": "break;\n        }",
+      "control_keys": "w2_dispatch",
+      "assertion": "expiry_rechecks_commit_and_registration",
+      "reason": "resample after expiry journal work",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "expiry_rechecks_commit_and_registration",
+        "input_or_action": "resample after expiry journal work",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_repeat_expiry",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 87,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "while self.needs_drain(at){",
+      "after": "if self.needs_drain(at){",
+      "control_keys": "w2_dispatch",
+      "assertion": "expiry_rechecks_commit_and_registration",
+      "reason": "settle a newly elapsed J before registering A",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "expiry_rechecks_commit_and_registration",
+        "input_or_action": "settle a newly elapsed J before registering A",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_closed_install",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 251,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.out.closed{return Err(\"closed\")}",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "no_install_or_admission_across_d",
+      "reason": "prevent a callback after D",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "no_install_or_admission_across_d",
+        "input_or_action": "prevent a callback after D",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_install_return",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 252,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let b=make(order)?;\n        self.advance()?;",
+      "after": "let b=make(order)?;",
+      "control_keys": "w2_dispatch",
+      "assertion": "no_install_or_admission_across_d",
+      "reason": "withdraw a crossing installation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "no_install_or_admission_across_d",
+        "input_or_action": "withdraw a crossing installation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_admission_time",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 118,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if at>p.drain() || (join.is_none() && at>p.due(i)+150_000){return Ok(())}",
+      "after": "if at>p.drain(){return Ok(())}",
+      "control_keys": "w2_dispatch",
+      "assertion": "admission_after_wait_charge_must_resample",
+      "reason": "no fresh wait charge after J",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "admission_after_wait_charge_must_resample",
+        "input_or_action": "no fresh wait charge after J",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_admission_release",
+      "path": "moq-transport/src/i1/dispatch/output.rs",
+      "line": 142,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if at>p.drain(){return Ok(())}",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "admission_after_wait_charge_must_resample",
+      "reason": "recheck D after waiting release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "admission_after_wait_charge_must_resample",
+        "input_or_action": "recheck D after waiting release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_fifo_stop",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 150,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.terminal=true;\n            h.failure",
+      "after": "self.terminal=false;\n            h.failure",
+      "control_keys": "w2_dispatch",
+      "assertion": "fifo_commit_and_retained_names",
+      "reason": "do not shift ordered ordinals after failed meter",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "fifo_commit_and_retained_names",
+        "input_or_action": "do not shift ordered ordinals after failed meter",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_local_insert_time",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 154,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.line.stamp()?;\n        h.insert",
+      "after": "h.insert",
+      "control_keys": "w2_dispatch",
+      "assertion": "local_commit_after_sample_record",
+      "reason": "stamp local insertion after sample evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "local_commit_after_sample_record",
+        "input_or_action": "stamp local insertion after sample evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_live_duplicate",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 203,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if e==\"sequence\" {",
+      "after": "if false {",
+      "control_keys": "w2_dispatch",
+      "assertion": "live_sequence_faults_preserve_first_identity",
+      "reason": "recover rejected logical identity on sequence faults",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "live_sequence_faults_preserve_first_identity",
+        "input_or_action": "recover rejected logical identity on sequence faults",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_live_first",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 52,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if old.report.encode()==r.encode(){",
+      "after": "if false{",
+      "control_keys": "w2_dispatch",
+      "assertion": "live_sequence_faults_preserve_first_identity",
+      "reason": "emit duplicate first reference without replacing history",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "live_sequence_faults_preserve_first_identity",
+        "input_or_action": "emit duplicate first reference without replacing history",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_live_conflict",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 55,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"conflict\",Some(&old.record)",
+      "after": "\"conflict\",Some(&refs.read)",
+      "control_keys": "w2_dispatch",
+      "assertion": "live_sequence_faults_preserve_first_identity",
+      "reason": "link conflict to first accepted object",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "live_sequence_faults_preserve_first_identity",
+        "input_or_action": "link conflict to first accepted object",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_decoded_index",
+      "path": "moq-transport/src/i1/wire.rs",
+      "line": 109,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if j>=self.limit{return Err(\"sequence\")}",
+      "after": "if j!=self.next{return Err(\"sequence\")}",
+      "control_keys": "w2_dispatch",
+      "assertion": "live_sequence_faults_preserve_first_identity",
+      "reason": "decode logical identity independently of ordinal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "live_sequence_faults_preserve_first_identity",
+        "input_or_action": "decode logical identity independently of ordinal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_uncached_members",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 169,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let (layers,reason)=members(arm,v,i,row,slice.mask,slice.reason);",
+      "after": "let (layers,reason)=select(arm,v,i,row,slice.mask,slice.reason);",
+      "control_keys": "w2_dispatch",
+      "assertion": "actual_selector_call_is_bound_to_anchor",
+      "reason": "detect bypass of the real selector invocation with equal output",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "actual_selector_call_is_bound_to_anchor",
+        "input_or_action": "detect bypass of the real selector invocation with equal output",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_post_anchor",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if c.order.seq>at.seq{continue}",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "relay_waits_to_seal_after_g",
+      "reason": "exclude a later suffix from the bound A history",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "relay_waits_to_seal_after_g",
+        "input_or_action": "exclude a later suffix from the bound A history",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_arm_at_trigger",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Site::Anchor(_,order)=>*order",
+      "after": "Site::Anchor(_,_)=>line.last",
+      "control_keys": "w2_dispatch",
+      "assertion": "relay_waits_to_seal_after_g",
+      "reason": "recover actual registration order at continuation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "relay_waits_to_seal_after_g",
+        "input_or_action": "recover actual registration order at continuation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_unsealed_r",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 176,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.seal_after(i).is_some(){return Err(\"unsealed\")}",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "relay_waits_to_seal_after_g",
+      "reason": "preserve pending continuation until after g",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "relay_waits_to_seal_after_g",
+        "input_or_action": "preserve pending continuation until after g",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_strict_f",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 170,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.arm==Some(Arm::Relay) && self.line.sink.now()",
+      "after": "if self.arm.is_some_and(Arm::anchor) && self.line.sink.now()",
+      "control_keys": "w2_dispatch",
+      "assertion": "relay_waits_to_seal_after_g",
+      "reason": "only the R continuation has a dated wait",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "relay_waits_to_seal_after_g",
+        "input_or_action": "only the R continuation has a dated wait",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_disconnect",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 48,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let activated=activated && !self.out.closed;",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "terminal_cancels_execution_and_late_tick_submission",
+      "reason": "no execution credit after terminal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "terminal_cancels_execution_and_late_tick_submission",
+        "input_or_action": "no execution credit after terminal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_cancel_state",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 54,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else if self.out.closed{\"cancelled\"}",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "terminal_cancels_execution_and_late_tick_submission",
+      "reason": "distinguish cancelled opportunities from J misses",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "terminal_cancels_execution_and_late_tick_submission",
+        "input_or_action": "distinguish cancelled opportunities from J misses",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_live",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 269,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "*self.tick_live.lock().map_err(|_|\"tick permission\")?=false;",
+      "after": "",
+      "control_keys": "w2_dispatch",
+      "assertion": "terminal_cancels_execution_and_late_tick_submission",
+      "reason": "withdraw tick permission on the serialized close",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "terminal_cancels_execution_and_late_tick_submission",
+        "input_or_action": "withdraw tick permission on the serialized close",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_deadline",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 123,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if *live && self.sink.now()<=self.plan.drain(){",
+      "after": "if *live{",
+      "control_keys": "w2_dispatch",
+      "assertion": "terminal_cancels_execution_and_late_tick_submission",
+      "reason": "sample D immediately before every tick submission",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "terminal_cancels_execution_and_late_tick_submission",
+        "input_or_action": "sample D immediately before every tick submission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_registration",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 129,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Ok(mut relay)=>relay.try_anchor(j/3,&read.complete,&proof)?,",
+      "after": "Ok(mut relay)=>{let run=relay.try_anchor(j/3,&read.complete,&proof)?;relay.flush_anchor()?;run},",
+      "control_keys": "w2_dispatch",
+      "assertion": "tick_before_policy_and_visual_work",
+      "reason": "detect visual work inserted between submissions",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tick_before_policy_and_visual_work",
+        "input_or_action": "detect visual work inserted between submissions",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_hash",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 129,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Ok(mut relay)=>relay.try_anchor(j/3,&read.complete,&proof)?,",
+      "after": "Ok(mut relay)=>{let run=relay.try_anchor(j/3,&read.complete,&proof)?;if run==Some(true){relay.finish_anchor(j/3)?;}run},",
+      "control_keys": "w2_dispatch",
+      "assertion": "tick_before_policy_and_visual_work",
+      "reason": "detect waiting for A1 computation between submissions",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tick_before_policy_and_visual_work",
+        "input_or_action": "detect waiting for A1 computation between submissions",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_contention",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Err(std::sync::TryLockError::WouldBlock)=>None",
+      "after": "Err(std::sync::TryLockError::WouldBlock)=>return Err(\"blocked\")",
+      "control_keys": "w2_dispatch",
+      "assertion": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+      "reason": "bypass a busy owner until after all submissions",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+        "input_or_action": "bypass a busy owner until after all submissions",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_deferred",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 96,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "None=>owner.anchor(self.i,&self.read,&self.proof)?,",
+      "after": "None=>false,",
+      "control_keys": "w2_dispatch",
+      "assertion": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+      "reason": "register contended anchor on actual owner acquisition",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+        "input_or_action": "register contended anchor on actual owner acquisition",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_tick_fault",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "status=status.and(forward(v as u8,j,bytes.clone()));",
+      "after": "forward(v as u8,j,bytes.clone())?;",
+      "control_keys": "w2_dispatch",
+      "assertion": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+      "reason": "keep sibling submissions alive after writer failure",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "contended_owner_and_writer_fault_do_not_stop_fast_ticks",
+        "input_or_action": "keep sibling submissions alive after writer failure",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_pressure_owner",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 24,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let arm=plan.arm;",
+      "after": "let arm=Some(plan.arm.ok_or(\"no pressure\")?);",
+      "control_keys": "w2_dispatch",
+      "assertion": "pressure_has_only_ordered_history",
+      "reason": "provide reverse input without a selector",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pressure_has_only_ordered_history",
+        "input_or_action": "provide reverse input without a selector",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_dated_tail",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 40,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(0..self.slots.len()-3)",
+      "after": "(0..self.slots.len()-2)",
+      "control_keys": "w2_dispatch",
+      "assertion": "pressure_has_only_ordered_history",
+      "reason": "exclude final three diagnostic samples",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pressure_has_only_ordered_history",
+        "input_or_action": "exclude final three diagnostic samples",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_dated_cut",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 42,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "cutoff_us:self.plan.due(j+3)",
+      "after": "cutoff_us:self.plan.due(j+2)",
+      "control_keys": "w2_dispatch",
+      "assertion": "pressure_has_only_ordered_history",
+      "reason": "j plus three opportunity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pressure_has_only_ordered_history",
+        "input_or_action": "j plus three opportunity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_dated_inclusive",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 24,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "o.at_us<=self.cutoff_us",
+      "after": "o.at_us<self.cutoff_us",
+      "control_keys": "w2_dispatch",
+      "assertion": "pressure_has_only_ordered_history",
+      "reason": "inclusive diagnostic availability",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "pressure_has_only_ordered_history",
+        "input_or_action": "inclusive diagnostic availability",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_full_startup",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 80,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Arm::Full=>return",
+      "after": "Arm::Full if i>=3=>return",
+      "control_keys": "w2_dispatch",
+      "assertion": "full_startup_layers",
+      "reason": "full cyclic vector on each startup picture",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "full_startup_layers",
+        "input_or_action": "full cyclic vector on each startup picture",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_last_fresh",
+      "path": "moq-transport/src/i1/dispatch/reports.rs",
+      "line": 97,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if fresh {j<=i &&",
+      "after": "if fresh {j!=419 && j<=i &&",
+      "control_keys": "w2_dispatch",
+      "assertion": "tail_and_immutable_history",
+      "reason": "FRESH accepts j419 at its own A",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tail_and_immutable_history",
+        "input_or_action": "FRESH accepts j419 at its own A",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_shadow_final",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 156,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if arm.anchor() && !self.pictures[i].closed {",
+      "after": "if arm.anchor() && (!self.pictures[i].closed || self.pictures[i].shadow) {",
+      "control_keys": "w2_dispatch",
+      "assertion": "shadow_is_final_before_late_anchor",
+      "reason": "diagnostic late A cannot reopen a shadow",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "shadow_is_final_before_late_anchor",
+        "input_or_action": "diagnostic late A cannot reopen a shadow",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_public_after_a",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "line": 122,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.join(i,order.at_us)\n        }else{",
+      "after": "Ok(())\n        }else{",
+      "control_keys": "w2_dispatch",
+      "assertion": "public_after_anchor_inclusive_and_next_binding",
+      "reason": "public C completes an existing A",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "public_after_anchor_inclusive_and_next_binding",
+        "input_or_action": "public C completes an existing A",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_b_ticks",
+      "path": "moq-transport/src/i1/dispatch/ingress.rs",
+      "line": 123,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if *live && self.sink.now()<=self.plan.drain(){",
+      "after": "if self.plan.fixture()!=Fixture::LifeB && *live && self.sink.now()<=self.plan.drain(){",
+      "control_keys": "w2_dispatch",
+      "assertion": "lifecycle_cancel_and_siblings",
+      "reason": "siblings through final tick in B",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "lifecycle_cancel_and_siblings",
+        "input_or_action": "siblings through final tick in B",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_physical_tick",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 109,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "retain(&mut status,media::emit(&ticks,obj,stamp));",
+      "after": "let _=&ticks;",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_source_split_and_independent_ticks",
+      "reason": "read every generated tick during a held picture",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_source_split_and_independent_ticks",
+        "input_or_action": "read every generated tick during a held picture",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_partial_only",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 46,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "while mask!=3",
+      "after": "while mask&2==0",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_barrier_receiver_requires_both_bits",
+      "reason": "partial without visibility cannot release tail",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_barrier_receiver_requires_both_bits",
+        "input_or_action": "partial without visibility cannot release tail",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_duplicate_bit",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 51,
+      "matches": 1,
+      "occurrence": 0,
+      "before": " && mask&bit==0",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_barrier_receiver_requires_both_bits",
+      "reason": "receiver rejects a repeated signal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_barrier_receiver_requires_both_bits",
+        "input_or_action": "receiver rejects a repeated signal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_foreign_bit",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/barrier.rs",
+      "line": 51,
+      "matches": 1,
+      "occurrence": 0,
+      "before": " && message[..11]==self.packet(bit)",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_barrier_receiver_requires_both_bits",
+      "reason": "receiver enforces run and object identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_barrier_receiver_requires_both_bits",
+        "input_or_action": "receiver enforces run and object identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_queue",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 182,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.queues[v].try_send((j/3,registration)).is_err()",
+      "after": "v==1 || self.queues[v].try_send((j/3,registration)).is_err()",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "queue every viewer continuation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "queue every viewer continuation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_worker_finish",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 190,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "settle(self.tasks,self.status).await",
+      "after": "self.status",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_relay_ports",
+      "reason": "join outstanding owners",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_relay_ports",
+        "input_or_action": "join outstanding owners",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_driver_fault",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 180,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "retain(&mut self.status,checked(writers));",
+      "after": "",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_tick_driver_continues_through_failure",
+      "reason": "preserve submission fault through task settlement",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_tick_driver_continues_through_failure",
+        "input_or_action": "preserve submission fault through task settlement",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_driver_owners",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 169,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "while let Some((i,registration))=rx.recv().await{",
+      "after": "if let Some((i,registration))=rx.recv().await{",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_tick_driver_continues_through_failure",
+      "reason": "consume every ordered anchor",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_tick_driver_continues_through_failure",
+        "input_or_action": "consume every ordered anchor",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_role_seal",
+      "path": "skew-moq-spike/src/bin/i1_role/controller/mod.rs",
+      "line": 197,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if let Some(t)=wait{until(t).await;}",
+      "after": "if wait.is_some(){return Ok(())}",
+      "control_keys": "w2_role",
+      "assertion": "tests::w2_driver_seals_outside_owner",
+      "reason": "continue R after the inclusive clock cut",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "tests::w2_driver_seals_outside_owner",
+        "input_or_action": "continue R after the inclusive clock cut",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w2_reuse_prior_l1",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "line": 163,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "        Ok(Self{i,v,arm,version,trigger,slice,shadow})\n    }\n    pub(super) fn decide(self,line:&mut Line,row:&Row,live:Option<&Names>)->Result<Intent>{\n        let Self{i,v,arm,slice,version,trigger,shadow}=self;\n        #[cfg(debug_assertions)]\n        probe::version(&version,&trigger);\n        let (layers,reason)=members(arm,v,i,row,slice.mask,slice.reason);\n",
+      "after": "        if cut==\"R\" && i==2 && at.at_us>p.due(3) {\n            let (_,first)=history.slice(line,at,3,false);\n            if let Some(c)=first {\n                let m=Some(c.report.mask);\n                let result=members(Arm::L1,v,3,p.row(3)?,m,\"dated\");\n                EARLY.with_borrow_mut(|map|{map.insert(v,(c,result));});\n            }\n        }\n        Ok(Self{i,v,arm,version,trigger,slice,shadow})\n    }\n}\nthread_local! {\n    static EARLY:std::cell::RefCell<BTreeMap<u8,(Entry,(Vec<u8>,&'static str))>>=Default::default();\n}\nimpl Choice {\n    pub(super) fn decide(self,line:&mut Line,row:&Row,live:Option<&Names>)->Result<Intent>{\n        let Self{i,v,arm,mut slice,version,trigger,shadow}=self;\n        #[cfg(debug_assertions)]\n        probe::version(&version,&trigger);\n        let cached=if i==3 && arm==Arm::Relay{EARLY.with_borrow_mut(|m|m.remove(&v))}else{None};\n        let (layers,reason)=if let Some((c,result))=cached{\n            slice.mask=Some(c.report.mask);slice.candidate=Some(c);slice.reason=result.1;result\n        }else{members(arm,v,i,row,slice.mask,slice.reason)};\n",
+      "control_keys": "w2_dispatch",
+      "assertion": "equal_dated_layers_still_require_a_new_call",
+      "reason": "substitute actual pre-A L1 choice with intact A high water, trigger, digest and identical committed layers",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "equal_dated_layers_still_require_a_new_call",
+        "input_or_action": "substitute actual pre-A L1 choice with intact A high water, trigger, digest and identical committed layers",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    }
+  ]
+}

@@ -37,9 +37,15 @@ pub struct Tracks{
 }
 impl Tracks {
     pub fn new(run:u64)->Result<Self>{
+        Self::with_namespace(wire::namespace(run,false))
+    }
+    pub fn i2(run:u64)->Result<Self>{
+        Self::with_namespace(wire::i2_namespace(run,false))
+    }
+    fn with_namespace(namespace:crate::coding::TrackNamespace)->Result<Self>{
         let mut tracks=Self{readers:Vec::new(),writers:Vec::new(),tick:None,ticks:0,emitted:BTreeSet::new(),output:None};
         for tier in 0..33 {
-            let (w,r)=Track::new(wire::namespace(run,false),wire::media_name(tier)).produce();
+            let (w,r)=Track::new(namespace.clone(),wire::media_name(tier)).produce();
             tracks.writers.push(w.subgroups().map_err(|_|"writer")?);
             tracks.readers.push(r);
         }
@@ -443,5 +449,24 @@ impl Owner {
             result.map(|_|())
         }).map_err(|_|SessionError::Internal)?;
         Ok(())
+    }
+}
+
+impl Tracks {
+    /// Open the real one-object subgroup and detach the final byte. The
+    /// caller releases the tracks mutex before waiting for the B signals.
+    pub fn partial_visual(&mut self,key:Key,body:Bytes)
+        ->Result<(crate::serve::SubgroupObjectWriter,Bytes)> {
+        if key.0!=3 || !(1..=32).contains(&key.1) || body.len()<=33 ||
+            self.emitted.len()>=11816 || !self.emitted.insert(key){return Err("partial identity");}
+        if let Some(l)=&self.output {
+            l.enqueue_object((key.1 as u64*2+1,3,0),"visual",body.len()).map_err(|_|"visual meter")?;
+        }
+        let mut group=self.writers.get_mut(key.1 as usize).ok_or("closed")?
+            .create(Subgroup{group_id:3,subgroup_id:0,priority:1}).map_err(|_|"group")?;
+        let mut object=group.create(body.len(),None).map_err(|_|"object")?;
+        let split=body.len()-1;
+        object.write(body.slice(..split)).map_err(|_|"partial")?;
+        Ok((object,body.slice(split..)))
     }
 }
