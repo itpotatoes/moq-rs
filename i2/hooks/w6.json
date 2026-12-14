@@ -2777,7 +2777,7 @@
     {
       "id": "w6_edge_integration",
       "path": "i2/link/replay.py",
-      "line": 19,
+      "line": 20,
       "matches": 1,
       "occurrence": 0,
       "before": "credit += (edge-t)*rate",
@@ -2804,7 +2804,7 @@
     {
       "id": "w6_earliest_service",
       "path": "i2/link/replay.py",
-      "line": 21,
+      "line": 22,
       "matches": 1,
       "occurrence": 0,
       "before": "size*UNIT-credit)+rate-1",
@@ -2831,7 +2831,7 @@
     {
       "id": "w6_wake_minimum",
       "path": "i2/link/replay.py",
-      "line": 47,
+      "line": 48,
       "matches": 1,
       "occurrence": 0,
       "before": "return min(options)",
@@ -2858,7 +2858,7 @@
     {
       "id": "w6_timer_tie",
       "path": "i2/link/replay.py",
-      "line": 41,
+      "line": 42,
       "matches": 1,
       "occurrence": 0,
       "before": "decision+10_000, 3",
@@ -2885,7 +2885,7 @@
     {
       "id": "w6_percentile",
       "path": "i2/link/replay.py",
-      "line": 28,
+      "line": 29,
       "matches": 1,
       "occurrence": 0,
       "before": "len(data)*99-1",
@@ -2912,7 +2912,7 @@
     {
       "id": "w6_timing_warning",
       "path": "i2/link/replay.py",
-      "line": 29,
+      "line": 30,
       "matches": 1,
       "occurrence": 0,
       "before": "p99 > 2000",
@@ -2939,7 +2939,7 @@
     {
       "id": "w6_tail_p99",
       "path": "i2/link/replay.py",
-      "line": 30,
+      "line": 31,
       "matches": 1,
       "occurrence": 0,
       "before": "p99 > 5000",
@@ -2966,7 +2966,7 @@
     {
       "id": "w6_tail_max",
       "path": "i2/link/replay.py",
-      "line": 30,
+      "line": 31,
       "matches": 1,
       "occurrence": 0,
       "before": "data[-1] > 20000",
@@ -2993,7 +2993,7 @@
     {
       "id": "w6_active_exercise",
       "path": "i2/link/replay.py",
-      "line": 36,
+      "line": 37,
       "matches": 1,
       "occurrence": 0,
       "before": "side and kind == \"eligibility\"",
@@ -3020,7 +3020,7 @@
     {
       "id": "w6_classify_idle",
       "path": "i2/link/replay.py",
-      "line": 250,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "\"timer\" if active else \"idle\"",
@@ -3047,7 +3047,7 @@
     {
       "id": "w6_missing_timer",
       "path": "i2/link/replay.py",
-      "line": 98,
+      "line": 99,
       "matches": 1,
       "occurrence": 0,
       "before": "self.pending.append(name)",
@@ -3074,7 +3074,7 @@
     {
       "id": "w6_fault_timer",
       "path": "i2/link/replay.py",
-      "line": 96,
+      "line": 97,
       "matches": 1,
       "occurrence": 0,
       "before": "self.faults.append(name)",
@@ -3101,7 +3101,7 @@
     {
       "id": "w6_service_bins",
       "path": "i2/link/replay.py",
-      "line": 82,
+      "line": 83,
       "matches": 1,
       "occurrence": 0,
       "before": "serviced_bps=80*counts",
@@ -3128,7 +3128,7 @@
     {
       "id": "w6_clock_order",
       "path": "i2/link/replay.py",
-      "line": 148,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "lower <= at <= t0+WALL",
@@ -3155,7 +3155,7 @@
     {
       "id": "w6_priority_order",
       "path": "i2/link/replay.py",
-      "line": 174,
+      "line": 178,
       "matches": 1,
       "occurrence": 0,
       "before": "if priority[0] <= at:",
@@ -3182,7 +3182,7 @@
     {
       "id": "w6_edge_backlog",
       "path": "i2/link/replay.py",
-      "line": 151,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "and planned <= at and backlog == queued,",
@@ -3209,7 +3209,7 @@
     {
       "id": "w6_late_edge",
       "path": "i2/link/replay.py",
-      "line": 155,
+      "line": 159,
       "matches": 1,
       "occurrence": 0,
       "before": "at-planned > 5000",
@@ -3236,7 +3236,7 @@
     {
       "id": "w6_edge_service",
       "path": "i2/link/replay.py",
-      "line": 212,
+      "line": 216,
       "matches": 1,
       "occurrence": 0,
       "before": "at-waiting_edge > 5000",
@@ -3263,7 +3263,7 @@
     {
       "id": "w6_edge_balance",
       "path": "i2/link/replay.py",
-      "line": 154,
+      "line": 158,
       "matches": 1,
       "occurrence": 0,
       "before": "credit == balance, \"edge credit\"",
@@ -3290,7 +3290,7 @@
     {
       "id": "w6_edge_presence",
       "path": "i2/link/replay.py",
-      "line": 168,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "not edges or edges[0][0] > at",
@@ -3317,7 +3317,7 @@
     {
       "id": "w6_packet_bound",
       "path": "i2/link/replay.py",
-      "line": 179,
+      "line": 183,
       "matches": 1,
       "occurrence": 0,
       "before": "size <= BUCKET",
@@ -3344,7 +3344,7 @@
     {
       "id": "w6_packet_uniqueness",
       "path": "i2/link/replay.py",
-      "line": 180,
+      "line": 184,
       "matches": 1,
       "occurrence": 0,
       "before": "packet not in seen",
@@ -3371,7 +3371,7 @@
     {
       "id": "w6_admission_predicate",
       "path": "i2/link/replay.py",
-      "line": 187,
+      "line": 191,
       "matches": 1,
       "occurrence": 0,
       "before": "dropped == (side == 0 and queued+size > plan[\"limit\"])",
@@ -3398,7 +3398,7 @@
     {
       "id": "w6_queue_witness",
       "path": "i2/link/replay.py",
-      "line": 196,
+      "line": 200,
       "matches": 1,
       "occurrence": 0,
       "before": "after == (0 if side else queued)",
@@ -3425,7 +3425,7 @@
     {
       "id": "w6_fifo_service",
       "path": "i2/link/replay.py",
-      "line": 207,
+      "line": 211,
       "matches": 1,
       "occurrence": 0,
       "before": "ident == packet and before == queued",
@@ -3452,7 +3452,7 @@
     {
       "id": "w6_service_rate",
       "path": "i2/link/replay.py",
-      "line": 205,
+      "line": 209,
       "matches": 1,
       "occurrence": 0,
       "before": "rate == level",
@@ -3479,7 +3479,7 @@
     {
       "id": "w6_actual_debit",
       "path": "i2/link/replay.py",
-      "line": 209,
+      "line": 213,
       "matches": 1,
       "occurrence": 0,
       "before": "credit == balance, \"debit credit\"",
@@ -3506,7 +3506,7 @@
     {
       "id": "w6_send_due",
       "path": "i2/link/replay.py",
-      "line": 226,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "priority == (due, 2, side)",
@@ -3533,7 +3533,7 @@
     {
       "id": "w6_send_order",
       "path": "i2/link/replay.py",
-      "line": 228,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "(target, ident, n) == (due, packet, size)",
@@ -3560,7 +3560,7 @@
     {
       "id": "w6_request",
       "path": "i2/link/replay.py",
-      "line": 243,
+      "line": 247,
       "matches": 1,
       "occurrence": 0,
       "before": "request == target and timeout",
@@ -3587,7 +3587,7 @@
     {
       "id": "w6_effective_timeout",
       "path": "i2/link/replay.py",
-      "line": 243,
+      "line": 247,
       "matches": 1,
       "occurrence": 0,
       "before": "timeout == max(0, request-check)",
@@ -3614,7 +3614,7 @@
     {
       "id": "w6_recheck",
       "path": "i2/link/replay.py",
-      "line": 245,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "((cause == \"recheck\") == (timeout == 0))",
@@ -3641,7 +3641,7 @@
     {
       "id": "w6_timer_return",
       "path": "i2/link/replay.py",
-      "line": 249,
+      "line": 253,
       "matches": 1,
       "occurrence": 0,
       "before": "returned >= request",
@@ -3668,7 +3668,7 @@
     {
       "id": "w6_drain",
       "path": "i2/link/replay.py",
-      "line": 260,
+      "line": 269,
       "matches": 1,
       "occurrence": 0,
       "before": "not edges and not fifo and not any(props) and not any(prop_bytes)",
@@ -3695,7 +3695,7 @@
     {
       "id": "w6_terminal",
       "path": "i2/link/replay.py",
-      "line": 267,
+      "line": 276,
       "matches": 1,
       "occurrence": 0,
       "before": "out.end > 0",
@@ -5604,7 +5604,7 @@
     {
       "id": "w6_service_gap",
       "path": "i2/link/replay.py",
-      "line": 210,
+      "line": 214,
       "matches": 1,
       "occurrence": 0,
       "before": "at-max(receipt, prior_service) > 20000",
@@ -5631,7 +5631,7 @@
     {
       "id": "w6_send_gap",
       "path": "i2/link/replay.py",
-      "line": 229,
+      "line": 233,
       "matches": 1,
       "occurrence": 0,
       "before": "sent-max(prior_send[side], receipt+DELAY) > 20000",
@@ -5658,7 +5658,7 @@
     {
       "id": "w6_normalized_debit",
       "path": "i2/link/replay.py",
-      "line": 222,
+      "line": 226,
       "matches": 1,
       "occurrence": 0,
       "before": "packet, \"debit\", size",
@@ -5685,7 +5685,7 @@
     {
       "id": "w6_normalized_queue",
       "path": "i2/link/replay.py",
-      "line": 198,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
       "before": "\"queued\" if not side",
@@ -5712,7 +5712,7 @@
     {
       "id": "w6_normalized_propagation",
       "path": "i2/link/replay.py",
-      "line": 129,
+      "line": 133,
       "matches": 1,
       "occurrence": 0,
       "before": "packet, \"propagate\", size",
@@ -5739,11 +5739,11 @@
     {
       "id": "w6_normalized_timer",
       "path": "i2/link/replay.py",
-      "line": 252,
+      "line": 261,
       "matches": 1,
       "occurrence": 0,
-      "before": "\"wake\" if active",
-      "after": "\"housekeeping\" if active",
+      "before": "emit(returned, c.Timer(",
+      "after": "if active: action, poll = 'housekeeping', None\n                emit(returned, c.Timer(",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Evidence.test_event_emissions",
       "reason": "normalized timer",
@@ -5766,7 +5766,7 @@
     {
       "id": "w6_normalized_send",
       "path": "i2/link/replay.py",
-      "line": 237,
+      "line": 241,
       "matches": 1,
       "occurrence": 0,
       "before": "emit(sent, c.Datagram",
@@ -5954,7 +5954,7 @@
     {
       "id": "w6_edge_plan",
       "path": "i2/link/replay.py",
-      "line": 151,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "edges[0] == [planned, new]",
@@ -6007,7 +6007,7 @@
     {
       "id": "w6_late_service_priority",
       "path": "i2/link/replay.py",
-      "line": 172,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "head_due is not None and head_due <= at",
@@ -6034,7 +6034,7 @@
     {
       "id": "w6_send_decision",
       "path": "i2/link/replay.py",
-      "line": 232,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
       "before": "out.sent.append((sent, side, packet, size, due, at))",
@@ -6061,7 +6061,7 @@
     {
       "id": "w6_post_parse_clock",
       "path": "i2/link/replay.py",
-      "line": 184,
+      "line": 188,
       "matches": 1,
       "occurrence": 0,
       "before": "last = admission",
@@ -6088,7 +6088,7 @@
     {
       "id": "w6_input_clocks",
       "path": "i2/link/replay.py",
-      "line": 178,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "receipt <= admission",
@@ -6115,7 +6115,7 @@
     {
       "id": "w6_edge_overlap",
       "path": "i2/link/replay.py",
-      "line": 146,
+      "line": 150,
       "matches": 1,
       "occurrence": 0,
       "before": "data[1] <= last <= data[7]",

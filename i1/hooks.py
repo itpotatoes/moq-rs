@@ -10,6 +10,19 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# These assertions live in a local callback or a shared subTest method.
+# Bind each to one test, one helper in that test file and the exact
+# assertion line and reason in the register. Other helpers remain excluded.
+TEST_CALLBACKS = {
+    "i2.tests.plan.test_cursor.CursorTests.test_crash": "interrupted",
+    "i2.tests.plan.test_cursor.CursorTests.test_serial": "locked",
+    "i2.tests.capture.test_capture.Capture.test_native_ingress": "check",
+    "i2.tests.link.test_saved.Saved.test_media": "media_stage",
+    "i2.tests.analysis.test_cost.Costs.test_costs": "row",
+    "i2.tests.analysis.test_pairs.Pairs.test_scoped": "check",
+    "i2.tests.analysis.test_pairs.Pairs.test_roster": "check",
+}
+
 
 def failure_site(test, error):
     """Reject assertions from production, fixture helpers and unrelated tests."""
@@ -21,11 +34,15 @@ def failure_site(test, error):
         return None
     last = stack[-1]
     path = Path(last.filename).resolve()
-    if not path.is_relative_to(ROOT/"i2/tests") or not last.name.startswith("test_"):
+    if not path.is_relative_to(ROOT/"i2/tests"):
         return None
     target = test.id().split(" ", 1)[0]
+    callback = TEST_CALLBACKS.get(target) == last.name
+    if not last.name.startswith("test_") and not callback:
+        return None
+    method = target.split(".")[-1] if callback else last.name
     if target != ".".join((*path.relative_to(ROOT).with_suffix("").parts,
-                            target.split(".")[-2], last.name)):
+                            target.split(".")[-2], method)):
         return None
     message = str(reason).splitlines()[0] if str(reason) else ""
     # The order of a set repr varies across isolated Python interpreters.
@@ -130,15 +147,31 @@ def run(dest, selected):
     dest.mkdir(mode=0o700)
     failed = []
     overlay = [hooks[n] for n in selected or hooks if "owner" in hooks[n]
-               and hooks[n]["path"].endswith(".py")]
+               and hooks[n]["control_keys"] == "py"]
     if overlay:
         failed.extend(python_batch(dest, overlay))
+    quinn = [n for n in selected or hooks if hooks[n].get("owner") == "W4"
+             and hooks[n]["control_keys"] == "quinn"]
+    if quinn:
+        # The overlay edits the Python generator. Its assertion is in the
+        # compiled probe against the generated dependency, outside unittest.
+        with TemporaryDirectory(dir=ROOT/"target") as tmp, (dest/"quinn.log").open("xb") as out:
+            cmd = [sys.executable, "-B", "-m", "i2.tests.capture.mutate", "quinn", *quinn]
+            rc = subprocess.run(cmd, cwd=ROOT, env=dict(os.environ, CARGO_TARGET_DIR=tmp),
+                                stdout=out, stderr=subprocess.STDOUT).returncode
+            if rc or f"named assertion kills {len(quinn)} / {len(quinn)}" not in (dest/"quinn.log").read_text():
+                failed.extend(quinn)
     def suite(h):
         if "owner" in h and h["path"].endswith(".py"):
             return "overlay"
+        if "owner" in h:
+            if h["control_keys"] in ("w2_dispatch", "i2_proxy"):
+                return h["control_keys"]
+            if h["control_keys"] == "w2_role" or h["path"].startswith("skew-moq-spike/"):
+                return "i2_role"
         ext = h["path"].split(".")[-1]
         return h["control_keys"] if h["control_keys"].startswith("lite_") else ext
-    for group in ("rs", "py", "lite_control", "lite_role", "lite_py"):
+    for group in ("rs", "py", "lite_control", "lite_role", "lite_py", "w2_dispatch", "i2_role", "i2_proxy"):
         language = "py" if group in ("py","lite_py") else "rs"
         batch = [hooks[n] for n in selected or hooks if suite(hooks[n])==group]
         if not batch:
@@ -148,7 +181,7 @@ def run(dest, selected):
         with TemporaryDirectory(dir=dest) as tmp:
             env = dict(os.environ, TMPDIR=tmp, CARGO_TARGET_DIR=str(Path(tmp)/"target"),
                        CARGO_NET_OFFLINE="true", CARGO_INCREMENTAL="1", CARGO_PROFILE_TEST_DEBUG="0",
-                       CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS="6")
+                       CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "6"))
             previous = None
             for h in [None, *batch, None]:
                 cmd = ["bwrap",*([] if group.startswith("lite_") else ["--unshare-net"]),"--ro-bind","/","/","--dev","/dev","--proc","/proc",
@@ -171,7 +204,11 @@ def run(dest, selected):
                     cmd += ["--ro-bind",str(overlay),str(p)]
                 if language == "rs":
                     cmd += ["cargo","test","--offline","--locked","--features","i1"]
-                    if group=="lite_role":
+                    if group=="w2_dispatch":
+                        cmd += ["-p","moq-transport","--test","i2_dispatch"]
+                    elif group=="i2_proxy":
+                        cmd += ["-p","skew-moq-spike","--bin","i2_proxy"]
+                    elif group in ("lite_role", "i2_role"):
                         cmd += ["-p","skew-moq-spike","--bin","i1_role"]
                     elif group=="lite_control":
                         cmd += ["-p","moq-transport","--lib"]
@@ -183,7 +220,7 @@ def run(dest, selected):
                     if h:
                         cmd += [h["assertion"]]
                     cmd += ["--","--test-threads=1"]
-                    if group=="lite_control" and not h:
+                    if group in ("lite_control", "i2_role") and not h:
                         cmd += sorted({x["assertion"] for x in batch})
                 else:
                     if group=="lite_py":

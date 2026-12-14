@@ -19,10 +19,10 @@ DEPENDENCY = {"check_class", "witness", "input_or_action", "direction", "viewer"
 # W1 base registry, excluding refreshable line numbers. A retirement needs
 # explicit review and a corresponding pin change. The two historical pairs
 # sharing I1 edits remain grandfathered in this exact inventory only.
-HISTORICAL = "8213793027b970d1e79a64c72562713de6d6f57b255febedf52c7609047edc7d"
+HISTORICAL = "63922dbd43db54cf52b967be05c87b25ce8e67463611ce301b40087477d759f9"
 
 
-OWNED = "bb5d2fc08a0e0eadad94b92426f340ce906ecd10490f9edb7e1836eeb94703c7"
+OWNED = "7b868953102f91b3d0e4ec79c53bcad4c1a3f35915b7523f1470bc55dbee850c"
 
 
 def fingerprint(rows, deferred):
@@ -65,7 +65,15 @@ def locate(root, h, *, owned=False, edits=None):
                 require(ast.dump(ast.parse(source)) != ast.dump(ast.parse(mutant)), "comment-only edit")
             except SyntaxError as exc:
                 raise ValueError("mutation syntax "+h["id"]) from exc
-            test_method(root, h["assertion"])
+            if h["control_keys"] == "quinn":
+                # W4 mutates the reversible Python delta, then compiles the
+                # resulting Quinn sources and runs the detached Rust probe.
+                probe = root/"i2/tests/capture/probe.rs"
+                require(h["path"] == "i2/capture/quinn.py" and
+                        h["assertion"] == probe.relative_to(root).as_posix()
+                        and "fn main()" in probe.read_text(), "Quinn probe")
+            else:
+                test_method(root, h["assertion"])
         else:
             line = source[source.rfind("\n", 0, site.start())+1:site.start()]
             require("//" not in line and not h["before"].lstrip().startswith("//"), "Rust comment")
@@ -97,7 +105,7 @@ def merge(root=ROOT, check=False):
     for path in sorted((root/"i2/hooks").glob("*.json")):
         fragment = decode(path.read_bytes())
         owner = fragment["owner"]
-        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]", owner)
+        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B", owner)
                 and path.stem == owner.lower(), "fragment version or owner")
         for item in fragment["kept"]:
             key = item["id"]
@@ -129,6 +137,7 @@ def merge(root=ROOT, check=False):
     # previous generated register, including edits outside the exact site.
     inputs = {root/h["path"] for h in additions}
     inputs.update((root/"i2/tests").rglob("*.py"))
+    inputs.update((root/"i2/tests").rglob("*.rs"))
     for path in (root/"i1/hooks.py", root/"i2/hook_merge.py"):
         if path.is_file():
             inputs.add(path)

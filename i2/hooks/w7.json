@@ -1725,7 +1725,7 @@
     {
       "id": "w7_udp",
       "path": "i2/analysis/cost.py",
-      "line": 378,
+      "line": 383,
       "matches": 1,
       "occurrence": 0,
       "before": "r.bytes_B, app=False",
@@ -1865,7 +1865,7 @@
     {
       "id": "w7_balance_panel",
       "path": "i2/analysis/cost.py",
-      "line": 383,
+      "line": 388,
       "matches": 1,
       "occurrence": 0,
       "before": "burst(seq, *WINDOWS[name])",
@@ -2707,7 +2707,7 @@
     {
       "id": "w7_propagation",
       "path": "i2/analysis/mechanism.py",
-      "line": 91,
+      "line": 92,
       "matches": 1,
       "occurrence": 0,
       "before": "reverse_delay(winning[\"send_us\"], winning[\"read_us\"], row[\"anchor_us\"])",
@@ -2732,7 +2732,7 @@
     {
       "id": "w7_lag_tie",
       "path": "i2/analysis/mechanism.py",
-      "line": 32,
+      "line": 33,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"tie\"] and r.get(\"ordering\", r[\"reason\"]) == \"before\"",
@@ -2757,7 +2757,7 @@
     {
       "id": "w7_lag_after",
       "path": "i2/analysis/mechanism.py",
-      "line": 33,
+      "line": 34,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"tie\"] and r.get(\"ordering\", r[\"reason\"]) == \"after\"",
@@ -2807,7 +2807,7 @@
     {
       "id": "w7_freeze",
       "path": "i2/analysis/mechanism.py",
-      "line": 121,
+      "line": 123,
       "matches": 2,
       "occurrence": 0,
       "before": "delta(freeze, winning[\"due_us\"])",
@@ -2832,7 +2832,7 @@
     {
       "id": "w7_drift",
       "path": "i2/analysis/mechanism.py",
-      "line": 123,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "delta(freeze, due)",
@@ -2857,7 +2857,7 @@
     {
       "id": "w7_hold",
       "path": "i2/analysis/mechanism.py",
-      "line": 123,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "hold=i-choice.refresh",
@@ -2882,7 +2882,7 @@
     {
       "id": "w7_report_use",
       "path": "i2/analysis/mechanism.py",
-      "line": 132,
+      "line": 134,
       "matches": 1,
       "occurrence": 0,
       "before": "for x in r[\"uses\"] if x[1]",
@@ -2907,7 +2907,7 @@
     {
       "id": "w7_tails",
       "path": "i2/analysis/mechanism.py",
-      "line": 158,
+      "line": 160,
       "matches": 1,
       "occurrence": 0,
       "before": "reports if r[\"dated_us\"] is None",
@@ -2957,7 +2957,7 @@
     {
       "id": "w7_current_supplier",
       "path": "i2/analysis/mechanism.py",
-      "line": 234,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
       "before": "r.other_supplier is not None",
@@ -2982,7 +2982,7 @@
     {
       "id": "w7_ok",
       "path": "i2/analysis/mechanism.py",
-      "line": 220,
+      "line": 222,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"response_lag_us\"] if ok",
@@ -3007,7 +3007,7 @@
     {
       "id": "w7_censor",
       "path": "i2/analysis/mechanism.py",
-      "line": 228,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(r.censor for r in rows)",
@@ -3032,7 +3032,7 @@
     {
       "id": "w7_layer_count",
       "path": "i2/analysis/mechanism.py",
-      "line": 210,
+      "line": 212,
       "matches": 1,
       "occurrence": 0,
       "before": "counts[x, r[\"action\"]] += 1",
@@ -3057,7 +3057,7 @@
     {
       "id": "w7_churn",
       "path": "i2/analysis/mechanism.py",
-      "line": 248,
+      "line": 250,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(len(row[name]) for row in changes)",
@@ -3082,7 +3082,7 @@
     {
       "id": "w7_useful",
       "path": "i2/analysis/mechanism.py",
-      "line": 235,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"horizons\"].get(h, {}).get(key)",
@@ -3107,7 +3107,7 @@
     {
       "id": "w7_lag_gap",
       "path": "i2/analysis/mechanism.py",
-      "line": 106,
+      "line": 108,
       "matches": 1,
       "occurrence": 0,
       "before": "item.update(reason=UNKNOWN",
@@ -3132,7 +3132,7 @@
     {
       "id": "w7_publish_id",
       "path": "i2/analysis/mechanism.py",
-      "line": 138,
+      "line": 140,
       "matches": 1,
       "occurrence": 0,
       "before": "observed.work.binding.request if observed else UNKNOWN",
@@ -3157,7 +3157,7 @@
     {
       "id": "w7_startup",
       "path": "i2/analysis/mechanism.py",
-      "line": 262,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "(ledger.phase+i)%15",
@@ -3182,7 +3182,7 @@
     {
       "id": "w7_startup_groups",
       "path": "i2/analysis/mechanism.py",
-      "line": 272,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "planned=hi-lo",
@@ -3207,7 +3207,7 @@
     {
       "id": "w7_startup_ticks",
       "path": "i2/analysis/mechanism.py",
-      "line": 267,
+      "line": 269,
       "matches": 1,
       "occurrence": 0,
       "before": "[3*i:3*i+3]",
@@ -3716,7 +3716,7 @@
     {
       "id": "w7_cost_gap",
       "path": "i2/analysis/report.py",
-      "line": 103,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"window\"] == measure.window",
@@ -3743,7 +3743,7 @@
     {
       "id": "w7_cost_amount",
       "path": "i2/analysis/report.py",
-      "line": 104,
+      "line": 105,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(row[field] for",
@@ -3797,7 +3797,7 @@
     {
       "id": "w7_cost_stage",
       "path": "i2/analysis/report.py",
-      "line": 94,
+      "line": 95,
       "matches": 1,
       "occurrence": 0,
       "before": "stage in (\"planned\"",
@@ -4229,7 +4229,7 @@
     {
       "id": "w7_review_endpoint_actual",
       "path": "i2/analysis/mechanism.py",
-      "line": 127,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "if \"endpoint\" in info and actual else None",
@@ -4254,7 +4254,7 @@
     {
       "id": "w7_review_unused",
       "path": "i2/analysis/mechanism.py",
-      "line": 132,
+      "line": 134,
       "matches": 1,
       "occurrence": 0,
       "before": "if x[1]]",
@@ -4419,7 +4419,7 @@
     {
       "id": "w7_review_silent_cost_zero",
       "path": "i2/analysis/report.py",
-      "line": 104,
+      "line": 105,
       "matches": 1,
       "occurrence": 0,
       "before": "if uncertain else sum",
@@ -5186,7 +5186,7 @@
     {
       "id": "w7_report_freeze",
       "path": "i2/analysis/mechanism.py",
-      "line": 135,
+      "line": 137,
       "matches": 1,
       "occurrence": 0,
       "before": "delta(pictures[use[0]][\"freeze_us\"], r[\"due_us\"])",
@@ -5211,7 +5211,7 @@
     {
       "id": "w7_startup_eligible",
       "path": "i2/analysis/mechanism.py",
-      "line": 109,
+      "line": 111,
       "matches": 1,
       "occurrence": 0,
       "before": "if i < 3:",
@@ -5236,7 +5236,7 @@
     {
       "id": "w7_late_eligible",
       "path": "i2/analysis/mechanism.py",
-      "line": 111,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "anchor.record.order.at_us > due+TIMELY",
@@ -5261,7 +5261,7 @@
     {
       "id": "w7_no_anchor_eligible",
       "path": "i2/analysis/mechanism.py",
-      "line": 113,
+      "line": 115,
       "matches": 1,
       "occurrence": 0,
       "before": "elif row[\"no_anchor\"]:",
@@ -5286,10 +5286,10 @@
     {
       "id": "w7_raw_order",
       "path": "i2/analysis/mechanism.py",
-      "line": 100,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
-      "before": "item[\"ordering\"] = item[\"reason\"]",
+      "before": "item[\"ordering\"] = UNKNOWN if before is None else \"before\" if before else \"after\"",
       "after": "item[\"ordering\"] = UNKNOWN",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
@@ -5311,7 +5311,7 @@
     {
       "id": "w7_publish_session",
       "path": "i2/analysis/mechanism.py",
-      "line": 49,
+      "line": 50,
       "matches": 1,
       "occurrence": 0,
       "before": "w.sessions.get(v+1) != session",
@@ -5336,7 +5336,7 @@
     {
       "id": "w7_publish_member",
       "path": "i2/analysis/mechanism.py",
-      "line": 49,
+      "line": 50,
       "matches": 1,
       "occurrence": 0,
       "before": "b not in w.bindings",
@@ -5361,7 +5361,7 @@
     {
       "id": "w7_publish_readback",
       "path": "i2/analysis/mechanism.py",
-      "line": 56,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "len(readbacks) != 2 or {e.record.side for e in readbacks} != {\"client\",\"relay\"}",
@@ -5386,7 +5386,7 @@
     {
       "id": "w7_publish_raw",
       "path": "i2/analysis/mechanism.py",
-      "line": 63,
+      "line": 64,
       "matches": 1,
       "occurrence": 0,
       "before": "b.data_direction, rr.stream",
@@ -5411,7 +5411,7 @@
     {
       "id": "w7_publish_verified",
       "path": "i2/analysis/mechanism.py",
-      "line": 138,
+      "line": 140,
       "matches": 1,
       "occurrence": 0,
       "before": "observed.work.binding.request if observed else UNKNOWN",
@@ -5436,7 +5436,7 @@
     {
       "id": "w7_publish_receipt",
       "path": "i2/analysis/mechanism.py",
-      "line": 137,
+      "line": 139,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"report_receipt\"] = publish_observation(replay, v, r[\"j\"])",
@@ -5461,7 +5461,7 @@
     {
       "id": "w7_rx_continuity",
       "path": "i2/analysis/mechanism.py",
-      "line": 170,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "complete = any(rx.lookup(key, cut, until)[3] for cut in HORIZONS)",
@@ -5486,7 +5486,7 @@
     {
       "id": "w7_absence_state",
       "path": "i2/analysis/mechanism.py",
-      "line": 172,
+      "line": 174,
       "matches": 1,
       "occurrence": 0,
       "before": "else \"missing\" if complete else UNKNOWN",
@@ -5511,7 +5511,7 @@
     {
       "id": "w7_useful_state",
       "path": "i2/analysis/mechanism.py",
-      "line": 184,
+      "line": 186,
       "matches": 1,
       "occurrence": 0,
       "before": "if complete and not uncertain else UNKNOWN",
@@ -5536,7 +5536,7 @@
     {
       "id": "w7_add_unknown",
       "path": "i2/analysis/mechanism.py",
-      "line": 232,
+      "line": 234,
       "matches": 1,
       "occurrence": 0,
       "before": "unknown_receipt=sum(n for (_, state, _), n in status.items() if state == UNKNOWN)",
@@ -5561,7 +5561,7 @@
     {
       "id": "w7_add_unidentified",
       "path": "i2/analysis/mechanism.py",
-      "line": 233,
+      "line": 235,
       "matches": 1,
       "occurrence": 0,
       "before": "unknown_useful=sum(n for (_, _, state), n in status.items() if state == UNKNOWN)",
@@ -5586,7 +5586,7 @@
     {
       "id": "w7_add_negative",
       "path": "i2/analysis/mechanism.py",
-      "line": 231,
+      "line": 233,
       "matches": 1,
       "occurrence": 0,
       "before": "if state == \"missing\"",
@@ -5611,7 +5611,7 @@
     {
       "id": "w7_add_earlier",
       "path": "i2/analysis/mechanism.py",
-      "line": 180,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "uncertain = True",
@@ -5636,7 +5636,7 @@
     {
       "id": "w7_add_lag_gap",
       "path": "i2/analysis/mechanism.py",
-      "line": 216,
+      "line": 218,
       "matches": 1,
       "occurrence": 0,
       "before": "if not panel[\"first_useful_identified\"]:",
@@ -5661,7 +5661,7 @@
     {
       "id": "w7_add_cross",
       "path": "i2/analysis/mechanism.py",
-      "line": 229,
+      "line": 231,
       "matches": 1,
       "occurrence": 0,
       "before": "n=n)",
@@ -5686,7 +5686,7 @@
     {
       "id": "w7_add_supplier",
       "path": "i2/analysis/mechanism.py",
-      "line": 201,
+      "line": 203,
       "matches": 1,
       "occurrence": 0,
       "before": "own[receipt.work.binding].append(receipt)",
@@ -6215,7 +6215,7 @@
     {
       "id": "w7_startup_sample",
       "path": "i2/analysis/mechanism.py",
-      "line": 261,
+      "line": 263,
       "matches": 1,
       "occurrence": 0,
       "before": "native_window(s, lo, hi)",
@@ -6243,7 +6243,7 @@
     {
       "id": "w7_startup_subtotal",
       "path": "i2/analysis/mechanism.py",
-      "line": 275,
+      "line": 277,
       "matches": 1,
       "occurrence": 0,
       "before": "native_window(s, t0+g(lo), t0+g(hi))",
@@ -6299,7 +6299,7 @@
     {
       "id": "w7_control_cut",
       "path": "i2/analysis/cost.py",
-      "line": 363,
+      "line": 368,
       "matches": 1,
       "occurrence": 0,
       "before": "if e.at_us > limit:",
@@ -6327,7 +6327,7 @@
     {
       "id": "w7_control_phase",
       "path": "i2/analysis/cost.py",
-      "line": 358,
+      "line": 360,
       "matches": 1,
       "occurrence": 0,
       "before": "ref(e) in accounts.teardown_controls",
@@ -6383,7 +6383,7 @@
     {
       "id": "w7_control_bytes",
       "path": "i2/analysis/cost.py",
-      "line": 361,
+      "line": 363,
       "matches": 1,
       "occurrence": 0,
       "before": "objects=1, B=r.wire_B",
@@ -6411,7 +6411,7 @@
     {
       "id": "w7_control_count",
       "path": "i2/analysis/cost.py",
-      "line": 361,
+      "line": 363,
       "matches": 1,
       "occurrence": 0,
       "before": "objects=1, B=r.wire_B",
@@ -6439,7 +6439,7 @@
     {
       "id": "w7_control_window",
       "path": "i2/analysis/cost.py",
-      "line": 369,
+      "line": 374,
       "matches": 1,
       "occurrence": 0,
       "before": "if lo <= i < hi:",
@@ -6467,7 +6467,7 @@
     {
       "id": "w7_control_table",
       "path": "i2/analysis/cost.py",
-      "line": 386,
+      "line": 391,
       "matches": 1,
       "occurrence": 0,
       "before": "scheduled.rows()+controls",
@@ -6495,7 +6495,7 @@
     {
       "id": "w7_control_startup",
       "path": "i2/analysis/cost.py",
-      "line": 372,
+      "line": 377,
       "matches": 1,
       "occurrence": 0,
       "before": "[\"control_\"+r.action+\"_objects\"] += 1",
@@ -6523,7 +6523,7 @@
     {
       "id": "w7_control_startup_B",
       "path": "i2/analysis/cost.py",
-      "line": 373,
+      "line": 378,
       "matches": 1,
       "occurrence": 0,
       "before": "[\"control_\"+r.action+\"_B\"] += r.wire_B",
@@ -6551,7 +6551,7 @@
     {
       "id": "w7_control_field",
       "path": "i2/analysis/report.py",
-      "line": 107,
+      "line": 108,
       "matches": 1,
       "occurrence": 0,
       "before": "(row.get(\"kind\") == \"control\") == control",
@@ -6579,7 +6579,7 @@
     {
       "id": "w7_control_scope",
       "path": "i2/analysis/report.py",
-      "line": 101,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "control and hop not in cost[\"complete_paths\"]",
@@ -6610,7 +6610,7 @@
       "line": 93,
       "matches": 1,
       "occurrence": 0,
-      "before": "stage in (\"add\", \"remove\", \"ok\", \"error\", \"done\", \"cancel\", \"retire\")",
+      "before": "stage in (\"setup\", \"namespace\", \"publish\", \"requests_blocked\",\n                              \"add\", \"remove\", \"ok\", \"error\", \"done\", \"cancel\", \"retire\")",
       "after": "True",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
@@ -6769,7 +6769,7 @@
     {
       "id": "w7_any_first",
       "path": "i2/analysis/mechanism.py",
-      "line": 187,
+      "line": 189,
       "matches": 1,
       "occurrence": 0,
       "before": "first_any_identified=any_known",
@@ -6794,7 +6794,7 @@
     {
       "id": "w7_ambiguous_validation",
       "path": "i2/analysis/mechanism.py",
-      "line": 217,
+      "line": 219,
       "matches": 1,
       "occurrence": 0,
       "before": "scheduled_useful_us=None, validation_us=None",
@@ -6819,7 +6819,7 @@
     {
       "id": "w7_publish_alias",
       "path": "i2/analysis/mechanism.py",
-      "line": 64,
+      "line": 65,
       "matches": 1,
       "occurrence": 0,
       "before": "read.record.binding != b",
@@ -6844,7 +6844,7 @@
     {
       "id": "w7_publish_location",
       "path": "i2/analysis/mechanism.py",
-      "line": 65,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "complete.record.location != work.location",

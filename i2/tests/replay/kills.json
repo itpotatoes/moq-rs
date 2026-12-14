@@ -2,218 +2,3106 @@
   "w1_absence": [
     [
       "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-      "i2/tests/contract/test_contract.py:298",
+      "i2/tests/contract/test_contract.py:461",
       "ValueError not raised"
     ]
   ],
   "w1_attribution": [
     [
       "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-      "i2/tests/contract/test_contract.py:275",
+      "i2/tests/contract/test_contract.py:276",
       "ValueError not raised"
     ]
   ],
   "w1_barrier": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:321",
+      "i2/tests/contract/test_contract.py:489",
       "ValueError not raised"
     ]
   ],
   "w1_cadence": [
     [
       "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
-      "i2/tests/contract/test_contract.py:232",
+      "i2/tests/contract/test_contract.py:233",
       "Lists differ: [1, 1, 1, 1, 1, 6, 6, 1, 1] != [1, 1, 1, 1, 1, 6, 30, 1, 1]"
     ]
   ],
   "w1_canonical": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:170",
+      "i2/tests/contract/test_contract.py:171",
       "ValueError not raised"
     ]
   ],
   "w1_conservation": [
     [
       "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-      "i2/tests/contract/test_contract.py:291",
+      "i2/tests/contract/test_contract.py:454",
       "ValueError not raised"
     ]
   ],
   "w1_correction": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:307",
+      "i2/tests/contract/test_contract.py:475",
       "ValueError not raised"
     ]
   ],
   "w1_coverage": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:303",
+      "i2/tests/contract/test_contract.py:471",
       "ValueError not raised"
     ]
   ],
   "w1_digest": [
     [
       "i2.tests.contract.test_contract.Contract.test_seal",
-      "i2/tests/contract/test_contract.py:334",
+      "i2/tests/contract/test_contract.py:502",
       "ValueError not raised"
     ]
   ],
   "w1_domain_id": [
     [
       "i2.tests.contract.test_contract.Contract.test_ids",
-      "i2/tests/contract/test_contract.py:178",
+      "i2/tests/contract/test_contract.py:179",
       "'c24c7f3582a586ec9629afcac903cd0cfe1a635cdec651429ff6466611cd337f' != '1e7a5dfa9d1256f4b78f90243ae11be9efdd73d70ce5d1ba79e942f1d983423f'"
     ]
   ],
   "w1_drain": [
     [
       "i2.tests.contract.test_contract.Contract.test_schedule",
-      "i2/tests/contract/test_contract.py:258",
+      "i2/tests/contract/test_contract.py:259",
       "ValueError not raised"
     ]
   ],
   "w1_high_water": [
     [
       "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-      "i2/tests/contract/test_contract.py:269",
+      "i2/tests/contract/test_contract.py:270",
       "ValueError not raised"
     ]
   ],
   "w1_history": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:319",
+      "i2/tests/contract/test_contract.py:487",
       "ValueError not raised"
     ]
   ],
   "w1_integer": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ],
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:172",
+      "i2/tests/contract/test_contract.py:173",
       "ValueError not raised"
     ]
   ],
   "w1_join": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:315",
+      "i2/tests/contract/test_contract.py:483",
       "ValueError not raised"
     ]
   ],
   "w1_loss": [
     [
       "i2.tests.contract.test_contract.Contract.test_seal",
-      "i2/tests/contract/test_contract.py:336",
+      "i2/tests/contract/test_contract.py:504",
       "ValueError not raised"
     ]
   ],
   "w1_producer": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ]
   ],
   "w1_profiles": [
     [
       "i2.tests.contract.test_contract.Contract.test_rules_and_profiles",
-      "i2/tests/contract/test_contract.py:242",
+      "i2/tests/contract/test_contract.py:243",
       "Tuples differ: (Edge[20 chars]rate_bps=32621131), Edge(offset_us=9000000, rate_bps=78290712)) != (Edge[20 chars]rate_bps=32621130), Edge(offset_us=9000000, rate_bps=78290712))"
     ]
   ],
   "w1_publish": [
     [
       "i2.tests.contract.test_contract.Contract.test_bindings",
-      "i2/tests/contract/test_contract.py:209",
+      "i2/tests/contract/test_contract.py:210",
       "108 != 132"
     ]
   ],
   "w1_range": [
     [
       "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-      "i2/tests/contract/test_contract.py:264",
+      "i2/tests/contract/test_contract.py:265",
       "ValueError not raised"
     ]
   ],
   "w1_raw": [
     [
       "i2.tests.contract.test_contract.Contract.test_cut_and_settlement",
-      "i2/tests/contract/test_contract.py:296",
+      "i2/tests/contract/test_contract.py:459",
       "ValueError not raised"
     ]
   ],
   "w1_run": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ]
   ],
   "w1_schedule": [
     [
       "i2.tests.contract.test_contract.Contract.test_schedule",
-      "i2/tests/contract/test_contract.py:254",
+      "i2/tests/contract/test_contract.py:255",
       "ValueError not raised"
     ]
   ],
   "w1_shadow": [
     [
       "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-      "i2/tests/contract/test_contract.py:271",
+      "i2/tests/contract/test_contract.py:272",
       "ValueError not raised"
     ]
   ],
   "w1_slot": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ]
   ],
   "w1_storage": [
     [
       "i2.tests.contract.test_contract.Contract.test_evidence",
-      "i2/tests/contract/test_contract.py:305",
+      "i2/tests/contract/test_contract.py:473",
       "ValueError not raised"
     ]
   ],
   "w1_supplier": [
     [
       "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
-      "i2/tests/contract/test_contract.py:281",
+      "i2/tests/contract/test_contract.py:282",
       "ValueError not raised"
     ]
   ],
   "w1_tail": [
     [
       "i2.tests.contract.test_contract.Contract.test_bindings",
-      "i2/tests/contract/test_contract.py:225",
+      "i2/tests/contract/test_contract.py:226",
       "False != True"
     ]
   ],
   "w1_versions": [
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ],
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
       "ValueError not raised"
     ],
     [
       "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
-      "i2/tests/contract/test_contract.py:163",
+      "i2/tests/contract/test_contract.py:164",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_advance": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_consumed",
+      "i2/tests/plan/test_cursor.py:307",
+      "0 != 1"
+    ]
+  ],
+  "w1b_cursor_advance_action": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_callback": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:75",
+      "1 != 0"
+    ]
+  ],
+  "w1b_cursor_clean_zero": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "None != 'inconsistent_release'"
+    ]
+  ],
+  "w1b_cursor_cleanup": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_stops",
+      "i2/tests/plan/test_cursor.py:289",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_clock": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "'inconsistent_release' != 'result_clock'"
+    ]
+  ],
+  "w1b_cursor_deviation": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_consumed",
+      "i2/tests/plan/test_cursor.py:313",
+      "Lists differ: [] != [('0000000000000002', 'gap')]"
+    ]
+  ],
+  "w1b_cursor_directory": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
+      "i2/tests/plan/test_cursor.py:106",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_durable": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_crash",
+      "i2/tests/plan/test_cursor.py:215",
+      "False is not true : missing reservation"
+    ]
+  ],
+  "w1b_cursor_entered_setup": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:180",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_entered_withheld": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:180",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_exhaustion": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_exhaustion",
+      "i2/tests/plan/test_cursor.py:123",
+      "Tuples differ: (3, 'unproved_setup') != (3, 'setup_exhausted')"
+    ]
+  ],
+  "w1b_cursor_finish_head": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_retained",
+      "i2/tests/plan/test_cursor.py:231",
+      "False is not true : result head"
+    ]
+  ],
+  "w1b_cursor_flush": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+      "i2/tests/plan/test_cursor.py:260",
+      "Lists differ: ['fsync', 'callback', 'fsync'] != ['flush', 'fsync', 'callback', 'flush', 'fsync']"
+    ]
+  ],
+  "w1b_cursor_global": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ],
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_head": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
+      "i2/tests/plan/test_cursor.py:103",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_hold": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_stops",
+      "i2/tests/plan/test_cursor.py:289",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_lock": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_serial",
+      "i2/tests/plan/test_cursor.py:111",
+      "BlockingIOError not raised"
+    ]
+  ],
+  "w1b_cursor_media_clock": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "None != 'inconsistent_release'"
+    ]
+  ],
+  "w1b_cursor_media_inclusive": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "'inconsistent_release' != None"
+    ]
+  ],
+  "w1b_cursor_next": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:81",
+      "1 != 0"
+    ]
+  ],
+  "w1b_cursor_no_deviation": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_no_duration": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_no_l1": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ],
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_number": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:81",
+      "1 != 0"
+    ]
+  ],
+  "w1b_cursor_ordinary": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_outcome": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_wrong_result",
+      "i2/tests/plan/test_cursor.py:277",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_overlap": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:92",
+      "Expected 'mock' to not have been called. Called 1 times."
+    ]
+  ],
+  "w1b_cursor_pending": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_crash",
+      "i2/tests/plan/test_cursor.py:221",
+      "Slot(fixture=<Fixture.COMPARISON: 'comparison.v1'>, arm=<Arm.FULL: 'FULL'>, profile=<Profile.AMPLE: 'Ample'>, speed=<Speed.V1: 'V1'>, block=1, inherited_manifest_sha256=None, version='mv.i2.1') is not None"
+    ]
+  ],
+  "w1b_cursor_permission": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:81",
+      "1 != 0"
+    ]
+  ],
+  "w1b_cursor_pin": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
+      "i2/tests/plan/test_cursor.py:95",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_produced": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "None != 'inconsistent_release'"
+    ]
+  ],
+  "w1b_cursor_publication": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "None != 'inconsistent_release'"
+    ]
+  ],
+  "w1b_cursor_publication_inclusive": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
+      "i2/tests/plan/test_cursor.py:160",
+      "'inconsistent_release' != None"
+    ]
+  ],
+  "w1b_cursor_result_log": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_consumed",
+      "i2/tests/plan/test_cursor.py:312",
+      "0 != 2"
+    ]
+  ],
+  "w1b_cursor_retry": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_retry_action": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_retry_class": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_retry_permission": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_review": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_preconditions",
+      "i2/tests/plan/test_cursor.py:92",
+      "Expected 'mock' to not have been called. Called 1 times."
+    ]
+  ],
+  "w1b_cursor_run_match": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:270",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:272",
+      "False is not true"
+    ]
+  ],
+  "w1b_cursor_safety": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_stops",
+      "i2/tests/plan/test_cursor.py:289",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_series": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_external_pins",
+      "i2/tests/plan/test_cursor.py:97",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_cursor_settled": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_retained",
+      "i2/tests/plan/test_cursor.py:229",
+      "False is not true : missing result"
+    ]
+  ],
+  "w1b_cursor_setup_verdict": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_setup_worst": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_slot_match": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:270",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:272",
+      "False is not true"
+    ]
+  ],
+  "w1b_cursor_sync": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
+      "i2/tests/plan/test_cursor.py:260",
+      "Lists differ: ['flush', 'callback', 'flush'] != ['flush', 'fsync', 'callback', 'flush', 'fsync']"
+    ]
+  ],
+  "w1b_cursor_third_class": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_third_fault": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'unproved_setup' != 'fault'"
+    ]
+  ],
+  "w1b_cursor_third_permission": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_third_proof": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_third_stop": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_third_unknown": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'unproved_setup' != 'unverified'"
+    ]
+  ],
+  "w1b_cursor_third_verdict": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_third_worst": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'setup_exhausted' != 'unproved_setup'"
+    ]
+  ],
+  "w1b_cursor_treatment": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_stops",
+      "i2/tests/plan/test_cursor.py:289",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_treatment_fault": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_third_priority",
+      "i2/tests/plan/test_cursor.py:198",
+      "'unverified' != 'fault'"
+    ]
+  ],
+  "w1b_cursor_try_match": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:270",
+      "ValueError not raised"
+    ],
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_foreign_attempt",
+      "i2/tests/plan/test_cursor.py:272",
+      "False is not true"
+    ]
+  ],
+  "w1b_cursor_unknown": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_stops",
+      "i2/tests/plan/test_cursor.py:289",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_unstarted": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_exhaustion",
+      "i2/tests/plan/test_cursor.py:125",
+      "1 != 155"
+    ]
+  ],
+  "w1b_cursor_veto": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_veto",
+      "i2/tests/plan/test_cursor.py:208",
+      "None != 'veto'"
+    ]
+  ],
+  "w1b_cursor_withheld": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_setup_proof",
+      "i2/tests/plan/test_cursor.py:300",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_cursor_worst_entry": [
+    [
+      "i2.tests.plan.test_cursor.CursorTests.test_progression_scope",
+      "i2/tests/plan/test_cursor.py:178",
+      "unexpectedly None"
+    ]
+  ],
+  "w1b_dispatch_dependency": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_sub_and_shadow",
+      "i2/tests/contract/test_contract.py:279",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_dispatch_padding": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:469",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_cause_absent": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:369",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_check_status": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:407",
+      "Tuples differ: ('eng[83 chars]ields', 'NA', (Ref(role='v0', seq=1),), 'hold_readiness') != ('eng[83 chars]ields', 'verified', (Ref(role='v0', seq=1),), 'hold_readiness')"
+    ]
+  ],
+  "w1b_evidence_class": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:407",
+      "Tuples differ: ('safety_stop', 'i2.tests.contract.test_con[92 chars]ess') != ('engineering_acceptance', 'i2.tests.contra[103 chars]ess')"
+    ]
+  ],
+  "w1b_evidence_datagram": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:357",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_decision": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:361",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_dependents": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:403",
+      "Scope[75 chars]pendents=('slot',), shared=True, final_boundary=None) != Scope[75 chars]pendents=('useful_receipt',), shared=True, final_boundary=None)"
+    ]
+  ],
+  "w1b_evidence_direction": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:403",
+      "Scope(direction=None, viewer=0, start_us=None, through_us[71 chars]None) != Scope(direction='relay_to_viewer', viewer=0, start_us=Non[84 chars]None)"
+    ]
+  ],
+  "w1b_evidence_due_cause": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:373",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_due_timeout": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:371",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_duration": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:339",
+      "Lists differ: [0, None, None, None, None] != [5, None, None, None, None]"
+    ]
+  ],
+  "w1b_evidence_expired": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:349",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_horizon": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:403",
+      "Scope[65 chars]izon=None, dependents=('slot',), shared=True, [15 chars]None) != Scope[65 chars]izon='D', dependents=('slot',), shared=True, f[14 chars]None)"
+    ]
+  ],
+  "w1b_evidence_interrupt": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:365",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_interval": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:412",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_map": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:403",
+      "Scope[32 chars]ewer=1, start_us=None, through_us=None, horizo[58 chars]None) != Scope[32 chars]ewer=0, start_us=None, through_us=None, horizo[58 chars]None)"
+    ]
+  ],
+  "w1b_evidence_next_action": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:407",
+      "Tuples differ: ('eng[83 chars]ields', 'verified', (Ref(role='v0', seq=1),), 'hold') != ('eng[83 chars]ields', 'verified', (Ref(role='v0', seq=1),), 'hold_readiness')"
+    ]
+  ],
+  "w1b_evidence_observed": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:367",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_obstruction": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "i2/tests/contract/test_contract.py:391",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_poll_evidence": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:359",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_receipt": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_evidence",
+      "i2/tests/contract/test_contract.py:466",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_return": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:363",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_sequence": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:351",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_sleep_cause": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:375",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_slip": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:339",
+      "Lists differ: [5, 5, 5, 5, None] != [5, None, None, None, None]"
+    ]
+  ],
+  "w1b_evidence_status": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:407",
+      "Tuples differ: ('eng[83 chars]ields', 'verified', (), 'hold_readiness') != ('eng[83 chars]ields', 'verified', (Ref(role='v0', seq=1),), 'hold_readiness')"
+    ]
+  ],
+  "w1b_evidence_tag": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:412",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_timeout": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:347",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_timer_order": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:355",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_evidence_witness": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_hook_checks",
+      "i2/tests/contract/test_contract.py:407",
+      "Tuples differ: ('eng[18 chars]e', 'w1_canonical', 'verified', (Ref(role='v0'[24 chars]ess') != ('eng[18 chars]e', 'i2.tests.contract.test_contract.Contract.[77 chars]ess')"
+    ]
+  ],
+  "w1b_offers_admitted": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:41",
+      "0 != 54"
+    ]
+  ],
+  "w1b_offers_age": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_ceilings",
+      "i2/tests/plan/test_offers.py:172",
+      "Lists differ: [13, 647, 508, 206, 1080, 1080] != [13, 647, 508, 206, 842, 1080]"
+    ]
+  ],
+  "w1b_offers_base_tick_bound": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:149",
+      "None != 23703"
+    ]
+  ],
+  "w1b_offers_blind": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:70",
+      "Lists differ: [5, 6, 7, 8, 3, 4] != [5, 6, 1, 2, 3, 4]"
+    ]
+  ],
+  "w1b_offers_bound": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:37",
+      "Lists differ: [99909, 8, 23978160, 264320, 13440, 91339164, 11816, 52193808] != [99909, 8, 24129360, 264320, 13440, 91339164, 11816, 52193808]"
+    ]
+  ],
+  "w1b_offers_byte_picture": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:147",
+      "Tuples differ: (46148, 6, 0) != (46148, 6, 6)"
+    ]
+  ],
+  "w1b_offers_byte_window": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:143",
+      "0 != 3202"
+    ]
+  ],
+  "w1b_offers_continuous": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:36",
+      "Tuples differ: (15047477, 15201058) != (15198517, 15352098)"
+    ]
+  ],
+  "w1b_offers_cyclic": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_names",
+      "i2/tests/plan/test_offers.py:86",
+      "Lists differ: [3, 4, 5, 6, 7, 8] != [7, 8, 3, 4, 5, 6]"
+    ]
+  ],
+  "w1b_offers_egress": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:31",
+      "Fraction(793209841, 12) != Fraction(480046993, 6)"
+    ]
+  ],
+  "w1b_offers_equality": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:69",
+      "Tuples differ: ([5, 6, 7, 8, 1, 3], False, 8124) != ([5, 7, 1, 3, 4], False, 0)"
+    ]
+  ],
+  "w1b_offers_exception": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_names",
+      "i2/tests/plan/test_offers.py:87",
+      "Lists differ: [1] != []"
+    ]
+  ],
+  "w1b_offers_fallback": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:74",
+      "Lists differ: [7, 8, 1, 2, 3, 4] != [7, 8, 1, 2, 3, 4, 5, 6]"
+    ]
+  ],
+  "w1b_offers_fast": [
+    [
+      "i2.tests.plan.test_offers.Preflight.test_archive",
+      "i2/tests/plan/test_offers.py:226",
+      "Tuples differ: (416, 28672) != (419, 28672)"
+    ]
+  ],
+  "w1b_offers_fresh": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_fresh_fast_and_suffix",
+      "i2/tests/plan/test_offers.py:135",
+      "Tuples differ: ('H', 416) != ('H', 419)"
+    ]
+  ],
+  "w1b_offers_halo": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:72",
+      "Tuples differ: ([3], True, None) != ([1], False, None)"
+    ]
+  ],
+  "w1b_offers_held": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_episodes",
+      "i2/tests/plan/test_offers.py:104",
+      "1 != 0"
+    ]
+  ],
+  "w1b_offers_marginal": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_masks",
+      "i2/tests/plan/test_offers.py:60",
+      "Lists differ: [32771, 7, 7] != [32771, 7, 13]"
+    ]
+  ],
+  "w1b_offers_material_bounds": [
+    [
+      "i2.tests.plan.test_offers.Preflight.test_archive",
+      "i2/tests/plan/test_offers.py:207",
+      "0 != 72"
+    ]
+  ],
+  "w1b_offers_maximum": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_episodes",
+      "i2/tests/plan/test_offers.py:110",
+      "40759 != 74180"
+    ]
+  ],
+  "w1b_offers_missing": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_episodes",
+      "i2/tests/plan/test_offers.py:99",
+      "Lists differ: ['U', 'U', 'U', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P[2037 chars] 'P'] != ['U', 'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U[2037 chars] 'U']"
+    ]
+  ],
+  "w1b_offers_post_seal": [
+    [
+      "i2.tests.plan.test_offers.Preflight.test_archive",
+      "i2/tests/plan/test_offers.py:258",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_offers_quorum": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:71",
+      "Tuples differ: ([3], False, None) != ([3], True, None)"
+    ]
+  ],
+  "w1b_offers_rank": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_masks",
+      "i2/tests/plan/test_offers.py:64",
+      "98 != 99"
+    ]
+  ],
+  "w1b_offers_rates": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:29",
+      "Tuples differ: (Fraction(26171616, 1), Fraction(26022192,[105 chars], 1)) != (26171616, 26022192, 52193808, 844000, 160[14 chars]3808)"
+    ]
+  ],
+  "w1b_offers_rep_bound": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "i2/tests/plan/test_offers.py:161",
+      "13417 != 13496"
+    ]
+  ],
+  "w1b_offers_rep_dist": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "i2/tests/plan/test_offers.py:166",
+      "{'n': 420, 'minimum': 52, 'peak': 72, 'p50': 64, 'p95': 72, 'p99': 72} != {'n': 15, 'minimum': 52, 'peak': 72, 'p50': 64, 'p95': 72, 'p99': 72}"
+    ]
+  ],
+  "w1b_offers_rep_opens": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "i2/tests/plan/test_offers.py:166",
+      "{'n': 420, 'minimum': 50, 'peak': 72, 'p50': 64, 'p95': 70, 'p99': 72} != {'n': 420, 'minimum': 52, 'peak': 72, 'p50': 64, 'p95': 72, 'p99': 72}"
+    ]
+  ],
+  "w1b_offers_rep_winner": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_replicated",
+      "i2/tests/plan/test_offers.py:157",
+      "26992 != 26834"
+    ]
+  ],
+  "w1b_offers_retention": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_names",
+      "i2/tests/plan/test_offers.py:83",
+      "Lists differ: [] != [5, 6]"
+    ]
+  ],
+  "w1b_offers_shared_inputs": [
+    [
+      "i2.tests.plan.test_offers.Preflight.test_archive",
+      "i2/tests/plan/test_offers.py:219",
+      "'-v0-' not found in 'p9-420-V1-v2-FILTER-L1.json'"
+    ]
+  ],
+  "w1b_offers_skip": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:69",
+      "Tuples differ: ([5, 7, 1, 3], False, 8192) != ([5, 7, 1, 3, 4], False, 0)"
+    ]
+  ],
+  "w1b_offers_split": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_membership",
+      "i2/tests/plan/test_offers.py:69",
+      "Tuples differ: ([5, 7, 1, 2, 3], False, 0) != ([5, 7, 1, 3, 4], False, 0)"
+    ]
+  ],
+  "w1b_offers_startup": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_sizing",
+      "i2/tests/plan/test_offers.py:29",
+      "Tuples differ: (Fraction(10604016, 1), Fraction(10453296,[104 chars], 1)) != (10604016, 10453296, 21057312, 180000, 645[13 chars]7462)"
+    ]
+  ],
+  "w1b_offers_turnover": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_episodes",
+      "i2/tests/plan/test_offers.py:119",
+      "2685 != 335"
+    ]
+  ],
+  "w1b_offers_window": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_episodes",
+      "i2/tests/plan/test_offers.py:122",
+      "Fraction(4, 5) != Fraction(8, 5)"
+    ]
+  ],
+  "w1b_offers_window_bound": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:142",
+      "3202 != 3360"
+    ]
+  ],
+  "w1b_offers_window_dist": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:145",
+      "4 != 8"
+    ]
+  ],
+  "w1b_offers_window_streams": [
+    [
+      "i2.tests.plan.test_offers.Arithmetic.test_component_capacity",
+      "i2/tests/plan/test_offers.py:144",
+      "Lists differ: [1601, 7] != [240, 1]"
+    ]
+  ],
+  "w1b_order_balance": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_balance",
+      "i2/tests/plan/test_inputs.py:77",
+      "Lists differ: [2, 2] != [2, 4]"
+    ]
+  ],
+  "w1b_order_budget": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_balance",
+      "i2/tests/plan/test_inputs.py:72",
+      "{'comparison_s': 2184, 'attempts': 624, 'engineering_s': 62, 'media_s': 2246} != {'comparison_s': 2184, 'attempts': 468, 'engineering_s': 62, 'media_s': 2246}"
+    ]
+  ],
+  "w1b_order_derive": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_namespace",
+      "i2/tests/plan/test_inputs.py:28",
+      "{'0': '5874600048438311333150693892067664250920801[653 chars]281'} != {'0': '5868731317121190143007686205861802448472329[653 chars]180'}"
+    ]
+  ],
+  "w1b_order_disjoint": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_namespace",
+      "i2/tests/plan/test_inputs.py:33",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_order_entries": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:51",
+      "Lists differ: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1[627 chars] 157] != [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13[625 chars] 156]"
+    ]
+  ],
+  "w1b_order_namespace": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_namespace",
+      "i2/tests/plan/test_inputs.py:21",
+      "58687[20 chars]20586180244847232916985277207646836781819562530281700161073000 != 58687[20 chars]205861802448472329169852772076468367818195625302817001610730000"
+    ]
+  ],
+  "w1b_order_offset": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:64",
+      "Lists differ: [0, 1, 3, 4, 5, 6, 7, 8, 8, 2, 5, 3, 6, 0, 1, 4, 7] != [0, 1, 3, 4, 5, 6, 7, 8, 6, 0, 3, 4, 7, 1, 2, 5, 8]"
+    ]
+  ],
+  "w1b_order_permutation": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:67",
+      "'a9383e83960dc2b3f3c66fb5f460d05e07a0770b8ddeafe6eac5dd51d0cd92e7' != 'ee5baaed3887f8b91b368f3b661de1919b451dc419f72b545e010a35c73ae4f4'"
+    ]
+  ],
+  "w1b_order_phase": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_phases",
+      "i2/tests/plan/test_inputs.py:40",
+      "Tuples differ: (9, 11, 14, 1, 4, 6) != (9, 11, 14, 6, 4, 1)"
+    ]
+  ],
+  "w1b_order_reference": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:62",
+      "Items in the first set but not the second:"
+    ]
+  ],
+  "w1b_order_reservation": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_namespace",
+      "i2/tests/plan/test_inputs.py:22",
+      "58687[20 chars]205861802448472329169852772076468367818195625302817001610739001 != 58687[20 chars]205861802448472329169852772076468367818195625302817001610739000"
+    ]
+  ],
+  "w1b_order_reverse": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:64",
+      "Lists differ: [8, 7, 6, 5, 4, 3, 1, 0, 6, 0, 3, 4, 7, 1, 2, 5, 8] != [0, 1, 3, 4, 5, 6, 7, 8, 6, 0, 3, 4, 7, 1, 2, 5, 8]"
+    ]
+  ],
+  "w1b_order_rotate": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:67",
+      "'cb4ea46888f325c2f9425f4132a8b912b7c93b957c3ccc66d5de3d022d98ea0e' != 'ee5baaed3887f8b91b368f3b661de1919b451dc419f72b545e010a35c73ae4f4'"
+    ]
+  ],
+  "w1b_order_tail": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_phases",
+      "i2/tests/plan/test_inputs.py:44",
+      "Lists differ: [6, 6[142 chars] 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6] != [6, 6[142 chars] 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3]"
+    ]
+  ],
+  "w1b_order_triples": [
+    [
+      "i2.tests.plan.test_inputs.Order.test_order",
+      "i2/tests/plan/test_inputs.py:67",
+      "'d3bbb6c71b70f9a877cc3fa29e909c59300aa3ea5696c56b3c36a32a5df7cfcf' != 'ee5baaed3887f8b91b368f3b661de1919b451dc419f72b545e010a35c73ae4f4'"
+    ]
+  ],
+  "w1b_pins_contract_digest": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "i2/tests/plan/test_inputs.py:247",
+      "'7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1' != '0000000000000000000000000000000000000000000000000000000000000000'"
+    ]
+  ],
+  "w1b_pins_exposure": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "i2/tests/plan/test_inputs.py:253",
+      "Tuples differ: ('no', 'no') != ('no', 'unknown')"
+    ]
+  ],
+  "w1b_pins_fixed": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "i2/tests/plan/test_inputs.py:250",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_pins_inventory": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_reviewed",
+      "i2/tests/plan/test_inputs.py:259",
+      "'skew-moq-spike/Cargo.toml' not found in set"
+    ]
+  ],
+  "w1b_pins_schema_digest": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_fixed",
+      "i2/tests/plan/test_inputs.py:247",
+      "'d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d' != '0000000000000000000000000000000000000000000000000000000000000000'"
+    ]
+  ],
+  "w1b_pins_verification": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_reviewed",
+      "i2/tests/plan/test_inputs.py:262",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_plan_archive": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:240",
+      "b'{\"c[6349163 chars],\"tier\":0,\"track\":\"tick\",\"viewer\":2,\"viewer_class\":\"fast\"}]}' != b'{\"c[6349163 chars],\"tier\":0,\"track\":\"tick\",\"viewer\":2,\"viewer_class\":\"fast\"}]}\\n'"
+    ]
+  ],
+  "w1b_plan_bindings": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:178",
+      "66 != 18"
+    ]
+  ],
+  "w1b_plan_bits": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_reject",
+      "i2/tests/plan/test_inputs.py:201",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_plan_clock": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:168",
+      "1000 != 20001000"
+    ]
+  ],
+  "w1b_plan_clone": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:150",
+      "28672 != 54824"
+    ]
+  ],
+  "w1b_plan_detach": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:167",
+      "{'config_id'} is not false"
+    ]
+  ],
+  "w1b_plan_digest": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_reject",
+      "i2/tests/plan/test_inputs.py:199",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_plan_inherited": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_inherited",
+      "i2/tests/plan/test_inputs.py:118",
+      "0 != 10"
+    ]
+  ],
+  "w1b_plan_limit": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:175",
+      "100 != 8192"
+    ]
+  ],
+  "w1b_plan_mask_digest": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'20c02b5367cfc36491e25253959d264cd350fb4704cd5ef7b1799c05cf8321f2' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_master": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:211",
+      "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' != 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'"
+    ]
+  ],
+  "w1b_plan_namespace": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:173",
+      "'i1/0123456789abcde0/media' != 'i2/0123456789abcde0/media'"
+    ]
+  ],
+  "w1b_plan_occupancy": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:154",
+      "None != 57343"
+    ]
+  ],
+  "w1b_plan_offsets": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'0ef093615c72323eb6c37a0c61eb58849e9e27df31dbe8f6a64701e561eaadf8' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_one_read": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:232",
+      "2 != 1"
+    ]
+  ],
+  "w1b_plan_overlap": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'d7d5d6cc9198e748da1ae11d08dc63b775545366b5c19970bfb948f6798060f3' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_peers": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:177",
+      "None != 'v0'"
+    ]
+  ],
+  "w1b_plan_pressure": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_inherited",
+      "i2/tests/plan/test_inputs.py:123",
+      "2640 != 1380"
+    ]
+  ],
+  "w1b_plan_ready": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_inherited",
+      "i2/tests/plan/test_inputs.py:116",
+      "Tuples differ: (0, {[839 chars]eed.V2: 'V2'>, 'masks': [[14, 14, 14, 14, 14, [9870 chars]61}}) != (0, {[839 chars]eed.V1: 'V1'>, 'masks': [[14, 14, 14, 14, 14, [8978 chars]68}})"
+    ]
+  ],
+  "w1b_plan_reports": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:174",
+      "'i1/0123456789abcde0/reports' != 'i2/0123456789abcde0/reports'"
+    ]
+  ],
+  "w1b_plan_reread": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:229",
+      "[call.read(65537), call.seek(0), call.read(65537)] != [call.read(65537)]"
+    ]
+  ],
+  "w1b_plan_restore": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:214",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_plan_rewind": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:229",
+      "[call.read(65537), call.seek(0)] != [call.read(65537)]"
+    ]
+  ],
+  "w1b_plan_route": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:182",
+      "47800 != 47805"
+    ]
+  ],
+  "w1b_plan_scheduled": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:153",
+      "0 != 9336"
+    ]
+  ],
+  "w1b_plan_seal": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_private",
+      "i2/tests/plan/test_inputs.py:221",
+      "7 != 15"
+    ]
+  ],
+  "w1b_plan_service": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_roles",
+      "i2/tests/plan/test_inputs.py:170",
+      "{'bucket_B': 4096, 'byte_units': 8000000, '[194 chars]V1']} != {'profile': 'I1-pressure', 'speeds': [], 'i[195 chars]0000}"
+    ]
+  ],
+  "w1b_plan_shared": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'dc77771bdb3299ea5853477cfff9880ceadb8f27ef5cf10d3a337781adac6139' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_source_schedule": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:150",
+      "41748 != 54824"
+    ]
+  ],
+  "w1b_plan_state": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'7e29ea8bad76f8a1866f769e5b048529c9884c9e1e3fef9d9a15c9a1aac55f62' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_suffix": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:136",
+      "Lists differ: [13076, 39228, 1260, 3780, 1259] != [13076, 39228, 1260, 3780, 1260]"
+    ]
+  ],
+  "w1b_plan_turn": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:103",
+      "'88f1073ed3ba30032d9f43fad679e04911224f41006e246f845633f63085cc68' != 'c5edd86a773d3715341f3727e7b5c4b6598afa5c81f704d8ab9853f9554085f6'"
+    ]
+  ],
+  "w1b_plan_upload": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_catalogue",
+      "i2/tests/plan/test_inputs.py:135",
+      "'relay' != 'shared'"
+    ]
+  ],
+  "w1b_plan_version": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_reject",
+      "i2/tests/plan/test_inputs.py:197",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_plan_walk": [
+    [
+      "i2.tests.plan.test_inputs.Inputs.test_walks",
+      "i2/tests/plan/test_inputs.py:97",
+      "[[896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 448, 224, 112, 112, 112, 112, 112, 112, 112, 112, 112 ... sha256=9ff1bc7a8ce74d99df81ade178386195c8ff273305fdfa93f7f0b54e5f261f1b"
+    ]
+  ],
+  "w1b_schema_canonical": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:435",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_schema_clock": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_timer_evidence",
+      "i2/tests/contract/test_contract.py:377",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_schema_distinct": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:438",
+      "1651 not greater than 2048"
+    ]
+  ],
+  "w1b_schema_limit": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:439",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_schema_null": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:446",
+      "b'@first_any' unexpectedly found in b'[1,37000001,\"W5\",{\"binding\":{\"alias\":122,\"data_direction\":\"relay_to_viewer\",\"incarnation\":9,\"initiator ... sha256=b3792fa7e90bc5331559db3b05ca675c9e11f2ee9b1dfa26e3ff4790f047548a"
+    ]
+  ],
+  "w1b_schema_restore": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:433",
+      "could not restore dual-supplier evidence: expected object for ReceiptRef"
+    ]
+  ],
+  "w1b_schema_share": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_dual_supplier",
+      "i2/tests/contract/test_contract.py:428",
+      "2156 not less than or equal to 2048"
+    ]
+  ],
+  "w1b_schema_version": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
+      "i2/tests/contract/test_contract.py:164",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_binding": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:324",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_blocked": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:320",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_catalogue": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "i2/tests/contract/test_contract.py:383",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_dequeue": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:290",
+      "Tuples differ: ('all[44 chars]d', 'sent', 'encoded', 'encode_failed', 'decod[35 chars]one') != ('all[44 chars]d', 'dequeue', 'encoded', 'encode_failed', 'de[38 chars]one')"
+    ]
+  ],
+  "w1b_wire_initiator": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:309",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_installed": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "i2/tests/contract/test_contract.py:385",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_namespace": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:315",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_namespace_stage": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:292",
+      "'namespace' not found in ('setup', 'other', 'publish', 'requests_blocked', 'add', 'remove', 'ok', 'error', 'done', 'cancel', 'retire')"
+    ]
+  ],
+  "w1b_wire_object": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "i2/tests/contract/test_contract.py:383",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_published": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_visual_bounds",
+      "i2/tests/contract/test_contract.py:383",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_request": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:317",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_sender": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:311",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_sent": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:290",
+      "Tuples differ: ('all[78 chars]failed', 'sent', 'decode', 'response', 'terminal', 'tombstone') != ('all[78 chars]failed', 'decode', 'response', 'terminal', 'tombstone')"
+    ]
+  ],
+  "w1b_wire_unbound": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:322",
+      "ValueError not raised"
+    ]
+  ],
+  "w1b_wire_write_failure": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:290",
+      "Tuples differ: ('all[66 chars]d', 'failed', 'decode', 'response', 'terminal', 'tombstone') != ('all[66 chars]d', 'encode_failed', 'decode', 'response', 'te[16 chars]one')"
+    ]
+  ],
+  "w1b_wire_zero": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_control_stages",
+      "i2/tests/contract/test_contract.py:313",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_all_inventories": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'complete': False}"
+    ]
+  ],
+  "w4_burst_all": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_burst",
+      "i2/tests/capture/test_capture.py:676",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_burst_counts": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_burst",
+      "i2/tests/capture/test_capture.py:676",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_burst_occupied": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_burst",
+      "i2/tests/capture/test_capture.py:676",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_burst_width": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_burst",
+      "i2/tests/capture/test_capture.py:676",
+      "\"record width\" does not match \"Expecting value: line 1 column 1 (char 0)\""
+    ]
+  ],
+  "w4_freeze_first": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_score_set",
+      "i2/tests/capture/test_capture.py:1121",
+      "'5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9' != '7d44aa924db6dbb65bb5a1c50c16dbe738d521ad91f5d53f02777c30902645b3'"
+    ]
+  ],
+  "w4_freeze_link": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_score_set",
+      "i2/tests/capture/test_capture.py:1129",
+      "'6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b' != '99a5b49a6636f7e7a5f373c3e560e18882f2edbf57d60f2b20b2bbd351567257'"
+    ]
+  ],
+  "w4_freeze_raw": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_correction",
+      "i2/tests/capture/test_capture.py:1106",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_freeze_set": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_correction",
+      "i2/tests/capture/test_capture.py:1103",
+      "'records' not found in set"
+    ]
+  ],
+  "w4_guard_cpu": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_process",
+      "i2/tests/capture/test_capture.py:1161",
+      "0 not greater than 0"
+    ]
+  ],
+  "w4_guard_roster": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_process",
+      "i2/tests/capture/test_capture.py:1163",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_guard_rss": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_process",
+      "i2/tests/capture/test_capture.py:1159",
+      "0 not greater than 0"
+    ]
+  ],
+  "w4_monitor_proof": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "i2/tests/capture/test_capture.py:548",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_native_batch": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'changes': {'ranges': 1}}"
+    ]
+  ],
+  "w4_native_budget": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native",
+      "i2/tests/capture/test_capture.py:700",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_native_final_fence": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'changes': {'duplicate': True}}"
+    ]
+  ],
+  "w4_native_pending_set": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:851",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_native_session": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:836",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_native_tail_loss": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'tail_loss': 1}"
+    ]
+  ],
+  "w4_native_terminal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'ack': 100, 'ack_first': True}"
+    ]
+  ],
+  "w4_pacing_only": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_press_exposure",
+      "i2/tests/capture/test_capture.py:1181",
+      "{200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, ... sha256=4c2112412e0f28020a54d7588b4f5e127bbc0aab2aee6fa97856819e6b64f357"
+    ]
+  ],
+  "w4_poll_cursor": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
+      "i2/tests/capture/test_capture.py:1142",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_polls": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
+      "i2/tests/capture/test_capture.py:1142",
+      "\"application result\" does not match \"application continuity\""
+    ]
+  ],
+  "w4_receiver_absence": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_absence",
+      "i2/tests/capture/test_capture.py:387",
+      "'unknown' != 'missing'"
+    ]
+  ],
+  "w4_receiver_alias": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:412",
+      "'alias' not found in set()"
+    ]
+  ],
+  "w4_receiver_arm": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_absence",
+      "i2/tests/capture/test_capture.py:389",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_receiver_clock": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_absence",
+      "i2/tests/capture/test_capture.py:390",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_receiver_cursor": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:412",
+      "'cursor' not found in set"
+    ]
+  ],
+  "w4_receiver_horizon": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_horizons",
+      "i2/tests/capture/test_capture.py:379",
+      "'missing' != 'present'"
+    ]
+  ],
+  "w4_receiver_inventory": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:403",
+      "'terminal inventory' not found in set()"
+    ]
+  ],
+  "w4_receiver_io_order": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:412",
+      "'raw order' not found in set"
+    ]
+  ],
+  "w4_receiver_pre_alias": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:404",
+      "'unparsed bytes' not found in set"
+    ]
+  ],
+  "w4_receiver_raw": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_horizons",
+      "i2/tests/capture/test_capture.py:381",
+      "Tuples differ: (0, RawIO(raw=RawStream(session=Session(ru[187 chars]ok')) != (20000000, RawIO(raw=RawStream(session=Ses[194 chars]ok'))"
+    ]
+  ],
+  "w4_receiver_receipt": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:402",
+      "'last raw read' not found in set"
+    ]
+  ],
+  "w4_receiver_seal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_loss_terminal",
+      "i2/tests/capture/test_capture.py:445",
+      "'loss' not found in set"
+    ]
+  ],
+  "w4_receiver_terminal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_absence",
+      "i2/tests/capture/test_capture.py:395",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_receiver_validation": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:405",
+      "'missing validation' not found in set"
+    ]
+  ],
+  "w4_retain_prior": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_correction",
+      "i2/tests/capture/test_capture.py:1112",
+      "\"immutable\" does not match \"first score inventory\""
+    ]
+  ],
+  "w4_rx_admission_stop": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:971",
+      "20000003 != 20000002"
+    ]
+  ],
+  "w4_rx_attempts": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:990",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_rx_audit_period": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1053",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_rx_binding": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
+      "i2/tests/capture/test_capture.py:1136",
+      "'present' != 'unknown'"
+    ]
+  ],
+  "w4_rx_child": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:979",
+      "Lists differ: ['missing', 'missing', 'missing'] != ['unknown', 'unknown', 'unknown']"
+    ]
+  ],
+  "w4_rx_digest": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_attestation",
+      "i2/tests/capture/test_capture.py:1037",
+      "'present' != 'unknown'"
+    ]
+  ],
+  "w4_rx_endpoint": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1051",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_rx_exit": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:979",
+      "Lists differ: ['missing', 'missing', 'missing'] != ['unknown', 'unknown', 'unknown']"
+    ]
+  ],
+  "w4_rx_frame": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1069",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_rx_key": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1057",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_rx_native_stamp": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_attestation",
+      "i2/tests/capture/test_capture.py:1035",
+      "'present' != 'unknown'"
+    ]
+  ],
+  "w4_rx_native_through": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:971",
+      "37000010 != 20000002"
+    ]
+  ],
+  "w4_rx_partial": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1080",
+      "'unknown' != 'missing'"
+    ]
+  ],
+  "w4_rx_partition": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1061",
+      "'present' != 'unknown'"
+    ]
+  ],
+  "w4_rx_positive_clock": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
+      "i2/tests/capture/test_capture.py:1137",
+      "'present' != 'unknown'"
+    ]
+  ],
+  "w4_rx_prefix": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1075",
+      "'missing' != 'unknown'"
+    ]
+  ],
+  "w4_rx_ref": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_attestation",
+      "i2/tests/capture/test_capture.py:1032",
+      "Ref(role='v0', seq=3) != Ref(role='v0', seq=103)"
+    ]
+  ],
+  "w4_rx_result": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_attestation",
+      "i2/tests/capture/test_capture.py:1043",
+      "'impossible return' not found in set()"
+    ]
+  ],
+  "w4_rx_result_native": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:992",
+      "\"native result\" does not match \"independent raw inventory\""
+    ]
+  ],
+  "w4_rx_span_result": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_raw_boundary",
+      "i2/tests/capture/test_capture.py:1024",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_rx_stop_cause": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "i2/tests/capture/test_capture.py:413",
+      "'admission or child gap' not found in set()"
+    ]
+  ],
+  "w4_rx_stop_gap": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:975",
+      "Lists differ: ['unknown', 'unknown', 'unknown'] != ['missing', 'missing', 'missing']"
+    ]
+  ],
+  "w4_rx_stream_end": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "i2/tests/capture/test_capture.py:985",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_rx_track": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partition",
+      "i2/tests/capture/test_capture.py:1059",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_safety_end": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reap",
+      "i2/tests/capture/test_capture.py:811",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_exit": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reap",
+      "i2/tests/capture/test_capture.py:820",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_safety_generation": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reap",
+      "i2/tests/capture/test_capture.py:831",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_grid": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:776",
+      "Lists differ: [100100, 200100] != [100, 100100, 200100]"
+    ]
+  ],
+  "w4_safety_high_water": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_guard_start",
+      "i2/tests/capture/test_capture.py:807",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_hwm": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reap",
+      "i2/tests/capture/test_capture.py:818",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_safety_independent": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_guard",
+      "i2/tests/capture/test_capture.py:792",
+      "False is not true"
+    ]
+  ],
+  "w4_safety_late": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_guard_start",
+      "i2/tests/capture/test_capture.py:803",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_safety_output": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:763",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_peaks": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:765",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_roster": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:763",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_rss": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:763",
+      "True is not false"
+    ]
+  ],
+  "w4_safety_slip": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_safety",
+      "i2/tests/capture/test_capture.py:773",
+      "True != False"
+    ]
+  ],
+  "w4_safety_usage": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reap",
+      "i2/tests/capture/test_capture.py:818",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_same_raw": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_score_set",
+      "i2/tests/capture/test_capture.py:1126",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_score_review": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_score_set",
+      "i2/tests/capture/test_capture.py:1124",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_score_unreviewed": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_score_set",
+      "i2/tests/capture/test_capture.py:1122",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_attempt": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:606",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_bound": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:579",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_common": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:602",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_conserve": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "i2/tests/capture/test_capture.py:647",
+      "7340032 != 5242880"
+    ]
+  ],
+  "w4_series_debit": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partial_write",
+      "i2/tests/capture/test_capture.py:660",
+      "Lists differ: [(0, 'csv')] != [(8192, 'csv')]"
+    ]
+  ],
+  "w4_series_delta": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "i2/tests/capture/test_capture.py:643",
+      "5246976 != 3149824"
+    ]
+  ],
+  "w4_series_failure": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_partial_write",
+      "i2/tests/capture/test_capture.py:658",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_ledger": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:574",
+      "8192 != 16384"
+    ]
+  ],
+  "w4_series_lock": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "i2/tests/capture/test_capture.py:644",
+      "2097152 != 5242880"
+    ]
+  ],
+  "w4_series_media": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:590",
+      "68585259008 != 309237645312"
+    ]
+  ],
+  "w4_series_native": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:623",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_order": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:608",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_pending": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:618",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_promote": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:611",
+      "'setup' != 'media'"
+    ]
+  ],
+  "w4_series_release": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:615",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_setup": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:590",
+      "287628591104 != 309237645312"
+    ]
+  ],
+  "w4_series_start": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:561",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_series_udp": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_reservations",
+      "i2/tests/capture/test_capture.py:590",
+      "306016419840 != 309237645312"
+    ]
+  ],
+  "w4_series_unique": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "i2/tests/capture/test_capture.py:645",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_settle_disposal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_terminal",
+      "i2/tests/capture/test_capture.py:911",
+      "None != Ref(role='relay', seq=16)"
+    ]
+  ],
+  "w4_source_digest": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_source",
+      "i2/tests/capture/test_capture.py:1094",
+      "'ae76b95095dd1576c20e1b940a84db9f1317fd519d12d5bfd1d19f0e07ca28a6' != 'bd1190347abd977cb00879ed1bac4afa8c18339ffd5b48ed9f97e0ce0bf6d5c8'"
+    ]
+  ],
+  "w4_source_seal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_source",
+      "i2/tests/capture/test_capture.py:1095",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_charge": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_churn",
+      "i2/tests/capture/test_capture.py:743",
+      "\"release once\" does not match \"resource capacity\""
+    ]
+  ],
+  "w4_storage_growth": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:568",
+      "Tuples differ: ('e3b0c44298fc1c149afbf4c8996fb92427ae41e46[159 chars]', 6) != ('ba7816bf8f01cfea414140de5dae2223b00361a39[159 chars]', 6)"
+    ]
+  ],
+  "w4_storage_journal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native",
+      "i2/tests/capture/test_capture.py:700",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_limit": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:585",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_picture": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_media",
+      "i2/tests/capture/test_capture.py:714",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_reserve": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_quota",
+      "i2/tests/capture/test_capture.py:582",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_store": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_media",
+      "i2/tests/capture/test_capture.py:718",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_storage_task": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_churn",
+      "i2/tests/capture/test_capture.py:748",
+      "\"resource capacity\" does not match \"charge inventory\""
+    ]
+  ],
+  "w4_storage_trailer": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_native",
+      "i2/tests/capture/test_capture.py:706",
+      "\"trailer\" does not match \"native coverage\""
+    ]
+  ],
+  "w4_telemetry_block": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_grid",
+      "i2/tests/capture/test_capture.py:471",
+      "300 unexpectedly found in set"
+    ]
+  ],
+  "w4_telemetry_carrier": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_handshake",
+      "i2/tests/capture/test_capture.py:493",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_telemetry_closing": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_grid",
+      "i2/tests/capture/test_capture.py:475",
+      "299 unexpectedly found in set"
+    ]
+  ],
+  "w4_telemetry_continuous": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_pressure",
+      "i2/tests/capture/test_capture.py:463",
+      "True is not false"
+    ]
+  ],
+  "w4_telemetry_grid": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_grid",
+      "i2/tests/capture/test_capture.py:479",
+      "210 not found in set()"
+    ]
+  ],
+  "w4_telemetry_handshake": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_handshake",
+      "i2/tests/capture/test_capture.py:488",
+      "Tuples differ: (1234, 1) != (0, 0)"
+    ]
+  ],
+  "w4_telemetry_live": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_pressure",
+      "i2/tests/capture/test_capture.py:463",
+      "True is not false"
+    ]
+  ],
+  "w4_telemetry_overlap": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_pressure",
+      "i2/tests/capture/test_capture.py:463",
+      "True is not false"
+    ]
+  ],
+  "w4_telemetry_pressure": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_pressure",
+      "i2/tests/capture/test_capture.py:458",
+      "True != False"
+    ]
+  ],
+  "w4_telemetry_service": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_pressure",
+      "i2/tests/capture/test_capture.py:457",
+      "False is not true"
+    ]
+  ],
+  "w4_telemetry_socket_bin": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:509",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_telemetry_socket_drop": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:518",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_bins": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:518",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_bounds": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "i2/tests/capture/test_capture.py:551",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_counts": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:512",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_cut": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:509",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_gro": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:512",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_initial": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:520",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_interval": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "i2/tests/capture/test_capture.py:541",
+      "Items in the second set but not the first:"
+    ]
+  ],
+  "w4_tm_iter": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_iterators",
+      "i2/tests/capture/test_capture.py:531",
+      "{2: {[239 chars]_B': 1615000, 'pressure': False, 'proxy': Fals[49 chars]lse}} != {2: {[239 chars]_B': 0, 'pressure': False, 'proxy': False, 'tr[44 chars]lse}}"
+    ]
+  ],
+  "w4_tm_peer": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:514",
+      "\"socket end\" does not match \"socket balance\""
+    ]
+  ],
+  "w4_tm_segments": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:512",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_sequence": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:509",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tm_timeline": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:518",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_abandon": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_blocked_open",
+      "i2/tests/capture/test_capture.py:237",
+      "0 != 99"
+    ]
+  ],
+  "w4_transport_accepted": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:213",
+      "80 != 90"
+    ]
+  ],
+  "w4_transport_branch_lost": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_branch",
+      "i2/tests/capture/test_capture.py:313",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_branch_order": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_branch",
+      "i2/tests/capture/test_capture.py:313",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_branch_seq": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_branch",
+      "i2/tests/capture/test_capture.py:309",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_branch_tail": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_branch",
+      "i2/tests/capture/test_capture.py:313",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_credit_disposal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_credit",
+      "i2/tests/capture/test_capture.py:326",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_credit_max": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_credit",
+      "i2/tests/capture/test_capture.py:328",
+      "\"next/max\" does not match \"missing transport disposal\""
+    ]
+  ],
+  "w4_transport_credit_refused": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_credit",
+      "i2/tests/capture/test_capture.py:330",
+      "\"false credit\" does not match \"unregistered infrastructure\""
+    ]
+  ],
+  "w4_transport_cut": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:206",
+      "Tuples differ: (120, 80, 40, 0, 50) != (120, 80, 40, 0, 40)"
+    ]
+  ],
+  "w4_transport_deltas": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:217",
+      "Lists differ: ['off[47 chars]y', 'send', 'send', 'unsent', 'accept', 'reset[19 chars]ose'] != ['off[47 chars]y', 'ack', 'ack', 'unsent', 'accept', 'reset',[17 chars]ose']"
+    ]
+  ],
+  "w4_transport_fault": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_settlement",
+      "i2/tests/capture/test_capture.py:297",
+      "'unknown' != 'fault'"
+    ]
+  ],
+  "w4_transport_initial": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_readbacks",
+      "i2/tests/capture/test_capture.py:367",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_overload": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_overload",
+      "i2/tests/capture/test_capture.py:275",
+      "False is not true"
+    ]
+  ],
+  "w4_transport_pending": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_malformed",
+      "i2/tests/capture/test_capture.py:226",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_proof": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_settlement",
+      "i2/tests/capture/test_capture.py:302",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_range_ack": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:206",
+      "Tuples differ: (120, 80, 40, 0, 60) != (120, 80, 40, 0, 40)"
+    ]
+  ],
+  "w4_transport_range_contiguous": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_malformed",
+      "i2/tests/capture/test_capture.py:230",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_range_limit": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_malformed",
+      "i2/tests/capture/test_capture.py:228",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_transport_range_poll": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:208",
+      "Tuples differ: () != (Ref(role='relay', seq=4),)"
+    ]
+  ],
+  "w4_transport_range_reset": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:215",
+      "Tuples differ: ((3, 8, 98, 30, 20),) != ()"
+    ]
+  ],
+  "w4_transport_range_union": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_cut",
+      "i2/tests/capture/test_capture.py:211",
+      "30 != 40"
+    ]
+  ],
+  "w4_transport_range_unpack": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_branch",
+      "i2/tests/capture/test_capture.py:308",
+      "Tuples differ: ((1297036692682702848, 72057594037927936, 36[63 chars] 0),) != ((18, 1, 5, 3, 0, 0, 3, 0),)"
+    ]
+  ],
+  "w4_transport_unsettled": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_settlement",
+      "i2/tests/capture/test_capture.py:296",
+      "'settled' != 'unknown'"
+    ]
+  ],
+  "w4_trigger_time": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_press_exposure",
+      "i2/tests/capture/test_capture.py:1170",
+      "False is not true"
+    ]
+  ],
+  "w4_tx_a6": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:857",
+      "ValueError not raised : {'changes': {'a6': [16384, 16384, 16384, 16384]}}"
+    ]
+  ],
+  "w4_tx_a6_counters": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:862",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_early": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_terminal",
+      "i2/tests/capture/test_capture.py:904",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_early_cut": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_early_queue",
+      "i2/tests/capture/test_capture.py:920",
+      "16 != 0"
+    ]
+  ],
+  "w4_tx_fence": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_terminal",
+      "i2/tests/capture/test_capture.py:912",
+      "'settled' != 'unknown'"
+    ]
+  ],
+  "w4_tx_gate": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_overload",
+      "i2/tests/capture/test_capture.py:280",
+      "Tuples differ: ('unknown', 'settled', True) != ('unknown', 'settled', False)"
+    ]
+  ],
+  "w4_tx_infra": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_credit",
+      "i2/tests/capture/test_capture.py:324",
+      "\"unregistered\" does not match \"open inventory\""
+    ]
+  ],
+  "w4_tx_live": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_terminal",
+      "i2/tests/capture/test_capture.py:891",
+      "Tuples differ: ('unknown', True) != ('fault', True)"
+    ]
+  ],
+  "w4_tx_lock_seq": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_ties",
+      "i2/tests/capture/test_capture.py:944",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_member": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_open_join",
+      "i2/tests/capture/test_capture.py:357",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_missing_d": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_overload",
+      "i2/tests/capture/test_capture.py:282",
+      "False is not None"
+    ]
+  ],
+  "w4_tx_offer_tie": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_ties",
+      "i2/tests/capture/test_capture.py:939",
+      "DCut([200 chars]256='3c277d8a06d10d5fa500ac73892d83fd2eccdc2e0[128 chars]s=()) != DCut([200 chars]256='0393665c74a3bbb0e43297ccc3ea52a1e148851cd[128 chars]s=())"
+    ]
+  ],
+  "w4_tx_open_id": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_open_join",
+      "i2/tests/capture/test_capture.py:355",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_ordinal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_ties",
+      "i2/tests/capture/test_capture.py:935",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_poll_tie": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_ties",
+      "i2/tests/capture/test_capture.py:939",
+      "DCut([200 chars]256='de5bc4123ad35491b335baa43d6e960ec4e711ba4[128 chars]s=()) != DCut([200 chars]256='00d6412540c60561f6b60b388eb999f63d67b8b16[128 chars]s=())"
+    ]
+  ],
+  "w4_tx_prefix": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:844",
+      "valid pre-reset prefix rejected: pending summary"
+    ]
+  ],
+  "w4_tx_release": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_release",
+      "i2/tests/capture/test_capture.py:241",
+      "Fault not raised"
+    ]
+  ],
+  "w4_tx_release_fin": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_release",
+      "i2/tests/capture/test_capture.py:264",
+      "Fault not raised"
+    ]
+  ],
+  "w4_tx_release_full": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_release",
+      "i2/tests/capture/test_capture.py:255",
+      "Fault not raised"
+    ]
+  ],
+  "w4_tx_resend": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_release",
+      "i2/tests/capture/test_capture.py:250",
+      "Fault not raised"
+    ]
+  ],
+  "w4_tx_stream": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_open_join",
+      "i2/tests/capture/test_capture.py:350",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_stream_binding": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_ties",
+      "i2/tests/capture/test_capture.py:937",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_terminal": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_overload",
+      "i2/tests/capture/test_capture.py:274",
+      "Tuples differ: (80, 0) != (80, 50)"
+    ]
+  ],
+  "w4_tx_wait": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_credit",
+      "i2/tests/capture/test_capture.py:341",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_tx_writer": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_overload",
+      "i2/tests/capture/test_capture.py:286",
+      "'unknown' != 'fault'"
+    ]
+  ],
+  "w4_tx_writer_progress": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_meter",
+      "i2/tests/capture/test_capture.py:851",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_wait_pictures": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_churn",
+      "i2/tests/capture/test_capture.py:753",
+      "\"pre-anchor pictures\" does not match \"charge inventory\""
+    ]
+  ],
+  "w4_window_binding": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_bins",
+      "i2/tests/capture/test_capture.py:509",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_write_class": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_press_exposure",
+      "i2/tests/capture/test_capture.py:1173",
+      "Tuples differ: (WriterExposure(session=Session(run='00000[526 chars]rue)) != ()"
+    ]
+  ],
+  "w4_writer_accept": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:873",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_all": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:877",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_id": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:873",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_offer": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:881",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_open": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:873",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_poll_seq": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:884",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_writer_state": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "i2/tests/capture/test_capture.py:873",
       "ValueError not raised"
     ]
   ],
@@ -332,7 +3220,7 @@
   "w5_censor": [
     [
       "i2.tests.replay.test_findings.Findings.test_useful",
-      "i2/tests/replay/test_findings.py:173",
+      "i2/tests/replay/test_findings.py:174",
       "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
     ]
   ],
@@ -367,7 +3255,7 @@
   "w5_class": [
     [
       "i2.tests.replay.test_findings.Findings.test_scope",
-      "i2/tests/replay/test_findings.py:235",
+      "i2/tests/replay/test_findings.py:236",
       "Tuples differ: ('verified', 'FAULT') != ('fault', 'FAULT')"
     ]
   ],
@@ -416,15 +3304,15 @@
   "w5_comparison": [
     [
       "i2.tests.replay.test_findings.Findings.test_comparison",
-      "i2/tests/replay/test_findings.py:276",
+      "i2/tests/replay/test_findings.py:277",
       "{'settlement': False, 'v0_reverse': False,[316 chars]alse} != {}"
     ]
   ],
   "w5_controls": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_setup",
-      "i2/tests/replay/test_evidence.py:166",
-      "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='filter_parameters', input_or_action='contro ... sha256=e31534e36635d7f00c96861958a5d9a56ee362a8f606594f33b8c933fbeafcd2"
+      "i2/tests/replay/test_evidence.py:167",
+      "[Check(hook_id='w5_controls', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='filter_parameters', input_or_action='contro ... sha256=c5c93753c395f29523cd5d0a1eeb75f7f00545d3ee8fed246cdbd9e3702a8f88"
     ]
   ],
   "w5_cost": [
@@ -451,14 +3339,14 @@
   "w5_cut_classes": [
     [
       "i2.tests.replay.test_findings.Findings.test_cut_inventory",
-      "i2/tests/replay/test_findings.py:186",
+      "i2/tests/replay/test_findings.py:187",
       "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
     ]
   ],
   "w5_cut_count": [
     [
       "i2.tests.replay.test_findings.Findings.test_cut_inventory",
-      "i2/tests/replay/test_findings.py:186",
+      "i2/tests/replay/test_findings.py:187",
       "'settlement' unexpectedly found in ('M6', 'settlement') : extra"
     ]
   ],
@@ -531,7 +3419,7 @@
   "w5_diagnostic_role": [
     [
       "i2.tests.replay.test_findings.Findings.test_scope",
-      "i2/tests/replay/test_findings.py:232",
+      "i2/tests/replay/test_findings.py:233",
       "'unknown' != 'verified'"
     ]
   ],
@@ -545,21 +3433,21 @@
   "w5_dispatch": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_reentry",
-      "i2/tests/replay/test_evidence.py:268",
+      "i2/tests/replay/test_evidence.py:296",
       "False is not true"
     ]
   ],
   "w5_disposal": [
     [
       "i2.tests.replay.test_meter.Meter.test_cut",
-      "i2/tests/replay/test_meter.py:103",
+      "i2/tests/replay/test_meter.py:114",
       "{Ref(role='fixture', seq=17)} is not false"
     ]
   ],
   "w5_duplicate": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_reentry",
-      "i2/tests/replay/test_evidence.py:260",
+      "i2/tests/replay/test_evidence.py:288",
       "False is not true"
     ]
   ],
@@ -573,14 +3461,14 @@
   "w5_early": [
     [
       "i2.tests.replay.test_meter.Meter.test_link",
-      "i2/tests/replay/test_meter.py:71",
+      "i2/tests/replay/test_meter.py:72",
       "'early_send' not found in []"
     ]
   ],
   "w5_edge": [
     [
       "i2.tests.replay.test_meter.Meter.test_link",
-      "i2/tests/replay/test_meter.py:72",
+      "i2/tests/replay/test_meter.py:73",
       "'applied_edge' not found in []"
     ]
   ],
@@ -622,7 +3510,7 @@
   "w5_expected_jobs": [
     [
       "i2.tests.replay.test_findings.Findings.test_cut_inventory",
-      "i2/tests/replay/test_findings.py:186",
+      "i2/tests/replay/test_findings.py:187",
       "'settlement' unexpectedly found in ('M6', 'settlement') : lost_offer"
     ]
   ],
@@ -636,14 +3524,14 @@
   "w5_external_role": [
     [
       "i2.tests.replay.test_findings.Findings.test_external",
-      "i2/tests/replay/test_findings.py:260",
+      "i2/tests/replay/test_findings.py:261",
       "True is not false"
     ]
   ],
   "w5_external_witness": [
     [
       "i2.tests.replay.test_findings.Findings.test_external",
-      "i2/tests/replay/test_findings.py:261",
+      "i2/tests/replay/test_findings.py:262",
       "True is not false"
     ]
   ],
@@ -664,7 +3552,7 @@
   "w5_fence": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_intervals",
-      "i2/tests/replay/test_evidence.py:179",
+      "i2/tests/replay/test_evidence.py:207",
       "True is not false"
     ]
   ],
@@ -699,7 +3587,7 @@
   "w5_freeze_age": [
     [
       "i2.tests.replay.test_findings.Findings.test_lags",
-      "i2/tests/replay/test_findings.py:197",
+      "i2/tests/replay/test_findings.py:198",
       "99502 != 100002"
     ]
   ],
@@ -783,15 +3671,15 @@
   "w5_horizon": [
     [
       "i2.tests.replay.test_findings.Findings.test_useful",
-      "i2/tests/replay/test_findings.py:176",
+      "i2/tests/replay/test_findings.py:177",
       "Tuples differ: ('start_past', 'no_receipt') != ('unavailable', 'no_receipt')"
     ]
   ],
   "w5_identity": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_setup",
-      "i2/tests/replay/test_evidence.py:166",
-      "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='request_route', input_or_action='identity', ... sha256=fc7eaf24847417395c6b55d0d276fe636cb656aae350d6b4d4525b607fcac5ed"
+      "i2/tests/replay/test_evidence.py:167",
+      "[Check(hook_id='w5_identity', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='request_route', input_or_action='identity', ... sha256=5f143815ff57617f6260d628fb8bb68c3c2041122d3be84d3b5d6a981e0c3b02"
     ]
   ],
   "w5_index": [
@@ -832,14 +3720,14 @@
   "w5_intent_gap": [
     [
       "i2.tests.replay.test_findings.Findings.test_useful",
-      "i2/tests/replay/test_findings.py:171",
+      "i2/tests/replay/test_findings.py:172",
       "Tuples differ: (ReceiptRef(work=PhysicalKey(logical=Oppor[501 chars]one') != (None, 'unknown')"
     ]
   ],
   "w5_invalid": [
     [
       "i2.tests.replay.test_findings.Findings.test_scope",
-      "i2/tests/replay/test_findings.py:229",
+      "i2/tests/replay/test_findings.py:230",
       "'CLEAN' != 'UNKNOWN'"
     ]
   ],
@@ -881,14 +3769,14 @@
   "w5_lag_actual": [
     [
       "i2.tests.replay.test_findings.Findings.test_lags",
-      "i2/tests/replay/test_findings.py:203",
+      "i2/tests/replay/test_findings.py:204",
       "Tuples differ: (True, True) != (True, False)"
     ]
   ],
   "w5_lag_unknown": [
     [
       "i2.tests.replay.test_findings.Findings.test_lags",
-      "i2/tests/replay/test_findings.py:198",
+      "i2/tests/replay/test_findings.py:199",
       "False is not None"
     ]
   ],
@@ -937,7 +3825,7 @@
   "w5_m6_bitmap": [
     [
       "i2.tests.replay.test_findings.Findings.test_cut_inventory",
-      "i2/tests/replay/test_findings.py:181",
+      "i2/tests/replay/test_findings.py:182",
       "Tuples differ: ('settlement',) != ('M6', 'settlement')"
     ]
   ],
@@ -1021,21 +3909,21 @@
   "w5_packet": [
     [
       "i2.tests.replay.test_meter.Meter.test_link",
-      "i2/tests/replay/test_meter.py:68",
+      "i2/tests/replay/test_meter.py:69",
       "['packet_balance'] is not false"
     ]
   ],
   "w5_pending": [
     [
       "i2.tests.replay.test_meter.Meter.test_cut",
-      "i2/tests/replay/test_meter.py:90",
+      "i2/tests/replay/test_meter.py:101",
       "Tuples differ: (32, 20, 12, 0, 20) != (32, 20, 12, 0, 14)"
     ]
   ],
   "w5_pending_reset": [
     [
       "i2.tests.replay.test_findings.Findings.test_writer",
-      "i2/tests/replay/test_findings.py:192",
+      "i2/tests/replay/test_findings.py:193",
       "True is not false : reset"
     ]
   ],
@@ -1091,7 +3979,7 @@
   "w5_range": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_reentry",
-      "i2/tests/replay/test_evidence.py:246",
+      "i2/tests/replay/test_evidence.py:274",
       "[Check(hook_id='w5_range', check_class=<CheckClass.TREATMENT: 'treatment_validity'>, witness='publication_maximum', input_or_action='range', ... sha256=4eea940161ab388c738c7441b923e5fc5391e2d2264b244e0ee4d9ac4f3f3339"
     ]
   ],
@@ -1105,7 +3993,7 @@
   "w5_reach": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_intervals",
-      "i2/tests/replay/test_evidence.py:177",
+      "i2/tests/replay/test_evidence.py:205",
       "False is not true"
     ]
   ],
@@ -1203,7 +4091,7 @@
   "w5_sample_grid": [
     [
       "i2.tests.replay.test_findings.Findings.test_writer",
-      "i2/tests/replay/test_findings.py:192",
+      "i2/tests/replay/test_findings.py:193",
       "True is not false : duplicate_sample"
     ]
   ],
@@ -1224,28 +4112,28 @@
   "w5_service": [
     [
       "i2.tests.replay.test_findings.Findings.test_service",
-      "i2/tests/replay/test_findings.py:210",
+      "i2/tests/replay/test_findings.py:211",
       "Tuples differ: ('OUTCOME', 'stop') != ('OUTCOME', 'next_comparison')"
     ]
   ],
   "w5_settled_bitmap": [
     [
       "i2.tests.replay.test_findings.Findings.test_cut_inventory",
-      "i2/tests/replay/test_findings.py:186",
+      "i2/tests/replay/test_findings.py:187",
       "'settlement' unexpectedly found in ('M6', 'settlement') : duplicate_D"
     ]
   ],
   "w5_settlement": [
     [
       "i2.tests.replay.test_meter.Meter.test_cut",
-      "i2/tests/replay/test_meter.py:102",
+      "i2/tests/replay/test_meter.py:113",
       "Items in the second set but not the first:"
     ]
   ],
   "w5_setup": [
     [
       "i2.tests.replay.test_evidence.Evidence.test_setup",
-      "i2/tests/replay/test_evidence.py:172",
+      "i2/tests/replay/test_evidence.py:200",
       "False is not true"
     ]
   ],
@@ -1280,14 +4168,14 @@
   "w5_skip_choice": [
     [
       "i2.tests.replay.test_findings.Findings.test_shadow",
-      "i2/tests/replay/test_findings.py:251",
+      "i2/tests/replay/test_findings.py:252",
       "shadow cannot be assigned a selection obstruction"
     ]
   ],
   "w5_skip_group": [
     [
       "i2.tests.replay.test_findings.Findings.test_useful",
-      "i2/tests/replay/test_findings.py:176",
+      "i2/tests/replay/test_findings.py:177",
       "Tuples differ: ('unavailable', 'skipped') != ('unavailable', 'no_receipt')"
     ]
   ],
@@ -1336,7 +4224,7 @@
   "w5_switch_taint": [
     [
       "i2.tests.replay.test_findings.Findings.test_versions",
-      "i2/tests/replay/test_findings.py:146",
+      "i2/tests/replay/test_findings.py:147",
       "True is not false"
     ]
   ],
@@ -1357,7 +4245,7 @@
   "w5_tail_span": [
     [
       "i2.tests.replay.test_meter.Meter.test_cut",
-      "i2/tests/replay/test_meter.py:108",
+      "i2/tests/replay/test_meter.py:119",
       "'range_delta' not found in ['disposal', 'final_directions']"
     ]
   ],
@@ -1378,21 +4266,21 @@
   "w5_timer": [
     [
       "i2.tests.replay.test_meter.Meter.test_link",
-      "i2/tests/replay/test_meter.py:69",
+      "i2/tests/replay/test_meter.py:70",
       "'wake' not found in []"
     ]
   ],
   "w5_timer_exercise": [
     [
       "i2.tests.replay.test_findings.Findings.test_comparison",
-      "i2/tests/replay/test_findings.py:277",
+      "i2/tests/replay/test_findings.py:278",
       "'w5_exercise' unexpectedly found in set"
     ]
   ],
   "w5_timer_proof": [
     [
       "i2.tests.replay.test_findings.Findings.test_boundary",
-      "i2/tests/replay/test_findings.py:224",
+      "i2/tests/replay/test_findings.py:225",
       "'FAULT' != 'CLEAN'"
     ]
   ],
@@ -1427,21 +4315,21 @@
   "w5_unrepresented": [
     [
       "i2.tests.replay.test_findings.Findings.test_unrepresented",
-      "i2/tests/replay/test_findings.py:268",
+      "i2/tests/replay/test_findings.py:269",
       "'CLEAN' != 'UNKNOWN'"
     ]
   ],
   "w5_versions": [
     [
       "i2.tests.replay.test_findings.Findings.test_versions",
-      "i2/tests/replay/test_findings.py:145",
+      "i2/tests/replay/test_findings.py:146",
       "'ordered_diff' not found in set()"
     ]
   ],
   "w5_veto": [
     [
       "i2.tests.replay.test_findings.Findings.test_service",
-      "i2/tests/replay/test_findings.py:211",
+      "i2/tests/replay/test_findings.py:212",
       "'next_comparison' != 'stop'"
     ]
   ],
@@ -1471,6 +4359,3245 @@
       "i2.tests.replay.test_findings.Findings.test_jobs",
       "i2/tests/replay/test_findings.py:120",
       "'physical_charges' not found in set() : free_before_open"
+    ]
+  ],
+  "w6_active_exercise": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:96",
+      "'up/eligibility' unexpectedly found in ['up/timer', 'up/eligibility', 'up/propagation']"
+    ]
+  ],
+  "w6_active_reads": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:191",
+      "('no active reception', 0) not found in []"
+    ]
+  ],
+  "w6_actual_debit": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_admission_predicate": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:101",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_artifact_hashes": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:385",
+      "ValueError not raised by handoff"
+    ]
+  ],
+  "w6_burst_boundary": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:160",
+      "('offer boundary', 204) not found in []"
+    ]
+  ],
+  "w6_burst_count": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:151",
+      "0 != 60"
+    ]
+  ],
+  "w6_busy_fraction": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:179",
+      "ValueError not raised by window"
+    ]
+  ],
+  "w6_busy_integration": [
+    [
+      "i2.tests.link.test_link.Link.test_windows",
+      "i2/tests/link/test_link.py:259",
+      "Lists differ: [1900001, 1900001, 1900001] != [1900000, 1900000, 1900000]"
+    ]
+  ],
+  "w6_capture_stages": [
+    [
+      "i2.tests.link.test_link.Evidence.test_remaining_stages",
+      "i2/tests/link/test_link.py:397",
+      "Lists differ: [] != ['light', 'saturated', 'preload', 'peak']"
+    ]
+  ],
+  "w6_carrier_interval": [
+    [
+      "i2.tests.link.test_link.Evidence.test_leg_totals",
+      "i2/tests/link/test_link.py:442",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_checked_controls": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:351",
+      "ValueError not raised by settle"
+    ]
+  ],
+  "w6_checked_order": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:345",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_classify_idle": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:122",
+      "Lists differ: [] != [(130001, 20001)]"
+    ]
+  ],
+  "w6_cleanup_reserve": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "i2/tests/link/test_fixes.py:249",
+      "Lists differ: [65000000, 65000000, 65000000, 65000000] != [64500000, 64500000, 64500000, 64500000]"
+    ]
+  ],
+  "w6_clock_order": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:97",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_completion_clock": [
+    [
+      "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "i2/tests/link/test_fixes.py:277",
+      "20000001 != 20000002"
+    ]
+  ],
+  "w6_completion_fsync": [
+    [
+      "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "i2/tests/link/test_fixes.py:271",
+      "ValueError not raised by settle"
+    ]
+  ],
+  "w6_control_absence": [
+    [
+      "i2.tests.link.test_fixes.History.test_interruption",
+      "i2/tests/link/test_fixes.py:314",
+      "'missing' is not None"
+    ]
+  ],
+  "w6_control_identity": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:345",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_control_names": [
+    [
+      "i2.tests.link.test_fixes.History.test_control_inventory",
+      "i2/tests/link/test_fixes.py:296",
+      "ValueError not raised by prior"
+    ]
+  ],
+  "w6_control_seal": [
+    [
+      "i2.tests.link.test_fixes.History.test_control_inventory",
+      "i2/tests/link/test_fixes.py:291",
+      "ValueError not raised by prior"
+    ]
+  ],
+  "w6_crossing_order": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:198",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_crossing_ref": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:198",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_cut_inventory": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:198",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_cut_serial": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:202",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_cut_tie": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:198",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_cut_unique": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:199",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_cutoff": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_decision_floor": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "i2/tests/link/test_fixes.py:131",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_destination_cut": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:281",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_direct_exercise": [
+    [
+      "i2.tests.link.test_link.Evidence.test_leg_totals",
+      "i2/tests/link/test_link.py:448",
+      "('direct', (47801, 47800)) not found in []"
+    ]
+  ],
+  "w6_direct_ports": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:48",
+      "Lists differ: [47800, 47801, 47805] != [47800, 47802, 47805]"
+    ]
+  ],
+  "w6_distinct_run": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:560",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_drain": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+      "i2/tests/link/test_fixes.py:63",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_durability_pin": [
+    [
+      "i2.tests.link.test_link.Link.test_protocol_pin",
+      "i2/tests/link/test_link.py:64",
+      "None != '068124369b06fdae6c5d2506bf8f37997281b54412980a9308e5fc524dcee934'"
+    ]
+  ],
+  "w6_earliest_arm": [
+    [
+      "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
+      "i2/tests/link/test_saved.py:126",
+      "20998998 != 20998993"
+    ]
+  ],
+  "w6_earliest_service": [
+    [
+      "i2.tests.link.test_link.Link.test_deadlines",
+      "i2/tests/link/test_link.py:76",
+      "705 != 706"
+    ]
+  ],
+  "w6_early_ingress": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:157",
+      "Lists differ: [('offer boundary', 204)] != []"
+    ]
+  ],
+  "w6_edge_backlog": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+      "i2/tests/link/test_fixes.py:62",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_edge_balance": [
+    [
+      "i2.tests.link.test_link.Link.test_edge",
+      "i2/tests/link/test_link.py:145",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_edge_integration": [
+    [
+      "i2.tests.link.test_link.Link.test_deadlines",
+      "i2/tests/link/test_link.py:77",
+      "246 != 225"
+    ]
+  ],
+  "w6_edge_overlap": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "i2/tests/link/test_fixes.py:83",
+      "operation clock"
+    ]
+  ],
+  "w6_edge_plan": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+      "i2/tests/link/test_fixes.py:62",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_edge_presence": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+      "i2/tests/link/test_fixes.py:64",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_edge_service": [
+    [
+      "i2.tests.link.test_link.Link.test_edge",
+      "i2/tests/link/test_link.py:157",
+      "('edge service', 605001) not found in [('edge late', 605001)]"
+    ]
+  ],
+  "w6_effective_timeout": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_egress_carrier": [
+    [
+      "i2.tests.link.test_link.Evidence.test_leg_totals",
+      "i2/tests/link/test_link.py:445",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_empty_interval": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:205",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_endpoint_serial": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "i2/tests/link/test_fixes.py:136",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_exact_grant": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:557",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_fault_timer": [
+    [
+      "i2.tests.link.test_link.Link.test_tails",
+      "i2/tests/link/test_link.py:169",
+      "'down/timer' not found in []"
+    ]
+  ],
+  "w6_fence_time": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:275",
+      "ValueError not raised by socket_fence"
+    ]
+  ],
+  "w6_fifo_service": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:104",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_final_burst": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:169",
+      "29 != 30"
+    ]
+  ],
+  "w6_final_profile": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:38",
+      "Lists differ: [] != [[2400000, 32621130], [4800000, 78290712]]"
+    ]
+  ],
+  "w6_fresh_review": [
+    [
+      "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+      "i2/tests/link/test_link.py:326",
+      "ValueError not raised by spend"
+    ]
+  ],
+  "w6_guard_action": [
+    [
+      "i2.tests.link.test_link.Evidence.test_guard_action",
+      "i2/tests/link/test_link.py:407",
+      "True is not false"
+    ]
+  ],
+  "w6_handoff_event": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:377",
+      "'passed' != 'handoff'"
+    ]
+  ],
+  "w6_handoff_shape": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:556",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_header": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_independent_replay": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:375",
+      "ValueError not raised by handoff"
+    ]
+  ],
+  "w6_ingress_carrier": [
+    [
+      "i2.tests.link.test_link.Evidence.test_leg_totals",
+      "i2/tests/link/test_link.py:440",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_ingress_time": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:238",
+      "ValueError not raised by traffic"
+    ]
+  ],
+  "w6_inode": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:273",
+      "ValueError not raised by socket_fence"
+    ]
+  ],
+  "w6_input_clocks": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "i2/tests/link/test_fixes.py:88",
+      "ValueError not raised by run"
+    ]
+  ],
+  "w6_input_rate": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:178",
+      "ValueError not raised by window"
+    ]
+  ],
+  "w6_intent_arm": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "i2/tests/link/test_fixes.py:366",
+      "'passed' != 'failed'"
+    ]
+  ],
+  "w6_intent_event": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:345",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_intent_guard": [
+    [
+      "i2.tests.link.test_fixes.History.test_before_intent",
+      "i2/tests/link/test_fixes.py:224",
+      "True is not false"
+    ]
+  ],
+  "w6_interrupt": [
+    [
+      "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+      "i2/tests/link/test_link.py:321",
+      "Lists differ: ['failed', 'unstarted', 'unstarted', 'unstarted'] != ['started', 'unstarted', 'unstarted', 'unstarted']"
+    ]
+  ],
+  "w6_interrupted_grades": [
+    [
+      "i2.tests.link.test_fixes.History.test_interruption",
+      "i2/tests/link/test_fixes.py:318",
+      "Lists differ: ['failed', 'failed', 'failed', 'failed'] != ['passed', 'failed', 'interrupted', 'unstarted']"
+    ]
+  ],
+  "w6_interrupted_overrun": [
+    [
+      "i2.tests.link.test_fixes.History.test_interrupted_overrun",
+      "i2/tests/link/test_fixes.py:401",
+      "True is not false"
+    ]
+  ],
+  "w6_inventory_error": [
+    [
+      "i2.tests.link.test_link.Evidence.test_unreadable_inventory",
+      "i2/tests/link/test_link.py:575",
+      "True is not false"
+    ]
+  ],
+  "w6_isolated_probe": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:164",
+      "('probe not isolated', 1) not found in []"
+    ]
+  ],
+  "w6_kernel_drop": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:275",
+      "ValueError not raised by socket_fence"
+    ]
+  ],
+  "w6_late_edge": [
+    [
+      "i2.tests.link.test_link.Link.test_edge",
+      "i2/tests/link/test_link.py:156",
+      "('edge late', 605001) not found in [('edge service', 605001)]"
+    ]
+  ],
+  "w6_late_service_priority": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:46",
+      "deferred work"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:46",
+      "deferred work"
+    ]
+  ],
+  "w6_leg_balance": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:281",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_light_ceiling": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:175",
+      "ValueError not raised by light"
+    ]
+  ],
+  "w6_light_count": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:175",
+      "ValueError not raised by light"
+    ]
+  ],
+  "w6_light_floor": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:175",
+      "ValueError not raised by light"
+    ]
+  ],
+  "w6_light_pattern": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:52",
+      "Lists differ: [(0, 0, 96), (25001, 1, 96), (50002, 0, 96), (75003, 1, 96)[968 chars] 96)] != [(0, 0, 96), (25000, 1, 96), (50000, 0, 96), (75000, 1, 96)[968 chars] 96)]"
+    ]
+  ],
+  "w6_light_tail": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:175",
+      "ValueError not raised by light"
+    ]
+  ],
+  "w6_media_edges": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:43",
+      "Lists differ: [[3100001, 32621130], [9100001, 78290712]] != [[3100000, 32621130], [9100000, 78290712]]"
+    ]
+  ],
+  "w6_min_drain": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:244",
+      "ValueError not raised by traffic"
+    ]
+  ],
+  "w6_missing_timer": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:95",
+      "'up/timer' not found in []"
+    ]
+  ],
+  "w6_native_shard_extra": [
+    [
+      "i2.tests.link.test_link.Evidence.test_shards",
+      "i2/tests/link/test_link.py:424",
+      "ValueError not raised by rows"
+    ]
+  ],
+  "w6_native_shard_hash": [
+    [
+      "i2.tests.link.test_link.Evidence.test_shards",
+      "i2/tests/link/test_link.py:419",
+      "ValueError not raised by rows"
+    ]
+  ],
+  "w6_native_shard_size": [
+    [
+      "i2.tests.link.test_link.Evidence.test_shards",
+      "i2/tests/link/test_link.py:427",
+      "ValueError not raised by rows"
+    ]
+  ],
+  "w6_no_resume": [
+    [
+      "i2.tests.link.test_fixes.History.test_orphaned_history",
+      "i2/tests/link/test_fixes.py:387",
+      "ValueError not raised by conduct"
+    ]
+  ],
+  "w6_normalized_debit": [
+    [
+      "i2.tests.link.test_link.Evidence.test_event_emissions",
+      "i2/tests/link/test_link.py:519",
+      "Lists differ: ['input', 'queued', 'send', 'propagate', 'input', 'queued', 'w[53 chars]end'] != ['input', 'queued', 'debit', 'propagate', 'input', 'queued', '[55 chars]end']"
+    ]
+  ],
+  "w6_normalized_propagation": [
+    [
+      "i2.tests.link.test_link.Evidence.test_event_emissions",
+      "i2/tests/link/test_link.py:519",
+      "Lists differ: ['inp[20 chars]t', 'debit', 'input', 'queued', 'wake', 'debit[38 chars]end'] != ['inp[20 chars]t', 'propagate', 'input', 'queued', 'wake', 'd[46 chars]end']"
+    ]
+  ],
+  "w6_normalized_queue": [
+    [
+      "i2.tests.link.test_link.Evidence.test_event_emissions",
+      "i2/tests/link/test_link.py:519",
+      "Lists differ: ['input', 'input', 'debit', 'propagate', 'input', 'i[63 chars]end'] != ['input', 'queued', 'debit', 'propagate', 'input', '[65 chars]end']"
+    ]
+  ],
+  "w6_normalized_send": [
+    [
+      "i2.tests.link.test_link.Evidence.test_event_emissions",
+      "i2/tests/link/test_link.py:522",
+      "110000 != 110001"
+    ]
+  ],
+  "w6_normalized_timer": [
+    [
+      "i2.tests.link.test_link.Evidence.test_event_emissions",
+      "i2/tests/link/test_link.py:519",
+      "Lists differ: ['inp[52 chars]d', 'housekeeping', 'debit', 'propagate', 'hou[38 chars]end'] != ['inp[52 chars]d', 'wake', 'debit', 'propagate', 'wake', 'sen[14 chars]end']"
+    ]
+  ],
+  "w6_ordered_intent": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:345",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_orphan_evidence": [
+    [
+      "i2.tests.link.test_fixes.History.test_orphaned_history",
+      "i2/tests/link/test_fixes.py:389",
+      "ValueError not raised by prior"
+    ]
+  ],
+  "w6_outbound_bytes": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:190",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_outbound_clock": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:189",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_outbound_cut": [
+    [
+      "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "i2/tests/link/test_fixes.py:193",
+      "('cut order', 0, 2) not found in []"
+    ]
+  ],
+  "w6_outbound_reconciliation": [
+    [
+      "i2.tests.link.test_saved.Saved.test_media",
+      "i2/tests/link/test_saved.py:105",
+      "ValueError not raised by reconcile"
+    ],
+    [
+      "i2.tests.link.test_saved.Saved.test_media",
+      "i2/tests/link/test_saved.py:105",
+      "ValueError not raised by reconcile"
+    ],
+    [
+      "i2.tests.link.test_saved.Saved.test_media",
+      "i2/tests/link/test_saved.py:105",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_outcome_fsync": [
+    [
+      "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "i2/tests/link/test_fixes.py:273",
+      "True != False"
+    ]
+  ],
+  "w6_packet_bound": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:99",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_packet_uniqueness": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:100",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_peak_pattern": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:57",
+      "Tuples differ: (6120, (32258, 0, 1200), (935483, 0, 1200)) != (6120, (33333, 0, 1200), (966666, 0, 1200))"
+    ]
+  ],
+  "w6_peak_rule": [
+    [
+      "i2.tests.link.test_link.Link.test_peak_and_preload",
+      "i2/tests/link/test_link.py:193",
+      "ValueError not raised by peak"
+    ]
+  ],
+  "w6_peak_sink": [
+    [
+      "i2.tests.link.test_link.Link.test_peak_and_preload",
+      "i2/tests/link/test_link.py:197",
+      "ValueError not raised by peak"
+    ]
+  ],
+  "w6_pending": [
+    [
+      "i2.tests.link.test_link.Reservations.test_guard",
+      "i2/tests/link/test_link.py:338",
+      "'passed' != 'pending'"
+    ]
+  ],
+  "w6_percentile": [
+    [
+      "i2.tests.link.test_link.Link.test_tails",
+      "i2/tests/link/test_link.py:161",
+      "False is not true"
+    ]
+  ],
+  "w6_pinned_binding": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:337",
+      "ValueError not raised by history"
+    ]
+  ],
+  "w6_platform_block": [
+    [
+      "i2.tests.link.test_link.Reservations.test_preflight",
+      "i2/tests/link/test_link.py:298",
+      "ValueError not raised by reserve"
+    ]
+  ],
+  "w6_platform_readback": [
+    [
+      "i2.tests.link.test_link.Link.test_protocol_pin",
+      "i2/tests/link/test_link.py:71",
+      "Lists differ: [4194304, 0] != [4194304, 8388608]"
+    ]
+  ],
+  "w6_platform_request": [
+    [
+      "i2.tests.link.test_link.Link.test_protocol_pin",
+      "i2/tests/link/test_link.py:72",
+      "expected call not found."
+    ]
+  ],
+  "w6_positive_edges": [
+    [
+      "i2.tests.link.test_link.Link.test_windows",
+      "i2/tests/link/test_link.py:265",
+      "ValueError not raised by saturation"
+    ]
+  ],
+  "w6_post_parse_clock": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "i2/tests/link/test_fixes.py:91",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_pre_spawn_wall": [
+    [
+      "i2.tests.link.test_link.Reservations.test_preflight",
+      "i2/tests/link/test_link.py:301",
+      "ValueError not raised by reserve"
+    ]
+  ],
+  "w6_preload_cut": [
+    [
+      "i2.tests.link.test_link.Link.test_peak_and_preload",
+      "i2/tests/link/test_link.py:210",
+      "ValueError not raised by preload"
+    ]
+  ],
+  "w6_preload_pattern": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:55",
+      "385 != 386"
+    ]
+  ],
+  "w6_preload_peak": [
+    [
+      "i2.tests.link.test_link.Link.test_peak_and_preload",
+      "i2/tests/link/test_link.py:203",
+      "ValueError not raised by preload"
+    ]
+  ],
+  "w6_preload_service": [
+    [
+      "i2.tests.link.test_link.Link.test_peak_and_preload",
+      "i2/tests/link/test_link.py:207",
+      "ValueError not raised by preload"
+    ]
+  ],
+  "w6_pressure_profile": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:41",
+      "13600001 != 13600000"
+    ]
+  ],
+  "w6_previous_stop": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "i2/tests/link/test_fixes.py:367",
+      "'passed' != 'failed'"
+    ]
+  ],
+  "w6_prior_completion": [
+    [
+      "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "i2/tests/link/test_fixes.py:278",
+      "ValueError not raised by prior"
+    ]
+  ],
+  "w6_priority_order": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:98",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_probe_edges": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:38",
+      "Lists differ: [[2400001, 32621130], [4800000, 78290712]] != [[2400000, 32621130], [4800000, 78290712]]"
+    ]
+  ],
+  "w6_probe_ports": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:49",
+      "Lists differ: [47810, 47811, 47813] != [47810, 47811, 47812]"
+    ]
+  ],
+  "w6_probe_rise": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:40",
+      "Lists differ: [[600001, 66000000]] != [[600000, 66000000]]"
+    ]
+  ],
+  "w6_proof_clock": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:562",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_proof_event": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:549",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_proof_protocol": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:551",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_proof_settings": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:550",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_proved_loss": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:281",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_queue_witness": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_read_seal": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:281",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_readback": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:273",
+      "ValueError not raised by socket_fence"
+    ]
+  ],
+  "w6_reap_time": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "i2/tests/link/test_fixes.py:368",
+      "'passed' != 'failed'"
+    ]
+  ],
+  "w6_receipt_bound": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:241",
+      "ValueError not raised by traffic"
+    ]
+  ],
+  "w6_recheck": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_request": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:109",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_retain_failure": [
+    [
+      "i2.tests.link.test_fixes.History.test_interruption",
+      "i2/tests/link/test_fixes.py:320",
+      "None != 'ordinary failure'"
+    ]
+  ],
+  "w6_retain_previous": [
+    [
+      "i2.tests.link.test_fixes.History.test_outcome_substitution",
+      "i2/tests/link/test_fixes.py:377",
+      "ValueError not raised by sealed"
+    ]
+  ],
+  "w6_retry_only_on_failure": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:381",
+      "ValueError not raised by reserve"
+    ]
+  ],
+  "w6_return_guard": [
+    [
+      "i2.tests.link.test_fixes.History.test_return_guard",
+      "i2/tests/link/test_fixes.py:255",
+      "'safety' not found in set"
+    ]
+  ],
+  "w6_return_order": [
+    [
+      "i2.tests.link.test_fixes.History.test_history_order",
+      "i2/tests/link/test_fixes.py:345",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_review_digest": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:556",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_review_required": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:379",
+      "ValueError not raised by handoff"
+    ]
+  ],
+  "w6_run_all": [
+    [
+      "i2.tests.link.test_link.Evidence.test_remaining_stages",
+      "i2/tests/link/test_link.py:398",
+      "1 != 4"
+    ]
+  ],
+  "w6_rx_marker": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_rx_marker",
+      "i2/tests/link/test_fixes.py:116",
+      "ValueError not raised by rx_identity"
+    ]
+  ],
+  "w6_rx_stamp": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:225",
+      "proxy order"
+    ]
+  ],
+  "w6_same_profile": [
+    [
+      "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+      "i2/tests/link/test_link.py:325",
+      "ValueError not raised by spend"
+    ]
+  ],
+  "w6_saturated_pattern": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:53",
+      "Tuples differ: (69999, (6999800, 0, 1200)) != (70000, (6999900, 0, 1200))"
+    ]
+  ],
+  "w6_saved_integrity": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:477",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_send_decision": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ],
+    [
+      "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "i2/tests/link/test_fixes.py:49",
+      "110000 != 110024"
+    ]
+  ],
+  "w6_send_due": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:108",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_send_gap": [
+    [
+      "i2.tests.link.test_link.Evidence.test_gaps",
+      "i2/tests/link/test_link.py:495",
+      "('send gap', 0, 130001) not found in ['down/timer', 'down/propagation']"
+    ]
+  ],
+  "w6_send_order": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_isolated_defects",
+      "i2/tests/link/test_fixes.py:105",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_separate_offers": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "i2/tests/link/test_fixes.py:169",
+      "0 != 59"
+    ]
+  ],
+  "w6_service_bins": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:97",
+      "42368 != 423680"
+    ]
+  ],
+  "w6_service_gap": [
+    [
+      "i2.tests.link.test_link.Evidence.test_gaps",
+      "i2/tests/link/test_link.py:505",
+      "('service gap', 120001) not found in ['down/timer', 'down/eligibility', 'down/propagation']"
+    ]
+  ],
+  "w6_service_rate": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_shaped_fifo": [
+    [
+      "i2.tests.link.test_link.Link.test_settings",
+      "i2/tests/link/test_link.py:46",
+      "85000 != 262144"
+    ]
+  ],
+  "w6_signed_handoff": [
+    [
+      "i2.tests.link.test_link.Evidence.test_handoff",
+      "i2/tests/link/test_link.py:378",
+      "ValueError not raised by handoff"
+    ]
+  ],
+  "w6_signed_media": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:548",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_sink_rate": [
+    [
+      "i2.tests.link.test_link.Link.test_thresholds",
+      "i2/tests/link/test_link.py:183",
+      "ValueError not raised by window"
+    ]
+  ],
+  "w6_socket_lifetime": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:481",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_source_inventory": [
+    [
+      "i2.tests.link.test_link.Link.test_protocol_pin",
+      "i2/tests/link/test_link.py:64",
+      "None != '1f2863953d626d1a0cbd06acad834fb7daf81cf844f9490ccfb28b494dd76282'"
+    ]
+  ],
+  "w6_spawn_veto": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "i2/tests/link/test_fixes.py:243",
+      "Lists differ: [('light', PosixPath('/home/yjlee/Skew_off[60 chars]000)] != []"
+    ]
+  ],
+  "w6_spawn_wall": [
+    [
+      "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "i2/tests/link/test_fixes.py:243",
+      "Lists differ: [('light', PosixPath('/home/yjlee/Skew_off[60 chars]000)] != []"
+    ]
+  ],
+  "w6_stage_errors": [
+    [
+      "i2.tests.link.test_link.Evidence.test_remaining_stages",
+      "i2/tests/link/test_link.py:400",
+      "{} != {'light': 'ordinary'}"
+    ]
+  ],
+  "w6_stage_files": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:483",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_guard": [
+    [
+      "i2.tests.link.test_fixes.History.test_before_intent",
+      "i2/tests/link/test_fixes.py:225",
+      "True != False"
+    ]
+  ],
+  "w6_stage_identity": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_loss": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_pin": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_return": [
+    [
+      "i2.tests.link.test_fixes.History.test_interruption",
+      "i2/tests/link/test_fixes.py:313",
+      "False is not true"
+    ]
+  ],
+  "w6_stage_settings": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:486",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_traffic": [
+    [
+      "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
+      "i2/tests/link/test_saved.py:120",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_stage_wall": [
+    [
+      "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "i2/tests/link/test_link.py:475",
+      "ValueError not raised by check"
+    ]
+  ],
+  "w6_suite_number": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:556",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_suite_profile": [
+    [
+      "i2.tests.link.test_link.Evidence.test_media_proof",
+      "i2/tests/link/test_link.py:560",
+      "ValueError not raised by call"
+    ]
+  ],
+  "w6_suite_try": [
+    [
+      "i2.tests.link.test_link.Reservations.test_preflight",
+      "i2/tests/link/test_link.py:306",
+      "ValueError not raised by binding"
+    ]
+  ],
+  "w6_tail_max": [
+    [
+      "i2.tests.link.test_link.Link.test_tails",
+      "i2/tests/link/test_link.py:162",
+      "False is not true"
+    ]
+  ],
+  "w6_tail_p99": [
+    [
+      "i2.tests.link.test_link.Link.test_tails",
+      "i2/tests/link/test_link.py:161",
+      "False is not true"
+    ]
+  ],
+  "w6_terminal": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:112",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_timer_return": [
+    [
+      "i2.tests.link.test_link.Link.test_replay",
+      "i2/tests/link/test_link.py:111",
+      "ValueError not raised by play"
+    ]
+  ],
+  "w6_timer_tie": [
+    [
+      "i2.tests.link.test_link.Link.test_deadlines",
+      "i2/tests/link/test_link.py:81",
+      "Tuples differ: (10000, 0, 0) != (10000, 2, 1)"
+    ]
+  ],
+  "w6_timing_warning": [
+    [
+      "i2.tests.link.test_link.Link.test_tails",
+      "i2/tests/link/test_link.py:164",
+      "True is not false"
+    ]
+  ],
+  "w6_topology": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:282",
+      "8 != 10"
+    ]
+  ],
+  "w6_truncate": [
+    [
+      "i2.tests.link.test_link.Link.test_sockets",
+      "i2/tests/link/test_link.py:281",
+      "ValueError not raised by reconcile"
+    ]
+  ],
+  "w6_tx_schedule": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:231",
+      "ValueError not raised by traffic"
+    ]
+  ],
+  "w6_tx_slip": [
+    [
+      "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "i2/tests/link/test_fixes.py:129",
+      "21 != 20"
+    ]
+  ],
+  "w6_tx_stamp": [
+    [
+      "i2.tests.link.test_link.Link.test_traffic",
+      "i2/tests/link/test_link.py:225",
+      "proxy order"
+    ]
+  ],
+  "w6_unstarted_stages": [
+    [
+      "i2.tests.link.test_link.Reservations.test_preflight",
+      "i2/tests/link/test_link.py:304",
+      "1 != 4"
+    ]
+  ],
+  "w6_veto": [
+    [
+      "i2.tests.link.test_link.Reservations.test_guard",
+      "i2/tests/link/test_link.py:337",
+      "ValueError not raised by spend"
+    ]
+  ],
+  "w6_wake_minimum": [
+    [
+      "i2.tests.link.test_link.Link.test_deadlines",
+      "i2/tests/link/test_link.py:79",
+      "Tuples differ: (10000, 3, 0) != (100, 0, 0)"
+    ]
+  ],
+  "w6_wall_cap": [
+    [
+      "i2.tests.link.test_link.Reservations.test_wall",
+      "i2/tests/link/test_link.py:346",
+      "True is not false"
+    ]
+  ],
+  "w6_wrapper_hash": [
+    [
+      "i2.tests.link.test_link.Link.test_protocol_pin",
+      "i2/tests/link/test_link.py:65",
+      "'0000000000000000000000000000000000000000000000000000000000000000' != 'afd208b3e1d573eda67329bf9cc22b5b60b82432d43a9636aa7217db74be6643'"
+    ]
+  ],
+  "w7_abandon": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:93",
+      "64 != 16"
+    ]
+  ],
+  "w7_absence": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:116",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_absence_state": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:169",
+      "0 != 1"
+    ]
+  ],
+  "w7_absence_zero": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'contradictory absence'}"
+    ]
+  ],
+  "w7_actual_coverage": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:204",
+      "Tuples differ: (1, 1, 1) != (0, 1, 1)"
+    ]
+  ],
+  "w7_actual_full": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:205",
+      "Tuples differ: (1, 1, 1) != (1, 0, 1)"
+    ]
+  ],
+  "w7_add_cross": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:177",
+      "Lists differ: [{'ce[14 chars]n', 'first_any': 'unknown', 'first_useful': 'unknown', 'n': 2}] != [{'ce[14 chars]n', 'first_any': 'unknown', 'first_useful': 'unknown', 'n': 1}]"
+    ]
+  ],
+  "w7_add_earlier": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:200",
+      "True is not false"
+    ]
+  ],
+  "w7_add_lag_gap": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:201",
+      "47000 is not None"
+    ]
+  ],
+  "w7_add_negative": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:175",
+      "Tuples differ: (1, 1, 1) != (0, 1, 1)"
+    ]
+  ],
+  "w7_add_supplier": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:157",
+      "False is not true"
+    ]
+  ],
+  "w7_add_unidentified": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:175",
+      "Tuples differ: (0, 1, 0) != (0, 1, 1)"
+    ]
+  ],
+  "w7_add_unknown": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:175",
+      "Tuples differ: (0, 0, 1) != (0, 1, 1)"
+    ]
+  ],
+  "w7_aggregate": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:59",
+      "Fraction(5, 3) != 5"
+    ]
+  ],
+  "w7_ambiguous_validation": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:202",
+      "20534000 is not None"
+    ]
+  ],
+  "w7_anchor_miss": [
+    [
+      "i2.tests.analysis.test_score.Score.test_detail_and_gap",
+      "i2/tests/analysis/test_score.py:49",
+      "'absent_anchor' != 'gap_below'"
+    ]
+  ],
+  "w7_anchors": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:223",
+      "315 != 420"
+    ]
+  ],
+  "w7_any_first": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:157",
+      "False is not true"
+    ]
+  ],
+  "w7_attempt": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:245",
+      "\"^attempt or timeline$\" does not match \"unbound replay projection\""
+    ]
+  ],
+  "w7_attempt_proof": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'unbound attempt'}"
+    ]
+  ],
+  "w7_audit": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_identical_audit",
+      "i2/tests/analysis/test_pairs.py:157",
+      "Lists differ: [{'ce[6473 chars]te': 5, 'unavailable': 1}, 'n': 5, 'ties': 0, [2397 chars]1)]}] != [{'ce[6473 chars]te': 6}, 'n': 6, 'ties': 0, 'signed': [Fractio[2711 chars]1)]}]"
+    ]
+  ],
+  "w7_audit_worst": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:228",
+      "None != 4"
+    ]
+  ],
+  "w7_balance_panel": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:97",
+      "0 != 98"
+    ]
+  ],
+  "w7_balance_report": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:86",
+      "False is not true"
+    ]
+  ],
+  "w7_bin": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:101",
+      "Lists differ: [(-1, 'proxy_up', 433), (138, 'proxy_down', 433)] != [(-1, 'proxy_up', 433), (140, 'proxy_down', 433)]"
+    ]
+  ],
+  "w7_bind_version": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "i2/tests/analysis/test_report.py:268",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_blind_denominator": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:21",
+      "False is not true"
+    ]
+  ],
+  "w7_blind_sign": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:23",
+      "6 != -6"
+    ]
+  ],
+  "w7_blind_unknown": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:30",
+      "False != 'unknown'"
+    ]
+  ],
+  "w7_block_mean": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:87",
+      "Lists differ: [Fraction(-81, 5), Fraction(-16, 1), Fraction(-11, 1)] != [Fraction(-27, 2), -16, -11]"
+    ]
+  ],
+  "w7_block_ties": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:89",
+      "0 != 6"
+    ]
+  ],
+  "w7_cadence": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:73",
+      "Tuples differ: (156, 174, 66) != (156, 174, 72)"
+    ]
+  ],
+  "w7_censor": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:167",
+      "{'cancelled': 1} != {'superseded': 1}"
+    ]
+  ],
+  "w7_churn": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:163",
+      "0 != 1"
+    ]
+  ],
+  "w7_class": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:51",
+      "Tuples differ: (Fraction(1, 1), Fraction(200, 3), Fraction(203, 3)) != (1, Fraction(100, 3), Fraction(203, 9))"
+    ]
+  ],
+  "w7_classes": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:185",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_common_masks": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_input_scope",
+      "i2/tests/analysis/test_pairs.py:127",
+      "0 != 9"
+    ]
+  ],
+  "w7_compatible": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_input_scope",
+      "i2/tests/analysis/test_pairs.py:130",
+      "0 != 6"
+    ]
+  ],
+  "w7_continuity": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:101",
+      "100000 != 'unknown'"
+    ]
+  ],
+  "w7_control": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:103",
+      "Lists differ: [('reverse0', 0)] != [('reverse0', 16)]"
+    ]
+  ],
+  "w7_control_action": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:128",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_control_bytes": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:110",
+      "Lists differ: [(96,[18 chars], 1, 0), (97, 'reverse0', 'remove', 1, 0), (26[23 chars], 0)] != [(96,[18 chars], 1, 16), (97, 'reverse0', 'remove', 1, 16), ([26 chars] 16)]"
+    ]
+  ],
+  "w7_control_count": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:110",
+      "Lists differ: [(96,[15 chars]dd', 0, 16), (97, 'reverse0', 'remove', 0, 16)[29 chars] 16)] != [(96,[15 chars]dd', 1, 16), (97, 'reverse0', 'remove', 1, 16)[29 chars] 16)]"
+    ]
+  ],
+  "w7_control_cut": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:111",
+      "Lists differ: [(96,[24 chars]6), (97, 'reverse0', 'remove', 1, 16), (269, '[20 chars] 16)] != [(96,[24 chars]6), (269, 'reverse0', 'add', 1, 16)]"
+    ]
+  ],
+  "w7_control_field": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:125",
+      "Tuples differ: (0, 'unknown', 'unknown') != (32, 'unknown', 'unknown')"
+    ]
+  ],
+  "w7_control_phase": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:114",
+      "Lists differ: [419, 419] != [419]"
+    ]
+  ],
+  "w7_control_prebind": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:113",
+      "Lists differ: [0, 2, 89] != [2, 89]"
+    ]
+  ],
+  "w7_control_scope": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:125",
+      "Tuples differ: (32, 0, 0) != (32, 'unknown', 'unknown')"
+    ]
+  ],
+  "w7_control_startup": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:119",
+      "Tuples differ: (2, 16) != (1, 16)"
+    ]
+  ],
+  "w7_control_startup_B": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:119",
+      "Tuples differ: (1, 0) != (1, 16)"
+    ]
+  ],
+  "w7_control_table": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:110",
+      "Lists differ: [] != [(96, 'reverse0', 'add', 1, 16), (97, 'rev[53 chars] 16)]"
+    ]
+  ],
+  "w7_control_target": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:110",
+      "Lists differ: [] != [(96, 'reverse0', 'add', 1, 16), (97, 'rev[53 chars] 16)]"
+    ]
+  ],
+  "w7_control_window": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "i2/tests/analysis/test_accounting.py:110",
+      "Lists differ: [(96,[32 chars] 'reverse0', 'remove', 1, 16)] != [(96,[32 chars] 'reverse0', 'remove', 1, 16), (269, 'reverse0', 'add', 1, 16)]"
+    ]
+  ],
+  "w7_cost_amount": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:178",
+      "Tuples differ: (0, 'unknown', 0) != (1001, 'unknown', 0)"
+    ]
+  ],
+  "w7_cost_gap": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:178",
+      "Tuples differ: ('unknown', 'unknown', 0) != (1001, 'unknown', 0)"
+    ]
+  ],
+  "w7_cost_stage": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:181",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_cross": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:230",
+      "0 != 1"
+    ]
+  ],
+  "w7_current_supplier": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:166",
+      "0 != 1"
+    ]
+  ],
+  "w7_delayed": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('D', 'down0', 'base', 'delayed') not found in set"
+    ]
+  ],
+  "w7_denominators": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:51",
+      "Tuples differ: (Fraction(100, 101), Fraction(25, 1), Fraction(5150, 303)) != (1, Fraction(100, 3), Fraction(203, 9))"
+    ]
+  ],
+  "w7_detail": [
+    [
+      "i2.tests.analysis.test_score.Score.test_detail_and_gap",
+      "i2/tests/analysis/test_score.py:52",
+      "Tuples differ: (50000, 1, 1) != (50000, 1, 0)"
+    ]
+  ],
+  "w7_detail_deadline": [
+    [
+      "i2.tests.analysis.test_score.Score.test_detail_and_gap",
+      "i2/tests/analysis/test_score.py:48",
+      "Tuples differ: (0, 0, 1, 0) != (0, 1, 1, 0)"
+    ]
+  ],
+  "w7_deviation": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "i2/tests/analysis/test_pairs.py:104",
+      "Lists differ: [] != [Attempt(slot=Slot(fixture=<Fixture.COMPAR[281 chars]aa')]"
+    ]
+  ],
+  "w7_direction": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:81",
+      "Fraction(16, 1) != -16"
+    ]
+  ],
+  "w7_distinct": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:86",
+      "3 != 1"
+    ]
+  ],
+  "w7_double_read": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:140",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_drift": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:64",
+      "-12010 != 12010"
+    ]
+  ],
+  "w7_earliest": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:118",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_effective_unknown": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:231",
+      "0 != 'unknown'"
+    ]
+  ],
+  "w7_endpoint_na": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'endpoint NA'}"
+    ]
+  ],
+  "w7_execution": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:199",
+      "Tuples differ: (1, 1, True) != (1, 1, False)"
+    ]
+  ],
+  "w7_export_clock": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:76",
+      "False is not true"
+    ]
+  ],
+  "w7_fence": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:195",
+      "Tuples differ: (36, 0) != (36, 36)"
+    ]
+  ],
+  "w7_first_identity": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "i2/tests/analysis/test_pairs.py:253",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_first_receipt_bin": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "i2/tests/analysis/test_report.py:265",
+      "'unknown' != 'by_deadline'"
+    ]
+  ],
+  "w7_first_slot": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "i2/tests/analysis/test_pairs.py:251",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_first_typed": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "i2/tests/analysis/test_pairs.py:250",
+      "Attempt(slot=Slot(fixture=<Fixture.COMPAR[280 chars]aaa') != '000000000000000d'"
+    ]
+  ],
+  "w7_fixture": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:247",
+      "\"scope\" does not match \"unbound replay projection\""
+    ]
+  ],
+  "w7_flag": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:18",
+      "True is not false"
+    ]
+  ],
+  "w7_frame_points": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:133",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_framing": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('D', 'down0', 'base', 'WT') not found in set"
+    ]
+  ],
+  "w7_freeze": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:63",
+      "Tuples differ: (12009, 12010, 0) != (12010, 12010, 0)"
+    ]
+  ],
+  "w7_generation": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:105",
+      "0 != 64"
+    ]
+  ],
+  "w7_header": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:87",
+      "64 != 32"
+    ]
+  ],
+  "w7_header_partial": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('deadline', 'down0', 'base', 'partial') not found in set"
+    ]
+  ],
+  "w7_hold": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:63",
+      "Tuples differ: (12010, 12010, 1) != (12010, 12010, 0)"
+    ]
+  ],
+  "w7_horizon_scope": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:97",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_intent": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:79",
+      "128 != 64"
+    ]
+  ],
+  "w7_intent_label": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:208",
+      "'intent' != 'intent including dated shadows'"
+    ]
+  ],
+  "w7_interaction": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:92",
+      "Lists differ: [Fraction(-3, 1), Fraction(-3, 1), Fractio[55 chars], 1)] != [3, 3, 3, 3, 3, 3]"
+    ]
+  ],
+  "w7_interaction_window": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:73",
+      "Tuples differ: (156, 174, 0) != (156, 174, 72)"
+    ]
+  ],
+  "w7_interval_claim": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:138",
+      "'unknown' != 1"
+    ]
+  ],
+  "w7_inventory_bins": [
+    [
+      "i2.tests.analysis.test_score.Score.test_cuts",
+      "i2/tests/analysis/test_score.py:42",
+      "'unknown' != 'O_to_D'"
+    ]
+  ],
+  "w7_isolate_inputs": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:135",
+      "2 != 1"
+    ]
+  ],
+  "w7_lag_after": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:78",
+      "0 != 1"
+    ]
+  ],
+  "w7_lag_applicable": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:74",
+      "420 != 417"
+    ]
+  ],
+  "w7_lag_gap": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:234",
+      "{'startup': 3, 'missing': 417} != {'startup': 3, 'unknown': 417}"
+    ]
+  ],
+  "w7_lag_tie": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:73",
+      "0 != 1"
+    ]
+  ],
+  "w7_late_eligible": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "i2/tests/analysis/test_report.py:112",
+      "Tuples differ: (False, 'before', 'no_anchor') != (False, 'before', 'late_anchor')"
+    ]
+  ],
+  "w7_late_open": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:194",
+      "Tuples differ: (1, 0) != (1, 1)"
+    ]
+  ],
+  "w7_late_shadow_join": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_late_anchor",
+      "i2/tests/analysis/test_binding.py:146",
+      "Tuples differ: (True, False, 0, 'selection') != (True, False, 0, 'join')"
+    ]
+  ],
+  "w7_layer_count": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:161",
+      "{'tier': 1, 'tile': 0, 'adds': 2, 'removes': 2} != {'tile': 0, 'tier': 1, 'adds': 1, 'removes': 1}"
+    ]
+  ],
+  "w7_limits": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:17",
+      "{'vis[24 chars]bases': 5, 'enhancements': 5, 'p95_B': 5, 'changed_tiles': 10} != {'vis[24 chars]bases': 5, 'enhancements': 5, 'p95_B': 10, 'changed_tiles': 10}"
+    ]
+  ],
+  "w7_lost_burst": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_burst",
+      "i2/tests/analysis/test_cost.py:38",
+      "{'visual_B': 0, 'opens': 0, 'bases': 0, 'enhancements'[31 chars]': 0} != {'visual_B': 'unknown', 'opens': 'unknown', 'bases': '[79 chars]own'}"
+    ]
+  ],
+  "w7_manifest_pin": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:128",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_mask_signature": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:126",
+      "'e6a57434d7255572e450b5282eaf3c9e9adcc6dc84493bb6fbefdfcb69ca6502' != '062531abfdd91682dd9d15f876274a7e9e3d1a8fbc826c4c31ddc10e823c2d20'"
+    ]
+  ],
+  "w7_maximum": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:57",
+      "Lists differ: [0] != [1, 2]"
+    ]
+  ],
+  "w7_measure": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_input_scope",
+      "i2/tests/analysis/test_pairs.py:134",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_measure_proof": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'unbound measure'}"
+    ]
+  ],
+  "w7_megabytes": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:58",
+      "Fraction(15625, 8192) != 2"
+    ]
+  ],
+  "w7_member_cause": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:134",
+      "'unknown' != 'ingress'"
+    ]
+  ],
+  "w7_member_cut": [
+    [
+      "i2.tests.analysis.test_score.Score.test_cuts",
+      "i2/tests/analysis/test_score.py:37",
+      "0 != 1"
+    ]
+  ],
+  "w7_member_witness": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:229",
+      "None != (Interval(binding=Incarnation(session=Ses[297 chars]ne),)"
+    ]
+  ],
+  "w7_meter_scope": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:130",
+      "30 != 'unknown'"
+    ]
+  ],
+  "w7_metric_dimension": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:179",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_metric_unit": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:183",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_millis": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:60",
+      "Fraction(1001, 1024) != Fraction(1001, 1000)"
+    ]
+  ],
+  "w7_missing_meter": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:100",
+      "1 != 'unknown'"
+    ]
+  ],
+  "w7_native_connection": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_digest": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_gauge": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_observed": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:134",
+      "59 != 30"
+    ]
+  ],
+  "w7_native_scope": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:139",
+      "3 != 'unknown'"
+    ]
+  ],
+  "w7_native_series": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_time": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_units": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:128",
+      "Lists differ: [('flight', 59), ('loss', 2)] != [('flight', 30), ('loss', 3)]"
+    ]
+  ],
+  "w7_native_valid": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:163",
+      "False is not true"
+    ]
+  ],
+  "w7_native_window": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:132",
+      "{'observed': 3, 'complete': False, 'value': 'unknown'} != {'observed': 1, 'complete': False, 'value': 'unknown'}"
+    ]
+  ],
+  "w7_no_anchor_eligible": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "i2/tests/analysis/test_report.py:118",
+      "'late_anchor' != 'no_anchor'"
+    ]
+  ],
+  "w7_normalization": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:221",
+      "0 != 405"
+    ]
+  ],
+  "w7_ok": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:156",
+      "Tuples differ: (0, 1, None) != (0, 1, 23999)"
+    ]
+  ],
+  "w7_old_rescue": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:233",
+      "1 != 'unknown'"
+    ]
+  ],
+  "w7_older": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:235",
+      "1 != 0"
+    ]
+  ],
+  "w7_one_branch": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_input_scope",
+      "i2/tests/analysis/test_pairs.py:136",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_open_abandon": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:43",
+      "1 != 0"
+    ]
+  ],
+  "w7_open_clock": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:45",
+      "0 != 1"
+    ]
+  ],
+  "w7_open_fence": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:43",
+      "1 != 0"
+    ]
+  ],
+  "w7_open_range": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:47",
+      "0 != 1"
+    ]
+  ],
+  "w7_open_release": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:43",
+      "1 != 0"
+    ]
+  ],
+  "w7_original_deviation": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "i2/tests/analysis/test_pairs.py:105",
+      "Lists differ: [] != ['000000000000000d']"
+    ]
+  ],
+  "w7_originals": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "i2/tests/analysis/test_pairs.py:106",
+      "None != '000000000000000d'"
+    ]
+  ],
+  "w7_pair_roster": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_roster",
+      "i2/tests/analysis/test_pairs.py:271",
+      "Items in the second set but not the first:"
+    ]
+  ],
+  "w7_partial_bin": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:107",
+      "0 != 48"
+    ]
+  ],
+  "w7_permission_gap": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:57",
+      "0 != 1"
+    ]
+  ],
+  "w7_phase": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:240",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_picture_cut": [
+    [
+      "i2.tests.analysis.test_score.Score.test_cuts",
+      "i2/tests/analysis/test_score.py:34",
+      "0 != 1"
+    ]
+  ],
+  "w7_planned": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "i2/tests/analysis/test_pairs.py:118",
+      "0 != 174"
+    ]
+  ],
+  "w7_post_d": [
+    [
+      "i2.tests.analysis.test_score.Score.test_cuts",
+      "i2/tests/analysis/test_score.py:38",
+      "1 != 0"
+    ]
+  ],
+  "w7_project_receipt": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "i2/tests/analysis/test_report.py:263",
+      "Tuples differ: ('unknown', 'unknown', 'unknown', 'unknown') != (130000, 1, 0, 0)"
+    ]
+  ],
+  "w7_projection_join": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:130",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_proof_edges": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:225",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_proof_flags": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:134",
+      "'unknown' != 'ingress'"
+    ]
+  ],
+  "w7_proof_key": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:251",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_propagation": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:80",
+      "True is not false"
+    ]
+  ],
+  "w7_publish_alias": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:166",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=ea15060eeef50313bf41b69bf30bcc19693e1bb504f6037c95eb0f82490eed52"
+    ]
+  ],
+  "w7_publish_id": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:233",
+      "18 != 'unknown'"
+    ]
+  ],
+  "w7_publish_location": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:169",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=ea15060eeef50313bf41b69bf30bcc19693e1bb504f6037c95eb0f82490eed52"
+    ]
+  ],
+  "w7_publish_member": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:186",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=ea15060eeef50313bf41b69bf30bcc19693e1bb504f6037c95eb0f82490eed52"
+    ]
+  ],
+  "w7_publish_raw": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:178",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=1f379ff2516685a3a7253caa9603c77f69a51637dc8ef30042a99837be46cc42"
+    ]
+  ],
+  "w7_publish_readback": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:172",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=ea15060eeef50313bf41b69bf30bcc19693e1bb504f6037c95eb0f82490eed52"
+    ]
+  ],
+  "w7_publish_receipt": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:160",
+      "Tuples differ: (66, 'unknown') != (66, 66)"
+    ]
+  ],
+  "w7_publish_session": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:175",
+      "ReceiptRef(work=PhysicalKey(logical=OpportunityKey(slot_id='a2e6e162ab9cde947f87522c141e1bba9d7ee9debf16886cef4b325ed0a6fde0', viewer=0, med ... sha256=ea15060eeef50313bf41b69bf30bcc19693e1bb504f6037c95eb0f82490eed52"
+    ]
+  ],
+  "w7_publish_verified": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "i2/tests/analysis/test_binding.py:160",
+      "Tuples differ: (66, 'unknown') != (66, 66)"
+    ]
+  ],
+  "w7_race": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:196",
+      "Tuples differ: (12, 0) != (12, 12)"
+    ]
+  ],
+  "w7_rate": [
+    [
+      "i2.tests.analysis.test_score.Score.test_denominator",
+      "i2/tests/analysis/test_score.py:75",
+      "Lists differ: [1, 6] != [1, 3]"
+    ]
+  ],
+  "w7_rational": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_artifact",
+      "i2/tests/analysis/test_report.py:25",
+      "{'delta': [10, -9], 'empty': 'NaN'} != {'delta': [-9, 10], 'empty': 'NaN'}"
+    ]
+  ],
+  "w7_raw_order": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "i2/tests/analysis/test_report.py:112",
+      "Tuples differ: (False, 'unknown', 'startup') != (False, 'before', 'startup')"
+    ]
+  ],
+  "w7_reach_failure": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:239",
+      "Tuples differ: (0, 'transport', 0) != (1, 'transport', 0)"
+    ]
+  ],
+  "w7_reading": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native",
+      "i2/tests/analysis/test_cost.py:143",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_receipt_clock": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:122",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_relative": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_imbalance",
+      "i2/tests/analysis/test_cost.py:25",
+      "Fraction(-3, 53) != Fraction(-3, 50)"
+    ]
+  ],
+  "w7_release_identity": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:46",
+      "0 != 1"
+    ]
+  ],
+  "w7_reordering": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:96",
+      "200000 != 100000"
+    ]
+  ],
+  "w7_replication": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('D', 'replicas', 'base', 'accepted') not found in set"
+    ]
+  ],
+  "w7_report_freeze": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:68",
+      "Lists differ: [12009] != [12010]"
+    ]
+  ],
+  "w7_report_use": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:66",
+      "Tuples differ: ([], 2) != ([15], 2)"
+    ]
+  ],
+  "w7_rescore": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_artifact",
+      "i2/tests/analysis/test_report.py:30",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_rescue": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:226",
+      "Lists differ: [0, 1, 1, 0, 0, 0, 0] != [0, 1, 1, 1, 1, 0, 1]"
+    ]
+  ],
+  "w7_result": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_artifact",
+      "i2/tests/analysis/test_report.py:26",
+      "'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' != 'c85958b30c3089a1c2dd2a03ee8be4ff5913e57f52567a9c0c1ff7f75aeff654'"
+    ]
+  ],
+  "w7_review_arm_order": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_roster",
+      "i2/tests/analysis/test_pairs.py:271",
+      "Items in the first set but not the second:"
+    ]
+  ],
+  "w7_review_drop_accepted": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "i2/tests/analysis/test_accounting.py:86",
+      "Lists differ: [('reverse0', 32)] != [('reverse0', 32), ('upload', 64)]"
+    ]
+  ],
+  "w7_review_endpoint": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'endpoint invalid'}"
+    ]
+  ],
+  "w7_review_endpoint_actual": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "i2/tests/analysis/test_report.py:260",
+      "None != 'relay'"
+    ]
+  ],
+  "w7_review_first_entry": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'unverified first entry'}"
+    ]
+  ],
+  "w7_review_foreign_run": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "i2/tests/analysis/test_report.py:276",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_review_hide_shadow_cost": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "i2/tests/analysis/test_accounting.py:87",
+      "0 != 128"
+    ]
+  ],
+  "w7_review_lost_duplicate": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:61",
+      "0 != 1"
+    ]
+  ],
+  "w7_review_omit_earlier_miss": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:136",
+      "'join' != 'unknown'"
+    ]
+  ],
+  "w7_review_outstanding": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:41",
+      "0 != 1"
+    ]
+  ],
+  "w7_review_replicate": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "i2/tests/analysis/test_accounting.py:86",
+      "Lists differ: [('down0', 32), ('replicas', 32), ('upload', 64)] != [('reverse0', 32), ('upload', 64)]"
+    ]
+  ],
+  "w7_review_shadow_basis": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:188",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_review_silent_cost_zero": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:188",
+      "Tuples differ: (1001, 0, 0) != ('unknown', 0, 0)"
+    ]
+  ],
+  "w7_review_skip_shadow": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:155",
+      "'selection' != 'join'"
+    ]
+  ],
+  "w7_review_tick_deadline": [
+    [
+      "i2.tests.analysis.test_score.Score.test_tick_limit",
+      "i2/tests/analysis/test_score.py:164",
+      "Lists differ: [1, 1, 1] != [1, 1, 0]"
+    ]
+  ],
+  "w7_review_unused": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:85",
+      "Lists differ: [15] != []"
+    ]
+  ],
+  "w7_review_witness": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:233",
+      "1 != 'unknown'"
+    ]
+  ],
+  "w7_rounding": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:66",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_run_identity": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_input_scope",
+      "i2/tests/analysis/test_pairs.py:132",
+      "\"comparison identity\" does not match \"conflicting first entries\""
+    ]
+  ],
+  "w7_rx_continuity": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:175",
+      "Tuples differ: (1, 0, 0) != (0, 1, 1)"
+    ]
+  ],
+  "w7_sample_producer": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "i2/tests/analysis/test_cost.py:170",
+      "True is not false"
+    ]
+  ],
+  "w7_schedule": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:249",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_scheduled_window": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:220",
+      "179 != 180"
+    ]
+  ],
+  "w7_scope": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'unrelated disposition'}"
+    ]
+  ],
+  "w7_scope_direction": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:242",
+      "Scope(direction='relay_to_viewer', viewer=1, start_us=2300[145 chars]None) != Scope(direction='viewer_to_relay', viewer=1, start_us=2300[145 chars]None)"
+    ]
+  ],
+  "w7_scope_id": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'endpoint NA'}"
+    ]
+  ],
+  "w7_scoped_reduce": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'scoped verdict UNKNOWN'}"
+    ]
+  ],
+  "w7_score_level": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:176",
+      "Tuples differ: ('unknown', 'unknown', 'unknown') != ([0, 10], [1, 10], [2, 10])"
+    ]
+  ],
+  "w7_selected_misses": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:242",
+      "{} != {'admission': 1, 'unknown': 1}"
+    ]
+  ],
+  "w7_selection_failure": [
+    [
+      "i2.tests.analysis.test_score.Score.test_denominator",
+      "i2/tests/analysis/test_score.py:75",
+      "Lists differ: [2, 3] != [1, 3]"
+    ]
+  ],
+  "w7_setup": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:110",
+      "Tuples differ: ('media', 'media', 'drain') != ('setup', 'media', 'drain')"
+    ]
+  ],
+  "w7_shadow_coverage": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:204",
+      "Tuples differ: (0, 0, 1) != (0, 1, 1)"
+    ]
+  ],
+  "w7_shadow_fraction": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:207",
+      "'NaN' != [1, 1]"
+    ]
+  ],
+  "w7_shadow_full": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:205",
+      "Tuples differ: (0, 0, 1) != (1, 0, 1)"
+    ]
+  ],
+  "w7_shadow_gate": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:211",
+      "Tuples differ: ('unknown', False, False) != ('unknown', 'unknown', 'unknown')"
+    ]
+  ],
+  "w7_signed_failure": [
+    [
+      "i2.tests.analysis.test_score.Score.test_detail_and_gap",
+      "i2/tests/analysis/test_score.py:49",
+      "'unknown' != 'gap_below'"
+    ]
+  ],
+  "w7_stage_clock": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('deadline', 'down0', 'base', 'partial') not found in set"
+    ]
+  ],
+  "w7_stage_earliest": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:136",
+      "'join' != 'unknown'"
+    ]
+  ],
+  "w7_stage_ingress": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:138",
+      "'unknown' != 'join'"
+    ]
+  ],
+  "w7_stage_join": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:141",
+      "'unknown' != 'admission'"
+    ]
+  ],
+  "w7_stage_order": [
+    [
+      "i2.tests.analysis.test_score.Score.test_shadow",
+      "i2/tests/analysis/test_score.py:197",
+      "'wire_reachability' != 'selection'"
+    ]
+  ],
+  "w7_stage_selection": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:147",
+      "'unknown' != 'selection'"
+    ]
+  ],
+  "w7_startup": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:229",
+      "Lists differ: [0, 1] != [14, 0]"
+    ]
+  ],
+  "w7_startup_counts": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:81",
+      "Tuples differ: (1, 3) != (1, 1)"
+    ]
+  ],
+  "w7_startup_eligible": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "i2/tests/analysis/test_report.py:112",
+      "Tuples differ: (False, 'before', 'before') != (False, 'before', 'startup')"
+    ]
+  ],
+  "w7_startup_groups": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:230",
+      "Lists differ: [4, 13, 16] != [3, 12, 15]"
+    ]
+  ],
+  "w7_startup_sample": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+      "i2/tests/analysis/test_accounting.py:156",
+      "11 != {'observed': 11, 'complete': False, 'value': 'unknown'}"
+    ]
+  ],
+  "w7_startup_subtotal": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+      "i2/tests/analysis/test_accounting.py:161",
+      "True is not false"
+    ]
+  ],
+  "w7_startup_ticks": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:228",
+      "Lists differ: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,[43 chars]2, 2] != [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,[43 chars]3, 3]"
+    ]
+  ],
+  "w7_strengthened": [
+    [
+      "i2.tests.analysis.test_score.Score.test_causes",
+      "i2/tests/analysis/test_score.py:134",
+      "'unknown' != 'ingress'"
+    ]
+  ],
+  "w7_sub_label": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "i2/tests/analysis/test_pairs.py:85",
+      "'reactive live-edge' not found in 'total endpoint strategy including information, switching and cancellation'"
+    ]
+  ],
+  "w7_tail_level": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "i2/tests/analysis/test_pairs.py:177",
+      "Tuples differ: (1, 1, 1) != (7, 8, 9)"
+    ]
+  ],
+  "w7_tails": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:75",
+      "416 != 419"
+    ]
+  ],
+  "w7_through": [
+    [
+      "i2.tests.analysis.test_score.Score.test_attestation",
+      "i2/tests/analysis/test_score.py:115",
+      "'unknown' != 100000"
+    ]
+  ],
+  "w7_tick_cohort": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:240",
+      "29150000 != 29138888"
+    ]
+  ],
+  "w7_ticks": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:222",
+      "1259 != 1260"
+    ]
+  ],
+  "w7_tier": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:214",
+      "Lists differ: ['b0', 'e0', 'ba', 'ea'] != ['b0', 'e0', 'bf', 'ef']"
+    ]
+  ],
+  "w7_ties": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_levels",
+      "i2/tests/analysis/test_pairs.py:55",
+      "Lists differ: [0] != [0, 1]"
+    ]
+  ],
+  "w7_tiles": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_burst",
+      "i2/tests/analysis/test_cost.py:35",
+      "{'vis[25 chars]'bases': 1, 'enhancements': 3, 'p95_B': 13, 'changed_tiles': 4} != {'vis[25 chars]'bases': 1, 'enhancements': 3, 'changed_tiles': 3, 'p95_B': 13}"
+    ]
+  ],
+  "w7_treatment": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_identical_audit",
+      "i2/tests/analysis/test_pairs.py:159",
+      "{'0': 'scoped verdict FAULT'} != {'0': 'treatment fault'}"
+    ]
+  ],
+  "w7_truth": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
+      "i2/tests/analysis/test_report.py:220",
+      "0 != 405"
+    ]
+  ],
+  "w7_truth_digest": [
+    [
+      "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "i2/tests/analysis/test_binding.py:128",
+      "ValueError not raised"
+    ]
+  ],
+  "w7_turnover": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_burst",
+      "i2/tests/analysis/test_cost.py:35",
+      "{'vis[25 chars]'bases': 1, 'enhancements': 3, 'p95_B': 13, 'changed_tiles': 4} != {'vis[25 chars]'bases': 1, 'enhancements': 3, 'changed_tiles': 3, 'p95_B': 13}"
+    ]
+  ],
+  "w7_udp": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:101",
+      "Lists differ: [(-1, 'proxy_up', 0), (140, 'proxy_down', 0)] != [(-1, 'proxy_up', 433), (140, 'proxy_down', 433)]"
+    ]
+  ],
+  "w7_unchanged": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "i2/tests/analysis/test_report.py:72",
+      "1 != 0"
+    ]
+  ],
+  "w7_undefined": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "i2/tests/analysis/test_pairs.py:258",
+      "{'0': 'unidentified metric'} != {'0': 'undefined (NaN)'}"
+    ]
+  ],
+  "w7_unknown_permission": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:200",
+      "[] != 'unknown'"
+    ]
+  ],
+  "w7_useful": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:162",
+      "'NaN' != 23000"
+    ]
+  ],
+  "w7_useful_state": [
+    [
+      "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "i2/tests/analysis/test_report.py:175",
+      "Tuples differ: (0, 1, 0) != (0, 1, 1)"
+    ]
+  ],
+  "w7_useless": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_costs",
+      "i2/tests/analysis/test_cost.py:77",
+      "('D', 'down0', 'enhancement', 'accepted_without_D_receipt') not found in set"
+    ]
+  ],
+  "w7_verdict": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "i2/tests/analysis/test_pairs.py:199",
+      "{} != {'0': 'scoped verdict UNKNOWN'}"
+    ]
+  ],
+  "w7_wait_binding": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:52",
+      "0 != 1"
+    ]
+  ],
+  "w7_wait_crossing": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:54",
+      "0 != 1"
+    ]
+  ],
+  "w7_wait_terminal": [
+    [
+      "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "i2/tests/analysis/test_accounting.py:51",
+      "Tuples differ: (1, 1) != (0, 1)"
+    ]
+  ],
+  "w7_warm": [
+    [
+      "i2.tests.analysis.test_score.Score.test_denominator",
+      "i2/tests/analysis/test_score.py:75",
+      "Lists differ: [1, 6] != [1, 3]"
+    ]
+  ],
+  "w7_wire_permission": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:196",
+      "Tuples differ: (0, 12) != (12, 12)"
+    ]
+  ],
+  "w7_withhold": [
+    [
+      "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "i2/tests/analysis/test_pairs.py:111",
+      "False != True"
+    ]
+  ],
+  "w7_witness": [
+    [
+      "i2.tests.analysis.test_score.Score.test_sub",
+      "i2/tests/analysis/test_score.py:228",
+      "Tuples differ: () != (Interval(binding=Incarnation(session=Sess[296 chars]ne),)"
+    ]
+  ],
+  "w7_work": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_audit",
+      "i2/tests/analysis/test_cost.py:195",
+      "Tuples differ: (0, 36) != (36, 36)"
+    ]
+  ],
+  "w7_zero_burst": [
+    [
+      "i2.tests.analysis.test_cost.Costs.test_burst",
+      "i2/tests/analysis/test_cost.py:35",
+      "{'vis[26 chars]bases': 1, 'enhancements': 3, 'p95_B': 101, 'changed_tiles': 3} != {'vis[26 chars]bases': 1, 'enhancements': 3, 'changed_tiles': 3, 'p95_B': 13}"
     ]
   ]
 }
