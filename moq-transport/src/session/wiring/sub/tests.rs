@@ -62,6 +62,11 @@ async fn receive(c:&quinn::Session){
 }
 
 #[tokio::test]
+// FIX1 pre-run pin, W3_REPORT.md lines 1–7 (SHA-256)
+// 2772c4dab43c120ef1c517bd347bfacc56f3f57386db2da62dff360998a99310
+// Both (a) received and (b) in flight must reject AbsoluteStart on a
+// second admission or dispatch. Expect 2 admissions/opens/handoffs vs 1
+// for LargestObject, whose lower bound must be (147,1). No branch lock.
 async fn negative_reentry(){
     tokio::time::timeout(std::time::Duration::from_secs(10),async{
     for start in [Start::AbsoluteStart,Start::LargestObject] {
