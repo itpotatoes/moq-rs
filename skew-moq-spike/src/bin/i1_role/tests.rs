@@ -544,6 +544,7 @@ async fn w2_source_split_and_independent_ticks(){
     let relay=controller::Barrier::new(p.clone(),sink.clone(),b).unwrap();
     let tracks=Tracks::i2(p.run).unwrap();
     let obj=tracks.readers[7].clone();
+    let ticks=tracks.readers[0].clone();
     let tracks=Arc::new(Mutex::new(tracks));
     let task=tokio::spawn(controller::source(p.clone(),sink.clone(),tracks,Some(source)));
     let TrackReaderMode::Subgroups(mut groups)=obj.mode().await.unwrap() else{panic!()};
@@ -557,13 +558,19 @@ async fn w2_source_split_and_independent_ticks(){
     relay.signal((3,7),None).unwrap();
     let chunk=object.read().await.unwrap().unwrap();
     assert_eq!(chunk.len(),object.size-1);
-    // The picture task is blocked on the second bit. Ticks must finish.
-    tokio::time::timeout(Duration::from_secs(1),async{
-        loop{
-            let rows=sink.rows("Generation");
-            if rows.iter().filter(|r|r["schedule"]["key"]["media"]=="tick").count()==90{break;}
-            tokio::task::yield_now().await;
+    // Read the actual ordered stream while the picture is blocked.
+    tokio::time::timeout(Duration::from_secs(2),async{
+        let TrackReaderMode::Subgroups(mut groups)=ticks.mode().await.unwrap() else{panic!()};
+        let mut tick=groups.next().await.unwrap().unwrap();
+        assert_eq!(tick.group_id,0);
+        for j in 0..90{
+            let mut object=tick.next().await.unwrap().unwrap();
+            assert_eq!(object.object_id,j as u64);
+            let bytes=object.read().await.unwrap().unwrap();
+            let media=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:p.t0};
+            assert_eq!(bytes,media.encode(1_000_001).unwrap());
         }
+        assert_eq!(tick.latest(),Some(89));
     }).await.unwrap();
     assert_eq!(sink.rows("Generation").len(),94);
     assert!(tokio::time::timeout(Duration::from_millis(2),object.read()).await.is_err());
@@ -613,9 +620,10 @@ async fn w2_fifo_terminal_progress(){
     {
         let mut v=viewer.lock().unwrap();
         v.sample(0,7).unwrap();
-        assert!(v.sample(1,7).is_err());
-        v.local.terminal();
-        assert!(v.sample(2,7).is_err());
+        assert_eq!(v.sample(1,7),Err("offer failed"));
+        // The failed meter must fence the FIFO without an external terminal.
+        assert_eq!(v.sample(2,7),Err("terminal"));
+        assert_eq!(v.fifo.len(),1);
         assert_eq!(v.wire.offers,[(18,0,32),(18,1,32)]);
         v.decision(0).unwrap();
         assert_eq!(v.wire.decisions,[0]);
@@ -624,8 +632,11 @@ async fn w2_fifo_terminal_progress(){
     let mut group=reader.next().await.unwrap().unwrap();
     let value=tokio::time::timeout(Duration::from_secs(1),group.read_next()).await.unwrap().unwrap().unwrap();
     assert_eq!(value.as_ref(),Report{viewer:0,run:26,j:0,mask:7,sample_us:1,generation_us:1_000_001,read_us:0}.encode());
+    assert_eq!(group.latest(),Some(0));
     assert_eq!(sink.rows("ReportCommit").len(),1);
     assert_eq!(sink.rows("ReportFailure").len(),2);
+    assert_eq!(sink.rows("ReportSample")[1]["fifo"],"failed");
+    assert_eq!(sink.rows("ReportSample")[2]["fifo"],"terminal");
     let (w,_reader)=Track::new(wire::i2_namespace(26,true),"view.v0").produce();
     let mut groups=w.subgroups().unwrap();
     let log=Arc::new(Mutex::new(Vec::new()));
@@ -639,10 +650,12 @@ async fn w2_fifo_terminal_progress(){
     assert_eq!(clock.sha256(b"abc"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     let local=d::Local::new(p.clone(),0,clock).unwrap();
     let state=Arc::new(Mutex::new(controller::Viewer{local,wire:W2Wire::default(),fifo:groups.append(0).unwrap()}));
-    state.lock().unwrap().local.terminal();
-    assert!(controller::viewer(p,0,state.clone(),vec![7;420]).await.is_err());
+    let error=controller::viewer(p,0,state.clone(),vec![7;420]).await.unwrap_err();
+    assert_eq!(error.to_string(),"offer failed");
     let v=state.lock().unwrap();
     assert_eq!(v.wire.decisions,(0..420).collect::<Vec<_>>());
+    assert_eq!(v.wire.offers,[(18,0,32),(18,1,32)]);
+    assert_eq!(v.fifo.len(),1);
     let rows=log.lock().unwrap();
     assert_eq!(rows.iter().filter(|r|r[3]["kind"]=="ReportSample").count(),420);
     if std::env::var_os("W2_EXPORT_SYNTHETIC").is_some(){
@@ -673,7 +686,9 @@ async fn w2_relay_ports(){
     let obj=wire::Media{tier:0,index:0,t0:stamp,length:208};
     let payload=obj.encode(stamp).unwrap();
     let mut sent=Vec::new();
-    controller::tick(&hub,0,payload,0,0,read(true),|v,_,_|{sent.push(v);Ok(())}).unwrap();
+    let mut ticks=controller::TickDriver::new(&hub.lock().unwrap());
+    ticks.tick(0,payload,0,0,read(true),|v,_,_|{sent.push(v);Ok(())}).unwrap();
+    ticks.finish().await.unwrap();
     assert_eq!(sent,[0,1,2]);
     owner.lock().unwrap().install(|_|Ok(d::Binding{tier:1,request:2,alias:2,incarnation:1,
         client_session:4,relay_session:5,lower:(0,0),install:evidence(5)})).unwrap();
@@ -681,9 +696,9 @@ async fn w2_relay_ports(){
     hub.lock().unwrap().visual((0,1),media.encode(stamp).unwrap(),0,0,read(false)).unwrap();
     owner.lock().unwrap().cancel(((0,1),1)).unwrap();
     assert_eq!(sink.rows("Intent").len(),3);
-    assert_eq!(sink.rows("Intent")[0]["candidate"]["index"],0);
+    assert_eq!(sink.rows("Intent").iter().find(|r|r["version"]["viewer"]==0).unwrap()["candidate"]["index"],0);
     // Independently encoded with i1.common.encode on the CommitRef array.
-    assert_eq!(sink.rows("DecisionTrigger")[0]["history"]["slice_sha256"],
+    assert_eq!(sink.rows("DecisionTrigger").iter().find(|r|r["version"]["viewer"]==0).unwrap()["history"]["slice_sha256"],
         "ee41e50c1c03bb69a525c8a26ce7f280bf7766bac69bc6e934f857988de8e67e");
     assert_eq!(sink.rows("Charge").len(),2);
     if std::env::var_os("W2_EXPORT_SYNTHETIC").is_some(){
@@ -697,4 +712,134 @@ async fn w2_relay_ports(){
         let owner=relay.lock().unwrap().viewer(v).unwrap();
         assert!(owner.lock().unwrap().intent(29).is_some());
     }
+}
+
+#[tokio::test]
+async fn w2_barrier_receiver_requires_both_bits(){
+    for challenge in ["partial_only","visible_only","duplicate","foreign"]{
+        let p=w2_plan(d::Fixture::LifeB,Some(d::Arm::L1));
+        let sink=Arc::new(W2Capture::default());
+        let (a,b)=UnixDatagram::pair().unwrap();
+        let source=controller::Barrier::new(p.clone(),sink.clone(),a).unwrap();
+        let tracks=Tracks::i2(p.run).unwrap();
+        let reader=tracks.readers[7].clone();
+        let task=tokio::spawn(controller::source(p.clone(),sink.clone(),Arc::new(Mutex::new(tracks)),Some(source)));
+        let TrackReaderMode::Subgroups(mut groups)=reader.mode().await.unwrap() else{panic!()};
+        let mut group=loop{
+            let g=groups.next().await.unwrap().unwrap();
+            if g.group_id==3{break g}
+        };
+        let mut object=group.next().await.unwrap().unwrap();
+        assert_eq!(object.read().await.unwrap().unwrap().len(),object.size-1);
+        let signal=|run:u64,bit:u8|{
+            let mut packet=run.to_le_bytes().to_vec();
+            packet.extend([3,7,bit]);
+            assert_eq!(b.send(&packet).unwrap(),11);
+        };
+        let first=if challenge=="partial_only"{2}else{1};
+        signal(p.run,first);
+        assert!(tokio::time::timeout(Duration::from_millis(10),object.read()).await.is_err());
+        match challenge{
+            "duplicate"=>{signal(p.run,1);signal(p.run,2);}
+            "foreign"=>signal(p.run+1,2),
+            _=>signal(p.run,3-first),
+        }
+        let result=tokio::time::timeout(Duration::from_secs(1),task).await.unwrap().unwrap();
+        if matches!(challenge,"duplicate"|"foreign"){
+            assert_eq!(result.unwrap_err().to_string(),"B signal");
+            assert!(sink.rows("Barrier").is_empty());
+        }else{
+            result.unwrap();
+            assert_eq!(object.read().await.unwrap().unwrap().len(),1);
+            assert_eq!(sink.rows("Barrier")[0]["signal"],"release_chunk");
+        }
+    }
+}
+
+#[tokio::test]
+async fn w2_pressure_controller_reverse_only(){
+    let plan=w2_plan(d::Fixture::Pressure,None);
+    let log=Arc::new(Mutex::new(Vec::new()));
+    let events=log.clone();
+    let clock:d::Sink=Arc::new(controller::Recorder(Arc::new(move|at,x|{
+        let mut rows=events.lock().unwrap();
+        let seq=1+rows.len() as u64;
+        rows.push(json!([seq,at,"W2",x]));
+        d::Ref{role:"relay".into(),seq}
+    })));
+    let owner=Mutex::new(d::Relay::new(plan.clone(),0,clock).unwrap());
+    for j in 0..120{
+        let sample=plan.due(j);
+        let b=Report{viewer:0,run:plan.run,j,mask:7,sample_us:sample,generation_us:sample,read_us:sample}.encode();
+        let evidence=|seq|d::Ref{role:"wire".into(),seq};
+        let k=j as u64;
+        let refs=d::Receipt{generation:evidence(3*k+1),read:evidence(3*k+2),validation:evidence(3*k+3)};
+        controller::report(&owner,0,k,k,&b,sample,refs).await.unwrap();
+    }
+    assert_eq!(owner.lock().unwrap().dated().count(),117);
+    let rows=log.lock().unwrap();
+    assert_eq!(rows.len(),120);
+    for (j,row) in rows.iter().enumerate(){
+        assert_eq!(row[3]["kind"],"ReportCommit");
+        assert_eq!(row[3]["index"],j);
+        if std::env::var_os("W2_EXPORT_SYNTHETIC").is_some(){println!("W2_PRESSURE {row}");}
+    }
+}
+
+fn tick_read(t:u64)->d::Read{
+    d::Read{work:Value::Null,stream:2,complete:d::Ref{role:"wire".into(),seq:1},complete_us:t}
+}
+
+#[tokio::test]
+async fn w2_tick_driver_continues_through_failure(){
+    let sink=Arc::new(W2Capture::default());
+    let mut row=[[0;2];16];
+    row[..8].fill([101,7]);
+    let p=d::Plan::new(26,900_000,"a".repeat(64),d::Fixture::Comparison,Some(d::Arm::Fresh),&[row;15],0).unwrap();
+    let hub=d::Fanout::new(p.clone(),sink.clone()).unwrap();
+    let mut driver=controller::TickDriver::new(&hub);
+    let mut sent=vec![];
+    // Current-thread runtime: all four ticks submit before any worker runs.
+    for j in 0..4{
+        let obj=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:p.t0};
+        let result=driver.tick(j,obj.encode(obj.scheduled()).unwrap(),j as u64,j as u64,tick_read(obj.scheduled()),|v,k,_|{
+            sent.push((v,k));
+            if v==0 && k==0{Err("writer")}else{Ok(())}
+        });
+        assert_eq!(result.is_err(),j==0);
+    }
+    assert_eq!(sent.len(),12);
+    assert!(sink.rows("Intent").is_empty());
+    assert_eq!(driver.finish().await.unwrap_err().to_string(),"writer");
+    assert_eq!(sink.rows("Intent").len(),6);
+    for v in 0..3{
+        assert!(hub.viewer(v).unwrap().lock().unwrap().intent(1).is_some());
+    }
+}
+
+#[tokio::test]
+async fn w2_driver_seals_outside_owner(){
+    use std::sync::atomic::{AtomicBool,Ordering::SeqCst};
+    struct Cut(u64,AtomicBool,W2Capture);
+    impl d::Capture for Cut{
+        fn now(&self)->u64{self.0+u64::from(self.1.load(SeqCst))}
+        fn record(&self,at:u64,row:Value)->d::Ref{self.2.record(at,row)}
+        fn sha256(&self,data:&[u8])->String{self.2.sha256(data)}
+    }
+    let t=now()+150_000;
+    let sink=Arc::new(Cut(t,AtomicBool::new(false),W2Capture::default()));
+    let mut row=[[0;2];16];
+    row[..8].fill([101,7]);
+    let p=d::Plan::new(26,t,"a".repeat(64),d::Fixture::Comparison,Some(d::Arm::Relay),&[row;15],0).unwrap();
+    let hub=d::Fanout::new(p,sink.clone()).unwrap();
+    let mut driver=controller::TickDriver::new(&hub);
+    let obj=wire::Media{tier:0,index:0,length:208,t0:t};
+    driver.tick(0,obj.encode(t).unwrap(),0,0,tick_read(t),|_,_,_|Ok(())).unwrap();
+    tokio::task::yield_now().await;
+    assert!(sink.2.rows("DecisionTrigger").is_empty());
+    for v in 0..3{assert!(hub.viewer(v).unwrap().try_lock().is_ok());}
+    sink.1.store(true,SeqCst);
+    driver.finish().await.unwrap();
+    assert_eq!(sink.2.rows("DecisionTrigger").len(),3);
+    assert!(sink.2.rows("Intent").iter().all(|x|x["decision"]["at_us"]==t+1));
 }

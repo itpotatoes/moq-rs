@@ -5,7 +5,7 @@ use reports::History;
 
 #[derive(Default)]
 struct Picture {
-    anchor:Option<Ref>,pending:Option<Choice>,intent:Option<Intent>,catalogue:Option<Ref>,
+    anchor:Option<Ref>,pending:Option<(Ref,Order)>,intent:Option<Intent>,catalogue:Option<Ref>,
     join:Option<Ref>,closed:bool,shadow:bool,
 }
 impl Picture {
@@ -14,19 +14,23 @@ impl Picture {
     }
 }
 pub struct Relay {
-    plan:Arc<Plan>,v:u8,arm:Arm,line:Line,history:History,wire:wire::Reports,
-    fence:Option<u64>,next:usize,expiry:usize,held:Option<Slice>,
+    plan:Arc<Plan>,v:u8,arm:Option<Arm>,line:Line,history:History,wire:wire::Reports,
+    pub(super) tick_live:Arc<std::sync::Mutex<bool>>,
+    ready:Option<(usize,u64)>,fence:Option<u64>,next:usize,expiry:usize,held:Option<Slice>,
     pictures:Vec<Picture>,video:BTreeMap<Key,Option<(Bytes,Ref)>>,pub(super) out:Output,
 }
 impl Relay {
     pub fn new(plan:Arc<Plan>,v:u8,sink:Sink)->Result<Self>{
-        let arm=plan.arm.ok_or("pressure has no selector")?;
+        let arm=plan.arm;
+        // Pressure terminates only the ordered reverse stream. It has
+        // neither a gate schedule nor a trigger or synthetic policy.
         let history=History::new(plan.clone(),v)?;
         let wire=wire::Reports::new(plan.run,v,plan.t0,plan.count())?;
-        let pictures=(0..plan.count()).map(|_|Picture::default()).collect();
-        Ok(Self{plan,v,arm,line:Line::new(sink,"relay"),history,wire,fence:None,
+        let pictures=(0..if arm.is_some(){plan.count()}else{0}).map(|_|Picture::default()).collect();
+        Ok(Self{plan,v,arm,line:Line::new(sink,"relay"),history,wire,fence:None,ready:None,tick_live:Arc::new(std::sync::Mutex::new(true)),
             next:0,expiry:0,held:None,pictures,video:BTreeMap::new(),out:Output::default()})
     }
+    pub fn dated(&self)->impl Iterator<Item=Dated>+'_{self.history.dated()}
     pub fn intent(&self,i:usize)->Option<&Intent>{self.pictures.get(i)?.intent.as_ref()}
     pub fn activated(&self,i:usize)->bool{self.pictures.get(i).is_some_and(|p|p.join.is_some())}
     pub fn waiting(&self)->(usize,usize){self.out.waiting()}
@@ -41,31 +45,49 @@ impl Relay {
     // Buffer the immutable Intent until execution is known. Its embedded
     // decision clock and event time stay at the original freeze.
     fn settle(&mut self,i:usize,at:u64,activated:bool)->Result<()>{
+        let activated=activated && !self.out.closed;
         let p=&mut self.pictures[i];
         let decision=p.catalogue.clone().or_else(||p.intent.as_ref().map(|s|s.emit(&self.line,activated)));
         let order=self.line.at(at)?;
         let record=self.line.emit(at,json!({"kind":"Join","viewer":self.v,"picture":i,
             "anchor":p.anchor,"decision_or_catalogue":decision,"order":order,
-            "state":if activated{"activated"}else{"missed_J"},"bound_us":self.plan.due(i)+150_000}));
+            "state":if activated{"activated"}else if self.out.closed{"cancelled"}else{"missed_J"},"bound_us":self.plan.due(i)+150_000}));
         if activated{p.join=Some(record)}else{
             p.closed=true;
             if self.out.waiting().0>0 {self.out.retire(&mut self.line,|id|id.0.0!=i)?;}
         }
         Ok(())
     }
+    fn overdue(&self,at:u64)->bool{
+        self.expiry<self.pictures.len() && at>self.plan.due(self.expiry)+150_000
+    }
     fn expire(&mut self,at:u64)->Result<()>{
-        while self.expiry<self.pictures.len() && at>self.plan.due(self.expiry)+150_000{
+        while self.overdue(at){
             let i=self.expiry;
-            if !self.activated(i){self.settle(i,at,false)?;}
+            if !self.activated(i) && !self.pictures[i].closed{self.settle(i,at,false)?;}
             self.expiry+=1;
         }
         if at>self.plan.drain() && !self.out.closed {self.close()?;}
         Ok(())
     }
-    /// Every ordered event drains strictly earlier absolute deadlines.
+    pub(super) fn needs_drain(&self,at:u64)->bool{
+        self.ready.is_some() || self.overdue(at) ||
+            (!self.out.closed && at>self.plan.drain())
+    }
+    // The second prerequisite already latched at A. Flush that transition
+    // before any later action on this owner, including expiry or a fence.
+    pub(super) fn flush_anchor(&mut self)->Result<()>{
+        if let Some((i,at))=self.ready.take(){self.join(i,at)?;}
+        Ok(())
+    }
+    /// Never spend a pre-expiry timestamp on a subsequent transition.
     pub fn advance(&mut self)->Result<Order>{
-        let at=self.line.stamp()?.at_us;
-        self.expire(at)?;
+        self.flush_anchor()?;
+        let mut at=self.line.stamp()?.at_us;
+        while self.needs_drain(at){
+            self.expire(at)?;
+            at=self.line.stamp()?.at_us;
+        }
         self.line.at(at)
     }
     fn resolve(&mut self,key:Key)->Result<()>{
@@ -88,13 +110,13 @@ impl Relay {
 
     /// G and C are the only scheduled actions. One transition per lock.
     pub fn scheduled(&mut self,i:usize)->Result<()>{
-        if self.arm.anchor() || i!=self.next || i>=self.pictures.len(){return Err("scheduled path")}
+        let arm=self.arm.ok_or("no selector")?;
+        if arm.anchor() || i!=self.next || i>=self.pictures.len(){return Err("scheduled path")}
         let at=self.advance()?;
         if at.at_us<=self.plan.due(i){return Err("unsealed")}
         self.next+=1;
-        if self.arm.public(self.v){
-            let order=self.line.stamp()?;
-            self.expire(order.at_us)?;
+        if arm.public(self.v){
+            let order=self.advance()?;
             self.pictures[i].catalogue=Some(self.line.emit(order.at_us,json!({"kind":"CatalogueCommit",
                 "viewer":0,"picture":i,"scheduled_us":self.plan.due(i),"occupied":self.plan.row(i)?.occupied,"order":order})));
             self.join(i,order.at_us)
@@ -104,9 +126,9 @@ impl Relay {
         }
     }
     fn decide(&mut self,i:usize,c:Choice)->Result<()>{
-        let intent=c.decide(&mut self.line,self.plan.row(i)?,None)?;
+        let mut intent=c.decide(&mut self.line,self.plan.row(i)?,None)?;
+        intent.decision=Some(self.advance()?);
         let at=intent.decision.ok_or("missing commit")?.at_us;
-        self.expire(at)?;
         let p=&mut self.pictures[i];
         if p.closed{intent.emit(&self.line,false);}
         p.intent=Some(intent);
@@ -116,20 +138,44 @@ impl Relay {
     /// here even if its computation cannot finish until after J.
     pub(super) fn anchor(&mut self,i:usize,read:&Ref,validated:&Ref)->Result<bool>{
         let order=self.advance()?;
+        self.register(i,read,validated,order)
+    }
+    pub(super) fn try_anchor(&mut self,i:usize,read:&Ref,validated:&Ref)->Result<Option<bool>>{
+        let at=self.line.sink.now();
+        if self.needs_drain(at){return Ok(None)}
+        let order=self.line.at(at)?;
+        self.register(i,read,validated,order).map(Some)
+    }
+    fn register(&mut self,i:usize,read:&Ref,validated:&Ref,order:Order)->Result<bool>{
         if i>=self.pictures.len() || order.at_us<self.plan.due(i) || self.pictures[i].anchor.is_some(){return Err("anchor")}
         let anchor=self.line.emit(order.at_us,json!({"kind":"Anchor","viewer":self.v,"picture":i,
             "read":read,"validated":validated,"order":order}));
         if order.at_us==self.plan.due(i){self.fence=Some(order.at_us);}
         self.pictures[i].anchor=Some(anchor.clone());
-        if self.arm.anchor() && !self.pictures[i].closed {
-            self.pictures[i].pending=Some(Choice::capture(&self.history,&mut self.line,i,Site::Anchor(anchor),&mut None)?);
+        let arm=self.arm.ok_or("no selector")?;
+        if arm.anchor() && !self.pictures[i].closed {
+            // First entries are immutable. The order fixes both eligibility
+            // and high water without serializing any history.
+            self.pictures[i].pending=Some((anchor,order));
             return Ok(true)
         }
-        self.join(i,order.at_us)?;
+        let p=&self.pictures[i];
+        if !p.closed && (p.intent.is_some() || p.catalogue.is_some()){
+            self.ready=Some((i,order.at_us));
+        }
         Ok(false)
     }
+    /// Caller must release the owner before awaiting this inclusive cut.
+    pub fn seal_after(&self,i:usize)->Option<u64>{
+        if self.arm==Some(Arm::Relay) && self.line.sink.now()<=self.plan.due(i){
+            Some(self.plan.due(i)+1)
+        }else{None}
+    }
     pub fn finish_anchor(&mut self,i:usize)->Result<()>{
-        let c=self.pictures.get_mut(i).and_then(|p|p.pending.take()).ok_or("no anchor trigger")?;
+        if i>=self.pictures.len(){return Err("picture")}
+        if self.seal_after(i).is_some(){return Err("unsealed")}
+        let (anchor,order)=self.pictures[i].pending.take().ok_or("no anchor trigger")?;
+        let c=Choice::capture(&self.history,&mut self.line,i,Site::Anchor(anchor,order),&mut None)?;
         self.decide(i,c)
     }
     /// The owner calls this only with continuous input coverage through J.
@@ -138,7 +184,7 @@ impl Relay {
         self.advance()?;
         let p=self.pictures.get_mut(i).ok_or("picture")?;
         let j=self.plan.due(i)+150_000;
-        if !self.arm.anchor() || !p.closed || p.pending.is_some() || p.intent.is_some() || p.shadow ||
+        if !self.arm.is_some_and(Arm::anchor) || !p.closed || p.pending.is_some() || p.intent.is_some() || p.shadow ||
             covered_through.is_none_or(|t|t<j || t>self.line.last.at_us){return Ok(None)}
         let c=Choice::capture(&self.history,&mut self.line,i,Site::Missed,&mut None)?;
         let intent=c.decide(&mut self.line,self.plan.row(i)?,None)?;
@@ -154,6 +200,13 @@ impl Relay {
         let report=match self.wire.receive(peer,wire,local,bytes,read_us){
             Ok(r)=>r,
             Err(e)=>{
+                if e=="sequence" {
+                    if let Ok(r)=self.wire.rejected_identity(peer,bytes,read_us){
+                        self.advance()?;
+                        self.history.sequence_fault(&self.line,r,refs);
+                        return Err(e)
+                    }
+                }
                 self.history.failure(&self.line,wire.min((self.plan.count()-1) as u64) as usize,
                     "validation",e,Some(&refs.read));
                 return Err(e)
@@ -193,9 +246,13 @@ impl Relay {
     }
     /// W3 publishes under the same serialization, including its track sequence.
     pub fn install(&mut self,make:impl FnOnce(Order)->Result<Binding>)->Result<()>{
-        let b=make(self.advance()?)?;
+        let arm=self.arm.ok_or("no reader")?;
+        let order=self.advance()?;
+        if self.out.closed{return Err("closed")}
+        let b=make(order)?;
+        self.advance()?;
         let tier=b.tier;
-        if !self.arm.public(self.v) && (b.request!=2*tier as u64 || b.lower!=(0,0)){return Err("persistent binding")}
+        if !arm.public(self.v) && (b.request!=2*tier as u64 || b.lower!=(0,0)){return Err("persistent binding")}
         self.out.install(b,self.plan.limit())?;
         for i in 0..self.plan.count(){self.resolve((i,tier))?;}
         Ok(())
@@ -209,6 +266,7 @@ impl Relay {
         Ok(order)
     }
     fn close(&mut self)->Result<()>{
+        *self.tick_live.lock().map_err(|_|"tick permission")?=false;
         self.out.closed=true;
         self.out.changed.send_replace(self.line.last.seq);
         self.out.retire(&mut self.line,|_|false)

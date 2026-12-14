@@ -114,7 +114,8 @@ impl Output{
         let id=(key,binding.incarnation);
         if self.closed || (i,0)<binding.lower || self.jobs.contains_key(&id) || self.finished.contains(&id) ||
             self.waiting.contains_key(&id)&&join.is_none(){return Ok(())}
-        let at=line.last.at_us;
+        let at=line.stamp()?.at_us;
+        if at>p.drain() || (join.is_none() && at>p.due(i)+150_000){return Ok(())}
         let mut w=if let Some(w)=self.release_wait(line,id)?{w}else{
             let seq=line.at(at)?.seq;
             let (prefix,frame)=crate::session::wiring::lengths(binding.alias,i as u64,body.len()).map_err(|_|"framing")?;
@@ -135,7 +136,10 @@ impl Output{
             return Ok(())
         };
         if self.jobs.len()>=11816 || self.job_bytes+body.len()>96*1024*1024{return Err("visual capacity")}
-        let order=line.at(at)?;
+        // Releasing a wait charge or constructing the work can cross D.
+        let order=line.stamp()?;
+        let at=order.at_us;
+        if at>p.drain(){return Ok(())}
         w.charge=order.seq;
         line.emit(at,json!({"kind":"Admission","work":w.physical,"install":binding.install,"join":join,
             "validation":validation,"order":order}));

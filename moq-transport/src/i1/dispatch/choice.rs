@@ -41,9 +41,40 @@ fn enhancements(occupied:u16,lengths:&[usize;32])->u16{
     allowed
 }
 
+// Offline instrumentation lives at the selector boundary, so replacing
+// the call with cached layers cannot manufacture a successful observation.
+#[cfg(debug_assertions)]
+pub mod probe {
+    use super::*;
+    type Trace = Box<dyn Fn(Value)>;
+    thread_local! {
+        static TRACE: std::cell::RefCell<Option<Trace>> = const { std::cell::RefCell::new(None) };
+        static INPUT: std::cell::RefCell<Option<(Value,Ref)>> = const { std::cell::RefCell::new(None) };
+    }
+    pub fn observe(trace:Option<Trace>){
+        TRACE.set(trace);
+        INPUT.set(None);
+    }
+    pub(super) fn version(version:&Value,trigger:&Ref){
+        TRACE.with_borrow(|t|if t.is_some(){INPUT.set(Some((version.clone(),trigger.clone())))});
+    }
+    pub(super) fn selected(arm:Arm,v:u8,i:usize,mask:Option<u16>,result:&(Vec<u8>,&str)){
+        TRACE.with_borrow(|t|if let Some(f)=t {
+            f(json!({"input":INPUT.take(),"arm":arm,"viewer":v,"picture":i,
+                "mask":mask,"layers":result.0,"reason":result.1}));
+        });
+    }
+}
+
 /// Pure current-row API, including the synthetic empty-occupancy case.
 /// 'usable' is the already aged projection. Never re-age a held version.
 pub fn members(arm:Arm,v:u8,i:usize,row:&Row,usable:Option<u16>,reason:&'static str)->(Vec<u8>,&'static str){
+    let result=select(arm,v,i,row,usable,reason);
+    #[cfg(debug_assertions)]
+    probe::selected(arm,v,i,usable,&result);
+    result
+}
+fn select(arm:Arm,v:u8,i:usize,row:&Row,usable:Option<u16>,reason:&'static str)->(Vec<u8>,&'static str){
     if v==0 {
         match arm {
             Arm::Full=>return (row.layers(i).collect(),"full"),
@@ -89,19 +120,19 @@ pub(super) struct Slice {
 pub(super) struct Choice{
     i:usize, v:u8, arm:Arm, version:Value, trigger:Ref, slice:Slice, shadow:bool
 }
-pub(super) enum Site {Scheduled, Viewer, Anchor(Ref), Missed}
+pub(super) enum Site {Scheduled, Viewer, Anchor(Ref,Order), Missed}
 impl Choice {
     /// Called by the actual trigger. Only the immutable projection escapes.
     pub(super) fn capture(history:&History,line:&mut Line,i:usize,site:Site,held:&mut Option<Slice>)->Result<Self>{
         let p=&history.plan;
         let arm=p.arm.ok_or("pressure has no selector")?;
         let v=history.v;
-        let at=line.last;
+        let at=match &site {Site::Anchor(_,order)=>*order,_=>line.last};
         let shadow=matches!(site,Site::Missed);
         let (label,cut,anchor)=match site {
             Site::Scheduled=>("scheduled",if arm.ignores(v){"ignored"}else{"relay_G"},None),
             Site::Viewer=>("viewer_fifo","local_G",None),
-            Site::Anchor(a)=>("anchor",if arm==Arm::Fresh{"F"}else{"R"},Some(a)),
+            Site::Anchor(a,_)=>("anchor",if arm==Arm::Fresh{"F"}else{"R"},Some(a)),
             Site::Missed=>("missed_J","relay_G",None),
         };
         let r=if i<3{i}else{i-(i-3)%arm.span(v)};
@@ -133,13 +164,16 @@ impl Choice {
     }
     pub(super) fn decide(self,line:&mut Line,row:&Row,live:Option<&Names>)->Result<Intent>{
         let Self{i,v,arm,slice,version,trigger,shadow}=self;
+        #[cfg(debug_assertions)]
+        probe::version(&version,&trigger);
         let (layers,reason)=members(arm,v,i,row,slice.mask,slice.reason);
         let (desired,changes)=match live{
             Some(e)=>{let(t,d)=names(i,row,slice.mask,&layers,e);(Some(t),d)}
             None=>(None,Vec::new())
         };
         let candidate=slice.candidate.as_ref().map(|c|c.report.j);
-        let decision=if shadow{None}else{Some(line.stamp()?)};
+        // Relay commits after draining elapsed boundaries in Relay::decide.
+        let decision=if shadow || live.is_none(){None}else{Some(line.stamp()?)};
         Ok(Intent{version,trigger,decision,candidate,winner:slice.mask.and(candidate),
             mask:slice.mask,occupied:row.occupied,layers,reason,desired,changes,
             candidate_ref:slice.candidate.map(|c|c.reference())})

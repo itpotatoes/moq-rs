@@ -69,7 +69,9 @@ impl Rig{
             pending=self.hub.tick(j,bytes.clone(),j as u64,j as u64,self.read(),|v,k,b|{
                 assert_eq!((k,&b),(j,&bytes));forwarded.push(v);Ok(())
             }).unwrap();
-            if self.p.fixture()!=Fixture::LifeB{assert_eq!(forwarded,vec![0,1,2]);}
+            if self.p.fixture()==Fixture::LifeB && j>12{
+                assert_eq!(forwarded,[0,2]);
+            }else{assert_eq!(forwarded,[0,1,2]);}
             if j<3*i{self.finish(j/3,pending);}
             self.tick+=1;
         }
@@ -409,20 +411,21 @@ fn tail_and_immutable_history(){
         for i in 417..420{
             rig.clock.at(due(i)+1);
             if i==418{for v in 0..3{rig.commit(v,418,7<<6);}}
+            if i==419{for v in 0..3{rig.commit(v,416,7);rig.commit(v,419,56);}}
             let pending=rig.through(i);
             rig.finish(i,pending);
             for v in 0..3{
                 let owner=rig.viewer(v);
                 let s=owner.lock().unwrap();
                 let d=s.intent(i).unwrap();
-                assert_eq!(d.winner,Some(if arm==Arm::Fresh{i.min(418)}else{414}));
+                assert_eq!(d.winner,Some(if arm==Arm::Fresh{i}else{414}));
             }
         }
         let bytes=rig.clock.digests.lock().unwrap();
         let raw=bytes.last().unwrap();
         assert_eq!(raw.last(),Some(&b'\n'));
         let refs:Vec<Value>=serde_json::from_slice(raw).unwrap();
-        assert_eq!(refs.iter().map(|r|r["index"].as_u64().unwrap()).collect::<Vec<_>>(),[411,414,417,418]);
+        assert_eq!(refs.iter().map(|r|r["index"].as_u64().unwrap()).collect::<Vec<_>>(),[411,414,416,417,418,419]);
     }
 }
 
@@ -460,14 +463,14 @@ fn fifo_commit_and_retained_names(){
     let mut live:Names=(1..=8).map(|t|(t,2*t as u64)).collect();
     for i in 0..12{
         clock.at(due(i));
-        if i==3{local.terminal();}
+
         let result=local.sample(i,7,|id,j,bytes|{
             assert_eq!((id,j),(18,i));
             assert_eq!(bytes.as_ref(),report(0,i,7).encode());
             clock.at(due(i)+1);
             if i==1{Err("enqueue")}else{Ok(())}
         });
-        assert_eq!(result.is_ok(),matches!(i,0|2));
+        assert_eq!(result.is_ok(),i==0);
         clock.at(due(i)+2);
         if i==5{live.remove(&6);}
         let d=local.decision(i,&live,|d,stamp|{assert!(stamp()?.seq>d.decision.unwrap().seq);Ok(())}).unwrap();
@@ -486,7 +489,7 @@ fn fifo_commit_and_retained_names(){
             assert_eq!(d.layers,[1,2,5,6]);
         }
         if i==5{
-            assert_eq!(d.winner,Some(2));
+            assert_eq!(d.winner,Some(0));
             assert_eq!(d.layers,[11]);
             assert_eq!(names,[1,2,3,4,5]);
         }
@@ -494,11 +497,11 @@ fn fifo_commit_and_retained_names(){
         live=names.into_iter().map(|t|(t,t as u64*2)).collect();
     }
     let commits=clock.rows("ReportCommit");
-    assert_eq!(commits.len(),2);
+    assert_eq!(commits.len(),1);
     assert_eq!(commits[0]["order"]["at_us"],T+1);
     assert_eq!(clock.rows("Generation").len(),12);
     assert_eq!(clock.rows("ReportSample").len(),12);
-    assert_eq!(clock.rows("ReportFailure").len(),10);
+    assert_eq!(clock.rows("ReportFailure").len(),11);
     assert_eq!(clock.rows("Intent")[5]["unreachable"],json!([11]));
 }
 #[test]
@@ -607,13 +610,18 @@ fn lifecycle_cancel_and_siblings(){
         for v in 0..3{
             for tier in [1,2]{rig.viewer(v).lock().unwrap().install(|_|Ok(binding(tier,tier as u64))).unwrap();}
         }
-        rig.past(4);
-        for i in 4..30{
+        for i in 0..30{
             rig.clock.at(due(i));
-            for v in 0..3{rig.commit(v,i-3,7);}
+            for v in 0..3{
+                if kind==Fixture::LifeB && v==1 && i>4{continue}
+                let data=report(v,i,7).encode();
+                let result=rig.viewer(v).lock().unwrap().receive_report(v,i as u64,i as u64,&data,due(i),refs());
+                assert_eq!(result,Ok(CommitResult::First));
+            }
             rig.clock.at(due(i)+1);
             rig.schedule(i);
             rig.through(i);
+            if i<4{continue}
             rig.visual(i,1);
             rig.visual(i,2);
             for v in 0..3{
@@ -640,8 +648,26 @@ fn lifecycle_cancel_and_siblings(){
                 }
             }
         }
+        for j in 88..90{
+            let obj=wire::Media{tier:0,index:j,t0:T,length:wire::tick_len(j)};
+            rig.clock.at(obj.scheduled());
+            let mut sent=vec![];
+            rig.hub.tick(j,obj.encode(obj.scheduled()).unwrap(),j as u64,j as u64,rig.read(),|v,k,data|{
+                assert_eq!((k,data),(j,obj.encode(obj.scheduled())?));
+                sent.push(v);Ok(())
+            }).unwrap();
+            assert_eq!(sent,if kind==Fixture::LifeB{vec![0,2]}else{vec![0,1,2]});
+        }
+        for v in [0,2]{
+            let indices:Vec<_>=rig.clock.rows("ReportCommit").into_iter().filter(|x|x["viewer"]==v)
+                .map(|x|x["index"].as_u64().unwrap()).collect();
+            assert_eq!(indices,(0..30).collect::<Vec<_>>());
+        }
         let b=rig.clock.rows("Barrier");
         if kind==Fixture::LifeB{
+            let cancelled:Vec<_>=rig.clock.rows("Join").into_iter().filter(|x|x["viewer"]==1 && x["picture"].as_u64().unwrap()>4).collect();
+            assert_eq!(cancelled.len(),25);
+            assert!(cancelled.iter().all(|x|x["state"]=="cancelled"));
             assert_eq!(b.len(),2);
             assert_eq!(b[0]["signal"],"open_before_prefix");
             assert_eq!(b[1]["signal"],"cancel_v1");
@@ -734,11 +760,11 @@ fn r_trigger_has_uncached_history_even_when_choice_agrees(){
     rig.commit(0,1,7);
     let high=rig.clock.rows("ReportCommit")[1]["order"]["seq"].clone();
     let pending=rig.through(3);
+    rig.clock.at(due(3)+3);
+    rig.finish(3,pending);
     assert_eq!(rig.clock.rows("DecisionTrigger")[9]["history"]["high_water_seq"],high);
     assert_eq!(rig.clock.rows("DecisionTrigger")[9]["history"]["eligible_words"][0],1);
     assert_eq!(rig.clock.rows("DecisionTrigger")[9]["cutoff"],"R");
-    rig.clock.at(due(3)+3);
-    rig.finish(3,pending);
     let s=owner.lock().unwrap();
     let d=s.intent(3).unwrap();
     assert_eq!(d.winner,Some(0));
@@ -806,4 +832,478 @@ fn local_twelve_relay_eleven_on_the_same_reports(){
     assert_eq!(relay.intent(16).unwrap().winner,Some(12));
     assert_eq!(relay.intent(15).unwrap().winner,Some(11));
     assert_eq!(relay.intent(15).unwrap().mask,Some(7));
+}
+
+struct Cost {
+    clock:Arc<Clock>, kind:&'static str,
+}
+impl Capture for Cost{
+    fn now(&self)->u64{self.clock.now()}
+    fn record(&self,at:u64,row:Value)->Ref{
+        if self.kind=="release" && row["kind"]=="Charge" && row["resource"]=="waiting" && row["action"]=="release"{
+            self.clock.at(due(420)+3_000_001);
+        }
+        let charge=row["kind"]==self.kind;
+        let record=self.clock.record(at,row);
+        if charge{self.clock.now.fetch_add(1,SeqCst);}
+        record
+    }
+    fn sha256(&self,data:&[u8])->String{
+        if self.kind=="hash"{self.clock.now.fetch_add(1,SeqCst);}
+        self.clock.sha256(data)
+    }
+}
+fn with_cost(arm:Arm,kind:&'static str)->Rig{
+    let p=plan(arm);
+    let clock=Arc::new(Clock::default());
+    let sink=Arc::new(Cost{clock:clock.clone(),kind});
+    let hub=Fanout::new(p.clone(),sink).unwrap();
+    Rig{p,clock,hub,tick:0}
+}
+
+#[test]
+fn expiry_rechecks_commit_and_registration(){
+    let rig=with_cost(Arm::L1,"Join");
+    let owner=rig.viewer(0);
+    let mut relay=owner.lock().unwrap();
+    rig.clock.at(due(5));
+    for j in 0..=2{
+        relay.receive_report(0,j as u64,j as u64,&report(0,j,7).encode(),due(5),refs()).unwrap();
+    }
+    assert_eq!(rig.clock.rows("ReportCommit")[0]["order"]["at_us"],due(5)+1);
+    for i in 0..=5{relay.scheduled(i).unwrap();}
+    assert_eq!(relay.intent(5).unwrap().winner,None);
+
+    // Already late for J(0). Its record takes us strictly past J(1).
+    let mut rig=with_cost(Arm::L1,"Join");
+    rig.clock.at(T);
+    rig.through(0);
+    let j=due(1)+150_000;
+    rig.clock.at(j);
+    rig.through(1);
+    let anchors=rig.clock.rows("Anchor");
+    assert_eq!(anchors[3]["order"]["at_us"],j+2);
+    assert!(rig.clock.rows("Join").iter().any(|x|x["viewer"]==0 && x["picture"]==1 && x["state"]=="missed_J"));
+}
+
+#[test]
+fn no_install_or_admission_across_d(){
+    let mut rig=with_cost(Arm::Sub,"Join");
+    rig.clock.at(T+1);
+    rig.schedule(0);rig.visual(0,1);rig.through(0);
+    let owner=rig.viewer(0);
+    let mut s=owner.lock().unwrap();
+    rig.clock.at(due(419)+149_000);
+    s.advance().unwrap();
+    rig.clock.at(rig.p.drain());
+    assert!(s.install(|_|panic!("late callback")).is_err());
+    assert_eq!(rig.clock.now(),rig.p.drain()+1);
+    assert!(rig.clock.rows("Admission").is_empty());
+
+    let mut rig=Rig::new(Arm::Sub);
+    rig.clock.at(T+1);
+    rig.schedule(0);rig.visual(0,1);rig.through(0);
+    let owner=rig.viewer(0);
+    let mut s=owner.lock().unwrap();
+    rig.clock.at(rig.p.drain());
+    assert!(s.install(|order|{
+        assert_eq!(order.at_us,rig.p.drain());
+        rig.clock.at(order.at_us+1);
+        Ok(binding(1,1))
+    }).is_err());
+    assert_eq!(s.jobs(),0);
+
+    // Two previously latched groups become ready on one installation.
+    let mut rig=with_cost(Arm::Sub,"Admission");
+    rig.past(2);
+    rig.visual(0,1);rig.visual(1,1);
+    rig.clock.at(rig.p.drain());
+    rig.viewer(0).lock().unwrap().install(|_|Ok(binding(1,1))).unwrap();
+    let admissions=rig.clock.rows("Admission");
+    assert_eq!(admissions.len(),1);
+    assert_eq!(admissions[0]["order"]["at_us"],rig.p.drain());
+}
+
+#[test]
+fn tick_before_policy_and_visual_work(){
+    for arm in [Arm::Full,Arm::Relay,Arm::Fresh]{
+        let mut rig=with_cost(arm,if arm==Arm::Full{"Admission"}else{"hash"});
+        if arm==Arm::Full{
+            for v in 0..3{rig.viewer(v).lock().unwrap().install(|_|Ok(binding(1,1))).unwrap();}
+            rig.clock.at(T+1);
+            rig.schedule(0);rig.visual(0,1);
+        }
+        rig.clock.at(T+150_000);
+        let data=wire::Media{tier:0,index:0,length:208,t0:T}.encode(T).unwrap();
+        let mut starts=Vec::new();
+        let pending=rig.hub.tick(0,data,0,0,rig.read(),|v,_,_|{
+            starts.push((v,rig.clock.now()-T));Ok(())
+        }).unwrap();
+        assert_eq!(starts,[(0,150000),(1,150000),(2,150000)]);
+        assert_eq!(pending,[arm!=Arm::Full;3]);
+        for v in 0..3{
+            assert_eq!(rig.clock.rows("Anchor")[v]["order"]["at_us"],T+150000);
+            assert_eq!(rig.viewer(v as u8).lock().unwrap().activated(0),arm==Arm::Full);
+        }
+        if arm!=Arm::Full{
+            assert!(rig.clock.digests.lock().unwrap().is_empty());
+            rig.finish(0,pending);
+            assert_eq!(rig.clock.digests.lock().unwrap().len(),3);
+            assert!(rig.clock.rows("Intent").iter().all(|x|x["executed"]==false));
+        }
+    }
+}
+
+#[test]
+fn contended_owner_and_writer_fault_do_not_stop_fast_ticks(){
+    let rig=Rig::new(Arm::Fresh);
+    rig.clock.at(T);
+    let input=rig.hub.tick_input();
+    let owner=rig.viewer(0);
+    let busy=owner.lock().unwrap();
+    let data=wire::Media{tier:0,index:0,length:208,t0:T}.encode(T).unwrap();
+    let mut sent=Vec::new();
+    let (work,status)=input.lock().unwrap().submit(0,data,0,0,rig.read(),|v,_,_|{
+        sent.push(v); if v==0{Err("writer")}else{Ok(())}
+    }).unwrap();
+    assert_eq!(status,Err("writer"));
+    assert_eq!(sent,[0,1,2]);
+    assert_eq!(rig.clock.rows("Anchor").len(),2);
+    drop(busy);
+    rig.clock.at(T+1);
+    for r in work{r.register().unwrap().unwrap().lock().unwrap().finish_anchor(0).unwrap();}
+    let anchors=rig.clock.rows("Anchor");
+    assert_eq!(anchors[2]["viewer"],0);
+    assert_eq!(anchors[2]["order"]["at_us"],T+1);
+    assert_eq!(rig.clock.rows("Intent").len(),3);
+}
+
+#[test]
+fn terminal_cancels_execution_and_late_tick_submission(){
+    for arm in [Arm::L1,Arm::Relay,Arm::Fresh]{
+        let mut rig=Rig::new(arm);
+        rig.past(3);
+        rig.clock.at(due(3));rig.commit(0,0,7);
+        let owner=rig.viewer(0);
+        owner.lock().unwrap().disconnect().unwrap();
+        rig.clock.at(due(3)+1);
+        if arm==Arm::L1{rig.schedule(3);}
+        for j in 7..=9{
+            let m=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:T};
+            let pending=rig.hub.tick(j,m.encode(m.scheduled()).unwrap(),j as u64,j as u64,
+                rig.read(),|v,_,_|{assert_ne!(v,0);Ok(())}).unwrap();
+            if j==9{rig.finish(3,pending);}
+        }
+        let intent=rig.clock.rows("Intent").into_iter().find(|x|x["version"]["viewer"]==0 && x["version"]["picture"]==3).unwrap();
+        assert_eq!(intent["winner"]["index"],0);
+        assert_eq!(intent["executed"],false);
+        assert!(!owner.lock().unwrap().activated(3));
+        let joins=rig.clock.rows("Join");
+        let join=joins.iter().find(|x|x["viewer"]==0 && x["picture"]==3).unwrap();
+        assert_eq!(join["state"],"cancelled");
+        assert!(!join["anchor"].is_null());
+    }
+    let rig=Rig::new(Arm::Full);
+    rig.clock.at(rig.p.drain());
+    let mut sent=Vec::new();
+    for j in 0..=3{
+        let m=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:T};
+        rig.hub.tick(j,m.encode(m.scheduled()).unwrap(),j as u64,j as u64,rig.read(),|v,k,_|{
+            sent.push((v,k));rig.clock.at(rig.p.drain()+1);Ok(())
+        }).unwrap();
+    }
+    assert_eq!(sent,[(0,0)]);
+    assert_eq!(rig.clock.rows("Validation").len(),4);
+    assert_eq!(rig.clock.rows("Anchor").len(),6);
+}
+
+#[test]
+fn live_sequence_faults_preserve_first_identity(){
+    let rig=Rig::new(Arm::L1);
+    let owner=rig.viewer(0);
+    let mut s=owner.lock().unwrap();
+    rig.clock.at(due(3));
+    let good=report(0,0,7).encode();
+    assert_eq!(s.receive_report(0,0,0,&good,due(3),refs()),Ok(CommitResult::First));
+    rig.clock.at(due(3)+1);
+    for (k,mask) in [(1,7),(2,56)]{
+        let evidence=Receipt{read:r(10+k),..refs()};
+        assert_eq!(s.receive_report(0,k,k,&report(0,0,mask).encode(),due(3),evidence),Err("sequence"));
+    }
+    let c=rig.clock.rows("ReportCommit");
+    assert_eq!(c.len(),2);
+    assert_eq!(c[1]["first"],json!({"record":{"role":"relay","seq":1},"index":0,"order":c[0]["order"]}));
+    assert_eq!(c[1]["receipt"],json!(r(11)));
+    let failures=rig.clock.rows("ReportFailure");
+    assert_eq!(failures.len(),3);
+    for k in 0..2{
+        assert_eq!(failures[k]["index"],0);
+        assert_eq!(failures[k]["reason"],"sequence");
+        assert_eq!(failures[k]["evidence"],json!(r(11+k as u64)));
+    }
+    assert_eq!(failures[2]["reason"],"conflict");
+    assert_eq!(failures[2]["evidence"],c[1]["first"]["record"]);
+    for i in 0..=3{s.scheduled(i).unwrap();}
+    assert_eq!(s.intent(3).unwrap().mask,Some(7));
+    assert_eq!(rig.clock.rows("DecisionTrigger")[3]["history"]["high_water_seq"],c[0]["order"]["seq"]);
+    assert_eq!(s.receive_report(0,1,1,&report(0,1,7).encode(),due(3),refs()),Ok(CommitResult::First));
+}
+
+#[test]
+fn relay_waits_to_seal_after_g(){
+    for arm in [Arm::Relay,Arm::Fresh]{
+        let mut rig=Rig::new(arm);
+        rig.past(3);
+        rig.clock.at(due(3));
+        for v in 0..3{rig.commit(v,0,7);}
+        let pending=rig.through(3);
+        assert_eq!(pending,[true;3]);
+        for v in 0..3{
+            let owner=rig.viewer(v);
+            let mut s=owner.lock().unwrap();
+            if arm==Arm::Relay{
+                assert_eq!(s.seal_after(3),Some(due(3)+1));
+                assert_eq!(s.finish_anchor(3),Err("unsealed"));
+                assert!(s.intent(3).is_none());
+            }else{
+                assert_eq!(s.seal_after(3),None);
+                s.finish_anchor(3).unwrap();
+            }
+        }
+        if arm==Arm::Relay{
+            assert_eq!(rig.clock.rows("DecisionTrigger").len(),9);
+            rig.clock.at(due(3)+1);
+            for v in 0..3{rig.commit(v,1,56);}
+            rig.finish(3,pending);
+        }
+        let triggers=rig.clock.rows("DecisionTrigger");
+        let commits=rig.clock.rows("ReportCommit");
+        for v in 0..3{
+            let owner=rig.viewer(v);
+            let s=owner.lock().unwrap();
+            let intent=s.intent(3).unwrap();
+            assert_eq!(intent.decision.unwrap().at_us,due(3)+u64::from(arm==Arm::Relay));
+            assert_eq!(triggers[9+v as usize]["order"],rig.clock.rows("Anchor")[9+v as usize]["order"]);
+            assert_eq!(triggers[9+v as usize]["history"]["high_water_seq"],commits[v as usize]["order"]["seq"]);
+        }
+    }
+}
+
+#[test]
+fn pressure_has_only_ordered_history(){
+    let p=Plan::new(RUN,T,"a".repeat(64),Fixture::Pressure,None,&[],10).unwrap();
+    let clock=Arc::new(Clock::default());
+    assert!(Relay::new(p.clone(),1,clock.clone()).is_err());
+    let mut relay=Relay::new(p,0,clock.clone()).unwrap();
+    assert!(relay.scheduled(0).is_err());
+    assert!(relay.install(|_|panic!("pressure gate")).is_err());
+    assert!(relay.dated().all(|d|d.timely().is_none()));
+    for j in 0..120{
+        let at=due(j+3)+u64::from(j==1);
+        clock.at(at);
+        let refs=Receipt{read:r(100+j as u64),..refs()};
+        let b=report(0,j,7).encode();
+        assert_eq!(relay.receive_report(0,j as u64,j as u64,&b,due(j),refs),Ok(CommitResult::First));
+    }
+    let commits=clock.rows("ReportCommit");
+    assert_eq!(commits.len(),120);
+    for (j,c) in commits.iter().enumerate(){
+        assert_eq!(c["index"],j);
+        assert_eq!(c["receipt"],json!(r(100+j as u64)));
+        assert_eq!(c["validation"],json!(r(3)));
+        assert_eq!(c["generation"],json!(r(1)));
+    }
+    let rows:Vec<_>=relay.dated().collect();
+    assert_eq!(rows.len(),117);
+    for (j,d) in rows.iter().enumerate(){
+        assert_eq!((d.j,d.cutoff_us,d.read_us,d.timely()),(j,due(j+3),Some(due(j)),Some(j!=1)));
+    }
+    assert_eq!(clock.rows.lock().unwrap().len(),120);
+    assert_eq!(relay.jobs(),0);
+}
+
+#[test]
+fn full_startup_layers(){
+    let mut rig=Rig::new(Arm::Full);
+    rig.past(3);
+    for i in 0..3{
+        let expected:Vec<_>=(1+2*i as u8..=24).chain(1..1+2*i as u8).collect();
+        for v in 0..3{
+            let owner=rig.viewer(v);
+            let s=owner.lock().unwrap();
+            assert_eq!(s.intent(i).unwrap().layers,expected);
+        }
+    }
+}
+
+#[test]
+fn shadow_is_final_before_late_anchor(){
+    for arm in [Arm::Relay,Arm::Fresh]{
+        let mut rig=Rig::new(arm);
+        rig.past(3);
+        rig.clock.at(due(3));
+        for v in 0..3{
+            rig.commit(v,0,7);
+            rig.viewer(v).lock().unwrap().install(|_|Ok(binding(1,1))).unwrap();
+        }
+        rig.visual(3,1);
+        let j=due(3)+150000;
+        rig.clock.at(j+1);
+        for v in 0..3{assert!(rig.viewer(v).lock().unwrap().shadow(3,Some(j)).unwrap().is_some());}
+        let pending=rig.through(3);
+        assert_eq!(pending,[false;3]);
+        for v in 0..3{
+            let owner=rig.viewer(v);
+            let mut s=owner.lock().unwrap();
+            assert!(s.finish_anchor(3).is_err());
+            assert!(s.intent(3).is_none() && !s.activated(3));
+            assert_eq!(s.jobs(),0);
+            let rows:Vec<_>=rig.clock.rows("Intent").into_iter()
+                .filter(|x|x["version"]["viewer"]==v && x["version"]["picture"]==3).collect();
+            assert_eq!(rows.len(),1);
+            assert!(rows[0]["decision"].is_null());
+            assert_eq!(rows[0]["shadow_only"],true);
+        }
+        assert_eq!(rig.clock.rows("DecisionTrigger").len(),12);
+        assert!(rig.clock.rows("Admission").is_empty());
+    }
+}
+
+#[test]
+fn public_after_anchor_inclusive_and_next_binding(){
+    for delay in [150000,150001]{
+        let mut rig=Rig::new(Arm::Sub);
+        rig.clock.at(T);rig.through(0);rig.visual(0,1);
+        rig.clock.at(T+delay);rig.schedule(0);
+        let owner=rig.viewer(0);
+        {
+            let mut s=owner.lock().unwrap();
+            assert_eq!(s.activated(0),delay==150000);
+            rig.clock.at(T+150002);
+            s.install(|_|Ok(binding(1,1))).unwrap();
+            assert_eq!(s.work(((0,1),1)).is_some(),delay==150000);
+        }
+        rig.schedule(1);rig.through(1);rig.visual(1,1);
+        assert!(owner.lock().unwrap().work(((1,1),1)).is_some());
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn actual_selector_call_is_bound_to_anchor(){
+    for arm in [Arm::Relay,Arm::Fresh]{
+        let mut rig=Rig::new(arm);
+        rig.past(3);
+        let observed=Arc::new(Mutex::new(Vec::new()));
+        let trace=observed.clone();
+        let clock=rig.clock.clone();
+        probe::observe(Some(Box::new(move|call|{
+            let triggers=clock.rows("DecisionTrigger");
+            let version=&call["input"][0];
+            let trigger=triggers.iter().find(|x|&x["version"]==version).expect("pre-A selector");
+            assert_eq!(trigger["site"],"anchor");
+            assert_eq!(trigger["version"]["version_seq"],trigger["order"]["seq"]);
+            assert_eq!(clock.rows("Anchor")[9+call["viewer"].as_u64().unwrap() as usize]["order"],trigger["order"]);
+            trace.lock().unwrap().push((clock.now(),call));
+        })));
+        rig.clock.at(due(3));
+        for v in 0..3{rig.commit(v,0,7);}
+        // A cached L1 choice and the real R choice have identical layers.
+        rig.clock.at(due(3)+1);
+        for v in 0..3{rig.commit(v,1,7);}
+        assert!(observed.lock().unwrap().is_empty());
+        rig.clock.at(due(3)+2);
+        let pending=rig.through(3);
+        assert!(observed.lock().unwrap().is_empty());
+        rig.clock.at(due(3)+3);
+        rig.finish(3,pending);
+        probe::observe(None);
+        let calls=observed.lock().unwrap();
+        assert_eq!(calls.len(),3);
+        for (v,(at,call)) in calls.iter().enumerate(){
+            let owner=rig.viewer(v as u8);
+            let s=owner.lock().unwrap();
+            let d=s.intent(3).unwrap();
+            assert_eq!(*at,d.decision.unwrap().at_us);
+            assert_eq!(call["input"],json!([d.version,d.trigger]));
+            assert_eq!(call["arm"],json!(arm));
+            assert_eq!(call["viewer"],v);
+            assert_eq!(call["picture"],3);
+            assert_eq!(call["mask"],7);
+            assert_eq!(call["layers"],json!(d.layers));
+            assert_eq!(call["reason"],d.reason);
+        }
+    }
+}
+
+#[test]
+fn admission_after_wait_charge_must_resample(){
+    let mut rig=with_cost(Arm::Full,"release");
+    let owner=rig.viewer(0);
+    owner.lock().unwrap().install(|_|Ok(binding(1,1))).unwrap();
+    rig.clock.at(T+1);
+    rig.schedule(0);rig.visual(0,1);
+    assert_eq!(owner.lock().unwrap().waiting().0,1);
+    rig.through(0);
+    assert_eq!(rig.clock.now(),rig.p.drain()+1);
+    assert!(rig.clock.rows("Admission").is_empty());
+    assert_eq!(owner.lock().unwrap().waiting(),(0,0));
+
+    let mut rig=with_cost(Arm::Full,"GateInput");
+    let owner=rig.viewer(0);
+    owner.lock().unwrap().install(|_|Ok(binding(1,1))).unwrap();
+    rig.clock.at(T+1);
+    rig.schedule(0);
+    rig.clock.at(T+150000);
+    rig.visual(0,1);
+    assert_eq!(owner.lock().unwrap().waiting(),(0,0));
+    assert!(rig.clock.rows("Charge").is_empty());
+}
+
+#[test]
+fn local_commit_after_sample_record(){
+    let clock=Arc::new(Clock::default());
+    let sink=Arc::new(Cost{clock:clock.clone(),kind:"ReportSample"});
+    let mut viewer=Local::new(plan(Arm::Sub),0,sink).unwrap();
+    clock.at(due(3));
+    viewer.sample(0,7,|_,_,_|Ok(())).unwrap();
+    assert_eq!(clock.rows("ReportCommit")[0]["order"]["at_us"],due(3)+1);
+    for i in 0..=3{
+        let d=viewer.decision(i,&Names::new(),|_,_|Ok(())).unwrap();
+        assert_eq!(d.winner,None);
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn equal_dated_layers_still_require_a_new_call(){
+    let mut rig=Rig::new(Arm::Relay);
+    rig.past(2);
+    rig.clock.at(due(3));
+    for v in 0..3{rig.commit(v,0,7);}
+    // A delayed previous continuation runs after g(3). Even though G(3)
+    // is knowable now, the next R must compute its own layers at A(3).
+    rig.clock.at(due(3)+1);
+    let pending=rig.through(2);
+    rig.finish(2,pending);
+    for v in 0..3{rig.commit(v,1,7);}
+    let observed=Arc::new(Mutex::new(Vec::new()));
+    let trace=observed.clone();
+    probe::observe(Some(Box::new(move|call|trace.lock().unwrap().push(call))));
+    rig.clock.at(due(3)+2);
+    let pending=rig.through(3);
+    rig.finish(3,pending);
+    probe::observe(None);
+    let calls=observed.lock().unwrap();
+    for v in 0..3{
+        let owner=rig.viewer(v);
+        let s=owner.lock().unwrap();
+        let d=s.intent(3).unwrap();
+        assert_eq!(d.winner,Some(0));
+        assert_eq!(d.layers,if v==0{vec![1,2,3,4,5,6]}else{vec![7,1,2,3,4,5,6]});
+        assert_eq!(rig.clock.rows("DecisionTrigger")[9+v as usize]["history"]["high_water_seq"],
+            rig.clock.rows("ReportCommit")[3+v as usize]["order"]["seq"]);
+    }
+    assert_eq!(calls.len(),3);
+    assert!(calls.iter().all(|c|c["arm"]=="FILTER-RELAY" && c["picture"]==3));
 }

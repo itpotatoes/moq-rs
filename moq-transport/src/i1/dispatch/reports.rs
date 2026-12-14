@@ -14,6 +14,16 @@ impl Entry {
 #[derive(Debug,PartialEq,Eq)]
 pub enum CommitResult {First,Duplicate,DeferredUntil(u64)}
 
+/// One j+3 opportunity. Missing commits need an independent coverage cut.
+/// A late commit remains visible, even when its read was timely.
+#[derive(Debug)]
+pub struct Dated {
+    pub j:usize, pub cutoff_us:u64, pub first:Option<Order>, pub read_us:Option<u64>,
+}
+impl Dated {
+    pub fn timely(&self)->Option<bool>{self.first.map(|o|o.at_us<=self.cutoff_us)}
+}
+
 pub(super) struct History{
     pub plan:Arc<Plan>,pub v:u8,slots:Vec<Option<Entry>>,high:u64,
 }
@@ -25,6 +35,26 @@ impl History {
     pub fn failure(&self,line:&Line,j:usize,stage:&str,reason:&str,evidence:Option<&Ref>){
         line.emit(line.sink.now(),json!({"kind":"ReportFailure","viewer":self.v,"index":j,
             "stage":stage,"reason":reason,"evidence":evidence}));
+    }
+    pub fn dated(&self)->impl Iterator<Item=Dated>+'_{
+        (0..self.slots.len()-3).map(|j|{
+            let first=self.slots[j].as_ref();
+            Dated{j,cutoff_us:self.plan.due(j+3),first:first.map(|e|e.order),
+                read_us:first.map(|e|e.report.read_us)}
+        })
+    }
+    // Keep both links on a faulty wire ordinal. The validation failure
+    // points to the offending read. The classification points to the first
+    // commit. Only an identical duplicate may emit a non-first ReportCommit.
+    pub fn sequence_fault(&mut self,line:&Line,r:Report,refs:Receipt){
+        self.failure(line,r.j,"validation","sequence",Some(&refs.read));
+        if let Some(old)=&self.slots[r.j]{
+            if old.report.encode()==r.encode(){
+                let _=self.insert(line,r,refs.generation,refs.validation,Some(refs.read));
+            }else{
+                self.failure(line,r.j,"commit","conflict",Some(&old.record));
+            }
+        }
     }
     pub fn insert(&mut self,line:&Line,report:Report,generation:Ref,validation:Ref,receipt:Option<Ref>)->Result<CommitResult>{
         let j=report.j;
@@ -52,7 +82,12 @@ impl History {
         let mut words=[0u32;14];
         let mut candidate=None;
         let mut refs=Vec::new();
+        // The continuation may run after further commits. First entries
+        // never change, so the A sequence alone fixes the whole snapshot.
+        let mut high=if self.high<=at.seq{self.high}else{0};
         for c in self.slots.iter().flatten(){
+            if c.order.seq>at.seq{continue}
+            if self.high>at.seq{high=high.max(c.order.seq);}
             // serde_json feature unification in the role binary may enable
             // preserve_order. W1 hashes sorted keys recursively either way.
             let mut reference=c.reference();
@@ -68,7 +103,7 @@ impl History {
         }
         let mut bytes=serde_json::to_vec(&refs).expect("serializable CommitRefs");
         bytes.push(b'\n');
-        (json!({"eligible_words":words,"high_water_seq":self.high,"slice_sha256":line.sink.sha256(&bytes)}),candidate)
+        (json!({"eligible_words":words,"high_water_seq":high,"slice_sha256":line.sink.sha256(&bytes)}),candidate)
     }
 }
 
@@ -110,9 +145,13 @@ impl Local {
         let sample=self.line.emit(at.at_us,json!({"kind":"ReportSample","viewer":h.v,"index":j,
             "mask":mask,"generation":generation,"valid":valid,"fifo":status}));
         if let Err(e)=result{
+            // j has no FIFO position. Retrying j+1 at that ordinal would
+            // corrupt the stream. Continue sampling and dated decisions.
+            self.terminal=true;
             h.failure(&self.line,j,if valid{"enqueue"}else{"validation"},status,Some(&sample));
             return Err(e)
         }
+        self.line.stamp()?;
         h.insert(&self.line,report,generation,sample,None)?;
         Ok(())
     }

@@ -147,16 +147,64 @@ pub async fn report(relay:&Mutex<Relay>,v:u8,wire:u64,local:u64,bytes:&[u8],read
         }
     }
 }
-pub fn tick(hub:&Mutex<Fanout>,j:usize,bytes:Bytes,wire:u64,local:u64,read:Read,
-    forward:impl FnMut(u8,usize,Bytes)->i1::Result<()>)->Result<()>{
-    let pending=checked(hub.lock().unwrap().tick(j,bytes,wire,local,read,forward))?;
-    for (v,run) in pending.into_iter().enumerate(){
-        if run{
-            let owner=checked(hub.lock().unwrap().viewer(v as u8))?;
-            checked(owner.lock().unwrap().finish_anchor(j/3))?;
+/// One ordered W3 consumer, independent of the visual store. No tick waits
+/// for a previous anchor's computation. There is at most one queued item
+/// per scheduled picture per viewer. Join all owners, including on error.
+pub struct TickDriver {
+    input:Arc<Mutex<Ticks>>,
+    queues:Vec<tokio::sync::mpsc::Sender<(usize,Registration)>>,
+    tasks:tokio::task::JoinSet<Result<()>>,
+    status:Result<()>,
+}
+impl TickDriver {
+    pub fn new(hub:&Fanout)->Self{
+        let input=hub.tick_input();
+        let mut tasks=tokio::task::JoinSet::new();
+        let mut queues=Vec::new();
+        for _ in 0..3{
+            let (tx,mut rx)=tokio::sync::mpsc::channel::<(usize,Registration)>(420);
+            queues.push(tx);
+            tasks.spawn(async move{
+                let mut status=Ok(());
+                while let Some((i,registration))=rx.recv().await{
+                    retain(&mut status,continue_anchor(i,registration).await);
+                }
+                status
+            });
         }
+        Self{input,queues,tasks,status:Ok(())}
+    }
+    pub fn tick(&mut self,j:usize,bytes:Bytes,wire:u64,local:u64,read:Read,
+        forward:impl FnMut(u8,usize,Bytes)->i1::Result<()>)->Result<()>{
+        let (work,writers)=checked(self.input.lock().unwrap().submit(j,bytes,wire,local,read,forward))?;
+        retain(&mut self.status,checked(writers));
+        for (v,registration) in work.into_iter().enumerate(){
+            if self.queues[v].try_send((j/3,registration)).is_err(){
+                retain(&mut self.status,Err(anyhow::anyhow!("anchor queue")));
+            }
+        }
+        checked(writers)
+    }
+    pub async fn finish(self)->Result<()>{
+        drop(self.queues);
+        settle(self.tasks,self.status).await
+    }
+}
+
+async fn continue_anchor(i:usize,registration:Registration)->Result<()>{
+    if let Some(owner)=checked(registration.register())?{
+        let wait=owner.lock().unwrap().seal_after(i);
+        if let Some(t)=wait{until(t).await;}
+        checked(owner.lock().unwrap().finish_anchor(i))?;
     }
     Ok(())
+}
+
+async fn settle(mut tasks:tokio::task::JoinSet<Result<()>>,mut status:Result<()>)->Result<()>{
+    while let Some(result)=tasks.join_next().await{
+        retain(&mut status,result.context("viewer task").and_then(|r|r));
+    }
+    status
 }
 
 /// Absolute G and J wakeups continue after a writer exits. SUB installation
@@ -185,15 +233,16 @@ pub async fn relay(p:Arc<Plan>,owner:Arc<Mutex<Relay>>,covered:impl Fn(usize)->O
 /// W8 release callback for a prepared four-session relay. No dependency
 /// between viewer clocks, and all three owners settle even on one failure.
 pub async fn relay_roles(p:Arc<Plan>,hub:&Mutex<Fanout>,
-    covered:impl Fn(u8,usize)->Option<u64>+Sync)->Result<()>{
-    let [v0,v1,v2]={
+    covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
+    let owners={
         let hub=hub.lock().unwrap();
         [checked(hub.viewer(0))?,checked(hub.viewer(1))?,checked(hub.viewer(2))?]
     };
-    let (a,b,c)=tokio::join!(
-        relay(p.clone(),v0,|i|covered(0,i)),
-        relay(p.clone(),v1,|i|covered(1,i)),
-        relay(p,v2,|i|covered(2,i)),
-    );
-    a.and(b).and(c)
+    let mut tasks=tokio::task::JoinSet::new();
+    let covered=Arc::new(covered);
+    for (v,owner) in owners.into_iter().enumerate(){
+        let (p,covered)=(p.clone(),covered.clone());
+        tasks.spawn(async move{relay(p,owner,|i|covered(v as u8,i)).await});
+    }
+    settle(tasks,Ok(())).await
 }

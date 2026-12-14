@@ -12,11 +12,13 @@ mod reports;
 mod relay;
 mod output;
 mod ingress;
+#[cfg(debug_assertions)]
+pub use choice::probe;
 pub use choice::{Intent, Names, Change, members};
-pub use reports::{Local, Receipt, CommitResult};
+pub use reports::{Local, Receipt, CommitResult, Dated};
 pub use output::{Binding, JobId, PollResult, Work};
 pub use relay::Relay;
-pub use ingress::{Fanout,Read};
+pub use ingress::{Fanout,Read,Ticks,Registration};
 
 /// The W4 sink allocates a Ref even on loss. Its clock is read at the actual
 /// transition. No journal index is ever compared with a policy sequence.
