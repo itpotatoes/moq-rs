@@ -8,6 +8,7 @@ pub(super) struct Setup {
     bindings:BTreeMap<u64,(bool,String)>,
     media:BTreeSet<u64>,
     report:BTreeSet<u64>,
+    fifo:Option<std::sync::Weak<Track>>,
     namespace:BTreeSet<u64>,
     duplicate:bool,
 }
@@ -21,12 +22,22 @@ impl Link {
         }
         Ok(())
     }
-    pub(in crate::session::wiring) fn setup_binding(&self,id:u64,track:&Track,incoming:bool){
+    pub(in crate::session::wiring) fn setup_binding(&self,id:u64,track:&Arc<Track>,incoming:bool){
         if let Some(p)=self.i2.get(){
             if id<=self.report_alias() {
-                p.setup.lock().unwrap().bindings.insert(id,(incoming,track.name.to_string_lossy().into_owned()));
+                let mut setup=p.setup.lock().unwrap();
+                setup.bindings.insert(id,(incoming,track.name.to_string_lossy().into_owned()));
+                if !incoming && !self.relay && self.viewer.is_some() && id==self.report_alias(){
+                    setup.fifo=Some(Arc::downgrade(track));
+                }
             }
         }
+    }
+    pub(super) fn report_writer(&self,track:&Arc<Track>)->bool{
+        let Some(p)=self.i2.get() else{return false;};
+        let setup=p.setup.lock().unwrap();
+        setup.report.contains(&self.report_alias()) &&
+            setup.fifo.as_ref().and_then(std::sync::Weak::upgrade).is_some_and(|t|Arc::ptr_eq(&t,track))
     }
     pub(in crate::session::wiring) fn setup_control(&self,stage:&str,msg:&Message){
         if !matches!(stage,"encoded"|"decoded"){return;}

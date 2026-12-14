@@ -10,6 +10,10 @@ pub(super) struct Relay {
     joins:BTreeMap<usize,Join>,
     ready:VecDeque<Work>,
     jobs:BTreeMap<(u64,usize),Charge>,
+    // Only references to validated shared objects count here. Never clone
+    // the ingress payload into the pre-join queue.
+    waiting:BTreeMap<Key,(u64,usize)>,
+    waiting_bytes:usize,
     outstanding:usize,
     attempt:u64,
     closed:bool,
@@ -60,6 +64,33 @@ impl Serving {
 fn location(loc:Option<Location>)->Option<(u64,u64)>{loc.map(|p|(p.group_id,p.object_id))}
 
 impl Relay {
+    fn wait(&mut self,l:&Link,key:Key,id:u64,n:usize,order:Order)->Result<()>{
+        if order.at_us>g(l.t0(),key.0)+150_000 || self.waiting.contains_key(&key){return Ok(());}
+        let pictures=self.waiting.keys().map(|k|k.0).chain([key.0]).collect::<BTreeSet<_>>();
+        if pictures.len()>5 || self.waiting.len()>=160 || self.waiting_bytes+n>2*1024*1024 {
+            return Err(SessionError::TooManyRequests);
+        }
+        self.waiting.insert(key,(id,n));
+        self.waiting_bytes+=n;
+        self.wait_event(l,key,id,"acquire",order);
+        Ok(())
+    }
+    fn wait_event(&self,l:&Link,key:Key,id:u64,action:&str,order:Order){
+        l.event(json!({"kind":"sub_wait","id":id,"key":key,"action":action,"order":order,
+            "refs":self.waiting.len(),"bytes":self.waiting_bytes}));
+    }
+    fn unwait(&mut self,l:&Link,key:Key,why:&str,order:Order){
+        if let Some((id,n))=self.waiting.remove(&key){
+            self.waiting_bytes-=n;
+            self.wait_event(l,key,id,why,order);
+        }
+    }
+    pub(super) fn expire(&mut self,l:&Link,order:Order){
+        while let Some(&key)=self.waiting.keys().next(){
+            if order.at_us<=g(l.t0(),key.0)+150_000{break;}
+            self.unwait(l,key,"expired",order);
+        }
+    }
     fn permitted(&self,id:u64,(i,t):Key)->bool {
         self.readers.get(&id).is_some_and(|r|r.tier==t && r.fence.is_none() &&
             r.filter.allows(i as u64,0) && r.admitted.contains(&i)) &&
@@ -83,12 +114,16 @@ impl State {
         let Some(id)=track.active else{return Ok(())};
         let reader=r.readers.get(&id).ok_or(SessionError::Internal)?;
         if !matches!(track.groups.get(&i),Some(Publication::Validated)) ||
-            !r.joins.get(&i).is_some_and(|j|j.latched) || reader.fence.is_some() ||
+            reader.fence.is_some() ||
             !reader.filter.allows(i as u64,0) || reader.admitted.contains(&i) || !l.live() {
             return Ok(());
         }
-        let group=track.reader.retained_visual(i as u64).ok_or(SessionError::Internal)?;
         let n=l.visual_size((i,t))?;
+        if !r.joins.get(&i).is_some_and(|j|j.latched) {
+            let order=self.stamp(l)?;
+            return self.relay.wait(l,(i,t),id,n,order);
+        }
+        let group=track.reader.retained_visual(i as u64).ok_or(SessionError::Internal)?;
         let order=self.stamp(l)?;
         if order.at_us>l.drain || order.at_us<g(l.t0(),i){return Ok(());}
         let r=&mut self.relay;
@@ -119,6 +154,8 @@ impl State {
         if track.active.take()!=Some(id){return Err(SessionError::Internal);}
         l.event(json!({"kind":"sub_fence","id":id,"cause":cause,"track_seq":track.next(),"order":order}));
         let count=l.finish_binding(id);
+        let waiting=r.waiting.iter().filter_map(|(&k,&(owner,_))|(owner==id).then_some(k)).collect::<Vec<_>>();
+        for key in waiting {r.unwait(l,key,"fenced",order);}
         let mut removed=Vec::new();
         r.ready.retain(|w|{if w.id==id {removed.push(w.key.0);false}else{true}});
         for i in removed {r.release(l,id,i,order)?;}
@@ -223,6 +260,7 @@ impl Link {
         j.latched=j.anchor && j.catalogue && order.at_us<=due+150_000;
         self.event(json!({"kind":"sub_join","group":i,"input":input,"order":order,"latched":j.latched}));
         if j.latched {
+            for t in cyclic(i) {s.relay.unwait(self,(i,t),"activated",order);}
             for t in cyclic(i) {s.admit(self,(i,t))?;}
         }
         Ok(order)
@@ -263,7 +301,7 @@ impl Link {
         let charge=s.relay.jobs.get_mut(&(id,key.0)).unwrap();
         charge.waker=waker;
         let result=op(order,&mut meter);
-        self.event(json!({"kind":"sub_poll","order":order,"attempt":charge.attempt,"id":id,"key":key}));
+        self.event(json!({"kind":"sub_permission","order":order,"attempt":charge.attempt,"id":id,"key":key}));
         Ok(result)
     }
 

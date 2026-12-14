@@ -459,7 +459,7 @@ impl Link{
             _=Self::wait(&self.draining)=>{self.mark_drain(id);(Ok(()),true,false)},
             r=&mut read=>match r{
                 Err(SessionError::DrainReset)=>(Ok(()),true,true),
-                Err(e) if self.sub_reset(&e)=>{
+                Err(e) if self.sub_reset(id,&e)=>{
                     self.event(json!({"kind":"sub_reset","stream":id,"code":sub::SUB_RESET}));
                     (Ok(()),false,true)
                 }

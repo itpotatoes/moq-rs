@@ -606,7 +606,9 @@ async fn sub_cancel_poll_orders() {
         assert_eq!(l.remove_sub(20).unwrap().stream_count,u64::from(phase!=0));
         if phase!=5 {assert!(wake.0.load(Ordering::SeqCst),"wake on withdrawal");}
         add(&l,22,BASE,147);
-        assert!(matches!(out.poll::<()>(Stage::Open,1,|_|panic!("after withdrawal")),Poll::Ready(Err(_))));
+        let mut polled=false;
+        let denied=out.poll::<()>(Stage::Open,1,|_|{polled=true;Poll::Pending});
+        assert!(!polled && matches!(denied,Poll::Ready(Err(_))),"poll after withdrawal");
         let cursor=out.offset;
         drop(out);
         drop(work);

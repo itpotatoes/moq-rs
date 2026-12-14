@@ -228,6 +228,7 @@ async fn late_binding(){
     assert_eq!(rows(&log,"sub_validation")[1]["response"],Value::Null);
     l.sub_response(&ok(new)).unwrap();
     assert!(viewer.clone().recv_stream(fixture_stream(new,1,2,19)).await.is_err(),"duplicate logical group");
+    assert_eq!(rows(&log,"sub_duplicate").len(),1);
     assert!(viewer.sub_retire().is_err());
     time(D+1);
     assert!(viewer.sub_retire().is_err(),"wait for reader joins");
@@ -235,6 +236,7 @@ async fn late_binding(){
     assert_eq!(viewer.sub_retire().unwrap(),24);
     assert!(l.sub_track(2).is_err());
     assert!(l.sub_response(&ok(new)).is_err());
+    assert!(l.sub_response(&ok(6)).is_err(),"an unanswered name also has a tombstone");
     assert!(viewer.sub_retire().is_err(),"only one retirement");
     assert_eq!(rows(&log,"retire").len(),24);
     assert_eq!(l.balances(),[0;3]);
@@ -273,6 +275,7 @@ fn vacancy_and_retry(){
 async fn maximum_churn(){
     time(T-1);
     let (l,mut viewer,mut q,log)=client();
+    let (relay,peer_log)=fixture(Start::LargestObject);
     let peer=RequestId::new(1,8192,8192,0);
     peer.validate_incoming(0).unwrap();
     let mut removed=BTreeSet::new();
@@ -287,6 +290,7 @@ async fn maximum_churn(){
             let Some(Message::Unsubscribe(m))=q.pop().await else{panic!("old ID first")};
             assert_eq!(m.id,id);
             assert!(removed.insert(id));
+            assert_eq!(relay.remove_sub(m.id).unwrap().stream_count,0);
         }
         for &(t,id) in &diff.added{
             let Some(msg)=q.pop().await else{panic!("missing add")};
@@ -297,6 +301,7 @@ async fn maximum_churn(){
             assert_eq!(SubscribeInfo::new_from_subscribe(&m).unwrap().group_order,GroupOrder::Publisher);
             assert_eq!(m.params.subscription_filter().unwrap(),Some(SubscriptionFilter::largest_object()));
             peer.validate_incoming(id).unwrap();
+            assert_eq!(relay.install_sub(&m).unwrap().track_alias,id);
             last=id;
         }
         if i==0{
@@ -305,7 +310,17 @@ async fn maximum_churn(){
         }
     }
     assert_eq!(last,6722);
-    for id in viewer.sub_teardown().unwrap().removed{assert!(removed.insert(id));}
+    for id in viewer.sub_teardown().unwrap().removed{
+        let Some(Message::Unsubscribe(m))=q.pop().await else{panic!("teardown")};
+        assert_eq!(m.id,id);
+        assert!(removed.insert(id));
+        relay.remove_sub(id).unwrap();
+    }
+    assert_eq!(rows(&peer_log,"sub_install").len(),3360);
+    assert_eq!(rows(&peer_log,"sub_fence").len(),3360);
+    assert!(rows(&peer_log,"sub_task").is_empty());
+    assert_eq!(relay.observer.identities.lock().unwrap().len(),3360);
+    assert_eq!(relay.finished.lock().unwrap().len(),3360);
     assert_eq!(removed.len(),3360);
     assert!(removed.contains(&66) && !removed.contains(&18));
     assert_eq!(l.observer.identities.lock().unwrap().len(),3360);
@@ -395,6 +410,10 @@ async fn wire_session(){
         time(g(T,3)+1);
         let mut commits=vec![];
         let report=crate::i1::Report{viewer:0,run:5,j:0,mask:7,sample_us:T,generation_us:T,read_us:0};
+        let (stray,_reader)=Track::new(viewer.namespace(true),"view.v0").produce();
+        let mut stray=stray.subgroups().unwrap();
+        let mut wrong=stray.append(0).unwrap();
+        assert!(viewer.i2_report(&mut wrong,report,|_|panic!("wrong FIFO")).is_err());
         viewer.i2_report(&mut group,report,|o|commits.push(o)).unwrap();
         assert_eq!(commits.len(),1);
         assert!(viewer.i2_report(&mut group,report,|_|panic!("duplicate FIFO commit")).is_err());
@@ -546,6 +565,10 @@ fn fifo_commit_only(){
     time(T);
     let (l,_v,_q,log)=client();
     let (writer,reader)=Track::new(l.namespace(true),"view.v0").produce();
+    l.bind(18,&reader.info,false,true).unwrap();
+    let mut params=KeyValuePairs::default();
+    params.set_forward(true);
+    l.control("decoded",&message::PublishOk{id:18,params}.into());
     let mut groups=writer.subgroups().unwrap();
     let mut group=groups.append(0).unwrap();
     drop(reader);
@@ -638,6 +661,12 @@ async fn lifecycle_barriers(){
 #[tokio::test]
 async fn native_reset_boundary(){
     time(T);
+    let (l,_v,_q,_log)=client();
+    let track=Arc::new(Track::new(l.namespace(false),"tick"));
+    l.bind(0,&track,true,false).unwrap();
+    l.lookup(0,7,&track,0).unwrap();
+    let reset=serve::ServeError::Closed(SUB_RESET as u64).into();
+    assert!(!l.sub_reset(7,&reset),"never excuse a reset on tick");
     for (n,code) in [(0,SUB_RESET),(1,SUB_RESET),(1,0x10c),(1,DRAIN_RESET)] {
         let (c,s)=super::super::loopback::endpoints().await;
         let (l,subscriber,_q,log)=client();
@@ -659,7 +688,10 @@ async fn native_reset_boundary(){
 #[tokio::test]
 async fn four_session_setup(){
     tokio::time::timeout(std::time::Duration::from_secs(18),async{
-        for profile in [Profile::Sub(Start::LargestObject),Profile::Persistent] {
+        for (profile,pressure) in [
+            (Some(Profile::Sub(Start::LargestObject)),false),
+            (Some(Profile::Persistent),false),(None,false),(None,true)
+        ] {
             time(T-1);
             let log=Rows::default();
             let observe=||{
@@ -673,11 +705,14 @@ async fn four_session_setup(){
             let mut publications=vec![];
             let mut namespace=None;
             for viewer in [None,Some(0),Some(1),Some(2)]{
+                if pressure && viewer!=Some(0){continue;}
                 let (c,s)=super::super::loopback::endpoints().await;
                 let client=observe().link(false,viewer,c.remote_address(),D).unwrap();
                 let relay=observer.link(true,viewer,s.remote_address(),D).unwrap();
-                client.configure_i2(profile).unwrap();
-                relay.configure_i2(profile).unwrap();
+                if let Some(profile)=profile{
+                    client.configure_i2(profile).unwrap();
+                    relay.configure_i2(profile).unwrap();
+                }
                 let (a,b)=tokio::join!(client.establish(c),relay.establish(s));
                 let (cs,mut cp,mut cr)=a.unwrap();
                 let (rs,mut rp,mut rr)=b.unwrap();
@@ -718,20 +753,34 @@ async fn four_session_setup(){
                     publications.push((pub_handle.unwrap(),h,r,tx));
                 }
                 for l in [client,relay] {
-                    l.i2_readback(&prebind).unwrap();
+                    if profile.is_some(){l.i2_readback(&prebind).unwrap();}
+                    let grants=raw::Connection::stats(l.native().unwrap()).a6;
+                    assert_eq!(grants[..4],[16384;4]);
+                    assert!(l.live());
                     endpoints.push(l);
                 }
             }
             let reads=rows(&log,"sub_readback");
-            assert_eq!(reads.len(),8);
+            assert_eq!(reads.len(),if profile.is_some(){8}else{0});
             assert!(reads.iter().all(|r|r["valid"]==true && r["grants"]==json!(vec![16384;4])));
             let count:usize=reads.iter().filter(|r|r["relay"]==true).map(|r|
                 ["namespace","publish","media"].iter().map(|k|r[*k].as_array().unwrap().len()).sum::<usize>()).sum();
-            let slow=matches!(profile,Profile::Sub(_));
-            assert_eq!(count,if slow{112}else{136});
-            assert_eq!(publications.iter().map(|(h,_,_,_)|h.id).collect::<Vec<_>>(),vec![if slow{18}else{66},66,66]);
-            assert_eq!(tracks.len(),if slow{100}else{132});
-            assert!(namespace.is_some());
+            let slow=matches!(profile,Some(Profile::Sub(_)));
+            let total=if pressure{34}else if slow{112}else{136};
+            if profile.is_some(){assert_eq!(count,total);}
+            let limits=rows(&log,"limits");
+            assert_eq!(limits.len(),if pressure{2}else{8});
+            let max=if profile.is_some(){8192}else{100};
+            assert!(limits.iter().all(|r|r["local"]==max && r["peer_limit"]==max));
+            let bindings=rows(&log,"bind");
+            assert_eq!(bindings.len(),2*(total-usize::from(!pressure)));
+            let decoded=rows(&log,"control").into_iter().filter(|r|r["stage"]=="decoded").collect::<Vec<_>>();
+            assert_eq!(decoded.iter().filter(|r|matches!(r["name"].as_str(),
+                Some("RequestOk"|"PublishOk"|"SubscribeOk"))).count(),total);
+            assert_eq!(publications.iter().map(|(h,_,_,_)|h.id).collect::<Vec<_>>(),
+                if pressure{vec![66]}else{vec![if slow{18}else{66},66,66]});
+            assert_eq!(tracks.len(),if pressure{33}else if slow{100}else{132});
+            assert_eq!(namespace.is_some(),!pressure);
             time(D+1);
             for l in &endpoints{
                 l.owners_done();
@@ -741,4 +790,101 @@ async fn four_session_setup(){
             assert!(endpoints.iter().all(|l|l.tasks.lock().unwrap().control==0));
         }
     }).await.unwrap();
+}
+
+#[test]
+fn ordered_snapshot(){
+    time(T);
+    let (l,mut v,_q,_log)=client();
+    let a=l.i2_ordered(Ok).unwrap();
+    v.sub_decision(0,15,None).unwrap();
+    let b=l.i2_ordered(Ok).unwrap();
+    assert_eq!((a.at_us,b.at_us),(T,T));
+    assert_eq!(b.seq,a.seq+10,"target and eight adds share the same order");
+    time(T-1);
+    assert!(l.i2_ordered(Ok).is_err());
+}
+
+#[test]
+fn full_copy_bound(){
+    // Adversarial store ceiling, even if *all* names are installed. No
+    // viewer policy, traffic or data-set inputs participate in this test.
+    const MAX:usize=11816;
+    let stats=Arc::new(Mutex::new((0,0,0,0)));
+    let seen=stats.clone();
+    let link=Observer::new(5,||NOW.get(),Arc::new(move|e|{
+        if e["kind"]=="sub_charge" {
+            let mut s=seen.lock().unwrap();
+            if e["action"]=="acquire"{s.0+=1;}else{s.1+=1;}
+            s.2=s.2.max(e["jobs"].as_u64().unwrap() as usize);
+            s.3=e["total"].as_u64().unwrap() as usize;
+        }
+    })).link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),D).unwrap();
+    link.configure_i2(Profile::Sub(Start::LargestObject)).unwrap();
+    let table=|n:usize,size|Arc::new((0..n).map(|i|((i/32,(i%32+1) as u8),size)).collect());
+    assert!(link.install_catalogue(table(MAX+1,33)).is_err());
+    assert!(link.install_catalogue(table(MAX,262144)).is_err());
+    link.install_catalogue(table(MAX,33)).unwrap();
+    time(T);
+    for t in 1..=32 {add(&link,18+2*t as u64,t,0);}
+    for n in 0..MAX {
+        let (i,t)=(n/32,(n%32+1) as u8);
+        time(g(T,i)+1);
+        if t==1{join(&link,i);}
+        visible(&link,i,t);
+        complete(&link,i,t);
+    }
+    assert_eq!(*stats.lock().unwrap(),(MAX,0,MAX,33*MAX));
+    for t in 1..=32 {
+        link.remove_sub(18+2*t as u64).unwrap();
+        add(&link,82+2*t as u64,t,0);
+    }
+    assert_eq!(*stats.lock().unwrap(),(MAX,MAX,MAX,0));
+    assert!(link.next_work().unwrap().is_none());
+    assert_eq!(link.meter.lock().unwrap().pending(&[]).unwrap()[0][0],0);
+}
+
+#[test]
+fn prejoin_capacity(){
+    for (size,refs) in [(33,160),(262144,8)]{
+        time(T);
+        let log=Rows::default();
+        let sink=log.clone();
+        let link=Observer::new(5,||NOW.get(),Arc::new(move|e|sink.lock().unwrap().push(e)))
+            .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),D).unwrap();
+        link.configure_i2(Profile::Sub(Start::LargestObject)).unwrap();
+        link.install_catalogue(Arc::new((0..=refs).map(|n|((n/32,(n%32+1) as u8),size)).collect())).unwrap();
+        for t in 1..=32{add(&link,18+2*t as u64,t,0);}
+        for n in 0..refs {
+            let (i,t)=(n/32,(n%32+1) as u8);
+            time(g(T,i)+1);
+            visible(&link,i,t);
+            let body=wire::Media{t0:T,tier:t,index:i,length:size}.encode(g(T,i)).unwrap();
+            link.sub_publish((i,t),Publish::Complete(body)).unwrap();
+            link.sub_publish((i,t),Publish::Validated).unwrap();
+        }
+        let held=rows(&log,"sub_wait");
+        assert_eq!(held.len(),refs);
+        assert_eq!(held.last().unwrap()["bytes"],refs*size);
+        assert!(rows(&log,"sub_charge").is_empty());
+        if refs==8 {
+            visible(&link,0,9);
+            let body=wire::Media{t0:T,tier:9,index:0,length:size}.encode(T).unwrap();
+            link.sub_publish((0,9),Publish::Complete(body)).unwrap();
+            assert!(link.sub_publish((0,9),Publish::Validated).is_err());
+        }else{
+            time(T+150_000);
+            join(&link,0);
+            assert_eq!(rows(&log,"sub_admission").len(),32);
+            assert_eq!(rows(&log,"sub_wait").iter().filter(|e|e["action"]=="activated").count(),32);
+            time(g(T,1)+150_001);
+            join(&link,1);
+            assert_eq!(rows(&log,"sub_wait").iter().filter(|e|e["action"]=="expired").count(),32);
+            assert_eq!(rows(&log,"sub_admission").len(),32);
+        }
+        link.sub_stop("cancel").unwrap();
+        let released=rows(&log,"sub_wait");
+        assert_eq!(released.last().unwrap()["bytes"],0);
+        assert_eq!(released.len(),2*refs);
+    }
 }

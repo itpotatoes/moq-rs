@@ -204,7 +204,8 @@ impl Link {
             report.j!=s.reports || report.j>=420 || report.mask.count_ones()!=3 ||
             report.sample_us!=g(self.t0(),report.j) || report.generation_us<report.sample_us ||
             report.generation_us>self.now() || group.group_id!=0 || group.subgroup_id!=0 ||
-            group.priority!=0 || group.len()!=report.j || group.track.namespace!=self.namespace(true) ||
+            group.priority!=0 || group.len()!=report.j || !self.report_writer(&group.track) ||
+            group.track.namespace!=self.namespace(true) ||
             group.track.name.as_ref()!=format!("view.v{}",report.viewer).as_bytes() {
             return Err(SessionError::RoleViolation);
         }

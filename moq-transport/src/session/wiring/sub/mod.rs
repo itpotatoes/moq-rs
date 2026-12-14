@@ -81,7 +81,9 @@ impl State {
         if at_us<self.last_us{return Err(SessionError::Internal);}
         self.last_us=at_us;
         self.sequence+=1;
-        Ok(Order{at_us,seq:self.sequence})
+        let order=Order{at_us,seq:self.sequence};
+        self.relay.expire(l,order);
+        Ok(order)
     }
 }
 
@@ -182,8 +184,9 @@ impl Drop for TaskPermit {
 // Distinct from drain, generic output failure and delivery timeout.
 pub(super) const SUB_RESET:u32=0x10e;
 impl Link {
-    pub(super) fn sub_reset(&self,error:&SessionError)->bool{
+    pub(super) fn sub_reset(&self,raw:u64,error:&SessionError)->bool{
         self.dynamic().is_some() && !self.relay &&
-            matches!(error,SessionError::Serve(serve::ServeError::Closed(c)) if *c==SUB_RESET as u64)
+            matches!(error,SessionError::Serve(serve::ServeError::Closed(c)) if *c==SUB_RESET as u64) &&
+            !self.rx.lock().unwrap().get(&0).is_some_and(|tick|tick.life.ids.contains(&raw))
     }
 }
