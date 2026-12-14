@@ -137,7 +137,10 @@ def check(path, branch, case):
         if r.stage=="encoded" and r.action!="setup":
             assert cap.accepted[ref(e)]==r.wire_B>0
             responses[r.action]+=r.wire_B
-    assert all(responses[a] for a in ("add","remove","ok","done"))
+    # Entire directed link through teardown, excluding SETUP. Start
+    # parameters include the target varint on the AbsoluteStart path.
+    assert responses == Counter(add=994 if replaced else 948, remove=76,
+                                ok=126, done=373, publish=45), responses
     positive=defaultdict(list)
     for e in t[c.Validation]:
         assert e.record.valid
@@ -154,12 +157,21 @@ def check(path, branch, case):
         assert len(cap.withdrawals["v0",1])==1
         assert next(iter(cap.withdrawals["v0",1]))[1]==old
         assert all(rr.work.binding.request==36 for rr,_ in positive[k])
-    assert len(positive[k])<=1
+    # After complete framing, even the abandoned old reader has claimed
+    # the object identity. A new handoff is then a duplicate, not a receipt.
+    duplicate = replaced and old >= 12
+    assert sum(kind=="sub_duplicate" and row["key"]==[147,13]
+               for _,_,kind,row in cap.sources["v0"].rows) == int(duplicate)
+    assert len(positive[k]) == int(old==45 or replaced and old<12)
+    assert sum(row["alias"] in (20,36) for _,_,kind,row in cap.sources["relay"].rows
+               if kind=="open") == 1+replaced
     work=SimpleNamespace(admissions={k:ads},polls={k:polls},rx=SimpleNamespace(positive=positive))
     abandoned=[e for e in t[c.RangeDelta] if e.record.action=="abandon" and e.record.work.logical==k]
     costs=Counter()
     for _,stage,_,n,_ in states(progress(SimpleNamespace(replay=SimpleNamespace(work=work)),k,33,abandoned),33,D):
         costs[stage]+=n
+    assert costs["admitted"] == costs["opened"] == 33*(1+replaced)
+    assert costs["partial"] == (7 if case=="partial" else 0)
     assert costs["accepted"]==max(0,old-12)+33*replaced
     assert costs["handed_off"]==33*((old==45)+replaced)
     assert costs["abandoned"]==33-max(0,old-12)

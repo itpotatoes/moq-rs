@@ -63977,7 +63977,7 @@
     "i2/tests/capture/probe.rs": "a4102df991b57fa19fa0b9a905e1d5e76ed2b4460987715631b8df72954af204",
     "i2/tests/capture/test_capture.py": "170beff7a08cb6aa0370897a7256f659de45db21a5924e26c5ba2a3d0d653936",
     "i2/tests/contract/test_contract.py": "e19994e2be7331bc4f69c91638d507b093056be920dde65eb64ccf55a334fddf",
-    "i2/tests/integration/sub_controls.py": "327f9f98eead3ab584edad72c06cfbb55149ef441d2428b216103a9d22fcdf35",
+    "i2/tests/integration/sub_controls.py": "60631d45ee800ebedfdea2fd75215a35dcde1dfb061e015cf8b8fbb3d3c2ca41",
     "i2/tests/integration/test_accounting.py": "af81c2f511057a9f06b6f0f0dbf276969d35c1b1dd9070b149fb176f1fa4a491",
     "i2/tests/integration/test_capture_bridge.py": "b2750e62bd62e9e09e4b4c3ee23bfd0af8b944257e4da88452f211a7edf40b23",
     "i2/tests/integration/test_join.py": "57407a3c3954a229707f71c6ff455b8e69cc26b6a99fdc3d06aa3727a9689ef9",
