@@ -244,27 +244,29 @@ class Evidence(unittest.TestCase):
                 catalogue = f.emit(c.CatalogueCommit(147, due, 64, order(21, 1501)))
                 latch = f.emit(c.Join(0, 147, anchor, catalogue, "activated", order(22, 1502), due+150000))
                 f.emit(c.GateInput(key, evidence, order(23, 2000), True))
-                f.emit(c.Admission(w, old, latch, evidence, order(24, 2000)))
-                f.emit(c.Charge(w, "writer", 1, "acquire", 64, order(25, 2000)))
-                f.emit(c.Poll(w, "Open", 4, order(26, 2001), due+2002, 0, 0, 0, "acquired", False, 0),
+                f.emit(c.Admission(w, old, latch, evidence, order(25, 2000)))
+                f.emit(c.Charge(w, "sub_job", 2, "acquire", 64, order(26, 2000)))
+                f.emit(c.Charge(w, "writer", 1, "acquire", 64, order(27, 2000)))
+                f.emit(c.Poll(w, "Open", 4, order(28, 2001), due+2002, 0, 0, 0, "acquired", False, 0),
                        due+2002)
-                f.emit(c.Poll(w, "Prefix", 4, order(27, 2003), due+2003, 0, 8, 8,
+                f.emit(c.Poll(w, "Prefix", 4, order(29, 2003), due+2003, 0, 8, 8,
                               "progress", False, 0), due+2003)
-                f.emit(c.Poll(w, "Application", 4, order(28, 3000), due+4000, 0, 64, 64,
+                f.emit(c.Poll(w, "Application", 4, order(30, 3000), due+4000, 0, 64, 64,
                               "progress", False, 0), due+4000)
-                f.emit(c.Charge(w, "writer", 1, "release", 64, order(29, 5000)))
+                f.emit(c.Charge(w, "writer", 1, "release", 64, order(31, 5000)))
+                f.emit(c.Charge(w, "sub_job", 2, "release", 64, order(32, 5000)))
                 arrival = due+(26000 if flight else 18000)
                 raw = c.RawStream(SESSION, "relay_to_viewer", 4)
                 f.emit(c.RawIO(raw, 1, "accept", 0, 0, None, "ok"), due+12000)
                 read = f.emit(c.RawIO(raw, 2, "payload", 0, 64, b, "ok"), arrival)
                 complete = f.emit(c.ReceiveComplete(raw, high, read, arrival, 64), arrival)
                 f.emit(c.Validation(c.ReceiptRef(w, 4, complete, arrival), True, "ok", arrival+1), arrival+1)
-                dec = f.emit(control(b, 146, "remove", "decode", order(30, 21999)))
-                f.emit(c.Fence(b, "removal", dec, order(31, 22000), 3))
-                f.emit(c.Publication(RUN, 13, "empty_subgroup", 148, None, high, 4, order(32, 22001)))
-                f.emit(c.Publication(RUN, 13, "visible", 146, c.Location(146, 0), high, 5, order(33, 22002)))
+                dec = f.emit(control(b, 146, "remove", "decode", order(33, 21999)))
+                f.emit(c.Fence(b, "removal", dec, order(34, 22000), 3))
+                f.emit(c.Publication(RUN, 13, "empty_subgroup", 148, None, high, 4, order(35, 22001)))
+                f.emit(c.Publication(RUN, 13, "visible", 146, c.Location(146, 0), high, 5, order(36, 22002)))
                 lower = high if start == "AbsoluteStart" else c.Location(147, 1)
-                new_ref = install(new, 147, 34, 23000, high, lower, 6)
+                new_ref = install(new, 147, 37, 23000, high, lower, 6)
                 t = f.trace()
                 wire = Wire.__new__(Wire)
                 wire.trace, wire.branch, wire.bindings = t, start, {b, new}
@@ -274,7 +276,7 @@ class Evidence(unittest.TestCase):
                     b, 147, "eligible", "fixture", order(24, 2000)))], new: []}
                 if start == "AbsoluteStart":
                     wire.offers[new].append(replace(t[c.Admission][0], at_us=due+23000, producer="W3", record=c.GroupOffer(
-                        new, 147, "eligible", "fixture", order(36, 23000))))
+                        new, 147, "eligible", "fixture", order(39, 23000))))
                 wire._intervals()
                 self.assertFalse(t.checks)
                 self.assertEqual(wire.intervals[new].reaches(147, due, due+150000),
@@ -292,7 +294,7 @@ class Evidence(unittest.TestCase):
                 self.assertFalse(repeated(t[c.Admission], t[c.Poll]))
                 self.assertTrue(repeated(t[c.Admission]*2, []))
                 replacement = replace(w, binding=new, attempt_seq=2)
-                f.emit(c.Admission(replacement, new_ref, latch, evidence, order(36, 23000)))
+                f.emit(c.Admission(replacement, new_ref, latch, evidence, order(40, 23000)))
                 t = f.trace()
                 physical(t)
                 self.assertIn("reentry_work", {x.witness for x in t.checks})
