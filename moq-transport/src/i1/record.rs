@@ -205,6 +205,14 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         });
         Ok(Self{stop,sink,state,writer,reserve,cap})
     }
+    /// Apply a larger role reservation only after W8 has charged the
+    /// corresponding increase against the media budget under the barrier.
+    pub fn extend_i2(&self,budget:u64)->Result<()> {
+        let mut s=self.state.lock().unwrap();
+        if W!=1792 || s.loss.is_some() || budget<=s.budget || budget>12<<30{return Err("budget increase");}
+        s.budget=budget;
+        Ok(())
+    }
     /// Queue peak (bytes, slots), cumulative admitted bytes and sticky loss.
     pub fn watermark(&self)->(usize,usize,u64,bool) {
         let s=self.state.lock().unwrap();
@@ -455,6 +463,21 @@ fn w4_reservation(){
     assert_eq!(seal[0]["lost"],2);
     assert_eq!(seal[0]["status"],"failed");
     assert!(!path.join("00000.i1").exists());
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
+}
+
+#[test]
+fn w4_extension(){
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    let j=I2Journal::<tests::TestHash>::start_i2(&path,1,"relay",RESERVE as u64,Arc::new(||{})).unwrap();
+    assert!(j.extend_i2(RESERVE as u64).is_err());
+    j.extend_i2(2<<20).unwrap();
+    j.sink()(json!({"kind":"ready","at":1}));
+    assert!(!j.watermark().3);
+    let seal=j.seal(2,json!({}),"closed").unwrap();
+    assert_eq!(seal["reserved_B"],2<<20);
+    std::fs::remove_file(path.join("00000.i1")).unwrap();
     std::fs::remove_file(path.join("seal")).unwrap();
     std::fs::remove_dir(path).unwrap();
 }

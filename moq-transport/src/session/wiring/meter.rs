@@ -223,7 +223,7 @@ impl Link {
         let (tx,rx)=tokio::sync::oneshot::channel();
         let join=tokio::spawn(async move{
             link.event(json!({"kind":"i2_monitor_start","established":established}));
-            let stop=monitor_grid(established,rx,||link.now(),|slot,fence|link.sample(slot,fence),
+            let stop=monitor_grid(established,link.drain,rx,||link.now(),|slot,fence|link.sample(slot,fence),
                 |first,count|link.event(json!({"kind":"skipped_samples","first":first,"count":count}))).await?;
             link.event(json!({"kind":"i2_monitor_end","terminal":stop}));
             Ok(())
@@ -300,11 +300,11 @@ impl Link {
         check_sample(&stats.a6,lost)
     }
 }
-async fn monitor_grid(start:u64,mut stop:tokio::sync::oneshot::Receiver<u64>,
+async fn monitor_grid(start:u64,epoch:u64,mut stop:tokio::sync::oneshot::Receiver<u64>,
     clock:impl Fn()->u64,mut sample:impl FnMut(u64,bool)->Result<()>,
     mut skip:impl FnMut(u64,u64))->Result<u64>{
     const GRID:u64=10000;
-    let mut slot=start.div_ceil(GRID)*GRID;
+    let mut slot=start+(epoch%GRID+GRID-start%GRID)%GRID;
     loop {
         let delay=slot.saturating_sub(clock());
         let terminal=tokio::select!{
@@ -529,6 +529,7 @@ mod w4 {
             .link(false,Some(0),"127.0.0.1:47801".parse().unwrap(),90).unwrap();
         l.enable_i2_meter().unwrap();
         let mut m=l.meter.lock().unwrap();
+        assert!(m.i2);
         let mut stats=raw::ConnectionStats::default();
         stats.a6=[16384,16384,16384,16384,7,42];
         stats.udp_rx.bytes=59;
@@ -555,20 +556,20 @@ mod w4 {
     }
     #[tokio::test]
     async fn shutdown(){
-        for end in [20100,40001]{
+        for end in [20100,40051]{
             let (tx,rx)=tokio::sync::oneshot::channel();
             let mut signal=Some(tx);
-            let clock=std::cell::Cell::new(10000);
+            let clock=std::cell::Cell::new(10050);
             let mut rows=Vec::new();
             let mut missed=Vec::new();
-            let result=monitor_grid(9999,rx,||clock.get(),|slot,fence|{
+            let result=monitor_grid(9999,20050,rx,||clock.get(),|slot,fence|{
                 rows.push((slot,fence));
                 if let Some(sender)=signal.take(){clock.set(end);sender.send(end).unwrap();}
                 Ok(())
             },|a,b|missed.push((a,b))).await.unwrap();
             assert_eq!(result,end);
-            assert_eq!(rows,[(10000,false),(end/10000*10000,false),(end,true)]);
-            assert_eq!(missed,if end>30000{vec![(20000,2)]}else{vec![]});
+            assert_eq!(rows,[(10050,false),(end/10000*10000+50,false),(end,true)]);
+            assert_eq!(missed,if end>30000{vec![(20050,2)]}else{vec![]});
         }
         let l=client(0);
         let (stop,join)=l.start_i2_monitor(100).unwrap();

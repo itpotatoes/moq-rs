@@ -18,8 +18,19 @@ pub fn endpoint(p:&Plan,tls_fd:&str,cert:&Path,sink:&Sink)->Result<(quic::Endpoi
     make_endpoint(p,tls_fd,cert,sink,false)
 }
 pub fn endpoint_i2(p:&Plan,tls_fd:&str,cert:&Path,sink:&Sink)->Result<(quic::Endpoint,Arc<Socket>)>{
-    ensure!(raw::ConnectionStats::i2_enable(now),"missing I2 dependency");
+    activate(raw::ConnectionStats::i2_enable)?;
     make_endpoint(p,tls_fd,cert,sink,true)
+}
+fn activate(enable:impl FnOnce(fn()->u64)->bool)->Result<()> {
+    ensure!(enable(now),"missing I2 dependency");
+    Ok(())
+}
+#[test]
+fn w4_activation(){
+    let mut called=false;
+    activate(|clock|{called=true;clock()>0}).unwrap();
+    assert!(called);
+    assert!(activate(|_|false).is_err());
 }
 fn make_endpoint(p:&Plan,tls_fd:&str,cert:&Path,sink:&Sink,i2:bool)->Result<(quic::Endpoint,Arc<Socket>)>{
     let server=p.role=="relay";
