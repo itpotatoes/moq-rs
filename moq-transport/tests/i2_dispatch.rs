@@ -1261,16 +1261,16 @@ fn admission_after_wait_charge_must_resample(){
 }
 
 #[test]
-fn local_commit_after_sample_record(){
+fn local_commit_at_fifo_before_sample_record(){
     let clock=Arc::new(Clock::default());
     let sink=Arc::new(Cost{clock:clock.clone(),kind:"ReportSample"});
     let mut viewer=Local::new(plan(Arm::Sub),0,sink).unwrap();
     clock.at(due(3));
     viewer.sample(0,7,|_,_,_|Ok(())).unwrap();
-    assert_eq!(clock.rows("ReportCommit")[0]["order"]["at_us"],due(3)+1);
+    assert_eq!(clock.rows("ReportCommit")[0]["order"]["at_us"],due(3));
     for i in 0..=3{
         let d=viewer.decision(i,&Names::new(),|_,_|Ok(())).unwrap();
-        assert_eq!(d.winner,None);
+        assert_eq!(d.winner.is_some(),i==3);
     }
 }
 
@@ -1306,4 +1306,15 @@ fn equal_dated_layers_still_require_a_new_call(){
     }
     assert_eq!(calls.len(),3);
     assert!(calls.iter().all(|c|c["arm"]=="FILTER-RELAY" && c["picture"]==3));
+}
+
+#[test]
+fn fifo_one_microsecond_late_is_excluded(){
+    let clock=Arc::new(Clock::default());
+    let mut viewer=Local::new(plan(Arm::Sub),0,clock.clone()).unwrap();
+    clock.at(due(3)+1);
+    viewer.sample(0,7,|_,_,_|Ok(())).unwrap();
+    for i in 0..=3{
+        assert_eq!(viewer.decision(i,&Names::new(),|_,_|Ok(())).unwrap().winner,None);
+    }
 }

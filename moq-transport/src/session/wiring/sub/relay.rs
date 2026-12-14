@@ -144,6 +144,8 @@ impl State {
             reader.admitted.remove(&i);
             return Err(error);
         }
+        l.event(json!({"kind":"sub_offer","state":"eligible","id":id,"group":i,"tier":t,"order":order}));
+        let order=clock.next(at)?;
         r.ready.push_back(Work{id,key:(i,t),group});
         l.event(json!({"kind":"sub_offer","state":"offered","id":id,"group":i,"tier":t,"order":order}));
         let order=clock.next(at)?;
@@ -201,7 +203,7 @@ impl Link {
         let (available,skipped):(Vec<_>,Vec<_>)=track.groups.iter().filter(|(_,v)|v.visible())
             .map(|(&i,_)|i).partition(|&i|filter.allows(i as u64,0));
         let mut clock=p.clock.lock().unwrap();
-        let order=clock.next(self.now())?;
+        let order=clock.begin(self)?;
         self.bind(m.id,&track.reader.info,false,false)?;
         s.relay.expire(self,order);
         let r=&mut s.relay;
@@ -240,11 +242,14 @@ impl Link {
     /// W2 supplies the raw registration, then the serving-track transitions.
     /// Body must be the shared immutable allocation. No relay view input.
     pub fn sub_publish(&self,key:Key,step:Publish)->Result<()>{
+        self.publish_order(key,step).map(|_|())
+    }
+    pub(crate) fn publish_order(&self,key:Key,step:Publish)->Result<Order>{
         let (i,t)=key;
         let n=self.visual_size(key)?;
         let mut s=self.port(true)?.state.lock().unwrap();
         let mut clock=self.port(true)?.clock.lock().unwrap();
-        let order=clock.next(self.now())?;
+        let order=clock.begin(self)?;
         s.relay.expire(self,order);
         let track=s.relay.tracks.entry(t).or_insert_with(||Serving::new(self,t));
         let previous=track.groups.get_mut(&i);
@@ -272,9 +277,10 @@ impl Link {
                     "state":if allowed{"available"}else{"skipped"}}));
             }
         }
+        let gate=if label=="validated"{clock.next(order.at_us)?}else{order};
         let result=s.admit(self,key,order.at_us,&mut clock);
         self.event(publication);
-        result
+        result.map(|_|gate)
     }
 
     /// Record C_i (strictly after g) or the validated anchor registration.
@@ -283,7 +289,7 @@ impl Link {
         if i>=420{return Err(SessionError::WrongSize);}
         let mut s=self.port(true)?.state.lock().unwrap();
         let mut clock=self.port(true)?.clock.lock().unwrap();
-        let order=clock.next(self.now())?;
+        let order=clock.begin(self)?;
         s.relay.expire(self,order);
         let due=g(self.t0(),i);
         let j=s.relay.joins.entry(i).or_default();
@@ -295,6 +301,7 @@ impl Link {
         if std::mem::replace(field,true){return Err(SessionError::Duplicate);}
         j.latched=j.anchor && j.catalogue && order.at_us<=due+150_000;
         let latched=j.latched;
+        clock.next(order.at_us)?; // W2 Join follows A/C before any dispatch
         if latched {
             for t in cyclic(i) {s.relay.unwait(self,(i,t),"activated",order);}
             for t in cyclic(i) {s.admit(self,(i,t),order.at_us,&mut clock)?;}
@@ -397,9 +404,9 @@ impl Link {
         let p=self.port(true)?;
         let mut s=p.state.lock().unwrap();
         let mut clock=p.clock.lock().unwrap();
-        let at=self.now();
         if revoke{self.revoke_binding();}
-        let order=clock.next(at)?;
+        let order=clock.begin(self)?;
+        let at=order.at_us;
         s.relay.closed=true;
         s.relay.expire(self,order);
         let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();

@@ -47,7 +47,8 @@ impl Writer {
 
         #[cfg(feature = "i1")]
         if let Some(link)=&self.control{
-            link.event(serde_json::json!({"kind":"control_offer","cursor":self.cursor,"length":encoded_len}));
+            link.event(serde_json::json!({"kind":"control_offer","cursor":self.cursor,"length":encoded_len,
+                "wire":self.buffer.iter().map(|b|format!("{b:02x}")).collect::<String>()}));
         }
         let mut total_written = 0;
         while !self.buffer.is_empty() {

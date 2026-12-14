@@ -41,10 +41,10 @@ pub(super) async fn reports(link:Arc<Link>,reader:TrackReader,gate:Gate,sink:d::
         let bytes=obj.read_all().await?;
         let (stream,wire,read)=link.read_stamp(&obj)?;
         let receipt=completion(&link,&sink,stream,wire,read);
-        let at=sink.now();
         let parsed=checked(wire::Reports::new(link.observer.run,v,link.i2_epoch(),link.i2_count()))?;
         let record=parsed.identity(v,&bytes,read);
         let valid=record.as_ref().is_ok_and(|r|r.j==count && wire==count as u64 && obj.object_id==wire);
+        let at=sink.now();
         let validation=sink.record(at,json!({"kind":"ReportValidation","receipt":receipt,"viewer":v,
             "index":count,"valid":valid,"record":record.ok()}));
         let refs=d::Receipt{generation:d::Ref{role:format!("v{v}"),seq:wire+1},read:receipt,validation};
@@ -63,6 +63,7 @@ type Outputs=Arc<Mutex<BTreeMap<u8,Output>>>;
 pub(super) async fn upload(link:Arc<Link>,rx:TrackReader,hub:Arc<Mutex<d::Fanout>>,mut driver:Option<TickDriver>,
     outputs:Outputs,sink:d::Sink,tier:u8)->Result<()>{
     let mut children=tokio::task::JoinSet::new();
+    let mut permits=BTreeMap::new();
     let mut result=async{
         let mut groups=match rx.mode().await{
             Ok(TrackReaderMode::Subgroups(g))=>g,
@@ -90,8 +91,7 @@ pub(super) async fn upload(link:Arc<Link>,rx:TrackReader,hub:Arc<Mutex<d::Fanout
                 // Independent groups prevent a partial body from blocking
                 // following pictures. Their raw readers own the assembly.
                 let permit=link.task_permit("visual")?;
-                children.spawn(async move{
-                    let _permit=permit;
+                let child=children.spawn(async move{
                     let mut obj=group.next().await?.context("visual")?;
                     let bytes=match obj.read().await{
                         Ok(Some(b)) if b.len()==obj.size=>b,
@@ -108,15 +108,23 @@ pub(super) async fn upload(link:Arc<Link>,rx:TrackReader,hub:Arc<Mutex<d::Fanout
                     let result=checked(h.lock().unwrap().visual(key,bytes,wire,obj.object_id,read));
                     l.attested();
                     result?;
-                    if let Some(port)=&serving{port.sub_publish(key,sub::Publish::Validated)?;}
+
                     Ok::<_,anyhow::Error>(())
                 });
-                while let Some(r)=children.try_join_next(){r??;}
+                permits.insert(child.id(),permit);
+                while let Some(r)=children.try_join_next_with_id(){
+                    let (id,result)=r?;
+                    permits.remove(&id);
+                    result?;
+                }
             }
         }
         Ok::<_,anyhow::Error>(())
     }.await;
-    while let Some(r)=children.join_next().await{retain(&mut result,r.context("visual task").and_then(|r|r));}
+    while let Some(r)=children.join_next_with_id().await{
+        permits.remove(&match &r{Ok((id,_))=>*id,Err(e)=>e.id()});
+        retain(&mut result,r.context("visual task").and_then(|(_,r)|r));
+    }
     if let Some(driver)=driver{retain(&mut result,driver.finish().await);}
     retain(&mut result,link.drained(2*tier as u64+1).map_err(Into::into));
     result

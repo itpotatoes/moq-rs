@@ -45,6 +45,7 @@ impl MediaReader {
             (Ok(Some(_)),_)=>("read","ok"),
             (Ok(None),_)=>("eof","fin"),
             (_,Some(c)) if c==DRAIN_RESET as u64 && *last>link.drain=>("reset","drain"),
+            (_,Some(c)) if c==SUB_RESET as u64 && link.dynamic().is_some() && !link.relay=>("reset","withdrawal"),
             _=>("abort","read_error"),
         };
         link.i2_raw(id,action,*last,*cursor,n.unwrap_or(0),reason)?;

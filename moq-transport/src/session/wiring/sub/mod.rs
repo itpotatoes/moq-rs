@@ -53,6 +53,7 @@ impl Start {
 }
 
 pub(super) struct Port {
+    decision:Mutex<()>,
     start: Option<Start>,
     count:usize,
     state: Mutex<State>,
@@ -79,10 +80,20 @@ pub struct Order {
 }
 
 impl Clock {
+    fn begin(&mut self,l:&Link)->Result<Order>{
+        if let Some(s)=&self.shared{
+            let (at_us,seq)=s.ordered(self.sequence);
+            if at_us<self.last_us || seq<=self.sequence{return Err(SessionError::Internal);}
+            self.last_us=at_us;
+            self.sequence=seq;
+            return Ok(Order{at_us,seq});
+        }
+        self.next(l.now())
+    }
     fn next(&mut self,at_us:u64)->Result<Order>{
         if at_us<self.last_us{return Err(SessionError::Internal);}
         self.last_us=at_us;
-        if let Some(s)=&self.shared {self.sequence=s.sequence(self.sequence);}else{self.sequence+=1;}
+        self.sequence+=1;
         Ok(Order{at_us,seq:self.sequence})
     }
 }
@@ -104,18 +115,18 @@ impl Link {
             (Profile::Sub(s),Some(0))=>Some(s),
             _=>None,
         };
-        self.i2.set(Port{start,count:420,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+        self.i2.set(Port{decision:Default::default(),start,count:420,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
     }
 
     // Queue, FIFO and gate operations take this short endpoint order at
     // the operation itself. Never hold it across a suspension.
     pub(in crate::session) fn control_order(&self)->Result<Option<Order>>{
-        self.i2.get().map(|p|p.clock.lock().unwrap().next(self.now())).transpose()
+        self.i2.get().map(|p|p.clock.lock().unwrap().begin(self)).transpose()
     }
     pub(in crate::session) fn ordered_action<T>(&self,action:impl FnOnce()->T)->Result<(T,Option<Order>)>{
         let mut clock=self.i2.get().map(|p|p.clock.lock().unwrap());
         let result=action();
-        let order=clock.as_mut().map(|c|c.next(self.now())).transpose()?;
+        let order=clock.as_mut().map(|c|c.begin(self)).transpose()?;
         Ok((result,order))
     }
 
@@ -127,7 +138,7 @@ impl Link {
             let _queue=self.queue.lock().unwrap();
             let mut clock=self.i2.get().map(|p|p.clock.lock().unwrap());
             let msg=std::task::ready!(pop.as_mut().poll(cx));
-            let order=clock.as_mut().map(|c|c.next(self.now())).transpose()?;
+            let order=clock.as_mut().map(|c|c.begin(self)).transpose()?;
             drop(clock);
             if let Some(m)=&msg {self.control_at("dequeue",m,order);}
             std::task::Poll::Ready(Ok(msg))
@@ -163,7 +174,7 @@ impl Link {
         if plan.count()==420{
             self.configure_i2(start.map_or(Profile::Persistent,Profile::Sub))?;
         }else{
-            self.i2.set(Port{start:None,count:plan.count(),clock:Default::default(),setup:Default::default(),
+            self.i2.set(Port{decision:Default::default(),start:None,count:plan.count(),clock:Default::default(),setup:Default::default(),
                 state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)?;
         }
         self.install_catalogue(Arc::new(plan.table().clone()))?;
@@ -188,6 +199,9 @@ impl Link {
         }
         down.port(true)?;
         self.serving.set(Arc::downgrade(down)).map_err(|_|SessionError::Duplicate)
+    }
+    pub fn decision_guard(&self)->std::sync::MutexGuard<'_,()>{
+        self.i2.get().unwrap().decision.lock().unwrap()
     }
     pub fn sub_names(&self)->Result<BTreeMap<u8,u64>>{
         Ok(self.port(false)?.state.lock().unwrap().viewer.names())

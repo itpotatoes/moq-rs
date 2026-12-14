@@ -110,6 +110,11 @@ impl Output {
             let poll=meter.poll_id();
             let live=link.live() && link.native().is_ok_and(|s|s.close_reason().is_none())
                 && self.stream.as_ref().is_none_or(|s|s.priority().is_ok());
+            if link.i2.get().is_some() && (!live || start>link.drain){
+                failed.set(true);
+                result=Poll::Ready(Err(serve::ServeError::Cancel.into()));
+                return (0,start);
+            }
             let res=raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut()));
             let end=link.now();
             let (accepted,state)=match res{
@@ -156,10 +161,11 @@ impl Output {
             use crate::i1::dispatch::PollResult;
             let mut issued=false;
             let mut owner=owner.lock().unwrap();
-            let result=owner.poll_b((key,alias+1),stage,|order,_work|{
+            let result=owner.poll_b((key,alias+1),stage,|_order,_work|{
                 issued=true;
                 let mut meter=link.meter.lock().unwrap();
-                let (n,_)=drive(order.at_us,&mut meter,Some(sub::Order{at_us:order.at_us,seq:order.seq}));
+                let Ok(Some(order))=link.control_order() else{issued=false;return PollResult::Reset};
+                let (n,_)=drive(order.at_us,&mut meter,Some(order));
                 if failed.get(){PollResult::Reset}
                 else if n==0{PollResult::Pending}
                 else if stage==Stage::Open{
@@ -184,6 +190,9 @@ impl Output {
             });
             if issued!=Ok(true){return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
         }else{
+            // Serialize dynamic ticks against visual admission before taking
+            // the meter. No meter holder can contend for the admission clock.
+            let _state=link.output_guard();
             let mut meter=link.meter.lock().unwrap();
             let order=link.control_order()?;
             let start=order.map_or_else(||link.now(),|o|o.at_us);

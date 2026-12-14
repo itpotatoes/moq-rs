@@ -108,7 +108,7 @@ impl Output{
         self.finished.insert(id);
         Ok(())
     }
-    pub fn resolve(&mut self,line:&mut Line,p:&Plan,v:u8,key:Key,body:&Bytes,validation:&Ref,join:Option<&Ref>)->Result<()>{
+    pub fn resolve(&mut self,line:&mut Line,p:&Plan,v:u8,key:Key,body:&Bytes,validation:&Ref,join:Option<&Ref>,ready:Order)->Result<()>{
         let (i,tier)=key;
         let Some(binding)=self.active.get(&tier).cloned() else{return Ok(())};
         let id=(key,binding.incarnation);
@@ -142,7 +142,7 @@ impl Output{
         if at>p.drain(){return Ok(())}
         w.charge=order.seq;
         line.emit(at,json!({"kind":"Admission","work":w.physical,"install":binding.install,"join":join,
-            "validation":validation,"order":order}));
+            "validation":validation,"order":order,"ready":ready}));
         w.charge(line,"visual","acquire")?;
         let ordinal=(tier-1+32-2*(i%16) as u8)%32;
         self.ready.insert((at,i,ordinal,order.seq,id));

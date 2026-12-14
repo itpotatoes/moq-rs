@@ -38,14 +38,13 @@ impl Relay {
         self.serving=Some(Arc::downgrade(link));
         Ok(())
     }
-    fn register_sub(&mut self,i:usize,input:JoinInput)->Result<()>{
-        if let Some(weak)=&self.serving{
-            let link=weak.upgrade().ok_or("SUB detached")?;
-            self.flush_anchor()?;
-            let stamp=link.sub_join(i,input).map_err(|_|"SUB registration")?;
-            if self.activated(i) && stamp.at_us>self.plan.due(i)+150_000{return Err("SUB latch crossed J")}
-        }
-        Ok(())
+    // W3 owns the actual registration for a dynamic reader. W2 projects
+    // this same transition, including the reserved successor for Join.
+    fn prerequisite(&mut self,i:usize,input:JoinInput,prior:Order)->Result<Order>{
+        let Some(weak)=&self.serving else{return Ok(prior)};
+        let link=weak.upgrade().ok_or("SUB detached")?;
+        let o=link.sub_join(i,input).map_err(|_|"SUB registration")?;
+        self.line.accept(o.at_us,o.seq)
     }
     pub fn dated(&self)->impl Iterator<Item=Dated>+'_{self.history.dated()}
     pub fn intent(&self,i:usize)->Option<&Intent>{self.pictures.get(i)?.intent.as_ref()}
@@ -108,11 +107,11 @@ impl Relay {
         }
         self.line.at(at)
     }
-    fn resolve(&mut self,key:Key)->Result<()>{
+    fn resolve(&mut self,key:Key,ready:Order)->Result<()>{
         let p=&self.pictures[key.0];
         if !p.enabled(key.1) || self.line.last.at_us>self.plan.drain(){return Ok(())}
         if let Some(Some((body,validation)))=self.video.get(&key){
-            self.out.resolve(&mut self.line,&self.plan,self.v,key,body,validation,p.join.as_ref())?;
+            self.out.resolve(&mut self.line,&self.plan,self.v,key,body,validation,p.join.as_ref(),ready)?;
         }
         Ok(())
     }
@@ -120,9 +119,11 @@ impl Relay {
         let p=&self.pictures[i];
         if p.closed{return Ok(())}
         if p.anchor.is_some() && (p.catalogue.is_some()||p.intent.is_some()) && p.join.is_none(){
-            self.settle(i,at,true)?;
+            self.settle(i,at,at<=self.plan.due(i)+150_000)?;
+            if self.pictures[i].closed{return Ok(())}
         }
-        for tier in cyclic(i){self.resolve((i,tier))?;}
+        let ready=self.line.last;
+        for tier in cyclic(i){self.resolve((i,tier),ready)?;}
         Ok(())
     }
 
@@ -134,7 +135,7 @@ impl Relay {
         if at.at_us<=self.plan.due(i){return Err("unsealed")}
         self.next+=1;
         let result=if arm.public(self.v){
-            let order=self.advance()?;
+            let order=if self.serving.is_some(){self.prerequisite(i,JoinInput::Catalogue,at)?}else{self.advance()?};
             self.pictures[i].catalogue=Some(self.line.emit(order.at_us,json!({"kind":"CatalogueCommit",
                 "viewer":0,"picture":i,"scheduled_us":self.plan.due(i),"occupied":self.plan.row(i)?.occupied,"order":order})));
             self.join(i,order.at_us)
@@ -142,8 +143,7 @@ impl Relay {
             let c=Choice::capture(&self.history,&mut self.line,i,Site::Scheduled,&mut self.held)?;
             self.decide(i,c)
         };
-        result?;
-        self.register_sub(i,JoinInput::Catalogue)
+        result
     }
     fn decide(&mut self,i:usize,c:Choice)->Result<()>{
         let mut intent=c.decide(&mut self.line,self.plan.row(i)?,None)?;
@@ -161,13 +161,13 @@ impl Relay {
         self.register(i,read,validated,order)
     }
     pub(super) fn try_anchor(&mut self,i:usize,read:&Ref,validated:&Ref)->Result<Option<bool>>{
-        let at=self.line.sink.now();
-        if self.needs_drain(at){return Ok(None)}
-        let order=self.line.at(at)?;
+        let order=self.line.stamp()?;
+        if self.needs_drain(order.at_us){return Ok(None)}
         self.register(i,read,validated,order).map(Some)
     }
     fn register(&mut self,i:usize,read:&Ref,validated:&Ref,order:Order)->Result<bool>{
         if i>=self.pictures.len() || order.at_us<self.plan.due(i) || self.pictures[i].anchor.is_some(){return Err("anchor")}
+        let order=self.prerequisite(i,JoinInput::Anchor,order)?;
         let anchor=self.line.emit(order.at_us,json!({"kind":"Anchor","viewer":self.v,"picture":i,
             "read":read,"validated":validated,"order":order}));
         if order.at_us==self.plan.due(i){self.fence=Some(order.at_us);}
@@ -186,7 +186,7 @@ impl Relay {
         if !p.closed && (p.intent.is_some() || p.catalogue.is_some()){
             self.ready=Some((i,order.at_us));
         }
-        self.register_sub(i,JoinInput::Anchor)?;
+
         Ok(false)
     }
     /// Caller must release the owner before awaiting this inclusive cut.
@@ -254,10 +254,16 @@ impl Relay {
     pub(super) fn ingress(&mut self,key:Key,body:Option<Bytes>,validation:Ref)->Result<()>{
         let order=self.advance()?;
         if self.video.contains_key(&key) {return Err("duplicate ingress")}
+        let order=if let (Some(link),Some(_))=(&self.serving,&body){
+            let port=link.upgrade().ok_or("SUB detached")?;
+            let o=port.publish_order(key,crate::session::wiring::sub::Publish::Validated)
+                .map_err(|_|"SUB validation")?;
+            self.line.accept(o.at_us,o.seq)?
+        }else{order};
         self.line.emit(order.at_us,json!({"kind":"GateInput","key":self.plan.key(Some(self.v),"visual",key.0,Some(key.1)),
             "order":order,"validation":validation,"valid":body.is_some()}));
         self.video.insert(key,body.map(|b|(b,validation)));
-        self.resolve(key)
+        self.resolve(key,order)
     }
     /// For a batch that has no prior order, first fence every cancellation,
     /// then process the ready inputs and only then attempt nonblocking polls.
@@ -278,7 +284,7 @@ impl Relay {
         let tier=b.tier;
         if !arm.public(self.v) && (b.request!=2*tier as u64 || b.lower!=(0,0)){return Err("persistent binding")}
         self.out.install(b,self.plan.limit())?;
-        for i in 0..self.plan.count(){self.resolve((i,tier))?;}
+        for i in 0..self.plan.count(){self.resolve((i,tier),order)?;}
         Ok(())
     }
     pub fn fence(&mut self,tier:u8,incarnation:u64)->Result<Order>{

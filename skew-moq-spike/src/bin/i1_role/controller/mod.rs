@@ -43,8 +43,9 @@ impl Setup{
 /// Synchronous W3 controls and W4 meter hooks under the Local lock.
 /// Queuing never awaits an OK. E includes pending names and excludes terminals.
 pub trait ViewerWire:Send+'static{
+    fn decision_link(&self)->Option<Arc<moq_transport::session::wiring::Link>>{None}
     fn names(&self)->Names;
-    fn enqueue(&mut self,_id:u64,_j:usize,_bytes:&Bytes,_fifo:&mut SubgroupWriter)->Option<i1::Result<()>>{None}
+    fn enqueue(&mut self,_id:u64,_j:usize,_bytes:&Bytes,_fifo:&mut SubgroupWriter)->Option<i1::Result<Order>>{None}
     fn controls(&mut self,intent:&Intent,next:&mut dyn FnMut()->i1::Result<Order>)->i1::Result<()>;
     fn meter(&mut self,publish:u64,j:usize,length:usize)->i1::Result<()>;
 }
@@ -53,13 +54,15 @@ pub struct Viewer<W> {
 }
 impl<W:ViewerWire> Viewer<W>{
     pub fn sample(&mut self,j:usize,mask:u16)->i1::Result<()>{
-        self.local.sample(j,mask,|id,j,bytes|{
-            if let Some(result)=self.wire.enqueue(id,j,&bytes,&mut self.fifo){return result;}
+        self.local.sample_ordered(j,mask,|id,j,bytes|{
+            if let Some(result)=self.wire.enqueue(id,j,&bytes,&mut self.fifo){return result.map(Some);}
             self.wire.meter(id,j,bytes.len())?;
-            self.fifo.write(bytes).map_err(|_|"FIFO")
+            self.fifo.write(bytes).map(|_|None).map_err(|_|"FIFO")
         })
     }
     pub fn decision(&mut self,i:usize)->i1::Result<Intent>{
+        let link=self.wire.decision_link();
+        let _transition=link.as_ref().map(|l|l.decision_guard());
         let names=self.wire.names();
         self.local.decision(i,&names,|intent,order|self.wire.controls(intent,order))
     }

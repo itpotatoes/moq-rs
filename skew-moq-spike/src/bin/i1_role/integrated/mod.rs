@@ -56,8 +56,13 @@ struct Capture {
 }
 impl d::Capture for Capture{
     fn now(&self)->u64{(self.clock)()}
-    fn sequence(&self,_:u64)->u64{self.order.fetch_add(1,Ordering::Relaxed)+1}
-    fn trigger_sequence(&self,anchor:u64)->u64{self.sequence(anchor)}
+    // Reserve consecutive suborders for one serialized transition. Even
+    // cancellation of every visual lease needs < 2*11816 + 2*160 rows.
+    fn ordered(&self,_:u64)->(u64,u64){
+        let _guard=self.records.lock().unwrap();
+        (self.now(),self.order.fetch_add(65536,Ordering::Relaxed)+1)
+    }
+    fn trigger_sequence(&self,anchor:u64)->u64{anchor+1}
     fn record(&self,at:u64,mut row:Value)->d::Ref{
         // W2 has its own dense sequence so native observer batches can interleave
         // without renumbering CommitRef dictionaries or changing their hashes.
@@ -75,6 +80,7 @@ struct Controls {
     link:Arc<Link>,sub:Subscriber,prebind:sub::Change,
 }
 impl ViewerWire for Controls {
+    fn decision_link(&self)->Option<Arc<Link>>{Some(self.link.clone())}
     fn names(&self)->d::Names{self.link.sub_names().expect("SUB viewer only")}
     fn controls(&mut self,intent:&d::Intent,next:&mut dyn FnMut()->i1::Result<d::Order>)->i1::Result<()>{
         let i=intent.version["picture"].as_u64().ok_or("decision index")? as usize;
@@ -104,7 +110,7 @@ impl ViewerWire for Controls {
         if publish!=self.link.report_alias() || length!=32 || j>=420{return Err("PUBLISH route")}
         Ok(())
     }
-    fn enqueue(&mut self,id:u64,j:usize,bytes:&Bytes,fifo:&mut SubgroupWriter)->Option<i1::Result<()>>{
+    fn enqueue(&mut self,id:u64,j:usize,bytes:&Bytes,fifo:&mut SubgroupWriter)->Option<i1::Result<d::Order>>{
         Some((||{
             self.meter(id,j,bytes.len())?;
             let report=Report{run:self.link.observer.run,viewer:self.link.viewer.ok_or("viewer")?,j,
@@ -112,10 +118,10 @@ impl ViewerWire for Controls {
                 sample_us:u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
                 generation_us:u64::from_le_bytes(bytes[24..32].try_into().unwrap()),read_us:0};
             if report.encode()!=bytes[..]{return Err("FIFO identity")}
-            let mut committed=false;
-            self.link.i2_report(fifo,report,|_|committed=true).map_err(|_|"PUBLISH FIFO")?;
-            if !committed{return Err("uncommitted FIFO")}
-            Ok(())
+            let mut committed=None;
+            self.link.i2_report(fifo,report,|o|committed=Some(d::Order{
+                at_us:o.at_us,seq:o.seq,domain:"viewer"})).map_err(|_|"PUBLISH FIFO")?;
+            committed.ok_or("uncommitted FIFO")
         })())
     }
 }

@@ -24,7 +24,7 @@ pub use ingress::{Fanout,Read,Ticks,Registration};
 /// transition. No journal index is ever compared with a policy sequence.
 pub trait Capture: Send+Sync {
     fn now(&self)->u64;
-    fn sequence(&self,last:u64)->u64 {last+1}
+    fn ordered(&self,last:u64)->(u64,u64){(self.now(),last+1)}
     // A private W2 clock coalesces A and its trigger. A shared journal
     // reserves a distinct ordinal under the same viewer lock.
     fn trigger_sequence(&self,anchor:u64)->u64 {anchor}
@@ -44,10 +44,18 @@ impl Line {
     fn at(&mut self,at:u64)->Result<Order>{
         if at<self.last.at_us{return Err("clock regression")}
         self.last.at_us=at;
-        self.last.seq=self.sink.sequence(self.last.seq);
+        self.last.seq+=1;
         Ok(self.last)
     }
-    fn stamp(&mut self)->Result<Order>{self.at(self.sink.now())}
+    fn stamp(&mut self)->Result<Order>{
+        let (at,seq)=self.sink.ordered(self.last.seq);
+        self.accept(at,seq)
+    }
+    fn accept(&mut self,at_us:u64,seq:u64)->Result<Order>{
+        if at_us<self.last.at_us || seq<=self.last.seq{return Err("clock regression")}
+        self.last=Order{at_us,seq,domain:self.last.domain};
+        Ok(self.last)
+    }
     fn emit(&self,at:u64,record:Value)->Ref {self.sink.record(at,record)}
 }
 

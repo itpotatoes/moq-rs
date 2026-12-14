@@ -127,6 +127,9 @@ impl Local {
     /// W3 may return Ok only after the exact bytes are in the ordered
     /// PUBLISH FIFO. The meter offer and track OK cannot do that.
     pub fn sample(&mut self,j:usize,mask:u16,enqueue:impl FnOnce(u64,usize,Bytes)->Result<()>)->Result<()>{
+        self.sample_ordered(j,mask,|id,j,b|enqueue(id,j,b).map(|_|None))
+    }
+    pub fn sample_ordered(&mut self,j:usize,mask:u16,enqueue:impl FnOnce(u64,usize,Bytes)->Result<Option<Order>>)->Result<()>{
         let h=&mut self.history;
         let p=&h.plan;
         let gen=self.line.sink.now();
@@ -141,7 +144,11 @@ impl Local {
                 let result=enqueue(p.setup(h.v)?.1,j,Bytes::copy_from_slice(&report.encode()));
                 (if result.is_ok(){"committed"}else{"failed"},result)
             };
-        let at=self.line.stamp()?;
+        let at=match result {
+            Ok(Some(o)) if o.domain=="viewer"=>self.line.accept(o.at_us,o.seq)?,
+            Ok(Some(_))=>return Err("FIFO domain"),
+            _=>self.line.stamp()?,
+        };
         let sample=self.line.emit(at.at_us,json!({"kind":"ReportSample","viewer":h.v,"index":j,
             "mask":mask,"generation":generation,"valid":valid,"fifo":status}));
         if let Err(e)=result{
@@ -151,7 +158,6 @@ impl Local {
             h.failure(&self.line,j,if valid{"enqueue"}else{"validation"},status,Some(&sample));
             return Err(e)
         }
-        self.line.stamp()?;
         h.insert(&self.line,report,generation,sample,None)?;
         Ok(())
     }

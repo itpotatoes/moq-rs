@@ -132,6 +132,7 @@ impl Subscriber {
 
 impl Link {
     pub(in crate::session) fn sub_response(&self,msg:&Message)->Result<()>{
+        let _transition=self.decision_guard();
         let mut s=self.port(false)?.state.lock().unwrap();
         let (id,answer,done)=match msg {
             Message::SubscribeOk(m) if m.track_alias==m.id && m.params.delivery_timeout()?.is_none()=>(m.id,Some(true),None),
@@ -237,7 +238,7 @@ impl Link {
         let order=order.ok_or(SessionError::Internal)?;
         s.reports+=1;
         commit(order);
-        self.event(json!({"kind":"sub_fifo","id":id,"ordinal":report.j,"order":order}));
+        self.event(json!({"kind":"sub_fifo","id":id,"ordinal":report.j,"order":order,"bytes":record}));
         Ok(())
     }
 }

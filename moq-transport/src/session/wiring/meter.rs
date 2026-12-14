@@ -455,7 +455,7 @@ impl Link {
         if id%4!=if self.relay{2}else{3} || at<self.since || at>self.now() {
             return Err(SessionError::RoleViolation);
         }
-        if !matches!((action,result),("accept"|"read","ok")|("eof","fin")|("reset","drain")|
+        if !matches!((action,result),("accept"|"read","ok")|("eof","fin")|("reset","drain"|"withdrawal")|
             ("abort","cancel"|"read_error"|"drain")) {return Err(SessionError::WrongSize);}
         if action=="accept"{
             if m.accept_stop.is_some(){return Err(SessionError::RoleViolation);}

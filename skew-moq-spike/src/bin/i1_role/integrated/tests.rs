@@ -40,6 +40,8 @@ async fn all_arms()->Result<()>{
         .zip([None,None,None,None,None,None,None,None,Some(Start::AbsoluteStart),Some(Start::LargestObject)]){
         TIME.set(T-100_000);
         let name=branch.map_or_else(||format!("{arm:?}"),|s|format!("{s:?}"));
+        let reentry=std::env::var_os("I2_TEST_REENTRY").is_some();
+        if reentry && arm!=Sub{continue;}
         let dir=root.as_ref().map(|r|r.join(&name));
         let slot=match &dir{Some(p)=>fs::read_to_string(p.join("slot"))?,None=>"d".repeat(64)};
         let mut rows=[[[0usize;2];16];15];
@@ -142,12 +144,38 @@ async fn all_arms()->Result<()>{
             assert!(count(l,"i2_raw")>0 || count(l,"open")>=2);
             assert_eq!(count(l,"i2_monitor_start"),count(l,"sub_readback"));
         }
+        if reentry{
+            for i in 1..=5 {
+                TIME.set(head.plan.due(i)+1);
+                for (v,client) in clients[1..].iter().enumerate(){
+                    let mut view=client.state.as_ref().unwrap().lock().unwrap();
+                    checked(view.sample(i,if i%2==0{7}else{14}))?;
+                    if v==0{checked(view.decision(i))?;}
+                    checked(graph.lock().unwrap().viewer(v as u8).unwrap().lock().unwrap().scheduled(i))?;
+                }
+                wait(&logs[0],"ReportCommit",(i+1)*3).await;
+                if i>=4 {wait(&logs[0],"sub_install",8+(i-3)*2).await;}
+                let stamp=clock();
+                source.plan.generation(&source.sink,None,"picture",i,stamp);
+                for tier in 1..=8{
+                    media::emit(tracks,wire::Media{tier,index:i,length:36,t0:T},stamp)?;
+                }
+                wait(&logs[0],"GateInput",3*(1+i*8)).await;
+                for j in 3*i-2..=3*i{
+                    source.plan.generation(&source.sink,None,"tick",j,stamp);
+                    media::emit(tracks,wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:T},stamp)?;
+                }
+                wait(&logs[0],"Join",3*(1+i)).await;
+                wait(&logs[2],"sub_validation",1+8*i.min(2)+6*i.saturating_sub(2)).await;
+            }
+            assert_eq!(count(&logs[0],"sub_admission"),35);
+        }
         // A terminal writer is an intentional negative control. Sampling must
         // continue with a distinct failure proof for each later opportunity.
         for client in &clients[1..]{
             client.state.as_ref().unwrap().lock().unwrap().local.terminal();
         }
-        for j in 1..420{
+        for j in (if reentry{6}else{1})..420{
             TIME.set(head.plan.due(j)+1);
             for (v,client) in clients[1..].iter().enumerate(){
                 let mut viewer=client.state.as_ref().unwrap().lock().unwrap();
@@ -195,5 +223,35 @@ async fn all_arms()->Result<()>{
             j.seal(clock(),json!({}),"closed")?;
         }
     }
+    Ok(())
+}
+
+#[test]
+fn inclusive_catalogue_latch() -> Result<()>{
+    let logs:Rows=Default::default();
+    let logs2=logs.clone();
+    let sink:Sink=Arc::new(move|r|logs2.lock().unwrap().push(r));
+    let mut frames=[[[0usize,0];16];15]; for row in &mut frames{row[..4].fill([8,2]);}
+    let p=checked(d::Plan::new(RUN,T,"b".repeat(64),d::Fixture::Comparison,Some(d::Arm::Sub),&frames,0))?;
+    let capture:d::Sink=Arc::new(Capture{clock,role:"relay".into(),emit:sink.clone(),records:0.into(),order:0.into()});
+    let observer=Observer::new(RUN,clock,sink);
+    let l=observer.link(true,Some(0),"127.0.0.1:47805".parse().unwrap(),p.drain())?;
+    l.prepare_i2(&p,Some(Start::LargestObject))?;
+    l.share_dispatch_order(capture.clone())?;
+    let hub=checked(d::Fanout::new(p.clone(),capture))?;
+    let leg=checked(hub.viewer(0))?;
+    checked(leg.lock().unwrap().attach_sub(&l))?;
+    TIME.set(T+2);
+    let input=checked(wire::Media{tier:0,index:0,length:wire::tick_len(0),t0:T}.encode(T))?;
+    let read=d::Read{work:json!({}),stream:7,complete:d::Ref{role:"relay".into(),seq:1},complete_us:T+1};
+    checked(hub.tick(0,input,0,0,read,|_,_,_|Ok(())))?;
+    TIME.set(T+150000);
+    let result=leg.lock().unwrap().scheduled(0);
+    for row in logs.lock().unwrap().iter().filter(|x|matches!(x["kind"].as_str(),Some("Anchor"|"CatalogueCommit"|"Join"|"sub_join"))){println!("{row}");}
+    println!("W2 activated={} scheduled={result:?}",leg.lock().unwrap().activated(0));
+    assert_eq!(result,Ok(()));
+    assert!(leg.lock().unwrap().activated(0));
+    assert!(logs.lock().unwrap().iter().any(|x|x["kind"]=="sub_join" && x["latched"]==true &&
+        x["order"]["at_us"]==T+150000));
     Ok(())
 }

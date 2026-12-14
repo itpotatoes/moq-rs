@@ -43,6 +43,17 @@ use skew_moq::s3_switch::{Route, S3SwitchGate, SwitchApplied, SwitchConfig, Swit
 use skew_moq::exp2_recorder::{Exp2Method, Exp2Recorder};
 use skew_moq::*;
 
+// Only the current-thread end-first regression supplies this clock. All
+// receiver reads, including the recorder callback, see the same instant.
+#[cfg(test)]
+thread_local! {
+    static END_FIRST: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+#[cfg(test)]
+fn now_us() -> u64 {
+    END_FIRST.get().unwrap_or_else(skew_moq::now_us)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Arm {
     B1,
@@ -6051,6 +6062,14 @@ fn handle_s3_route_ended<H>(
                     detail
                 ),
             );
+        }
+        // Advance only after the pending terminal has actually been logged
+        // and retained. The normal gate tick and report cutoff run unchanged.
+        #[cfg(test)]
+        if pending && general_terminal && close_code == Some(REQUEST_ERROR_DOES_NOT_EXIST) {
+            if let Some(at) = END_FIRST.get() {
+                END_FIRST.set(Some(at + 1_550_000));
+            }
         }
         if !pending {
             faults.forget(role, route);
@@ -15665,15 +15684,21 @@ mod s3_control_loop_tests {
 
     #[tokio::test]
     async fn exp2_p1_refused_pending_target_at_report_end_fails_closed() {
-        // The report cutoff now arrives first, with the same pending fault.
-        check_pending_refusal(39_650, "p1_switch_unresolved_at_end").await;
+        // Freeze at the request instant (39.850 s) across setup and both
+        // subscriptions. The terminal barrier advances to 41.400 s, before
+        // the 41.850 s effect deadline. A missing terminal cannot hang CI.
+        let at = skew_moq::now_us();
+        END_FIRST.set(Some(at));
+        tokio::time::timeout(Duration::from_secs(30),
+            check_pending_refusal(39_850, "p1_switch_unresolved_at_end")).await.unwrap();
+        assert_eq!(END_FIRST.replace(None), Some(at + 1_550_000));
     }
 
     async fn check_pending_refusal(elapsed_ms: u64, expected_warning: &str) {
         let case = p1_loop_case_calls(
             "p1-relay-refusal-0x10",
             now_us() - elapsed_ms * 1_000,
-            elapsed_ms + 200,
+            if END_FIRST.get().is_some() { elapsed_ms } else { elapsed_ms + 200 },
             vec![
                 Call { track: PC_CRITICAL, before: vec![Step::Sleep(100)],
                        answer: Answer::Accept(vec![Step::CloseError(PC_CRITICAL, REQUEST_ERROR_DOES_NOT_EXIST)]) },
