@@ -191,6 +191,10 @@ def readings(capture, role, n):
 
 def analyze(capture, inputs, scheduled, projection_sha256, phase, *, extra=None, accounts=cost.Accounting()):
     require((inputs.attempt, inputs.timeline) == (capture.attempt, capture.time), "attempt binding")
+    if getattr(capture, "losses", ()):
+        from i2.replay.loss import LossReplay
+        require(adapter.Projection.capture(inputs).sha256 == projection_sha256, "manifest projection")
+        return LossReplay(inputs.attempt, capture.losses), None
     journals = capture.journals()
     journals["schedule"] = scheduled
     for role, journal in (extra or {}).items():
@@ -297,6 +301,9 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
     """Complete verified direction joins, then bind the W1 projection for W5 and W7.
     Caller supplies the independent W8 evidence. No fallback can grant release.
     """
+    if getattr(capture, "losses", ()):
+        replay, _ = analyze(capture, inputs, scheduled, projection_sha256, phase)
+        return replay, None, {}
     require(set(meters) == set(capture.links), "meter roster")
     bins, samples = [], []
     for (role, n), witnesses in meters.items():

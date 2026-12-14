@@ -79,6 +79,12 @@ class CaptureBridge(TestCase):
         self.assertEqual([(e.record.index, e.record.evidence) for e in cap.rows["v0"]
                           if isinstance(e.record, c.ReportFailure)], [(1, c.Ref("v0", 6))])
 
+        # A bare connection terminal cannot identify a failed FIFO entry.
+        cap.rows["v0"].clear()
+        cap.links["v0", 1][-1] = (3, T+33334, "connection_end", dict(closed=True))
+        cap.writers()
+        self.assertFalse(any(isinstance(e.record, c.ReportFailure) for e in cap.rows["v0"]))
+
     def test_socket(self):
         values = {key: [0]*6 for key in telemetry.COUNTERS}
         values.update(sent=[2410, 3, 1, 3, 1, 10], inode=7, port=47801, sequence=4)
@@ -111,3 +117,31 @@ class CaptureBridge(TestCase):
         self.assertEqual(groups(dict(bits=[2**32-1]*13+[15])), tuple(range(420)))
         with self.assertRaises(ValueError):
             groups(dict(bits=[0]*13+[16]))
+
+    def test_control_prefixes(self):
+        from i2.capture.integrate import complete_controls
+        def stage(label, i):
+            return 1, 2, "control", dict(name="SubscribeOk", request=i, stage=label, hex="aa")
+        a, b = [stage("enqueue", i) for i in (2, 4)]
+        def chain(i):
+            return [stage("dequeue", i), (2, 2, "control_offer", dict(cursor=3, length=1, wire="aa")),
+                    (3, 2, "control_progress", dict(accepted=1)), stage("encoded", i)]
+        success = [a, b]+chain(2)+chain(4)
+        self.assertTrue(complete_controls(success))
+        for end in range(1, len(success)):
+            self.assertFalse(complete_controls(success[:end]), end)
+        for i in range(len(success)):
+            self.assertFalse(complete_controls(success[:i]+success[i+1:]), i)
+        for bad in [[a, b]+chain(4)+chain(2), [stage("enqueue_failed", 2)],
+                    [a]+chain(2)[:-1]+[stage("encode_failed", 2)], success+[b]]:
+            self.assertFalse(complete_controls(bad))
+
+    def test_overlap(self):
+        from i2.capture.integrate import reader_peak
+        starts = [(i, 1, "raw_accept", dict(stream=i)) for i in range(16385)]
+        ends = [(i, 1, "rx_aborted", dict(stream=i)) for i in range(16385)]
+        self.assertEqual(reader_peak(starts[:-1]+ends[:-1]), 16384)
+        with self.assertRaisesRegex(ValueError, "reader capacity"):
+            reader_peak(starts+ends)
+        with self.assertRaisesRegex(ValueError, "unowned reader"):
+            reader_peak(ends+starts)

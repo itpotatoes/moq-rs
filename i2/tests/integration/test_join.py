@@ -282,3 +282,28 @@ class Integrated(TestCase):
             self.assertNotEqual(altered, src.rows)
             with self.assertRaisesRegex(ValueError, reason, msg=tag):
                 Capture(cap.attempt, cap.time, dict(cap.sources, **{role: replace(src, rows=altered)}))
+
+    def test_retiring_monitor(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        src = cap.sources["relay"]
+        seq = next(i for i, _, kind, x in src.rows if kind == "sub_task" and x.get("work") == "monitor")
+        rows = tuple((i, at, kind, dict(x, work="other") if i == seq else x)
+                     for i, at, kind, x in src.rows)
+        with self.assertRaisesRegex(ValueError, "background task roster"):
+            Capture(cap.attempt, cap.time, dict(cap.sources, relay=replace(src, rows=rows)))
+
+    def test_unpaired_response(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        src = cap.sources["relay"]
+        i, at, k, x = next(row for row in src.rows if row[2]=="control"
+            and row[3]["stage"]=="enqueue" and row[3]["name"]=="SubscribeOk" and row[3]["connection"]==1)
+        # An otherwise legal final response lost before dequeue. No peer
+        # decode exists and all previous messages still have matching bytes.
+        extra = (len(src.rows)+1, at, k, dict(x, name="RequestError"))
+        cap = Capture(cap.attempt, cap.time, dict(cap.sources, relay=replace(src, rows=src.rows+(extra,))))
+        self.assertIn(("relay", 1, "control_prefix"), cap.issues)
+        t = Trace(cap.attempt, cap.time, ROLES, cap.journals())
+        self.assertFalse(Wire(t, FRAMES[0], "LargestObject").complete)
+        self.assertIn("control_chain", {r.witness for r in t.checks})

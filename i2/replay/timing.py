@@ -145,7 +145,7 @@ def first_reports(t, truth, rx, *, ordered=True):
         if t.check("history", True if cause and cause.at_us <= e.at_us and
                    (getattr(getattr(cause.record, "work", None), "logical", None) == k or
                     isinstance(cause.record, c.ReportSample) and samples.get((f.viewer, f.index)) == cause
-                    or isinstance(cause.record, c.Entry) and cause.record.action == "terminal"
+                    or f.stage != "send" and isinstance(cause.record, c.Entry) and cause.record.action == "terminal"
                     and cause.record.participant == f"v{f.viewer}") else None,
                    "failure_cause", ref(e)):
             failures.add((f.viewer, f.index))

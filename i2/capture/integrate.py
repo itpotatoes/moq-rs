@@ -32,7 +32,7 @@ class Native:
     @classmethod
     def load(cls, path, attempt, role, pin, ledger=None):
         rows = []
-        s = storage.native(path, attempt.run, role, pin, lambda *r: rows.append(r))
+        s = storage.native(path, attempt.run, role, pin, lambda *r: rows.append(r), audit_loss=True)
         if ledger is not None:
             files = []
             for child in sorted(path.iterdir()):
@@ -125,17 +125,74 @@ def writer_ends(rows):
     return following
 
 
+def complete_controls(rows):
+    """Check outgoing FIFO prefixes including the last unpaired enqueue.
+
+    Reader decodes are reconciled independently across the two peers.
+    One writer owns at most one message until the last byte is accepted.
+    """
+    from collections import deque
+    queue = deque()
+    active = offered = None
+    for _, _, kind, x in rows:
+        if kind == "control_offer" and x["cursor"]:
+            if active is None or active[2] != x["wire"] or offered is not None:
+                return False
+            offered = x["length"]
+        elif kind == "control_progress" and offered is not None:
+            offered -= x["accepted"]
+        elif kind == "control":
+            stage = x["stage"]
+            key = x["name"], x["request"], x["hex"]
+            if stage == "enqueue":
+                queue.append(key)
+            elif stage == "dequeue":
+                if active is not None or not queue or queue.popleft() != key:
+                    return False
+                active = key
+            elif stage == "encoded":
+                if active != key or offered != 0:
+                    return False
+                active = offered = None
+            elif stage != "decoded":
+                return False
+    return not queue and active is None
+
+
+def reader_peak(rows):
+    live = set()
+    peak = 0
+    for _, _, kind, x in rows:
+        if kind == "raw_accept":
+            require(x["stream"] not in live, "duplicate reader")
+            live.add(x["stream"])
+            peak = max(peak, len(live))
+        elif kind in ("rx_end", "rx_aborted"):
+            require(x["stream"] in live, "unowned reader")
+            live.remove(x["stream"])
+    require(not live and peak <= 16384, "reader capacity")
+    return peak
+
+
 class Capture:
     """Native ordinals address the sealed inputs. Dispatch has a dense prefix
     in each derivative. All other records have explicit native provenance.
     """
 
-    def __init__(self, attempt, timeline, sources):
+    def __init__(self, attempt, timeline, sources, *, auxiliary_failures=()):
         self.attempt, self.time, self.sources = attempt, timeline, sources
         self.spec = c.expectations(attempt.slot.fixture, attempt.slot.arm)
         self.connections = (1,) if attempt.slot.fixture == c.Fixture.PRESSURE else range(4)
         require(set(sources) == {"relay", *map(endpoint, self.connections)}, "role inventory")
         self.headers = {r: c.Header.for_attempt(attempt, r) for r in sources}
+        from .loss import losses, auxiliary_loss
+        self.losses = losses(attempt, sources) + tuple(
+            auxiliary_loss(attempt, *row) for row in auxiliary_failures)
+        require(len({x.role for x in self.losses}) == len(self.losses), "duplicate loss seal")
+        if self.losses:
+            # A failed journal can end between any two native operations.
+            # Keep the auditable sources. Never construct a clean derivative.
+            return
         self.rows, self.addresses, self.sessions, self.bindings = {}, {}, {}, {}
         self.links, self.native_ref = defaultdict(list), {}
         self.dispatch, self.samples, self.fifo = [], {}, {}
@@ -194,10 +251,16 @@ class Capture:
         return ref
 
     def journals(self):
+        require(not self.losses, "incomplete native evidence")
         return {role: seal(self.headers[role], events, self.sources[role].seal["through"],
                            self.sources[role].seal["status"]) for role, events in self.rows.items()}
 
     def pair(self):
+        self.pair_links()
+        transport.readbacks(self.attempt.slot, [e.record for rows in self.rows.values() for e in rows
+                                               if e and isinstance(e.record, c.SessionReadback)])
+
+    def pair_links(self):
         for n in self.connections:
             ids = []
             for role in (endpoint(n), "relay"):
@@ -235,8 +298,7 @@ class Capture:
             require(all(sides[0][i] == sides[1][i] for i in sides[0].keys() & sides[1].keys()),
                     "binding disagreement")
             self.bindings.update({(n, i): b for i, b in (sides[0] | sides[1]).items()})
-        transport.readbacks(self.attempt.slot, [e.record for rows in self.rows.values() for e in rows
-                                               if e and isinstance(e.record, c.SessionReadback)])
+
 
     def control_plane(self):
         messages, versions, setup = {}, {}, {}
@@ -244,6 +306,8 @@ class Capture:
         self.control_bytes = {}
         self.accepted = {}
         for (role, n), rows in self.links.items():
+            if not complete_controls(rows):
+                self.issues.append((role, n, "control_prefix"))
             cursor = end = 0
             offers, outgoing = [], []
             teardown = False
@@ -325,7 +389,10 @@ class Capture:
                 sender = (endpoint(n) if relay else "relay") if stage == "decode" else role
                 way = direction(n, sender == "relay")
                 action = "cancel" if name == "Cancel" else names[name]
-                b = None if action in ("namespace", "requests_blocked") else self.bindings[n, i]
+                b = None if action in ("namespace", "requests_blocked") else self.bindings.get((n, i))
+                if b is None and action not in ("namespace", "requests_blocked"):
+                    self.issues.append((role, n, "unbound_control", seq))
+                    continue
                 if stage in ("terminal", "blocked", "tombstone"):
                     number, wire = o.seq, ""
                 else:
@@ -378,6 +445,8 @@ class Capture:
                 i = x["id"]
                 b = self.bindings[1, i]
                 if k == "sub_install":
+                    require((1, i, "add") in self.requests and (1, i, "add", "decode") in self.controls,
+                            "installation without decoded request")
                     request, _ = self.requests[1, i, "add"]
                     expected = [request["target"], 0] if request["start"] == "AbsoluteStart" else None
                     require(x["start"] == request["start"] and x["tier"] == TIERS[b.track] and
@@ -390,6 +459,7 @@ class Capture:
                     cause = x["cause"]
                     action, stage = (("remove", "decode") if cause == "removal" else
                                      ("done" if cause == "terminal" else "cancel", "terminal"))
+                    require((1, i, action, stage) in self.controls, "fence without control")
                     r = c.Fence(b, cause, self.controls[1, i, action, stage], o, x["track_seq"])
                 else:
                     r = c.GroupOffer(b, x["group"], x["state"], "serving", o)
@@ -941,6 +1011,17 @@ class Capture:
             require(work["session"] == work["meter"] == 1 and
                     all(work[name] == count for name, count in values("io_start", "work").items()) and
                     work["writer"] >= len(kinds["open"]), "task roster")
+            # The monitor outlives the IO meter. The upstream tick driver
+            # owns three consumers even before any anchor has arrived.
+            require(work["monitor"] == 1 and work["anchor"] == 3*int(role == "relay" and n == 0),
+                    "background task roster")
+            monitor, = [seq for seq, _, _ in kinds["i2_monitor_end"]]
+            started, = [seq for seq, _, _ in kinds["i2_monitor_start"]]
+            freed = {x["id"]: seq for seq, _, x in kinds["sub_task"] if x["action"] == "free"}
+            for seq, _, x in kinds["sub_task"]:
+                if x.get("work") in ("monitor", "session", "anchor", "generator", "relay_clock"):
+                    require(freed[x["id"]] > monitor and (x["work"] != "monitor" or seq < started),
+                            "early owner release")
             dynamic = n == 1 and self.attempt.slot.arm == c.Arm.SUB
             if role == "relay" and n and not dynamic and self.attempt.slot.fixture != c.Fixture.PRESSURE:
                 require(values("PersistentInstall", "id") == Counter(range(2, 66, 2)), "persistent inventory")
@@ -1029,7 +1110,7 @@ class Capture:
                     require(waiting.pop(key) == x["id"], "wait release")
                 require(x["refs"] == len(waiting) <= 160 and x["bytes"] <= 2*1024*1024, "wait balance")
             require(not waiting, "unsettled waits")
-            self.lifecycle[role, n] = dict(tasks=tasks, control_peak=peak[False], writer_peak=peak[True], leases=leases, opens=len(opened),
+            self.lifecycle[role, n] = dict(tasks=tasks, reader_peak=reader_peak(rows), control_peak=peak[False], writer_peak=peak[True], leases=leases, opens=len(opened),
                                            resets=len(resets), joins=len(kinds["join"]))
             self.check_readers(role, n, kinds)
 

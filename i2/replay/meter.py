@@ -144,7 +144,8 @@ def totals(t, rows, planned):
     for e in rows:
         jobs[e.record.work].append(e)
     for work, events in jobs.items():
-        end = cursor = discarded = 0
+        end = cursor = discarded = appended = 0
+        pending_polls = {}
         queued, retired = [], []
         for e in sorted(events, key=lambda e: e.record.order.seq):
             r = e.record
@@ -159,13 +160,29 @@ def totals(t, rows, planned):
                            and poll.record.stream == r.stream and poll.at_us == e.at_us
                            and poll.record.accepted_B == b-a and poll.record.cursor_B == a)
                 ok &= a == cursor and b <= end-discarded
+                # An append happens inside the poll. A send or ACK can
+                # race its return, which must never recreate queued bytes.
+                if r.poll in pending_polls:
+                    ok &= pending_polls.pop(r.poll) == (a,b,r.stream)
+                else:
+                    ok &= a >= appended
+                    queued = union(queued+[(a, b)])
                 cursor = b
-                queued = union(queued+[(a, b)])
+            elif op == "unsent" and r.poll is not None:
+                poll = t.resolve(r.poll, c.Poll)
+                ok &= bool(poll and poll.record.stage == "Application" and poll.record.work == work
+                           and poll.record.stream == r.stream and poll.record.cursor_B == a
+                           and poll.record.accepted_B == b-a and r.poll not in pending_polls
+                           and poll.record.start.at_us <= e.at_us <= poll.record.end_us
+                           and a == cursor == appended and b <= end)
+                pending_polls[r.poll] = (a,b,r.stream)
+                appended = b
+                queued = union(queued+[(a,b)])
             elif op == "abandon":
                 ok &= a == cursor and b == end and not discarded
                 discarded += b-a
             else:
-                ok &= b <= cursor
+                ok &= b <= max(cursor, appended)
                 if op in ("unsent", "retry"):
                     queued = union(queued+[(a, b)])
                     for span in retired:
@@ -178,12 +195,16 @@ def totals(t, rows, planned):
         offered += end
         accepted += cursor
         abandoned += discarded
-        pending += sum(b-a for a, b in queued)
+        pending += sum(max(0, min(cursor,b)-a) for a,b in queued)
     return offered, accepted, offered-accepted-abandoned, abandoned, pending
 
 
 def settlement(t, sessions, planned, certified, bindings=None):
     """certified maps independently audited W4 witness names to sets of event Refs."""
+    return _settle_directions(t, sessions, planned, certified, bindings, bool(t.attempt.slot.profile))
+
+
+def _settle_directions(t, sessions, planned, certified, bindings, proxied):
     drain = t.time.drain_us
     grouped, cuts, crossings = defaultdict(list), defaultdict(set), defaultdict(list)
     orders, tail, proved = defaultdict(list), defaultdict(list), set()
@@ -278,7 +299,7 @@ def settlement(t, sessions, planned, certified, bindings=None):
         tag = r.session, r.direction
         fields = ["transport_disposal", "terminal_fence", "socket_fence", "producer_close",
                   "child_joins", "releases"]
-        if r.session.connection == 1 and t.attempt.slot.profile:
+        if r.session.connection == 1 and proxied:
             fields.append("proxy_drain")
         live = (r.live_tasks, r.live_bindings, r.live_writers, r.live_permits, r.live_leases)
         t.check("leak", False if any(live) else None if None in live else True, "ownership", ref(e))

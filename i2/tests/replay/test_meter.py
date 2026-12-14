@@ -134,3 +134,23 @@ class Meter(unittest.TestCase):
         t = f.trace()
         self.assertFalse(settlement(t, {1: SESSION}, {k: 32}, verified))
         self.assertIn("w5_leak", [x.hook_id for x in t.checks])
+
+    def test_append_race(self):
+        f = Events(None)
+        key = c.OpportunityKey(f.slot, 0, "report", 59)
+        w = c.PhysicalKey(key, binding(66, "view.v0"), 1, c.Location(0, 59))
+        d = f.time.drain_us
+        poll = f.emit(c.Poll(w, "Application", 2, c.Order(d-10, 1, "viewer"), d+1,
+                            0, 32, 32, "progress", True, 0), d+1)
+        for i, (action, ref) in enumerate((("offer", None), ("unsent", poll), ("send", None),
+                                          ("ack", None), ("accept", poll)), 1):
+            f.emit(c.RangeDelta(w, c.Order(d-4+i, i, "transport"), 2, 0, 32, action, ref))
+        t = f.trace()
+        rows = t[c.RangeDelta]
+        self.assertEqual(totals(t, rows[:-1], {key: 32}), (32, 0, 32, 0, 0))
+        self.assertEqual(totals(t, rows, {key: 32}), (32, 32, 0, 0, 0))
+        self.assertFalse(t.checks)
+        rows = list(rows)
+        rows[1] = replace(rows[1], record=replace(rows[1].record, stream=9))
+        totals(t, rows[:-1], {key: 32})
+        self.assertIn("range_delta", [x.witness for x in t.checks])

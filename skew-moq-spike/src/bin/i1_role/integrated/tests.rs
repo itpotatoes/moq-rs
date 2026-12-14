@@ -103,6 +103,8 @@ async fn all_arms()->Result<()>{
             assert_eq!(l.report_alias(),if arm==Sub && v==0{18}else{66});
             assert_eq!(count(&logs[v+2],"sub_readback"),1);
         }
+        #[cfg(debug_assertions)]
+        let selection=selector_probe(&logs[0],arm,&head.plan)?;
         // A synthetic prefix only. No go signal or controller release.
         TIME.set(T+1);
         for (v,client) in clients[1..].iter().enumerate(){
@@ -140,7 +142,7 @@ async fn all_arms()->Result<()>{
         if matches!(arm,Relay|Fresh){
             // Startup gives the same choice on either path. Inspect the
             // actual trigger before considering delivery or final intent.
-            let log=logs[0].lock().unwrap();
+            let log=logs[0].lock().unwrap().clone();
             for a in log.iter().filter(|x|x["kind"]=="Anchor"){
                 let t=log.iter().find(|x|x["kind"]=="DecisionTrigger" &&
                     x["version"]["viewer"]==a["viewer"]).unwrap();
@@ -151,6 +153,18 @@ async fn all_arms()->Result<()>{
                 assert_eq!(t["version"]["version_seq"],t["order"]["seq"]);
                 assert_eq!(t["cutoff"],if arm==Fresh{"F"}else{"R"});
                 assert_eq!(t["cutoff_us"],if arm==Fresh{a["order"]["at_us"].clone()}else{json!(T)});
+            }
+        }
+        #[cfg(debug_assertions)]
+        if let Some((calls,cached))=selection{
+            d::probe::observe(None);
+            let calls=calls.lock().unwrap().clone();
+            assert_eq!(calls.len(),3,"actual anchor selector calls");
+            for v in 0..3{
+                let call=calls.iter().find(|e|e["viewer"]==v).unwrap();
+                assert_eq!(call["arm"],json!(arm));
+                assert_eq!(call["input"],call["at_selection"],"selector preceded trigger");
+                assert_eq!(call["layers"],cached[v],"identical scheduled L1 layers");
             }
         }
         // A bypass can still deliver the bytes. Require the actual application
@@ -293,4 +307,24 @@ fn inclusive_catalogue_latch() -> Result<()>{
     assert!(logs.lock().unwrap().iter().any(|x|x["kind"]=="sub_join" && x["latched"]==true &&
         x["order"]["at_us"]==T+150000));
     Ok(())
+}
+
+// Observe the selector itself. A cached L1 result can pass layer, trigger
+// and even version readback checks while bypassing computation entirely.
+#[cfg(debug_assertions)]
+fn selector_probe(log:&Rows,arm:d::Arm,p:&d::Plan)->Result<Option<(Rows,Vec<Value>)>>{
+    if !matches!(arm,d::Arm::Relay|d::Arm::Fresh){return Ok(None);}
+    let row=checked(p.row(0))?;
+    let cached=(0..3).map(|v|json!(d::members(d::Arm::L1,v,0,row,None,"startup").0)).collect();
+    let calls=Rows::default();
+    let (log,record)=(log.clone(),calls.clone());
+    d::probe::observe(Some(Box::new(move|mut call|{
+        let events=log.lock().unwrap();
+        if let Some(t)=events.iter().find(|e|e["kind"]=="DecisionTrigger" &&
+                e["version"]["viewer"]==call["viewer"] && e["version"]["picture"]==call["picture"]){
+            call["at_selection"]=json!([t["version"],{"role":"relay","seq":t["dispatch_seq"]}]);
+        }
+        record.lock().unwrap().push(call);
+    })));
+    Ok(Some((calls,cached)))
 }

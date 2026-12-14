@@ -282,3 +282,22 @@ class Joined(unittest.TestCase):
         row = next(transitions(wire, choices, results))
         self.assertEqual(row["change_lag_us"], 10008)
         self.assertEqual(row["horizons"]["D"]["decision_useful_us"], 159998)
+
+    def test_terminal_without_index(self):
+        f = Events()
+        k = c.OpportunityKey(f.slot, 0, "report", 0)
+        schedule = c.Schedule(k, T, 0, T, 1, T+150000)
+        gen = f.emit(c.Generation(schedule, T, "ok"), T)
+        sample = f.emit(c.ReportSample(0, 0, 7, gen, True, "committed"), T)
+        f.emit(c.ReportCommit(0, 0, 7, gen, None, sample, c.Order(T, 1, "viewer"), None))
+        terminal = f.emit(c.Entry("terminal", "v0", 1, None, ()), T+1)
+        f.emit(c.ReportFailure(0, 0, "send", "terminal", terminal), T+2)
+        def inspect():
+            t = f.trace()
+            t.spec = SimpleNamespace(pictures=1)
+            rx = SimpleNamespace(positive={}, lookup=lambda *args: ("unknown",))
+            first_reports(t, {0: (7,)}, rx)
+            return {x.witness for x in t.checks}
+        self.assertEqual(inspect(), {"failure_cause", "report_disposition"})
+        f.rows[-1] = replace(f.rows[-1], record=replace(f.rows[-1].record, reason="abandon", evidence=sample))
+        self.assertFalse(inspect())

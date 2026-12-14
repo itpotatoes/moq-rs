@@ -311,13 +311,14 @@ class Inventory:
 
     def deltas(self):
         """Materialize half-open application offsets, preserving lock order on ties."""
-        events = []
+        events, appends = [], {}
         for job in self.jobs:
             w = job.work
             events.append((job.offered_us, job.offer_order, w, None, 0, job.size, "offer", None))
             accepted = 0
             for pid, ref, p in job.polls:
                 if p.stage == "Application" and p.accepted_B:
+                    appends[pid] = ref
                     end = accepted+p.accepted_B
                     events.append((p.end_us, p.start.seq, w, p.stream, accepted, end, "accept", ref))
                     accepted = end
@@ -336,7 +337,7 @@ class Inventory:
                     break
                 if max(a, lo) < min(b, hi):
                     events.append((at, self.orders[index], w, sid,
-                                   max(0, a-lo), min(hi, b)-lo, actions[tag], None))
+                                   max(0, a-lo), min(hi, b)-lo, actions[tag], appends.get(pid) if tag == 6 else None))
         for seq, (at, _, w, sid, a, b, action, ref) in enumerate(sorted(events, key=lambda e: e[:2]), 1):
             yield c.RangeDelta(w, c.Order(at, seq, "transport"), sid, a, b, action, ref)
 

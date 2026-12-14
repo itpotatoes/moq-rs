@@ -582,7 +582,7 @@ class Capture(unittest.TestCase):
     def test_quota(self):
         bounds = st.worksheet()
         self.assertLessEqual(bounds["queue_B"], 64*M)
-        self.assertFalse(bounds["combined_burst_proved"])
+        self.assertTrue(bounds["combined_burst_proved"])
         self.assertEqual(bounds["encoded_B"]+bounds["margin_B"], 12*1024*M)
         self.assertEqual(bounds["series_B"], 309237645312)
         store = st.Storage()

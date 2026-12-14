@@ -61,7 +61,7 @@ WITNESSES = {
     "safety": "safety tasks resource watchdog",
     "leak": "live_charge ownership task",
     "veto": "veto",
-    "integration": "start_review unregistered_external",
+    "integration": "start_review unregistered_external recorder_loss",
     "receipt": "orphan_validation stream_span unjoined_read unsealed_read validator_inventory",
     "coverage": "false_seal unknown_endpoint validator missing_read unsealed",
     "diagnostic": JOURNAL+" missing_shadow",
@@ -103,6 +103,9 @@ def registered(check):
     if check.check_class in (C.SAFETY, C.ENGINEERING) and s.final_boundary is not None:
         return (s.start_us is not None and s.final_boundary in check.evidence and
                 s == scope(start=s.start_us, boundary=s.final_boundary))
+    if name == "journal" and check.witness == "loss_or_trailer" and s.final_boundary:
+        return (s.start_us is not None and check.status == "unknown" and check.evidence == (s.final_boundary,)
+                and s == scope(start=s.start_us, boundary=s.final_boundary))
     if name == "link" and check.witness in TIMERS:
         return (s.start_us is not None and s.final_boundary is not None
                 and check.evidence == (s.final_boundary,)
@@ -256,7 +259,8 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
                     continue
                 if target.through_us is not None and s.start_us is not None and target.through_us < s.start_us:
                     continue
-            if (check.check_class in (C.SAFETY, C.ENGINEERING) and s.final_boundary is not None
+            if ((check.check_class in (C.SAFETY, C.ENGINEERING) or check.hook_id == "w5_journal")
+                    and s.final_boundary is not None
                     and target.through_us is not None and s.start_us is not None
                     and target.through_us < s.start_us):
                 boundary = (boundaries or {}).get(s.final_boundary)

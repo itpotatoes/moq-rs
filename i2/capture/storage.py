@@ -101,9 +101,11 @@ def worksheet(caps=Caps(), remaining=Remaining()):
     memory = SLOTS*(WIDTH+128)+2*WIDTH
     total = sum(LIMITS.values())
     require(memory <= 64*MIB and total <= ATTEMPT, "capacity")
-    return dict(queue_B=memory, encoded_B=total, margin_B=ATTEMPT-total,
+    from .burst import bounded
+    wave = bounded(WIDTH, SLOTS)
+    return dict(bursts=wave, queue_B=memory, encoded_B=total, margin_B=ATTEMPT-total,
                 series_B=remaining.bound(caps), required_free_B=remaining.bound(caps)+13*GIB+RESERVE,
-                 combined_burst_proved=concurrent(caps)["lossless"])
+                 combined_burst_proved=all(v["margin_B"] > 0 for v in wave.values()))
 
 
 def burst(role, occupied_slots, producers, expected):
@@ -133,7 +135,7 @@ def burst(role, occupied_slots, producers, expected):
     return dict(peak_slots=peak, burst_B=size, rows=rows)
 
 
-def native(path, run, role, retained_seal_sha256, emit):
+def native(path, run, role, retained_seal_sha256, emit, *, audit_loss=False):
     """Strict streaming check. Unverified prefixes may be audited, never sealed."""
     identity = ["mv.i2.native.1", run, role]
     chain = digest(encode(identity))
@@ -173,9 +175,24 @@ def native(path, run, role, retained_seal_sha256, emit):
         integer(s[field])
     require(s["id"] == identity and s["chain"] == chain and s["shards"] == len(files)
             and s["last"] == n and s["through"] >= latest and s["error"] is None and
-            s["first_loss"] is None and s["lost"] == 0 and
-            s["status"] in ("closed", "reset", "drain_stop") and
-            encode(s["attempted"]) == encode(count) == encode(s["persisted"]), "native coverage")
+            encode(count) == encode(s["persisted"]), "native coverage")
+    if "queued_B" in s or "drained_B" in s or s["lost"]:
+        require(integer(s.get("queued_B"), s["bytes_high"], size) == integer(s.get("drained_B")),
+                "native queue drain")
+    if audit_loss and s["lost"]:
+        require(isinstance(s["first_loss"], list) and len(s["first_loss"]) == 4, "native loss fields")
+        first, when, owner, cause = s["first_loss"]
+        attempts = Counter({k: integer(v, 1) for k, v in s["attempted"].items()})
+        require(s["status"] == "failed" and owner == role and integer(first) == n+1
+                and cause in ("queue", "reservation", "quota or schema", "width")
+                and (when is not None or cause == "quota or schema")
+                and integer(s.get("earliest_loss_us")) <= integer(when or 0) <= s["through"]
+                and attempts >= count and sum(attempts.values()) == n+s["lost"]
+                and (cause != "queue" or s["high"] == SLOTS and s["bytes_high"] > (SLOTS-1)*WIDTH), "native loss")
+    else:
+        require(s["first_loss"] is None and s["lost"] == 0 and s.get("earliest_loss_us") is None
+                and s["status"] in ("closed", "reset", "drain_stop") and
+                encode(s["attempted"]) == encode(count), "native coverage")
     require((s["slot_B"], s["cap"], s["queue"], s["shard"]) == (WIDTH, CAP[role], SLOTS, SHARD)
             and s["encoded_B"] == size <= CAP[role]*1024 and
             MIB+size+2*WIDTH*len(files) <= integer(s["reserved_B"], MIB, ATTEMPT) and

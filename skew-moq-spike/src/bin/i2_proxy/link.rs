@@ -83,9 +83,23 @@ pub struct Journal {
     pub persisted: [usize;2],
 }
 impl Journal {
+    /// Failure-only seal for the supervisor's reserved path. A failed emit
+    /// poisons both classes. Every subsequent attempt belongs to the suffix.
+    pub fn loss_seal(&self,run:u64,through:u64)->Result<Option<Vec<u8>>>{
+        if self.attempted==self.persisted{return Ok(None);}
+        let last=self.persisted.iter().sum::<usize>();
+        let lost=self.attempted.iter().sum::<usize>()-last;
+        let mut raw=serde_json::to_vec(&("mv.i2.loss.1",format!("{run:016x}"),"proxy",through,
+            self.attempted,self.persisted,last+1,lost))?;
+        raw.push(b'\n');
+        Ok(Some(raw))
+    }
+
     fn append(&mut self, op:Op, emit:&mut impl FnMut(usize,Op)->Result<()>) -> Result<()> {
         let class = usize::from(!matches!(op,Op::Input(..)|Op::Debit(..)|Op::Send(..)));
+        let intact=self.attempted==self.persisted;
         self.attempted[class]+=1;
+        ensure!(intact,"proxy journal already lost");
         ensure!(self.attempted[class]<=LIMIT,"proxy record ceiling");
         emit(self.attempted.iter().sum(),op)?;
         self.persisted[class]+=1;
@@ -268,6 +282,7 @@ mod tests {
         assert!(journal.append(op.clone(),&mut sink).is_ok());
         assert_eq!(journal.persisted,[1,0]);
         journal.attempted[0]=(1<<20)-1;
+        journal.persisted[0]=journal.attempted[0];
         assert!(journal.append(op.clone(),&mut sink).is_ok());
         assert!(journal.append(op,&mut sink).is_err());
         assert!(journal.append(Op::Done(1,1),&mut |_,_|anyhow::bail!("full")).is_err());
@@ -278,6 +293,18 @@ mod tests {
                   Op::Debit(u,u,262144,262144,u,u,u)];
         for row in wide {assert!(serde_json::to_vec(&(u,row)).unwrap().len()<256);}
     }
+    #[test]
+    fn sticky_proxy_loss(){
+        let mut j=Journal::default();
+        let mut sink=|_,_|Ok(());
+        assert!(j.loss_seal(5,8).unwrap().is_none());
+        j.append(Op::Interrupt(1,2),&mut sink).unwrap();
+        assert!(j.append(Op::Send(2,3,1,1,20,2),&mut |_,_|anyhow::bail!("full")).is_err());
+        assert!(j.append(Op::Done(4,5),&mut sink).is_err(),"suffix must remain lost");
+        let seal=j.loss_seal(5,8).unwrap().unwrap();
+        assert_eq!(seal,b"[\"mv.i2.loss.1\",\"0000000000000005\",\"proxy\",8,[1,2],[0,1],2,2]\n");
+    }
+
     #[test]
     fn split_credit() {
         let mut b=Bucket{credit:0,last:0,rate:13600000,steps:VecDeque::from([(100,66000000)])};
