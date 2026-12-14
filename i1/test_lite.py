@@ -31,6 +31,8 @@ class Contracts(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        self.enterContext(patch.object(lite.guard,"run",side_effect=lambda root,action,work:work()))
+        self.enterContext(patch.object(lite.guard,"clear"))
 
     def test_proxy(self):
         _,link,suite = lite.a6()
@@ -94,6 +96,7 @@ class Contracts(unittest.TestCase):
             lite.qualify(self.root)
             self.assertEqual(authorize.call_count,1,"suite dispatch")
             self.assertEqual(calls,stages,"stage action")
+            self.assertEqual(lite.guard.clear.call_count,8,"before and after every stage")
             state = load(self.root/"qualification-1"/"outcome.json")
             self.assertTrue(state["passed"],"stage result")
             self.assertEqual(state["stages"],stages)

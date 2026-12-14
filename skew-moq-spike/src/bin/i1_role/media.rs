@@ -21,18 +21,23 @@ fn emit(tracks:&Mutex<Tracks>,obj:wire::Media,generated:u64)->Result<()>{
     let mut tracks=tracks.lock().unwrap();
     checked(if obj.tier==0{tracks.tick(obj.index,body)}else{tracks.visual((obj.index,obj.tier),body)})
 }
-// Poll both generators throughout production. Whichever returns first sets
-// the initial status. The survivor must finish even when its sibling fails.
+// Record errors at the producer, before a busy sibling can delay the join.
 pub(super) async fn join_generators(
     pictures:impl std::future::Future<Output=Result<()>>,
-    ticks:impl std::future::Future<Output=Result<()>>,
+    ticks:impl std::future::Future<Output=Result<()>>+Send+'static,
 )->Result<()>{
-    tokio::pin!(pictures,ticks);
-    tokio::select!{
-        biased;
-        first=&mut pictures=>first.and(ticks.await),
-        first=&mut ticks=>first.and(pictures.await),
-    }
+    let first=Arc::new(Mutex::new(Ok(())));
+    let tick_status=first.clone();
+    let handle=tokio::spawn(async move{
+        let result=ticks.await;
+        retain(&mut tick_status.lock().unwrap(),result);
+    });
+    let result=pictures.await;
+    retain(&mut first.lock().unwrap(),result);
+    let joined=handle.await.context("tick task");
+    let mut status=first.lock().unwrap();
+    retain(&mut status,joined);
+    std::mem::replace(&mut *status,Ok(()))
 }
 
 impl Work {
@@ -44,11 +49,15 @@ impl Work {
                 let tracks=Arc::new(Mutex::new(tracks));
                 let count=p.pictures;
                 let ticks=tracks.clone();
+                let record=sink.clone();
                 let tick_task=async move{
                     for j in 0..3*count {
                         let obj=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:t};
                         until(obj.scheduled()).await;
-                        emit(&ticks,obj,now())?;
+                        let generated=now();
+                        record(json!({"kind":"tick_generation","index":j,"at":generated,
+                            "scheduled":obj.scheduled(),"slip":generated-obj.scheduled()}));
+                        emit(&ticks,obj,generated)?;
                     }
                     Ok::<_,anyhow::Error>(())
                 };
@@ -63,7 +72,6 @@ impl Work {
                     }
                     Ok::<_,anyhow::Error>(())
                 };
-                // The futures share the owner's lifetime, including early errors.
                 let status=join_generators(pictures,tick_task).await;
                 until(close).await;
                 if status.is_err(){tracks.lock().unwrap().account_skipped(count,table);}

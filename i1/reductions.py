@@ -334,9 +334,38 @@ def pressure_seconds(samples, denials, queue, serviced, tick_stream, report_stre
     for sec in (0, 1, 2, 3):
         stats = grid(sec, samples, denials, queue, serviced)
         def writer(data, kind):
-            row = exposure(kind, sec, data["polls"], data["end"], data["receipts"], data["covered"], stats)
+            def reduce(polls):
+                return exposure(kind, sec, polls, data["end"], data["receipts"], data["covered"], stats)
+            prefix=[]
+            def checked():
+                for poll in data["polls"]:
+                    yield poll
+                    prefix.append(poll)
+            try:
+                row=reduce(checked())
+            except (ValueError,TypeError,KeyError,IndexError) as exc:
+                if "diagnostics" not in data:
+                    raise
+                # No later poll can precede the validated prefix's end or
+                # the next object's scheduled instant.
+                through=0
+                if prefix:
+                    from i1.common import tick_size
+                    j,_,end,offset,_,accepted=prefix[-1][:6]
+                    done=offset+accepted==(tick_size(j) if kind=="tick" else 32)
+                    through=max(end,(u if kind=="tick" else g)(j+int(done)))
+                if through>=(sec+1)*1000000:
+                    row=reduce(prefix)
+                else:
+                    row=reduce([])
+                    row.update(sequence_error=str(exc),exposed=None)
+                    data["diagnostics"].append((data["scope"],sec,str(exc)))
             row["reason"] = data.get("reason")
-            row["continuous"] = data.get("writer_through",-1) >= min(data["end"],(sec+1)*1000000)
+            row["continuous"] = (sec not in data.get("unproved",()) and "sequence_error" not in row and
+                                 data.get("writer_through",-1) >= min(data["end"],(sec+1)*1000000))
+            if not row["continuous"] and "diagnostics" in data:
+                row.update(exposed=None,reason="writer interval unproved")
+                data["diagnostics"].append((data["scope"],sec,row["reason"]))
             row["claim"] &= row["continuous"]
             return row
         tick = writer(tick_stream, "tick")

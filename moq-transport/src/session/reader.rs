@@ -14,6 +14,9 @@ use crate::serve::ServeError;
 
 #[cfg(feature = "i1")]
 fn raw_error(e:web_transport::quinn::quinn::ReadError)->SessionError{
+    if matches!(e,web_transport::quinn::quinn::ReadError::Reset(code) if code.into_inner()==super::wiring::DRAIN_RESET as u64){
+        return SessionError::DrainReset;
+    }
     SessionError::Serve(ServeError::internal_ctx(format!("raw receive {e:?}")))
 }
 enum Input {
@@ -105,6 +108,10 @@ impl Reader {
         let link=control.or(self.trace.as_deref());
         let read_at=link.map_or(0,|l|l.now());
         if let Some(link)=link {
+            if matches!(result,Err(SessionError::DrainReset)){
+                if read_at<=link.drain{return (Err(SessionError::RoleViolation),read_at);}
+                link.mark_drain(self.stream_id().unwrap());
+            }
             let n=result.as_ref().ok().copied().flatten();
             link.event(serde_json::json!({"kind":"input_span","stream":self.stream_id(),
                 "cursor":self.cursor,"read_at":read_at,"buffered":self.buffer.len(),

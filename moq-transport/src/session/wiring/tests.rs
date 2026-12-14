@@ -8,18 +8,18 @@ const T:u64=1000000;
 fn link()->Arc<Link>{
     Observer::new(RUN,||16000000,Arc::new(|_|{})).link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap()
 }
-fn record(v:u8,j:usize)->Report{
+pub(super) fn record(v:u8,j:usize)->Report{
     let sample_us=g(T,j);
     Report{j,viewer:v,run:RUN,sample_us,mask:32771,generation_us:sample_us+1,read_us:16000000}
 }
-fn publish(v:u8)->message::Publish{
+pub(super) fn publish(v:u8)->message::Publish{
     let mut params=KeyValuePairs::default();params.set_forward(true);
     message::Publish{id:66,track_alias:66,track_namespace:namespace(RUN,true),track_name:format!("view.v{v}").into(),params,track_extensions:Default::default()}
 }
 fn done(id:u64,n:u64)->message::PublishDone{
     message::PublishDone{id,stream_count:n,status_code:2,reason:ReasonPhrase("done".into())}
 }
-fn incoming(l:&Arc<Link>)->(Subscriber,Queue<Message>){
+pub(super) fn incoming(l:&Arc<Link>)->(Subscriber,Queue<Message>){
     let ids=RequestId::new(1,100,100,0);
     ids.attach(l.clone()).unwrap();
     let (tx,rx)=Queue::default().split();
@@ -835,6 +835,7 @@ async fn lite_partial_reader(){
     assert!(matches!(futures::poll!(&mut task),std::task::Poll::Ready(Ok(()))),"drain wake");
     let rows=log.lock().unwrap();
     assert!(rows.iter().any(|r|r["kind"]=="rx_terminal" && r["drain_stop"]==true && r["cursor"]==2),"partial terminal");
+    assert!(l.drain_ids.lock().unwrap().contains(&6),"local drain marked");
     assert_eq!(rows.last().unwrap()["kind"],"rx_end","reader retirement");
     assert!(l.active.lock().unwrap().is_empty());
 }

@@ -39,10 +39,12 @@ impl Drop for Output{
         let mut meter=self.link.meter.lock().unwrap();
         let key=(self.alias,self.group,self.ordinal);
         if let Some(mut s)=self.stream.take(){
-            let reset=s.reset(raw::VarInt::from_u32(0x10c)).is_ok();
+            let issued=self.link.now();
+            let code=self.link.reset_code(issued);
+            let reset=s.reset(raw::VarInt::from_u32(code)).is_ok();
             meter.abandon(key,Some(s.id().into()),reset);
             self.link.event(json!({"kind":"reset","stream":u64::from(s.id()),"cursor":self.offset,
-                "wait":self.waiting,"object":self.ordinal,"reset":reset}));
+                "wait":self.waiting,"object":self.ordinal,"reset":reset,"issued":issued,"code":code}));
         }else if self.ordinal==0{
             meter.abandon(key,None,false);
             self.link.event(json!({"kind":"open_cancel","job":key,"wait":self.waiting}));
@@ -176,6 +178,9 @@ impl Output {
     }
 }
 impl Link{
+    fn reset_code(&self,issued:u64)->u32{
+        if issued>self.drain && *self.draining.borrow(){DRAIN_RESET}else{0x10c}
+    }
     pub async fn join_observers(&self)->Result<()>{
         let mut tasks=std::mem::take(&mut *self.acks.lock().unwrap());
         let mut failed=false;
@@ -422,4 +427,95 @@ async fn lite_blocked_writer(){
     let log=log.lock().unwrap();
     assert_eq!((&log[0]["kind"],&log[1]["start"],&log[1]["end"]),(&json!("offer"),&json!(100),&json!(101)));
     assert_eq!(log.last().unwrap()["kind"],"open_cancel");
+}
+
+#[tokio::test]
+async fn staggered_report_drain(){
+    use std::sync::atomic::AtomicU64;
+    static STAMP:AtomicU64=AtomicU64::new(16_000_000);
+    const D:u64=16_000_000;
+    tokio::time::timeout(std::time::Duration::from_secs(4),async{
+        let (client,server)=super::loopback::endpoints().await;
+        let events=Arc::new(Mutex::new(Vec::new()));
+        let link=|relay,addr|{
+            let rows=events.clone();
+            Observer::new(0x0102030405060708,||STAMP.load(Ordering::SeqCst),
+                Arc::new(move|r|rows.lock().unwrap().push(r))).link(relay,Some(0),addr,D).unwrap()
+        };
+        let tx=link(false,client.remote_address());
+        let rx=link(true,server.remote_address());
+        tx.native.set(client.clone()).unwrap();
+        let (mut sub,mut messages)=super::tests::incoming(&rx);
+        sub.recv_message(super::tests::publish(0).into()).unwrap();
+        let (_handle,reader)=rx.accept_reports(sub.publish_received().await.unwrap()).unwrap();
+        messages.pop().await.unwrap();
+        let stream=raw::Connection::open_uni(&client).await.unwrap();
+        let id=u64::from(stream.id());
+        let mut out=Output{totals:Default::default(),link:tx.clone(),alias:66,key:None,stream:Some(stream),
+            offset:0,ordinal:0,waiting:None,class:"report",group:0};
+        out.write(Stage::Prefix,&subscribed::diagnostic_prefix()).await.unwrap();
+        for j in 0..2{
+            tx.offer((66,0,j),"report",32,Some(id)).unwrap();
+            out.ordinal=j;
+            out.write(Stage::Framing,&framing(66,0,0,32,j==0).unwrap()).await.unwrap();
+            let payload=super::tests::record(0,j as usize).encode();
+            out.write(Stage::Application,&payload[..if j==0{32}else{12}]).await.unwrap();
+            if j==0{out.summary();}
+        }
+        let cursor=out.offset;
+        let stream=raw::Connection::accept_uni(&server).await.unwrap();
+        assert!(rx.reserve_reader(0,id));
+        let raw=tokio::spawn(rx.clone().raw_task(sub.clone(),id,Reader::raw(stream)));
+        let reports=tokio::spawn({let rx=rx.clone();async move{rx.pressure_reports(reader,1_000_000,120).await}});
+        let write=tx.until_drain(async move{
+            poll_fn(|cx|out.poll_live::<()>(Stage::Application,20,Some(cx.waker().clone()),|_|Poll::Pending)).await
+        });
+        tokio::pin!(write);
+        assert!(futures::poll!(&mut write).is_pending());
+        while !events.lock().unwrap().iter().any(|x|x["kind"]=="payload" && x["remaining"]==20){
+            tokio::task::yield_now().await;
+        }
+        STAMP.store(D+1,Ordering::SeqCst);
+        assert_eq!(tx.reset_code(D+1),0x10c,"unexplained reset stays fatal");
+        tx.signal_drain();
+        assert_eq!(tx.reset_code(D),0x10c,"inclusive D reset stays fatal");
+        assert!(write.await.is_err());
+        assert!(raw.await.unwrap().is_ok(),"post-D reset preserved receiver");
+        assert!(!*rx.draining.borrow(),"receiver fence still delayed");
+        rx.signal_drain();
+        assert_eq!(reports.await.unwrap().ok(),Some(1),"short validated suffix");
+        sub.i1_retire(66).unwrap();
+        rx.receiver_inventory().unwrap();
+        tx.join_observers().await.unwrap();
+        let rows=events.lock().unwrap();
+        assert!(rows.iter().any(|r|r["kind"]=="reset" && r["cursor"]==cursor && r["wait"]==D && r["code"]==0x10d),"drain wire code");
+        assert!(rows.iter().any(|r|r["kind"]=="rx_terminal" && r["stream"]==id && r["cursor"]==cursor &&
+            r["drain_stop"]==true && r["peer_reset"]==true && r["error"].is_null()),"peer reset terminal");
+        assert!(rows.iter().any(|r|r["kind"]=="report_suffix" && r["drain_stream"]==id && r["received"]==1),"suffix evidence");
+        for k in ["rx_end","join","retire","report","receiver_inventory","observer_join"]{
+            assert_eq!(rows.iter().filter(|r|r["kind"]==k).count(),1,"settled {k}");
+        }
+        assert_eq!(rx.balances(),[0;3]);
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn refuse_unproved_reset(){
+    for (wire,stamp) in [(0x10c,101),(0x10d,100),(0x10d,99)]{
+        let (client,server)=super::loopback::endpoints().await;
+        static STAMP:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+        STAMP.store(stamp,Ordering::SeqCst);
+        let rx=Observer::new(1,||STAMP.load(Ordering::SeqCst),Arc::new(|_|{}))
+            .link(true,Some(0),server.remote_address(),100).unwrap();
+        let mut stream=raw::Connection::open_uni(&client).await.unwrap();
+        stream.write_all(&[subscribed::diagnostic_prefix()[0]]).await.unwrap();
+        let reader=Reader::raw(raw::Connection::accept_uni(&server).await.unwrap());
+        let id=u64::from(stream.id());
+        let (s,_)=super::tests::incoming(&rx);
+        assert!(rx.reserve_reader(0,id));
+        stream.reset(raw::VarInt::from_u32(wire)).unwrap();
+        let result=rx.clone().raw_task(s,id,reader).await;
+        assert!(result.is_err(),"unproved reset rejected");
+        assert!(rx.drain_ids.lock().unwrap().is_empty(),"no fabricated drain");
+    }
 }

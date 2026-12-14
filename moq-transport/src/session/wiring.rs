@@ -11,6 +11,8 @@ use std::{collections::{BTreeMap,BTreeSet},net::SocketAddr,sync::{OnceLock,atomi
 use web_transport::quinn::{self,quinn as raw};
 
 type Result<T> = std::result::Result<T,SessionError>;
+// Reserved for cancellation at the inclusive D fence, never a policy reset.
+pub(super) const DRAIN_RESET:u32=0x10d;
 pub type Sink=Arc<dyn Fn(Value)+Send+Sync>;
 pub struct Observer {
     pub run:u64, pub clock:fn()->u64,pub sink:Sink,
@@ -33,7 +35,7 @@ impl Observer {
         Ok(Arc::new(Link{observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
-            opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),
+            opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
             finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
             drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
@@ -93,6 +95,7 @@ pub struct Link{
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
     draining:tokio::sync::watch::Sender<bool>,
+    drain_ids:Mutex<BTreeSet<u64>>,
     drained_io:tokio::sync::watch::Sender<bool>,
     owners_done:tokio::sync::watch::Sender<bool>,
     cursors:Mutex<BTreeMap<u64,usize>>,
@@ -324,7 +327,11 @@ impl Link {
         let mut group=groups.next().await?.ok_or(SessionError::WrongSize)?;
         let mut count=0;
         while let Some(mut object)=group.next().await?{
-            let b=object.read_all().await?;
+            let b=match object.read_all().await{
+                Ok(bytes)=>bytes,
+                Err(crate::serve::ServeError::Size) if self.report_drain().is_some()=>break,
+                Err(e)=>return Err(e.into()),
+            };
             let (stream,id,read)=self.read_stamp(&object)?;
             let report=reports.receive(v,id,object.object_id,&b,read).map_err(|e|SessionError::ProtocolViolation(e.into()))?;
             let commit=if let Some(owner)=viewer{
@@ -339,7 +346,8 @@ impl Link {
         }
         if groups.next().await?.is_some(){return Err(SessionError::Duplicate);}
         let done=self.rx.lock().unwrap()[&66].life.done;
-        self.event(json!({"kind":"report_suffix","received":count,"expected":n,"done":done}));
+        let drain_stream=self.report_drain();
+        self.event(json!({"kind":"report_suffix","received":count,"expected":n,"done":done,"drain_stream":drain_stream}));
         if let Some((_,code))=done {
             match code {
                 2=>{},
@@ -349,7 +357,7 @@ impl Link {
                 _=>return Err(SessionError::ProtocolViolation(format!("unexpected Done {code}"))),
             }
         }
-        if count!=n && done.is_none_or(|(_,code)|code==message::PublishDoneCode::TrackEnded as u64) {
+        if count!=n && drain_stream.is_none() && done.is_none_or(|(_,code)|code==message::PublishDoneCode::TrackEnded as u64) {
             return Err(SessionError::ProtocolViolation("short report stream".into()));
         }
         self.drained(66)?;
@@ -394,6 +402,14 @@ impl Link{
     fn signal_drain(&self){
         self.draining.send_replace(true);
     }
+    pub(super) fn mark_drain(&self,id:u64){
+        self.drain_ids.lock().unwrap().insert(id);
+    }
+    fn report_drain(&self)->Option<u64>{
+        let rx=self.rx.lock().unwrap();
+        let ids=self.drain_ids.lock().unwrap();
+        rx.get(&66)?.life.ids.intersection(&ids).next().copied()
+    }
     async fn wait(signal:&tokio::sync::watch::Sender<bool>){
         let _=signal.subscribe().wait_for(|v|*v).await;
     }
@@ -412,13 +428,17 @@ impl Link{
             self.event(json!({"kind":"prefix_read","stream":id}));
             subscriber.recv_stream(reader).await
         };
-        let (result,drained)=tokio::select!{
+        tokio::pin!(read);
+        let (result,drained,peer_reset)=tokio::select!{
             biased;
-            _=Self::wait(&self.draining)=>(Ok(()),true),
-            r=read=>(r,false)
+            _=Self::wait(&self.draining)=>{self.mark_drain(id);(Ok(()),true,false)},
+            r=&mut read=>match r{
+                Err(SessionError::DrainReset)=>(Ok(()),true,true),
+                other=>(other,false,false)
+            }
         };
         let cursor=self.cursors.lock().unwrap().remove(&id).unwrap_or_default();
-        self.event(json!({"kind":"rx_terminal","stream":id,"cursor":cursor,"drain_stop":drained,
+        self.event(json!({"kind":"rx_terminal","stream":id,"cursor":cursor,"drain_stop":drained,"peer_reset":peer_reset,
             "class":result.as_ref().err().map(error_class),"error":result.as_ref().err().map(|e|e.to_string())}));
         guard.2=true;
         drop(guard);

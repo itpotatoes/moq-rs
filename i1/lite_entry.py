@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from i1.common import RUN, digest, encode, require
+from i1.common import RUN, digest, encode, require, integer
 from i1.launch import immutable, load
 from i1.pins import REPO
 from i1.records import AUX, CAP, MIB, L, replay
@@ -122,6 +122,58 @@ def artifacts(path,stages):
     return {name:{file:sha(path/name/file) for file in ARTIFACTS} for name in stages}
 
 
+def verify_traffic(stage,suite,link,t0,endpoints,events,verified):
+    """Replay the A6 generator and stage checks on the original files."""
+    _,_,duration,plan=suite.STAGES[stage]
+    tx,rx=endpoints["tx"],endpoints["rx"]
+    require(len(events)==len(tx)==len(plan) and rx,"socket ingress loss")
+    previous=t0
+    for index,(row,(offset,side,size)) in enumerate(zip(tx,plan,strict=True)):
+        require(isinstance(row,list) and len(row)==4 and all(type(v) is int for v in row)
+                and row[:3]==[index,side,size] and max(t0+offset,previous)<=row[3]<t0+duration+160000,
+                "TX plan")
+        previous=row[3]
+    previous=t0
+    for row in rx:
+        require(isinstance(row,list) and len(row)==4 and all(type(v) is int for v in row)
+                and 0<=row[0]<len(tx) and row[:3]==tx[row[0]][:3] and row[3]>=previous,"RX identity")
+        previous=row[3]
+    for side,name in enumerate(("down","up")):
+        source=[r for r in tx if r[1]==side]
+        journal=[e for e in events if e["down"] is (side==0)]
+        require(len(source)==len(journal),"direction")
+        retained=[]
+        for sent,event in zip(source,journal,strict=True):
+            require(event["bytes"]==sent[2] and sent[3]<=event["received_us"],"ingress identity")
+            if not event["dropped"]:
+                retained.append((sent[0],event["sent_us"]))
+        got=[r for r in rx if r[1]==side]
+        require([r[0] for r in got]==[j for j,_ in retained] and
+                all(r[3]>=stamp for r,(_,stamp) in zip(got,retained)),"socket egress loss or reordering")
+        if stage=="latency":
+            delays=[r[3]-tx[r[0]][3] for r in got]
+            require(len(delays)==30 and all(link.DELAY<=x<=link.DELAY+1000 for x in delays),"delay tolerance")
+            verified[name]["endpoint_delay_us"]=delays
+    down=verified["down"]
+    if stage=="saturation":
+        verified["rate_windows"]=[]
+        for start,stop,target in suite.WINDOWS:
+            rate=sum(n for _,_,n,t in rx if start<=t-t0<stop)*8000000/(stop-start)
+            rel=100*(rate/target-1)
+            require(abs(rel)<=3,"delivered rate")
+            verified["rate_windows"].append(dict(start=start,stop=stop,rate=rate,target=target,error_pct=rel))
+        require(len(verified["edges"])==2 and all(e["backlog"]>0 for e in verified["edges"])
+                and down["queue_dropped_datagrams"]>0,"edge saturation")
+    elif stage=="burst":
+        edge=verified["edges"][0]
+        require(down["max_queue_bytes"]==link.LIMIT and down["queue_dropped_datagrams"]>0,"burst byte boundary")
+        require(events[-1]["received_us"]<t0+edge["offset_us"] and edge["backlog"]>0
+                and edge["first_service_us"]<=20000 and down["max_datagram"]==link.BUCKET,"unverified preload")
+    elif stage=="high_peak":
+        require(down["queue_dropped_datagrams"]>0 and len(rx)>0,"peak pressure")
+        verified["peak_profile"]=suite.PEAK
+
+
 def verify_stages(path,result,expected,suite,link):
     protocol=load(path/"protocol.json")
     require(protocol["pin"]==expected and protocol["stages"]==list(STAGES) and
@@ -142,6 +194,9 @@ def verify_stages(path,result,expected,suite,link):
         endpoints=read("endpoints.json")
         require(len(endpoints["tx"])==len(plan) and endpoints["rx"] and checks,
                 "empty qualification")
-        verified,_=link.verify(d,config)
+        verified,events=link.verify(d,config)
         for direction in ("down","up"):
-            require(all(checks[direction][k]==v for k,v in verified[direction].items()),"stage counters")
+            require(all(checks[direction].get(k)==v for k,v in verified[direction].items()),"stage counters")
+        verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,verified)
+        require(checks==verified,"stage predicates")
+    require(0<integer(result.get("wall_us"))<=45000000,"suite wall")

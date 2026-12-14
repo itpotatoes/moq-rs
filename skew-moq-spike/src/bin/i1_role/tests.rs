@@ -402,13 +402,77 @@ async fn setup_withholding(){
 #[tokio::test]
 async fn generator_first_failure(){
     let mut finished=false;
+    let (tx,rx)=tokio::sync::oneshot::channel();
     let pictures=async{
+        rx.await.unwrap();
         tokio::task::yield_now().await;
         finished=true;
         Err(anyhow!("later picture"))
     };
-    let ticks=async{Err(anyhow!("earlier tick"))};
+    let ticks=async move{tx.send(()).unwrap();Err(anyhow!("earlier tick"))};
     let first=media::join_generators(pictures,ticks).await;
     assert!(finished,"picture sibling joined");
     assert_eq!(first.unwrap_err().to_string(),"earlier tick","first generator failure");
+    let (tx,rx)=tokio::sync::oneshot::channel();
+    let pictures=async move{tx.send(()).unwrap();Err(anyhow!("first picture"))};
+    let joined=Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let witness=joined.clone();
+    let ticks=async move{
+        rx.await.unwrap();
+        sleep(Duration::from_millis(10)).await;
+        witness.store(true,std::sync::atomic::Ordering::SeqCst);
+        Err(anyhow!("second tick"))
+    };
+    let first=media::join_generators(pictures,ticks).await;
+    assert!(joined.load(std::sync::atomic::Ordering::SeqCst),"tick error joined");
+    assert_eq!(first.unwrap_err().to_string(),"first picture","picture failure retained");
+    let panic=media::join_generators(async{Ok(())},async{panic!("tick panic")}).await;
+    assert!(panic.is_err(),"failed join surfaced");
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+async fn aligned_ticks_progress_during_picture_hold(){
+    let mut p=plan("shared");
+    p.t0_us=now()-5_000_000;
+    let log=Log::default();
+    let record=collect(&log);
+    let (tx,rx)=std::sync::mpsc::channel();
+    let rx=Mutex::new(rx);
+    let (started,hold)=std::sync::mpsc::channel();
+    let hold=Mutex::new(hold);
+    let sink:Sink=Arc::new(move|row|{
+        // After picture zero, outside Tracks. Block this thread until the
+        // next two aligned tick offers, even when all pictures are overdue.
+        if row["kind"]=="picture_generation" && row["index"]==0 {
+            started.send(()).unwrap();
+            rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).expect("independent tick progress");
+        }
+        if row["kind"]=="tick_generation" && row["index"]==3{
+            hold.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
+        }
+        if row["kind"]=="offer" && row["job"]==json!([1,0,6]){tx.send(()).unwrap();}
+        record(row);
+    });
+    let l=Observer::new(26,now,sink.clone()).link(false,None,"127.0.0.1:47800".parse().unwrap(),p.drain()).unwrap();
+    let mut tracks=Tracks::new(26).unwrap();
+    tracks.attach_output(l).unwrap();
+    let mut table=p.table().unwrap();
+    table.insert((8,17),1);
+    let status=media::Work::Media(tracks,None).produce(&p,&table,None,&sink).await;
+    assert!(status.is_err(),"loaded failure");
+    let rows=log.lock().unwrap();
+    let ticks:Vec<_>=rows.iter().filter(|r|r["kind"]=="tick_generation").collect();
+    assert_eq!(ticks.len(),90,"tick generation ledger");
+    for (j,r) in ticks.iter().enumerate(){
+        assert_eq!(r["index"],j,"ordered ticks");
+        if j%3==0{
+            let scheduled=g(p.t0_us,j/3);
+            assert_eq!(r["scheduled"],scheduled,"aligned tick schedule");
+            assert_eq!(r["slip"],r["at"].as_u64().unwrap()-scheduled,"aligned tick slip");
+        }
+    }
+    let offers:Vec<_>=rows.iter().filter(|r|r["kind"]=="offer" && r["class"]=="tick")
+        .map(|r|r["job"][2].as_u64().unwrap()).collect();
+    assert_eq!(offers,(0..90).collect::<Vec<_>>(),"ordered offers");
+    assert_eq!(rows.iter().filter(|r|r["skipped"]==true).count(),704,"loaded skipped suffix");
 }

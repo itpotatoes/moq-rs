@@ -6,6 +6,9 @@ use crate::{coding, serve};
 
 #[derive(thiserror::Error, Debug, Clone)]
 pub enum SessionError {
+    #[cfg(feature = "i1")]
+    #[error("peer drain reset")]
+    DrainReset,
     #[error("webtransport error: {0}")]
     WebTransport(#[from] web_transport::Error),
 
@@ -76,6 +79,8 @@ impl SessionError {
             Self::Encode(_) => 0x1,
             Self::BoundsExceeded(_) => 0x1,
             Self::Internal => 0x1,
+            #[cfg(feature = "i1")]
+            Self::DrainReset => 0x1,
             // PROTOCOL_VIOLATION (0x3) - Malformed messages
             Self::Decode(_) => 0x3,
             Self::WrongSize => 0x3,

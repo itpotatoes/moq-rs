@@ -64,6 +64,38 @@ def common(n,master,v,row):
                 coverage=rx in n.coverage,deadline=row["deadline"],O=row["O"],D=row["D"])
 
 
+def sender_problem(n,row,start):
+    """Validate the local first positive poll independently of RX survival."""
+    c,alias,group,j=key=row["key"]
+    role=row["sender"]
+    tag=role,c
+    sid=n.evidence.bound.get((tag,key[:3]))
+    if (role!=n.sender(key) or sid is None or tag not in n.tags or (tag,alias) not in n.bindings
+            or n.writers.get((tag,sid),key[:3])!=key[:3] or row.get("ordinal",j)!=j):
+        return "unpaired binding"
+    if key in n.evidence.bad_jobs or key in n.evidence.totals:
+        return "unproved poll sequence"
+    sent=row.get("first_app")
+    last=row.get("last_positive")
+    if role in n.loaded and (role not in n.seals or sent is not None and n.seals[role]["through"]<sent):
+        return "unsealed sender"
+    if sent is None or not last or not 0<row.get("accepted",0)<=row["size"] or sent>last[1]:
+        return "no positive application poll"
+    scheduled=n.objects[key]["schedule_us"]
+    offer=row.get("offered")
+    if row["schedule"]!=scheduled or sent<scheduled or offer is not None and not scheduled<=offer<=sent:
+        return "invalid FIFO order"
+    if start=="offer":
+        return None if offer is not None else "missing offer"
+    gen=row.get("generation",row.get("gen"))
+    if role in n.loaded and (alias==66 and "sample_ref" not in row or alias!=66 and "generation_ref" not in row):
+        return "missing sender generation"
+    if gen is None:
+        return "missing generation"
+    if not scheduled<=gen<=(offer if offer is not None else sent):
+        return "invalid generation order"
+
+
 def report_row(n,master,v,j,row):
     out=common(n,master,v,row)
     scheduled=n.ctx.t0_us+g(j)
@@ -71,6 +103,8 @@ def report_row(n,master,v,j,row):
     sent=row.get("first_app")
     commit=row.get("commit") if read is not None else None
     gen=row.get("generation")
+    offer=row.get("offered")
+    valid_commit=commit is not None and read<=commit<=row["validated"]
     reason=None
     last=row.get("last_positive")
     require(row["key"]==(v+1,66,0,j),"report identity")
@@ -80,7 +114,8 @@ def report_row(n,master,v,j,row):
         reason="no positive application poll"
     elif read is None:
         reason="no attested report"
-    elif read<last[0] or gen is None or gen>row["offered"] or gen<scheduled or commit is not None and commit<read:
+    elif (read<last[0] or gen is not None and (gen<scheduled or gen>(offer if offer is not None else sent))
+          or offer is not None and offer>sent or commit is not None and not valid_commit):
         n.faults.append(("relay",(v,j),"report causality"))
         reason="impossible report order"
     elif read<last[1]:
@@ -89,15 +124,19 @@ def report_row(n,master,v,j,row):
         reason="uncertain first receipt"
     elif commit is None:
         reason="missing first commit"
-    ordered=reason in (None,"missing first commit")
+    ordered=(read is not None and out["paired"] and out["coverage"] and last and
+             last[1]<=read<=row["validated"] and row.get("attested_read",read)==read and
+             row.get("accepted")==32 and sender_problem(n,row,"offer") is None)
+    queue=sender_problem(n,row,"generation")
     out.update(j=j,ordinal=row.get("ordinal"),scheduled_us=scheduled,sample_us=row.get("sample"),
                generation_us=gen,offer_us=row.get("offered"),first_poll=row.get("first_poll"),
                send_us=sent,handoff_us=row.get("handoff"),accepted_B=row.get("accepted",0),
                read_us=read,validation=row["D"] if read is None else "valid",
                validation_event_us=row.get("validated"),commit_us=commit,commit_seq=row.get("commit_seq"),
-               availability_delay_us=difference(commit,sent) if ordered else None,
+               availability_delay_us=difference(commit,sent) if ordered and valid_commit else None,
                read_delay_us=difference(read,sent) if ordered else None,
-               commit_offset_us=difference(commit,scheduled),queue_us=difference(sent,gen),reason=reason)
+               commit_offset_us=difference(commit,scheduled) if valid_commit else None,
+               queue_us=difference(sent,gen) if not queue else None,reason=reason)
     return out
 
 

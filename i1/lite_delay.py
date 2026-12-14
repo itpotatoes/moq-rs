@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from i1.common import g, require
 from i1.reductions import tails
 from i1.schema import limits
-from i1.timing import common, report_row
+from i1.timing import common, report_row, sender_problem
 
 EVENTS = {
     "schedule":"scheduled g(j) for reports or u(j) for ticks",
@@ -27,26 +27,31 @@ def point(n,master,row,report):
                offer=row.get("offered"),send=row.get("first_app"),read=row.get("read"),
                commit=row.get("commit"))
     join=report if report is not None else common(n,master,c-1 if c else None,row)
-    reason=join.get("reason")
-    if reason=="missing first commit":
-        reason=None
+    sender={key:sender_problem(n,row,key) for key in ("generation","offer")}
+    reason=None
     if not join["paired"]:
         reason="unpaired binding"
     elif not join["coverage"]:
-        reason=reason or "uncertain first receipt"
+        reason="uncertain first receipt"
     elif not row.get("validated") or row.get("bytes")!=row["size"] or stamp["read"] is None:
         reason="no attested read"
     elif row.get("attested_read",stamp["read"])!=stamp["read"]:
         reason="conflicting read"
-    elif row.get("accepted")!=row["size"] or not row.get("last_positive") or stamp["send"] is None:
-        reason="incomplete sender"
-    elif stamp["read"]<row["last_positive"][0]:
+    elif stamp["read"]<stamp["schedule"] or stamp["read"]>row["validated"]:
         reason="impossible order"
-    elif stamp["read"]<row["last_positive"][1]:
-        reason="overlapping poll/read"
-    elif stamp["offer"] is None or not stamp["schedule"]<=stamp["offer"]<=stamp["send"]<=stamp["read"]:
-        reason="invalid FIFO order"
-    return dict(j=j,stamp=stamp,reason=reason,O=row["O"],D=row["D"])
+    commit=reason
+    if not commit and stamp["commit"] is not None and not stamp["read"]<=stamp["commit"]<=row["validated"]:
+        commit="impossible commit order"
+    send=sender["offer"]
+    if not reason and not send:
+        if row.get("accepted")!=row["size"]:
+            send="incomplete sender"
+        elif stamp["read"]<row["last_positive"][0]:
+            send="impossible order"
+        elif stamp["read"]<row["last_positive"][1]:
+            send="overlapping poll/read"
+    return dict(j=j,stamp=stamp,reason=commit,read_reason=reason,send_reason=send,
+                sender=sender,O=row["O"],D=row["D"])
 
 
 def cohort(data,indices,cut,report):
@@ -65,7 +70,16 @@ def cohort(data,indices,cut,report):
             previous=data[j-1] if start=="previous_read" else x
             a=previous["stamp"]["read" if start=="previous_read" else start]
             b=x["stamp"][end]
-            reason=x["reason"] or previous["reason"]
+            if end=="send":
+                reason=x["sender"][start]
+            elif start=="previous_read":
+                reason=x["read_reason"] or previous["read_reason"]
+                if not reason and a>b:
+                    reason="reversed read order"
+            else:
+                reason=x["read_reason"] if end=="read" else x["reason"]
+                if start=="send":
+                    reason=reason or x["send_reason"]
             if reason:
                 missing[reason]+=1
             elif a is None or b is None:

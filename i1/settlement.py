@@ -23,10 +23,19 @@ class Settlement:
         self.invalid=set()
         self.crossings=defaultdict(list)
         self.snapshots={}
+        self.attempts={}
         self.watermarks={}
         self.d={}
         self.history=defaultdict(list)
         self.by_start={}
+
+    def quarantine(self,tag,actual):
+        self.invalid.add((tag,actual))
+        for index in (self.d,self.snapshots):
+            sample=index.get(tag)
+            if sample and sample["actual"]==actual:
+                sample["invalid"]=True
+                del index[tag]
 
     def retire(self,stream,source,at):
         tag,_=stream
@@ -39,11 +48,8 @@ class Settlement:
             self.batch[tag].add(stream)
         for sample in self.sampled.pop(stream,()):
             if sample["actual"]>=self.retired[stream]:
-                self.invalid.add((tag,sample["actual"]))
+                self.quarantine(tag,sample["actual"])
                 self.native.faults.append((tag,sample["seq"],"range after retirement"))
-                for index in (self.d,self.snapshots):
-                    if index.get(tag) is sample:
-                        del index[tag]
                 sample["invalid"]=True
             else:
                 self.sampled[stream].append(sample)
@@ -96,10 +102,15 @@ class Settlement:
             self.retire((tag,x["event"][3]),"release",x["event"][0])
         elif kind=="pending_range":
             self.ranges[tag].append((x["actual"],x["span"]))
-        elif kind=="stats" and "pending" in x:
+        elif kind=="stats" and ("inventory" in x or "pending" in x):
+            actual=x.get("actual")
+            if type(actual) is not int:
+                actual=None
+            self.attempts[tag]=(seq,actual)
             try:
                 self.snapshot(tag,seq,at,x,self.ranges.pop(tag,[]))
             except (ValueError,TypeError,KeyError,IndexError):
+                self.quarantine(tag,actual)
                 n.faults.append((tag,seq,"pending inventory"))
                 return False
             finally:
@@ -166,7 +177,8 @@ class Settlement:
         final=self.partition(tag,2**64-1)
         sample=self.d.get(tag)
         last=self.snapshots.get(tag)
-        if (tag,n.end) in self.invalid:
+        if (tag,n.end) in self.invalid or (tag,None) in self.invalid:
+            sample=None
             n.gaps.append((tag,"D range boundary unknown"))
         elif sample is None:
             # A late zero alone cannot date Qv. Replay an empty set only when
@@ -179,8 +191,13 @@ class Settlement:
                 n.gaps.append((tag,"D range boundary unknown"))
         elif any(row[0]!=d[name]["outstanding"] for name,row in zip(CLASSES,sample["pending"])):
             n.faults.append((tag,None,"D writer partition"))
-        if not last or last["actual"]<n.end or self.ranges[tag]:
+        attempted=self.attempts.get(tag)
+        if (not last or last["actual"]<n.end or self.ranges[tag] or
+                attempted!=(last["seq"],last["actual"]) or (tag,last["actual"]) in self.invalid):
             n.gaps.append((tag,"final meter fence"))
+            # Keep the failed fence's timestamp for audit, never an older proof.
+            last=(dict(seq=attempted[0],actual=attempted[1],invalid=True,pending=None)
+                  if attempted else None)
         elif any(row[3] for row in last["pending"]) or any(v["outstanding"] for v in final.values()):
             n.faults.append((tag,None,"unsettled application bytes"))
         self.watermarks[tag]=dict(D=d,final=final,D_sample=sample,settled=last,crossings=self.crossings[tag])

@@ -99,7 +99,7 @@ class Replay(TestCase):
             n.seals[role]=dict(through=n.end+1)
             e.stopped.add(tag)
         e.take("relay",[1,T+1000000,"offer","relay",{"connection":1,"job":[2,30,0],"n":16416,"class":"visual"}])
-        for j in range(200):
+        for j in range(201):
             t=T+2000000+j*10000
             data=dict(connection=1,scheduled=t,actual=t,inventory=False,missed=0,duplicate=False,
                 lost=0,cwnd=1,delta=[int(j==99)]+[0]*15,pending=[[16416,0,0,16416,1],[0]*5,[0]*5])
@@ -108,6 +108,8 @@ class Replay(TestCase):
             except ValueError as exc:
                 n.faults.append(("relay",j,str(exc)))
             e.take("relay",[203+j,t,"writer_interval","relay",dict(connection=1,actual=t,classes=[[0]*3]*3)])
+            e.take("v0",[2+j,t,"stats","v0",dict(data,delta=[0]*16,pending=[[0]*5]*3)])
+            e.take("v0",[203+j,t,"writer_interval","v0",dict(connection=1,actual=t,classes=[[0]*3]*3)])
         link=dict(queue=[(2000000,1),(3000000,1)],serviced=[(2000000,1615000),(3000000,1615000)])
         windows,exercise=e.pressure(link)
         self.assertIn("block counters",[x[-1] for x in n.faults],"counter fault")
@@ -117,8 +119,11 @@ class Replay(TestCase):
         self.assertIn("unverified",windows[2]["label"])
         e.traffic_samples[TAG].remove(T+3000000)
         self.assertFalse(e.pressure(link)[1],"interval gap")
+        self.assertEqual(e.pressure(link)[0][3]["stats"]["n"],99,"interval bin")
         e.traffic_samples[TAG].add(T+3000000)
         e.reject_bin("relay",[0,T,"stats","relay",dict(connection=1,actual=T+3000000)])
+        self.assertIn((TAG,T+3000000),e.settlement.invalid,"quarantine rejected stats")
+        e.settlement.invalid.clear()
         self.assertFalse(e.pressure(link)[1],"rejected bin")
         e.bad_bins.clear()
         e.settlement.invalid.add((TAG,T+3000000))
@@ -183,8 +188,8 @@ class Replay(TestCase):
         self.assertEqual(r["schedule_to_read_us"]["p50"],100,"schedule age")
         self.assertEqual(r["send_to_read_us"]["p50"],70,"send age")
         self.assertEqual(r["send_to_commit_us"]["p50"],75,"commit age")
-        self.assertEqual(r["offer_to_send_us"]["p50"],15,"FIFO age")
-        self.assertEqual(r["generation_to_send_us"]["p50"],28,"generation age")
+        self.assertEqual(r["offer_to_send_us"]["p50"],20,"FIFO age")
+        self.assertEqual(r["generation_to_send_us"]["p50"],38,"generation age")
         self.assertEqual(r["previous_read_to_read_us"]["n"],1,"no bridge")
         self.assertEqual(r["send_to_read_us"]["late_audit"][0]["index"],4,"late audit")
         self.assertEqual(r["send_to_read_us"]["missing"],2,"unknown reasons")
@@ -335,9 +340,9 @@ class Entry(TestCase):
                 data={"manifest.json":dict(config=config,stage=name,argv=["inert"]),"schedule.json":[],
                       "endpoints.json":dict(tx=[1],rx=[1]),"checks.json":checks}.get(file,{})
                 immutable(d/file,data)
-        immutable(path/"outcome.json",dict(pin=pin,protocol=protocol,stages=stages,passed=True,
+        immutable(path/"outcome.json",dict(pin=pin,protocol=protocol,stages=stages,passed=True,wall_us=1,
                                           artifacts=lite.entry.artifacts(path,stages)))
-        with patch.object(lite,"a6",return_value=(None,link,suite)):
+        with patch.object(lite,"a6",return_value=(None,link,suite)),patch.object(lite.entry,"verify_traffic"):
             self.assertEqual(lite.qualification(self.root,pin),0,"verified suite")
             self.assertEqual(link.verify.call_count,4,"all four stages")
             link.verify.return_value=({"down":{"n":2},"up":{"n":1}},[])

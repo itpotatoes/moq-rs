@@ -98,7 +98,7 @@ class Evidence:
         self.stages,self.next_obj = {},Counter()
         self.io,self.stopped = defaultdict(set),set()
         self.terms,self.prefix = set(),set()
-        self.stats,self.blocked,self.writes = defaultdict(list),defaultdict(list),defaultdict(list)
+        self.stats,self.writes = defaultdict(list),defaultdict(list)
         self.queued,self.poll_count,self.wait_cancel = Counter(),Counter(),{}
         self.gate_polls,self.physical = defaultdict(list),defaultdict(list)
         self.charges,self.cancel,self.inputs = {},{},{}
@@ -106,6 +106,10 @@ class Evidence:
         self.declared,self.declared_B = set(),Counter()
         self.socket,self.generated,self.unable = {},set(),set()
         self.block_counts=defaultdict(Counter)
+        self.denials=defaultdict(list)
+        self.batches={}
+        self.bad_writes=defaultdict(set)
+        self.bad_jobs=set()
         self.last_write={}
         self.balances=set()
         self.proxy={}
@@ -133,16 +137,34 @@ class Evidence:
         self.fin={}
         self.eof={}
         self.writer_end={}
+        self.drain_resets={}
+        self.peer_drains={}
+        self.drain_stops=set()
+        self.short_drains=set()
 
     def reject_bin(self,role,row):
-        _,_,kind,_,x=row
+        _,at,kind,_,x=row
         if not isinstance(x,dict) or type(x.get("connection")) is not int:
             return
         tag=role,x["connection"]
         if kind in ("stats","writer_interval","pending_range") and type(x.get("actual")) is int:
             self.bad_bins.add((tag,x["actual"]))
+            if kind=="stats":
+                self.settlement.quarantine(tag,x["actual"])
+        if kind in ("poll","poll_totals") and x.get("alias") in (0,1,66):
+            key=(tag[1],x["alias"],x.get("group"),x.get("object"))
+            if all(type(i) is int for i in key):
+                self.bad_jobs.add(key)
+                self.invalidate_polls(tag,self.totals.get(key,()),at)
         if kind in ("quinn_branch","pending_range"):
             self.bad_batch.add(tag)
+
+    def invalidate_polls(self,tag,polls,at):
+        first=min((p["start"] for p in polls if type(p.get("start")) is int),default=at)
+        for second in range(4):
+            a=self.n.ctx.t0_us+second*1000000
+            if first<a+1000000 and at>=a:
+                self.bad_writes[tag].add(second)
 
     def take(self, role, row):
         seq, at, kind, scope, x = row
@@ -227,7 +249,11 @@ class Evidence:
                 require(x["done"][1]!=5,"expired")
                 require(x["done"][1]!=18,"invalid content")
                 require(x["done"][1] in (2,3,4),"unexpected Done")
-            if x["received"]<x["expected"] or not x.get("done") or x["done"][1]!=2:
+            if x.get("drain_stream") is not None:
+                sid=integer(x["drain_stream"])
+                require(at>n.end and n.readers[tag,sid]==(c,66,0),"drain suffix identity")
+                self.short_drains.add((tag,sid))
+            elif x["received"]<x["expected"] or not x.get("done") or x["done"][1]!=2:
                 require(x.get("done") and x["done"][1]!=2,"short report stream")
                 if tag not in self.terminal_at:
                     n.gaps.append((tag,"unproved cancellation"))
@@ -338,8 +364,12 @@ class Evidence:
             self.terms.add(raw)
             if x.get("drain_stop"):
                 require(at>n.end and x["cursor"]==self.input_bytes[raw],"drain cursor")
+                self.drain_stops.add(raw)
                 self.terminal_errors.add(raw)
                 n.terminal.append((role,at,"drain stop"))
+            if x.get("peer_reset"):
+                require(raw in self.drain_stops and not x.get("error"),"unproved drain reset")
+                self.peer_drains[raw]=(at,x["cursor"])
             if x.get("error"):
                 self.terminal_errors.add(raw)
                 n.terminal.append((role,at,"stream failure"))
@@ -391,7 +421,7 @@ class Evidence:
                 self.physical[key].append((stage,x["start"],x["end"],x["cursor"],x["accepted"]))
         elif kind=="poll_totals":
             key=c,x["alias"],x["group"],x["object"]
-            polls=self.totals.pop(key,[])
+            polls=self.totals.get(key,[])
             data=x["data"]
             require(polls and data["calls"]==len(polls) and data["bytes"]==sum(p["accepted"] for p in polls)
                     and data["positive"]==sum(p["accepted"]>0 for p in polls)
@@ -409,6 +439,7 @@ class Evidence:
             require(duration<=integer(data["wait_us"])<=duration+(at-wait if wait is not None else 0),"wait duration")
             for field,p in (("first",polls[0]),("last",polls[-1])):
                 require(data[field]==[p["poll"],p["start"],p["end"]],"poll stamps")
+            del self.totals[key]
         elif kind=="writer_interval":
             require(x["classes"]==self.intervals.pop(tag,[[0,0,0] for _ in range(3)]),"writer interval")
             self.traffic_samples[tag].add(x["actual"])
@@ -441,6 +472,9 @@ class Evidence:
             if kind=="fin":
                 require(x["ok"] is True,"failed FIN")
             elif raw in n.writers:
+                if x.get("code")==0x10d:
+                    require(n.end<x["issued"]<=at and x["reset"] is True,"invalid drain reset")
+                    self.drain_resets[raw]=(x["issued"],x["cursor"])
                 key=(*n.writers[raw],x["object"])
                 if key[1] not in (0,1,66):
                     self.queued[tag]-=self.outstanding.pop(key,0)
@@ -461,7 +495,7 @@ class Evidence:
             t,poll,op,_,_,_,mask,_=x["event"]
             if op==5:
                 causes=[name for i,name in enumerate(("conn","stream","local","cc","pacing")) if mask>>i&1]
-                self.blocked[tag].append((t-n.ctx.t0_us,causes))
+                self.denials[tag].append((integer(t)-n.ctx.t0_us,causes))
                 for i in range(5):
                     self.block_counts[tag][i]+=(mask>>i)&1
                 self.block_counts[tag][5]+=int(mask.bit_count()>1)
@@ -470,7 +504,14 @@ class Evidence:
             counters=self.block_counts.pop(tag,Counter())
             complete=tag not in self.bad_batch
             self.bad_batch.discard(tag)
+            # This closes the preceding interval. A branch can belong to a
+            # different second from this summary or its writer_interval.
+            batch=tag,x["actual"]
+            events=self.denials.pop(tag,[])
+            self.batches[batch]=(False,events)
             require(x["delta"][:7]==[counters[i] for i in range(7)],"block counters")
+            valid=complete and meter_ok and not x["lost"] and not x["missed"] and not x["duplicate"] and x.get("cwnd",0)>0
+            require(all(t+n.ctx.t0_us<=x["actual"] for t,_ in events),"future denial")
             if x.get("inventory") is False:
                 require((x["scheduled"]-n.ctx.t0_us)%10000==0 and x["scheduled"]<=x["actual"]<=at,
                         "sample alignment")
@@ -478,7 +519,8 @@ class Evidence:
                 require(sum(pending[:3])==pending[3] and all(integer(v)>=0 for v in pending),"pending decomposition")
                 require(self.queued[tag]==pending[0],"writer queue snapshot")
                 self.stats[tag].append((x["scheduled"]-n.ctx.t0_us,x["actual"]-n.ctx.t0_us,pending[3],
-                    complete and meter_ok and not x["lost"] and not x["missed"] and not x["duplicate"] and x.get("cwnd",0)>0))
+                    valid))
+            self.batches[batch]=(valid,events)
         elif kind=="generator":
             key=(c,*x["job"])
             require(key in n.objects and n.sender(key)==role and key not in self.generated and
@@ -496,6 +538,15 @@ class Evidence:
 
     def audit(self):
         n=self.n
+        for tag,sid in sorted(self.short_drains-self.drain_stops):
+            n.gaps.append(((tag,sid),"missing drain terminal"))
+            self.bad_rx.add(tag)
+        for (tag,sid),(at,cursor) in self.peer_drains.items():
+            peer=(n.role(tag[1]) if tag[0]=="relay" else "relay",tag[1])
+            proof=self.drain_resets.get((peer,sid))
+            if not proof or proof[0]>at or proof[1]<cursor or peer[0] not in n.seals:
+                n.gaps.append(((tag,sid),"unpaired drain reset"))
+                self.bad_rx.add(tag)
         for role in sorted(self.owners):
             if not self.owner_joins[role]:
                 n.gaps.append((role,"missing owner join"))
@@ -580,7 +631,8 @@ class Evidence:
                 n.gaps.append((tag,"incomplete settlement"))
             if tag not in self.control_priority:
                 n.gaps.append((tag,"control priority"))
-            if tag in self.suffix and self.suffix[tag]!=self.ended.get((tag,66)):
+            if tag in self.suffix and self.suffix[tag]!=self.ended.get((tag,66)) and not (
+                    self.suffix[tag] is None and any(t==tag for t,_ in self.short_drains)):
                 n.faults.append((role,tag,"suffix status"))
             decoded=self.control[tag,"decoded"]
             if tag in self.eof:
@@ -629,6 +681,8 @@ class Evidence:
                 n.gaps.append((tag,"io coverage"))
             if any(actual+n.ctx.t0_us not in self.traffic_samples[tag] for _,actual,_,_ in self.stats[tag]):
                 n.diagnostics.append((tag,None,"missing writer interval"))
+                if n.ctx.kind=="pressure":
+                    n.gaps.append((tag,"missing writer interval"))
             if tag not in self.socket:
                 n.gaps.append((tag,"socket inventory"))
             for (t,alias),inc in n.bindings.items():
@@ -717,6 +771,24 @@ class Evidence:
 
     def pressure(self,proxy):
         n=self.n
+        epoch=n.ctx.t0_us
+        excluded=self.bad_bins|self.settlement.invalid
+        denied=[]
+        unproved={t//10000 for t,_ in self.denials["relay",1]}
+        # Both the native cumulative check and the closing writer record
+        # must have survived replay before committing the occurrence times.
+        good=defaultdict(Counter)
+        for (owner,actual),(ok,events) in self.batches.items():
+            valid=ok and (owner,actual) not in excluded and actual in self.traffic_samples[owner]
+            if owner==("relay",1):
+                if valid:
+                    denied.extend(events)
+                else:
+                    unproved.update(t//10000 for t,_ in events)
+        for owner,rows in self.stats.items():
+            for s,t,_,ok in rows:
+                if ok and s<=t<s+10000 and t+epoch in self.traffic_samples[owner] and (owner,t+epoch) not in excluded:
+                    good[owner][s]+=1
         def stream(alias):
             tag=("relay" if alias==0 else "v0",1)
             receiver=("v0" if alias==0 else "relay",1)
@@ -725,13 +797,27 @@ class Evidence:
             reads={k[3]:v["read"]-n.ctx.t0_us for k,v in n.marks.items()
                    if k[:3]==(1,alias,0) and "read" in v and "validated" in v}
             through=n.seals.get(tag[0],{}).get("through",0)
-            complete=not any(k[:3]==(1,alias,0) for k in self.totals)
+            for k,polls in self.totals.items():
+                if k[:3]==(1,alias,0) and k not in self.bad_jobs:
+                    self.invalidate_polls(tag,polls,end[0])
+                    n.gaps.append((k,"missing poll totals"))
+            bad=set(self.bad_writes[tag])
+            for sec in range(4):
+                # Include the next left edge which closes the last 10 ms.
+                if any(good[tag][s]!=1 for s in range(sec*1000000,(sec+1)*1000000+1,10000)):
+                    bad.add(sec)
             return dict(connection=1,polls=self.writes[tag,alias],end=end[0]-n.ctx.t0_us,
+                        unproved=bad,diagnostics=n.diagnostics,scope=tag,
                         receipts=reads,covered="live" if receiver in n.coverage else False,reason=end[1],
-                        writer_through=through-n.ctx.t0_us if complete and tag in self.stopped and (tag,sid) in self.end else -1)
+                        writer_through=through-n.ctx.t0_us if tag in self.stopped and (tag,sid) in self.end else -1)
         tag=("relay",1)
         samples=[(s,t,b,ok and t+n.ctx.t0_us in self.traffic_samples[tag]
-                  and (tag,t+n.ctx.t0_us) not in self.bad_bins|self.settlement.invalid)
+                  and (tag,t+n.ctx.t0_us) not in excluded and s//10000 not in unproved)
                  for s,t,b,ok in self.stats[tag]]
-        return pressure_seconds(samples,self.blocked[tag],proxy.get("queue",[]),
-                                proxy.get("serviced",[]),stream(0),stream(66))
+        windows,exercise=pressure_seconds(samples,denied,proxy.get("queue",[]),
+                                         proxy.get("serviced",[]),stream(0),stream(66))
+        for sec,window in windows.items():
+            for name in ("tick","report"):
+                if window[name].get("sequence_error"):
+                    n.gaps.append(((name,sec),"writer sequence"))
+        return windows,exercise

@@ -12,6 +12,7 @@ from i1.pins import REPO
 from i1.plan import create, read_master
 from i1.records import Recorder, AUX
 from i1 import lite_entry as entry
+from i1 import guard
 from i1.schema import limits, parse_role, ports
 
 A6 = REPO/"skew-moq-spike/a6_main"
@@ -49,7 +50,7 @@ def pin():
 
 def suite_pin():
     files=(BIN/"a5_ratecap", A6/"qualify.py", A6/"link.py", A6/"design.py",
-           REPO/"i1_lite.py", REPO/"i1/lite.py", REPO/"i1/lite_entry.py", Path(sys.executable).resolve())
+           REPO/"i1_lite.py", REPO/"i1/lite.py", REPO/"i1/lite_entry.py", REPO/"i1/guard.py", Path(sys.executable).resolve())
     return {str(p):entry.sha(p) for p in files}
 
 
@@ -70,6 +71,11 @@ def qualification(root, expected):
 
 
 def qualify(root):
+    return guard.run(root,"qualify",lambda:_qualify(root))
+
+
+def _qualify(root):
+    start=now()
     entry.authorize(root,"qualify",digest(encode(pin())))
     _, _, suite = a6()
     expected = suite_pin()
@@ -83,11 +89,15 @@ def qualify(root):
     files = {}
     try:
         for name in suite.STAGES:
+            guard.clear(guard.PORTS)
             suite.stage(name)
+            guard.clear(guard.PORTS)
             files.update(entry.artifacts(suite.ROOT,[name]))
             stages.append(name)
     finally:
-        immutable(suite.ROOT/"outcome.json", dict(pin=expected, stages=stages, passed=len(stages)==4,
+        elapsed=now()-start
+        immutable(suite.ROOT/"outcome.json", dict(pin=expected, stages=stages, wall_us=elapsed,
+            passed=len(stages)==4 and elapsed<guard.WALL_US,
             protocol=protocol,artifacts=files))
 
 
@@ -221,6 +231,10 @@ class Children:
 
 
 def launch(root, slot):
+    return guard.run(root,slot,lambda:_launch(root,slot))
+
+
+def _launch(root, slot):
     old, _, _ = a6()
     build = pin()
     identity = digest(encode(build))

@@ -70,6 +70,7 @@ class Native:
         self.live_tasks = set()
         self.snap_times = defaultdict(set)
         self.diagnostics = []
+        self.loaded=set()
         from i1.evidence import Evidence
         self.evidence = Evidence(self)
 
@@ -86,6 +87,7 @@ class Native:
             self.counts[role, c, "D"][label] += n
 
     def load(self, path, role):
+        self.loaded.add(role)
         def receive(row):
             try:
                 self.evidence.take(role,row)
@@ -122,6 +124,13 @@ class Native:
     def read(self, role, row):
         seq, at, kind, scope, x = row
         require(role == scope and role in self.port, "role")
+        if kind=="tick_generation":
+            key=(1,0,0,x["index"]) if self.ctx.kind=="pressure" else (0,1,0,x["index"])
+            require(role==self.sender(key) and x["scheduled"]==self.objects[key]["schedule_us"]
+                    and integer(x["slip"])==at-x["scheduled"],"tick generation stamp")
+            self.stamp(key,"generation",at,seq)
+            self.marks[key]["generation_slip_us"]=x["slip"]
+            return
         if kind == "validated" and role == "relay":
             i, tier = x["key"]
             key = (0, 1+2*tier, i if tier else 0, 0 if tier else i)
