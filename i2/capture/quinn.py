@@ -15,6 +15,7 @@ BASE["endpoint.rs"] = "3e24fe2f9ff4202b4dbdc47810a59287dfc5a148c4a2bcef146165472
 OBSERVER = """
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 static I2: AtomicBool = AtomicBool::new(false);
+static ORDER:AtomicU64=AtomicU64::new(1);
 static NEXT: AtomicU64 = AtomicU64::new(1);
 // A role owns at most four sessions. Preserve unflushed branches at actual
 // destruction, including control, handshake and close. No IO or async work.
@@ -27,6 +28,11 @@ impl ConnectionStats {
         Self::i1_clock(clock);
         I2.store(true,Ordering::Release);
         true
+    }
+    /// Shared with the journal while the application meter lock is held.
+    pub fn i2_order()->u64 {
+        if !I2.load(Ordering::Acquire){return 0;}
+        ORDER.fetch_add(1,Ordering::SeqCst)
     }
     /// Collect once after dropping all sessions and joining the runtime.
     pub fn i2_disposals()->(Vec<Tail>,u64) {
@@ -77,6 +83,7 @@ PROBE = """
         self.send_window=1024;
         let mut stream=super::SendStream{id,state:self,pending:&mut pending,conn_state:&state};
         stream.write(&[0;90]).unwrap();
+        stream.finish().unwrap();
         let mut buf=Vec::new();
         let m=self.write_stream_frames(&mut buf,1200,true);
         let frame=m.iter().find(|x|x.id==id).unwrap().clone();
@@ -88,6 +95,8 @@ PROBE = """
 EDITS = {
     "connection/stats.rs": [
         ("pub(crate) struct Observation {", "pub(crate) struct Observation {\n    id:u64,udp:[u64;4],"),
+        ("value, rows.len() as u64]);",
+         "value, (ConnectionStats::i2_order()<<16) | rows.len() as u64]);"),
         ("type Branch = [u64; 8];", "type Branch = [u64; 8];\n"+OBSERVER),
     ],
     "connection/streams/state.rs": [
@@ -98,9 +107,9 @@ EDITS = {
          "    receive_window_shrink_debt: u64,\n    pub(crate) i1: crate::connection::stats::Observation,\n}"),
         ("i1: Default::default(),", "i1: crate::connection::stats::Observation::i2_new(),"),
         ("impl StreamsState {", "impl StreamsState {"+PROBE),
-        ("let (offsets, encode_length) = stream.pending.poll_transmit(max_buf_size);",
-         """let (offsets, encode_length) = stream.pending.poll_transmit(max_buf_size);
-            self.i1.i2(7,id.into(),offsets.start,offsets.end,0);"""),
+        ("let meta = frame::StreamMeta { id, offsets, fin };",
+         """self.i1.i2(7,id.into(),offsets.start,offsets.end,fin as u64);
+            let meta = frame::StreamMeta { id, offsets, fin };"""),
         ("stream.pending.retransmit(frame.offsets);",
          """self.i1.i2(8,frame.id.into(),frame.offsets.start,frame.offsets.end,frame.fin as u64);
         stream.pending.retransmit(frame.offsets);"""),

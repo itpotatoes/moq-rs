@@ -83,6 +83,7 @@ def dependency(items):
                 run("cargo", "build", "--offline", "--locked", "-p", "quinn-proto")
                 run("rustc", "--edition", "2021", "-L", "dependency="+str(target/"deps"),
                     "--extern", "quinn_proto="+str(target/"libquinn_proto.rlib"),
+                    "--extern", "rustls="+str(next((target/"deps").glob("librustls-*.rlib"))),
                     "i2/tests/capture/probe.rs", "-o", "probe")
                 p = subprocess.run([dest/"probe"], cwd=dest, capture_output=True, text=True)
                 if mutant:

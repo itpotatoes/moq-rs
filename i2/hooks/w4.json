@@ -280,7 +280,7 @@
     {
       "id": "w4_socket_order",
       "path": "moq-native-ietf/src/i1_socket.rs",
-      "line": 67,
+      "line": 68,
       "matches": 1,
       "occurrence": 0,
       "before": "at<w.last || ",
@@ -305,7 +305,7 @@
     {
       "id": "w4_disposal",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 103,
+      "line": 115,
       "matches": 1,
       "occurrence": 0,
       "before": "ids.insert(id)",
@@ -330,7 +330,7 @@
     {
       "id": "w4_tail",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 104,
+      "line": 116,
       "matches": 1,
       "occurrence": 0,
       "before": "rows.chunks(6)",
@@ -355,7 +355,7 @@
     {
       "id": "w4_quinn_append",
       "path": "i2/capture/quinn.py",
-      "line": 114,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(6,self.id",
@@ -380,7 +380,7 @@
     {
       "id": "w4_quinn_send",
       "path": "i2/capture/quinn.py",
-      "line": 103,
+      "line": 111,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(7,id.into()",
@@ -405,7 +405,7 @@
     {
       "id": "w4_quinn_retry",
       "path": "i2/capture/quinn.py",
-      "line": 105,
+      "line": 114,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(8,frame.id",
@@ -430,7 +430,7 @@
     {
       "id": "w4_quinn_ack",
       "path": "i2/capture/quinn.py",
-      "line": 107,
+      "line": 116,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(9,id.into()",
@@ -455,7 +455,7 @@
     {
       "id": "w4_quinn_reset",
       "path": "i2/capture/quinn.py",
-      "line": 117,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(10,self.id",
@@ -480,7 +480,7 @@
     {
       "id": "w4_quinn_observer",
       "path": "i2/capture/quinn.py",
-      "line": 55,
+      "line": 61,
       "matches": 1,
       "occurrence": 0,
       "before": "s.record(12,s.id",
@@ -505,7 +505,7 @@
     {
       "id": "w4_quinn_disposal",
       "path": "i2/capture/quinn.py",
-      "line": 43,
+      "line": 49,
       "matches": 1,
       "occurrence": 0,
       "before": "if self.id == 0 {return;}",
@@ -530,7 +530,7 @@
     {
       "id": "w4_quinn_overflow",
       "path": "i2/capture/quinn.py",
-      "line": 46,
+      "line": 52,
       "matches": 1,
       "occurrence": 0,
       "before": "end.0.len() >= 4",
@@ -2305,19 +2305,19 @@
     {
       "id": "w4_quinn_initial_rx",
       "path": "i2/capture/quinn.py",
-      "line": 138,
+      "line": 147,
       "matches": 1,
       "occurrence": 0,
       "before": "conn.i2_initial(incoming.i2_datagram_len);",
       "after": "conn.i2_initial(0);",
-      "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_delta",
-      "reason": "first datagram wiring",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn initial rx",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.capture.test_capture.Capture.test_delta",
-        "input_or_action": "first datagram wiring",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn initial rx",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2330,19 +2330,19 @@
     {
       "id": "w4_quinn_wire_length",
       "path": "i2/capture/quinn.py",
-      "line": 137,
+      "line": 146,
       "matches": 1,
       "occurrence": 0,
       "before": "i2_datagram_len:datagram_len",
       "after": "i2_datagram_len:0",
-      "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_delta",
-      "reason": "bind original datagram length",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn wire length",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.capture.test_capture.Capture.test_delta",
-        "input_or_action": "bind original datagram length",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn wire length",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2868,6 +2868,206 @@
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_press_exposure",
         "input_or_action": "actual poll submission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_enable",
+      "path": "i2/capture/quinn.py",
+      "line": 29,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "I2.store(true",
+      "after": "I2.store(false",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn enable",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn enable",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_tag",
+      "path": "i2/capture/quinn.py",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "i2(11,0,0,len",
+      "after": "i2(15,0,0,len",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn tag",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn tag",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_length",
+      "path": "i2/capture/quinn.py",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len as u64,1);",
+      "after": "0,1);",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn length",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn length",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_double",
+      "path": "i2/capture/quinn.py",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.streams.i1.i2(11,0,0,len as u64,1);",
+      "after": "self.streams.i1.i2(11,0,0,len as u64,1);self.streams.i1.i2(11,0,0,len as u64,1);",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn double",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn double",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_rx_tail",
+      "path": "i2/capture/quinn.py",
+      "line": 137,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "                    self.streams.i1.i2_udp(&self.stats);\"\"\"),",
+      "after": "                    /* lost */\"\"\"),",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn rx tail",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn rx tail",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_tx_tail",
+      "path": "i2/capture/quinn.py",
+      "line": 138,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "indent+\"self.streams.i1.i2_udp(&self.stats);\"",
+      "after": "indent+\"/* lost */\"",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn tx tail",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn tx tail",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_fin",
+      "path": "i2/capture/quinn.py",
+      "line": 111,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "offsets.end,fin as u64",
+      "after": "offsets.end,0",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn fin",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn fin",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_quinn_order",
+      "path": "i2/capture/quinn.py",
+      "line": 99,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ConnectionStats::i2_order()<<16",
+      "after": "0u64<<16",
+      "control_keys": "quinn",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "quinn order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "quinn order",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
