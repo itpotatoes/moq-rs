@@ -786,3 +786,33 @@ async fn terminal_source_clock(){
         }
     }
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn tick_waits_for_meter_inside_admission() {
+    use std::sync::atomic::AtomicU64;
+    use sub::tests::D;
+    static CLOCK:AtomicU64=AtomicU64::new(D);
+    let (_client,server)=super::loopback::endpoints().await;
+    let link=Observer::new(1,||CLOCK.load(Ordering::SeqCst),Arc::new(|_|{}))
+        .link(true,Some(0),server.remote_address(),D).unwrap();
+    link.configure_i2(sub::Profile::Sub(sub::Start::LargestObject)).unwrap();
+    link.native.set(server).unwrap();
+    let meter=link.meter.lock().unwrap();
+    let peer=link.clone();
+    let writer=std::thread::spawn(move ||{
+        let mut out=Output{totals:Default::default(),link:peer,alias:0,key:None,stream:None,
+            offset:0,ordinal:0,waiting:None,class:"tick",group:0};
+        let mut called=false;
+        let result=out.poll::<()>(Stage::Open,1,|_|{called=true;Poll::Pending});
+        !called && matches!(result,Poll::Ready(Err(_)))
+    });
+    let limit=std::time::Instant::now()+std::time::Duration::from_secs(2);
+    while !link.admission_busy() && std::time::Instant::now()<limit {std::thread::yield_now();}
+    let guarded=link.admission_busy();
+    CLOCK.store(D+1,Ordering::SeqCst);
+    drop(meter);
+    let denied=writer.join().unwrap();
+    assert!(guarded,"tick took meter before admission guard");
+    assert!(denied,"tick did not recheck D after meter wait");
+}

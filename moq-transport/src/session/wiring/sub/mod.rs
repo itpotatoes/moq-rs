@@ -284,3 +284,10 @@ impl Link {
             !self.rx.lock().unwrap().get(&0).is_some_and(|tick|tick.life.ids.contains(&raw))
     }
 }
+
+#[cfg(test)]
+impl Link {
+    pub(super) fn admission_busy(&self)->bool {
+        matches!(self.port(true).unwrap().state.try_lock(),Err(std::sync::TryLockError::WouldBlock))
+    }
+}
