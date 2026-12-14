@@ -1,7 +1,7 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
-from collections import Counter, defaultdict
+from collections import Counter
 
-from i1.gate_replay import ViewerReplay, reconcile
+from i1.gate_replay import Source, ViewerReplay, reconcile
 from i1.common import D, TIMELY, g
 
 
@@ -266,7 +266,11 @@ def audit_gates(script, observed, *, journal=None):
         errors.append("scope")
     viewers = [ViewerReplay(run, v, t0, drain, {k:n for w,k,n in planned if v == w})
                for v in range(3)]
-    stores = defaultdict(dict)
+    stores = {k:Source(n, t0+g(k[0])) for _,k,n in planned}
+    if any(stores[k].size != n for _,k,n in planned):
+        errors.append("source_size")
+    if observed.get("errors"):
+        errors.append("adapter_rejection")
     if observed.get("stores") != len({k for _,k,_ in planned}):
         errors.append("copies")
     steps = observed.get("steps", [])

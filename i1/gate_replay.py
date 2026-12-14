@@ -4,10 +4,49 @@ The adapter's successful prefix and framing span one and four bytes. These
 are test writer lengths only. No wire encoding or live recorder is assumed.
 """
 from collections import Counter, defaultdict, deque
+from dataclasses import dataclass, replace
 
 from i1.common import TIMELY, g
 
 POLL = {"open":"Open", "write":"Prefix", "frame":"Framing", "application":"Application"}
+
+
+@dataclass(frozen=True)
+class Source:
+    """One writer per key. Observers do not advance the source clock."""
+    size: int
+    last: int
+    used: int = 0
+    read: int | None = None
+    valid: int | None = None
+    failed: int | None = None
+
+    def transition(self, op, at):
+        if op == "attach":
+            ready = self.failed if self.failed is not None else self.valid
+            if ready is None:
+                raise ValueError("missing_ingress")
+            if at < ready:
+                raise ValueError("ingress_order")
+            return self
+        if at < self.last:
+            raise ValueError("ingress_order")
+        if op == "reset":
+            failed = at if self.read is None and self.failed is None else self.failed
+            return replace(self, last=at, failed=failed)
+        if self.valid is not None or self.failed is not None:
+            raise ValueError("ingress_order")
+        if op == "validate":
+            if self.read is None:
+                raise ValueError("ingress_order")
+            return replace(self, last=at, valid=at)
+        if op not in ("partial", "complete", "visual"):
+            raise ValueError("source_operation")
+        used = self.used + (1 if op == "partial" else self.size)
+        if used > self.size:
+            raise ValueError("ingress_order")
+        return replace(self, last=at, used=used, read=at if used == self.size else None,
+                       valid=at if op == "visual" else None)
 
 
 def reconcile(planned, rows, actions):
@@ -196,6 +235,7 @@ class ViewerReplay:
         if (c["valid"] is not None or c["failed_at"] is not None or
                 (failure is None and not self.t0+g(k[0]) <= complete <= valid)):
             self.errors.append("ingress_order")
+            return
         c.update(complete=complete, valid=valid, failed_at=failure)
         self.resolve(k)
 
@@ -260,24 +300,16 @@ class ViewerReplay:
         elif op in POLL:
             polled = self.poll(k, op, at, e.get("end", at), e.get("n", 0))
         elif op != "timer":
-            # Store is shared across viewers. A late attach carries the original
-            # read time and a separate viewer availability time.
-            store = stores[k]
-            if op in ("complete", "visual"):
-                store["read"] = at
-            if op in ("validate", "visual"):
-                store["valid"] = at
-            if op == "reset" and "read" not in store:
-                store["reset"] = at
-            if "reset" in store:
-                self.ingress(k, None, None, at)
-            elif "valid" in store and c["valid"] is None:
-                if not store.get("read", at+1) <= store["valid"] <= at:
-                    self.errors.append("ingress_order")
-                else:
-                    self.ingress(k, store["read"], at)
-            elif op == "attach":
-                self.errors.append("missing_ingress")
+            old = stores[k]
+            try:
+                source = old.transition(op, at)
+            except ValueError as error:
+                self.errors.append(str(error))
+            else:
+                stores[k] = source
+                if op == "attach" or (old.valid, old.failed) != (source.valid, source.failed):
+                    # Availability is viewer-local. Read and failure stamps are source facts.
+                    self.ingress(k, source.read, at if source.valid is not None else None, source.failed)
         return dict(state=c, join=self.joins[k[0]], polled=polled, jobs=len(self.jobs),
                     waiting=self.balance(), result=self.disposition(k, at > self.drain))
 

@@ -22,16 +22,16 @@ fn reset_before_completion_and_late_registration() -> Result<()> {
     partial.append(&[19; 40], 100_010)?;
     assert!(partial.result().is_none());
     assert!(partial.validate(100_011, |_| true).is_err());
-    partial.reset();
-    assert!(matches!(partial.result(), Some(Err("ingress_incomplete"))));
+    partial.reset(100_010)?;
+    assert!(matches!(partial.result(), Some(Err(f)) if f.cause == "ingress_incomplete"));
     assert!(partial.append(&[19], 100_012).is_err());
 
     let mut source = Ingress::new(key, SIZE)?;
     source.append(&[19; 40], 100_010)?;
     source.append(&[19; SIZE - 40], 100_012)?;
-    source.reset();
+    source.reset(100_012)?;
     source.validate(100_013, |bytes| bytes.iter().all(|&b| b == 19))?;
-    source.reset();
+    source.reset(100_013)?;
     assert!(source.validate(100_014, |_| true).is_err());
     let mut viewers = [Gate::new(0, D), Gate::new(0, D)];
     for (v, gate) in viewers.iter_mut().enumerate() {
@@ -178,9 +178,31 @@ fn failure_after_d_is_only_cleanup() -> Result<()> {
     gate.freeze(0, 5, &[1])?;
     gate.anchor(0, 10)?;
     gate.advance(D + 1)?;
-    gate.ingress(key, D + 2, Err("ingress_incomplete"))?;
+    let mut source = Ingress::new(key, SIZE)?;
+    source.reset(D + 2)?;
+    gate.ingress(key, D + 2, source.result().unwrap())?;
     assert_eq!(gate.get(key)?.failed_at, Some(D + 2));
     assert_eq!(gate.disposition(key, true)?, "drain_stop");
     assert_eq!(gate.disposition(key, false)?, "unknown");
+    Ok(())
+}
+
+#[test]
+fn failure_is_bound_to_source_and_original_time() -> Result<()> {
+    let key = (0, 1);
+    let mut gate = Gate::new(0, D);
+    gate.register(key, SIZE)?;
+    gate.register((0, 2), SIZE)?;
+    let mut source = Ingress::new(key, SIZE)?;
+    source.append(&[19], 9)?;
+    assert!(source.reset(8).is_err());
+    source.reset(100)?;
+    source.reset(110)?;
+    assert!(gate.ingress(key, 12, source.result().unwrap()).is_err());
+    assert!(gate.ingress((0, 2), 110, source.result().unwrap()).is_err());
+    assert_eq!(gate.get(key)?.failed_at, None);
+    gate.ingress(key, 101, source.result().unwrap())?;
+    assert_eq!(gate.get(key)?.failed_at, Some(100));
+    assert!(gate.ingress(key, 102, source.result().unwrap()).is_err());
     Ok(())
 }

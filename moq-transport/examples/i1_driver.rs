@@ -65,19 +65,30 @@ fn run(script:Script) -> Result<Value> {
                     "partial"|"complete"|"visual"|"reset"|"validate"|"attach"=>{
                         let store=stores.get_mut(&key).ok_or("unknown object")?;
                         let size=gate.get(key)?.size;
+                        let published = store.result().is_some();
                         match e.op.as_str() {
                             "partial"=>{store.append(&[19],at)?;},
                             "complete"|"visual"=>{store.append(&vec![19;size],at)?;},
-                            "reset"=>store.reset(),
+                            "reset"=>store.reset(at)?,
                             _=>{}
                         }
                         if matches!(e.op.as_str(),"validate"|"visual") {
                             store.validate(at,|b|b.iter().all(|&x|x==19))?;
                         }
-                        if e.op == "reset" && gate.get(key)?.valid.is_some() {
-                            gate.advance(at)?;
-                        } else if let Some(result)=store.result() {gate.ingress(key,at,result)?;}
-                        else {gate.advance(at)?;}
+                        if e.op == "attach" {
+                            let attached = store.result().ok_or("missing ingress")
+                                .and_then(|result| gate.ingress(key,at,result));
+                            if let Err(reason) = attached {
+                                // Keep the accepted prefix for independent replay. No final
+                                // inventory exists for an aborted fixture.
+                                return Ok(json!({"errors":[reason],"steps":steps,"final":[],
+                                                 "logs":[],"stores":stores.len()}));
+                            }
+                        } else if published {
+                            gate.advance(at)?; // reset after a terminal result is audit-only
+                        } else if let Some(result) = store.result() {
+                            gate.ingress(key,at,result)?;
+                        } else {gate.advance(at)?;}
                     }
                     op=>{
                         let kind=match op {

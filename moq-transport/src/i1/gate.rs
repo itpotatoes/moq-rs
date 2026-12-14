@@ -14,8 +14,21 @@ pub struct Ingress {
     key: Key,
     size: usize,
     buf: Vec<u8>,
+    last: u64,
     complete: Option<u64>,
-    terminal: Option<Result<Validated>>,
+    terminal: Option<IngressResult>,
+}
+
+pub type IngressResult = std::result::Result<Validated, Failure>;
+
+/// The source owns both terminal transitions. A viewer cannot manufacture
+/// a failure or substitute its own attachment time for the source timestamp.
+#[derive(Clone)]
+pub struct Failure {
+    key: Key,
+    size: usize,
+    at: u64,
+    pub cause: &'static str,
 }
 
 #[derive(Clone)]
@@ -29,33 +42,45 @@ pub struct Validated {
 impl Ingress {
     pub fn new(key: Key, size: usize) -> Result<Self> {
         if !(33..=262144).contains(&size) {return Err("declared visual length");}
-        Ok(Self {key, size, buf:Vec::with_capacity(size), complete:None, terminal:None})
+        Ok(Self {key, size, buf:Vec::with_capacity(size), last:0, complete:None, terminal:None})
     }
     pub fn append(&mut self, bytes: &[u8], stamp: u64) -> Result<()> {
         if self.terminal.is_some() || self.complete.is_some() || bytes.len() > self.size-self.buf.len() {
             return Err("invalid ingress span");
         }
+        self.advance(stamp)?;
         self.buf.extend_from_slice(bytes);
         if self.buf.len() == self.size {self.complete = Some(stamp);}
         Ok(())
     }
     pub fn validate(&mut self, stamp: u64, attest: impl FnOnce(&[u8])->bool) -> Result<()> {
         let complete = self.complete.ok_or("incomplete")?;
-        if self.terminal.is_some() || stamp < complete {return Err("validation order");}
+        if self.terminal.is_some() {return Err("validation order");}
+        self.advance(stamp)?;
         if !attest(&self.buf) {
-            self.terminal = Some(Err("content"));
+            self.fail("content");
             return Err("content");
         }
         self.terminal = Some(Ok(Validated {key:self.key, bytes:Arc::new(std::mem::take(&mut self.buf)),
                                            complete, valid:stamp}));
         Ok(())
     }
-    pub fn reset(&mut self) {
-        if self.complete.is_none() && self.terminal.is_none() {
-            self.terminal = Some(Err("ingress_incomplete"));
-        }
+    fn advance(&mut self, stamp: u64) -> Result<()> {
+        if stamp < self.last {return Err("source clock regression");}
+        self.last = stamp;
+        Ok(())
     }
-    pub fn result(&self) -> Option<Result<Validated>> { self.terminal.clone() }
+    fn fail(&mut self, cause: &'static str) {
+        self.terminal = Some(Err(Failure {key:self.key, size:self.size, at:self.last, cause}));
+    }
+    pub fn reset(&mut self, stamp: u64) -> Result<()> {
+        self.advance(stamp)?;
+        if self.complete.is_none() && self.terminal.is_none() {
+            self.fail("ingress_incomplete");
+        }
+        Ok(())
+    }
+    pub fn result(&self) -> Option<IngressResult> { self.terminal.clone() }
 }
 
 #[derive(Default, Serialize)]
@@ -290,20 +315,25 @@ impl Gate {
         Ok(())
     }
 
-    pub fn ingress(&mut self, key:Key, now:u64, result:Result<Validated>) -> Result<()> {
+    pub fn ingress(&mut self, key:Key, now:u64, result:IngressResult) -> Result<()> {
+        let c = self.get(key)?;
+        if c.failed_at.is_some() || c.valid.is_some() {return Err("duplicate ingress");}
+        let (source, size, first, ready) = match &result {
+            Ok(v) => (v.key, v.bytes.len(), v.complete, v.valid),
+            Err(f) => (f.key, f.size, f.at, f.at),
+        };
+        if source != key || size != c.size || first < g(self.t0,key.0) || ready > now {
+            return Err("invalid ingress");
+        }
         self.advance(now)?;
         let c = self.clones.get_mut(&key).ok_or("unknown clone")?;
-        if c.failed_at.is_some() || c.valid.is_some() {return Err("duplicate ingress");}
         match result {
             Ok(v) => {
-                if v.key!=key || v.valid>now || v.complete<g(self.t0,key.0) || v.bytes.len()!=c.size {
-                    return Err("invalid ingress");
-                }
                 c.complete=Some(v.complete);
                 c.valid=Some(now);
                 c.data=Some(v);
             },
-            Err(_) => c.failed_at=Some(now),
+            Err(f) => c.failed_at=Some(f.at),
         }
         self.resolve(key,now)
     }
