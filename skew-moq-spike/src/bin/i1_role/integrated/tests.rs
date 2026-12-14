@@ -107,7 +107,7 @@ async fn all_arms()->Result<()>{
         TIME.set(T+1);
         for (v,client) in clients[1..].iter().enumerate(){
             let mut viewer=client.state.as_ref().unwrap().lock().unwrap();
-            checked(viewer.sample(0,7))?;
+            assert_eq!(viewer.sample(0,7),Ok(()),"initial FIFO commitment");
             if arm==Sub && v==0{checked(viewer.decision(0))?;}
             if !matches!(arm,Relay|Fresh){
                 checked(graph.lock().unwrap().viewer(v as u8).unwrap().lock().unwrap().scheduled(0))?;
@@ -130,7 +130,7 @@ async fn all_arms()->Result<()>{
             assert_eq!(count(log,"sub_fifo"),1);
             assert_eq!(count(log,"ReportCommit"),1);
             assert_eq!(count(log,"i2_report_binding"),1);
-            let events=log.lock().unwrap();
+            let events=log.lock().unwrap().clone();
             let first=|kind:&str|events.iter().find(|e|e["kind"]==kind).unwrap();
             assert_eq!(first("sub_fifo")["order"]["seq"],first("ReportCommit")["order"]["seq"],"FIFO ordinal");
             assert_eq!(first("sub_fifo")["order"]["at_us"],first("ReportCommit")["order"]["at_us"],"FIFO clock");
@@ -176,8 +176,8 @@ async fn all_arms()->Result<()>{
                 wait(&logs[0],"ReportCommit",3*(i+1)).await;
             }
             assert_eq!(count(&logs[0],"sub_admission"),35);
-            assert_eq!(logs[0].lock().unwrap().iter().filter(|e|e["kind"]=="sub_offer" &&
-                e["state"]=="eligible").count(),35,"eligible re-entry");
+            let eligible=logs[0].lock().unwrap().iter().filter(|e|e["kind"]=="sub_offer" && e["state"]=="eligible").count();
+            assert_eq!(eligible,35,"eligible re-entry");
         }
         // A terminal writer is an intentional negative control. Sampling must
         // continue with a distinct failure proof for each later opportunity.
