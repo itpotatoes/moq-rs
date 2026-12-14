@@ -30,6 +30,11 @@ name = "i1_role"
 path = "src/bin/i1_role/main.rs"
 required-features = ["i1"]
 
+[[bin]]
+name = "i2_proxy"
+path = "src/bin/i2_proxy/main.rs"
+required-features = ["i1"]
+
 [dependencies]
 moq-transport = { path = "../moq-transport", version = "0.15" }
 moq-native-ietf = { path = "../moq-native-ietf", version = "0.9" }

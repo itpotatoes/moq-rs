@@ -15659,10 +15659,21 @@ mod s3_control_loop_tests {
     /// refusal row, the run fails closed without a sentinel.
     #[tokio::test]
     async fn exp2_p1_target_refused_upstream_after_the_relays_subscribe_ok_fails_closed() {
+        // Keep the 200 ms trigger, with headroom for the 2 s effect timer.
+        check_pending_refusal(37_000, "p1_switch_effect_timeout").await;
+    }
+
+    #[tokio::test]
+    async fn exp2_p1_refused_pending_target_at_report_end_fails_closed() {
+        // The report cutoff now arrives first, with the same pending fault.
+        check_pending_refusal(39_650, "p1_switch_unresolved_at_end").await;
+    }
+
+    async fn check_pending_refusal(elapsed_ms: u64, expected_warning: &str) {
         let case = p1_loop_case_calls(
             "p1-relay-refusal-0x10",
-            now_us() - 39_000_000,
-            39_200,
+            now_us() - elapsed_ms * 1_000,
+            elapsed_ms + 200,
             vec![
                 Call { track: PC_CRITICAL, before: vec![Step::Sleep(100)],
                        answer: Answer::Accept(vec![Step::CloseError(PC_CRITICAL, REQUEST_ERROR_DOES_NOT_EXIST)]) },
@@ -15683,11 +15694,10 @@ mod s3_control_loop_tests {
         assert_eq!(fault[0]["pending"], true);
         assert!(case.rx_events("s3_switch_refused_after_subscribe_ok").is_empty(), "not the non-fatal path");
         assert!(!case.has_sentinel(), "fail closed: no sentinel");
-        // The fault is recorded when the terminal is seen; the run then ends at
-        // the registered effect timeout (first cause), never normally.
+        // Both paths record the terminal before their respective deadline.
         let warning = case.rows.iter()
-            .find(|r| r["role"] == "integrity_warning" && r["kind"] == "p1_switch_effect_timeout")
-            .expect("the effect timeout ends the run");
+            .find(|r| r["role"] == "integrity_warning" && r["kind"] == expected_warning)
+            .expect(expected_warning);
         assert!(fault[0]["t_ended"].as_u64().unwrap() < warning["t_us"].as_u64().unwrap());
         let shutdown = case.rx_events("shutdown");
         assert_eq!(shutdown[0]["ending"], "error");
