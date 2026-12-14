@@ -1,0 +1,62 @@
+"""Separate fixed design pins from the externally reviewed final build pin."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+from i1.common import digest, encode, require
+from i1.pins import DATA, PLAN, REPO
+from i2 import schema as c
+
+FIXED = {
+    PLAN/"I2/I2_SPEC_v3.md": "33954a95d2500e51e0ef4b0e95891a9daa7471319d22b7437cbe97f374060560",
+    PLAN/"I2/readiness/DECISIONS.md": "81d05e8cd9ba212dc24f6f80a5f059a44f0c5d539c10cd57c3134c93a7e89940",
+    PLAN/"I2/readiness/GAP.md": "e5b3b4f9fe82ecb2c9bcb921f678c083feaa5f7bf8ebe7c5be5bdf8abd28b9cb",
+    DATA/"objects.csv": "9457dc406af5092a8113a45c346206136711a3c45c101619b2cde6725b7c4a7b",
+    DATA/"key_numbers.json": "ddcad044f3b053eb1076a9df58002307276aa8d9cb8978821d7a9941bd83cfdd",
+    REPO/"i2/contracts/schema.json": "53d9726127ded552c47f4e124ab3fb0a1fb3c78e0fafc0dd2ac2e751ef49e97e",
+    REPO/"i2/contracts/definitions.json": "ef3a6bd6f8c4d6582219846ba3a851d99b783dfcb85e399a1ade48ddfc47140c",
+    REPO/"i2/contracts/CONTRACT.md": "477a3c7dead84bdd94386665c72ea0fd6faef7e79a0a53b000a9fa8496e2e161",
+}
+
+
+def inputs():
+    require(sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 14),
+            "CPython 3.14")
+    hashes = {p.name: digest(p.read_bytes()) for p in FIXED}
+    require(hashes == {p.name: h for p, h in FIXED.items()}, "design or metadata pin")
+    require(digest(c.Definitions().dumps()) == hashes["definitions.json"], "definition drift")
+    return hashes
+
+
+def inventory(binaries, commands, features):
+    """Offline candidate only. W8 must supply actual executables, preparations and commands."""
+    from i1.launch import inventory as inherited
+    require(all(p.is_relative_to(REPO/"target") and p.resolve() == p and os.access(p, os.X_OK)
+                for p in binaries.values()), "binary path")
+    result = inherited(binaries, commands, features)
+    result["design"] = inputs()
+    result["interpreter"] = str(Path(sys.executable).resolve())
+    result["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    result["tree"] = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"],
+                                              cwd=REPO, text=True).strip()
+    paths = [REPO/"a6_prepare.py", REPO/"i1_lite.py", *REPO.glob("i2*.py")]
+    for name in ("i2", "skew-moq-spike"):
+        paths.extend(p for p in (REPO/name).rglob("*")
+                     if p.suffix in {".rs", ".toml", ".py", ".json", ".md"})
+    for p in sorted(paths):
+        require(p.resolve() == p, "source path")
+        result["files"][str(p.relative_to(REPO))] = digest(p.read_bytes())
+    return result
+
+
+def verify(binaries, commands, features, reviewed_sha256):
+    current = inventory(binaries, commands, features)
+    require(digest(encode(current)) == reviewed_sha256, "reviewed inventory drift")
+    return current
+
+
+def exposure(actor, evidence):
+    """This builder's design access only. Preserve unknown global disclosure chronology."""
+    return c.Exposure(inputs()["I2_SPEC_v3.md"], actor, "no", "unknown", False,
+                      "no", "no", evidence)
