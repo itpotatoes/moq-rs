@@ -201,7 +201,9 @@ def decide(rows, vetoed):
         if last["status"] == "retry":
             return dict(state, next=("hold", n))
         if last["status"] == "pass":
-            if n in (3, 4) and lifecycle > LIFECYCLE_WALL_US:
+            # Both lifecycle cases together within 120 s wall (four connections per start).
+            first = sum(r["elapsed_us"] for r in results.get(3, ()))
+            if (n == 3 and first > LIFECYCLE_WALL_US) or (n == 4 and lifecycle > LIFECYCLE_WALL_US):
                 return dict(state, next=("hold", n))
             continue
         if last["status"] == "pending" and n == 6 and last["entry"] == "yes" and last["carried"]:
