@@ -12,6 +12,7 @@ pub(super) struct Relay {
     jobs:BTreeMap<(u64,usize),Charge>,
     outstanding:usize,
     attempt:u64,
+    closed:bool,
 }
 
 #[derive(Default)]
@@ -44,7 +45,7 @@ struct ReaderState {
     admitted:BTreeSet<usize>,
 }
 
-pub(super) struct Work { id:u64, key:Key, group:serve::SubgroupReader }
+pub(in crate::session::wiring) struct Work { id:u64, key:Key, group:serve::SubgroupReader }
 struct Charge {attempt:u64, bytes:usize, waker:Option<Waker>}
 
 impl Serving {
@@ -129,7 +130,7 @@ impl State {
 }
 
 impl Link {
-    fn visual_size(&self,key:Key)->Result<usize>{
+    pub(super) fn visual_size(&self,key:Key)->Result<usize>{
         self.catalogue.get().and_then(|c|c.get(&key)).copied().ok_or(SessionError::WrongSize)
     }
 
@@ -141,6 +142,7 @@ impl Link {
         let (tier,info)=start.decode(m)?;
         if m.track_namespace!=self.namespace(false){return Err(SessionError::RoleViolation);}
         let mut s=p.state.lock().unwrap();
+        if s.relay.closed || !self.live(){return Err(SessionError::RoleViolation);}
         if s.relay.readers.contains_key(&m.id){return Err(SessionError::Duplicate);}
         let track=s.relay.tracks.entry(tier).or_insert_with(||Serving::new(self,tier));
         if track.active.is_some(){return Err(SessionError::Duplicate);}
@@ -235,7 +237,7 @@ pub(super) fn cyclic(i:usize)->impl Iterator<Item=u8>{
     (0..32).map(move|x|((2*i+x)%32+1) as u8)
 }
 
-pub(super) struct Lease {
+pub(in crate::session::wiring) struct Lease {
     link:Arc<Link>,
     id:u64,
     i:usize,
@@ -251,20 +253,21 @@ impl Drop for Lease {
 
 impl Link {
     pub(in crate::session::wiring) fn sub_poll<T>(&self,id:u64,key:Key,waker:Option<Waker>,
-        op:impl FnOnce(Order)->T)->Result<T>{
+        op:impl FnOnce(Order,&mut meter::Meter)->T)->Result<T>{
         let mut s=self.port(true)?.state.lock().unwrap();
+        let mut meter=self.meter.lock().unwrap();
         let order=s.stamp(self)?;
         if order.at_us>self.drain || !self.live() || !s.relay.permitted(id,key){
             return Err(serve::ServeError::Cancel.into());
         }
         let charge=s.relay.jobs.get_mut(&(id,key.0)).unwrap();
         charge.waker=waker;
-        let result=op(order);
+        let result=op(order,&mut meter);
         self.event(json!({"kind":"sub_poll","order":order,"attempt":charge.attempt,"id":id,"key":key}));
         Ok(result)
     }
 
-    pub(super) fn next_work(self:&Arc<Self>)->Result<Option<(Lease,Work)>>{
+    pub(in crate::session::wiring) fn next_work(self:&Arc<Self>)->Result<Option<(Lease,Work)>>{
         let mut s=self.port(true)?.state.lock().unwrap();
         Ok(s.relay.ready.pop_front().map(|w|(Lease{link:self.clone(),id:w.id,i:w.key.0},w)))
     }
@@ -282,8 +285,18 @@ impl Link {
         result
     }
 
+    /// Fence all installed readers before waking blocked writers at shutdown.
+    pub fn sub_stop(&self,cause:&'static str)->Result<()>{
+        if !matches!(cause,"terminal"|"disconnect"|"cancel"|"reset"){return Err(SessionError::RoleViolation);}
+        let mut s=self.port(true)?.state.lock().unwrap();
+        let active=s.relay.tracks.values().filter_map(|t|t.active).collect::<Vec<_>>();
+        for id in active {s.withdraw(self,id,cause)?;}
+        s.relay.closed=true;
+        Ok(())
+    }
+
     /// One pump per SUB relay session, surviving ingress producer close.
-    pub async fn run_sub_output(self:&Arc<Self>)->Result<()>{
+    pub(in crate::session) async fn run_sub_output(self:&Arc<Self>)->Result<()>{
         let p=self.port(true)?;
         let mut writing=FuturesUnordered::new();
         loop {

@@ -33,7 +33,7 @@ impl Observer {
     pub fn link(self:&Arc<Self>,relay:bool,viewer:Option<u8>,peer:SocketAddr,drain:u64)->Result<Arc<Link>> {
         if peer.ip()!=std::net::Ipv4Addr::LOCALHOST || peer.port()==0 || viewer.is_some_and(|v|v>2) ||
            !self.peers.lock().unwrap().insert(viewer){return Err(SessionError::RoleViolation);}
-        Ok(Arc::new(Link{i2:OnceLock::new(),observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
+        Ok(Arc::new(Link{tasks:Default::default(),barrier:OnceLock::new(),i2:OnceLock::new(),observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
@@ -85,6 +85,8 @@ pub(super) struct Receiver{
 }
 pub struct Link{
     i2:OnceLock<sub::Port>,
+    barrier:OnceLock<sub::Barrier>,
+    tasks:Mutex<sub::Tasks>,
     pub observer:Arc<Observer>,pub relay:bool,pub viewer:Option<u8>,pub session:u64,
     since:u64,counts:Mutex<(u64,u64)>,interlock:OnceLock<interlock::Binding>,
     catalogue:OnceLock<Arc<crate::i1::fanout::Table>>,
@@ -132,6 +134,10 @@ impl Link {
     pub(super) fn reserve_visual(&self,key:crate::i1::gate::Key,n:usize)->Result<()>{
         if self.catalogue.get().and_then(|t|t.get(&key))!=Some(&n){return Err(SessionError::WrongSize);}
         let mut store=self.declared.lock().unwrap();
+        if self.dynamic().is_some() && store.0.contains(&key){
+            self.event(json!({"kind":"sub_duplicate","key":key,"stage":"header"}));
+            return Err(SessionError::Duplicate);
+        }
         if store.0.len()>=11816 || store.1+n+264320>96*1024*1024 || !store.0.insert(key){return Err(SessionError::TooManyRequests);}
         store.1+=n;
         self.event(json!({"kind":"declared","key":key,"bytes":n,"total":store.1,"objects":store.0.len()}));
@@ -200,7 +206,9 @@ impl Link {
         let hex:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
         let done=if let Message::PublishDone(d)=msg {Some((d.id,d.stream_count,d.status_code))}else{None};
         self.event(json!({"kind":"control","stage":stage,"name":msg.name(),"hex":hex,"encodable":ok,"done":done}));
-        let local=self.sub_control(msg);
+        self.setup_control(stage,msg);
+        let local=self.sub_control(msg) || self.i2.get().is_some() &&
+            matches!(msg,Message::PublishDone(d) if d.status_code==2);
         if !ok || !local && matches!(msg,Message::RequestError(_)|Message::Unsubscribe(_)|Message::PublishDone(_)|
             Message::PublishNamespaceDone(_)|Message::PublishNamespaceCancel(_)|Message::GoAway(_)){
             self.revoke(msg.name());
@@ -254,6 +262,7 @@ impl Link {
             if rx.contains_key(&id)||rx.values().any(|r|Arc::ptr_eq(track,&r.track)){return Err(SessionError::Duplicate);}
             rx.insert(id,Receiver{validated:false,track:track.clone(),incarnation:inc,life:Lifetime::default(),report});
         }
+        self.setup_binding(id,track,incoming);
         self.event(json!({"kind":"bind","id":id,"inc":inc,"in":incoming,"report":report,"track":track.name.to_string_lossy(),"namespace":track.namespace.to_string()}));
         Ok(())
     }
@@ -432,7 +441,8 @@ impl Link{
         Self::wait(&self.drained_io).await;
     }
     pub fn owners_done(&self){self.owners_done.send_replace(true);}
-    async fn raw_task(self:Arc<Self>,subscriber:Subscriber,id:u64,mut reader:Reader)->Result<()>{
+    async fn raw_task(self:Arc<Self>,subscriber:Subscriber,id:u64,reader:impl Into<sub::MediaReader>)->Result<()>{
+        let mut reader=reader.into();
         let mut guard=RawGuard(self.clone(),id,false);
         let read=async {
             reader.observe(self.clone());
@@ -449,6 +459,10 @@ impl Link{
             _=Self::wait(&self.draining)=>{self.mark_drain(id);(Ok(()),true,false)},
             r=&mut read=>match r{
                 Err(SessionError::DrainReset)=>(Ok(()),true,true),
+                Err(e) if self.sub_reset(&e)=>{
+                    self.event(json!({"kind":"sub_reset","stream":id,"code":sub::SUB_RESET}));
+                    (Ok(()),false,true)
+                }
                 other=>(other,false,false)
             }
         };
@@ -478,7 +492,7 @@ impl Link{
                     let id=u64::from(stream.id());
                     self.event(json!({"kind":"raw_accept","stream":id}));
                     if !self.reserve_reader(tasks.len(),id){return Err(SessionError::TooManyRequests);}
-                    tasks.push(self.clone().raw_task(s.clone(),id,Reader::raw(stream)));
+                    tasks.push(self.clone().raw_task(s.clone(),id,sub::MediaReader::new(self.clone(),stream)));
                 }
                 Some(result)=tasks.next(),if !tasks.is_empty()=>{
                     if let Err(e)=result{self.revoke("reader error");first.get_or_insert(e);}
@@ -507,9 +521,11 @@ impl Session {
     // revokes readiness immediately, but cannot discard already readable data.
     pub(super) async fn run_i1(self,l:Arc<Link>)->Result<()>{
         let mut set=tokio::task::JoinSet::new();
+        let mut permits=Vec::new();
         macro_rules! branch {
             ($kind:literal,$future:expr) => {{
                 let link=l.clone();
+                permits.push(l.task_permit($kind)?);
                 let work=$future;
                 link.event(json!({"kind":"io_start","work":$kind}));
                 let guard=IoGuard(link.clone(),$kind,false);
@@ -525,6 +541,10 @@ impl Session {
         branch!("control_in",Self::run_recv(self.recver,self.publisher.clone(),self.subscriber.clone(),self.mlog.clone(),
             self.request_id.clone(),self.pending_requests.clone(),self.trace_session));
         branch!("control_out",Self::run_send(self.sender,self.outgoing,self.mlog.clone(),self.trace_session,self.request_id.clone()));
+        if l.dynamic().is_some() && l.relay {
+            let output=l.clone();
+            branch!("sub_output",async move{output.run_sub_output().await});
+        }
         let meter=l.clone();
         branch!("meter",async move{meter.monitor().await});
         branch!("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
@@ -538,6 +558,9 @@ impl Session {
                 _=&mut end=>break,
                 event=set.join_next()=>match event{
                     Some(Ok((kind,res)))=>{
+                        if l.dynamic().is_some() && l.relay {
+                            keep_error(&mut error,l.sub_stop("disconnect"));
+                        }
                         l.revoke(kind);
                         keep_error(&mut error,res);
                         if kind=="uni" && l.native()?.close_reason().is_some(){break;}
@@ -550,6 +573,9 @@ impl Session {
         if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
         // Snapshot before waking blocked writers. Keep both controls live
         // through producer retirement and the last queued Done.
+        if l.dynamic().is_some() && l.relay {
+            keep_error(&mut error,l.sub_stop("terminal"));
+        }
         l.signal_drain();
         let budget=std::time::Duration::from_micros((l.drain+1_800_000).saturating_sub(l.now()));
         let _=tokio::time::timeout(budget,async{
@@ -561,6 +587,7 @@ impl Session {
             if let Ok((_,Err(e)))=r{error.get_or_insert(e);continue;}
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
+        drop(permits);
         l.cancel_queued(None);
         if let Err(e)=l.join_observers().await{error.get_or_insert(e);}
         if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}

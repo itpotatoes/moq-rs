@@ -83,6 +83,7 @@ impl RequestId {
         let recv = self.inner.recv.lock().map_err(|_| SessionError::Internal)?;
         link.event(serde_json::json!({"kind":"limits","local":recv.our_max,"peer_limit":send.peer_max}));
         if (send.peer_max,recv.our_max)!=(link.request_limit(),link.request_limit()) { return Err(SessionError::TooManyRequests); }
+        link.sub_limits(recv.our_max,send.peer_max)?;
         self.inner.link.set(link).map_err(|_|SessionError::Duplicate)
     }
     #[cfg(feature = "i1")]

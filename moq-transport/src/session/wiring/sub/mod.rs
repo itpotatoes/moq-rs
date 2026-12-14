@@ -6,8 +6,16 @@ use crate::{coding::{Location, TrackNamespace}, i1::{g, gate::Key}, message::{Fi
 use std::collections::VecDeque;
 
 mod relay;
+mod viewer;
+mod input;
+mod setup;
+pub(in crate::session) use input::MediaReader;
+mod barrier;
+pub use barrier::Signal;
+pub(super) use barrier::Barrier;
+pub use viewer::Change;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[derive(Debug,Clone,Copy,Eq,PartialEq,serde::Serialize)]
 pub enum Start { AbsoluteStart, LargestObject }
@@ -47,6 +55,7 @@ impl Start {
 pub(super) struct Port {
     start: Option<Start>,
     state: Mutex<State>,
+    setup:Mutex<setup::Setup>,
     ready: tokio::sync::Notify,
 }
 
@@ -55,6 +64,9 @@ struct State {
     sequence:u64,
     last_us:u64,
     relay:relay::Relay,
+    viewer:viewer::Viewer,
+    reports:usize,
+    retired:bool,
 }
 
 #[derive(Clone,Copy,Debug,serde::Serialize)]
@@ -77,12 +89,12 @@ impl Link {
     /// Call once before establish on *both* sides. The caller supplies the
     /// reviewed mode. No runtime negotiation or performance-based fallback.
     pub fn configure_i2(&self,profile:Profile)->Result<()>{
-        if self.native.get().is_some() || self.drain<17_000_000 {return Err(SessionError::RoleViolation);}
+        if self.native.get().is_some() || self.barrier.get().is_some() || self.drain<17_000_000 {return Err(SessionError::RoleViolation);}
         let start=match (profile,self.viewer) {
             (Profile::Sub(s),Some(0))=>Some(s),
             _=>None,
         };
-        self.i2.set(Port{start,state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+        self.i2.set(Port{start,setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
     }
 
     pub fn request_limit(&self)->u64 {if self.i2.get().is_some(){8192}else{100}}
@@ -120,5 +132,58 @@ impl Link {
             _=>return false,
         };
         id!=0 && id!=self.report_alias()
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Tasks {
+    serial:u64,
+    control:usize,
+    outgoing:usize,
+}
+
+/// Hold a control permit through join, including cancelling and ending.
+/// A uni handler holds its permit until its direct future is dropped.
+pub struct TaskPermit {
+    link:Arc<Link>,
+    id:u64,
+    outgoing:bool,
+}
+
+impl Link {
+    pub fn task_permit(self:&Arc<Self>,kind:&'static str)->Result<TaskPermit>{
+        self.permit(kind,false)
+    }
+    pub(super) fn permit(self:&Arc<Self>,kind:&'static str,outgoing:bool)->Result<TaskPermit>{
+        let mut t=self.tasks.lock().unwrap();
+        let (live,limit)=if outgoing{(&mut t.outgoing,16384)}else{(&mut t.control,256)};
+        if *live>=limit{return Err(SessionError::TooManyRequests);}
+        *live+=1;
+        let count=*live;
+        t.serial+=1;
+        let id=t.serial;
+        if self.i2.get().is_some(){
+            self.event(json!({"kind":"sub_task","action":"birth","work":kind,"id":id,"uni":outgoing,"count":count}));
+        }
+        Ok(TaskPermit{link:self.clone(),id,outgoing})
+    }
+}
+impl Drop for TaskPermit {
+    fn drop(&mut self){
+        let mut t=self.link.tasks.lock().unwrap();
+        let live=if self.outgoing{&mut t.outgoing}else{&mut t.control};
+        *live-=1;
+        if self.link.i2.get().is_some(){
+            self.link.event(json!({"kind":"sub_task","action":"free","id":self.id,"uni":self.outgoing,"count":*live}));
+        }
+    }
+}
+
+// Distinct from drain, generic output failure and delivery timeout.
+pub(super) const SUB_RESET:u32=0x10e;
+impl Link {
+    pub(super) fn sub_reset(&self,error:&SessionError)->bool{
+        self.dynamic().is_some() && !self.relay &&
+            matches!(error,SessionError::Serve(serve::ServeError::Closed(c)) if *c==SUB_RESET as u64)
     }
 }

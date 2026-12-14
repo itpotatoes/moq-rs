@@ -40,7 +40,12 @@ impl Drop for Output{
         let key=(self.alias,self.group,self.ordinal);
         if let Some(mut s)=self.stream.take(){
             let issued=self.link.now();
-            let code=self.link.reset_code(issued);
+            let code=if self.link.i2.get().is_some() && issued>self.link.drain {
+                DRAIN_RESET
+            }else if self.key.is_some() && self.link.relay && self.link.dynamic().is_some()
+                && issued<=self.link.drain && self.link.finished.lock().unwrap().contains(&self.alias){
+                sub::SUB_RESET
+            }else{self.link.reset_code(issued)};
             let reset=s.reset(raw::VarInt::from_u32(code)).is_ok();
             meter.abandon(key,Some(s.id().into()),reset);
             self.link.event(json!({"kind":"reset","stream":u64::from(s.id()),"cursor":self.offset,
@@ -68,7 +73,7 @@ impl Output {
         let mut result=Poll::Pending;
         let alias=self.alias;
         let key=self.key;
-        let drive=|start,meter:&mut super::meter::Meter|{
+        let drive=|start,meter:&mut super::meter::Meter,order:Option<sub::Order>|{
             let poll=meter.poll_id();
             let live=link.live() && link.native().is_ok_and(|s|s.close_reason().is_none())
                 && self.stream.as_ref().is_none_or(|s|s.priority().is_ok());
@@ -96,6 +101,12 @@ impl Output {
                     }
                 }
             }
+            if let Some(order)=order {
+                link.event(json!({"kind":"sub_poll_span","poll":poll,"id":alias,"key":key,
+                    "stage":stage,"order":order,"end":end,"crosses_D":end>link.drain,
+                    "cursor":self.offset,"offered":if stage==Stage::Open{0}else{offered},
+                    "accepted":if stage==Stage::Open{0}else{accepted},"result":state}));
+            }
             link.event(json!({"kind":"poll","poll":poll,"class":self.class,"alias":self.alias,"group":self.group,
                 "object":self.ordinal,"stream":self.stream.as_ref().map(|s|u64::from(s.id())),
                 "stage":stage,"live":live,"start":start,"end":end,"cursor":self.offset,"offered":offered,
@@ -105,17 +116,14 @@ impl Output {
             (accepted,end)
         };
         if let Some(key)=key.filter(|_|link.dynamic().is_some() && link.relay) {
-            let issued=link.sub_poll(alias,key,waker,|order|{
-                let mut meter_guard=link.meter.lock().unwrap();
-                drive(order.at_us,&mut meter_guard)
-            });
+            let issued=link.sub_poll(alias,key,waker,|order,meter|drive(order.at_us,meter,Some(order)));
             if let Err(e)=issued{return Poll::Ready(Err(e));}
         }else if let (Some(key),Some(gate))=(self.key,link.gate.get()){
             let issued=gate.with(|s|{
                 let mut meter=link.meter.lock().unwrap();
                 let start=link.now();
                 let gate=s.gate();
-                let result=gate.poll(key,stage,start,||drive(start,&mut meter));
+                let result=gate.poll(key,stage,start,||drive(start,&mut meter,None));
                 if result==Ok(true) && gate.polls.last().is_some_and(|p|p.accepted==0){
                     if let Some(w)=waker {gate.wait_writer(key,&w);}
                 }
@@ -129,7 +137,7 @@ impl Output {
             let mut meter=link.meter.lock().unwrap();
             let start=link.now();
             if start>link.drain{return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
-            drive(start,&mut meter);
+            drive(start,&mut meter,None);
         }
         result
     }
@@ -158,7 +166,6 @@ impl Output {
         finished
     }
     fn finish(&mut self)->Result<()>{
-        let _meter=self.link.meter.lock().unwrap();
         let mut stream=self.stream.take().unwrap();
         let id=u64::from(stream.id());
         let finished=Self::send_fin(&mut stream);
@@ -200,6 +207,7 @@ impl Link{
     }
     pub(in crate::session) async fn send_group(self:&Arc<Self>,header:data::SubgroupHeader,group:serve::SubgroupReader,
         first:serve::SubgroupObjectReader)->Result<()> {
+        let _uni=self.permit("writer",true)?;
         self.until_drain(self.write_group(header,group,first)).await
     }
     async fn until_drain(&self,write:impl Future<Output=Result<()>>)->Result<()>{
@@ -248,6 +256,7 @@ impl Link{
         let actual=stream.priority().map_err(|_|SessionError::Internal)?;
         self.event(json!({"kind":"priority","stream":id,"installed":actual,"wire":priority,"permit":false,"expiry":false}));
         if installed!=actual{return Err(SessionError::RoleViolation);}
+        self.before_prefix(out.key).await?;
         out.write(Stage::Prefix,&subscribed::diagnostic_prefix()).await?;
         let mut next=Some(first);
         while let Some(mut obj)=next{
@@ -269,8 +278,11 @@ impl Link{
             next=group.next().await?;
         }
         if let Some(key)=out.key.filter(|_|self.dynamic().is_some() && self.relay) {
-            self.sub_poll(alias,key,None,|_|out.finish())?
-        }else{out.finish()}
+            self.sub_poll(alias,key,None,|_,_|out.finish())?
+        }else{
+            let _meter=self.meter.lock().unwrap();
+            out.finish()
+        }
     }
 }
 
@@ -531,5 +543,82 @@ async fn refuse_unproved_reset(){
         let result=rx.clone().raw_task(s,id,reader).await;
         assert!(result.is_err(),"unproved reset rejected");
         assert!(rx.drain_ids.lock().unwrap().is_empty(),"no fabricated drain");
+    }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn sub_cancel_poll_orders() {
+    use sub::tests::{add,complete,fixture,join,rows,time,visible,BASE,D,G};
+    struct Wake(AtomicBool);
+    impl std::task::Wake for Wake {
+        fn wake(self:Arc<Self>){self.0.store(true,Ordering::SeqCst);}
+    }
+    for phase in 0..6 {
+        let (_client,server)=super::loopback::endpoints().await;
+        time(G+1);
+        let (l,log)=fixture(sub::Start::LargestObject);
+        l.native.set(server).unwrap();
+        add(&l,20,BASE,147);
+        visible(&l,147,BASE);
+        join(&l,147);
+        complete(&l,147,BASE);
+        let work=l.next_work().unwrap().unwrap();
+        l.begin_output((20,147,0),"visual",33,None).unwrap();
+        let mut out=Output{totals:Default::default(),link:l.clone(),alias:20,key:Some((147,BASE)),
+            stream:None,offset:0,ordinal:0,waiting:None,class:"visual",group:147};
+        let wake=Arc::new(Wake(false.into()));
+        if phase==0 {
+            assert!(out.poll_live::<()>(Stage::Open,1,Some(wake.clone().into()),|_|Poll::Pending).is_pending());
+        } else {
+            let open=raw::Connection::open_uni(l.native().unwrap());
+            tokio::pin!(open);
+            let stream=poll_fn(|cx|out.poll_live(Stage::Open,1,Some(cx.waker().clone()),|_|{
+                let stream=std::task::ready!(open.as_mut().poll(cx)).map_err(|_|SessionError::Internal)?;
+                l.opened(20,stream.id().into(),147)?;
+                Poll::Ready(Ok((1,stream)))
+            })).await.unwrap();
+            l.meter.lock().unwrap().bind((20,147,0),stream.id().into()).unwrap();
+            out.stream=Some(stream);
+            if phase>1 {out.write(Stage::Prefix,&subscribed::diagnostic_prefix()).await.unwrap();}
+            if phase>2 {out.write(Stage::Framing,&framing(20,147,1,33,true).unwrap()).await.unwrap();}
+            if phase>3 {out.write(Stage::Application,&[1;7]).await.unwrap();}
+            if phase==5 {
+                time(D);
+                // A positive poll begun at D still owns its crossing result.
+                let n=poll_fn(|cx|out.poll_live(Stage::Application,1,None,|s|{
+                    let n=std::task::ready!(Pin::new(s.unwrap()).poll_write(cx,&[2])).map_err(|_|SessionError::Internal)?;
+                    time(D+1);
+                    Poll::Ready(Ok((n,n)))
+                })).await.unwrap();
+                assert_eq!(n,1);
+                let span=rows(&log,"sub_poll_span").pop().unwrap();
+                assert_eq!(span["crosses_D"],true);
+                assert_eq!(span["accepted"],1);
+                assert!(matches!(out.poll::<()>(Stage::Application,1,|_|panic!("past D")),Poll::Ready(Err(_))));
+                let poll=rows(&log,"poll").pop().unwrap();
+                assert_eq!((poll["start"].as_u64(),poll["end"].as_u64(),poll["accepted"].as_u64()),(Some(D),Some(D+1),Some(1)));
+            } else {
+                let stage=[Stage::Open,Stage::Prefix,Stage::Framing,Stage::Application,Stage::Application][phase];
+                assert!(out.poll_live::<()>(stage,1,Some(wake.clone().into()),|_|Poll::Pending).is_pending());
+            }
+        }
+        assert_eq!(l.remove_sub(20).unwrap().stream_count,u64::from(phase!=0));
+        if phase!=5 {assert!(wake.0.load(Ordering::SeqCst),"wake on withdrawal");}
+        add(&l,22,BASE,147);
+        assert!(matches!(out.poll::<()>(Stage::Open,1,|_|panic!("after withdrawal")),Poll::Ready(Err(_))));
+        let cursor=out.offset;
+        drop(out);
+        drop(work);
+        assert_eq!(rows(&log,"sub_admission").len(),1,"no second charge");
+        assert_eq!(rows(&log,"sub_charge").last().unwrap()["total"],0);
+        assert_eq!(rows(&log,"open_cancel").len(),usize::from(phase==0));
+        if phase!=0 {
+            let reset=rows(&log,"reset").pop().unwrap();
+            assert_eq!(reset["cursor"],cursor);
+            assert_eq!(reset["code"],if phase==5{DRAIN_RESET}else{sub::SUB_RESET});
+            assert!(reset["reset"].as_bool().unwrap());
+        }
+        assert_eq!(l.meter.lock().unwrap().pending(&[]).unwrap()[0][0],0,"no unsettled writer");
     }
 }

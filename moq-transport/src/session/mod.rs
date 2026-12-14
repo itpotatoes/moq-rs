@@ -1013,7 +1013,11 @@ impl Session {
             }
 
             #[cfg(feature="i1")]
-            if let Some(l)=request_id.link().filter(|l| l.sub_control(&msg) && l.relay) {
+            if let Some(l)=request_id.link().filter(|l| l.sub_control(&msg)) {
+                if !l.relay {
+                    l.sub_response(&msg)?;
+                    continue;
+                }
                 let sender=publisher.as_mut().ok_or(SessionError::RoleViolation)?;
                 match &msg {
                     Message::Subscribe(m)=>sender.send_message(l.install_sub(m)?)?,
