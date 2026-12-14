@@ -205,7 +205,7 @@
     {
       "id": "w4_pack",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 424,
+      "line": 436,
       "matches": 1,
       "occurrence": 0,
       "before": "x.to_le_bytes()",
@@ -230,7 +230,7 @@
     {
       "id": "w4_aggregate",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 75,
+      "line": 77,
       "matches": 1,
       "occurrence": 0,
       "before": "self.encoded+raw.len() as u64>cap*WIDTH as u64",
@@ -905,7 +905,7 @@
     {
       "id": "w4_transport_range_poll",
       "path": "i2/capture/transport.py",
-      "line": 358,
+      "line": 359,
       "matches": 1,
       "occurrence": 0,
       "before": "p.start.at_us <= at < p.end_us",
@@ -930,7 +930,7 @@
     {
       "id": "w4_transport_accepted",
       "path": "i2/capture/transport.py",
-      "line": 362,
+      "line": 363,
       "matches": 1,
       "occurrence": 0,
       "before": "p.end_us <= at:",
@@ -955,7 +955,7 @@
     {
       "id": "w4_transport_cut",
       "path": "i2/capture/transport.py",
-      "line": 348,
+      "line": 349,
       "matches": 1,
       "occurrence": 0,
       "before": "if when > at:",
@@ -980,7 +980,7 @@
     {
       "id": "w4_transport_abandon",
       "path": "i2/capture/transport.py",
-      "line": 370,
+      "line": 371,
       "matches": 1,
       "occurrence": 0,
       "before": "job.abandon_us <= at",
@@ -1005,7 +1005,7 @@
     {
       "id": "w4_transport_pending",
       "path": "i2/capture/transport.py",
-      "line": 386,
+      "line": 387,
       "matches": 1,
       "occurrence": 0,
       "before": "totals[\"jobs\"]) and",
@@ -1030,7 +1030,7 @@
     {
       "id": "w4_transport_deltas",
       "path": "i2/capture/transport.py",
-      "line": 326,
+      "line": 327,
       "matches": 1,
       "occurrence": 0,
       "before": "9: \"ack\"",
@@ -1055,7 +1055,7 @@
     {
       "id": "w4_transport_proof",
       "path": "i2/capture/transport.py",
-      "line": 420,
+      "line": 421,
       "matches": 1,
       "occurrence": 0,
       "before": "cut == inv.cut(cut.media)",
@@ -1080,7 +1080,7 @@
     {
       "id": "w4_transport_fault",
       "path": "i2/capture/transport.py",
-      "line": 428,
+      "line": 429,
       "matches": 1,
       "occurrence": 0,
       "before": "any(n for n in live)",
@@ -1105,7 +1105,7 @@
     {
       "id": "w4_transport_unsettled",
       "path": "i2/capture/transport.py",
-      "line": 426,
+      "line": 427,
       "matches": 1,
       "occurrence": 0,
       "before": "None in required",
@@ -1130,7 +1130,7 @@
     {
       "id": "w4_transport_overload",
       "path": "i2/capture/transport.py",
-      "line": 435,
+      "line": 436,
       "matches": 1,
       "occurrence": 0,
       "before": "terminal == \"settled\" and bool(queued)",
@@ -1955,7 +1955,7 @@
     {
       "id": "w4_storage_journal",
       "path": "i2/capture/storage.py",
-      "line": 136,
+      "line": 193,
       "matches": 1,
       "occurrence": 0,
       "before": "s[\"lost\"] == 0",
@@ -1980,7 +1980,7 @@
     {
       "id": "w4_storage_trailer",
       "path": "i2/capture/storage.py",
-      "line": 114,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "buf == encode([\"end\", first, n, start, at, h.hexdigest()])",
@@ -2005,7 +2005,7 @@
     {
       "id": "w4_storage_growth",
       "path": "i2/capture/storage.py",
-      "line": 271,
+      "line": 333,
       "matches": 1,
       "occurrence": 0,
       "before": "new.update(chunk)",
@@ -2030,7 +2030,7 @@
     {
       "id": "w4_storage_limit",
       "path": "i2/capture/storage.py",
-      "line": 268,
+      "line": 330,
       "matches": 1,
       "occurrence": 0,
       "before": "len(chunk)+self.totals[category] <= limit",
@@ -2055,7 +2055,7 @@
     {
       "id": "w4_storage_reserve",
       "path": "i2/capture/storage.py",
-      "line": 183,
+      "line": 240,
       "matches": 1,
       "occurrence": 0,
       "before": "remaining+RESERVE",
@@ -2080,7 +2080,7 @@
     {
       "id": "w4_storage_picture",
       "path": "i2/capture/storage.py",
-      "line": 308,
+      "line": 370,
       "matches": 1,
       "occurrence": 0,
       "before": "pictures[key.index] <= 256*1024",
@@ -2105,7 +2105,7 @@
     {
       "id": "w4_storage_store",
       "path": "i2/capture/storage.py",
-      "line": 315,
+      "line": 377,
       "matches": 1,
       "occurrence": 0,
       "before": "sizes[\"visual\"]+sizes[\"tick\"] <= 96*MIB",
@@ -2130,7 +2130,7 @@
     {
       "id": "w4_storage_charge",
       "path": "i2/capture/storage.py",
-      "line": 350,
+      "line": 412,
       "matches": 1,
       "occurrence": 0,
       "before": "live.pop(member, None) == key",
@@ -2155,7 +2155,7 @@
     {
       "id": "w4_storage_task",
       "path": "i2/capture/storage.py",
-      "line": 361,
+      "line": 423,
       "matches": 1,
       "occurrence": 0,
       "before": "occupancy[k] <= cap",
@@ -2605,7 +2605,7 @@
     {
       "id": "w4_retain_prior",
       "path": "i2/capture/storage.py",
-      "line": 252,
+      "line": 314,
       "matches": 1,
       "occurrence": 0,
       "before": "require(artifact not in self.frozen, \"immutable artifact\")",
@@ -2630,7 +2630,7 @@
     {
       "id": "w4_same_raw",
       "path": "i2/capture/storage.py",
-      "line": 287,
+      "line": 349,
       "matches": 1,
       "occurrence": 0,
       "before": "self.raw == raw_digests == self.raw_inventory()",
@@ -2680,7 +2680,7 @@
     {
       "id": "w4_wait_pictures",
       "path": "i2/capture/storage.py",
-      "line": 357,
+      "line": 419,
       "matches": 1,
       "occurrence": 0,
       "before": "len(pictures) <= 5",
@@ -3630,7 +3630,7 @@
     {
       "id": "w4_order_journal",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 15,
+      "line": 16,
       "matches": 1,
       "occurrence": 0,
       "before": "row[\"lock_order\"]=json!(order)",
@@ -3655,7 +3655,7 @@
     {
       "id": "w4_reservation",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 72,
+      "line": 74,
       "matches": 1,
       "occurrence": 0,
       "before": "bound>self.budget",
@@ -3680,7 +3680,7 @@
     {
       "id": "w4_reservation_required",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 149,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "if W!=WIDTH{return Err(\"I2 reservation required\");}",
@@ -3705,7 +3705,7 @@
     {
       "id": "w4_reservation_min",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 155,
+      "line": 161,
       "matches": 1,
       "occurrence": 0,
       "before": "budget<RESERVE as u64",
@@ -3730,7 +3730,7 @@
     {
       "id": "w4_seal_sticky",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 264,
+      "line": 276,
       "matches": 1,
       "occurrence": 0,
       "before": "return Err(\"failed I2 seal\");",
@@ -3755,7 +3755,7 @@
     {
       "id": "w4_loss_stop",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 179,
+      "line": 190,
       "matches": 1,
       "occurrence": 0,
       "before": "if failed{on_loss();}",
@@ -3855,7 +3855,7 @@
     {
       "id": "w4_extend",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 213,
+      "line": 220,
       "matches": 1,
       "occurrence": 0,
       "before": "s.budget=budget;",
@@ -3880,7 +3880,7 @@
     {
       "id": "w4_extend_limit",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 212,
+      "line": 219,
       "matches": 1,
       "occurrence": 0,
       "before": "budget<=s.budget",
@@ -4380,7 +4380,7 @@
     {
       "id": "w4_tx_missing_d",
       "path": "i2/capture/transport.py",
-      "line": 431,
+      "line": 432,
       "matches": 1,
       "occurrence": 0,
       "before": "None if missing else amount",
@@ -4405,7 +4405,7 @@
     {
       "id": "w4_tx_terminal",
       "path": "i2/capture/transport.py",
-      "line": 429,
+      "line": 430,
       "matches": 1,
       "occurrence": 0,
       "before": "queued = sum(t[\"unsent\"]+t[\"retry\"] for t in final)",
@@ -4430,7 +4430,7 @@
     {
       "id": "w4_tx_writer",
       "path": "i2/capture/transport.py",
-      "line": 428,
+      "line": 429,
       "matches": 1,
       "occurrence": 0,
       "before": "any(t[\"writer\"] for t in final)",
@@ -4455,7 +4455,7 @@
     {
       "id": "w4_tx_gate",
       "path": "i2/capture/transport.py",
-      "line": 437,
+      "line": 438,
       "matches": 1,
       "occurrence": 0,
       "before": "gate_complete=not missing and terminal == \"settled\"",
@@ -4530,7 +4530,7 @@
     {
       "id": "w4_tx_early_cut",
       "path": "i2/capture/transport.py",
-      "line": 374,
+      "line": 375,
       "matches": 1,
       "occurrence": 0,
       "before": "accepted and at <= self.through",
@@ -4605,7 +4605,7 @@
     {
       "id": "w4_tx_poll_tie",
       "path": "i2/capture/transport.py",
-      "line": 322,
+      "line": 323,
       "matches": 1,
       "occurrence": 0,
       "before": "p.end_us, p.start.seq, w",
@@ -5330,7 +5330,7 @@
     {
       "id": "w4_burst_width",
       "path": "i2/capture/storage.py",
-      "line": 83,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "len(buf) <= WIDTH and buf.endswith(b\"\\n\")",
@@ -5355,7 +5355,7 @@
     {
       "id": "w4_burst_all",
       "path": "i2/capture/storage.py",
-      "line": 78,
+      "line": 120,
       "matches": 1,
       "occurrence": 0,
       "before": "required <= expected.keys() == producers.keys()",
@@ -5380,7 +5380,7 @@
     {
       "id": "w4_burst_counts",
       "path": "i2/capture/storage.py",
-      "line": 89,
+      "line": 131,
       "matches": 1,
       "occurrence": 0,
       "before": "count == integer(expected[name], 1)",
@@ -5405,7 +5405,7 @@
     {
       "id": "w4_burst_occupied",
       "path": "i2/capture/storage.py",
-      "line": 91,
+      "line": 133,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(occupied_slots, 0, SLOTS)+ceil(size/WIDTH)",
@@ -5430,7 +5430,7 @@
     {
       "id": "w4_native_budget",
       "path": "i2/capture/storage.py",
-      "line": 141,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "MIB+size+2*WIDTH*len(files) <= integer(s[\"reserved_B\"], MIB, ATTEMPT)",
@@ -5455,7 +5455,7 @@
     {
       "id": "w4_freeze_raw",
       "path": "i2/capture/storage.py",
-      "line": 260,
+      "line": 322,
       "matches": 1,
       "occurrence": 0,
       "before": "self.raw is None or category == \"export\"",
@@ -5480,7 +5480,7 @@
     {
       "id": "w4_freeze_set",
       "path": "i2/capture/storage.py",
-      "line": 258,
+      "line": 320,
       "matches": 1,
       "occurrence": 0,
       "before": "self.frozen.update((*raw, artifact))",
@@ -5505,7 +5505,7 @@
     {
       "id": "w4_freeze_first",
       "path": "i2/capture/storage.py",
-      "line": 256,
+      "line": 318,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(dict(raw=raw))+chunk",
@@ -5530,7 +5530,7 @@
     {
       "id": "w4_freeze_link",
       "path": "i2/capture/storage.py",
-      "line": 290,
+      "line": 352,
       "matches": 1,
       "occurrence": 0,
       "before": "link+score",
@@ -5630,7 +5630,7 @@
     {
       "id": "w4_series_common",
       "path": "i2/capture/storage.py",
-      "line": 199,
+      "line": 261,
       "matches": 1,
       "occurrence": 0,
       "before": "self.used+cost <= self.caps.common",
@@ -5655,7 +5655,7 @@
     {
       "id": "w4_series_order",
       "path": "i2/capture/storage.py",
-      "line": 175,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "self.remaining is None or self.remaining == r",
@@ -5680,7 +5680,7 @@
     {
       "id": "w4_series_delta",
       "path": "i2/capture/storage.py",
-      "line": 229,
+      "line": 291,
       "matches": 1,
       "occurrence": 0,
       "before": "self._charge(\"journal\", n-old,",
@@ -5705,7 +5705,7 @@
     {
       "id": "w4_series_attempt",
       "path": "i2/capture/storage.py",
-      "line": 204,
+      "line": 266,
       "matches": 1,
       "occurrence": 0,
       "before": "self.charged+cost+RESERVE-seal <= cap",
@@ -5730,7 +5730,7 @@
     {
       "id": "w4_series_start",
       "path": "i2/capture/storage.py",
-      "line": 192,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "self.remaining is not None and not self.failed",
@@ -5755,7 +5755,7 @@
     {
       "id": "w4_series_ledger",
       "path": "i2/capture/storage.py",
-      "line": 197,
+      "line": 259,
       "matches": 1,
       "occurrence": 0,
       "before": "allocated(n)+allocated(len(ledger))",
@@ -5780,7 +5780,7 @@
     {
       "id": "w4_series_failure",
       "path": "i2/capture/storage.py",
-      "line": 278,
+      "line": 340,
       "matches": 1,
       "occurrence": 0,
       "before": "type(written) is int and written == len(chunk)",
@@ -5805,7 +5805,7 @@
     {
       "id": "w4_series_release",
       "path": "i2/capture/storage.py",
-      "line": 186,
+      "line": 243,
       "matches": 1,
       "occurrence": 0,
       "before": "self.remaining is not None and self.stage == \"setup\"",
@@ -5830,7 +5830,7 @@
     {
       "id": "w4_series_pending",
       "path": "i2/capture/storage.py",
-      "line": 254,
+      "line": 316,
       "matches": 1,
       "occurrence": 0,
       "before": "and not self.pending and self.raw_inventory()",
@@ -5855,7 +5855,7 @@
     {
       "id": "w4_series_native",
       "path": "i2/capture/storage.py",
-      "line": 236,
+      "line": 298,
       "matches": 1,
       "occurrence": 0,
       "before": "if not 0 <= retained_bytes <= self.pending[artifact]:",
@@ -6280,7 +6280,7 @@
     {
       "id": "w4_score_unreviewed",
       "path": "i2/capture/storage.py",
-      "line": 254,
+      "line": 316,
       "matches": 1,
       "occurrence": 0,
       "before": "self.raw is None and not self.pending",
@@ -6305,7 +6305,7 @@
     {
       "id": "w4_score_review",
       "path": "i2/capture/storage.py",
-      "line": 286,
+      "line": 348,
       "matches": 1,
       "occurrence": 0,
       "before": "len(review) == 64 and bytes.fromhex(review).hex() == review",
@@ -6330,7 +6330,7 @@
     {
       "id": "w4_series_bound",
       "path": "i2/capture/storage.py",
-      "line": 180,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(allocated_B, 0, self.charged+self.used)",
@@ -6355,7 +6355,7 @@
     {
       "id": "w4_series_promote",
       "path": "i2/capture/storage.py",
-      "line": 187,
+      "line": 244,
       "matches": 1,
       "occurrence": 0,
       "before": "self.stage = \"media\"",
@@ -6380,7 +6380,7 @@
     {
       "id": "w4_series_unique",
       "path": "i2/capture/storage.py",
-      "line": 214,
+      "line": 276,
       "matches": 1,
       "occurrence": 0,
       "before": "self.raw is None and artifact not in self.files and artifact not in self.pending",
@@ -6405,7 +6405,7 @@
     {
       "id": "w4_series_conserve",
       "path": "i2/capture/storage.py",
-      "line": 230,
+      "line": 292,
       "matches": 1,
       "occurrence": 0,
       "before": "self.totals[\"journal\"] += n-old",
@@ -6430,7 +6430,7 @@
     {
       "id": "w4_series_lock",
       "path": "i2/capture/storage.py",
-      "line": 231,
+      "line": 293,
       "matches": 1,
       "occurrence": 0,
       "before": "self.pending[artifact] = n\n\n    def finish_native",
@@ -6455,7 +6455,7 @@
     {
       "id": "w4_series_debit",
       "path": "i2/capture/storage.py",
-      "line": 273,
+      "line": 335,
       "matches": 1,
       "occurrence": 0,
       "before": "self._charge(category, len(chunk), row.dumps())",

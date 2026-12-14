@@ -19,7 +19,7 @@ DEPENDENCY = {"check_class", "witness", "input_or_action", "direction", "viewer"
 # W1 base registry, excluding refreshable line numbers. A retirement needs
 # explicit review and a corresponding pin change. The two historical pairs
 # sharing I1 edits remain grandfathered in this exact inventory only.
-HISTORICAL = "0a1098e9c37bb3c607d2185434b03920491891ea65b78659d45dc2cd5f0e13a9"
+HISTORICAL = "e25fa5bde7b4cf95c2b47ba3c1fffc6258203a5f1ab11d362855e9250be2e18d"
 
 
 OWNED = "5d5c5ee103420d49fcb67186de55255f331cf84d58e33cc11904c17a114f7933"
@@ -105,7 +105,7 @@ def merge(root=ROOT, check=False):
     for path in sorted((root/"i2/hooks").glob("*.json")):
         fragment = decode(path.read_bytes())
         owner = fragment["owner"]
-        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B|INT2A|INT_FIX1", owner)
+        require(fragment["version"] == VERSION and re.fullmatch("W[1-8]|W1B|INT2A|INT_FIX1|INT_FIX2", owner)
                 and path.stem == owner.lower(), "fragment version or owner")
         for item in fragment["kept"]:
             key = item["id"]
@@ -138,7 +138,7 @@ def merge(root=ROOT, check=False):
     inputs = {root/h["path"] for h in additions}
     inputs.update((root/"i2/tests").rglob("*.py"))
     inputs.update((root/"i2/tests").rglob("*.rs"))
-    for path in (root/"i1/hooks.py", root/"i2/hook_merge.py"):
+    for path in (root/"i1/hooks.py", root/"i2/hook_merge.py", root/"moq-transport/src/i1/queue.json"):
         if path.is_file():
             inputs.add(path)
     data["i2_source_sha256"] = {str(p.relative_to(root)): sha256(p.read_bytes()).hexdigest()

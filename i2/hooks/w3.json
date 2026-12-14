@@ -326,7 +326,7 @@
         ],
         "next_action": "hold_readiness"
       },
-      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:544:13",
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:569:13",
       "failure_reason": "assertion `left == right` failed: J and D inclusive"
     },
     {
@@ -532,7 +532,7 @@
     {
       "id": "w3_poll",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 123,
+      "line": 150,
       "matches": 1,
       "occurrence": 0,
       "before": "\"crosses_D\":end>link.drain",
@@ -557,7 +557,7 @@
     {
       "id": "w3_reset",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 52,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "                sub::SUB_RESET\n",
@@ -1407,7 +1407,7 @@
     {
       "id": "w3_prefix",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 282,
+      "line": 344,
       "matches": 1,
       "occurrence": 0,
       "before": "self.before_prefix(out.key).await?;",
@@ -1457,7 +1457,7 @@
     {
       "id": "w3_poll_span",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 125,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "\"accepted\":if stage==Stage::Open{0}else{accepted}",
@@ -1653,7 +1653,7 @@
         ],
         "next_action": "hold_readiness"
       },
-      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:838:5",
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:863:5",
       "failure_reason": "assertion failed: l.i2_ordered(Ok).is_err()"
     },
     {
@@ -2659,7 +2659,7 @@
     {
       "id": "w3_stop_code",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 168,
+      "line": 223,
       "matches": 1,
       "occurrence": 0,
       "before": "serve::ServeError::Closed(code.into_inner()).into()",
@@ -2934,7 +2934,7 @@
     {
       "id": "w3_fin_source",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 310,
+      "line": 372,
       "matches": 1,
       "occurrence": 0,
       "before": "self.sub_poll(alias,key,None,|order,_|out.finish(Some(order)))?",
@@ -2959,7 +2959,7 @@
     {
       "id": "w3_fin_end",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 192,
+      "line": 247,
       "matches": 1,
       "occurrence": 0,
       "before": "self.terminal_span(\"Finish\",order,end,id",
@@ -2984,7 +2984,7 @@
     {
       "id": "w3_reset_end",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 56,
+      "line": 61,
       "matches": 1,
       "occurrence": 0,
       "before": "self.terminal_span(\"Reset\",order,end,s.id()",
@@ -3009,7 +3009,7 @@
     {
       "id": "w3_terminal_cross",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 70,
+      "line": 80,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us<=self.link.drain && end>self.link.drain",
@@ -3034,7 +3034,7 @@
     {
       "id": "w3_terminal_span",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 71,
+      "line": 81,
       "matches": 1,
       "occurrence": 0,
       "before": "\"stream\":stream,\"cursor\":self.offset,\"offered\":0",

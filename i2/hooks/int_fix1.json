@@ -11,7 +11,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 949,
+      "line": 1030,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -171,7 +171,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 229,
+      "line": 233,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -203,7 +203,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 940,
+      "line": 1010,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -267,7 +267,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 305,
+      "line": 312,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_analysis",
@@ -299,7 +299,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 261,
+      "line": 265,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_cost",
@@ -331,7 +331,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 858,
+      "line": 928,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
@@ -427,7 +427,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:180:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:210:13",
       "failure_reason": "assertion `left == right` failed: eligible re-entry",
       "line": 147,
       "reason": "drop the physical re-entry eligibility witness",
@@ -486,7 +486,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 339,
+      "line": 346,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -518,7 +518,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 702,
+      "line": 772,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -582,7 +582,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 702,
+      "line": 772,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -614,7 +614,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:136:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:138:13",
       "failure_reason": "assertion `left == right` failed: FIFO clock",
       "line": 123,
       "reason": "delay the committed FIFO timestamp",
@@ -641,7 +641,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:135:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:137:13",
       "failure_reason": "assertion `left == right` failed: FIFO ordinal",
       "line": 123,
       "reason": "alter the commit ordinal at FIFO insertion",
@@ -732,7 +732,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 986,
+      "line": 1067,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -764,7 +764,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 329,
+      "line": 333,
       "failure_sites": [
         [
           "i2.tests.replay.test_validity.Validity.test_setup",
@@ -796,7 +796,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 963,
+      "line": 1044,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -828,7 +828,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 264,
+      "line": 268,
       "failure_sites": [
         [
           "i2.tests.replay.test_validity.Validity.test_proved_isolation",
@@ -860,7 +860,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:268:5",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:304:5",
       "failure_reason": "assertion `left == right` failed: Join retained J",
       "line": 68,
       "reason": "restamp the join after the latch",
@@ -887,7 +887,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:263:5",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:299:5",
       "failure_reason": "assertion `left == right` failed: J advanced after latch",
       "line": 303,
       "reason": "drop the latched catalogue decision at J",
@@ -914,7 +914,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 958,
+      "line": 1039,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -978,9 +978,9 @@
       "control_keys": "rs",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "moq-transport/src/session/wiring/output.rs:816:5",
+      "failure_at": "moq-transport/src/session/wiring/output.rs:828:5",
       "failure_reason": "tick took meter before admission guard",
-      "line": 195,
+      "line": 200,
       "reason": "take the meter without the admission guard",
       "result": "pending_merge",
       "dependency": {
@@ -1165,7 +1165,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 946,
+      "line": 1027,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1197,7 +1197,7 @@
       "control_keys": "rs",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "moq-transport/src/session/wiring/output.rs:876:9",
+      "failure_at": "moq-transport/src/session/wiring/output.rs:888:9",
       "failure_reason": "assertion `left == right` failed: physical permission after meter wait",
       "line": 113,
       "reason": "allow a late physical writer to start",
@@ -1224,9 +1224,9 @@
       "control_keys": "rs",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "moq-transport/src/session/wiring/output.rs:876:9",
+      "failure_at": "moq-transport/src/session/wiring/output.rs:888:9",
       "failure_reason": "assertion `left == right` failed: physical permission after meter wait",
-      "line": 168,
+      "line": 173,
       "reason": "reuse the pre-meter dispatch timestamp",
       "result": "pending_merge",
       "dependency": {
@@ -1283,7 +1283,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 956,
+      "line": 1037,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1347,7 +1347,7 @@
       "control_keys": "rs",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "moq-transport/src/session/wiring/output.rs:723:5",
+      "failure_at": "moq-transport/src/session/wiring/output.rs:735:5",
       "failure_reason": "revoked raw poll",
       "line": 113,
       "reason": "allow a revoked writer to poll",
@@ -1406,7 +1406,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 384,
+      "line": 453,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -1438,7 +1438,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 966,
+      "line": 1047,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1470,7 +1470,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 223,
+      "line": 240,
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Capture.test_quota",
@@ -1502,7 +1502,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 339,
+      "line": 406,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reentry",
@@ -1534,7 +1534,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 948,
+      "line": 1029,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1598,7 +1598,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 233,
+      "line": 250,
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Capture.test_reservations",
@@ -1726,7 +1726,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 517,
+      "line": 587,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
@@ -1854,7 +1854,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 347,
+      "line": 414,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_wire",
@@ -1918,7 +1918,7 @@
       "control_keys": "rs",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "moq-transport/src/session/wiring/output.rs:705:13",
+      "failure_at": "moq-transport/src/session/wiring/output.rs:717:13",
       "failure_reason": "assertion `left == right` failed",
       "line": 57,
       "reason": "replace the typed SUB reset with drain",

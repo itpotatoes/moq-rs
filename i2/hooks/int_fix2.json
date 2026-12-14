@@ -1,0 +1,697 @@
+{
+  "version": "mv.i2.hooks.1",
+  "owner": "INT_FIX2",
+  "kept": [
+    {
+      "id": "intfix2_anchor",
+      "path": "moq-transport/src/i1/dispatch/relay.rs",
+      "before": "Site::Anchor(anchor,order),&mut None",
+      "after": "if self.arm==Some(Arm::Relay){Site::Scheduled}else{Site::Anchor(anchor,order)},&mut None",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "take the scheduled choice at the anchor timestamp for an equal startup winner",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:149:17",
+      "failure_reason": "assertion `left == right` failed: scheduled choice at anchor",
+      "line": 202,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "take the scheduled choice at the anchor timestamp for an equal startup winner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_append",
+      "path": "i2/replay/meter.py",
+      "before": "if r.poll in pending_polls:",
+      "after": "if False:",
+      "assertion": "i2.tests.replay.test_meter.Meter.test_append_race",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "resurrect acknowledged bytes on poll return",
+      "matches": 1,
+      "line": 165,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_append_race",
+          "i2/tests/replay/test_meter.py:151",
+          "Tuples differ: (32, 32, 0, 0, 32) != (32, 32, 0, 0, 0)"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_meter.Meter.test_append_race",
+        "input_or_action": "resurrect acknowledged bytes on poll return",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_aux",
+      "path": "i2/capture/loss.py",
+      "before": "integer(lost, 1) == sum(attempted.values())-first+1",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_auxiliary",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "accept a proxy loss count inconsistent with producer attempts",
+      "matches": 1,
+      "line": 68,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_auxiliary",
+          "i2/tests/integration/test_recorder.py:127",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_auxiliary",
+        "input_or_action": "accept a proxy loss count inconsistent with producer attempts",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_cached",
+      "path": "moq-transport/src/i1/dispatch/choice.rs",
+      "before": "let (layers,reason)=members(arm,v,i,row,slice.mask,slice.reason);",
+      "after": "let (layers,reason)=if arm.anchor() {select(Arm::L1,v,i,row,None,\"startup\")}else{members(arm,v,i,row,slice.mask,slice.reason)};",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "substitute precomputable L1 layers without invoking the anchor selector",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:162:13",
+      "failure_reason": "assertion `left == right` failed: actual anchor selector calls",
+      "line": 169,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "substitute precomputable L1 layers without invoking the anchor selector",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_codec",
+      "path": "moq-transport/src/i1/queue.rs",
+      "before": "buf.push(digit(pair[0])?*16+digit(pair[1])?)",
+      "after": "buf.push(digit(pair[1])?*16+digit(pair[0])?)",
+      "assertion": "lossless_frames",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "transpose the nibbles of a packed branch",
+      "failure_at": "moq-transport/src/i1/queue.rs:157:13",
+      "failure_reason": "assertion `left == right` failed: round trip i2_branches",
+      "line": 39,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "lossless_frames",
+        "input_or_action": "transpose the nibbles of a packed branch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_control",
+      "path": "i2/capture/integrate.py",
+      "before": "if not complete_controls(rows):",
+      "after": "if False:",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_unpaired_response",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "lose the control prefix finding at normalization",
+      "matches": 1,
+      "line": 309,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_unpaired_response",
+          "i2/tests/integration/test_join.py:306",
+          "('relay', 1, 'control_prefix') not found in []"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_unpaired_response",
+        "input_or_action": "lose the control prefix finding at normalization",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_fan_in",
+      "path": "i2/capture/burst.py",
+      "before": "4 if relay else 1",
+      "after": "3 if relay else 1",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "omit one simultaneous relay session",
+      "matches": 1,
+      "line": 23,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "i2/tests/integration/test_recorder.py:24",
+          "49530729 != 56966731"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "input_or_action": "omit one simultaneous relay session",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_fifo",
+      "path": "i2/capture/integrate.py",
+      "before": "return not queue and active is None",
+      "after": "return active is None",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_control_prefixes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "accept a final undelivered enqueue",
+      "matches": 1,
+      "line": 159,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_control_prefixes",
+          "i2/tests/integration/test_capture_bridge.py:132",
+          "True is not false : 1"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_control_prefixes",
+        "input_or_action": "accept a final undelivered enqueue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_flight",
+      "path": "i2/capture/burst.py",
+      "before": "2*16384*3, 256",
+      "after": "16384*3, 256",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_role_envelopes",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "drop one full propagation direction from the bounded burst",
+      "matches": 1,
+      "line": 20,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_role_envelopes",
+          "i2/tests/integration/test_recorder.py:132",
+          "29368320 != 41951232"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_role_envelopes",
+        "input_or_action": "drop one full propagation direction from the bounded burst",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_hold",
+      "path": "i2/replay/loss.py",
+      "before": "self.trace.check(\"integration\", False",
+      "after": "self.trace.check(\"integration\", True",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_local",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "ignore the engineering hold on local evidence loss",
+      "matches": 1,
+      "line": 18,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_local",
+          "i2/tests/integration/test_recorder.py:88",
+          "False is not true"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_local",
+        "input_or_action": "ignore the engineering hold on local evidence loss",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_loss_clock",
+      "path": "moq-transport/src/i1/record.rs",
+      "before": "state.loss_start.unwrap_or(at).min(at)",
+      "after": "state.loss_start.unwrap_or(at).max(at)",
+      "assertion": "w4_stalled",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "forget a regressing producer timestamp in the lost suffix",
+      "failure_at": "moq-transport/src/i1/record.rs:540:5",
+      "failure_reason": "assertion `left == right` failed: loss lower bound",
+      "line": 186,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "w4_stalled",
+        "input_or_action": "forget a regressing producer timestamp in the lost suffix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_lower",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "before": "\"lower\":location(filter.start_location)",
+      "after": "\"lower\":location(high)",
+      "assertion": "metered_reentry",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "substitute the high water for the actual reentry lower bound",
+      "failure_at": "moq-transport/src/session/wiring/sub/meters.rs:157:5",
+      "failure_reason": "assertion `left == right` failed",
+      "line": 214,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "metered_reentry",
+        "input_or_action": "substitute the high water for the actual reentry lower bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_monitor",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "before": "l.task_permit(\"monitor\")?",
+      "after": "l.task_permit(\"other\")?",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "omit dedicated monitor ownership",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:264:13",
+      "failure_reason": "assertion `left == right` failed: monitor permit",
+      "line": 224,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "omit dedicated monitor ownership",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_owner",
+      "path": "i2/capture/integrate.py",
+      "before": "work[\"monitor\"] == 1 and work[\"anchor\"]",
+      "after": "True and work[\"anchor\"]",
+      "assertion": "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "accept a missing monitor with balanced counts",
+      "matches": 1,
+      "line": 1016,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
+          "i2/tests/integration/test_join.py:293",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
+        "input_or_action": "accept a missing monitor with balanced counts",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_poll_ref",
+      "path": "i2/replay/meter.py",
+      "before": "poll.record.stream == r.stream and poll.record.cursor_B == a",
+      "after": "poll.record.cursor_B == a",
+      "assertion": "i2.tests.replay.test_meter.Meter.test_append_race",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "allow a different stream to justify a transport append",
+      "matches": 1,
+      "line": 174,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_meter.Meter.test_append_race",
+          "i2/tests/replay/test_meter.py:156",
+          "'range_delta' not found in []"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_meter.Meter.test_append_race",
+        "input_or_action": "allow a different stream to justify a transport append",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_poll_totals",
+      "path": "i2/capture/burst.py",
+      "before": "\"poll_totals\": (jobs, 149)",
+      "after": "\"poll_totals\": (0, 149)",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "omit the poll terminal summaries",
+      "matches": 1,
+      "line": 41,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "i2/tests/integration/test_recorder.py:24",
+          "51121759 != 56966731"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "input_or_action": "omit the poll terminal summaries",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_proxy",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "before": "ensure!(intact,\"proxy journal already lost\");",
+      "after": "let _=intact;",
+      "assertion": "sticky_proxy_loss",
+      "control_keys": "i2_proxy",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "allow proxy control evidence to resume after lost datagram evidence",
+      "failure_at": "skew-moq-spike/src/bin/i2_proxy/link.rs:303:9",
+      "failure_reason": "suffix must remain lost",
+      "line": 102,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "sticky_proxy_loss",
+        "input_or_action": "allow proxy control evidence to resume after lost datagram evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_reader",
+      "path": "i2/capture/integrate.py",
+      "before": "not live and peak <= 16384",
+      "after": "not live",
+      "assertion": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_overlap",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "omit incoming reader overlap",
+      "matches": 1,
+      "line": 173,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_capture_bridge.CaptureBridge.test_overlap",
+          "i2/tests/integration/test_capture_bridge.py:144",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_capture_bridge.CaptureBridge.test_overlap",
+        "input_or_action": "omit incoming reader overlap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_retirement",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "if *live>=limit{",
+      "after": "if *live>limit{",
+      "assertion": "maximum_churn",
+      "control_keys": "rs",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "allow replacement before retiring controls join",
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:341:5",
+      "failure_reason": "retiring controls still owned",
+      "line": 256,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "maximum_churn",
+        "input_or_action": "allow replacement before retiring controls join",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_scope",
+      "path": "i2/capture/loss.py",
+      "before": "int(role[1]), \"relay_to_viewer\"",
+      "after": "0, \"relay_to_viewer\"",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_local",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "attribute an endpoint-only loss to a different viewer",
+      "matches": 1,
+      "line": 34,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_local",
+          "i2/tests/integration/test_recorder.py:87",
+          "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['CLEAN', 'UNKNOWN', 'CLEAN']"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_local",
+        "input_or_action": "attribute an endpoint-only loss to a different viewer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_suffix_count",
+      "path": "i2/capture/storage.py",
+      "before": "sum(attempts.values()) == n+s[\"lost\"]",
+      "after": "True",
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_local",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "accept an incorrect sticky suffix count",
+      "matches": 1,
+      "line": 190,
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_local",
+          "i2/tests/integration/test_recorder.py:97",
+          "ValueError not raised"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_local",
+        "input_or_action": "accept an incorrect sticky suffix count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_terminal",
+      "path": "i2/replay/timing.py",
+      "before": "or f.stage != \"send\" and isinstance(cause.record, c.Entry)",
+      "after": "or isinstance(cause.record, c.Entry)",
+      "assertion": "i2.tests.replay.test_join.Joined.test_terminal_without_index",
+      "control_keys": "py",
+      "occurrence": 0,
+      "reason": "let an unindexed terminal identify an unsent report",
+      "matches": 1,
+      "line": 148,
+      "failure_sites": [
+        [
+          "i2.tests.replay.test_join.Joined.test_terminal_without_index",
+          "i2/tests/replay/test_join.py:301",
+          "Items in the second set but not the first:"
+        ]
+      ],
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.replay.test_join.Joined.test_terminal_without_index",
+        "input_or_action": "let an unindexed terminal identify an unsent report",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "intfix2_tick",
+      "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+      "before": "for _ in 0..3{self.permits.push(l.task_permit(\"anchor\")?);}",
+      "after": "for _ in 0..2{self.permits.push(l.task_permit(\"anchor\")?);}",
+      "assertion": "integrated::tests::all_arms",
+      "control_keys": "w2_role",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "account for only two of three anchor consumers",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:265:13",
+      "failure_reason": "assertion `left == right` failed: anchor permits",
+      "line": 264,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "integrated::tests::all_arms",
+        "input_or_action": "account for only two of three anchor consumers",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    }
+  ]
+}
