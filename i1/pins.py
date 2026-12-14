@@ -49,6 +49,8 @@ def verify():
         pins[name] = expected
     fixtures = {p.name: digest(p.read_bytes()) for p in sorted(FIX.iterdir())}
     require(digest(b"".join(map(bytes.fromhex, fixtures.values()))) == FIXTURES, "fixtures")
-    scripts = {p.name: digest(p.read_bytes()) for p in sorted((REPO/"i1").glob("*.py"))}
+    # Other, independently versioned checkers may be added after a plan is sealed.
+    scripts = {name+".py": digest((REPO/"i1"/(name+".py")).read_bytes())
+               for name in ("common", "oracle", "pins", "plan", "schema", "test_plan")}
     return dict(base=BASE, python=sys.version, executable=digest(Path(sys.executable).read_bytes()),
                 inputs=pins, fixtures=fixtures, harness=scripts)
