@@ -161,6 +161,73 @@ class Integrated(TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 Capture(cap.attempt, cap.time, dict(cap.sources, **{role: replace(src, rows=rows)}))
 
+    def test_sub_integrity(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        src = cap.sources["relay"]
+        for kind, stage, reason in [
+            ("sub_join", None, "SUB prerequisite|SUB activation"),
+            ("sub_permission", None, "permission inventory"),
+            ("sub_publication", "validated", "publication stages"),
+            ("sub_offer", "offered", "offered inventory"),
+            ("stopped", None, "observer roster"),
+            ("lease", None, "subscription lease roster"),
+            ("sub_task", "visual", "visual child roster")]:
+            ids = {x["id"] for _, _, k, x in src.rows if k == "sub_task" and x.get("work") == "visual"}
+            rows, live = [], 0
+            for seq, at, k, x in src.rows:
+                if k == kind:
+                    if k == "sub_publication" and x["stage"] == stage:
+                        x = dict(x, stage="complete")
+                    if k in ("sub_permission", "sub_join"):
+                        x = dict(x, order=dict(x["order"], at_us=x["order"]["at_us"]+1))
+                    if k == "sub_task" and not x["connection"] and not x["uni"]:
+                        if x["id"] in ids:
+                            continue
+                        live += 1 if x["action"] == "birth" else -1
+                        x = dict(x, count=live)
+                    if k in ("stopped", "lease") or k == "sub_offer" and x["state"] == stage:
+                        continue
+                rows.append((seq, at, k, x))
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, reason):
+                Capture(cap.attempt, cap.time, dict(cap.sources, relay=replace(src, rows=tuple(rows))))
+
+    def test_production_prefix(self):
+        from unittest.mock import patch
+        from dataclasses import replace
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, I2_TEST_PRODUCTION="1"):
+            fixtures(Path(tmp), reentry=True)
+            for name in ("LargestObject", "AbsoluteStart"):
+                cap = load(Path(tmp), name)
+                self.assertEqual(cap.issues, [])
+                source = cap.sources["v1"]
+                fail = dict(source.seal, lost=1, first_loss=[len(source.rows)+1, 1, "v1", "queue"],
+                            earliest_loss_us=cap.time.drain_us, status="failed")
+                fail["attempted"] = dict(fail["attempted"], attestation=fail["attempted"]["attestation"]+1)
+                broken = Capture(cap.attempt,cap.time,dict(cap.sources, v1=replace(source,seal=fail)))
+                self.assertIsNone(broken.incomplete)
+                schedule = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
+                truth = dict.fromkeys(range(3), (7,14,7,14,7,14)+(7,)*414)
+                inputs = Inputs(cap.attempt,cap.time,ROLES+("schedule",),FRAMES,truth,name)
+                replay, table, rx = api.derive(broken, inputs, schedule, Projection.capture(inputs).sha256,
+                    PHASE, endpoints=pin_endpoints(cap, schedule), meters=dict.fromkeys(broken.links),
+                    sections=dict(sockets={},host=[]), certified_seconds=())
+                self.assertNotIn("v1", replay.trace.seals)
+                self.assertEqual(len(rx), 6)
+                self.assertTrue(replay.wire.complete)
+                self.assertEqual(len(table["score"]["objects"]), 13860)
+                self.assertTrue({"recorder_loss","unsealed","control_delay"} <= {x.witness for x in replay.checks})
+                self.assertEqual(sum(p.presence=="present" and p.key.viewer==0 for p in replay.proofs), 192)
+                self.assertEqual(sum(e.record.work.logical.viewer == 0
+                                     for e in replay.trace[c.Admission]), 42)
+                changes = table["diagnostic"]["subscription"]["transitions"]
+                self.assertEqual({(r["binding"].request, r["first_eligible"]) for r in changes
+                                  if r["binding"].request >= 20 and r["action"] == "add"},
+                                 {(20,4), (22,4), (24,5), (26,5)})
+                self.assertEqual(len(replay.wire.intervals), 12)
+                self.assertFalse({"authorized_admission", "delayed_admission", "physical_charges",
+                                  "group_offer", "control_chain", "first_ready"} & {x.witness for x in replay.checks})
+
     def test_wire(self):
         from dataclasses import replace
         cap = load(self.root, "LargestObject")

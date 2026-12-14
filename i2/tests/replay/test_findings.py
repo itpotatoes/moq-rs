@@ -316,7 +316,7 @@ class Findings(unittest.TestCase):
                 f.emit(c.Charge(w, "writer", 2, "release", 64, at(14)))
             if case != "missing":
                 f.emit(c.Charge(w, "sub_job", 1, "release", 64,
-                                at(11 if case in ("queued", "open") else 15)))
+                                at(12 if case in ("queued", "open") else 15)))
             t = f.trace()
             interval = Interval(b, install, w.location, (T+10, 1), (T+10, 11))
             wire = NS(sub=True, complete=True, bindings={b}, by_layer={13: [interval]},

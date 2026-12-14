@@ -233,7 +233,7 @@ class Wire:
                     proof = cause.record if cause else None
                     if isinstance(proof, c.Control):
                         expected = {"removal": ("remove", "decode"), "cancel": ("cancel", "terminal"),
-                                    "terminal": ("done", "terminal"), "disconnect": ("cancel", "terminal")}
+                                    "terminal": ("done", "terminal"), "reset": ("cancel", "terminal"), "disconnect": ("cancel", "terminal")}
                         valid = (proof.binding == active and proof.order.domain == "relay"
                                  and stamp(proof.order) < stamp(r.order)
                                  and expected.get(r.cause) == (proof.action, proof.stage))
@@ -423,9 +423,13 @@ def add_results(wire, choices, receiver, work):
                       "skipped" if skipped else "no_group_left" if installed and
                       (interval.lower.group, interval.lower.object) > (t.spec.pictures-1, 0) else
                       "unknown" if current == "unknown" else "no_receipt")
-            reason = ("validated" if present else "unknown" if current == "unknown" else
+            gate = getattr(work, "ingress", {}).get(k)
+            end = getattr(work, "ends", {}).get((0, i))
+            joined = work.joined.get((0, i))
+            reason = ("validated" if present else "unknown" if current == "unknown" or not wire.complete else
                       "start_past" if past else "cancelled" if cancelled else "unavailable"
-                      if not ready or not offered else "join" if not work.joined.get((0, i)) or
-                      work.joined[0, i].at_us > until else "transport")
+                      if not ready or not gate or gate.at_us > until else "unknown" if not end else
+                      "join" if not joined or joined.at_us > until else
+                      "transport" if offered else "unknown")
             yield c.AddResult(b, i, h, state(ready), state(offered), state(opened), current, first,
                               useful, validation, version, other, censor, reason)

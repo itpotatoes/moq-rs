@@ -10,7 +10,7 @@ from i2.capture.integrate import direction, indexed, seal
 from i2.link import media
 from i2.link.verify import verify_stage
 from i2.replay.evidence import path
-from i2.replay.meter import MeterBin, operand_digest
+from i2.replay.meter import Closing, MeterBin, operand_digest
 
 
 def schedule(attempt, timeline, rows, phase):
@@ -40,6 +40,8 @@ def receivers(capture, scheduled, permissions, pins):
     result = {}
     for (n, way), ops in groups.items():
         role = "relay" if way != "relay_to_viewer" else f"v{n-1}"
+        if any(x.role == role for x in getattr(capture, "losses", ())):
+            continue
         endpoint = capture.endpoint(role, n, ops)
         rx = capture.receiver(role, n, endpoint, pins[n, way])
         if not rx.errors:
@@ -58,7 +60,12 @@ class LinkEvidence:
 def grades(summary):
     # Independent W6 checks include poll returns, required series and all carrier cuts.
     pin = digest(encode(report.plain(summary)))
-    return tuple(c.Sample(series, summary["through"], None, not summary[status], pin, c.Ref("link.media", 1))
+    # Timer, eligibility and propagation series are replayed from W6
+    # datagrams and wake rows at both cuts. Keep their full-series results
+    # in the digest without turning them into undated shared violations.
+    timed = {r["direction"]+"/"+r["kind"] for r in summary.get("timing", ()) if r["bad"]}
+    residual = dict(summary, faults=[v for v in summary["faults"] if not isinstance(v, str) or v not in timed])
+    return tuple(c.Sample(series, summary["through"], None, not residual[status], pin, c.Ref("link.media", 1))
                  for series, status in (("safety", "faults"), ("resource", "pending")))
 
 
@@ -133,11 +140,12 @@ def carrier_legs(sockets, cuts, pressure):
     return result
 
 
-def resource(role, watermark, producers, expected, rss, lock_us):
+def resource(role, watermark, producers, expected, rss, lock_us, *, occupied_slots):
     peak_bytes, slots, admitted, lost = watermark
     require(lost is False and integer(peak_bytes) <= integer(admitted), "journal loss")
     require(integer(rss) <= 4*storage.GIB, "RSS")
-    return dict(burst=storage.burst(role, integer(slots), producers, expected),
+    require(integer(occupied_slots) <= integer(slots, 0, storage.SLOTS), "carry-in exceeds peak")
+    return dict(burst=storage.burst(role, occupied_slots, producers, expected),
                 rss=rss, lock_us=integer(lock_us), watermark=watermark)
 
 
@@ -179,6 +187,11 @@ def readings(capture, role, n):
         rows = sample(capture, role, r.evidence.evidence, r.actual, r.evidence.scheduled_us,
                       n, "writer", values, valid)
         result.extend(rows)
+        if n == 1:
+            if not hasattr(capture, "closings"):
+                capture.closings = []
+            capture.closings.append(Closing(capture.sessions[n], rows[0].source, r.evidence, r.actual,
+                                            cost.sample_digest(rows), valid))
         if series == "transport":
             source, scheduled = rows[0].source, r.evidence.scheduled_us
             denials = tuple(denied[k])
@@ -191,17 +204,31 @@ def readings(capture, role, n):
 
 def analyze(capture, inputs, scheduled, projection_sha256, phase, *, extra=None, accounts=cost.Accounting()):
     require((inputs.attempt, inputs.timeline) == (capture.attempt, capture.time), "attempt binding")
-    if getattr(capture, "losses", ()):
+    losses = getattr(capture, "losses", ())
+    if losses:
         from i2.replay.loss import LossReplay
         require(adapter.Projection.capture(inputs).sha256 == projection_sha256, "manifest projection")
-        return LossReplay(inputs.attempt, capture.losses), None
-    journals = capture.journals()
+        failure = LossReplay(inputs.attempt, losses)
+        if capture.incomplete or scheduled is None or not inputs.frames or not inputs.truth:
+            failure.trace.check("shared", None, "capture")
+            # Positive contradictions survive missing downstream joins.
+            for role, source in capture.sources.items():
+                for seq, _, k, x in source.rows:
+                    if k == "priority" and (x["installed"] != 255-x["wire"] or x["expiry"]):
+                        failure.trace.check("shared", False, "priority", c.Ref(role, seq))
+            for issue in capture.issues:
+                if issue[2] == "control_prefix" and issue[0] not in {x.role for x in losses}:
+                    failure.trace.check("controls", False, "control_chain")
+            return failure, None
+    journals = capture.derivatives() if losses else capture.journals()
     journals["schedule"] = scheduled
     for role, journal in (extra or {}).items():
         require(role not in journals, "journal collision")
         journals[role] = journal
     require(set(journals) == set(inputs.roles), "manifest roles")
     replay = adapter.replay_bound(inputs, journals, projection_sha256=projection_sha256)
+    if losses:
+        replay.trace.checks.extend(failure.checks)
     for _, _, _, result in capture.meters.values():
         if result is None:
             continue
@@ -209,7 +236,7 @@ def analyze(capture, inputs, scheduled, projection_sha256, phase, *, extra=None,
         replay.trace.check("settlement", False if status == "fault" else
                            True if status == "settled" else None, "native_settlement")
     for issue in capture.issues:
-        replay.trace.check("shared", None if issue[2] == "missing_meter" else False, "capture")
+        replay.trace.check("shared", None if issue[2] in ("missing_meter", "control_unknown") else False, "capture")
     table = None
     if inputs.attempt.slot.fixture in (c.Fixture.COMPARISON, c.Fixture.CONCURRENT):
         accounts = replace(accounts, accepted_controls=tuple(capture.accepted.items()),
@@ -301,13 +328,14 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
     """Complete verified direction joins, then bind the W1 projection for W5 and W7.
     Caller supplies the independent W8 evidence. No fallback can grant release.
     """
-    if getattr(capture, "losses", ()):
-        replay, _ = analyze(capture, inputs, scheduled, projection_sha256, phase)
-        return replay, None, {}
+    losses = getattr(capture, "losses", ())
+    if losses and (capture.incomplete or scheduled is None or not inputs.frames or not inputs.truth):
+        replay, table = analyze(capture, inputs, scheduled, projection_sha256, phase)
+        return replay, table, {}
     require(set(meters) == set(capture.links), "meter roster")
     bins, samples = [], []
     for (role, n), witnesses in meters.items():
-        if witnesses is None:
+        if witnesses is None or any(x.role == role for x in losses):
             capture.writer_prefix(role, n)
             capture.issues.append((role, n, "missing_meter"))
             continue
@@ -332,7 +360,8 @@ def derive(capture, inputs, scheduled, projection_sha256, phase, *, endpoints, m
         for sender in ("relay", "v0"):
             grid = capture.meters.get((sender, 1))
             seconds = {s for s in seconds if grid and set(range(s*100, (s+1)*100)) <= grid[2]["valid"]}
-    inputs = replace(inputs, bins=tuple(bins), telemetry=tuple(sorted(seconds)))
+    inputs = replace(inputs, bins=tuple(bins), telemetry=tuple(sorted(seconds)),
+                     closings=tuple(getattr(capture, "closings", ())))
     replay, table = analyze(capture, inputs, scheduled, projection_sha256, phase, extra=extra, accounts=accounts)
     return replay, table, rx
 

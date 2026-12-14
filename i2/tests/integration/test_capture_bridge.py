@@ -102,16 +102,19 @@ class CaptureBridge(TestCase):
             api.socket_inventory(src, timeline, 47800, [47801])
 
     def test_burst(self):
-        kinds = ("gate", "i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
+        kinds = ("gate", "input_span", "i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
                  "i2_tail", "i2_disposal", "poll_totals", "terminal", "control", "shutdown")
         producers = {k: [encode([i+1, 10, k, "relay", {}])] for i, k in enumerate(kinds)}
         expected = dict.fromkeys(kinds, 1)
-        proof = api.resource("relay", (64, 1, 65, False), producers, expected, 1024, 3)
+        proof = api.resource("relay", (64, 1, 65, False), producers, expected, 1024, 3, occupied_slots=1)
         self.assertEqual(proof["burst"]["rows"], len(kinds))
+        reduced = {k:v for k,v in producers.items() if k != "input_span"}
+        with self.assertRaisesRegex(ValueError, "producer census"):
+            api.resource("relay", (64, 6, 65, False), reduced, dict.fromkeys(reduced,1), 1024, 3, occupied_slots=0)
         with self.assertRaisesRegex(ValueError, "journal loss"):
-            api.resource("relay", (64, 1, 65, True), producers, expected, 1024, 3)
+            api.resource("relay", (64, 1, 65, True), producers, expected, 1024, 3, occupied_slots=1)
         with self.assertRaisesRegex(ValueError, "stalled queue"):
-            api.resource("relay", (64, 32768, 65, False), producers, expected, 1024, 3)
+            api.resource("relay", (64, 32768, 65, False), producers, expected, 1024, 3, occupied_slots=32768)
 
     def test_availability(self):
         self.assertEqual(groups(dict(bits=[2**32-1]*13+[15])), tuple(range(420)))

@@ -163,7 +163,7 @@ class State:
               or (d.verdict == "CLEAN" and outcome.actual_media_us != 14_000_000)
               or (outcome.actual_media_us is not None and outcome.actual_media_us > 14_000_000)
               or (outcome.actual_media_us == 0 and not outcome.zero_production)
-              or (d.verdict == "OUTCOME" and outcome.actual_media_us != 14_000_000 and
+              or (d.verdict in ("OUTCOME", "UNKNOWN") and outcome.actual_media_us != 14_000_000 and
                   (outcome.protocol_terminal is None or outcome.protocol_terminal not in d.checks))
               or (outcome.actual_media_us and
                   outcome.finished_us < p.launch_us + MEDIA_START_US + outcome.actual_media_us)

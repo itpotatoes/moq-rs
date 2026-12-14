@@ -22,6 +22,10 @@ def media_link(t):
             seen = packets[pair]
             t.check("link", r.action not in seen and r.bytes_B <= 4096, "proxy_packet", ref(e))
             seen[r.action] = e
+            if r.action == "send" and r.due_us is not None:
+                series[r.direction, "propagation"].append((e.at_us-r.due_us, ref(e)))
+            if r.action == "debit" and r.eligible_us is not None:
+                series[r.direction, "eligibility"].append((e.at_us-r.eligible_us, ref(e)))
         elif r.poll and r.poll.cause == "error":
             t.check("link", False, "timer_clock", ref(e))
         elif r.exercise == "active" and r.action != "interruption":
@@ -74,14 +78,37 @@ def media_link(t):
         t.check("exercise", witnesses == {"up", "down"}, "bidirectional", pending=True)
         t.check("exercise", bool(series), "active_timer", pending=True)
     for (_, action), values in series.items():
-        slips = sorted(v for v, _ in values)
-        # Keep all raw violations, including audit-only candidates. W8 can supply
-        # an independent final boundary to the reducer, never crop a series here.
-        p99 = slips[(99*len(slips)-1)//100]
-        for slip, address in values:
-            if slip < 0 or slip > 20000 or p99 > 5000 and slip > 5000:
-                e = t.by_ref[address]
-                from i2.validity import scope
-                t.check("link", False, action, address, affected=scope(
-                        start=min(e.record.requested_us, e.at_us), boundary=address))
+        timer_checks(t, action, values)
     return dict(series)
+
+
+def timer_checks(t, action, values):
+    from i2.validity import scope
+    from itertools import groupby
+
+    def due(item):
+        slip, address = item
+        return min(t.by_ref[address].at_us, t.by_ref[address].at_us-slip)
+
+    # Equal requested times are indivisible. Nearest rank p99 exceeds
+    # 5 ms iff strictly more than one percent of observations exceed it.
+    start = None
+    total = late = 0
+    worst = False
+    for at, group in groupby(sorted(values, key=due), due):
+        address = None
+        for slip, address in group:
+            total += 1
+            late += slip > 5000
+            worst |= slip < 0 or slip > 20000
+        bad = worst or late*100 > total
+        if bad and start is None:
+            start = at, address
+        if not bad and start is not None:
+            begin, evidence = start
+            t.check("link", False, action, evidence,
+                    affected=scope(start=begin, through=at-1, boundary=evidence))
+            start = None
+    if start is not None:
+        begin, evidence = start
+        t.check("link", False, action, evidence, affected=scope(start=begin, boundary=evidence))

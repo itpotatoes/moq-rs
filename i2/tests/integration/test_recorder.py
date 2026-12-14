@@ -21,12 +21,16 @@ class Recorder(TestCase):
     def test_bounds(self):
         waves = bounded()
         self.assertEqual(set(waves), set(storage.CAP))
-        self.assertEqual(waves["relay"]["queued_B"], 56966731)
-        self.assertEqual(waves["relay"]["rows"], 442537)
-        self.assertEqual(min(r["margin_slots"] for r in waves.values()), 978)
+        self.assertEqual(waves["relay"]["queued_B"], 57761771)
+        self.assertEqual(waves["relay"]["rows"], 455777)
+        self.assertEqual(min(r["margin_slots"] for r in waves.values()), 534)
         self.assertEqual(waves["relay"]["producers"]["sub_task"], (66560, 38))
         with self.assertRaisesRegex(ValueError, "simultaneous"):
             bounded(slots=31790)
+        self.assertEqual(waves["relay"]["producers"]["input_span"], (13080, 60))
+        self.assertEqual(bounded(occupied_slots=534)["relay"]["margin_slots"], 0)
+        with self.assertRaisesRegex(ValueError, "simultaneous"):
+            bounded(occupied_slots=535)
 
     def run_capture(self, role, path):
         event = Events()
@@ -64,7 +68,7 @@ class Recorder(TestCase):
             end = Boundary(90, {k: c.Ref("independent", i+1) for i,k in enumerate(sorted(FINAL))})
             rows = verdicts(dict(boundaries={loss.evidence: end},
                                  certified={(k, r): 90 for k,r in end.proofs.items()}))
-            self.assertEqual((rows[early].verdict, rows[late].verdict), ("CLEAN", "UNKNOWN"))
+            self.assertEqual((rows[early].verdict, rows[late].verdict), ("UNKNOWN", "UNKNOWN"))
             self.assertEqual(rows[early].next_action, "stop")
 
     def test_local(self):
@@ -81,10 +85,11 @@ class Recorder(TestCase):
                 (root/"seal").write_bytes(encode([seal, digest(encode(seal))]))
                 return self.run_capture("v1", root)
             replay = run()
+            self.assertEqual(replay.losses[0].gap.scope.viewer, 1)
             targets = {scope(v,"relay_to_viewer", dependents=(f"l1.{v}",), shared=False): "valid"
                        for v in range(3)}
             rows = replay.recommend(EntryFacts("yes"), targets, role="audit")
-            self.assertEqual([x.verdict for x in rows.values()], ["CLEAN","UNKNOWN","CLEAN"])
+            self.assertEqual([x.verdict for x in rows.values()], ["UNKNOWN","UNKNOWN","UNKNOWN"])
             self.assertTrue(all(x.next_action == "stop" for x in rows.values()))
             for bad in [dict(lost=1), dict(first_loss=[2,101,"v1","reservation"]),
                         dict(first_loss=[1,101,"v1","queue"]), dict(status="closed"),
@@ -138,3 +143,18 @@ class Recorder(TestCase):
             self.assertEqual(wave["producers"]["i2_tail"], (5462*n,410))
             self.assertEqual(wave["producers"]["sub_task"], (16640*n,38))
             self.assertGreater(wave["margin_B"], 0)
+
+    def test_terminal_pack(self):
+        from i2.capture.burst import packed_size
+        fields = dict(buffered=0,connection=0,cursor=36,error=False,peer=65535,read=None,
+                      read_at=(1<<64)-1,reset_code=None,session=1,stream=0)
+        def price(**changes):
+            row = dict(fields, **changes)
+            raw = len(encode([1,2,"input_span","relay",row]))
+            return packed_size(1,"input_span",row,raw), raw
+        self.assertEqual(price()[0], 52)
+        for code in (0x10d,0x10e):
+            self.assertEqual(price(error=True, reset_code=code)[0], 60)
+        for change in (dict(cursor=1<<32), dict(read=1), dict(extra=1)):
+            packed, raw = price(**change)
+            self.assertEqual(packed, raw)

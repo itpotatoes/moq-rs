@@ -116,9 +116,12 @@ def burst(role, occupied_slots, producers, expected):
     required = {"i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
                 "i2_tail", "i2_disposal", "poll_totals", "terminal", "control", "shutdown"}
     if role == "relay":
-        required.add("gate")
+        required.update(("gate", "input_span"))
+    if role.startswith("v"):
+        required.add("input_span")
     require(role in CAP and required <= expected.keys() == producers.keys(), "producer census")
-    rows = size = 0
+    from .burst import packed_size
+    rows = size = raw = 0
     for name, lines in producers.items():
         count = 0
         for buf in lines:
@@ -126,13 +129,14 @@ def burst(role, occupied_slots, producers, expected):
             seq, at, kind, owner, fields = shape(*decode(buf))
             require(owner == role and encode([seq, at, kind, owner, fields]) == buf and
                     (name in ("gate", "terminal", "control", "shutdown") or kind == name), "burst encoder")
-            size += len(buf)
+            raw += len(buf)
+            size += packed_size(seq, kind, fields, len(buf))
             count += 1
         require(count == integer(expected[name], 1), "producer multiplicity")
         rows += count
     peak = integer(occupied_slots, 0, SLOTS)+ceil(size/WIDTH)
     require(peak <= SLOTS and rows <= CAP[role], "stalled queue overflow")
-    return dict(peak_slots=peak, burst_B=size, rows=rows)
+    return dict(peak_slots=peak, burst_B=size, raw_B=raw, rows=rows, carry_in=occupied_slots)
 
 
 def native(path, run, role, retained_seal_sha256, emit, *, audit_loss=False):

@@ -309,6 +309,11 @@ class CursorTests(unittest.TestCase):
             self.assertIsNotNone(state.stopped)
             self.assertIsNone(cursor.status().next_slot)
 
+    def test_unknown_release(self):
+        state = self.cursor.step(self.first, lambda t: result(t, verdict="UNKNOWN",
+                                 zero_production=True, actual_media_us=0))
+        self.assertEqual((state.index, state.stopped), (0, "inconsistent_release"))
+
     def test_consumed(self):
         def terminal(t):
             return result(t, verdict="OUTCOME", actual_media_us=0, zero_production=True,
@@ -316,12 +321,12 @@ class CursorTests(unittest.TestCase):
         state = self.cursor.step(self.first,terminal)
         self.assertEqual(state.index,1)
         def isolated(t):
-            return result(t, verdict="UNKNOWN", deviations=("gap",), actual_media_us=None)
+            return result(t, verdict="UNKNOWN", deviations=("gap",), actual_media_us=14000000)
         state = self.cursor.step(approval(self.cursor,state,2),isolated)
         self.assertEqual(state.index,2)
         self.assertEqual(state.inventory()["entered"],2)
         self.assertEqual(state.inventory()["deviations"],[("0000000000000002","gap")])
-        self.assertIsNone(state.inventory()["actual_media_us"])
+        self.assertEqual(state.inventory()["actual_media_us"], 14000000)
         self.assertEqual(len(state.inventory()["unstarted"]),154)
         with self.cursor.journal.open("ab") as f:
             f.write(b"P ")

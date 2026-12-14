@@ -200,6 +200,11 @@ class Decisions:
         self.timings = []
         self.known_history = not any(x.hook_id in ("w5_journal", "w5_history", "w5_order")
                                      for x in t.checks)
+        # Missing future samples cannot affect a complete earlier FIFO
+        # prefix. A gap inside the prefix, or a different history/order
+        # defect, still withholds every dependent selection.
+        prefix_only = not any(x.hook_id in ("w5_journal", "w5_history", "w5_order")
+                              and x.witness != "fifo_evidence" for x in t.checks)
         t0, arm = t.time.t0_us, t.spec.arm
         if arm is None:
             t.check("decision", not t[c.Intent] and not t[c.DecisionTrigger], "pressure_selector")
@@ -232,6 +237,7 @@ class Decisions:
         versions = set()
         for v, hist in self.histories.items():
             previous = None
+            prefix = prefix_only
             unavailable = {j for (viewer, j), e in self.samples.items()
                            if viewer == v and e.record.fifo != "committed" and self.known_history}
             for i, frame in enumerate(frames):
@@ -241,8 +247,11 @@ class Decisions:
                 key = c.OpportunityKey(t.attempt.slot.stable_id, None, "tick", 3*i)
                 miss = (a.at_us > due+J_US if a else
                         rx.lookup(key, "deadline", due+J_US)[0] == "missing")
+                sample = self.samples.get((v, i))
+                prefix = bool(prefix and sample and (sample.record.fifo != "committed"
+                              or (v, i, "viewer") in self.first))
                 def derive(which):
-                    if not self.known_history and not (v == 0 and which in (
+                    if not (self.known_history or prefix) and not (v == 0 and which in (
                             c.Arm.FULL, c.Arm.ALLBASE, c.Arm.BLIND)):
                         return None
                     return choose(which, v, i, t0, frame, hist, a, no_anchor=miss, truth=truth[v][i])

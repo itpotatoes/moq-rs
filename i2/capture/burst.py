@@ -5,8 +5,52 @@ without drain, extraordinary errors and arbitrary poll retries use the loss
 path. This is a workload calculation, never a production admission test.
 """
 from math import ceil
+from functools import lru_cache
+from pathlib import Path
+import json
 from i1.common import require
 from i1.records import CAP
+
+
+@lru_cache(maxsize=1)
+def templates():
+    forms = Path(__file__).resolve().parents[2]/"moq-transport/src/i1/queue.json"
+    return json.loads(forms.read_bytes())
+
+
+def field_size(form, x):
+    if type(form) is int:
+        if type(x) is not int or not 0 <= x < 1 << (form*8):
+            raise ValueError
+        return form
+    if type(form) is not type(x):
+        raise ValueError
+    if type(form) is bool:
+        return 1
+    if type(form) is dict and form.keys() == x.keys():
+        return sum(field_size(v, x[k]) for k, v in form.items())
+    if type(form) is list and len(form) == len(x):
+        return sum(field_size(v, y) for v, y in zip(form, x))
+    if type(form) is str and form.startswith("$") and len(x.encode()) <= int(form[1:]):
+        return 1+len(x.encode())
+    if type(form) is str and form.startswith("#") and len(x)%2 == 0 and len(x)//2 <= int(form[1:]) and all(
+            b in "0123456789abcdef" for b in x):
+        return 2+len(x)//2
+    if form != x or isinstance(form, (dict, list)):
+        raise ValueError
+    return 0
+
+
+def packed_size(seq, kind, fields, raw):
+    """Mirror queue::frame plus the verbatim fallback in State::put."""
+    if seq <= 0xffffffff:
+        for name, form in templates():
+            if kind == name:
+                try:
+                    return min(raw, 16+field_size(form, fields))
+                except ValueError:
+                    pass
+    return raw
 
 
 def census(role, width):
@@ -45,6 +89,11 @@ def census(role, width):
         "sub_permission": (11816*relay, 56),
         "abandon": (jobs, 45),
         "read_terminal": (incoming, 41+35+79),
+        # read_chunk returns None on EOF and carries a reset code on
+        # withdrawal/drain. A local abort has no additional read return.
+        "input_span": (incoming, 60),
+        "sub_reset": (11816*(role == "v0"), 39),
+        "sub_wait": (160*relay, 64),
         "retire": (names, 29*3+30),
         "sub_tombstone": (3360*(role == "v0"), 71),
         # SUB and persistent v0 are mutually exclusive. Take the greater
@@ -64,7 +113,7 @@ def census(role, width):
     }
 
 
-def bounded(width=1792, slots=32768):
+def bounded(width=1792, slots=32768, *, occupied_slots=0):
     results = {}
     for role, cap in CAP.items():
         producers = census(role, width)
@@ -72,8 +121,9 @@ def bounded(width=1792, slots=32768):
         # Multi-row categories have at most four records per instance.
         rows = sum(n*{"terminal": 2, "read_terminal": 3, "retire": 4}.get(k, 1)
                    for k, (n, _) in producers.items())
-        peak = ceil(size/width)
-        require(peak < slots and rows <= cap, "bounded simultaneous burst")
+        require(type(occupied_slots) is int and occupied_slots >= 0, "carry-in")
+        peak = occupied_slots + ceil(size/width)
+        require(peak <= slots and rows <= cap, "bounded simultaneous burst")
         results[role] = dict(rows=rows, peak=peak, margin_slots=slots-peak,
-                             queued_B=size, margin_B=slots*width-size, producers=producers)
+                             carry_in=occupied_slots, queued_B=size, margin_B=(slots-occupied_slots)*width-size, producers=producers)
     return results

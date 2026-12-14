@@ -2,7 +2,7 @@
 from collections import defaultdict
 from dataclasses import replace
 from i2 import schema as c
-from .choice import stamp, g, J_US
+from .choice import stamp, g, J_US, cyclic, track
 from .evidence import ref, observation_scope, horizon_times
 
 
@@ -90,12 +90,50 @@ class Work:
                 t.check("join", True if i in self.catalogue else None, "missing_catalogue")
             elif actual:
                 t.check("join", actual.executed == bool(self.joined.get(k)), "execution", actual.trigger)
+        self.ends = {(e.record.viewer, e.record.picture): e for e in t[c.Join]
+                     if e.record.state != "pending"}
+        negatives, negative_keys = set(), {}
+        terminals = defaultdict(list)
+        for raw in t[c.RawIO]:
+            terminals[raw.record.raw].append(raw)
+        completed = {event.record.raw for event in t[c.ReceiveComplete]}
         for e in t[c.GateInput]:
             r = e.record
             upstream = replace(r.key, viewer=None)
             ok = any(val == r.validation and t.by_ref[val].at_us <= e.at_us
                      for _, val in rx.positive.get(upstream, ()))
-            if t.check("ingress", r.valid and ok and r.key not in self.ingress, "validated_gate", ref(e)):
+            if not r.valid:
+                terminal = t.resolve(r.validation, c.RawIO)
+                if terminal is None:
+                    t.check("ingress", False if t.resolve(r.validation, c.Validation) else None,
+                            "validated_gate", ref(e))
+                    continue
+                end = terminal.record
+                chain = sorted(terminals[end.raw], key=lambda a: a.record.io_seq)
+                valid = (end.action in ("reset", "abort", "eof")
+                         and (end.action, end.result) in {("reset","drain"), ("abort","drain"),
+                            ("abort","read_error"), ("eof","fin")}
+                         and end.raw.direction == "source_to_relay" and end.raw.session.connection == 0
+                         and end.raw not in completed and not rx.positive.get(upstream)
+                         and r.key in planned and r.key.media == "visual"
+                         and negative_keys.get(end.raw, upstream) == upstream
+                         and (end.result != "drain" or terminal.at_us > t.time.drain_us)
+                         and chain[0].record.io_seq == 1 and chain[0].record.cursor_B == 0
+                         and all(a.record.action not in ("abort", "reset", "eof") for a in chain[:-1])
+                         and all(not a.record.binding or
+                                 (a.record.binding.session == end.raw.session and
+                                  a.record.binding.data_direction == end.raw.direction and
+                                  a.record.binding.track == track(r.key.tier)) for a in chain)
+                         and terminal.at_us <= e.at_us and chain[-1] == terminal
+                         and all(a.record.cursor_B+a.record.length_B == b.record.cursor_B
+                                 and a.record.io_seq+1 == b.record.io_seq and a.at_us <= b.at_us
+                                 for a,b in zip(chain,chain[1:]))
+                         and r.key not in negatives and r.key not in self.ingress)
+                if t.check("ingress", valid, "validated_gate", ref(e), r.validation):
+                    negatives.add(r.key)
+                    negative_keys[end.raw] = upstream
+                continue
+            if t.check("ingress", r.valid and ok and r.key not in negatives and r.key not in self.ingress, "validated_gate", ref(e)):
                 self.ingress[r.key] = e
         for cls, store in ((c.Admission, self.admissions), (c.Poll, self.polls), (c.Charge, self.charges)):
             for e in t[cls]:
@@ -154,8 +192,24 @@ class Work:
                               interval.permits(k.index, due, drain, r.order))
                     t.check("admission", bool(ok), "authorized_admission", ref(e))
             self._polls(k, polls, rows, due, planned[k], dynamic)
+            if k in negatives:
+                t.check("ingress", not (rows or polls or charges or rx.positive.get(k)), "validated_gate")
             if visual:
-                attempts = {e.record.work for e in rows+polls+charges}
+                waiting = sorted((e.record for e in charges if e.record.resource == "waiting"),
+                                 key=lambda a: stamp(a.order))
+                if waiting:
+                    end = self.ends.get(pair)
+                    valid = (len(waiting) == 2 and waiting[0].action == "acquire"
+                             and waiting[1].action == "release" and waiting[0].work == waiting[1].work
+                             and waiting[0].charge_id == waiting[1].charge_id
+                             and waiting[0].bytes_B == waiting[1].bytes_B == planned[k]
+                             and waiting[0].order.at_us <= due+J_US and end is not None
+                             and stamp(waiting[0].order) < stamp(end.record.order) < stamp(waiting[1].order)
+                             and (end.record.state != "missed_J" or
+                                  end.at_us > due+J_US and not rows and not polls))
+                    t.check("charge", valid, "unbalanced_release", *map(ref, charges))
+                attempts = {e.record.work for e in rows+polls+charges
+                            if getattr(e.record, "resource", None) != "waiting"}
                 for attempt in attempts:
                     admitted = [a for a in rows if a.record.work == attempt]
                     writes = [p for p in polls if p.record.work == attempt]
@@ -190,7 +244,7 @@ class Work:
                                 stamp(reservations[0].order) < stamp(acquire[0].record.order) and
                                 stamp(release[0].record.order) < stamp(reservations[1].order))
                     cancelled = (fence and reserved and stamp(reservations[0].order)
-                                 < stamp(fence.record.order) <= stamp(reservations[1].order))
+                                 < stamp(fence.record.order) < stamp(reservations[1].order))
                     unclaimed = (admitted and not writes and not owned and (cancelled if dynamic else
                                  ref(admitted[0]) in self.certified.get("cancel_before_open", ())))
                     t.check("charge", live if owned else True if unclaimed else None,
@@ -266,10 +320,13 @@ class Work:
         from i1.common import digest
         spans = {e.record.evidence: e.record for e in self.trace[c.Sample]
                  if e.producer == "W4" and e.record.series == "writer" and e.record.valid}
+        cohorts = defaultdict(list)
         for k, rows in self.admissions.items():
             for e in rows:
                 ready = self.physical.get(k, {}).get("ready", {}).get(e.record.install)
                 if ready:
+                    if self.wire.sub and k.viewer == 0:
+                        cohorts[k.index, ready].append(e)
                     seq = transitions[k.viewer]
                     pos = bisect_right(seq, ready)
                     # Distinct clocks require W2/W3 proof that the lock was not
@@ -283,6 +340,19 @@ class Work:
                     proved = (True if same_transition else None) if next_event else False
                     self.trace.check("admission", proved,
                                      "delayed_admission", ref(e))
+
+        for (i, _), rows in cohorts.items():
+            if len(rows) < 2:
+                continue
+            rows.sort(key=lambda e: stamp(e.record.order))
+            tiers = tuple(e.record.work.logical.tier for e in rows)
+            self.trace.check("admission", tiers == cyclic(i, tiers), "authorized_admission", *map(ref, rows))
+            for stage in ("eligible", "offered"):
+                offers = [x for e in rows for x in self.wire.offers[e.record.work.binding]
+                          if x.record.group == i and x.record.state == stage]
+                offers.sort(key=lambda e: stamp(e.record.order))
+                self.trace.check("range", [e.record.binding for e in offers] ==
+                                 [e.record.work.binding for e in rows], "group_offer", *map(ref, offers))
 
     def _polls(self, k, polls, admissions, due, size, dynamic):
         t, drain = self.trace, self.trace.time.drain_us

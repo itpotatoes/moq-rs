@@ -58,9 +58,16 @@ class Trace(Audit):
                     self.check(family, None, "schema")
             try:
                 seal = c.Seal.loads(journal.seal) if isinstance(journal.seal, bytes) else journal.seal
-                if (seal and seal.header == header and digest(seal.dumps()) == journal.seal_sha256
-                        and seal.verify(events)):
+                authenticated = seal and seal.header == header and digest(seal.dumps()) == journal.seal_sha256
+                if authenticated and seal.verify(events):
                     self.seals[role] = seal
+                elif authenticated and seal.losses:
+                    for gap in seal.losses:
+                        # Keep failed roles out of the complete-seal inventory.
+                        if not gap.scope.shared and role in ("v0", "v1", "v2") and gap.scope.viewer == int(role[1]):
+                            self.check("coverage", None, "unsealed", affected=gap.scope)
+                        else:
+                            self.check(family, None, "loss_or_trailer")
                 else:
                     self.check(family, None, "loss_or_trailer")
             except (ValueError, TypeError, KeyError, RecursionError):
@@ -193,7 +200,7 @@ class Receiver:
             completed[raw_path(r.raw)].append(e)
             objects[ref(e)] = e
             by_stream[r.raw].append(e)
-        assigned = set()
+        assigned, unsealed = set(), set()
         for stream in dict.fromkeys((*io, *by_stream)):
             ordered = sorted(io[stream], key=lambda e: e.record.io_seq)
             p = raw_path(stream)
@@ -208,9 +215,11 @@ class Receiver:
                     binding = binding or r.binding
                     sound &= binding == r.binding
                 if (r.io_seq != n or (r.action == "accept") != (n == 1) or e.at_us < previous
-                        or n < len(ordered) and r.action in ("reset", "abort", "eof")
-                        or e.header.role not in trace.seals):
+                        or n < len(ordered) and r.action in ("reset", "abort", "eof")):
                     sound = False
+                if e.header.role not in trace.seals:
+                    unsealed.add(stream)
+                    broken.add(p)
                 previous = e.at_us
                 if r.action not in ("payload", "read", "header"):
                     continue
@@ -285,7 +294,7 @@ class Receiver:
             if not trace.check("identity", matched and v.valid, "content_or_binding", ref(e)):
                 broken.add(p)
                 continue
-            if not all(x.header.role in trace.seals for x in (read, obj, e)):
+            if r.raw in unsealed or not all(x.header.role in trace.seals for x in (read, obj, e)):
                 broken.add(p)
                 trace.check("receipt", None, "unsealed_read", ref(e), affected=receive_scope(p))
                 continue
@@ -320,6 +329,27 @@ class Receiver:
                          and (getattr(terminal.record, "action", None) == "terminal" or
                               getattr(terminal.record, "cause", None) == "disconnect")
                          and all(x.at_us <= r.through_us for x in raw[p]+validated[p]))
+            if r.no_future_ingress and terminal and isinstance(terminal.record, c.Sample):
+                from i2.capture.integrate import disposal_digest
+                def witnessed(addr, field):
+                    row = trace.resolve(addr, c.Sample)
+                    if not row:
+                        return False
+                    sample = row.record
+                    return (row.header.role == r.endpoint and row.producer == "W4"
+                            and sample.series == "resource" and sample.connection == p[0]
+                            and sample.valid and sample.scheduled_us == row.at_us
+                            and sample.evidence and sample.evidence.role == r.endpoint
+                            and sample.inventory_sha256 == disposal_digest(
+                                s, p[1], sample.evidence, row.at_us, field))
+                early = bool(witnessed(r.irreversible_terminal, "irreversible_terminal")
+                             and witnessed(r.settled, "settled")
+                             and terminal.at_us <= trace.by_ref[r.settled].at_us == r.through_us
+                             and all(x.at_us <= (terminal.at_us if isinstance(x.record, c.RawIO)
+                                     and x.record.action == "accept" else r.through_us)
+                                     for x in raw[p]+completed[p]+validated[p])
+                             and any((trace.by_ref[z].record.session, trace.by_ref[z].record.direction)
+                                     == (s, p[1]) for z in settled))
             seal = trace.seals.get(e.header.role)
             ok = (s == sessions.get(p[0]) and r.endpoint == endpoint(s, p[1])
                   and p not in broken and r.clock_verified and r.contiguous

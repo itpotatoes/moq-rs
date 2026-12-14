@@ -109,7 +109,7 @@ def registered(check):
     if name == "link" and check.witness in TIMERS:
         return (s.start_us is not None and s.final_boundary is not None
                 and check.evidence == (s.final_boundary,)
-                and s == scope(start=s.start_us, boundary=s.final_boundary))
+                and s == scope(start=s.start_us, through=s.through_us, boundary=s.final_boundary))
     if name in ("receipt", "coverage"):
         return not s.shared and s.final_boundary is None
     return s == scope()
@@ -222,6 +222,11 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
         end = (boundaries or {}).get(source.final_boundary)
         audit_only = (check.hook_id == "w5_link" and check.witness in TIMERS
                       and end is not None and end.closed(source.start_us, certified or {}))
+        if check.hook_id == "w5_link" and check.witness in TIMERS and source.through_us is not None:
+            # A previously bad percentile recovered in the full series.
+            # Only a certified earlier cut can select this interval.
+            audit_only = not (end and end.closed(end.at_us+1, certified or {})
+                              and source.start_us <= end.at_us <= source.through_us)
         if not audit_only and check.check_class in (C.TREATMENT, C.SAFETY):
             stop = True
         if check.check_class == C.ENGINEERING:
@@ -331,7 +336,9 @@ def first_entries(attempts):
         slot = attempt.slot
         previous = seen[slot]
         if attempt.number != len(previous)+1 or attempt.run in previous:
-            picked[slot] = None
+            first = picked.get(slot)
+            if first is None or (not facts.repeated and attempt.number <= first.number):
+                picked[slot] = None
             deviations.append(attempt)
             continue
         previous.append(attempt.run)

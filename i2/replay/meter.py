@@ -15,6 +15,39 @@ class MeterBin:
     closing_batch_valid: bool
 
 
+@dataclass(frozen=True)
+class Closing:
+    session: c.Session
+    writer: c.Ref
+    native: c.Sample  # W4 MeterLog.commit, never a derivative Ref
+    actual: int
+    operands: str
+    valid: bool
+
+
+def paired_seconds(t, session, bins, closings, seconds):
+    """Only the two actual sender grids. Retry readings have no closing batch."""
+    native = Counter((r.native.evidence, r.writer.role) for r in closings)
+    markers = Counter(e.record.evidence for row in bins
+                      if (e := t.resolve(row.sample, c.Sample)) and row.sample.role == "relay")
+    times = Counter()
+    for row in closings:
+        sample = t.resolve(row.writer, c.Sample)
+        role, batch = row.writer.role, row.native
+        at, when = row.actual, batch.scheduled_us
+        if (session is not None and row.session == session and session.connection == 1
+                and role in ("relay", "v0") and role in t.seals
+                and batch.series == "transport" and batch.connection == 1
+                and row.valid and batch.valid and batch.evidence and batch.evidence.role == role
+                and native[batch.evidence, role] == 1 and when <= at < when+10000
+                and sample and sample.producer == "W4" and sample.at_us == at
+                and sample.record == c.Sample("writer", when, 1, True, row.operands, batch.evidence)
+                and (role == "v0" or markers[row.writer] == 1)):
+            times[role, when] += 1
+    return {s for s in seconds if all(times[role, t.time.t0_us+10000*k] == 1
+            for k in range(s*100, (s+1)*100) for role in ("relay", "v0"))}
+
+
 def operand_digest(source, at, scheduled, inventory_hash, pending, denials, valid):
     from i1.common import digest, encode
     return digest(encode([source.as_dict(), at, scheduled, inventory_hash, pending, denials, valid]))

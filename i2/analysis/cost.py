@@ -49,7 +49,7 @@ class Accounting:
     # Independently attested [start,end) windows, including local evidence
     # that remains usable despite a gap elsewhere in the series.
     complete_intervals: frozenset[tuple[str, str, str, int, int]] = frozenset()
-    accepted_controls: tuple[tuple[c.Ref, int], ...] = ()
+    accepted_controls: tuple[tuple[c.Ref, int | tuple[tuple[c.Ref, int, int], ...]], ...] = ()
 
 
 def path(k):
@@ -366,15 +366,21 @@ def costs(ledger, accounts=Accounting()):
     accepted = dict(accounts.accepted_controls)
     for e in t[c.Control]:
         r = e.record
-        if r.stage == "encoded" or r.stage == "encode_failed" and ref(e) in accepted:
+        if r.stage == "encoded" or r.stage in ("encode_failed", "enqueue_failed") and ref(e) in accepted:
             conn = r.reference.session.connection
             direction = ("reverse" if r.reference.sender == "viewer_to_relay" else "down")+str(conn-1) if conn else (
                 "relay_to_source" if r.reference.sender == "relay_to_source" else "upload")
             actual.add((e.at_us-t0)//BIN_US, direction, "control", r.action, ref(e), r.wire_B, app=False)
-            if ref(e) in accepted:
-                size = integer(accepted[ref(e)], 0, r.wire_B)
-                actual.add((e.at_us-t0)//BIN_US, direction, "control", "accepted_"+r.action,
-                           ref(e), size, app=False)
+            parts = accepted.get(ref(e))
+            if parts is not None:
+                # Older component ledgers supplied only the final count.
+                if type(parts) is int:
+                    parts = ((ref(e), e.at_us, parts),)
+                size = integer(sum(x[2] for x in parts), 0, r.wire_B)
+                for source, at, amount in parts:
+                    require(source.role == ref(e).role and at <= e.at_us, "control progress time")
+                    actual.add((at-t0)//BIN_US, direction, "control", "accepted_"+r.action,
+                               ref(e), integer(amount), app=False)
                 if size < r.wire_B:
                     actual.add((e.at_us-t0)//BIN_US, direction, "control", "unsent_"+r.action,
                                ref(e), r.wire_B-size, app=False)
@@ -384,13 +390,17 @@ def costs(ledger, accounts=Accounting()):
             phase = ("teardown" if ref(e) in accounts.teardown_controls else "setup" if setup else
                      "unassigned" if i is None else "media")
             item = dict(path=direction, kind="control", stage=r.action, target=i, phase=phase,
-                        source=ref(e), objects=1, B=r.wire_B, accepted_B=accepted.get(ref(e)))
+                        source=ref(e), objects=1, B=r.wire_B, accepted_B=None)
             deadline = t0+g(i)+TIMELY if i is not None else None
             for h, limit in (("deadline", deadline), ("O", t.time.observation_us), ("D", drain)):
                 if limit is None:
                     continue
-                if e.at_us > limit:
+                if parts is not None:
+                    item["accepted_B"] = sum(b for _, at, b in parts if at <= limit)
+                if e.at_us > limit and not item["accepted_B"]:
                     continue
+                item["B"] = r.wire_B if e.at_us <= limit else 0
+                item["objects"] = int(e.at_us <= limit)
                 if phase != "media":
                     controls.append(dict(item, bucket=(phase, h)))
                     continue

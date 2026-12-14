@@ -384,6 +384,8 @@ def native_fence(role, rows, seal, disposal=None):
         n, terminal_at, terminal_row = one["connection_end"]
         require(terminal_row["closed"] is True and armed <= terminal_at <= disposal.at <= seal["through"]
                 and disposal.ref.role == role and disposal.at >= max(at, last), "terminal order")
+        if stop.get("closed_observed") is True and stop["cause"] == "closed":
+            n, terminal_at = one["i2_accept_stop"][0], admission
         terminal = (c.Ref(role, n), terminal_at, disposal.ref, disposal.at)
     return Fence(armed, seal["through"], raw_end["attempted"], tuple(sorted(cursors.items())),
                  inventory["reads"], inventory["attested"], inventory["clock"] == "CLOCK_MONOTONIC",

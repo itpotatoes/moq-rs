@@ -708,7 +708,7 @@ class Capture(unittest.TestCase):
             store.quota(st.Remaining(), 10**13, 4*st.GIB, 0, release=True)
 
     def test_burst(self):
-        kinds = ("gate", "i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
+        kinds = ("gate", "input_span", "i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
                  "i2_tail", "i2_disposal", "poll_totals", "terminal", "control", "shutdown")
         rows = {k: [encode([i+1, D, k, "relay", {}])] for i,k in enumerate(kinds)}
         expected = dict.fromkeys(kinds, 1)
@@ -1017,6 +1017,27 @@ class Capture(unittest.TestCase):
             return [obj.horizon(SCHEDULE, TIME, name)[2] for name in ("deadline", "O", "D")]
         self.assertEqual(check(rows, None), ["unknown"]*3)
         self.assertEqual(check(rows), ["missing"]*3)
+        from types import SimpleNamespace
+        from i2.capture.integrate import Capture as Native
+        cap = Native.__new__(Native)
+        cap.links = {("v0", 1): rows}
+        cap.sources = {"v0": SimpleNamespace(seal=s)}
+        cap.sessions, cap.headers, cap.time = {1: SESSION}, {"v0": H}, TIME
+        cap.withdrawals, cap.bindings = {("v0", 1): set()}, {}
+        cap.rows, cap.native_ref = {"v0": [accepted, r]}, {}
+        for meter in (None, (SimpleNamespace(disposal=d),)):
+            cap.meters = {("v0", 1): meter}
+            ep = cap.endpoint("v0", 1, [(SCHEDULE.key, (), c.Ref("schedule", 1))])
+            result = cap.receiver("v0", 1, ep, ep.digest())
+            self.assertFalse(result.errors)
+            self.assertEqual(result.irreversible, bool(meter))
+            cap.coverage("v0", 1, result, [SCHEDULE])
+            proof = [e.record for e in cap.rows["v0"] if isinstance(e.record, c.Coverage)]
+            self.assertEqual(len(proof), 3 if meter else 0)
+        for record in proof:
+            self.assertEqual(cap.native_ref[record.irreversible_terminal], c.Ref("v0", 8))
+            self.assertEqual(cap.native_ref[record.settled], d.ref)
+            self.assertTrue(record.no_future_ingress)
         for i, changes in ((6, dict(cancelled=True)), (8, dict(cause="error")), (9, dict(error="failed"))):
             broken = rows.copy()
             broken[i] = (*rows[i][:3], dict(rows[i][3], **changes))

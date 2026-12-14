@@ -168,7 +168,7 @@ async fn all_arms()->Result<()>{
                         && x["session"]==row["session"] && x["action"]=="free").count(),1,"producer release");
                 }
             }
-            for j in journals{j.seal(clock(),json!({}),"closed")?;}
+            for journal in journals{journal.seal(clock(),json!({}),"closed")?;}
             continue;
         }
         let graph=head.hub.as_ref().unwrap();

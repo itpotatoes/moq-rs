@@ -7,7 +7,7 @@ from i2.validity import scope, reduce_attempt, FAMILIES, Predicate
 from .choice import Frame, churn, cyclic, g
 from .evidence import Trace, Journal, Receiver, ledger, horizon_times, ref
 from .link import media_link
-from .meter import MeterBin, pressure, settlement
+from .meter import MeterBin, Closing, paired_seconds, pressure, settlement
 from .sub import Wire, add_results, transitions
 from .timing import Decisions, check_order
 from .work import Work
@@ -27,6 +27,7 @@ class Inputs:
     # Contract extension for checks reviewed before entry, including W6 link proofs.
     external: dict[str, Predicate] = field(default_factory=dict)
     diagnostic_roles: tuple[str, ...] = ()
+    closings: tuple[Closing, ...] = ()
 
 
 @dataclass
@@ -178,13 +179,7 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     measure = {}
     if t.spec.fixture is c.Fixture.PRESSURE:
         # The reverse sender's closing samples must independently cover the same second.
-        from collections import Counter
-        reverse = Counter(e.record.scheduled_us for e in t[c.Sample] if e.header.role == "v0"
-                          and e.header.role in t.seals and e.producer == "W4" and e.record.connection == 1
-                          and e.record.series == "writer" and e.record.valid and e.record.evidence
-                          and e.record.scheduled_us <= e.at_us < e.record.scheduled_us+10000)
-        seconds = {s for s in inputs.telemetry if all(reverse[t.time.t0_us+10000*k] == 1
-                   for k in range(s*100, (s+1)*100))}
+        seconds = paired_seconds(t, wire.sessions.get(1), inputs.bins, inputs.closings, inputs.telemetry)
         measure = pressure(t, inputs.bins, seconds)
     bits = {} if t.spec.fixture == c.Fixture.COMPARISON else exercises(
         t, inputs.frames, wire, work, decisions, delays, closed, inputs.certified)

@@ -135,7 +135,7 @@ def check(path, branch, case):
     for e in t[c.Control]:
         r=e.record
         if r.stage=="encoded" and r.action!="setup":
-            assert cap.accepted[ref(e)]==r.wire_B>0
+            assert sum(x[2] for x in cap.accepted[ref(e)])==r.wire_B>0
             responses[r.action]+=r.wire_B
     # Entire directed link through teardown, excluding SETUP. Start
     # parameters include the target varint on the AbsoluteStart path.
