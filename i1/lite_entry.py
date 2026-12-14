@@ -157,10 +157,11 @@ def verify_traffic(stage,suite,link,t0,endpoints,events,verified,*,banded=False)
         for sent,event in zip(source,journal,strict=True):
             require(event["bytes"]==sent[2] and sent[3]<=event["received_us"],"ingress identity")
             if not event["dropped"]:
-                retained.append((sent[0],event["sent_us"]))
+                # sent_us is sampled after send_to and can lag the receiver.
+                retained.append((sent[0],event["service_us"]+link.DELAY))
         got=[r for r in rx if r[1]==side]
-        require([r[0] for r in got]==[j for j,_ in retained] and
-                all(r[3]>=stamp for r,(_,stamp) in zip(got,retained)),"socket egress loss or reordering")
+        require([r[0] for r in got]==[j for j,_ in retained],"socket egress loss or reordering")
+        require(all(r[3]>=due for r,(_,due) in zip(got,retained)),"socket egress before propagation")
         if stage=="latency":
             delays=[r[3]-tx[r[0]][3] for r in got]
             if not banded:

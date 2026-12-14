@@ -4,6 +4,17 @@ Phase C recorded 130 Rust and 160 Python single edits. Step 7 preparation adds t
 
 The original 292 edits and the first 108 LITE edits form the 400-site baseline. R1 adds 111 IDs. Of the resulting 511 sites, 223 were exercised offline for R1, including four earlier entries moved to the LITE suites. The remaining 288 retain historical results only. Source locations follow the current tree.
 
+## v3.3 egress timing correction
+
+The earliest valid endpoint receipt is `service_us + link.DELAY`. The proxy records `sent_us` after `send_to` returns, so the receiver can sample its clock first. A6 still checks sends, gaps and counters. Replay requires the exact retained sequence in each direction.
+
+The register now has 756 sites. The `lite_tsfix/py` batch covers eight new mutations and four repeated checks. Both controls passed six tests. The remaining 744 results are historical. Select earlier batches at their original commits. Run the following from the prepared worktree with the pinned PYTHON, I1_LITE_RECORDED and a fresh absolute NEW_PRIVATE_DIRECTORY.
+
+```bash
+mapfile -t ids < <("$PYTHON" -I -B -c 'import json;print(*(x["id"] for x in json.load(open("i1/hooks.json"))["kept"] if x["control_batch"]=="lite_tsfix/py"),sep="\n")')
+"$PYTHON" -I -B i1/hooks.py "$NEW_PRIVATE_DIRECTORY" "${ids[@]}"
+```
+
 ## v3.3 qualification for the exploratory series
 
 The A6 delay band was adopted after two failed suites. Only `i1_lite_explore_20261214` with its original direct run and both failed outcomes can spend the third suite. Keep `series.json` and those records unchanged. A fresh review covers the current build and register before each entry. The direct build comparison permits only the listed LITE wrapper, test and hook files and the commit to change. The third protocol binds the reviewed identity, amendment digest, host sample and current wrapper pins. A fourth suite is closed.
@@ -582,10 +593,10 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | lite_verifier_identity | i1/lite.py:58 | `REPO/"i1/lite_entry.py",` → delete | i1.test_lite_fix.Entry.test_suite_identity | py3 |
 | lite_interpreter_identity | i1/lite.py:58 | `, Path(sys.executable).resolve())` → `)` | i1.test_lite_fix.Entry.test_suite_identity | py3 |
 | lite_verify_suite | i1/lite.py:82 | `entry.verify_stages(path,result,expected,suite,link)` → `pass` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_qband/py |
-| lite_protocol_digest | i1/lite_entry.py:220 | `result["protocol"]==sha(path/"protocol.json")` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_hashes | i1/lite_entry.py:221 | `result["artifacts"]==artifacts(path,STAGES)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_command | i1/lite_entry.py:198 | `manifest["argv"]==link.command(d,config)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_counts | i1/lite_entry.py:205 | `all(checks[direction].get(k)==v for k,v in verified[direction].it…` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_fix2/py2 |
+| lite_protocol_digest | i1/lite_entry.py:221 | `result["protocol"]==sha(path/"protocol.json")` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_hashes | i1/lite_entry.py:222 | `result["artifacts"]==artifacts(path,STAGES)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_command | i1/lite_entry.py:199 | `manifest["argv"]==link.command(d,config)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_counts | i1/lite_entry.py:206 | `all(checks[direction].get(k)==v for k,v in verified[direction].it…` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_fix2/py2 |
 | lite_pressure_reduce | i1/lite_reduce.py:240 | `e.pressure(e.proxy)` → `({},False)` | i1.test_lite_fix.Replay.test_sealed | py3 |
 | lite_joined_commit | i1/timing.py:136 | `difference(commit,sent)` → `difference(commit,scheduled)` | i1.test_lite_fix.Replay.test_sealed | py3 |
 | lite_joined_read | i1/timing.py:137 | `difference(read,sent)` → `difference(read,scheduled)` | i1.test_lite_fix.Replay.test_sealed | py3 |
@@ -707,22 +718,22 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r2_tx_plan | i1/lite_entry.py:144 | `row[:3]==[index,side,size]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
 | r2_tx_time | i1/lite_entry.py:144 | `max(t0+offset,previous)<=row[3]` → `0<=row[3]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
 | r2_rx_id | i1/lite_entry.py:150 | `row[:3]==tx[row[0]][:3]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_ingress | i1/lite_entry.py:158 | `event["bytes"]==sent[2]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_egress | i1/lite_entry.py:162 | `[r[0] for r in got]==[j for j,_ in retained]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_egress_time | i1/lite_entry.py:163 | `all(r[3]>=stamp for r,(_,stamp) in zip(got,retained))` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_latency | i1/lite_entry.py:167 | `x<=link.DELAY+1000` → `x<=link.DELAY+2000` | i1.test_stage.Saved.test_endpoints | lite_qband/py |
-| r2_rates | i1/lite_entry.py:175 | `abs(rel)<=3` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_edges | i1/lite_entry.py:177 | `all(e["backlog"]>0 for e in verified["edges"])` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_saturation | i1/lite_entry.py:178 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_burst | i1/lite_entry.py:181 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_byte_boundary | i1/lite_entry.py:181 | `down["max_queue_bytes"]==link.LIMIT` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_preload | i1/lite_entry.py:183 | `edge["first_service_us"]<=20000` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_high_peak | i1/lite_entry.py:185 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_traffic | i1/lite_entry.py:206 | `verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,…` → `pass` | i1.test_stage.Saved.test_files | lite_qband/py |
+| r2_ingress | i1/lite_entry.py:158 | `event["bytes"]==sent[2]` → `True` | i1.test_stage.Saved.test_endpoints | lite_tsfix/py |
+| r2_egress | i1/lite_entry.py:163 | `[r[0] for r in got]==[j for j,_ in retained]` → `True` | i1.test_stage.Saved.test_endpoints | lite_tsfix/py |
+| r2_egress_time | i1/lite_entry.py:164 | `all(r[3]>=due for r,(_,due) in zip(got,retained))` → `True` | i1.test_stage.Saved.test_endpoints | lite_tsfix/py |
+| r2_latency | i1/lite_entry.py:168 | `x<=link.DELAY+1000` → `x<=link.DELAY+2000` | i1.test_stage.Saved.test_endpoints | lite_qband/py |
+| r2_rates | i1/lite_entry.py:176 | `abs(rel)<=3` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_edges | i1/lite_entry.py:178 | `all(e["backlog"]>0 for e in verified["edges"])` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_saturation | i1/lite_entry.py:179 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_burst | i1/lite_entry.py:182 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_byte_boundary | i1/lite_entry.py:182 | `down["max_queue_bytes"]==link.LIMIT` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_preload | i1/lite_entry.py:184 | `edge["first_service_us"]<=20000` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_high_peak | i1/lite_entry.py:186 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_traffic | i1/lite_entry.py:207 | `verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,…` → `pass` | i1.test_stage.Saved.test_files | lite_qband/py |
 | r2_empty | i1/lite_entry.py:140 | `len(events)==len(tx)==len(plan)` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_checks | i1/lite_entry.py:212 | `checks==verified` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_saved_deadline | i1/lite_entry.py:230 | `<=45000000` → `<=46000000` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_endpoint_delays | i1/lite_entry.py:168 | `verified[name]["endpoint_delay_us"]=delays` → `verified[name]["endpoint_delay_us"]=[]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_checks | i1/lite_entry.py:213 | `checks==verified` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
+| r2_saved_deadline | i1/lite_entry.py:231 | `<=45000000` → `<=46000000` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
+| r2_endpoint_delays | i1/lite_entry.py:169 | `verified[name]["endpoint_delay_us"]=delays` → `verified[name]["endpoint_delay_us"]=[]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
 | r2_buffer_denials | i1/evidence.py:498 | `self.denials[tag].append((integer(t)-n.ctx.t0_us,causes))` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_unproved | i1/evidence.py:787 | `unproved.update(t//10000 for t,_ in events)` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_commit_denials | i1/evidence.py:785 | `denied.extend(events)` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
@@ -737,8 +748,8 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r2_prefix | i1/reductions.py:357 | `through>=(sec+1)*1000000` → `False` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_continuous | i1/reductions.py:364 | `sec not in data.get("unproved",())` → `True` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_claim | i1/reductions.py:369 | `row["claim"] &= row["continuous"]` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
-| r2_ingress_time | i1/lite_entry.py:158 | `sent[3]<=event["received_us"]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_profile | i1/lite_entry.py:186 | `verified["peak_profile"]=suite.PEAK` → `pass` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_ingress_time | i1/lite_entry.py:158 | `sent[3]<=event["received_us"]` → `True` | i1.test_stage.Saved.test_endpoints | lite_tsfix/py |
+| r2_profile | i1/lite_entry.py:187 | `verified["peak_profile"]=suite.PEAK` → `pass` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
 | r2_child_status | i1/guard.py:110 | `except ChildProcessError: os._exit(125)` → `except ChildProcessError: os._exit(1)` | i1.test_guard.Lifetime.test_lost_child | lite_fix2/py2 |
 | r2_tx_through | i1/timing.py:80 | `n.seals[role]["through"]<sent` → `False` | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
 | r2_tx_totals | i1/timing.py:76 | `or key in n.evidence.totals` → delete | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
@@ -828,8 +839,8 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | qb_verdict | i1/lite.py:152 | `decision = band.decision(results)` → `decision = band.decision({})` | i1.test_qband.Band.test_edges | lite_qband/py |
 | qb_wall | i1/lite.py:154 | `0 < elapsed < guard.WALL_US` → `0 < elapsed <= guard.WALL_US` | i1.test_qband.Band.test_wall | lite_qband/py |
 | qb_exit | i1/lite.py:160 | `return 0 if decision["passed"] else 1` → `return 0` | i1.test_qband.Band.test_wall | lite_qband/py |
-| qb_delay_replay | i1/lite_entry.py:206 | `verified,banded=banded)` → `verified,banded=False)` | i1.test_qband.Band.test_edges | lite_qband/py |
-| qb_save | i1/lite_entry.py:210 | `link.save(d/"checks.json", verified)` → `pass` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_delay_replay | i1/lite_entry.py:207 | `verified,banded=banded)` → `verified,banded=False)` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_save | i1/lite_entry.py:211 | `link.save(d/"checks.json", verified)` → `pass` | i1.test_qband.Band.test_edges | lite_qband/py |
 | qb_length | i1/lite_qband.py:54 | `len(down) == len(up) == 30` → `len(down)+len(up) == 60` | i1.test_qband.Band.test_grades | lite_qband/py |
 | qb_combined | i1/lite_qband.py:55 | `delays = down + up` → `delays = down + down` | i1.test_qband.Band.test_edges | lite_qband/py |
 | qb_strict | i1/lite_qband.py:56 | `x > 11_000` → `x >= 11_000` | i1.test_qband.Band.test_edges | lite_qband/py |
@@ -847,10 +858,10 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | qb_limitation | i1/lite_qband.py:70 | `LIMITATION if verdict == LIMITED else None` → `None` | i1.test_qband.Band.test_edges | lite_qband/py |
 | qb_adoption | i1/lite_qband.py:69 | `note=NOTE,` → `note="",` | i1.test_qband.Band.test_wall | lite_qband/py |
 | qb_replay | i1/lite.py:71 | `entry.verify_stages(path,result,expected,suite,link,banded=True)` → `pass` | i1.test_qband.Band.test_tamper | lite_qband/py |
-| qb_stage_grades | i1/lite_entry.py:226 | `result["stage_results"] == grades` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
-| qb_stage_files | i1/lite_entry.py:227 | `all(load(path/(s+".result.json")) == grades[s] for s in STAGES)` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
-| qb_derived | i1/lite_entry.py:229 | `all(result[k] == v for k,v in decision.items())` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
-| qb_no_forgery | i1/lite_entry.py:229 | `decision["passed"] and all(result[k] == v for k,v in decision.ite…` → `True` | i1.test_qband.Band.test_forged_pass | lite_qband/py |
+| qb_stage_grades | i1/lite_entry.py:227 | `result["stage_results"] == grades` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_stage_files | i1/lite_entry.py:228 | `all(load(path/(s+".result.json")) == grades[s] for s in STAGES)` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_derived | i1/lite_entry.py:230 | `all(result[k] == v for k,v in decision.items())` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_no_forgery | i1/lite_entry.py:230 | `decision["passed"] and all(result[k] == v for k,v in decision.ite…` → `True` | i1.test_qband.Band.test_forged_pass | lite_qband/py |
 | qb_shape_record | i1/lite.py:310 | `extra = entry.shaped_record(root)` → `extra = {}` | i1.test_qband.Band.test_shaped | lite_qband/py |
 | qb_shape_host | i1/lite.py:313 | `extra["host"] = band.host()` → `pass` | i1.test_qband.Band.test_shaped | lite_qband/py |
 | qb_reservation | i1/lite.py:322 | `pin=identity, **extra` → `pin=identity` | i1.test_qband.Band.test_shaped | lite_qband/py |
@@ -858,8 +869,8 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | qb_manifest | i1/lite.py:337 | `argv=sys.argv, **extra` → `argv=sys.argv` | i1.test_qband.Band.test_shaped | lite_qband/py |
 | qb_classification | i1/lite.py:200 | `**entry.retained(root,run)` → `**{}` | i1.test_qband.Band.test_shaped | lite_qband/py |
 | qb_processes | i1/lite.py:412 | `cause=="barrier timeout", **extra` → `cause=="barrier timeout"` | i1.test_qband.Band.test_shaped | lite_qband/py |
-| qb_outcome | i1/lite_entry.py:241 | `outcome=sha(path)` → `outcome=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
-| qb_shape_text | i1/lite_entry.py:242 | `limitation=result["limitation"]` → `limitation=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_outcome | i1/lite_entry.py:242 | `outcome=sha(path)` → `outcome=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_shape_text | i1/lite_entry.py:243 | `limitation=result["limitation"]` → `limitation=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
 | qb_record | i1/lite_reduce.py:30 | `dict(fields, **entry.retained(root,run))` → `fields` | i1.test_qband.Band.test_reduction | lite_qband/py |
 | qb_export | i1/lite_reduce.py:237 | `result.update(entry.retained(root,run))` → `pass` | i1.test_qband.Band.test_reduction | lite_qband/py |
 | qb_print | i1/lite_reduce.py:287 | `print(result["qualification"])` → `pass` | i1.test_qband.Band.test_reduction | lite_qband/py |
@@ -869,3 +880,16 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | qb_busy | i1/lite_qband.py:99 | `cpu-before[key][1]` → `cpu` | i1.test_qband.Host.test_sample | lite_qband/py |
 | qb_interval | i1/lite_qband.py:94 | `time.sleep(.45)` → `time.sleep(.05)` | i1.test_qband.Host.test_sample | lite_qband/py |
 | qb_load | i1/lite_qband.py:102 | `round(x*1000)` → `round(x)` | i1.test_qband.Host.test_sample | lite_qband/py |
+
+## v3.3 egress mutations
+
+| ID | Source | Single edit | Failing assertion | Batch |
+|---|---|---|---|---|
+| ts_post_send | i1/lite_entry.py:161 | `event["service_us"]+link.DELAY` → `event["sent_us"]` | i1.test_qband.Egress.test_post_send | lite_tsfix/py |
+| ts_service | i1/lite_entry.py:161 | `event["service_us"]+link.DELAY` → `event["received_us"]+link.DELAY` | i1.test_qband.Egress.test_early | lite_tsfix/py |
+| ts_delay | i1/lite_entry.py:161 | `event["service_us"]+link.DELAY` → `event["service_us"]` | i1.test_qband.Egress.test_early | lite_tsfix/py |
+| ts_boundary | i1/lite_entry.py:164 | `r[3]>=due` → `r[3]>due` | i1.test_qband.Egress.test_due | lite_tsfix/py |
+| ts_fifo | i1/lite_entry.py:163 | `[r[0] for r in got]` → `sorted(r[0] for r in got)` | i1.test_qband.Egress.test_sequence | lite_tsfix/py |
+| ts_duplicate | i1/lite_entry.py:163 | `[r[0] for r in got]` → `list(dict.fromkeys(r[0] for r in got))` | i1.test_qband.Egress.test_sequence | lite_tsfix/py |
+| ts_missing | i1/lite_entry.py:163 | `[j for j,_ in retained]` → `[j for j,_ in retained[:len(got)]]` | i1.test_qband.Egress.test_sequence | lite_tsfix/py |
+| ts_drop | i1/lite_entry.py:163 | `[r[0] for r in got]` → `[r[0] for r in got[:len(retained)]]` | i1.test_qband.Egress.test_drop | lite_tsfix/py |

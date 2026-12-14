@@ -430,3 +430,65 @@ class Host(TestCase):
         self.assertEqual(sample["busy"],[dict(pid=1,comm="busy",ticks=6)],"positive CPU deltas only")
         self.assertEqual(sample["load_milli"],[1250,2000,3500],"load averages")
         self.assertEqual(wait.call_args.args,(.45,),"sample interval")
+
+
+class Egress(TestCase):
+    def setUp(self):
+        _, self.link, self.suite = lite.a6()
+        self.endpoints, self.events, _ = generate("latency",self.suite,self.link)
+
+    def check(self):
+        checks = dict(down={},up={})
+        entry.verify_traffic("latency",self.suite,self.link,T,self.endpoints,self.events,checks,banded=True)
+        return checks
+
+    def test_post_send(self):
+        # Match the observed downlink inversion and exercise its uplink counterpart.
+        for j in (24,25):
+            tx = self.endpoints["tx"][j][3]
+            self.events[j].update(received_us=tx+(10 if j==24 else 17), service_us=tx+17,
+                                  sent_us=tx+10_091)
+            self.endpoints["rx"][j][3] = tx+10_084
+        try:
+            checks = self.check()
+        except ValueError as exc:
+            self.fail("valid receipt before post-send sample rejected: "+str(exc))
+        for side in ("down","up"):
+            self.assertEqual(checks[side]["endpoint_delay_us"][12],10_084,"RX minus TX")
+
+    def test_due(self):
+        self.events[0]["sent_us"] += 7
+        try:
+            self.check()
+        except ValueError as exc:
+            self.fail("receipt at propagation boundary rejected: "+str(exc))
+
+    def test_early(self):
+        # Still inside the delay band and after ingress + delay. Only dequeue exposes it.
+        self.events[24]["service_us"] += 17
+        self.events[24]["sent_us"] += 17
+        self.endpoints["rx"][24][3] += 16
+        with self.assertRaisesRegex(ValueError,"socket egress",msg="one microsecond early"):
+            self.check()
+
+    def test_sequence(self):
+        rx = self.endpoints["rx"]
+        # Equal timestamps keep the reordered tail monotone and past both due times.
+        for row in rx[-3:]:
+            row[3] = rx[-1][3]
+        self.check()
+        for defect,tail in (("missing",rx[-3:-1]),("duplicate",rx[-3:]+[rx[-1]]),
+                            ("reordered",rx[-3:][::-1])):
+            with self.subTest(defect=defect):
+                self.endpoints["rx"] = rx[:-3]+tail
+                with self.assertRaisesRegex(ValueError,"socket egress loss or reordering",msg=defect):
+                    self.check()
+
+    def test_drop(self):
+        endpoints,events,rows = generate("burst",self.suite,self.link)
+        checks = dict(down=rows[0]["stats"],edges=[dict(offset_us=500000,backlog=1,first_service_us=1)])
+        entry.verify_traffic("burst",self.suite,self.link,T,endpoints,events,checks)
+        j = next(i for i,e in enumerate(events) if e["dropped"])
+        endpoints["rx"].append([*endpoints["tx"][j][:3],endpoints["rx"][-1][3]])
+        with self.assertRaisesRegex(ValueError,"socket egress loss or reordering",msg="received a drop"):
+            entry.verify_traffic("burst",self.suite,self.link,T,endpoints,events,checks)
