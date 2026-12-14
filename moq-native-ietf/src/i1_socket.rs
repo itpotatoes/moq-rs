@@ -44,6 +44,7 @@ pub struct Fence {
 pub struct Windows {
     pub t0:u64, pub drain:u64, pub last:u64,
     pub bins:BTreeMap<(SocketAddr,i64,bool),Peer>,
+    pub cut:BTreeMap<SocketAddr,Peer>,
 }
 
 #[derive(Copy,Clone)]
@@ -69,6 +70,9 @@ impl Fence {
                 return;
             }
             w.last=at;
+            if at<=w.drain {
+                w.cut.entry(addr).or_default().add(kind,len,stride);
+            }
             w.bins.entry((addr,bin as i64,at<=w.drain)).or_default().add(kind,len,stride);
         }
     }
@@ -84,8 +88,7 @@ impl Fence {
         self.drops=drops;
         Ok(())
     }
-    fn receive(&mut self,meta:&[RecvMeta],drain:bool){
-        let at=now();
+    fn receive(&mut self,at:u64,meta:&[RecvMeta],drain:bool){
         self.sequence+=1;
         self.batches+=1;
         for item in meta{
@@ -158,7 +161,7 @@ impl Socket {
         let mut meta=[RecvMeta::default()];
         loop {
             match self.state.recv((&self.io).into(),&mut [IoSliceMut::new(&mut buf)],&mut meta) {
-                Ok(1)=>s.receive(&meta,true),
+                Ok(1)=>s.receive(now(),&meta,true),
                 Err(e) if e.kind()==io::ErrorKind::WouldBlock=>break,
                 Err(e)=>return Err(e),
                 _=>return Err(io::ErrorKind::InvalidData.into()),
@@ -195,12 +198,14 @@ impl AsyncUdpSocket for Socket {
     fn try_send(&self,t:&Transmit<'_>)->io::Result<()>{
         let mut s=self.totals.lock().unwrap();
         let result=self.io.try_io(Interest::WRITABLE,||self.state.try_send((&self.io).into(),t));
+        let returned=now();
+        #[cfg(test)] delay_observer();
         let deferred=matches!(&result,Err(e) if e.kind()==io::ErrorKind::WouldBlock);
         let stopped=s.peer_cut.contains(&t.destination);
         s.sequence+=1;
         let kind=if deferred{Side::Deferred}else if result.is_err(){Side::Failed}
             else if stopped || s.stopped{Side::Post}else{Side::Sent};
-        s.account(now(),t.destination,kind,t.contents.len(),t.segment_size.unwrap_or(0));
+        s.account(returned,t.destination,kind,t.contents.len(),t.segment_size.unwrap_or(0));
         result
     }
     fn poll_recv(&self,cx:&mut Context<'_>,bufs:&mut [IoSliceMut<'_>],meta:&mut [RecvMeta])->Poll<io::Result<usize>>{
@@ -210,12 +215,14 @@ impl AsyncUdpSocket for Socket {
             if s.stopped{return Poll::Pending;}
             match self.io.try_io(Interest::READABLE,||self.state.recv((&self.io).into(),bufs,meta)){
                 Ok(n)=>{
+                    let returned=now();
+                    #[cfg(test)] delay_observer();
                     for (item,buf) in meta[..n].iter().zip(bufs.iter()){
                         if item.len>=buf.len() && buf.len()<65536 {
                             s.truncated+=1;
                         }
                     }
-                    s.receive(&meta[..n],false);return Poll::Ready(Ok(n));
+                    s.receive(returned,&meta[..n],false);return Poll::Ready(Ok(n));
                 }
                 Err(e) if e.kind()==io::ErrorKind::WouldBlock=>continue,
                 Err(e)=>{s.errors+=1;return Poll::Ready(Err(e));}
@@ -276,13 +283,13 @@ mod tests {
         let mut m=RecvMeta::default();
         m.addr="127.0.0.1:47800".parse().unwrap();
         m.len=3290;m.stride=1200;
-        f.receive(&[m],false);
-        f.receive(&[m],true);
+        f.receive(now(),&[m],false);
+        f.receive(now(),&[m],true);
         let p=&f.peers[&m.addr];
         assert_eq!(p.unread,p.read);
         assert_eq!(p.read.datagrams,3);
         assert_eq!(p.read.short_bytes,890);
-        for port in 47801..47810{m.addr.set_port(port);f.receive(&[m],false);}
+        for port in 47801..47810{m.addr.set_port(port);f.receive(now(),&[m],false);}
         assert_eq!(f.peers.len(),8);
         assert!(f.overflow);
     }
@@ -296,10 +303,50 @@ fn w4_socket_cut(){
     f.account(100100,addr,Side::Sent,2410,1200);
     f.account(100101,addr,Side::Post,23,0);
     let b=&f.windows.as_ref().unwrap().bins;
+    let cut=&f.windows.as_ref().unwrap().cut[&addr];
+    assert_eq!((cut.sent.bytes,cut.post.bytes),(2410,0));
     assert_eq!(b[&(addr,-1,true)].deferred.bytes,10);
     assert_eq!(b[&(addr,1,true)].sent.datagrams,3);
     assert_eq!(b[&(addr,1,true)].sent.short_bytes,10);
     assert_eq!(b[&(addr,1,false)].post.bytes,23);
     f.account(100100,addr,Side::Read,5,0);
     assert!(f.overflow);
+}
+
+#[cfg(test)]
+thread_local! {static DELAY:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};}
+#[cfg(test)]
+fn delay_observer(){
+    if DELAY.get(){std::thread::sleep(std::time::Duration::from_millis(45));}
+}
+
+#[tokio::test]
+async fn w4_return_clock(){
+    let local=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let peer=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let destination=peer.local_addr().unwrap();
+    let src=local.local_addr().unwrap();
+    let t=Transmit{destination,ecn:None,contents:&[1;37],segment_size:None,src_ip:None};
+    let a=Socket::arm_i2(&local,1,2).unwrap();
+    let b=Socket::arm_i2(&peer,1,2).unwrap();
+    a.io.writable().await.unwrap();
+    DELAY.set(true);
+    let arm=|s:&Socket|{
+        let mut guard=s.totals.lock().unwrap();
+        let w=guard.windows.as_mut().unwrap();
+        w.t0=now();
+        w.drain=w.t0+30000;
+    };
+    arm(&a);
+    a.try_send(&t).unwrap();
+    b.io.readable().await.unwrap();
+    arm(&b);
+    let mut buf=[0;128];
+    let mut meta=[RecvMeta::default()];
+    std::future::poll_fn(|cx|b.poll_recv(cx,&mut [IoSliceMut::new(&mut buf)],&mut meta)).await.unwrap();
+    DELAY.set(false);
+    let tx=a.snapshot().windows.unwrap();
+    let rx=b.cutoff().unwrap().windows.unwrap();
+    assert!(now()>rx.drain);
+    assert_eq!((tx.cut[&destination].sent.bytes,rx.cut[&src].read.bytes),(37,37));
 }

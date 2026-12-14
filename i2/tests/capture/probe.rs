@@ -1,4 +1,4 @@
-// Detached Quinn states only. Run against the I2 preparation.
+// Detached Quinn states and in-memory Initial datagrams. Run against the I2 preparation.
 use quinn_proto::ConnectionStats as Stats;
 fn main() {
     Stats::i2_enable(||91);

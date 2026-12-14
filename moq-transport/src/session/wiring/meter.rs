@@ -46,6 +46,8 @@ pub(super) struct Meter {
     i2:bool,
     reporter:Option<(u64,u64,u64)>,
     io_seq:u64,
+    accept_stop:Option<u64>,
+    monitor_started:bool,
     ingress:BTreeMap<u64,(usize,u64,bool)>,
     jobs:BTreeMap<Key,Job>,
     media_bytes:u64,visual_count:usize,
@@ -187,14 +189,14 @@ impl Link {
     pub async fn monitor(&self)->Result<()>{
         let aligned=|at:u64|self.drain.saturating_sub((self.drain.saturating_sub(at)/10000)*10000);
         let mut slot=aligned(self.now());
-        let continuous=self.i2_meter();
-        while continuous || slot<=self.drain{
+        if self.i2_meter(){return Err(SessionError::RoleViolation);}
+        while slot<=self.drain{
             let now=self.now();
             if now<slot{
                 tokio::time::sleep(std::time::Duration::from_micros(slot-now)).await;
                 continue;
             }
-            if !continuous && now>self.drain{
+            if now>self.drain{
                 self.sample(self.drain,true)?;
                 break;
             }
@@ -203,10 +205,30 @@ impl Link {
                 self.event(json!({"kind":"skipped_samples","first":slot,"count":skipped}));
                 slot+=skipped*10000;
             }
-            self.sample(slot,!continuous && slot==self.drain)?;
+            self.sample(slot,slot==self.drain)?;
             slot+=10000;
         }
         std::future::pending().await
+    }
+    /// Keep this handle outside the session child set. Send actual terminal
+    /// time after endpoint close and await the join before runtime teardown.
+    pub fn start_i2_monitor(self:&Arc<Self>,established:u64)
+        ->Result<(tokio::sync::oneshot::Sender<u64>,tokio::task::JoinHandle<Result<()>>)>{
+        let mut m=self.meter.lock().unwrap();
+        if !m.i2 || m.monitor_started || established<self.since || established>self.now(){
+            return Err(SessionError::RoleViolation);
+        }
+        m.monitor_started=true;
+        let link=self.clone();
+        let (tx,rx)=tokio::sync::oneshot::channel();
+        let join=tokio::spawn(async move{
+            link.event(json!({"kind":"i2_monitor_start","established":established}));
+            let stop=monitor_grid(established,rx,||link.now(),|slot,fence|link.sample(slot,fence),
+                |first,count|link.event(json!({"kind":"skipped_samples","first":first,"count":count}))).await?;
+            link.event(json!({"kind":"i2_monitor_end","terminal":stop}));
+            Ok(())
+        });
+        Ok((tx,join))
     }
     /// One t0-aligned slot, or an additional inventory fence explicitly labelled by the caller.
     pub fn sample(&self,scheduled:u64,fence:bool)->Result<()>{
@@ -214,6 +236,11 @@ impl Link {
         let mut meter=self.meter.lock().unwrap();
         let (stats,spans,rows,lost,observed,stamp)=raw::ConnectionStats::i1_sample_at(self.observer.clock,meter.ranges(),||raw::Connection::stats(connection));
         let actual=stamp.ok_or(SessionError::Internal)?;
+        self.emit_sample(&mut meter,scheduled,fence,actual,stats,spans,rows,lost,observed)
+    }
+
+    fn emit_sample(&self,meter:&mut Meter,scheduled:u64,fence:bool,actual:u64,
+        stats:raw::ConnectionStats,spans:Vec<[u64;5]>,rows:Vec<[u64;8]>,lost:u64,observed:[u64;8])->Result<()>{
         let pending=meter.pending(&spans)?;
         let duplicate=!fence && meter.sample.is_some_and(|prev|scheduled<=prev);
         let missed=if fence{0}else{meter.sample.map_or(0,|prev|scheduled.saturating_sub(prev)/10000).saturating_sub(1)};
@@ -273,6 +300,35 @@ impl Link {
         check_sample(&stats.a6,lost)
     }
 }
+async fn monitor_grid(start:u64,mut stop:tokio::sync::oneshot::Receiver<u64>,
+    clock:impl Fn()->u64,mut sample:impl FnMut(u64,bool)->Result<()>,
+    mut skip:impl FnMut(u64,u64))->Result<u64>{
+    const GRID:u64=10000;
+    let mut slot=start.div_ceil(GRID)*GRID;
+    loop {
+        let delay=slot.saturating_sub(clock());
+        let terminal=tokio::select!{
+            biased;
+            result=&mut stop=>Some(result.map_err(|_|SessionError::Internal)?),
+            _=tokio::time::sleep(std::time::Duration::from_micros(delay)),if delay!=0=>None,
+            _=std::future::ready(()),if delay==0=>None,
+        };
+        let now=clock();
+        let edge=terminal.unwrap_or(now);
+        if edge<start || edge>now{return Err(SessionError::Internal);}
+        if slot<=edge {
+            let missed=(edge-slot)/GRID;
+            if missed!=0 {skip(slot,missed);slot+=missed*GRID;}
+            sample(slot,false)?;
+            slot+=GRID;
+        }
+        if let Some(end)=terminal {
+            sample(end,true)?;
+            return Ok(end);
+        }
+    }
+}
+
 fn check_sample(grants:&[u64],lost:u64)->Result<()>{
     if grants[..4]!=[16384;4] || lost>0{return Err(SessionError::RoleViolation);}
     Ok(())
@@ -371,6 +427,19 @@ impl Link {
         Ok(())
     }
 
+    /// Stamp when the accept loop stops, before waiting for any readers.
+    /// W5 must independently resolve an irreversible connection terminal.
+    pub fn i2_accept_stop(&self,at:u64,cause:&str)->Result<()> {
+        let mut m=self.meter.lock().unwrap();
+        if !m.i2 || m.accept_stop.is_some() || at<self.since || at>self.now() ||
+            !matches!(cause,"drain"|"closed"|"error"|"cancelled"){
+            return Err(SessionError::RoleViolation);
+        }
+        m.accept_stop=Some(at);
+        self.event(json!({"kind":"i2_accept_stop","actual":at,"cause":cause}));
+        Ok(())
+    }
+
     /// W3 calls accept before spawning, then abort on cancellation without a
     /// read return. read/eof/reset are emitted at Reader::acquire itself.
     pub fn i2_raw(&self,id:u64,action:&str,at:u64,cursor:usize,n:usize,result:&str)->Result<()> {
@@ -379,7 +448,10 @@ impl Link {
         if id%4!=if self.relay{2}else{3} || at<self.since || at>self.now() {
             return Err(SessionError::RoleViolation);
         }
+        if !matches!((action,result),("accept"|"read","ok")|("eof","fin")|("reset","drain")|
+            ("abort","cancel"|"read_error"|"drain")) {return Err(SessionError::WrongSize);}
         if action=="accept"{
+            if m.accept_stop.is_some(){return Err(SessionError::RoleViolation);}
             if cursor!=0 || n!=0 || m.ingress.len()>=16384 || m.ingress.contains_key(&id) {
                 return Err(SessionError::Duplicate);
             }
@@ -401,7 +473,7 @@ impl Link {
         let open=m.ingress.values().filter(|r|!r.2).count();
         self.event(json!({"kind":"i2_ingress_end","streams":m.ingress.len(),"attempted":m.io_seq,
             "open":open,"through":self.now()}));
-        if !m.i2 || open!=0{return Err(SessionError::Internal);}
+        if !m.i2 || open!=0 || m.accept_stop.is_none(){return Err(SessionError::Internal);}
         Ok(())
     }
 }
@@ -433,12 +505,72 @@ mod w4 {
         assert!(l.i2_raw(3,"read",100,0,1,"ok").is_err());
         l.i2_raw(3,"accept",100,0,0,"ok").unwrap();
         assert!(l.i2_ingress_end().is_err());
+        assert!(l.i2_raw(3,"read",100,0,1,"read_error").is_err());
         l.i2_raw(3,"read",100,0,1,"ok").unwrap();
         assert!(l.i2_raw(3,"read",100,0,1,"ok").is_err());
         l.i2_raw(3,"abort",100,1,0,"cancel").unwrap();
         assert!(l.i2_raw(3,"read",100,1,1,"ok").is_err());
         assert_eq!(l.meter.lock().unwrap().io_seq,3);
+        assert!(l.i2_ingress_end().is_err());
+        l.i2_accept_stop(100,"drain").unwrap();
+        assert!(l.i2_accept_stop(100,"closed").is_err());
+        assert!(l.i2_raw(7,"accept",100,0,0,"ok").is_err());
         assert!(l.i2_ingress_end().is_ok());
+    }
+    #[test]
+    fn batches(){
+        let log=Arc::new(Mutex::new(Vec::new()));
+        let data=log.clone();
+        let l=Observer::new(1,||100,Arc::new(move|v|data.lock().unwrap().push(v)))
+            .link(false,Some(0),"127.0.0.1:47801".parse().unwrap(),90).unwrap();
+        l.enable_i2_meter().unwrap();
+        let mut m=l.meter.lock().unwrap();
+        let mut stats=raw::ConnectionStats::default();
+        stats.a6=[16384,16384,16384,16384,7,42];
+        stats.udp_rx.bytes=59;
+        for n in 0..11{
+            m.register((2,n,0),0,5,Some(3)).unwrap();
+            m.accepted((2,n,0),3,n*5,5).unwrap();
+        }
+        let mut spans=m.ranges();
+        for s in &mut spans{s[3]=4;}
+        m.traffic[0]=[11,1,55];
+        l.emit_sample(&mut m,100,true,100,stats,spans,vec![[4;8];7],0,[0;8]).unwrap();
+        let r=log.lock().unwrap();
+        assert_eq!(r.len(),8);
+        assert_eq!(r[1]["data"].as_str().unwrap().len(),768);
+        assert_eq!(r[2]["first"],7);
+        assert_eq!(r[3]["data"].as_str().unwrap().len(),800);
+        assert_eq!(r[4]["kind"],"i2_pending");
+        assert_eq!(r[5]["last"],7);
+        assert_eq!(&r[5]["data"].as_str().unwrap()[144..146],"3b");
+        assert_eq!(r[6]["a6"][5],42);
+        assert_eq!(r[6]["pending"][0][1],44);
+        assert_eq!(r[7]["classes"][0][2],55);
+        assert_eq!(m.traffic,[[0;3];3]);
+    }
+    #[tokio::test]
+    async fn shutdown(){
+        for end in [20100,40001]{
+            let (tx,rx)=tokio::sync::oneshot::channel();
+            let mut signal=Some(tx);
+            let clock=std::cell::Cell::new(10000);
+            let mut rows=Vec::new();
+            let mut missed=Vec::new();
+            let result=monitor_grid(9999,rx,||clock.get(),|slot,fence|{
+                rows.push((slot,fence));
+                if let Some(sender)=signal.take(){clock.set(end);sender.send(end).unwrap();}
+                Ok(())
+            },|a,b|missed.push((a,b))).await.unwrap();
+            assert_eq!(result,end);
+            assert_eq!(rows,[(10000,false),(end/10000*10000,false),(end,true)]);
+            assert_eq!(missed,if end>30000{vec![(20000,2)]}else{vec![]});
+        }
+        let l=client(0);
+        let (stop,join)=l.start_i2_monitor(100).unwrap();
+        assert!(l.start_i2_monitor(100).is_err());
+        drop(stop);
+        assert!(join.await.unwrap().is_err());
     }
     #[test]
     fn suffix(){

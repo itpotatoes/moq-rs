@@ -6,6 +6,15 @@ use serde_json::{Value,json};
 use std::{collections::{BTreeMap,VecDeque}, fs::{File,OpenOptions}, io::{Seek,Write},
     path::{Path,PathBuf},sync::{Arc,Mutex,mpsc},thread};
 
+// Inherent observer methods take precedence in a prepared I2 build.
+#[allow(dead_code)]
+trait NoOrder {fn i2_order()->u64{0}}
+impl NoOrder for web_transport::quinn::quinn::ConnectionStats {}
+fn stamp_order(row:&mut Value,order:u64){
+    if matches!(row["kind"].as_str(),Some("offer"|"poll"|"abandon"|"reset"|"open_cancel"|"writer_interval"|"stopped")){
+        row["lock_order"]=json!(order);
+    }
+}
 const WIDTH:usize=1024;
 const QUEUE:usize=32768;
 const SHARD:u64=65536;
@@ -37,6 +46,7 @@ fn create(path:&Path)->Result<File>{
 struct Slot<const W:usize>{len:usize,bytes:[u8;W]}
 #[derive(Default)]
 struct State<const W:usize>{
+    budget:u64,
     encoded:u64,
     attempted:BTreeMap<String,u64>,
     n:u64,bytes:usize,slots:VecDeque<Slot<W>>,high:usize,peak:usize,
@@ -56,6 +66,12 @@ impl<const W:usize> State<W>{
         row.as_object_mut().unwrap().remove("at");
         row.as_object_mut().unwrap().remove("kind");
         let raw=encode(&json!([self.n,at,kind,role,row]));
+        // The whole reservation is made before opening the directory. Count
+        // header, trailer and the reserved failure file even on a partial write.
+        let bound=RESERVE as u64+2*W as u64*self.n.div_ceil(SHARD)+self.encoded+raw.len() as u64;
+        if W!=WIDTH && bound>self.budget{
+            self.loss=Some(json!([self.n,at,role,"reservation"]));return;
+        }
         if raw.len()>W || self.encoded+raw.len() as u64>cap*WIDTH as u64{
             self.loss=Some(json!([self.n,at,role,"width"]));return;
         }
@@ -130,7 +146,17 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         Self::start_after(root,run,role,||{})
     }
     fn start_after(root:&Path,run:u64,role:&'static str,before_drain:impl FnOnce()+Send+'static)->Result<Self>{
-        if W!=WIDTH && W!=1792{return Err("queue size");}
+        if W!=WIDTH{return Err("I2 reservation required");}
+        Self::reserved(root,run,role,0,Arc::new(||{}),before_drain)
+    }
+    /// Caller reserves all bytes first. The nonblocking stop callback is
+    /// independent of the full queue and cannot grant another attempt.
+    pub fn start_i2(root:&Path,run:u64,role:&'static str,budget:u64,stop:Arc<dyn Fn()+Send+Sync>)->Result<Self>{
+        if W!=1792 || budget<RESERVE as u64 || budget>12<<30{return Err("reservation");}
+        Self::reserved(root,run,role,budget,stop,||{})
+    }
+    fn reserved(root:&Path,run:u64,role:&'static str,budget:u64,on_loss:Arc<dyn Fn()+Send+Sync>,
+                before_drain:impl FnOnce()+Send+'static)->Result<Self>{
         let cap=match role{"relay"=>2097152,"shared"|"v0"|"v1"|"v2"=>1048576,_=>return Err("role")};
         std::fs::create_dir(root).map_err(|_|"journal directory")?;
         let mut reserve=create(&root.join("seal"))?;
@@ -141,9 +167,17 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             shards:0,n:0,first:0,last:0,counts:Default::default(),hash:H::default(),file:None};
         let (tx,rx)=mpsc::sync_channel::<bool>(QUEUE+1);
         let stop=tx.clone();
-        let state=Arc::new(Mutex::new(State::<W>{slots:VecDeque::with_capacity(QUEUE),..State::default()}));
+        let state=Arc::new(Mutex::new(State::<W>{budget,slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
-        let sink:Sink=Arc::new(move|row|s.lock().unwrap().put(&tx,role,cap,row));
+        let sink:Sink=Arc::new(move|mut row|{
+            let mut state=s.lock().unwrap();
+            if W!=WIDTH {stamp_order(&mut row,web_transport::quinn::quinn::ConnectionStats::i2_order());}
+            let clean=state.loss.is_none();
+            state.put(&tx,role,cap,row);
+            let failed=clean && state.loss.is_some();
+            drop(state);
+            if failed{on_loss();}
+        });
         let s=state.clone();
         let writer=thread::spawn(move||{
             before_drain();
@@ -210,6 +244,7 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             "balances":balances,"status":status,"error":error});
         if W!=WIDTH{
             seal["encoded_B"]=json!(state.encoded);
+            seal["reserved_B"]=json!(state.budget);
             seal["slot_B"]=json!(W);
         }
         let raw=encode(&json!([seal,hash::<H>(&encode(&seal))]));
@@ -218,6 +253,7 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             .and_then(|_|self.reserve.set_len(raw.len() as u64)).and_then(|_|self.reserve.sync_all())
             .map_err(|_|"seal")?;
         File::open(c.root).and_then(|d|d.sync_all()).map_err(|_|"directory")?;
+        if W!=WIDTH && !matches!(status,"closed"|"reset"|"drain_stop"){return Err("failed I2 seal");}
         Ok(seal)
     }
 }
@@ -229,7 +265,7 @@ mod tests {
 
     // The native dependency implements Hash on the non-test crate instance.
     #[derive(Default)]
-    struct TestHash;
+    pub(super) struct TestHash;
     impl Hash for TestHash{
         fn update(&mut self,_:&[u8]){}
         fn finish(self)->String{"unused".into()}
@@ -387,29 +423,93 @@ pub fn packed<const N:usize>(rows:&[[u64;N]])->String {
 #[test]
 fn w4_aggregate_and_burst(){
     let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
-    let mut state=State::<1792>::default();
+    let mut state=State::<1792>{budget:12<<30,..Default::default()};
     assert_eq!(packed(&[[1,0x1234]]),"01000000000000003412000000000000");
-    let max=u64::MAX;
-    let cap=2097152;
-    // No consumer. Four simultaneous branch rings and full job inventories,
-    // churn, then full bursts of compact terminal and poll records.
-    for (n,bytes,kind) in [
-        (4*32768usize.div_ceil(6),768,"i2_branches"),
-        (4*13496usize.div_ceil(10),800,"i2_pending"),
-        (4*3,1300,"i2_stats"),
-        (3360*2,256,"control"),
-        (53564,64,"terminal"),
-        (53564,64,"poll_totals")
-    ] {
-        let row=json!({"kind":kind,"at":max,"data":"f".repeat(bytes),"connection":3,
-            "session":max,"peer":47805,"actual":max,"first":max});
-        for _ in 0..n {state.put(&tx,"relay",cap,row.clone());}
-    }
-    assert_eq!(state.loss,None,"combined burst");
-    assert_eq!(state.high,state.bytes.div_ceil(1792));
-    assert!(state.high<QUEUE);
-    println!("W4 peak slots={} bytes={} rows={}",state.high,state.bytes,state.n);
-    state.encoded=cap*1024;
-    state.put(&tx,"relay",cap,json!({"kind":"disconnect","at":max}));
+    let mut row=json!({"kind":"poll","at":2,"data":"a".repeat(1120)});
+    stamp_order(&mut row,42);
+    assert_eq!(row["lock_order"],42);
+    state.put(&tx,"relay",2,row.clone());
+    assert_eq!(state.loss,None);
+    state.put(&tx,"relay",2,row);
     assert!(state.loss.is_some(),"total encoded cap");
+}
+
+#[test]
+fn w4_reservation(){
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    type J=I2Journal<tests::TestHash>;
+    assert!(J::start(&path,1,"relay").is_err());
+    assert!(!path.exists());
+    let failures=Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen=failures.clone();
+    let stop=Arc::new(move||{seen.fetch_add(1,std::sync::atomic::Ordering::Relaxed);});
+    assert!(J::start_i2(&path,1,"relay",1,stop.clone()).is_err());
+    let j=J::start_i2(&path,1,"relay",RESERVE as u64+3584,stop).unwrap();
+    j.sink()(json!({"kind":"poll","at":1}));
+    j.sink()(json!({"kind":"disconnect","at":2}));
+    assert!(j.watermark().3);
+    assert_eq!(failures.load(std::sync::atomic::Ordering::Relaxed),1);
+    assert!(j.seal(3,json!({}),"closed").is_err());
+    let bytes=std::fs::read(path.join("seal")).unwrap();
+    let seal:Value=serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(seal[0]["lost"],2);
+    assert_eq!(seal[0]["status"],"failed");
+    assert!(!path.join("00000.i1").exists());
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
+}
+
+#[test]
+fn w4_stalled(){
+    use std::io::{BufRead,BufReader};
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    let (resume,wait)=mpsc::channel();
+    let (stop,observed)=mpsc::channel();
+    let j=I2Journal::<tests::TestHash>::reserved(&path,1,"relay",1<<30,
+        Arc::new(move||stop.send(()).unwrap()),move||{let _=wait.recv();}).unwrap();
+    let sink=j.sink();
+    let max=u64::MAX;
+    let branches=packed(&[[max;8];6]);
+    let pending=packed(&[[max;5];10]);
+    let mut n=0u64;
+    for (kind,count,data) in [("i2_branches",4*32768usize.div_ceil(6),&branches),
+        ("i2_pending",4*13496usize.div_ceil(10),&pending),
+        ("i2_tail",4*32768usize.div_ceil(6),&branches),
+        ("i2_branches",QUEUE,&branches)] {
+        for _ in 0..count{
+            sink(json!({"at":max,"kind":kind,"connection":3,"session":max,
+                "actual":max,"peer":47805,"first":max,"data":data}));
+            if j.watermark().3{break;}
+            n+=1;
+        }
+        if j.watermark().3{break;}
+    }
+    sink(json!({"kind":"disconnect","at":max}));
+    drop(sink);
+    assert_eq!(j.watermark().1,QUEUE);
+    observed.try_recv().unwrap();
+    resume.send(()).unwrap();
+    assert!(j.seal(max,json!({}),"closed").is_err());
+    let bytes=std::fs::read(path.join("seal")).unwrap();
+    let seal:Value=serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(seal[0]["first_loss"],json!([n+1,max,"relay","queue"]));
+    assert_eq!(seal[0]["lost"],2);
+    assert_eq!(seal[0]["last"],n);
+    assert_eq!(seal[0]["attempted"]["disconnect"],1);
+    println!("W4 stalled prefix {n} bytes {}",seal[0]["bytes_high"]);
+    let mut i=0;
+    for shard in 0..n.div_ceil(SHARD){
+        let name=path.join(format!("{shard:05}.i1"));
+        let mut lines=BufReader::new(File::open(&name).unwrap()).lines().skip(1);
+        while i<n.min((shard+1)*SHARD){
+            i+=1;
+            let row:Value=serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+            assert_eq!(row[0],i);
+        }
+        assert!(lines.next().unwrap().unwrap().starts_with("[\"end\","));
+        assert!(lines.next().is_none());
+        std::fs::remove_file(name).unwrap();
+    }
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
 }

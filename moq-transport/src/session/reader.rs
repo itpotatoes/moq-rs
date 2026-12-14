@@ -314,10 +314,12 @@ async fn w4_read_return() {
     assert_eq!(r.read_chunk(1).await.unwrap().unwrap().len(),1);
     assert_eq!(r.read_chunk(2).await.unwrap().unwrap().len(),2);
     assert!(r.done().await.unwrap());
+    link.i2_accept_stop(91,"drain").unwrap();
     link.i2_ingress_end().unwrap();
     let e=events.lock().unwrap();
     let raw:Vec<_>=e.iter().filter(|v|v["kind"]=="i2_raw").collect();
     assert_eq!(raw.len(),3);
     assert_eq!(raw[1]["length"],3);
     assert_eq!(raw[2]["action"],"eof");
+    assert!(e.iter().any(|row|row["kind"]=="i2_accept_stop" && row["actual"]==91 && row["cause"]=="drain"));
 }

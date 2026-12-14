@@ -67,18 +67,30 @@ pub fn settle(socket:&Socket,d:Fence,role:&str,sink:&Sink,deadline:u64,dir:&Path
     }
     let f=socket.cutoff()?;
     record(&f,"final",sink);
+    record_windows(&f,sink);
+    ensure!(f.stopped && !f.overflow && f.errors==0 && f.truncated==0 && f.drops==socket.start().drops,"socket loss");
+    Ok(())
+}
+fn record_windows(f:&Fence,sink:&Sink){
     if let Some(w)=&f.windows {
+        for addr in f.peers.keys() {
+            let empty=Default::default();
+            let x=w.cut.get(addr).unwrap_or(&empty);
+            sink(json!({"kind":"i2_socket_D","at":f.at,"peer":addr.to_string(),
+                "port":addr.port(),"inode":f.inode,"sequence":f.sequence,"D":w.drain,"t0":w.t0,
+                "sent":totals(&x.sent),"read":totals(&x.read),"post":totals(&x.post),
+                "unread":totals(&x.unread),"deferred":totals(&x.deferred),"failed":totals(&x.failed)}));
+        }
         for ((addr,bin,in_d),x) in &w.bins {
             sink(json!({"kind":"i2_socket_bin","at":f.at,"port":addr.port(),"inode":f.inode,
-                "bin":bin,"through_D":in_d,"D":w.drain,"t0":w.t0,"sent":totals(&x.sent),
+                "peer":addr.to_string(),"sequence":f.sequence,"bin":bin,"through_D":in_d,"D":w.drain,"t0":w.t0,"sent":totals(&x.sent),
                 "read":totals(&x.read),"post":totals(&x.post),"unread":totals(&x.unread),
                 "deferred":totals(&x.deferred),"failed":totals(&x.failed)}));
         }
         sink(json!({"kind":"i2_socket_end","at":f.at,"sequence":f.sequence,"batches":f.batches,
-            "inode":f.inode,"last":w.last,"bins":w.bins.len(),"drops":f.drops,"stopped":f.stopped}));
+            "inode":f.inode,"last":w.last,"bins":w.bins.len(),"drops":f.drops,"stopped":f.stopped,
+            "t0":w.t0,"D":w.drain,"peers":f.peers.len()}));
     }
-    ensure!(f.stopped && !f.overflow && f.errors==0 && f.truncated==0 && f.drops==socket.start().drops,"socket loss");
-    Ok(())
 }
 
 /// Call once after dropping endpoints and joining the runtime, even on error.
@@ -122,4 +134,28 @@ fn w4_disposals(){
     assert_eq!(rows.lock().unwrap()[2]["rows"],7);
     assert!(disposals((vec![t.clone(),t],0),2,&sink).is_err());
     assert!(disposals((vec![],1),0,&sink).is_err());
+}
+
+#[test]
+fn w4_window_rows(){
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let log=rows.clone();
+    let sink:Sink=Arc::new(move|r|log.lock().unwrap().push(r));
+    let mut f=Fence::default();
+    f.sequence=8;
+    let addr="127.0.0.1:47801".parse().unwrap();
+    let mut peer=moq_native_ietf::i1_socket::Peer::default();
+    peer.sent.bytes=1000;
+    f.peers.insert(addr,peer.clone());
+    let w=f.windows.get_or_insert_with(Default::default);
+    w.cut.insert(addr,peer.clone());
+    w.bins.insert((addr,1,true),peer);
+    record_windows(&f,&sink);
+    let r=rows.lock().unwrap();
+    assert_eq!(r.len(),3);
+    assert_eq!(r[0]["kind"],"i2_socket_D");
+    assert_eq!(r[0]["sent"][0],1000);
+    assert_eq!(r[1]["peer"],addr.to_string());
+    assert_eq!(r[1]["sequence"],8);
+    assert_eq!(r[2]["bins"],1);
 }

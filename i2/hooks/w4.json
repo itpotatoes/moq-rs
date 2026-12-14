@@ -5,7 +5,7 @@
     {
       "id": "w4_report_alias",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 137,
+      "line": 139,
       "matches": 1,
       "occurrence": 0,
       "before": "?.1} else {66}",
@@ -30,7 +30,7 @@
     {
       "id": "w4_report_request",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 366,
+      "line": 422,
       "matches": 1,
       "occurrence": 0,
       "before": "self.viewer==Some(0) && request==18",
@@ -55,7 +55,7 @@
     {
       "id": "w4_raw_cursor",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 389,
+      "line": 461,
       "matches": 1,
       "occurrence": 0,
       "before": "r.0!=cursor",
@@ -80,7 +80,7 @@
     {
       "id": "w4_raw_end",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 404,
+      "line": 476,
       "matches": 1,
       "occurrence": 0,
       "before": "!m.i2 || open!=0",
@@ -105,7 +105,7 @@
     {
       "id": "w4_suffix",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 110,
+      "line": 112,
       "matches": 1,
       "occurrence": 0,
       "before": "if j.abandoned{0}",
@@ -130,7 +130,7 @@
     {
       "id": "w4_suffix_claim",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 153,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "if job.abandoned || job.claimed",
@@ -155,7 +155,7 @@
     {
       "id": "w4_cursor_overflow",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 85,
+      "line": 87,
       "matches": 1,
       "occurrence": 0,
       "before": "cursor.checked_add(n).is_none()",
@@ -205,7 +205,7 @@
     {
       "id": "w4_pack",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 380,
+      "line": 416,
       "matches": 1,
       "occurrence": 0,
       "before": "x.to_le_bytes()",
@@ -230,7 +230,7 @@
     {
       "id": "w4_aggregate",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 59,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
       "before": "self.encoded+raw.len() as u64>cap*WIDTH as u64",
@@ -255,19 +255,19 @@
     {
       "id": "w4_socket_D",
       "path": "moq-native-ietf/src/i1_socket.rs",
-      "line": 72,
+      "line": 76,
       "matches": 1,
       "occurrence": 0,
-      "before": "at<=w.drain",
-      "after": "at<w.drain",
+      "before": "bin as i64,at<=w.drain",
+      "after": "bin as i64,at<w.drain",
       "control_keys": "rust",
       "assertion": "i1_socket::w4_socket_cut",
-      "reason": "inclusive socket cut",
+      "reason": "socket D",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "treatment_validity",
+        "check_class": "engineering_acceptance",
         "witness": "i1_socket::w4_socket_cut",
-        "input_or_action": "inclusive socket cut",
+        "input_or_action": "socket D",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -3068,6 +3068,706 @@
         "check_class": "engineering_acceptance",
         "witness": "i2/tests/capture/probe.rs",
         "input_or_action": "quinn order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_socket_subtotal",
+      "path": "moq-native-ietf/src/i1_socket.rs",
+      "line": 73,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if at<=w.drain {",
+      "after": "if at<w.drain {",
+      "control_keys": "rust",
+      "assertion": "i1_socket::w4_socket_cut",
+      "reason": "socket subtotal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1_socket::w4_socket_cut",
+        "input_or_action": "socket subtotal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_socket_read",
+      "path": "moq-native-ietf/src/i1_socket.rs",
+      "line": 95,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Side::Unread}else{Side::Read",
+      "after": "Side::Unread}else{Side::Unread",
+      "control_keys": "rust",
+      "assertion": "i1_socket::w4_return_clock",
+      "reason": "socket read",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1_socket::w4_return_clock",
+        "input_or_action": "socket read",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_socket_write",
+      "path": "moq-native-ietf/src/i1_socket.rs",
+      "line": 207,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Side::Post}else{Side::Sent",
+      "after": "Side::Post}else{Side::Post",
+      "control_keys": "rust",
+      "assertion": "i1_socket::w4_return_clock",
+      "reason": "socket write",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1_socket::w4_return_clock",
+        "input_or_action": "socket write",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_socket_rx_stamp",
+      "path": "moq-native-ietf/src/i1_socket.rs",
+      "line": 225,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.receive(returned,",
+      "after": "s.receive(now(),",
+      "control_keys": "rust",
+      "assertion": "i1_socket::w4_return_clock",
+      "reason": "socket rx stamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1_socket::w4_return_clock",
+        "input_or_action": "socket rx stamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_socket_tx_stamp",
+      "path": "moq-native-ietf/src/i1_socket.rs",
+      "line": 208,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.account(returned,",
+      "after": "s.account(now(),",
+      "control_keys": "rust",
+      "assertion": "i1_socket::w4_return_clock",
+      "reason": "socket tx stamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1_socket::w4_return_clock",
+        "input_or_action": "socket tx stamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_carrier_D",
+      "path": "skew-moq-spike/src/bin/i1_role/network.rs",
+      "line": 79,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"i2_socket_D\"",
+      "after": "\"kind\":\"wrong\"",
+      "control_keys": "rust",
+      "assertion": "network::w4_window_rows",
+      "reason": "carrier D",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "network::w4_window_rows",
+        "input_or_action": "carrier D",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_carrier_peer",
+      "path": "skew-moq-spike/src/bin/i1_role/network.rs",
+      "line": 86,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"peer\":addr.to_string(),\"sequence\"",
+      "after": "\"peer\":\"\",\"sequence\"",
+      "control_keys": "rust",
+      "assertion": "network::w4_window_rows",
+      "reason": "carrier peer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "network::w4_window_rows",
+        "input_or_action": "carrier peer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_carrier_end",
+      "path": "skew-moq-spike/src/bin/i1_role/network.rs",
+      "line": 91,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"bins\":w.bins.len()",
+      "after": "\"bins\":0",
+      "control_keys": "rust",
+      "assertion": "network::w4_window_rows",
+      "reason": "carrier end",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "network::w4_window_rows",
+        "input_or_action": "carrier end",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_accept_stop",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 438,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "m.accept_stop=Some(at);",
+      "after": "m.accept_stop=None;",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::raw",
+      "reason": "accept stop",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::raw",
+        "input_or_action": "accept stop",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_accept_quiescence",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 454,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if m.accept_stop.is_some(){",
+      "after": "if false{",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::raw",
+      "reason": "accept quiescence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::raw",
+        "input_or_action": "accept quiescence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_accept_result",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 451,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(\"accept\"|\"read\",\"ok\")",
+      "after": "(\"accept\"|\"read\",\"ok\"|\"read_error\")",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::raw",
+      "reason": "accept result",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::raw",
+        "input_or_action": "accept result",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_accept_required",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 476,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "open!=0 || m.accept_stop.is_none()",
+      "after": "open!=0",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::raw",
+      "reason": "accept required",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::raw",
+        "input_or_action": "accept required",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_unique",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 221,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "m.monitor_started=true;",
+      "after": "m.monitor_started=false;",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::shutdown",
+      "reason": "monitor unique",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::shutdown",
+        "input_or_action": "monitor unique",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_final",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 326,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sample(end,true)?;",
+      "after": "sample(end,false)?;",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::shutdown",
+      "reason": "monitor final",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::shutdown",
+        "input_or_action": "monitor final",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_lifetime",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 319,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if slot<=edge {",
+      "after": "if slot<=edge && terminal.is_none() {",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::shutdown",
+      "reason": "monitor lifetime",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::shutdown",
+        "input_or_action": "monitor lifetime",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_skip",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 321,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "skip(slot,missed);",
+      "after": "skip(slot,0);",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::shutdown",
+      "reason": "monitor skip",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::shutdown",
+        "input_or_action": "monitor skip",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_branches",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 259,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "for chunk in rows.chunks(6)",
+      "after": "for chunk in rows.chunks(7)",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter branches",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter branches",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_pending",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 275,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "active.chunks(10)",
+      "after": "active.chunks(11)",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter pending",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter pending",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_counters",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 286,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "packed(&[cumulative,delta])",
+      "after": "packed(&[[0;16],delta])",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter counters",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter counters",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_stats",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 288,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"inventory\":fence,\"a6\":stats.a6",
+      "after": "\"inventory\":fence,\"a6\":[0,0,0,0,0,0]",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter stats",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter stats",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_writer",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 299,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "std::mem::take(&mut meter.traffic)",
+      "after": "meter.traffic",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter writer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter writer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_meter_sequence",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 262,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "meter.branch+=chunk.len() as u64",
+      "after": "meter.branch+=1",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "meter sequence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "meter sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_order_journal",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 15,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"lock_order\"]=json!(order)",
+      "after": "row[\"lock_order\"]=json!(0)",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_aggregate_and_burst",
+      "reason": "order journal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_aggregate_and_burst",
+        "input_or_action": "order journal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_reservation",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 72,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bound>self.budget",
+      "after": "false",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_reservation",
+      "reason": "reservation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_reservation",
+        "input_or_action": "reservation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_reservation_required",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 149,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if W!=WIDTH{return Err(\"I2 reservation required\");}",
+      "after": "",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_reservation",
+      "reason": "reservation required",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_reservation",
+        "input_or_action": "reservation required",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_reservation_min",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 155,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "budget<RESERVE as u64",
+      "after": "false",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_reservation",
+      "reason": "reservation min",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_reservation",
+        "input_or_action": "reservation min",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_seal_sticky",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 256,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "return Err(\"failed I2 seal\");",
+      "after": "return Ok(seal);",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_reservation",
+      "reason": "seal sticky",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_reservation",
+        "input_or_action": "seal sticky",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_loss_stop",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 179,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if failed{on_loss();}",
+      "after": "if false{on_loss();}",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_reservation",
+      "reason": "loss stop",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_reservation",
+        "input_or_action": "loss stop",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
