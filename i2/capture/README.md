@@ -25,24 +25,33 @@ activates only on the explicit endpoint call in an I2 process.
 
 ## Native producers
 
-* W2 starts `I2Journal::<I1Hash>::start(root, run, role)`, installs
+* W2 starts `I2Journal::<I1Hash>::start_i2(root, run, role, budget, on_loss)`
+  with the role reservation and a nonblocking sticky stop callback. It installs
   `network::endpoint_i2(plan, tls_fd, cert, sink)` and calls
   `Link::enable_i2_meter()` before establishment. Record `watermark()`
   (peak encoded bytes, peak slots, cumulative admitted bytes, sticky loss).
   Include failed starts. After dropping endpoints and joining the runtime,
   independently call `network::after_runtime(expected_sessions, sink)` and
   `network::settle(socket, snapshot, role, sink, deadline, dir)` even on prior
-  failure. Check every result and drop every sink before sealing.
+  failure. Check every result and drop every sink before sealing. An I2 seal
+  error retains the prefix for audit. Also check its status and watermark.
 * W3 binds the verified viewer PUBLISH after OK with
   `Link::bind_i2_report(request, alias, incarnation)`. The existing
   `enqueue_report(report)` uses that actual alias. W3 must remove constant-66
   checks in its own handlers, assert the manifest ID, and retain the alias,
-  incarnation and attempt through cancellation. Keep exactly one
-  `Link::monitor()` future per endpoint from establishment through terminal.
+  incarnation and attempt through cancellation. At actual establishment call
+  `Link::start_i2_monitor(established_us)` once. Own its oneshot sender and
+  task separately from the session JoinSet. After actual endpoint close send
+  terminal_us and await both layers of the join result before runtime teardown.
+  Preserve grid holes including a missed last regular slot. The additional
+  inventory fence cannot substitute for a regular observation.
 * Before dispatching each accepted uni stream call
   `Link::i2_raw(id, "accept", stamp, 0, 0, "ok")`. Reader::acquire records
   each actual return. On cancellation without an EOF, reset or error return,
   call `i2_raw(id, "abort", stamp, cursor, 0, reason)` exactly once.
+  On the actual admission stop call `Link::i2_accept_stop(at, cause)` before
+  waiting for children. Causes are drain, closed, error and cancelled. A closed
+  admission requires an independently dated irreversible connection event.
   Call `Link::i2_ingress_end()` after all raw children settle. Preserve
   independent raw_accept, input_span, rx_terminal, uni io_start/end and
   receiver_inventory. Supply cancellation, terminal and validation timestamps.
@@ -52,14 +61,18 @@ activates only on the explicit endpoint call in an I2 process.
   checksum algorithms are retained. Compact fields are lowercase hex of
   row-major little-endian u64 words. Branch width is eight, pending range
   width five, cumulative and delta each sixteen. Each branch has time, poll,
-  tag, raw ID or direction, low, high, value and zero-based batch ordinal.
+  tag, raw ID or direction, low, high, value and a packed order word.
+  Low 16 bits are the zero-based batch ordinal. Upper bits are the process
+  order shared with the journal's `lock_order` field. A sample has the exact
+  branch prefix consumed by its Quinn lock and the writer prefix at the
+  writer_interval row. Later branches can have the same return time.
 
 | Tag | Meaning |
 |---|---|
 | 0–5 | I1 closed/open/refused, limit update, send-state release, denial mask |
-| 6–9 | Stream append, transmit, retry enqueue, ACK, all in raw offsets |
+| 6–9 | Stream append, transmit, retry enqueue, ACK, all in raw offsets. Tags 7–9 carry FIN in value |
 | 10 | Reset with offset and code |
-| 11 | First accepted server datagram length before decryption, outside normal RX |
+| 11 | Full length saved before decoding and emitted on acceptance after decryption. Use socket return for time |
 | 12 | Process-local observer ID. Join to the disposal tail by role and run |
 | 13 | Unsupported 0-RTT replay. Hold the evidence |
 
@@ -69,30 +82,59 @@ activates only on the explicit endpoint call in an I2 process.
    shards and the independently retained seal. Its callback receives
    `(seq, at, kind, fields)`. Discard proofs on failed completion. Preserve the
    prefix and all errors. `native.source_rows` is for original I1 fixtures only.
-2. Feed one `native.MeterLog(session, role, D)` with that endpoint's records
-   via `put` plus all process disposal records. Give `inventory(direction, jobs)`
-   immutable `transport.Job` rows, including never-opened offers. Every poll carries
-   its native ID, normalized Ref and Poll. Exclude WT and MoQT bytes from job size.
-   Keep the order of the actual meter lock. Use the lock prefix for tied sample
-   checks. Use the full trajectory for inclusive D, post-D and final ownership.
-   The Job cursor is absolute on the raw stream. RangeDelta offsets are relative
-   to the application object. A raw append can precede its poll return.
-3. Use `receiver.native_fence` on independent terminal inventories and
-   `receiver.raw` on reader facts. W3 supplies verified frame starts and sizes,
-   including partial objects. Preserve unknowns on missing framing, unresolved
-   aliases, clock errors, dropped validation or unreliable closure. Use
-   `Receiver.horizon(schedule, timeline, name)` for deadline, O and D.
-4. `telemetry.grid` consumes actual 10 ms samples with closing counter batches.
-   `exposures` requires a verified poll and actual wait end. W6 supplies
-   service and queue events and active leg counts with disjoint pre/post cuts.
-   UDP differences are signed diagnostics. No packet identity follows from
-   subtracting protocol counters.
-5. W8 starts `safety.Sampler(B, read, emit, stop)` on the independent guard
-   before B. Supply live PIDs, resource peaks and charged bytes, including the
-   supervisor. Use `reap(end, timeout)` after the last child. Require a true
-   return from each emit. Serialize storage admissions before each append,
-   preserve the failure reserve, and check `Storage.quota` for every remaining
-   attempt and common file before release. Capacity failure stops the series.
+2. Feed `native.MeterLog(session, role, D, infrastructure=ids, cancellations=ends)`
+   all verified offer, poll, reset, stopped, monitor and sample rows via
+   `put(seq, stamp, kind, fields)` plus process-wide disposal rows. Resolve
+   the registered WT/MoQT stream IDs and wait-end timestamps independently.
+   Build `transport.Job(work, offered_us, size, polls, abandon_us, offer_order,
+   abandon_order)` from W3. Orders come from the actual journal lock fields.
+   Poll triples are native ID, normalized Ref, Poll with start.seq set to
+   lock_order. Use Open.acquired with the ID from actual acquisition and
+   accepted_B=0 even though the inherited poll row has a success indicator.
+   Check `inventory(direction, jobs, terminal=None)` and call `grid(inv, t0,
+   established, terminal)` separately per endpoint using independent bounds.
+   Resolve early irreversible termination as (Ref, actual_us). For settlement
+   include terminal_fence and irreversible_us in witnesses. Check status,
+   terminal, gate_complete, explained_backlog and nullable pending_D_B.
+   Unknown required facts hold the gate even with actual transport disposal.
+3. Build `receiver.native_fence(role, rows, seal, disposal)` from verified
+   rows. Keep the native Ref for each RawIO via `Receiver.raw_refs`.
+   W3 supplies `Endpoint(session, direction, through, parts, opportunities)`
+   with ordered, half-open Part records covering each stream. Record the WT
+   prefix, each header and body and any explained partial suffix. Include its
+   Frame for each body. Opportunities are (key, tuple of permitted incarnations,
+   Ref) with an explicit witness for an empty tuple. W5 pins Endpoint.digest()
+   independently, resolves every Ref and checks the actual parser, schedule
+   and binding histories. Supply the endpoint and pin as the last two arguments
+   to Receiver. Query deadline, O and D separately. A valid hit with incomplete
+   coverage does not establish earliest time.
+4. W6 passes all peer bins of a socket to `telemetry.socket_bins(rows, final,
+   arm, timeline=(t0,D), peer=ip_port, subtotal=i2_socket_D, end=i2_socket_end)`
+   once per peer. Include journal stamps as at. Use the independent manifest
+   for timeline and peer. Prove peer quiescence or ordered acknowledgment and
+   disjoint active, pre-arm, post-cut and unread inventory for each leg.
+   Use signed protocol residuals only for diagnostics.
+5. W8 starts `safety.Sampler(B, read, emit, stop)` before B on the independent
+   guard. Supply processes, independent roster by name with PID and generation,
+   tasks, task_peak, queue_peak_B, output_B, free_B, available_B, load_milli and
+   loss. Call `reap(end, timeout, spawned=generations, reaped=usage)` after
+   cleanup including independently obtained exit CPU and peak RSS.
+6. W8 owns exclusive on-disk admission. `Caps(setup, media, suite, common)`
+   defaults are **PENDING STUDENT DECISION**. For each attempt construct Storage
+   with the carried common charge and actual allocation unit. Rebuild Remaining
+   from the locked attempt ledger. Invoke quota before any write and again with
+   release=True immediately before any possible media publication. Include
+   setup in the media cap. Never downgrade an uncertain release. Reserve each
+   native role with reserve_native before creation and extend_native before
+   Journal.extend_i2 when needed. Complete each reservation with finish_native
+   against the retained directory digest. Serialize every other append with
+   write(row, offset, bytes), persist the reservation before the bytes, require
+   exact lengths and preserve failed reservations. A missing callback is an
+   in-memory accounting check only. Include ledger growth, filesystem metadata
+   and partial failures. Reconcile all paths and common history on recovery.
+   The first score binds the entire raw set. Only correction may add another
+   score. The combined burst remains unproved until W2/W3 supply the final
+   per-role producer census and encoded lines for storage.burst.
 
 ## Controls
 

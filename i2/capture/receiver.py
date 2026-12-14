@@ -19,6 +19,35 @@ class Frame:
 
 
 @dataclass(frozen=True)
+class Part:
+    stream: int
+    start: int
+    end: int
+    kind: str  # prefix, header, body, partial_prefix/header/body
+    ref: c.Ref
+    frame: Frame | None = None
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    """Independent W3 framing and opportunity ledger, pinned by W5."""
+    session: c.Session
+    direction: str
+    through: int
+    parts: tuple[Part, ...]
+    # Empty bindings mean proved unbound, with the actual withdrawal/setup Ref.
+    opportunities: tuple[tuple[c.OpportunityKey, tuple[c.Incarnation, ...], c.Ref], ...]
+
+    def digest(self):
+        return digest(encode([self.session.as_dict(), self.direction, self.through,
+            [[p.stream, p.start, p.end, p.kind, p.ref.as_dict(),
+              [p.frame.work.as_dict(), p.frame.stream, p.frame.start, p.frame.size] if p.frame else None]
+             for p in self.parts],
+            [[key.as_dict(), [b.as_dict() for b in bindings], ref.as_dict()]
+             for key, bindings, ref in self.opportunities]]))
+
+
+@dataclass(frozen=True)
 class Fence:
     armed: int
     through: int
@@ -33,6 +62,22 @@ class Fence:
     settled: c.Ref | None = None
     settled_us: int | None = None
     ingress_through: int | None = None
+    stop_cause: str | None = None
+    native: tuple | None = None  # (native Ref, io_seq, stream, time, action, cursor, length, result)
+    children_ok: bool = False
+
+
+def valid_result(action, n, result):
+    if action == "read":
+        return n > 0 and result == "ok"
+    return n == 0 and result in {"accept": ("ok",), "reset": ("drain",), "eof": ("fin",),
+                                 "abort": ("cancel", "drain", "read_error")}.get(action, ())
+
+
+def track(key):
+    if key.media == "visual":
+        return f"pc.t{(key.tier-1)//2}.{'base' if key.tier % 2 else 'enh'}"
+    return "tick" if key.media == "tick" else f"view.v{key.viewer}"
 
 
 def _hash(rows):
@@ -48,7 +93,7 @@ def raw(session, direction, x, binding=None):
 
 class Receiver:
     """One endpoint data direction. Incomplete proof never creates a negative."""
-    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings):
+    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings, endpoint=None, endpoint_sha256=None):
         self.session, self.direction, self.header = session, direction, expected_header
         self.fence = f = fence
         self.errors = set()
@@ -59,6 +104,20 @@ class Receiver:
             "receiver binding scope")
         require(integer(f.armed) <= integer(f.through), "receiver interval")
         self.ingress = f.through if f.ingress_through is None else integer(f.ingress_through, f.armed, f.through)
+        if f.ingress_through is None or f.stop_cause not in ("drain", "closed") or not f.children_ok:
+            self.errors.add("admission or child gap")
+        self.opportunities = {}
+        frames = tuple(frames)
+        if (endpoint is None or (endpoint.session, endpoint.direction) != (session, direction)
+                or endpoint.digest() != endpoint_sha256 or endpoint.through < f.through):
+            self.errors.add("unsealed endpoint")
+            endpoint = None
+        else:
+            for key, members, ref in endpoint.opportunities:
+                require(key not in self.opportunities and isinstance(ref, c.Ref) and
+                        all(b in self.bindings and b.track == track(key) for b in members),
+                        "opportunity inventory")
+                self.opportunities[key] = set(members)
         rows = tuple(rows)
         if seal is None or seal.header != expected_header or seal.through_us < f.through:
             self.errors.add("seal")
@@ -86,23 +145,42 @@ class Receiver:
                 continue
             if (raw_stream.session, raw_stream.direction) != (session, direction):
                 continue
-            upper = f.through if isinstance(r, c.Validation) else self.ingress
+            upper = self.ingress if isinstance(r, c.RawIO) and r.action == "accept" else f.through
             if not f.armed <= e.at_us <= upper:
                 self.errors.add("clock")
             target.append((c.Ref(expected_header.role, e.seq), e.at_us, r))
 
-        self.inventory = (_hash(io), _hash(bodies), _hash(validations))
+        native_hash = digest(encode([[ref.as_dict(), *values] for ref, *values in f.native or ()]))
+        self.inventory = (digest(encode([native_hash, _hash(io)])), _hash(bodies), _hash(validations))
         self.persisted = len(io)
         require(integer(f.attempted_io) >= self.persisted, "inverted IO counts")
         if (len(io), len(bodies), len(validations)) != (f.attempted_io, f.completed, f.validated):
             self.errors.add("counts")
         reads, cursors, ended, last, bindings_by_id = {}, {}, set(), {}, {}
+        native = {fact[1]: fact for fact in f.native or ()}
+        self.raw_refs = {}
+        if f.native is None or len(native) != len(f.native) or len(native) != f.attempted_io:
+            self.errors.add("native count")
         ambiguous = set()
         for i, (ref, at, r) in enumerate(io, 1):
             sid = r.raw.stream
+            fact = native.get(r.io_seq)
+            if (not fact or fact[0].role != self.header.role or
+                    fact[2:] != (sid, at, r.action, r.cursor_B, r.length_B, r.result)):
+                self.errors.add("native join")
+                ambiguous.add(sid)
+            else:
+                self.raw_refs[ref] = fact[0]
+            if not valid_result(r.action, r.length_B, r.result):
+                self.errors.add("impossible return")
+                ambiguous.add(sid)
+            if r.action == "abort" and r.result != "drain":
+                self.errors.add("child interrupted")
             if (i != r.io_seq or at < last.get(sid, 0) or sid in ended or
                     sid % 4 != (3 if direction == "relay_to_viewer" else 2)):
                 self.errors.add("raw order")
+                if at < last.get(sid, 0) or sid in ended or sid % 4 != (3 if direction == "relay_to_viewer" else 2):
+                    ambiguous.add(sid)
             last[sid] = at
             if r.binding is not None:
                 if r.binding not in self.bindings or bindings_by_id.setdefault(sid, r.binding) != r.binding:
@@ -111,10 +189,12 @@ class Receiver:
             if r.action == "accept":
                 if sid in cursors or r.cursor_B or r.length_B:
                     self.errors.add("accept")
+                    ambiguous.add(sid)
                 cursors[sid] = 0
                 continue
             if cursors.get(sid) != r.cursor_B:
                 self.errors.add("cursor")
+                ambiguous.add(sid)
             if r.action in ("reset", "abort", "eof"):
                 if r.length_B:
                     self.errors.add("terminal cursor")
@@ -128,12 +208,43 @@ class Receiver:
                 dict(f.streams) != cursors):
             self.errors.add("terminal inventory")
 
+        # Every returned byte participates exactly once. Body offsets are
+        # independently sealed by the parser, including a zero-byte suffix.
+        offsets, stage, observed = {}, {}, []
+        for part in endpoint.parts if endpoint else ():
+            sid = part.stream
+            kind = part.kind.removeprefix("partial_")
+            partial = kind != part.kind
+            x = part.frame
+            end = cursors.get(sid)
+            ok = (isinstance(part.ref, c.Ref) and end is not None and
+                  stage.get(sid, "prefix") == kind and part.start == offsets.get(sid, 0) and
+                  part.start <= part.end <= end and (not partial or part.end == end) and
+                  (part.end > part.start or partial) and (x is not None) == (kind == "body"))
+            # diagnostic_prefix() encodes the 2-byte WT uni stream type
+            # (0x54) followed by the one-byte session varint 0.
+            if kind == "prefix":
+                ok &= part.end < 3 if partial else part.end == 3
+            if x is not None:
+                observed.append(x)
+                ok &= ((x.stream, x.start) == (sid, part.start) and
+                       (part.end < x.start+x.size if partial else part.end == x.start+x.size))
+            if not ok:
+                self.errors.add("partition")
+                ambiguous.add(sid)
+            offsets[sid] = part.end
+            stage[sid] = "done" if partial else "body" if kind == "header" else "header"
+        if tuple(observed) != frames:
+            self.errors.add("frame join")
+            ambiguous.update(x.stream for x in (*observed, *frames))
+        if any(offsets.get(sid, 0) != cursor or stage.get(sid) == "body" for sid, cursor in cursors.items()):
+            self.errors.add("partition tail")
         # The independent declared-object inventory includes partial suffixes.
         declared, ends = {}, {}
         for x in frames:
             b, sid = x.work.binding, x.stream
             key = sid, x.work.location
-            if (b not in self.bindings or x.work.logical.slot_id != expected_header.slot_id or
+            if (b not in self.opportunities.get(x.work.logical, ()) or x.work.logical.slot_id != expected_header.slot_id or
                     key in declared or sid not in cursors or x.start < ends.get(sid, 0) or
                     x.start > cursors.get(sid, -1) or bindings_by_id.setdefault(sid, b) != b):
                 self.errors.add("declaration")
@@ -143,7 +254,7 @@ class Receiver:
                 declared[key] = x
         # A zero-byte pre-alias failure cannot conceal a complete object.
         # Any unexplained nonempty stream needs independent framing evidence.
-        if any(cursor > ends.get(sid, 0) for sid, cursor in cursors.items()):
+        if any(cursor > ends.get(sid, 0) and stage.get(sid) != "done" for sid, cursor in cursors.items()):
             self.errors.add("unparsed bytes")
         complete = {}
         for ref, at, r in bodies:
@@ -163,7 +274,8 @@ class Receiver:
                 self.errors.add("validation binding")
                 continue
             complete.pop(r.complete)
-            if v.valid and r.stream not in ambiguous and f.clock_verified:
+            if (v.valid and not self.errors.intersection({"seal", "journal", "clock"})
+                    and r.stream not in ambiguous and f.clock_verified):
                 self.positive.setdefault(r.work.logical, []).append(r)
         if complete:
             self.errors.add("missing validation")
@@ -171,7 +283,8 @@ class Receiver:
             self.errors.add("clock")
         self.irreversible = (f.terminal is not None and f.settled is not None and
                              f.terminal != f.settled and f.irreversible_us is not None and
-                             f.settled_us is not None and f.armed <= f.irreversible_us <=
+                             f.settled_us is not None and f.stop_cause == "closed" and
+                             f.armed <= f.irreversible_us <= self.ingress and f.irreversible_us <=
                              f.settled_us <= f.through and
                              all(at <= f.irreversible_us for _, at, r in io if r.action == "accept") and
                              all(at <= f.settled_us for _, at, _ in io+bodies+validations))
@@ -186,7 +299,7 @@ class Receiver:
                 (0 if key.viewer is None else key.viewer+1) == self.session.connection and
                 (key.media == "report") == (self.direction == "viewer_to_relay") and
                 schedule.scheduled_us < timeline.observation_us-700000, "receiver opportunity")
-        ok = (not self.errors and bool(self.bindings) and f.armed <= schedule.scheduled_us and
+        ok = (not self.errors and key in self.opportunities and f.armed <= schedule.scheduled_us and
               (self.ingress >= cutoff or self.irreversible))
         coverage = c.Coverage(self.session, self.header.role, name, f.armed, self.ingress,
                               f.attempted_io, self.persisted,
@@ -200,49 +313,62 @@ def native_fence(role, rows, seal, disposal=None):
     """Join W3's IO task and terminal cursors to W4's independent raw hooks.
 
     rows are (seq, at, kind, fields) for one verified local session. The
-    accepting task's end bounds ingress, even when sealing happens much later.
-    A verified disposal can close an earlier irreversible connection terminal.
+    actual admission stop precedes the task join. Disposal is a separate
+    settlement witness and never dates an earlier end of admission.
     """
     one, accepts, cursors, starts, spans = {}, {}, {}, {}, {}
-    submitted, returned = [], []
+    submitted, returned, native = [], [], []
+    previous = 0
+    children_ok = True
     for seq, at, kind, x in rows:
+        previous = integer(seq, previous+1)
         if kind in ("io_start", "io_end") and x["work"] != "uni":
             continue
         if kind in ("i2_arm", "io_start", "io_end", "i2_ingress_end",
-                    "receiver_inventory", "connection_end"):
+                    "receiver_inventory", "connection_end", "i2_accept_stop"):
             require(kind not in one, "duplicate endpoint boundary")
             one[kind] = seq, at, x
         elif kind == "raw_accept":
             require(x["stream"] not in accepts, "duplicate raw accept")
             accepts[x["stream"]] = at
         elif kind == "input_span" and x["stream"] is not None:
-            submitted.append((x["stream"], x["cursor"], x["read_at"], x["read"] or 0))
+            submitted.append((x["stream"], x["cursor"], x["read_at"], x["read"] or 0, x["error"]))
         elif kind == "i2_raw":
             sid = x["stream"]
+            require(integer(x["io_seq"]) == len(native)+1 and integer(x["actual"]) <= at
+                    and valid_result(x["action"], integer(x["length"]), x["result"]), "native result")
+            native.append((c.Ref(role, seq), x["io_seq"], sid, x["actual"], x["action"],
+                           x["cursor"], x["length"], x["result"]))
             if x["action"] == "accept":
                 require(sid not in starts, "duplicate reader")
                 starts[sid] = x["actual"]
             elif x["action"] != "abort" or x["result"] == "read_error":
-                returned.append((sid, x["cursor"], x["actual"], x["length"]))
+                returned.append((sid, x["cursor"], x["actual"], x["length"],
+                                 x["action"] in ("reset", "abort")))
             if x["action"] in ("abort", "reset", "eof"):
                 require(sid not in spans, "duplicate read end")
                 spans[sid] = x["cursor"]
         elif kind == "rx_terminal":
             require(x["stream"] not in cursors, "duplicate terminal")
             cursors[x["stream"]] = x["cursor"]
+            children_ok &= not (x.get("error") or x.get("cancelled"))
         elif kind == "rx_aborted":
             raise ValueError("unsettled raw reader")
     require({"i2_arm", "io_start", "io_end", "i2_ingress_end", "receiver_inventory"} <= one.keys(),
             "missing endpoint boundary")
     _, armed, _ = one["io_start"]
     _, end, exit_row = one["io_end"]
+    _, logged, stop = one.get("i2_accept_stop", (None, end, dict(actual=end, cause="missing")))
+    admission = integer(stop["actual"], armed, end)
+    require(admission <= logged <= end, "late admission boundary")
+    children_ok &= not (exit_row.get("cancelled") or exit_row.get("error"))
     _, at, raw_end = one["i2_ingress_end"]
     _, last, inventory = one["receiver_inventory"]
     require(one["i2_arm"][1] <= armed <= end <= at <= seal["through"] and
-            end <= last <= seal["through"] and not exit_row.get("cancelled") and
+            end <= last <= seal["through"] and
             seal["status"] in ("closed", "drain_stop", "reset") and not seal["lost"], "IO coverage")
     require(accepts.keys() == starts.keys() == cursors.keys() and cursors == spans and
-            all(armed <= t <= end and armed <= starts[i] <= end for i, t in accepts.items()) and
+            all(armed <= t <= end and armed <= starts[i] <= admission for i, t in accepts.items()) and
             sorted(submitted) == sorted(returned), "independent raw inventory")
     require(raw_end["streams"] == len(cursors) and raw_end["open"] == 0 and
             inventory["readers"] == inventory["validations"] == inventory["aliases"] == 0,
@@ -251,9 +377,10 @@ def native_fence(role, rows, seal, disposal=None):
     if disposal is not None:
         require("connection_end" in one, "terminal missing")
         n, terminal_at, terminal_row = one["connection_end"]
-        require(terminal_row["closed"] is True and end <= terminal_at <= disposal.at <= seal["through"]
+        require(terminal_row["closed"] is True and armed <= terminal_at <= disposal.at <= seal["through"]
                 and disposal.ref.role == role and disposal.at >= max(at, last), "terminal order")
         terminal = (c.Ref(role, n), terminal_at, disposal.ref, disposal.at)
     return Fence(armed, seal["through"], raw_end["attempted"], tuple(sorted(cursors.items())),
                  inventory["reads"], inventory["attested"], inventory["clock"] == "CLOCK_MONOTONIC",
-                 *terminal, ingress_through=end)
+                 *terminal, ingress_through=admission if "i2_accept_stop" in one else None, stop_cause=stop["cause"],
+                 native=tuple(native), children_ok=children_ok)

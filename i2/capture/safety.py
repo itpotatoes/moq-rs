@@ -39,10 +39,41 @@ def measure(root, pids, usage):
 
 
 def safe(data):
-    rss = sum(integer(r["rss_B"]) for r in data["processes"].values())
-    return bool(data["processes"] and rss <= 4*GIB and
-                integer(data["output_B"]) <= ATTEMPT-RESERVE and
-                integer(data["free_B"]) >= RESERVE and data["loss"] is False)
+    """The roster is an independent generation snapshot supplied by W8."""
+    try:
+        processes, roster = data["processes"], data["roster"]
+        require(processes and processes.keys() == roster.keys(), "live roster")
+        pids = set()
+        for name, r in processes.items():
+            pid = integer(r["pid"], 1)
+            require((pid, integer(r["start"])) == tuple(roster[name]) and pid not in pids, "generation")
+            pids.add(pid)
+            integer(r["threads"], 1)
+            integer(r["cpu_us"])
+            integer(r["peak_B"], integer(r["rss_B"]), 4*GIB)
+        for key in ("available_B", "load_milli", "tasks", "task_peak", "queue_peak_B"):
+            integer(data[key])
+        rss = sum(integer(r["rss_B"]) for r in processes.values())
+        return bool(rss <= 4*GIB and data["tasks"] <= data["task_peak"] and
+                    integer(data["output_B"]) <= ATTEMPT-RESERVE and
+                    integer(data["free_B"]) >= RESERVE and data["loss"] is False)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
+def exits(observed, reaped, spawned):
+    """Include even children born and reaped between samples. W8 supplies
+    independent spawn identities and wait4 usage in bytes and microseconds.
+    """
+    require(reaped.keys() == spawned.keys(), "exit inventory")
+    for name, identity in spawned.items():
+        r = reaped[name]
+        require(tuple(identity) == (integer(r["pid"], 1), integer(r["start"])), "exit generation")
+        prior = observed.get(name)
+        if prior:
+            require(tuple(identity) == (prior["pid"], prior["start"]), "sample generation")
+        integer(r["cpu_us"], prior["cpu_us"] if prior else 0)
+        integer(r["peak_B"], prior["peak_B"] if prior else 0, 4*GIB)
 
 
 def sample_loop(B, finished, read, emit, stop, clock=now, wait=sleep):
@@ -52,6 +83,7 @@ def sample_loop(B, finished, read, emit, stop, clock=now, wait=sleep):
     """
     due = integer(B)
     failed = False
+    seen = {}
     while True:
         end = finished()
         if end is not None and due > integer(end, B):
@@ -63,9 +95,16 @@ def sample_loop(B, finished, read, emit, stop, clock=now, wait=sleep):
         try:
             skipped = (at-due)//PERIOD
             due += skipped*PERIOD
-            row = dict(read(), actual_us=at, skipped=skipped, slip_us=at-due)
+            row = dict(read(), actual_us=at, skipped=skipped, slip_us=at-due,
+                       first_missing_us=due-skipped*PERIOD if skipped else None)
             row["end_us"] = clock()
-            ok = not skipped and at <= row["end_us"] < due+PERIOD and safe(row)
+            end = finished()
+            ok = (not skipped and at <= row["end_us"] < due+PERIOD and
+                  (end is None or row["end_us"] <= end) and safe(row))
+            if ok:
+                for name, r in row["processes"].items():
+                    identity = r["pid"], r["start"]
+                    ok &= seen.setdefault(name, identity) == identity
             sample = c.Sample("safety", due, None, ok, digest(encode(row)), None)
             ok &= emit(sample, row) is True
         except Exception as exc:
@@ -82,6 +121,7 @@ def sample_loop(B, finished, read, emit, stop, clock=now, wait=sleep):
 class Sampler:
     """Start before B on the guard, independent of synchronous launcher work."""
     def __init__(self, B, read, emit, stop, *, clock=now, wait=sleep):
+        require(clock() <= B, "sampler armed late")
         self.end = None
         self.failed = Event()
         self.clock = clock
@@ -90,16 +130,26 @@ class Sampler:
             self.failed.set()
             stop(due, reason)
 
+        self.observed, self.last = {}, B
+
+        def record(sample, row):
+            self.last = row["end_us"]
+            if sample.valid:
+                for name, r in row["processes"].items():
+                    self.observed[name] = dict(r)
+            return emit(sample, row)
+
         def run():
             try:
-                sample_loop(B, lambda: self.end, read, emit, fail, clock, wait)
+                sample_loop(B, lambda: self.end, read, record, fail, clock, wait)
             except BaseException as exc:
                 fail(B, type(exc).__name__)
 
         self.thread = Thread(target=run, name="i2-safety")
         self.thread.start()
 
-    def reap(self, end, timeout):
+    def reap(self, end, timeout, *, spawned, reaped):
         self.end = integer(end, 0, self.clock())
         self.thread.join(timeout)
-        require(not self.thread.is_alive() and not self.failed.is_set(), "sampler stop")
+        require(not self.thread.is_alive() and not self.failed.is_set() and self.last <= end, "sampler stop")
+        exits(self.observed, reaped, spawned)

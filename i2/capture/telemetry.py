@@ -42,6 +42,9 @@ def grid(t0, start, end, batches):
             slips[k] = b.actual-b.scheduled
         staged = set()
         counts = [0]*7
+        # A bad endpoint also invalidates the interval that starts there.
+        if prior is not None and not previous_ok:
+            invalid.update(range((through-t0)//GRID_US, actual+1))
         ok = (not b.lost and b.valid and len(b.delta) == len(b.cumulative) == 16 and
               (b.fence or (not rem and k == actual)))
         for at, poll, tag, sid, lo, hi, mask, ix in b.rows:
@@ -63,7 +66,7 @@ def grid(t0, start, end, batches):
             invalid.update(range((through-t0)//GRID_US, actual+1))
             if not b.fence:
                 invalid.add(k)
-        prior, through = b.cumulative, b.actual
+        prior, through, previous_ok = b.cumulative, b.actual, ok
     # An uncovered right edge cannot certify denial absence for its last bin.
     if through < end:
         invalid.update(range((through-t0)//GRID_US, last+1))
@@ -108,6 +111,7 @@ def exposed(rows, session, media, a, b):
 def pressure(t0, session, relay, viewer, writers, service, queued):
     """Return separate evidence per second. W5 controls progression."""
     require(session.connection == 1, "pressure path")
+    writers, service, queued = tuple(writers), tuple(service), tuple(queued)
     result = {}
     for sec in (2, 3):
         window = set(range(sec*100, sec*100+100))
@@ -133,35 +137,52 @@ def pressure(t0, session, relay, viewer, writers, service, queued):
 COUNTERS = ("sent", "read", "unread", "post", "failed", "deferred")
 
 
-def socket_bins(rows, final, arm):
-    """Audit one physical peer. Counter order is B, datagrams, batches,
-    segmented datagrams, short segments, short B. Preserve D and post-D."""
+def socket_bins(rows, final, arm, *, timeline=None, peer=None, subtotal=None, end=None):
+    """All peer bins for one socket, plus this peer's D and final rows.
+    timeline and peer are independently pinned by the attempt manifest.
+    """
+    require(timeline and peer and subtotal and end, "missing socket cut")
+    rows = tuple(rows)
+    basis = integer(timeline[0]), integer(timeline[1], timeline[0]+1)
+    seq = integer(end["sequence"], 1)
     require(final["inode"] == arm["inode"] and final["drops"] == arm["drops"] == 0
             and final["stopped"] is True and not any(final[x] for x in
             ("overflow", "errors", "truncated")) and arm["buffers"] == [8388608]*2, "socket fence")
+    require(end["stopped"] is True and end["drops"] == 0 and end["bins"] == len(rows)
+            and final["sequence"] == seq and end["peers"] == len({r["peer"] for r in rows})
+            and subtotal["peer"] == peer == f'127.0.0.1:{final["port"]}'
+            and final["port"] == subtotal["port"], "socket end")
     totals, cut, seen = Counter(), Counter(), set()
-    basis = None
+    for x in (end, subtotal, *rows):
+        require((x["t0"], x["D"]) == basis and x["sequence"] == seq and
+                x["inode"] == final["inode"] and x["at"] == final["at"], "socket timeline")
     for x in rows:
-        label = x["bin"], x["through_D"]
-        if basis is None:
-            basis = integer(x["t0"]), integer(x["D"])
-        require((x["t0"], x["D"]) == basis and type(x["bin"]) is int, "socket timeline")
-        require(label not in seen and x["port"] == final["port"] and x["inode"] == final["inode"],
-                "socket bin identity")
+        label = x["peer"], x["bin"], x["through_D"]
+        require(label not in seen and x["peer"] == f'127.0.0.1:{integer(x["port"], 1, 65535)}'
+                and type(x["bin"]) is int, "socket bin identity")
         seen.add(label)
         start = x["t0"]+x["bin"]*100000
-        require(type(label[1]) is bool and
-                (start <= x["D"] if label[1] else start+99999 > x["D"]), "socket D bin")
+        require(type(label[2]) is bool and
+                (start <= x["D"] if label[2] else start+99999 > x["D"]), "socket D bin")
         for key in COUNTERS:
             size, count, batches, segmented, short, tail = map(integer, x[key])
-            require(short <= batches <= count and short <= segmented <= count and
-                    short <= tail <= size and (not count) == (not batches), "socket segments")
-            for j, n in enumerate(x[key]):
-                totals[key, j] += n
-                if label[1]:
-                    cut[key, j] += n
+            multi = batches-(count-segmented)
+            require((not count) == (not size) == (not batches) and count <= size and
+                    (key == "failed" or size <= 65507*count) and
+                    0 <= short <= multi <= segmented//2 and segmented <= count and
+                    bool(multi) == bool(segmented) and (short == 0) == (tail == 0) and
+                    short <= tail and size >= 2*tail+count-short, "socket segments")
+            if batches == 1 and segmented:
+                full = segmented-short
+                require((size-tail) % full == 0 and (size-tail)//full > tail, "socket segments")
+            if x["peer"] == peer:
+                for j, n in enumerate(x[key]):
+                    totals[key, j] += n
+                    if label[2]:
+                        cut[key, j] += n
     for key in COUNTERS:
         require([totals[key, i] for i in range(6)] == final[key], "socket balance")
+        require([cut[key, i] for i in range(6)] == subtotal[key], "socket D balance")
     return cut
 
 
@@ -176,7 +197,7 @@ def carrier(sent, read, unread, pre_arm=(0, 0), post_cut=(0, 0), lost=(0, 0)):
 def protocol(rows, udp, sent, read, server):
     """Return signed differences. A residual has no inferred packet identity."""
     initial = [(r[5], r[6]) for r in rows if r[2] == 11]
-    require(len(initial) == int(server) and all(n > 0 and k == 1 for n, k in initial),
+    require(len(initial) == int(server) and all(n >= 1200 and k == 1 for n, k in initial),
             "first handshake datagram")
     rx = tuple(a+b for a, b in zip(udp[2:], initial[0] if server else (0, 0), strict=True))
     return dict(initial=initial, tx_produced_minus_sent=tuple(x-y for x, y in zip(udp[:2], sent, strict=True)),

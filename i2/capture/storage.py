@@ -1,9 +1,11 @@
 """Capacity proof and append-only retention accounting. No launcher."""
 from collections import Counter
+from dataclasses import dataclass
+from threading import RLock
 from hashlib import sha256
 from math import ceil
 
-from i1.common import digest, encode, integer, require
+from i1.common import decode, digest, encode, integer, require
 from i1.records import CAP, line, shape
 from i2 import schema as c
 
@@ -23,19 +25,72 @@ LIMITS = dict(journal=JOURNAL, seal=RESERVE, launcher=32*MIB, guard=32*MIB,
 COMMON = 256*MIB
 
 
-def worksheet():
-    # Byte counts include maximum tags, 20-digit sequence/time fields, LF,
-    # peer/connection identity and framing. See w4_aggregate_and_burst.
-    mix = [(4*ceil(32768/6), 768), (4*ceil(13496/10), 800), (12, 1300),
-           (6720, 256), (53564, 64), (53564, 64)]
-    burst = sum(n*(size+202) for n, size in mix)
-    peak = ceil(burst/WIDTH)
-    # Native slots + len, bounded sync channel, two streaming scratch slots.
+# PENDING STUDENT DECISION. Existing category ceilings and 12 GiB hard
+# limit remain in force even when a smaller aggregate reservation is used.
+@dataclass(frozen=True)
+class Caps:
+    setup: int = sum(LIMITS.values())
+    media: int = sum(LIMITS.values())
+    suite: int = sum(LIMITS.values())
+    common: int = COMMON
+
+    def __post_init__(self):
+        integer(self.setup, RESERVE, ATTEMPT)
+        integer(self.media, self.setup, ATTEMPT)
+        integer(self.suite, RESERVE, ATTEMPT)
+        integer(self.common)
+
+
+@dataclass(frozen=True)
+class Remaining:
+    """W8 rebuilds from locked history including this attempt. The three
+    counts are eligible slots with 3, 2 or 1 starts left respectively.
+    """
+    eligible: tuple = (161, 0, 0)
+    lifecycle: int = 2
+    suites: int = 6
+
+    def bound(self, caps):
+        a, b, c_ = (integer(n, 0, 161) for n in self.eligible)
+        require(a+b+c_ <= 161, "slot inventory")
+        media = a+b+c_+integer(self.lifecycle, 0, 2)
+        return (media*caps.media + (2*a+b)*caps.setup +
+                integer(self.suites, 0, 6)*caps.suite + caps.common)
+
+
+def worksheet(caps=Caps(), remaining=Remaining()):
     memory = SLOTS*(WIDTH+128)+2*WIDTH
     total = sum(LIMITS.values())
-    require(peak <= SLOTS and memory <= 64*MIB and total <= ATTEMPT, "capacity")
-    return dict(peak_slots=peak, queue_B=memory, encoded_B=total, margin_B=ATTEMPT-total,
-                burst_B=burst, rows=sum(n for n, _ in mix), series_B=491*total+COMMON)
+    require(memory <= 64*MIB and total <= ATTEMPT, "capacity")
+    return dict(queue_B=memory, encoded_B=total, margin_B=ATTEMPT-total,
+                series_B=remaining.bound(caps), combined_burst_proved=False)
+
+
+def burst(role, occupied_slots, producers, expected):
+    """Admission test for a W2/W3/W4 producer census. Supply sealed maximum
+    concurrent counts, and each actual full-width encoded native line.
+    Occupied slots include any partially filled tail. No assumed drain.
+    """
+    required = {"i2_branches", "i2_pending", "i2_counters", "i2_stats", "writer_interval",
+                "i2_tail", "i2_disposal", "poll_totals", "terminal", "control", "shutdown"}
+    if role == "relay":
+        required.add("gate")
+    require(role in CAP and required <= expected.keys() == producers.keys(), "producer census")
+    rows = size = 0
+    for name, lines in producers.items():
+        count = 0
+        for buf in lines:
+            require(type(buf) is bytes and len(buf) <= WIDTH and buf.endswith(b"\n"), "record width")
+            seq, at, kind, owner, fields = shape(*decode(buf))
+            require(owner == role and encode([seq, at, kind, owner, fields]) == buf and
+                    (name in ("gate", "terminal", "control", "shutdown") or kind == name), "burst encoder")
+            size += len(buf)
+            count += 1
+        require(count == integer(expected[name], 1), "producer multiplicity")
+        rows += count
+    peak = integer(occupied_slots, 0, SLOTS)+ceil(size/WIDTH)
+    require(peak <= SLOTS and rows <= CAP[role], "stalled queue overflow")
+    return dict(peak_slots=peak, burst_B=size, rows=rows)
 
 
 def native(path, run, role, retained_seal_sha256, emit):
@@ -83,64 +138,158 @@ def native(path, run, role, retained_seal_sha256, emit):
             encode(s["attempted"]) == encode(count) == encode(s["persisted"]), "native coverage")
     require((s["slot_B"], s["cap"], s["queue"], s["shard"]) == (WIDTH, CAP[role], SLOTS, SHARD)
             and s["encoded_B"] == size <= CAP[role]*1024 and
+            MIB+size+2*WIDTH*len(files) <= integer(s["reserved_B"], MIB, ATTEMPT) and
             integer(s["bytes_high"], int(n > 0), size) <= integer(s["high"], int(n > 0), SLOTS)*WIDTH,
             "native quota")
     return s
 
 
 class Storage:
-    """W8 serializes calls including all writes. Feed original chunks exactly once.
-    No file replacing or truncation API. Replay retained chunks to verify digests.
+    """Serialized, single-attempt reservations. W8 persists the exact ledger
+    and supplies fresh host and history evidence. A failed sink poisons the
+    ledger and keeps its full reservation, even for partial output.
     """
-    def __init__(self):
+    def __init__(self, caps=Caps(), *, suite=False, common_used=0, block=4096):
+        self.caps = caps
+        self.stage = "suite" if suite else "setup"
+        self.lock = RLock()
+        self.block = integer(block, 1)
+        self.used = integer(common_used, 0, caps.common)
+        self.charged = self.seals = 0
         self.totals = Counter()
         self.files = {}
         self.frozen = set()
-        self.inventory = sha256()
+        self.inventory = sha256(encode([self.stage, caps.setup, caps.media, caps.suite,
+                                        caps.common, common_used, block]))
+        self.remaining = self.raw = None
+        self.failed = False
+        self.pending = {}
 
-    def append(self, category, artifact, chunk):
-        require(artifact not in self.frozen, "immutable artifact")
+    def quota(self, remaining_including_current, free, available, rss, *, release=False, allocated_B=0):
+        """Invoke before first write and again immediately BEFORE any possible
+        publication. The media reservation includes setup. No downgrade.
+        """
+        with self.lock:
+            r = remaining_including_current
+            require(not self.failed and isinstance(r, Remaining) and
+                    (self.remaining is None or self.remaining == r), "remaining inventory")
+            full = r.bound(self.caps)
+            require(r.suites if self.stage == "suite" else sum(r.eligible)+r.lifecycle, "no remaining slot")
+            # A reservation or rounded ledger charge need not occupy any
+            # blocks yet. Subtract only independently allocated bytes.
+            remaining = full-integer(allocated_B, 0, self.charged+self.used)
+            q = c.Quota(self.inventory.hexdigest(), self.charged, self.used, self.caps.common,
+                        remaining, RESERVE, free, available, rss)
+            require(free >= max(q.launch_free_min_B, remaining+RESERVE) and available >= q.memory_min_B
+                    and rss <= q.rss_limit_B and self.charged <= q.attempt_limit_B, "insufficient capacity")
+            if release:
+                require(self.remaining is not None and self.stage == "setup", "release reservation")
+                self.stage = "media"
+            self.remaining = r
+            return q
+
+    def _charge(self, category, n, ledger):
+        require(self.remaining is not None and not self.failed, "inactive storage")
+        # Reserve a whole allocation unit even for small or partial appends,
+        # including the ledger itself. W8 adds observed metadata overhead.
+        def allocated(size):
+            return max(1, (size+self.block-1)//self.block)*self.block
+        cost = allocated(n)+allocated(len(ledger))
+        if category == "common":
+            require(self.used+cost <= self.caps.common, "common quota")
+            self.used += cost
+        else:
+            cap = getattr(self.caps, self.stage)
+            seal = self.seals + (n if category == "seal" else 0)
+            require(seal <= RESERVE and self.charged+cost+RESERVE-seal <= cap, "attempt quota")
+            self.seals = seal
+            self.charged += cost
+        self.inventory.update(ledger)
+
+    def reserve_native(self, artifact, n):
+        """Reserve one complete native role file set including its seal before
+        Journal::start_i2. W8 must bind the final retained directory digest.
+        """
+        with self.lock:
+            require(self.raw is None and artifact not in self.files and artifact not in self.pending,
+                    "immutable artifact")
+            integer(n, MIB, ATTEMPT)
+            require(self.totals["journal"]+n <= LIMITS["journal"], "journal allocation")
+            self._charge("journal", n, encode(["reserve", artifact, n]))
+            self.totals["journal"] += n
+            self.pending[artifact] = n
+
+    def extend_native(self, artifact, n):
+        """Reserve the delta under the release barrier before Journal.extend_i2."""
+        with self.lock:
+            require(self.stage == "media" and artifact in self.pending, "media reservation")
+            old = self.pending[artifact]
+            integer(n, old+1, ATTEMPT)
+            require(self.totals["journal"]+n-old <= LIMITS["journal"], "journal allocation")
+            self._charge("journal", n-old, encode(["extend", artifact, old, n]))
+            self.totals["journal"] += n-old
+            self.pending[artifact] = n
+
+    def finish_native(self, artifact, retained_bytes, directory_sha256):
+        with self.lock:
+            require(not self.failed and artifact in self.pending, "native reservation")
+            if not 0 <= retained_bytes <= self.pending[artifact]:
+                self.failed = True
+                raise ValueError("native growth")
+            row = c.Storage("journal", artifact, retained_bytes, retained_bytes, directory_sha256, None)
+            self._charge("journal", 0, row.dumps())
+            self.files[artifact] = directory_sha256, retained_bytes, "journal"
+            self.frozen.add(artifact)
+            del self.pending[artifact]
+            return row
+
+    def raw_inventory(self):
+        return {name: h if isinstance(h, str) else h.hexdigest()
+                for name, (h, _, category) in self.files.items() if category not in ("export", "score")}
+
+    def append(self, category, artifact, chunk, *, write=None):
+        with self.lock:
+            require(artifact not in self.frozen, "immutable artifact")
+            if category == "score":
+                require(self.raw is None and not self.pending and self.raw_inventory(), "first score inventory")
+                raw = self.raw_inventory()
+                row = self._append(category, artifact, encode(dict(raw=raw))+chunk, write)
+                self.raw = raw
+                self.frozen.update((*raw, artifact))
+                return row
+            require(self.raw is None or category == "export", "immutable raw inventory")
+            return self._append(category, artifact, chunk, write)
+
+    def _append(self, category, artifact, chunk, write):
+        require(artifact not in self.frozen and artifact not in self.pending, "immutable artifact")
         h, old, kind = self.files.get(artifact, (sha256(), 0, category))
         require(kind == category and type(chunk) is bytes, "artifact type")
-        limit = COMMON if category == "common" else LIMITS[category]
+        limit = self.caps.common if category == "common" else LIMITS[category]
         require(len(chunk)+self.totals[category] <= limit, "storage quota")
         prev = h.hexdigest() if artifact in self.files else None
         new = h.copy()
         new.update(chunk)
         row = c.Storage(category, artifact, len(chunk), old+len(chunk), new.hexdigest(), prev)
-        self.inventory.update(row.dumps())
+        self._charge(category, len(chunk), row.dumps())
         self.totals[category] += len(chunk)
+        if write is not None:
+            self.failed = True
+            written = write(row, old, chunk)
+            require(type(written) is int and written == len(chunk), "partial storage write")
+            self.failed = False
         self.files[artifact] = new, old+len(chunk), kind
         return row
 
-    def correction(self, previous, artifact, raw_digests, review, score):
-        """W8 supplies the signed-off raw inventory and review identifier.
-        Keep original bytes immutable and retain an explicit provenance link.
-        """
-        require(artifact not in self.files and self.files[previous][2] == "score"
-                and raw_digests and len(review) == 64 and bytes.fromhex(review).hex() == review,
-                "versioned correction")
-        for name, pin in raw_digests.items():
-            h, _, category = self.files[name]
-            require(category in ("journal", "input", "private_archive", "seal") and
-                    h.hexdigest() == pin, "changed raw evidence")
-        prior = self.files[previous][0].hexdigest()
-        link = encode(dict(previous=previous, previous_sha256=prior, raw=raw_digests, review=review))
-        row = self.append("score", artifact, link+score)
-        self.frozen.update((*raw_digests, previous, artifact))
-        return row
-
-    def quota(self, remaining_including_current, free, available, rss):
-        """Remaining includes failed/partial setup and all unused suite tries."""
-        n = integer(remaining_including_current, 1, 491)
-        common = self.totals["common"]
-        used = sum(self.totals.values())-common
-        remaining = n*worksheet()["encoded_B"]-used+COMMON-common
-        q = c.Quota(self.inventory.hexdigest(), used, common, COMMON, remaining, RESERVE,
-                    free, available, rss)
-        require(free >= max(q.launch_free_min_B, remaining+RESERVE) and available >= q.memory_min_B
-                and rss <= q.rss_limit_B and used <= q.attempt_limit_B, "insufficient capacity")
-        return q
+    def correction(self, previous, artifact, raw_digests, review, score, *, write=None):
+        with self.lock:
+            require(artifact not in self.files and previous in self.frozen and self.files[previous][2] == "score"
+                    and len(review) == 64 and bytes.fromhex(review).hex() == review, "versioned correction")
+            require(self.raw and self.raw == raw_digests == self.raw_inventory(), "changed raw evidence")
+            prior = self.files[previous][0].hexdigest()
+            link = encode(dict(previous=previous, previous_sha256=prior, raw=raw_digests, review=review))
+            row = self._append("score", artifact, link+score, write)
+            self.frozen.add(artifact)
+            return row
 
 
 def media_plan(items, history=2048, skips=0):

@@ -205,7 +205,7 @@
     {
       "id": "w4_pack",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 416,
+      "line": 424,
       "matches": 1,
       "occurrence": 0,
       "before": "x.to_le_bytes()",
@@ -305,7 +305,7 @@
     {
       "id": "w4_disposal",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 115,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "ids.insert(id)",
@@ -330,7 +330,7 @@
     {
       "id": "w4_tail",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 116,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "rows.chunks(6)",
@@ -705,7 +705,7 @@
     {
       "id": "w4_transport_credit_max",
       "path": "i2/capture/transport.py",
-      "line": 65,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
       "before": "(n, limit) == (next_id[direction], maximum[direction])",
@@ -730,7 +730,7 @@
     {
       "id": "w4_transport_credit_refused",
       "path": "i2/capture/transport.py",
-      "line": 77,
+      "line": 86,
       "matches": 1,
       "occurrence": 0,
       "before": "(tag == 2) == (n >= limit)",
@@ -755,7 +755,7 @@
     {
       "id": "w4_transport_credit_disposal",
       "path": "i2/capture/transport.py",
-      "line": 91,
+      "line": 120,
       "matches": 1,
       "occurrence": 0,
       "before": "disposed or not (live or waits)",
@@ -780,7 +780,7 @@
     {
       "id": "w4_transport_range_ack",
       "path": "i2/capture/transport.py",
-      "line": 155,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
       "before": "self.retry = minus(self.retry, x, y)",
@@ -805,7 +805,7 @@
     {
       "id": "w4_transport_range_union",
       "path": "i2/capture/transport.py",
-      "line": 151,
+      "line": 195,
       "matches": 1,
       "occurrence": 0,
       "before": "self.retry = union(self.retry, a, b)",
@@ -830,7 +830,7 @@
     {
       "id": "w4_transport_range_limit",
       "path": "i2/capture/transport.py",
-      "line": 149,
+      "line": 192,
       "matches": 1,
       "occurrence": 0,
       "before": "b <= self.sent and tag in (8, 9)",
@@ -855,7 +855,7 @@
     {
       "id": "w4_transport_range_contiguous",
       "path": "i2/capture/transport.py",
-      "line": 142,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "a == self.end",
@@ -880,7 +880,7 @@
     {
       "id": "w4_transport_range_reset",
       "path": "i2/capture/transport.py",
-      "line": 159,
+      "line": 206,
       "matches": 1,
       "occurrence": 0,
       "before": "if self.released or self.reset:",
@@ -905,7 +905,7 @@
     {
       "id": "w4_transport_range_poll",
       "path": "i2/capture/transport.py",
-      "line": 274,
+      "line": 358,
       "matches": 1,
       "occurrence": 0,
       "before": "p.start.at_us <= at < p.end_us",
@@ -930,7 +930,7 @@
     {
       "id": "w4_transport_accepted",
       "path": "i2/capture/transport.py",
-      "line": 276,
+      "line": 362,
       "matches": 1,
       "occurrence": 0,
       "before": "p.end_us <= at:",
@@ -955,7 +955,7 @@
     {
       "id": "w4_transport_cut",
       "path": "i2/capture/transport.py",
-      "line": 264,
+      "line": 348,
       "matches": 1,
       "occurrence": 0,
       "before": "if when > at:",
@@ -980,7 +980,7 @@
     {
       "id": "w4_transport_abandon",
       "path": "i2/capture/transport.py",
-      "line": 281,
+      "line": 370,
       "matches": 1,
       "occurrence": 0,
       "before": "job.abandon_us <= at",
@@ -1005,7 +1005,7 @@
     {
       "id": "w4_transport_pending",
       "path": "i2/capture/transport.py",
-      "line": 296,
+      "line": 386,
       "matches": 1,
       "occurrence": 0,
       "before": "totals[\"jobs\"]) and",
@@ -1030,7 +1030,7 @@
     {
       "id": "w4_transport_deltas",
       "path": "i2/capture/transport.py",
-      "line": 244,
+      "line": 326,
       "matches": 1,
       "occurrence": 0,
       "before": "9: \"ack\"",
@@ -1055,7 +1055,7 @@
     {
       "id": "w4_transport_proof",
       "path": "i2/capture/transport.py",
-      "line": 330,
+      "line": 420,
       "matches": 1,
       "occurrence": 0,
       "before": "cut == inv.cut(cut.media)",
@@ -1080,7 +1080,7 @@
     {
       "id": "w4_transport_fault",
       "path": "i2/capture/transport.py",
-      "line": 337,
+      "line": 428,
       "matches": 1,
       "occurrence": 0,
       "before": "any(n for n in live)",
@@ -1105,7 +1105,7 @@
     {
       "id": "w4_transport_unsettled",
       "path": "i2/capture/transport.py",
-      "line": 336,
+      "line": 426,
       "matches": 1,
       "occurrence": 0,
       "before": "None in required",
@@ -1130,19 +1130,19 @@
     {
       "id": "w4_transport_overload",
       "path": "i2/capture/transport.py",
-      "line": 338,
+      "line": 435,
       "matches": 1,
       "occurrence": 0,
-      "before": "else \"settled\"",
-      "after": "else \"fault\"",
+      "before": "terminal == \"settled\" and bool(queued)",
+      "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_settlement",
-      "reason": "nonempty D can settle",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_overload",
+      "reason": "transport overload",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.capture.test_capture.Capture.test_settlement",
-        "input_or_action": "nonempty D can settle",
+        "witness": "i2.tests.capture.test_capture.Capture.test_overload",
+        "input_or_action": "transport overload",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1155,7 +1155,7 @@
     {
       "id": "w4_native_tail_loss",
       "path": "i2/capture/native.py",
-      "line": 156,
+      "line": 196,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"lost\"] == 0 and len(self.tail)",
@@ -1180,7 +1180,7 @@
     {
       "id": "w4_native_final_fence",
       "path": "i2/capture/native.py",
-      "line": 155,
+      "line": 195,
       "matches": 1,
       "occurrence": 0,
       "before": "self.readings[-1].evidence.valid",
@@ -1205,19 +1205,19 @@
     {
       "id": "w4_native_terminal",
       "path": "i2/capture/native.py",
-      "line": 182,
+      "line": 253,
       "matches": 1,
       "occurrence": 0,
-      "before": "reading.actual < retired[sid]",
+      "before": "(reading.actual, reading.order) < retired[sid]",
       "after": "True",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
-      "reason": "earliest retirement in either append order",
+      "reason": "native terminal",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_meter",
-        "input_or_action": "earliest retirement in either append order",
+        "input_or_action": "native terminal",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1230,7 +1230,7 @@
     {
       "id": "w4_native_pending_set",
       "path": "i2/capture/native.py",
-      "line": 37,
+      "line": 54,
       "matches": 1,
       "occurrence": 0,
       "before": "sorted(known) == sorted(self.ranges)",
@@ -1255,7 +1255,7 @@
     {
       "id": "w4_native_session",
       "path": "i2/capture/native.py",
-      "line": 101,
+      "line": 140,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"session\"] == expected",
@@ -1280,7 +1280,7 @@
     {
       "id": "w4_native_batch",
       "path": "i2/capture/native.py",
-      "line": 124,
+      "line": 163,
       "matches": 1,
       "occurrence": 0,
       "before": "s[\"ranges\"] == len(self.ranges)",
@@ -1305,19 +1305,19 @@
     {
       "id": "w4_receiver_raw",
       "path": "i2/capture/receiver.py",
-      "line": 46,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
-      "before": "integer(x[\"actual\"])",
-      "after": "0",
+      "before": "return integer(x[\"actual\"]), r",
+      "after": "return 0, r",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_horizons",
-      "reason": "read-return clock",
+      "reason": "receiver raw",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
+        "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_horizons",
-        "input_or_action": "read-return clock",
+        "input_or_action": "receiver raw",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1330,18 +1330,18 @@
     {
       "id": "w4_receiver_io_order",
       "path": "i2/capture/receiver.py",
-      "line": 103,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "i != r.io_seq",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "raw accept and read ordering",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "raw accept and read ordering",
         "direction": "all",
         "viewer": "all",
@@ -1355,18 +1355,18 @@
     {
       "id": "w4_receiver_cursor",
       "path": "i2/capture/receiver.py",
-      "line": 116,
+      "line": 195,
       "matches": 1,
       "occurrence": 0,
       "before": "cursors.get(sid) != r.cursor_B",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "raw reads through terminal",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "raw reads through terminal",
         "direction": "all",
         "viewer": "all",
@@ -1380,18 +1380,18 @@
     {
       "id": "w4_receiver_inventory",
       "path": "i2/capture/receiver.py",
-      "line": 127,
+      "line": 207,
       "matches": 1,
       "occurrence": 0,
       "before": "set(cursors) != ended or len(f.streams) != len(cursors) or\n                dict(f.streams) != cursors",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "independent terminal inventory",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "independent terminal inventory",
         "direction": "all",
         "viewer": "all",
@@ -1405,18 +1405,18 @@
     {
       "id": "w4_receiver_alias",
       "path": "i2/capture/receiver.py",
-      "line": 108,
+      "line": 186,
       "matches": 1,
       "occurrence": 0,
       "before": "r.binding not in self.bindings or bindings_by_id.setdefault(sid, r.binding) != r.binding",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "binding reconciliation",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "binding reconciliation",
         "direction": "all",
         "viewer": "all",
@@ -1430,18 +1430,18 @@
     {
       "id": "w4_receiver_pre_alias",
       "path": "i2/capture/receiver.py",
-      "line": 146,
+      "line": 257,
       "matches": 1,
       "occurrence": 0,
       "before": "cursor > ends.get(sid, 0)",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "unparsed pre-alias bytes",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "unparsed pre-alias bytes",
         "direction": "all",
         "viewer": "all",
@@ -1455,18 +1455,18 @@
     {
       "id": "w4_receiver_receipt",
       "path": "i2/capture/receiver.py",
-      "line": 153,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "q[:2] != (sid, at)",
       "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "completing read reference",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "completing read reference",
         "direction": "all",
         "viewer": "all",
@@ -1480,18 +1480,18 @@
     {
       "id": "w4_receiver_validation",
       "path": "i2/capture/receiver.py",
-      "line": 168,
+      "line": 280,
       "matches": 1,
       "occurrence": 0,
       "before": "if complete:",
       "after": "if False:",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
       "reason": "validation through settlement",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.capture.test_capture.Capture.test_pre_alias",
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
         "input_or_action": "validation through settlement",
         "direction": "all",
         "viewer": "all",
@@ -1505,7 +1505,7 @@
     {
       "id": "w4_receiver_terminal",
       "path": "i2/capture/receiver.py",
-      "line": 172,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
       "before": "f.settled is not None and",
@@ -1530,7 +1530,7 @@
     {
       "id": "w4_receiver_absence",
       "path": "i2/capture/receiver.py",
-      "line": 190,
+      "line": 303,
       "matches": 1,
       "occurrence": 0,
       "before": "self.ingress >= cutoff",
@@ -1555,7 +1555,7 @@
     {
       "id": "w4_receiver_clock",
       "path": "i2/capture/receiver.py",
-      "line": 170,
+      "line": 282,
       "matches": 1,
       "occurrence": 0,
       "before": "if f.clock_verified is not True:",
@@ -1580,7 +1580,7 @@
     {
       "id": "w4_receiver_arm",
       "path": "i2/capture/receiver.py",
-      "line": 189,
+      "line": 302,
       "matches": 1,
       "occurrence": 0,
       "before": "f.armed <= schedule.scheduled_us",
@@ -1605,7 +1605,7 @@
     {
       "id": "w4_receiver_seal",
       "path": "i2/capture/receiver.py",
-      "line": 67,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "if not seal.verify(rows):",
@@ -1630,7 +1630,7 @@
     {
       "id": "w4_receiver_horizon",
       "path": "i2/capture/receiver.py",
-      "line": 196,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "hits[0].complete_us <= cutoff",
@@ -1655,7 +1655,7 @@
     {
       "id": "w4_telemetry_closing",
       "path": "i2/capture/telemetry.py",
-      "line": 60,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "if ok:\n            blocked.update(staged)",
@@ -1680,7 +1680,7 @@
     {
       "id": "w4_telemetry_grid",
       "path": "i2/capture/telemetry.py",
-      "line": 71,
+      "line": 74,
       "matches": 1,
       "occurrence": 0,
       "before": "len(slots[k]) != 1",
@@ -1705,7 +1705,7 @@
     {
       "id": "w4_telemetry_block",
       "path": "i2/capture/telemetry.py",
-      "line": 56,
+      "line": 59,
       "matches": 1,
       "occurrence": 0,
       "before": "staged.add((at-t0)//GRID_US)",
@@ -1730,7 +1730,7 @@
     {
       "id": "w4_telemetry_overlap",
       "path": "i2/capture/telemetry.py",
-      "line": 101,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "max(a, r.start_us) < min(b, r.end_us)",
@@ -1755,7 +1755,7 @@
     {
       "id": "w4_telemetry_continuous",
       "path": "i2/capture/telemetry.py",
-      "line": 101,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "r.continuous and max",
@@ -1780,7 +1780,7 @@
     {
       "id": "w4_telemetry_live",
       "path": "i2/capture/telemetry.py",
-      "line": 98,
+      "line": 101,
       "matches": 1,
       "occurrence": 0,
       "before": "not r.live or not r.application_poll",
@@ -1805,7 +1805,7 @@
     {
       "id": "w4_telemetry_pressure",
       "path": "i2/capture/telemetry.py",
-      "line": 127,
+      "line": 131,
       "matches": 1,
       "occurrence": 0,
       "before": "len(blocked) >= 50",
@@ -1830,7 +1830,7 @@
     {
       "id": "w4_telemetry_service",
       "path": "i2/capture/telemetry.py",
-      "line": 126,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
       "before": "served >= 1615000",
@@ -1855,7 +1855,7 @@
     {
       "id": "w4_telemetry_handshake",
       "path": "i2/capture/telemetry.py",
-      "line": 181,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
       "before": "initial[0] if server",
@@ -1880,7 +1880,7 @@
     {
       "id": "w4_telemetry_carrier",
       "path": "i2/capture/telemetry.py",
-      "line": 172,
+      "line": 193,
       "matches": 1,
       "occurrence": 0,
       "before": "and loss == 0",
@@ -1905,19 +1905,19 @@
     {
       "id": "w4_telemetry_socket_bin",
       "path": "i2/capture/telemetry.py",
-      "line": 154,
+      "line": 166,
       "matches": 1,
       "occurrence": 0,
-      "before": "start <= x[\"D\"] if label[1]",
-      "after": "True if label[1]",
+      "before": "start <= x[\"D\"] if label[2]",
+      "after": "True if label[2]",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
-      "reason": "physical D bucket",
+      "reason": "telemetry socket bin",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_bins",
-        "input_or_action": "physical D bucket",
+        "input_or_action": "telemetry socket bin",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1930,7 +1930,7 @@
     {
       "id": "w4_telemetry_socket_drop",
       "path": "i2/capture/telemetry.py",
-      "line": 139,
+      "line": 148,
       "matches": 1,
       "occurrence": 0,
       "before": "final[\"drops\"] == arm[\"drops\"] == 0",
@@ -1955,7 +1955,7 @@
     {
       "id": "w4_storage_journal",
       "path": "i2/capture/storage.py",
-      "line": 81,
+      "line": 136,
       "matches": 1,
       "occurrence": 0,
       "before": "s[\"lost\"] == 0",
@@ -1980,7 +1980,7 @@
     {
       "id": "w4_storage_trailer",
       "path": "i2/capture/storage.py",
-      "line": 59,
+      "line": 114,
       "matches": 1,
       "occurrence": 0,
       "before": "buf == encode([\"end\", first, n, start, at, h.hexdigest()])",
@@ -2005,7 +2005,7 @@
     {
       "id": "w4_storage_growth",
       "path": "i2/capture/storage.py",
-      "line": 109,
+      "line": 271,
       "matches": 1,
       "occurrence": 0,
       "before": "new.update(chunk)",
@@ -2030,7 +2030,7 @@
     {
       "id": "w4_storage_limit",
       "path": "i2/capture/storage.py",
-      "line": 106,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "len(chunk)+self.totals[category] <= limit",
@@ -2055,7 +2055,7 @@
     {
       "id": "w4_storage_reserve",
       "path": "i2/capture/storage.py",
-      "line": 141,
+      "line": 183,
       "matches": 1,
       "occurrence": 0,
       "before": "remaining+RESERVE",
@@ -2080,7 +2080,7 @@
     {
       "id": "w4_storage_picture",
       "path": "i2/capture/storage.py",
-      "line": 159,
+      "line": 308,
       "matches": 1,
       "occurrence": 0,
       "before": "pictures[key.index] <= 256*1024",
@@ -2105,7 +2105,7 @@
     {
       "id": "w4_storage_store",
       "path": "i2/capture/storage.py",
-      "line": 166,
+      "line": 315,
       "matches": 1,
       "occurrence": 0,
       "before": "sizes[\"visual\"]+sizes[\"tick\"] <= 96*MIB",
@@ -2130,7 +2130,7 @@
     {
       "id": "w4_storage_charge",
       "path": "i2/capture/storage.py",
-      "line": 201,
+      "line": 350,
       "matches": 1,
       "occurrence": 0,
       "before": "live.pop(member, None) == key",
@@ -2155,7 +2155,7 @@
     {
       "id": "w4_storage_task",
       "path": "i2/capture/storage.py",
-      "line": 212,
+      "line": 361,
       "matches": 1,
       "occurrence": 0,
       "before": "occupancy[k] <= cap",
@@ -2180,7 +2180,7 @@
     {
       "id": "w4_safety_rss",
       "path": "i2/capture/safety.py",
-      "line": 43,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "rss <= 4*GIB",
@@ -2205,7 +2205,7 @@
     {
       "id": "w4_safety_output",
       "path": "i2/capture/safety.py",
-      "line": 44,
+      "line": 58,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(data[\"output_B\"]) <= ATTEMPT-RESERVE",
@@ -2230,7 +2230,7 @@
     {
       "id": "w4_safety_grid",
       "path": "i2/capture/safety.py",
-      "line": 53,
+      "line": 84,
       "matches": 1,
       "occurrence": 0,
       "before": "due = integer(B)",
@@ -2255,7 +2255,7 @@
     {
       "id": "w4_safety_slip",
       "path": "i2/capture/safety.py",
-      "line": 68,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "not skipped and at",
@@ -2280,7 +2280,7 @@
     {
       "id": "w4_safety_independent",
       "path": "i2/capture/safety.py",
-      "line": 99,
+      "line": 148,
       "matches": 1,
       "occurrence": 0,
       "before": "self.thread = Thread(target=run",
@@ -2355,7 +2355,7 @@
     {
       "id": "w4_rx_attempts",
       "path": "i2/capture/receiver.py",
-      "line": 243,
+      "line": 369,
       "matches": 1,
       "occurrence": 0,
       "before": "and not seal[\"lost\"]",
@@ -2380,7 +2380,7 @@
     {
       "id": "w4_rx_stream_end",
       "path": "i2/capture/receiver.py",
-      "line": 244,
+      "line": 370,
       "matches": 1,
       "occurrence": 0,
       "before": "and cursors == spans",
@@ -2405,19 +2405,19 @@
     {
       "id": "w4_rx_native_through",
       "path": "i2/capture/receiver.py",
-      "line": 259,
+      "line": 385,
       "matches": 1,
       "occurrence": 0,
-      "before": "ingress_through=end",
+      "before": "ingress_through=admission",
       "after": "ingress_through=seal[\"through\"]",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "reason": "acceptance coverage end",
+      "reason": "rx native through",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
+        "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
-        "input_or_action": "acceptance coverage end",
+        "input_or_action": "rx native through",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2430,7 +2430,7 @@
     {
       "id": "w4_rx_binding",
       "path": "i2/capture/receiver.py",
-      "line": 166,
+      "line": 278,
       "matches": 1,
       "occurrence": 0,
       "before": "and r.stream not in ambiguous",
@@ -2455,19 +2455,19 @@
     {
       "id": "w4_rx_positive_clock",
       "path": "i2/capture/receiver.py",
-      "line": 166,
+      "line": 278,
       "matches": 1,
       "occurrence": 0,
-      "before": "and f.clock_verified:",
-      "after": "and True:",
+      "before": "and f.clock_verified):",
+      "after": "and True):",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-      "reason": "attested clock",
+      "reason": "rx positive clock",
       "result": "pending_merge",
       "dependency": {
-        "check_class": "endpoint_availability",
+        "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-        "input_or_action": "attested clock",
+        "input_or_action": "rx positive clock",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2480,7 +2480,7 @@
     {
       "id": "w4_poll_cursor",
       "path": "i2/capture/transport.py",
-      "line": 206,
+      "line": 273,
       "matches": 1,
       "occurrence": 0,
       "before": "p.offered_B <= job.size-accepted",
@@ -2505,7 +2505,7 @@
     {
       "id": "w4_polls",
       "path": "i2/capture/transport.py",
-      "line": 207,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "(p.result == \"progress\") == (p.accepted_B > 0)",
@@ -2530,7 +2530,7 @@
     {
       "id": "w4_source_seal",
       "path": "i2/capture/native.py",
-      "line": 208,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "file_digest(f, \"sha256\").hexdigest() == seal_hash",
@@ -2555,7 +2555,7 @@
     {
       "id": "w4_source_digest",
       "path": "i2/capture/native.py",
-      "line": 217,
+      "line": 318,
       "matches": 1,
       "occurrence": 0,
       "before": "role, seq, digest(encode(values))",
@@ -2580,19 +2580,19 @@
     {
       "id": "w4_settle_disposal",
       "path": "i2/capture/native.py",
-      "line": 195,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
-      "before": "tail.after_D_sha256, tail.ref",
-      "after": "tail.after_D_sha256, None",
+      "before": "tail.ref if tail else None",
+      "after": "None",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
-      "reason": "link disposal to settlement",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_terminal",
+      "reason": "settle disposal",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.capture.test_capture.Capture.test_meter",
-        "input_or_action": "link disposal to settlement",
+        "witness": "i2.tests.capture.test_capture.Capture.test_terminal",
+        "input_or_action": "settle disposal",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2605,19 +2605,19 @@
     {
       "id": "w4_retain_prior",
       "path": "i2/capture/storage.py",
-      "line": 102,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
-      "before": "artifact not in self.frozen",
-      "after": "True",
+      "before": "require(artifact not in self.frozen, \"immutable artifact\")",
+      "after": "require(True, \"immutable artifact\")",
       "control_keys": "py",
       "assertion": "i2.tests.capture.test_capture.Capture.test_correction",
-      "reason": "preserve previous scores",
+      "reason": "retain prior",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.capture.test_capture.Capture.test_correction",
-        "input_or_action": "preserve previous scores",
+        "input_or_action": "retain prior",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2630,19 +2630,19 @@
     {
       "id": "w4_same_raw",
       "path": "i2/capture/storage.py",
-      "line": 126,
+      "line": 287,
       "matches": 1,
       "occurrence": 0,
-      "before": "h.hexdigest() == pin",
+      "before": "self.raw == raw_digests == self.raw_inventory()",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.capture.test_capture.Capture.test_correction",
-      "reason": "immutable raw evidence",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_score_set",
+      "reason": "same raw",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.capture.test_capture.Capture.test_correction",
-        "input_or_action": "immutable raw evidence",
+        "witness": "i2.tests.capture.test_capture.Capture.test_score_set",
+        "input_or_action": "same raw",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -2655,7 +2655,7 @@
     {
       "id": "w4_all_inventories",
       "path": "i2/capture/native.py",
-      "line": 173,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "and self.end_summary and self.actual",
@@ -2680,7 +2680,7 @@
     {
       "id": "w4_wait_pictures",
       "path": "i2/capture/storage.py",
-      "line": 208,
+      "line": 357,
       "matches": 1,
       "occurrence": 0,
       "before": "len(pictures) <= 5",
@@ -2780,7 +2780,7 @@
     {
       "id": "w4_pacing_only",
       "path": "i2/capture/telemetry.py",
-      "line": 55,
+      "line": 58,
       "matches": 1,
       "occurrence": 0,
       "before": "mask & 11",
@@ -2805,7 +2805,7 @@
     {
       "id": "w4_write_class",
       "path": "i2/capture/telemetry.py",
-      "line": 82,
+      "line": 85,
       "matches": 1,
       "occurrence": 0,
       "before": "poll.stage != \"Application\"",
@@ -2830,7 +2830,7 @@
     {
       "id": "w4_window_binding",
       "path": "i2/capture/telemetry.py",
-      "line": 148,
+      "line": 157,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"t0\"], x[\"D\"]) == basis",
@@ -2855,7 +2855,7 @@
     {
       "id": "w4_trigger_time",
       "path": "i2/capture/telemetry.py",
-      "line": 103,
+      "line": 106,
       "matches": 1,
       "occurrence": 0,
       "before": "a <= r.start_us < b",
@@ -3205,7 +3205,7 @@
     {
       "id": "w4_carrier_D",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 79,
+      "line": 90,
       "matches": 1,
       "occurrence": 0,
       "before": "\"kind\":\"i2_socket_D\"",
@@ -3230,7 +3230,7 @@
     {
       "id": "w4_carrier_peer",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 86,
+      "line": 97,
       "matches": 1,
       "occurrence": 0,
       "before": "\"peer\":addr.to_string(),\"sequence\"",
@@ -3255,7 +3255,7 @@
     {
       "id": "w4_carrier_end",
       "path": "skew-moq-spike/src/bin/i1_role/network.rs",
-      "line": 91,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "\"bins\":w.bins.len()",
@@ -3730,7 +3730,7 @@
     {
       "id": "w4_seal_sticky",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 256,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "return Err(\"failed I2 seal\");",
@@ -3768,6 +3768,2731 @@
         "check_class": "engineering_acceptance",
         "witness": "i1::record::w4_reservation",
         "input_or_action": "loss stop",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_epoch",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 307,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(epoch%GRID+GRID-start%GRID)%GRID",
+      "after": "(GRID-start%GRID)%GRID",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::shutdown",
+      "reason": "monitor epoch",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::shutdown",
+        "input_or_action": "monitor epoch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_activate",
+      "path": "skew-moq-spike/src/bin/i1_role/network.rs",
+      "line": 25,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ensure!(enable(now),\"missing I2 dependency\");",
+      "after": "let _=enable(now);",
+      "control_keys": "rust",
+      "assertion": "network::w4_activation",
+      "reason": "activate",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "network::w4_activation",
+        "input_or_action": "activate",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_activate_meter",
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "line": 412,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "m.i2=true;",
+      "after": "m.i2=false;",
+      "control_keys": "rust",
+      "assertion": "session::wiring::meter::w4::batches",
+      "reason": "activate meter",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::batches",
+        "input_or_action": "activate meter",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_extend",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 213,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.budget=budget;",
+      "after": "s.budget=0;",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_extension",
+      "reason": "extend",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_extension",
+        "input_or_action": "extend",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_extend_limit",
+      "path": "moq-transport/src/i1/record.rs",
+      "line": 212,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "budget<=s.budget",
+      "after": "false",
+      "control_keys": "rust",
+      "assertion": "i1::record::w4_extension",
+      "reason": "extend limit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i1::record::w4_extension",
+        "input_or_action": "extend limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_stop_cause",
+      "path": "i2/capture/receiver.py",
+      "line": 107,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "f.stop_cause not in (\"drain\", \"closed\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+      "reason": "rx stop cause",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_receiver_integrity",
+        "input_or_action": "rx stop cause",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_stop_gap",
+      "path": "i2/capture/receiver.py",
+      "line": 287,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "f.irreversible_us <= self.ingress",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "reason": "rx stop gap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+        "input_or_action": "rx stop gap",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_exit",
+      "path": "i2/capture/receiver.py",
+      "line": 364,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "or exit_row.get(\"error\")",
+      "after": "or False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "reason": "rx exit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+        "input_or_action": "rx exit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_child",
+      "path": "i2/capture/receiver.py",
+      "line": 354,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "or x.get(\"cancelled\")",
+      "after": "or False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "reason": "rx child",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+        "input_or_action": "rx child",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_native_stamp",
+      "path": "i2/capture/receiver.py",
+      "line": 169,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fact[2:] != (sid, at, r.action, r.cursor_B, r.length_B, r.result)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_attestation",
+      "reason": "rx native stamp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_attestation",
+        "input_or_action": "rx native stamp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_result",
+      "path": "i2/capture/receiver.py",
+      "line": 72,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "n > 0 and result == \"ok\"",
+      "after": "n > 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_attestation",
+      "reason": "rx result",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_attestation",
+        "input_or_action": "rx result",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_result_native",
+      "path": "i2/capture/receiver.py",
+      "line": 339,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and valid_result(x[\"action\"], integer(x[\"length\"]), x[\"result\"])",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "reason": "rx result native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+        "input_or_action": "rx result native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_digest",
+      "path": "i2/capture/receiver.py",
+      "line": 277,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not self.errors.intersection({\"seal\", \"journal\", \"clock\"})",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_attestation",
+      "reason": "rx digest",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_attestation",
+        "input_or_action": "rx digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_endpoint",
+      "path": "i2/capture/receiver.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "endpoint.digest() != endpoint_sha256",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx endpoint",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx endpoint",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_key",
+      "path": "i2/capture/receiver.py",
+      "line": 302,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "key in self.opportunities and f.armed",
+      "after": "True and f.armed",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx key",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx key",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_track",
+      "path": "i2/capture/receiver.py",
+      "line": 118,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "all(b in self.bindings and b.track == track(key) for b in members)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx track",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx track",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_partition",
+      "path": "i2/capture/receiver.py",
+      "line": 221,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "part.start == offsets.get(sid, 0)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx partition",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx partition",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_frame",
+      "path": "i2/capture/receiver.py",
+      "line": 237,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if tuple(observed) != frames:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx frame",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx frame",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_partial",
+      "path": "i2/capture/receiver.py",
+      "line": 257,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stage.get(sid) != \"done\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx partial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx partial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_ref",
+      "path": "i2/capture/receiver.py",
+      "line": 173,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.raw_refs[ref] = fact[0]",
+      "after": "self.raw_refs[ref] = ref",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_attestation",
+      "reason": "rx ref",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_attestation",
+        "input_or_action": "rx ref",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_release",
+      "path": "i2/capture/transport.py",
+      "line": 166,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not self.reset and not (self.fin_ack",
+      "after": "if False and not (self.fin_ack",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_release",
+      "reason": "tx release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_release",
+        "input_or_action": "tx release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_release_fin",
+      "path": "i2/capture/transport.py",
+      "line": 166,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.fin_ack and self.sent == self.end",
+      "after": "self.sent == self.end",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_release",
+      "reason": "tx release fin",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_release",
+        "input_or_action": "tx release fin",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_release_full",
+      "path": "i2/capture/transport.py",
+      "line": 167,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.ack == [(0, self.end)]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_release",
+      "reason": "tx release full",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_release",
+        "input_or_action": "tx release full",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_resend",
+      "path": "i2/capture/transport.py",
+      "line": 183,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "a < self.sent and not any(x <= a < b <= y for x, y in self.queued)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_release",
+      "reason": "tx resend",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_release",
+        "input_or_action": "tx resend",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_missing_d",
+      "path": "i2/capture/transport.py",
+      "line": 431,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "None if missing else amount",
+      "after": "amount",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_overload",
+      "reason": "tx missing d",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_overload",
+        "input_or_action": "tx missing d",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_terminal",
+      "path": "i2/capture/transport.py",
+      "line": 429,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "queued = sum(t[\"unsent\"]+t[\"retry\"] for t in final)",
+      "after": "queued = 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_overload",
+      "reason": "tx terminal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_overload",
+        "input_or_action": "tx terminal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_writer",
+      "path": "i2/capture/transport.py",
+      "line": 428,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "any(t[\"writer\"] for t in final)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_overload",
+      "reason": "tx writer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_overload",
+        "input_or_action": "tx writer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_gate",
+      "path": "i2/capture/transport.py",
+      "line": 437,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "gate_complete=not missing and terminal == \"settled\"",
+      "after": "gate_complete=True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_overload",
+      "reason": "tx gate",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_overload",
+        "input_or_action": "tx gate",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_live",
+      "path": "i2/capture/native.py",
+      "line": 286,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fault = bool(any(balances.get(k) for k in live))",
+      "after": "fault = False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_terminal",
+      "reason": "tx live",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_terminal",
+        "input_or_action": "tx live",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_early",
+      "path": "i2/capture/native.py",
+      "line": 240,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "terminal and isinstance(terminal[0], c.Ref) and terminal[0] != self.disposal.ref\n                    and terminal[0].role == self.role and 0 <= terminal[1] <= self.disposal.at",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_terminal",
+      "reason": "tx early",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_terminal",
+        "input_or_action": "tx early",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_early_cut",
+      "path": "i2/capture/transport.py",
+      "line": 374,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "accepted and at <= self.through",
+      "after": "accepted",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_early_queue",
+      "reason": "tx early cut",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_early_queue",
+        "input_or_action": "tx early cut",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_fence",
+      "path": "i2/capture/native.py",
+      "line": 293,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "                reading.verify(inv)\n            return s, result",
+      "after": "                pass\n            return s, result",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_terminal",
+      "reason": "tx fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_terminal",
+        "input_or_action": "tx fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_ordinal",
+      "path": "i2/capture/transport.py",
+      "line": 304,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(set(ordinals)) == len(ordinals)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_ties",
+      "reason": "tx ordinal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_ties",
+        "input_or_action": "tx ordinal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_poll_tie",
+      "path": "i2/capture/transport.py",
+      "line": 322,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.end_us, p.start.seq, w",
+      "after": "p.end_us, 50, w",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_ties",
+      "reason": "tx poll tie",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_ties",
+        "input_or_action": "tx poll tie",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_offer_tie",
+      "path": "i2/capture/transport.py",
+      "line": 317,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "job.offered_us, job.offer_order, w",
+      "after": "job.offered_us, 1, w",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_ties",
+      "reason": "tx offer tie",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_ties",
+        "input_or_action": "tx offer tie",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_prefix",
+      "path": "i2/capture/native.py",
+      "line": 33,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.order, self.count",
+      "after": "self.order, len(inventory.rows)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
+      "reason": "tx prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_meter",
+        "input_or_action": "tx prefix",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_a6",
+      "path": "i2/capture/native.py",
+      "line": 168,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(s[\"a6\"]) == 6",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
+      "reason": "tx a6",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_meter",
+        "input_or_action": "tx a6",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_writer_progress",
+      "path": "i2/capture/native.py",
+      "line": 42,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(map(tuple, expected)) == self.writers",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
+      "reason": "tx writer progress",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_meter",
+        "input_or_action": "tx writer progress",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_a6_counters",
+      "path": "i2/capture/native.py",
+      "line": 45,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(self.stats[\"a6\"][4:]) == (credit[\"peak\"], credit[\"refused\"])",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_meter",
+      "reason": "tx a6 counters",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_meter",
+        "input_or_action": "tx a6 counters",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_infra",
+      "path": "i2/capture/transport.py",
+      "line": 97,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stream in infrastructure, \"unregistered",
+      "after": "True, \"unregistered",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_credit",
+      "reason": "tx infra",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_credit",
+        "input_or_action": "tx infra",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_wait",
+      "path": "i2/capture/transport.py",
+      "line": 119,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not waits, \"unterminated",
+      "after": "True, \"unterminated",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_credit",
+      "reason": "tx wait",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_credit",
+        "input_or_action": "tx wait",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_open_id",
+      "path": "i2/capture/transport.py",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "poll not in seen and isinstance(p, c.Poll)",
+      "after": "isinstance(p, c.Poll)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_open_join",
+      "reason": "tx open id",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_open_join",
+        "input_or_action": "tx open id",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_member",
+      "path": "i2/capture/transport.py",
+      "line": 95,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "member not in acquired",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_open_join",
+      "reason": "tx member",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_open_join",
+        "input_or_action": "tx member",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_stream",
+      "path": "i2/capture/transport.py",
+      "line": 92,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "p.stream == (stream if tag == 1 else None)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_open_join",
+      "reason": "tx stream",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_open_join",
+        "input_or_action": "tx stream",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_bounds",
+      "path": "i2/capture/native.py",
+      "line": 275,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "batches[-1].actual >= terminal",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "reason": "tm bounds",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+        "input_or_action": "tm bounds",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_interval",
+      "path": "i2/capture/telemetry.py",
+      "line": 46,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if prior is not None and not previous_ok:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "reason": "tm interval",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+        "input_or_action": "tm interval",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_iter",
+      "path": "i2/capture/telemetry.py",
+      "line": 114,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(writers), tuple(service), tuple(queued)",
+      "after": "writers, service, queued",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_iterators",
+      "reason": "tm iter",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_iterators",
+        "input_or_action": "tm iter",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_cut",
+      "path": "i2/capture/telemetry.py",
+      "line": 185,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "[cut[key, i] for i in range(6)] == subtotal[key]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm cut",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm cut",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_timeline",
+      "path": "i2/capture/telemetry.py",
+      "line": 146,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "basis = integer(timeline[0]), integer(timeline[1], timeline[0]+1)",
+      "after": "basis = (0,100000)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm timeline",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm timeline",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_sequence",
+      "path": "i2/capture/telemetry.py",
+      "line": 157,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"sequence\"] == seq",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm sequence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm sequence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_peer",
+      "path": "i2/capture/telemetry.py",
+      "line": 153,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "subtotal[\"peer\"] == peer ==",
+      "after": "subtotal[\"peer\"] ==",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm peer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm peer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_bins",
+      "path": "i2/capture/telemetry.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "end[\"bins\"] == len(rows)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm bins",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm bins",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_counts",
+      "path": "i2/capture/telemetry.py",
+      "line": 170,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(not count) == (not size) == (not batches) and count <= size and\n                    (key == \"failed\" or size <= 65507*count)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm counts",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm counts",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_segments",
+      "path": "i2/capture/telemetry.py",
+      "line": 174,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "size >= 2*tail+count-short",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm segments",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm segments",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_initial",
+      "path": "i2/capture/telemetry.py",
+      "line": 200,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "n >= 1200",
+      "after": "n > 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm initial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm initial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_end",
+      "path": "i2/capture/safety.py",
+      "line": 103,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"end_us\"] <= end",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reap",
+      "reason": "safety end",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reap",
+        "input_or_action": "safety end",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_roster",
+      "path": "i2/capture/safety.py",
+      "line": 49,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(roster[name])",
+      "after": "(pid, r[\"start\"])",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_safety",
+      "reason": "safety roster",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_safety",
+        "input_or_action": "safety roster",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_generation",
+      "path": "i2/capture/safety.py",
+      "line": 107,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "seen.setdefault(name, identity) == identity",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reap",
+      "reason": "safety generation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reap",
+        "input_or_action": "safety generation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_peaks",
+      "path": "i2/capture/safety.py",
+      "line": 54,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"tasks\", \"task_peak\", \"queue_peak_B\"",
+      "after": "\"tasks\", \"task_peak\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_safety",
+      "reason": "safety peaks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_safety",
+        "input_or_action": "safety peaks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_exit",
+      "path": "i2/capture/safety.py",
+      "line": 68,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "reaped.keys() == spawned.keys()",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reap",
+      "reason": "safety exit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reap",
+        "input_or_action": "safety exit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_usage",
+      "path": "i2/capture/safety.py",
+      "line": 75,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "prior[\"cpu_us\"] if prior else 0",
+      "after": "0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reap",
+      "reason": "safety usage",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reap",
+        "input_or_action": "safety usage",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_hwm",
+      "path": "i2/capture/safety.py",
+      "line": 76,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "prior[\"peak_B\"] if prior else 0",
+      "after": "0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reap",
+      "reason": "safety hwm",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reap",
+        "input_or_action": "safety hwm",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_burst_width",
+      "path": "i2/capture/storage.py",
+      "line": 83,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(buf) <= WIDTH and buf.endswith(b\"\\n\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_burst",
+      "reason": "burst width",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_burst",
+        "input_or_action": "burst width",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_burst_all",
+      "path": "i2/capture/storage.py",
+      "line": 78,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "required <= expected.keys() == producers.keys()",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_burst",
+      "reason": "burst all",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_burst",
+        "input_or_action": "burst all",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_burst_counts",
+      "path": "i2/capture/storage.py",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "count == integer(expected[name], 1)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_burst",
+      "reason": "burst counts",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_burst",
+        "input_or_action": "burst counts",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_burst_occupied",
+      "path": "i2/capture/storage.py",
+      "line": 91,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(occupied_slots, 0, SLOTS)+ceil(size/WIDTH)",
+      "after": "ceil(size/WIDTH)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_burst",
+      "reason": "burst occupied",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_burst",
+        "input_or_action": "burst occupied",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_native_budget",
+      "path": "i2/capture/storage.py",
+      "line": 141,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "MIB+size+2*WIDTH*len(files) <= integer(s[\"reserved_B\"], MIB, ATTEMPT)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native",
+      "reason": "native budget",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native",
+        "input_or_action": "native budget",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_freeze_raw",
+      "path": "i2/capture/storage.py",
+      "line": 260,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.raw is None or category == \"export\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_correction",
+      "reason": "freeze raw",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_correction",
+        "input_or_action": "freeze raw",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_freeze_set",
+      "path": "i2/capture/storage.py",
+      "line": 258,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.frozen.update((*raw, artifact))",
+      "after": "self.frozen.add(artifact)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_correction",
+      "reason": "freeze set",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_correction",
+        "input_or_action": "freeze set",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_freeze_first",
+      "path": "i2/capture/storage.py",
+      "line": 256,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "encode(dict(raw=raw))+chunk",
+      "after": "chunk",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_score_set",
+      "reason": "freeze first",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_score_set",
+        "input_or_action": "freeze first",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_freeze_link",
+      "path": "i2/capture/storage.py",
+      "line": 290,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "link+score",
+      "after": "score",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_score_set",
+      "reason": "freeze link",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_score_set",
+        "input_or_action": "freeze link",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_setup",
+      "path": "i2/capture/storage.py",
+      "line": 57,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(2*a+b)*caps.setup",
+      "after": "(a+b)*caps.setup",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series setup",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series setup",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_media",
+      "path": "i2/capture/storage.py",
+      "line": 57,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "media*caps.media",
+      "after": "media*caps.setup",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series media",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series media",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_udp",
+      "path": "i2/capture/storage.py",
+      "line": 58,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(self.suites, 0, 6)*caps.suite",
+      "after": "0",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series udp",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series udp",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_common",
+      "path": "i2/capture/storage.py",
+      "line": 199,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.used+cost <= self.caps.common",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series common",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series common",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_order",
+      "path": "i2/capture/storage.py",
+      "line": 175,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.remaining is None or self.remaining == r",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_delta",
+      "path": "i2/capture/storage.py",
+      "line": 229,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self._charge(\"journal\", n-old,",
+      "after": "self._charge(\"journal\", n,",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "reason": "series delta",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_upgrade",
+        "input_or_action": "series delta",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_attempt",
+      "path": "i2/capture/storage.py",
+      "line": 204,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.charged+cost+RESERVE-seal <= cap",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series attempt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series attempt",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_start",
+      "path": "i2/capture/storage.py",
+      "line": 192,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.remaining is not None and not self.failed",
+      "after": "not self.failed",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
+      "reason": "series start",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_quota",
+        "input_or_action": "series start",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_ledger",
+      "path": "i2/capture/storage.py",
+      "line": 197,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "allocated(n)+allocated(len(ledger))",
+      "after": "allocated(n)",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
+      "reason": "series ledger",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_quota",
+        "input_or_action": "series ledger",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_failure",
+      "path": "i2/capture/storage.py",
+      "line": 278,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "type(written) is int and written == len(chunk)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partial_write",
+      "reason": "series failure",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partial_write",
+        "input_or_action": "series failure",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_release",
+      "path": "i2/capture/storage.py",
+      "line": 186,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.remaining is not None and self.stage == \"setup\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series release",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series release",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_pending",
+      "path": "i2/capture/storage.py",
+      "line": 254,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and not self.pending and self.raw_inventory()",
+      "after": "and self.raw_inventory()",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series pending",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series pending",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_native",
+      "path": "i2/capture/storage.py",
+      "line": 236,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not 0 <= retained_bytes <= self.pending[artifact]:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_open",
+      "path": "i2/capture/native.py",
+      "line": 230,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"accepted\"] == int(p.result == \"acquired\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_id",
+      "path": "i2/capture/native.py",
+      "line": 225,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"lock_order\"], x[\"start\"]",
+      "after": "p.start.seq, x[\"start\"]",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer id",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer id",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_accept",
+      "path": "i2/capture/native.py",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(x[\"stream\"], x[\"accepted\"]) == (p.stream, p.accepted_B)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer accept",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer accept",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_state",
+      "path": "i2/capture/native.py",
+      "line": 234,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "x[\"result\"] == result",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer state",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer state",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_all",
+      "path": "i2/capture/native.py",
+      "line": 220,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "inv.polls.keys() == self.polls.keys()",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer all",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer all",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_offer",
+      "path": "i2/capture/native.py",
+      "line": 219,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "expected == self.offers",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer offer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer offer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_writer_poll_seq",
+      "path": "i2/capture/native.py",
+      "line": 113,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "pid == len(self.polls)+1",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_writer_join",
+      "reason": "writer poll seq",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_writer_join",
+        "input_or_action": "writer poll seq",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_monitor_proof",
+      "path": "i2/capture/native.py",
+      "line": 267,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(self.monitor_start, self.monitor_end) == (established, terminal)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+      "reason": "monitor proof",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_shutdown_grid",
+        "input_or_action": "monitor proof",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_stream_binding",
+      "path": "i2/capture/transport.py",
+      "line": 298,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if p.stage != \"Open\"), \"unbound",
+      "after": "if False), \"unbound",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_ties",
+      "reason": "tx stream binding",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_ties",
+        "input_or_action": "tx stream binding",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tx_lock_seq",
+      "path": "i2/capture/transport.py",
+      "line": 245,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ordinal > lock, \"Quinn ordinal\"",
+      "after": "True, \"Quinn ordinal\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_ties",
+      "reason": "tx lock seq",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_ties",
+        "input_or_action": "tx lock seq",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_late",
+      "path": "i2/capture/safety.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "clock() <= B",
+      "after": "clock() <= B+1",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_guard_start",
+      "reason": "safety late",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_guard_start",
+        "input_or_action": "safety late",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_safety_high_water",
+      "path": "i2/capture/safety.py",
+      "line": 53,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(r[\"rss_B\"]), 4*GIB",
+      "after": "integer(r[\"rss_B\"]), 5*GIB",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_guard_start",
+      "reason": "safety high water",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_guard_start",
+        "input_or_action": "safety high water",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_audit_period",
+      "path": "i2/capture/receiver.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "endpoint.through < f.through",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx audit period",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx audit period",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_span_result",
+      "path": "i2/capture/receiver.py",
+      "line": 372,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sorted(submitted) == sorted(returned)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_raw_boundary",
+      "reason": "rx span result",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_raw_boundary",
+        "input_or_action": "rx span result",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_admission_stop",
+      "path": "i2/capture/receiver.py",
+      "line": 362,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stop[\"actual\"], armed, end",
+      "after": "end, armed, end",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+      "reason": "rx admission stop",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_native_ingress",
+        "input_or_action": "rx admission stop",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_tm_gro",
+      "path": "i2/capture/telemetry.py",
+      "line": 177,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(size-tail) % full == 0",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_bins",
+      "reason": "tm gro",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_bins",
+        "input_or_action": "tm gro",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_score_unreviewed",
+      "path": "i2/capture/storage.py",
+      "line": 254,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.raw is None and not self.pending",
+      "after": "not self.pending",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_score_set",
+      "reason": "score unreviewed",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_score_set",
+        "input_or_action": "score unreviewed",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_score_review",
+      "path": "i2/capture/storage.py",
+      "line": 286,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(review) == 64 and bytes.fromhex(review).hex() == review",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_score_set",
+      "reason": "score review",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_score_set",
+        "input_or_action": "score review",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_bound",
+      "path": "i2/capture/storage.py",
+      "line": 180,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(allocated_B, 0, self.charged+self.used)",
+      "after": "allocated_B",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
+      "reason": "series bound",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_quota",
+        "input_or_action": "series bound",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_promote",
+      "path": "i2/capture/storage.py",
+      "line": 187,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.stage = \"media\"",
+      "after": "self.stage = \"setup\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_reservations",
+      "reason": "series promote",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_reservations",
+        "input_or_action": "series promote",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_unique",
+      "path": "i2/capture/storage.py",
+      "line": 214,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.raw is None and artifact not in self.files and artifact not in self.pending",
+      "after": "self.raw is None",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "reason": "series unique",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_upgrade",
+        "input_or_action": "series unique",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_conserve",
+      "path": "i2/capture/storage.py",
+      "line": 230,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.totals[\"journal\"] += n-old",
+      "after": "self.totals[\"journal\"] += n",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "reason": "series conserve",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_upgrade",
+        "input_or_action": "series conserve",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_lock",
+      "path": "i2/capture/storage.py",
+      "line": 231,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.pending[artifact] = n\n\n    def finish_native",
+      "after": "self.pending[artifact] = old\n\n    def finish_native",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_upgrade",
+      "reason": "series lock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_upgrade",
+        "input_or_action": "series lock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_series_debit",
+      "path": "i2/capture/storage.py",
+      "line": 273,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self._charge(category, len(chunk), row.dumps())",
+      "after": "self._charge(category, len(chunk), row.dumps()) if not write else None",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partial_write",
+      "reason": "series debit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partial_write",
+        "input_or_action": "series debit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w4_rx_prefix",
+      "path": "i2/capture/receiver.py",
+      "line": 227,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "part.end < 3 if partial else part.end == 3",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.capture.test_capture.Capture.test_partition",
+      "reason": "rx prefix",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_partition",
+        "input_or_action": "rx prefix",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
