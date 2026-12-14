@@ -148,7 +148,8 @@ def opportunities(ctx, rows, phase):
 
 def private(ctx, series, slot, attempt, argv, build, hashes, phase, outputs):
     require(isinstance(series, str) and series and isinstance(slot, str) and slot, "identity")
-    integer(attempt, 1, 1 if ctx.kind == "lifecycle" else 3)
+    functional = (series,slot) == ("I1-LITE","functional")
+    integer(attempt, 1, 1 if ctx.kind == "lifecycle" and not functional else 3)
     require(type(argv) is list and all(type(x) is str for x in argv), "argv")
     return dict(schema=SCHEMA, kind=ctx.kind, series=series, slot=slot, attempt=attempt,
                 run=ctx.run, t0_us=ctx.t0_us, profile=ctx.profile, clock=CLOCK, phase=phase,

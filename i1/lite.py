@@ -90,15 +90,31 @@ def proxy(ctx):
     return spec, link.command(ctx.context.directory, spec)
 
 
+def premedia(d, logs):
+    if (d/"go").exists():
+        return False
+    if logs["setup_only"]:
+        return True
+    # A functional launcher fault before any client was spawned cannot
+    # produce media. Keep the failed journal and its separate review.
+    return (load(d/"manifest.json")["slot"]=="functional" and set(logs["commands"])=={"relay"}
+            and set(logs["exits"])=={"relay"} and logs["exits"]["relay"] is not None
+            and not (d/"listen.ready").exists())
+
+
 def budget(root, slot, identity):
     prior = sorted(root.glob(slot+"-try-*.json"))
-    require(len(prior) < (1 if slot=="functional" else 3), "setup attempts exhausted")
+    require(len(prior) < 3, "setup attempts exhausted")
     for n, path in enumerate(prior, 1):
         old = load(path)
-        require(old["attempt"] == n and old["pin"] == identity, "different inputs")
         d = root/old["run"]
-        require(not (d/"go").exists() and load(d/"classification.json")["label"] == "setup failure"
-                and load(d/"processes.json")["setup_only"] is True, "slot closed or unclassified")
+        same = old["pin"] == identity
+        if not same and slot=="functional":
+            raw = (d/"build.json").read_bytes()
+            same = digest(raw)==old["pin"] and decode(raw)["files"]["target/release/i1_role"]==digest((BIN/"i1_role").read_bytes())
+        require(old["attempt"] == n and same, "different inputs")
+        require(load(d/"classification.json")["label"] == "setup failure"
+                and premedia(d,load(d/"processes.json")), "slot closed or unclassified")
     return len(prior)+1
 
 
@@ -108,7 +124,7 @@ def classify(root, run, label, reason):
     logs = load(d/"processes.json")
     require(label in ("ran","crashed","setup failure"), "label")
     if label == "setup failure":
-        require(logs["setup_only"] and not (d/"go").exists(), "cannot retry")
+        require(premedia(d,logs), "cannot retry")
     if label == "ran":
         require((d/"go").exists() and logs["error"] is None and
                 logs["exits"] and all(x==0 for x in logs["exits"].values()), "process failed")
@@ -147,7 +163,7 @@ class Children:
         for role, child in self.children.items():
             if child.returncode is None:
                 try:
-                    usage[role] = sample(child.pid)
+                    usage[role] = list(sample(child.pid))
                 except FileNotFoundError:
                     require(self.status(role) is not None, "missing process")
         size = sum(p.stat().st_size for p in self.d.rglob("*") if p.is_file())
