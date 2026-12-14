@@ -166,7 +166,10 @@ async fn all_arms()->Result<()>{
                     media::emit(tracks,wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:T},stamp)?;
                 }
                 wait(&logs[0],"Join",3*(1+i)).await;
-                wait(&logs[2],"sub_validation",1+8*i.min(2)+6*i.saturating_sub(2)).await;
+                let visuals=1+8*i.min(2)+6*i.saturating_sub(2);
+                wait(&logs[2],"sub_validation",visuals).await;
+                for log in &logs[3..]{wait(log,"receipt",visuals+3*i+1).await;}
+                wait(&logs[0],"ReportCommit",3*(i+1)).await;
             }
             assert_eq!(count(&logs[0],"sub_admission"),35);
         }
@@ -191,11 +194,12 @@ async fn all_arms()->Result<()>{
             }
         }
         for client in &mut clients[1..]{client.state.take();}
+        if reentry{wait(&logs[0],"report_suffix",3).await;}
         clients[0].source.as_ref().unwrap().lock().unwrap().finish();
         for out in head.outputs.lock().unwrap().values(){out.lock().unwrap().finish();}
-        wait(&logs[0],"fin",6).await;
+        wait(&logs[0],"fin",if reentry{108}else{6}).await;
         for log in &logs[2..]{wait(log,"fin",1).await;}
-        wait(&logs[1],"fin",2).await;
+        wait(&logs[1],"fin",if reentry{42}else{2}).await;
         TIME.set(head.plan.drain()+1);
         let mut tasks=tokio::task::JoinSet::new();
         let ready=Arc::new(tokio::sync::Barrier::new(owners.len()));
