@@ -12,8 +12,13 @@ PLAN = SKEW / "analysis_workspace/20261212_mv_bed/realstack_plan"
 DATA = SKEW / "analysis_workspace/20261130_draco_tile_cost/impl"
 FIX = PLAN / "I1/fixtures_v2_1"
 QUINN = REPO / "target/quinn-proto-0.11.13/src/connection"
+ORIGINAL_PLAN = "426aa2acb38f0f9bbfc0a376efd8caca633bec59a6e1de66ff8e0c059edd182b"
 EXPECTED = {
-    PLAN/"PLAN_v3.md": "426aa2acb38f0f9bbfc0a376efd8caca633bec59a6e1de66ff8e0c059edd182b",
+    PLAN/"PLAN_v3.md": "1c7d1ef06e0d7e8d55aabb37c376b69b98705b4983d9adb9c75669e7e620d943",
+    PLAN/"PLAN_AMENDMENTS.md": "f8c808a8feefdab8ba0bc51e6ae40d40dae35aa8fac93c18b0ebbc66e2ab499a",
+    PLAN/"I1/I1_SCOPE_v3.md": "cc82c8ddefc439993c6a20b7d5d5966888a3215e0c7064ad8d08f178194e2f0e",
+    PLAN/"I1/I1_SCOPE_v3_1.md": "d2f824952bb1bf51205af46e5a01c89c2399ef8bab86efb46664d63d8d77b6d5",
+    PLAN/"I1/SCOPE_R1/REPORT.md": "a36b3917acaddecbaa2ee17e2c7dd75f95750d5f893abe4dd5ad1395edf5833f",
     PLAN/"I1/I1_SPEC_v2_1.md": "00bffdb5e33b49cde7e299ff9fff03842eb0af285fe2cfdfc1c761d71be8c78a",
     REPO/"Cargo.toml": "9d2d31f4b5f6848905658f14899768903771774b3f5cef514eb40e50b08a0e30",
     REPO/"Cargo.lock": "4025884a8e7184f0397d8fada40a6f01cdaca226b3f755804f6bbbd3b0f48e58",
@@ -50,6 +55,10 @@ def checked(path):
         require(digest(render(name, data, True)) == EXPECTED.get(path, BUFFER), "A6 base "+name)
     else:
         require(digest(data) == EXPECTED[path], f"wrong hash {path}")
+        if path == PLAN/"PLAN_v3.md":
+            # §1.1 still binds the entire pre-A1 plan. A1 adds only a pointer
+            # to the separately pinned I2 amendment after that exact prefix.
+            require(digest(data.partition(b"\n## 7. Amendments\n")[0]) == ORIGINAL_PLAN, "pre-A1 plan")
     return data
 
 
