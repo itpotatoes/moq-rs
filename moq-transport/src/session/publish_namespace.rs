@@ -92,12 +92,12 @@ impl PublishNamespace {
         (send, recv)
     }
 
-    pub(super) fn send_request(&mut self) {
+    pub(super) fn send_request(&mut self) -> Result<(),super::SessionError> {
         self.publisher.send_message(message::PublishNamespace {
             id: self.info.request_id,
             track_namespace: self.info.namespace.clone(),
             params: Default::default(),
-        });
+        })
     }
 
     /// Wait until the namespace publish is closed (error or peer disconnect).
@@ -170,9 +170,12 @@ impl PublishNamespace {
 
     /// Wait until the peer has sent REQUEST_OK for this namespace.
     pub async fn ok(&self) -> Result<(), ServeError> {
+        Self::wait_ok(&self.state).await
+    }
+    async fn wait_ok(state:&State<PublishNamespaceState>) -> Result<(), ServeError> {
         loop {
             {
-                let state = self.state.lock();
+                let state = state.lock();
                 if state.ok {
                     return Ok(());
                 }
@@ -180,7 +183,7 @@ impl PublishNamespace {
 
                 match state.modified() {
                     Some(notified) => notified,
-                    None => return Ok(()),
+                    None => return Err(ServeError::Done),
                 }
             }
             .await;
@@ -196,7 +199,7 @@ impl Drop for PublishNamespace {
 
         // Draft-16 §9.22: PUBLISH_NAMESPACE_DONE carries the Request ID,
         // not the namespace.
-        self.publisher.send_message(message::PublishNamespaceDone {
+        let _ = self.publisher.send_message(message::PublishNamespaceDone {
             id: self.info.request_id,
         });
     }
@@ -317,4 +320,12 @@ mod tests {
             Err(ServeError::Closed(4))
         ));
     }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn i1_vanished_watcher_cannot_ack_namespace(){
+    let (state,watcher)=State::<PublishNamespaceState>::default().split();
+    drop(watcher);
+    assert!(PublishNamespace::wait_ok(&state).await.is_err());
 }

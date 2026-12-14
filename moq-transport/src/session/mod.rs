@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 pub mod diagnostic;
+pub mod wiring;
 mod error;
 mod handoff;
 pub use handoff::{HandoffLimit, HandoffOrder};
@@ -567,7 +568,7 @@ impl Session {
         // One ordinal per session, shared by its control rows and by the
         // binding observations of its publisher and subscriber roles. Set
         // before any clone, so every clone (e.g. a Subscribed's) carries it.
-        let trace_session = crate::object_trace::next_session_ordinal();
+        let trace_session = wiring::SETUP.try_with(|l|l.session).unwrap_or_else(|_|crate::object_trace::next_session_ordinal());
         let mut publisher = Publisher::new(
             outgoing.0.clone(),
             webtransport.clone(),
@@ -695,9 +696,12 @@ impl Session {
             path = path.as_deref(),
             "MoQT control message"
         );
+        wiring::setup("encode_start","client",our_max_request_id);
         sender.encode(&client).await?;
+        wiring::setup("encoded","client",our_max_request_id);
 
         let server: setup::Server = recver.decode().await?;
+        wiring::setup("decoded","server",max_request_id_from_params(&server.params));
         tracing::debug!(
             target: "moq_transport::control",
             direction = "recv",
@@ -761,6 +765,7 @@ impl Session {
         let mut recver = Reader::new(control_recv);
 
         let client: setup::Client = recver.decode().await?;
+        wiring::setup("decoded","client",max_request_id_from_params(&client.params));
         tracing::debug!(
             target: "moq_transport::control",
             direction = "recv",
@@ -818,7 +823,9 @@ impl Session {
             let _ = mlog.add_event(event);
         }
 
+        wiring::setup("encode_start","server",our_max_request_id);
         sender.encode(&server).await?;
+        wiring::setup("encoded","server",our_max_request_id);
 
         // Server sends odd IDs (1); peer client sends even IDs (0).
         let request_id = RequestId::new(1, peer_max, our_max_request_id, 0);
@@ -842,7 +849,7 @@ impl Session {
     pub async fn run(self) -> Result<(), SessionError> {
         tokio::select! {
             res = Self::run_recv(self.recver, self.publisher.clone(), self.subscriber.clone(), self.mlog.clone(), self.request_id.clone(), self.pending_requests.clone(), self.trace_session) => res,
-            res = Self::run_send(self.sender, self.outgoing, self.mlog.clone(), self.trace_session) => res,
+            res = Self::run_send(self.sender, self.outgoing, self.mlog.clone(), self.trace_session,self.request_id.clone()) => res,
             res = Self::run_streams(self.webtransport.clone(), self.subscriber.clone(), self.diagnostic_receiver) => res,
             res = Self::run_datagrams(self.webtransport, self.subscriber.clone()) => res,
             res = Self::run_pending_timeouts(self.publisher, self.subscriber, self.pending_requests) => res,
@@ -855,8 +862,10 @@ impl Session {
         mut outgoing: Queue<message::Message>,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
         trace_session: u64,
+        ids:RequestId,
     ) -> Result<(), SessionError> {
         while let Some(msg) = outgoing.pop().await {
+            if let Some(link)=ids.link(){let _lock=link.queue.lock().unwrap(); link.control("dequeue",&msg);}
             // Emit structured tracing log for sent control messages
             Self::log_control_message(&msg, "sent");
 
@@ -893,7 +902,9 @@ impl Session {
             }
 
             let send_begin = crate::object_trace::control_begin(&msg);
-            sender.encode(&msg).await?;
+            let encoded=sender.encode(&msg).await;
+            if let Some(l)=ids.link(){l.encoded(&msg,encoded.is_ok());}
+            encoded?;
             crate::object_trace::control(
                 crate::object_trace::ControlDirection::Sent, &msg, trace_session, send_begin,
             );
@@ -921,6 +932,7 @@ impl Session {
 
         loop {
             let msg: message::Message = recver.decode().await?;
+            if let Some(l)=request_id.link(){l.control("decoded",&msg);l.check(&msg,true).inspect_err(|_| l.revoke("route"))?;}
             crate::object_trace::control(
                 crate::object_trace::ControlDirection::Received, &msg, trace_session, None,
             );
@@ -1205,6 +1217,9 @@ impl Session {
         subscriber: Option<Subscriber>,
         diagnostic: Option<(web_transport::quinn::Session, diagnostic::Link)>,
     ) -> Result<(), SessionError> {
+        if let Some(s)=&subscriber {
+            if let Some(l)=s.request_id.link(){return l.receive_streams(s.clone()).await;}
+        }
         let mut tasks = FuturesUnordered::new();
         loop {
             let accept = async {

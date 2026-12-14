@@ -95,6 +95,10 @@ impl<T> Queue<T> {
     /// Returns Ok(()) if the item was successfully popped.
     /// Returns Err(()) if the queue was closed before the item could be confirmed popped.
     pub async fn push_and_wait_until_popped(&mut self, item: T) -> Result<(), ()> {
+        self.push_notified(item)?.await.map_err(|_| ())
+    }
+
+    pub(crate) fn push_notified(&mut self,item:T)->Result<oneshot::Receiver<()>,()> {
         // Create a oneshot channel
         let (tx, rx) = oneshot::channel();
 
@@ -107,7 +111,7 @@ impl<T> Queue<T> {
         // Wait until the item is popped.
         // If we receive Canceled, it means the sender was dropped without sending,
         // which indicates the queue was closed while we were waiting.
-        rx.await.map_err(|_| ())
+        Ok(rx)
     }
 
     /// Split the queue into two handles that share the same underlying state.

@@ -34,7 +34,7 @@ impl TrackStatusRequested {
                 retry_interval: 0,
                 reason: ReasonPhrase(error_message.to_string()),
             },
-        );
+        )?;
         Ok(())
     }
 
@@ -58,7 +58,7 @@ impl TrackStatusRequested {
                 id: self.request_msg.id,
                 params,
             },
-        );
+        )?;
 
         Ok(())
     }

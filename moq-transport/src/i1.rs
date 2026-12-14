@@ -2,6 +2,7 @@
 //! inside the viewer lock. No background timers, protocol IO or async locking.
 pub mod gate;
 mod policy;
+pub mod wire;
 
 use gate::Gate;
 use policy::{Class, Eligible};

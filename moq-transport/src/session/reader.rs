@@ -9,8 +9,14 @@ use bytes::{Buf, Bytes, BytesMut};
 use crate::coding::{Decode, DecodeError};
 
 use super::SessionError;
+use crate::serve::ServeError;
 
+fn raw_error(e:web_transport::quinn::quinn::ReadError)->SessionError{
+    SessionError::Serve(ServeError::internal_ctx(format!("raw receive {e:?}")))
+}
 enum Input {
+    Raw(web_transport::quinn::quinn::RecvStream),
+    #[cfg(test)] Fixture,
     Generic(web_transport::RecvStream),
     Native(web_transport::quinn::RecvStream),
 }
@@ -21,6 +27,11 @@ pub struct Reader {
 }
 
 impl Reader {
+    pub(super) fn raw(s:web_transport::quinn::quinn::RecvStream)->Self{
+        Self{stream:Input::Raw(s),buffer:Default::default()}
+    }
+    #[cfg(test)]
+    pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer}}
     pub fn new(stream: web_transport::RecvStream) -> Self {
         Self {
             stream: Input::Generic(stream),
@@ -35,15 +46,22 @@ impl Reader {
     pub(super) fn stream_id(&self) -> Option<u64> {
         match &self.stream {
             Input::Native(s) => Some(s.quic_id().into()),
+            Input::Raw(s)=>Some(s.id().into()),
+            #[cfg(test)] Input::Fixture=>Some(6),
             Input::Generic(_) => None,
         }
     }
 
-    async fn fill(&mut self) -> Result<Option<usize>, web_transport::Error> {
+    async fn fill(&mut self) -> Result<Option<usize>, SessionError> {
         match &mut self.stream {
-            Input::Generic(s) => s.read_buf(&mut self.buffer).await,
+            Input::Generic(s) => Ok(s.read_buf(&mut self.buffer).await?),
+            #[cfg(test)] Input::Fixture=>Ok(None),
+            Input::Raw(s)=>{
+                let Some(chunk)=s.read_chunk(8192,true).await.map_err(raw_error)? else{return Ok(None)};
+                self.buffer.extend_from_slice(&chunk.bytes);Ok(Some(chunk.bytes.len()))
+            }
             Input::Native(s) => {
-                let Some(chunk) = s.read_chunk(8192, true).await? else { return Ok(None) };
+                let Some(chunk) = s.read_chunk(8192, true).await.map_err(web_transport::Error::from)? else { return Ok(None) };
                 self.buffer.extend_from_slice(&chunk.bytes);
                 Ok(Some(chunk.bytes.len()))
             }
@@ -146,6 +164,8 @@ impl Reader {
 
         let chunk = match &mut self.stream {
             Input::Generic(s) => s.read(max).await?,
+            Input::Raw(s)=>s.read_chunk(max,true).await.map_err(raw_error)?.map(|c|c.bytes),
+            #[cfg(test)] Input::Fixture=>None,
             Input::Native(s) => s.read_chunk(max, true).await.map_err(web_transport::Error::from)?
                 .map(|c| c.bytes),
         };

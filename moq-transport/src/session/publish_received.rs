@@ -140,7 +140,7 @@ impl PublishReceived {
         self.session.send_message(message::PublishOk {
             id: self.request_id,
             params,
-        });
+        })?;
         self.ok = true;
 
         Ok(())
@@ -228,7 +228,7 @@ impl Drop for PublishReceived {
             _ => RequestErrorCode::InternalError as u64,
         };
 
-        self.session.send_request_error(
+        let _ = self.session.send_request_error(
             "publish",
             message::RequestError {
                 id: self.request_id,

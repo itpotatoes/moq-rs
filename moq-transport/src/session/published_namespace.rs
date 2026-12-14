@@ -72,7 +72,7 @@ impl PublishedNamespace {
                 id: self.info.request_id,
                 params: Default::default(),
             },
-        );
+        )?;
 
         self.ok = true;
 
@@ -116,14 +116,14 @@ impl Drop for PublishedNamespace {
         if self.ok {
             // Accepted: send PUBLISH_NAMESPACE_CANCEL to revoke acceptance
             // (draft-16 §9.24).  Carries Request ID, not the namespace.
-            self.session.send_message(message::PublishNamespaceCancel {
+            let _ = self.session.send_message(message::PublishNamespaceCancel {
                 id: self.info.request_id,
                 error_code: err.code(),
                 reason_phrase: ReasonPhrase(err.to_string()),
             });
         } else {
             // Never accepted: send REQUEST_ERROR (draft-16 §9.8).
-            self.session.send_request_error(
+            let _ = self.session.send_request_error(
                 "publish_namespace",
                 message::RequestError {
                     id: self.info.request_id,

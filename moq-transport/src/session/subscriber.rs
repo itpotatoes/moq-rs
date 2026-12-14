@@ -23,7 +23,7 @@ use crate::watch::Queue;
 
 use super::{
     PendingRequest, PendingRequests, PublishReceived, PublishReceivedRecv, PublishedNamespace,
-    PublishedNamespaceRecv, Reader, RequestId, RequestIdAllocation, Session, SessionConfig,
+    PublishedNamespaceRecv, Reader, RequestId, Session, SessionConfig,
     SessionError, Subscribe, SubscribeRecv,
 };
 
@@ -105,7 +105,7 @@ pub struct Subscriber {
     /// for all requests generated.  If we initiated the QUIC connection then request
     /// IDs start at 0 and increment by 2 (even numbers).  If we accepted an inbound
     /// QUIC connection then request IDs start at 1 and increment by 2 (odd numbers).
-    request_id: RequestId,
+    pub(super) request_id: RequestId,
 
     /// Tracks outbound subscriber-role requests waiting for OK/error responses.
     pending_requests: PendingRequests,
@@ -332,14 +332,14 @@ impl Subscriber {
         self.add_mlog_event(|time| mlog::events::request_error_created(time, 0, request_kind, msg));
     }
 
-    pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) {
+    pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) -> Result<(),SessionError> {
         self.add_mlog_event(|time| mlog::events::request_ok_created(time, 0, request_kind, &msg));
-        self.send_message(msg);
+        self.send_message(msg)
     }
 
-    pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) {
+    pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) -> Result<(),SessionError> {
         self.log_request_error_created(request_kind, &msg);
-        self.send_message(msg);
+        self.send_message(msg)
     }
 
     /// Allocate the next outbound request ID, enforcing the peer-advertised maximum.
@@ -347,15 +347,7 @@ impl Subscriber {
     /// Returns `Err(TooManyRequests)` if no budget remains and also sends
     /// REQUESTS_BLOCKED if not already sent for this limit.
     fn get_next_request_id(&mut self) -> Result<u64, SessionError> {
-        match self.request_id.allocate()? {
-            RequestIdAllocation::Allocated(id) => Ok(id),
-            blocked @ RequestIdAllocation::Blocked { .. } => {
-                if let Some(msg) = blocked.requests_blocked() {
-                    let _ = self.outgoing.push(msg.into());
-                }
-                Err(SessionError::TooManyRequests)
-            }
-        }
+        self.request_id.issue(&mut self.outgoing)
     }
 
     pub fn track_status(
@@ -363,6 +355,8 @@ impl Subscriber {
         track_namespace: &TrackNamespace,
         track_name: impl Into<TrackName>,
     ) {
+        let ids=self.request_id.clone();
+        let Ok(_dispatch)=ids.dispatch() else {return;};
         let id = match self.get_next_request_id() {
             Ok(id) => id,
             Err(e) => {
@@ -376,7 +370,7 @@ impl Subscriber {
             tracing::warn!("could not track outbound TRACK_STATUS: lock poisoned");
             return;
         }
-        self.send_message(message::TrackStatus {
+        let _ = self.send_message(message::TrackStatus {
             id,
             track_namespace: track_namespace.clone(),
             track_name: track_name.into(),
@@ -409,6 +403,8 @@ impl Subscriber {
         track: serve::TrackWriter,
         params: crate::coding::KeyValuePairs,
     ) -> Result<Subscribe, ServeError> {
+        let ids=self.request_id.clone();
+        let dispatch=ids.dispatch()?;
         let request_id = self
             .get_next_request_id()
             .map_err(|e| ServeError::internal_ctx(format!("request ID limit: {}", e)))?;
@@ -446,6 +442,7 @@ impl Subscriber {
 
         // Bind this request to its track incarnation for an opted-in observer
         // only (no Arc clone otherwise); bound before the SUBSCRIBE is queued.
+        if let Some(l)=ids.link(){l.bind(request_id,&track.info,true,false)?;}
         let trace_track = crate::object_trace::observing_control().then(|| track.info.clone());
         let (mut send, recv) =
             match Subscribe::new_with_params(self.clone(), request_id, track, params) {
@@ -476,13 +473,14 @@ impl Subscriber {
                 self.trace_session, request_id, track,
             );
         }
-        send.send_request();
+        send.send_request()?;
+        drop(dispatch);
         send.ok().await?;
         Ok(send)
     }
 
     /// Send a message to the publisher via the control stream.
-    pub(super) fn send_message<M: Into<message::Subscriber>>(&mut self, msg: M) {
+    pub(super) fn send_message<M: Into<message::Subscriber>>(&mut self, msg: M) -> Result<(),SessionError> {
         let msg = msg.into();
 
         // Remove our entry on terminal state.
@@ -492,8 +490,7 @@ impl Subscriber {
             let _ = self.drop_publish_namespace(msg.id);
         }
 
-        // TODO report dropped messages?
-        let _ = self.outgoing.push(msg.into());
+        self.request_id.enqueue(&mut self.outgoing,msg.into())
     }
 
     /// Receive a message from the publisher via the control stream.
@@ -636,7 +633,7 @@ impl Subscriber {
                         "track extensions not supported".to_string(),
                     ),
                 },
-            );
+            )?;
             return Ok(());
         }
 
@@ -677,7 +674,7 @@ impl Subscriber {
                         retry_interval: 0,
                         reason: crate::coding::ReasonPhrase("duplicate subscription".to_string()),
                     },
-                );
+                )?;
                 return Ok(());
             }
 
@@ -773,6 +770,13 @@ impl Subscriber {
     /// push).  The request id alone does not tell us which map to look in,
     /// so we check both.
     fn recv_publish_done(&mut self, msg: &message::PublishDone) -> Result<(), SessionError> {
+        if let Some(link)=self.request_id.link(){
+            let mut rx=link.rx.lock().unwrap();
+            let r=rx.get_mut(&msg.id).ok_or(SessionError::InvalidRequestId)?;
+            r.life.end(msg.stream_count,msg.status_code)?;
+            drop(rx);
+            return self.i1_close(msg.id,false);
+        }
         // Check SUBSCRIBE-initiated subscriptions first.
         if let Some(subscribe) = self.remove_subscribe(msg.id) {
             let err = if msg.status_code == message::PublishDoneCode::TrackEnded as u64 {
@@ -808,6 +812,41 @@ impl Subscriber {
             );
         }
 
+        Ok(())
+    }
+
+    pub(super) fn i1_close(&self,id:u64,fence:bool)->Result<(),SessionError>{
+        let link=self.request_id.link().ok_or(SessionError::Internal)?;
+        let mut rx=link.rx.lock().unwrap();
+        let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        if !r.life.can_close(fence){return Ok(());}
+        let status=r.life.done.map_or(0,|d|d.1);
+        if r.report{
+            self.publishes_received.lock().unwrap().get_mut(&id).ok_or(SessionError::Internal)?.recv_done(status);
+        }else{
+            self.subscribes.lock().unwrap().get_mut(&id).ok_or(SessionError::Internal)?.end_producer(status);
+        }
+        r.life.close(fence)?;
+        link.event(serde_json::json!({"kind":"producer_close","id":id,"fence":fence}));
+        Ok(())
+    }
+    pub fn i1_fence(&self)->Result<(),SessionError>{
+        let l=self.request_id.link().ok_or(SessionError::Internal)?;
+        if l.now()<=l.drain {return Err(SessionError::Internal);}
+        let ids:Vec<_>=l.rx.lock().unwrap().keys().copied().collect();
+        for id in ids{self.i1_close(id,true)?;}
+        Ok(())
+    }
+    /// Called by the supervising owner after validator and reader futures settle.
+    pub fn i1_retire(&mut self,id:u64)->Result<(),SessionError>{
+        let link=self.request_id.link().ok_or(SessionError::Internal)?.clone();
+        let mut rx=link.rx.lock().unwrap();
+        let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        r.life.join()?;
+        link.event(serde_json::json!({"kind":"join","id":id}));
+        if r.report{self.remove_publish_received(id);}else{self.remove_subscribe(id);}
+        r.life.retire()?;
+        link.event(serde_json::json!({"kind":"retire","id":id}));
         Ok(())
     }
 
@@ -1024,6 +1063,7 @@ impl Subscriber {
         let res = self
             .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog)
             .await;
+        if self.request_id.link().is_some(){return res;}
         if let Err(SessionError::Serve(err)) = &res {
             // An error scoped to this one subgroup stream must not tear down
             // the subscription: terminate only this stream's task.
@@ -1079,6 +1119,15 @@ impl Subscriber {
                 )))
             })?;
 
+        if let Some(l)=self.request_id.link().cloned(){
+            let raw=reader.stream_id().ok_or(SessionError::Internal)?;
+            let track={let rx=l.rx.lock().unwrap();rx.get(&track_alias).ok_or(SessionError::RoleViolation)?.track.clone()};
+            l.lookup(track_alias,raw,&track,subgroup_header.group_id)?;
+            let guard=super::wiring::StreamGuard(self.clone(),track_alias,raw);
+            let res=self.recv_subgroup(stream_header_type,subgroup_header,origin,reader,mlog).await;
+            drop(guard);
+            return res;
+        }
         self.recv_subgroup(stream_header_type, subgroup_header, origin, reader, mlog)
             .await?;
 
@@ -1105,6 +1154,7 @@ impl Subscriber {
         mut subgroup_header: data::SubgroupHeader,
         mut reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        link:Option<Arc<super::wiring::Link>>,
         mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
     ) -> Result<(), SessionError> {
         tracing::trace!(
@@ -1181,6 +1231,22 @@ impl Subscriber {
                     })?,
                 None => object_id_delta,
             };
+            if let Some(l)=&link{
+                let raw=reader.stream_id().ok_or(SessionError::Internal)?;
+                let rx=l.rx.lock().unwrap();
+                let binding=rx.get(&subgroup_header.track_alias).ok_or(SessionError::RoleViolation)?;
+                let persistent=binding.report || binding.track.name.as_ref()==b"tick";
+                crate::i1::wire::check_id(current_object_id,object_count as u64,persistent)
+                    .map_err(|e|SessionError::ProtocolViolation(e.into()))?;
+                if remaining_bytes==0 || remaining_bytes>262144 || binding.report && (remaining_bytes!=32 || object_count>=420)
+                    || !binding.report && persistent && (object_count>=1260 || remaining_bytes!=crate::i1::wire::tick_len(object_count))
+                    || subgroup_header.publisher_priority!=(!persistent as u8) || subgroup_header.subgroup_id!=Some(0)
+                    || !stream_header_type.has_extension_headers() || decoded_object.as_ref().is_some_and(|o|!o.extension_headers.is_empty()){
+                    return Err(SessionError::WrongSize);
+                }
+                l.event(serde_json::json!({"kind":"header","stream":raw,"object":current_object_id,"length":remaining_bytes,
+                    "alias":subgroup_header.track_alias,"group":subgroup_header.group_id,"priority":subgroup_header.publisher_priority}));
+            }
             previous_object_id = Some(current_object_id);
 
             let extension_headers = decoded_object.as_ref().map(|o| o.extension_headers.clone());
@@ -1198,7 +1264,7 @@ impl Subscriber {
             // header, not from sender generation time or after payload
             // completion. Capture it before opening/writing the local object.
             let stamp = reader.stream_id().map(|stream| serve::ObjectStamp {
-                origin_us: crate::object_trace::timestamp().expect("diagnostic observer installed"),
+                origin_us: link.as_ref().map_or_else(||crate::object_trace::timestamp().expect("diagnostic observer installed"),|l|l.now()),
                 wire: Some((stream, current_object_id)),
             });
             let object_received_at = tokio::time::Instant::now();
@@ -1257,6 +1323,10 @@ impl Subscriber {
                 object_received_at,
                 stamp,
             )?;
+            if let Some(l)=&link{
+                crate::i1::wire::check_id(current_object_id,object_writer.object_id,true).map_err(|e|SessionError::ProtocolViolation(e.into()))?;
+                l.event(serde_json::json!({"kind":"visible","stream":reader.stream_id(),"object":current_object_id}));
+            }
             crate::object_trace::emit_at(
                 crate::object_trace::Boundary::ReceiveRegistered,
                 &object_writer.info, subgroup_header.track_alias, trace_registered,
@@ -1292,7 +1362,16 @@ impl Subscriber {
                     }
                     Err(err) => return Err(err),
                 };
+                let read=link.as_ref().map(|l|l.now());
                 remaining_bytes -= chunk.len();
+                if let Some(l)=&link{
+                    let stream=reader.stream_id().ok_or(SessionError::Internal)?;
+                    if remaining_bytes==0 {l.complete(stream,current_object_id,read.unwrap());}
+                    if remaining_bytes+chunk.len()==object_writer.size || remaining_bytes==0 {
+                        l.event(serde_json::json!({"kind":"payload","stream":stream,"object":current_object_id,"read":read,
+                            "bytes":object_writer.size-remaining_bytes,"remaining":remaining_bytes}));
+                    }
+                }
                 receive_trace.received(chunk.len());
                 if remaining_bytes == 0 {
                     // All payload bytes have been read; stamp before publishing
@@ -1303,6 +1382,8 @@ impl Subscriber {
             }
 
             object_count += 1;
+            #[cfg(test)]
+            if object_count==419 && link.is_some(){tokio::task::yield_now().await;}
         }
 
         tracing::trace!(
@@ -1335,6 +1416,7 @@ impl Subscriber {
             subgroup_header,
             reader,
             mlog,
+            self.request_id.link().cloned(),
             move |header| match origin {
                 TrackOrigin::Subscribe(subscribe_id) => {
                     let mut map = subscribes.lock().map_err(|_| SessionError::Internal)?;

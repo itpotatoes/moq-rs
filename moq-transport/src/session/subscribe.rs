@@ -226,13 +226,13 @@ impl Subscribe {
         Ok((send, recv))
     }
 
-    pub(super) fn send_request(&mut self) {
+    pub(super) fn send_request(&mut self) -> Result<(),super::SessionError> {
         self.subscriber.send_message(message::Subscribe {
             id: self.info.id,
             track_namespace: self.info.track_namespace.clone(),
             track_name: self.info.track_name.clone(),
             params: self.info.params.clone(),
-        });
+        })
     }
 
     pub async fn closed(&self) -> Result<(), ServeError> {
@@ -276,8 +276,18 @@ impl Subscribe {
 
 impl Drop for Subscribe {
     fn drop(&mut self) {
-        self.subscriber
-            .send_message(message::Unsubscribe { id: self.info.id });
+        if let Some(l)=self.subscriber.request_id.link(){
+            let mut rx=l.rx.lock().unwrap();
+            if let Some(r)=rx.get_mut(&self.info.id){
+                if r.life.closed || r.life.done.is_some(){return;}
+                r.life.cancelled=true;
+            }
+            drop(rx);
+            l.revoke("handle_drop");
+            let _=self.subscriber.send_message(message::Unsubscribe{id:self.info.id});
+            return;
+        }
+        let _ = self.subscriber.send_message(message::Unsubscribe { id: self.info.id });
         self.subscriber.remove_subscribe(self.info.id);
     }
 }
@@ -310,6 +320,12 @@ impl SubscribeRecv {
         Ok(())
     }
 
+    pub(super) fn end_producer(&mut self,code:u64){
+        self.writer.take();
+        if let Some(mut state)=self.state.lock_mut(){
+            state.closed=Err(if code==message::PublishDoneCode::TrackEnded as u64{ServeError::Done}else{ServeError::Closed(code)});
+        }
+    }
     pub fn error(mut self, err: ServeError) -> Result<(), ServeError> {
         if let Some(writer) = self.writer.take() {
             writer.close(err.clone())?;

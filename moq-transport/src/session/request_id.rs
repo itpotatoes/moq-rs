@@ -27,6 +27,9 @@ pub struct RequestId {
 
 #[derive(Debug)]
 struct RequestIdInner {
+    dispatch: Mutex<()>,
+    failed: std::sync::atomic::AtomicBool,
+    link: std::sync::OnceLock<Arc<super::wiring::Link>>,
     send: Mutex<SendState>,
     recv: Mutex<RecvState>,
 }
@@ -69,6 +72,52 @@ impl RequestIdAllocation {
 }
 
 impl RequestId {
+    pub(super) fn attach(&self, link: Arc<super::wiring::Link>) -> Result<(), SessionError> {
+        let send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
+        let recv = self.inner.recv.lock().map_err(|_| SessionError::Internal)?;
+        link.event(serde_json::json!({"kind":"limits","local":recv.our_max,"peer":send.peer_max}));
+        if (send.peer_max,recv.our_max)!=(100,100) { return Err(SessionError::TooManyRequests); }
+        self.inner.link.set(link).map_err(|_|SessionError::Duplicate)
+    }
+    pub(super) fn link(&self) -> Option<&Arc<super::wiring::Link>> {self.inner.link.get()}
+
+    // Kept only through synchronous enqueue. Never held while awaiting an OK.
+    pub(super) fn dispatch(&self) -> Result<std::sync::MutexGuard<'_, ()>, SessionError> {
+        let guard=self.inner.dispatch.lock().map_err(|_|SessionError::Internal)?;
+        if self.failed() {return Err(SessionError::Internal);}
+        Ok(guard)
+    }
+    pub fn failed(&self) -> bool {self.inner.failed.load(std::sync::atomic::Ordering::Acquire)}
+    pub(super) fn fail(&self) {
+        self.inner.failed.store(true,std::sync::atomic::Ordering::Release);
+        if let Some(link)=self.link() { link.revoke("enqueue_failed"); }
+    }
+    pub(super) fn enqueue(&self, queue:&mut super::Queue<crate::message::Message>, msg:crate::message::Message)
+      -> Result<(),SessionError> {
+        let link = self.link();
+        let _order = link.map(|l| l.queue.lock().unwrap());
+        if let Some(l)=link { l.check(&msg,false).inspect_err(|_|self.fail())?; }
+        let trace = link.map(|_|msg.clone());
+        let result=queue.try_push(msg);
+        if let (Some(link),Some(msg))=(link,trace) {
+            link.control(if result.is_ok() {"enqueue"} else {"enqueue_failed"},&msg);
+        }
+        result.map_err(|_|{ self.fail(); SessionError::Internal })
+    }
+    pub(super) fn issue(&self, queue:&mut super::Queue<crate::message::Message>) -> Result<u64,SessionError> {
+        match self.allocate()? {
+            RequestIdAllocation::Allocated(id) => {
+                if let Some(link)=self.link(){link.event(serde_json::json!({"kind":"allocate","id":id}));}
+                Ok(id)
+            }
+            blocked @ RequestIdAllocation::Blocked { max_request_id,.. } => {
+                if let Some(link)=self.link(){link.event(serde_json::json!({"kind":"refused","limit":max_request_id}));link.revoke("request_limit");}
+                if let Some(msg)=blocked.requests_blocked(){self.enqueue(queue,msg.into())?;}
+                Err(SessionError::TooManyRequests)
+            }
+        }
+    }
+
     /// Create a request-ID manager for one endpoint in a session.
     ///
     /// `local_first_id` is 0 for clients and 1 for servers.
@@ -78,6 +127,7 @@ impl RequestId {
     pub fn new(local_first_id: u64, peer_max: u64, our_max: u64, peer_first_id: u64) -> Self {
         Self {
             inner: Arc::new(RequestIdInner {
+                dispatch: Default::default(), failed: Default::default(), link: Default::default(),
                 send: Mutex::new(SendState {
                     next: local_first_id,
                     peer_max,

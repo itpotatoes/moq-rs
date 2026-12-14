@@ -280,7 +280,7 @@ enum SubgroupOutput {
 // A5 uses one fresh HTTPS connection per session. The pinned WT client opens
 // CONNECT as the first client bidirectional stream (ID 0). The native accept
 // path independently decodes and checks this ID before exposing the stream.
-fn diagnostic_prefix() -> Vec<u8> {
+pub(super) fn diagnostic_prefix() -> Vec<u8> {
     let mut prefix = Vec::new();
     proto::StreamUni::WEBTRANSPORT.encode(&mut prefix);
     proto::VarInt::from_u32(0).encode(&mut prefix);
@@ -426,11 +426,12 @@ impl Subscribed {
                 params,
                 track_extensions: Default::default(),
             })
-            .await;
+            .await?;
 
         if let Some(diag) = &self.forwarder.publisher.diagnostic {
             diag.link.binding("binding", &track.info, self.info.id);
         }
+        if let Some(l)=self.forwarder.publisher.request_id.link(){l.bind(self.info.id,&track.info,false,false)?;}
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);
         Ok(())
@@ -495,13 +496,14 @@ impl Drop for Subscribed {
     fn drop(&mut self) {
         let (err, stream_count, unsubscribed) = self.forwarder.terminal_state();
 
+        let stream_count=self.forwarder.publisher.request_id.link().map_or(stream_count,|l|l.finish_binding(self.info.id));
         // Subscriber already sent UNSUBSCRIBE — no terminal message needed.
         if unsubscribed {
             return;
         }
 
         if self.ok {
-            self.forwarder.publisher.send_message(message::PublishDone {
+            let _ = self.forwarder.publisher.send_message(message::PublishDone {
                 id: self.info.id,
                 status_code: Self::publish_done_code(&err),
                 stream_count,
@@ -510,7 +512,7 @@ impl Drop for Subscribed {
         } else {
             // Draft-16 §9.8: subscription rejection uses REQUEST_ERROR, not the
             // legacy SUBSCRIBE_ERROR.
-            self.forwarder.publisher.send_request_error(
+            let _ = self.forwarder.publisher.send_request_error(
                 "subscribe",
                 message::RequestError {
                     id: self.info.id,
@@ -675,6 +677,14 @@ impl ObjectForwarder {
             return Ok(());
         };
 
+        if let Some(link)=publisher.request_id.link(){
+            if publisher.handoff_limiter.is_some() || !publisher.publisher_delivery_timeouts.is_empty()
+                || delivery_timeout.is_some() || !delivery_filter.forward || delivery_filter.start_location.is_some()
+                || delivery_filter.end_group_id.is_some() || publisher.data_priority_mapping()!=super::DataPriorityMapping::MoqtV2{
+                return Err(SessionError::RoleViolation);
+            }
+            return link.send_group(header,subgroup_reader,first_object).await;
+        }
         let diagnostic = publisher.diagnostic.clone();
         let tick = diagnostic.is_some() && subgroup_reader.track.name.as_ref() == b"tick";
         let delivery_timeout = if tick { None } else {
