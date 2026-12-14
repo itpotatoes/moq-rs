@@ -1,11 +1,13 @@
 import copy
+import os
+from tempfile import TemporaryDirectory
 import sys
 import unittest
 from pathlib import Path
 
 from i1.common import decode, digest, encode, g, layers, tick_event, tick_size
 from i1.oracle import FIX, check_csv, compare, csv_rows
-from i1.pins import verify
+from i1.pins import REPO, verify
 from i1.plan import build_table, create, opportunities, read_master, read_table, truth
 from i1.schema import Context, parse_role, projection, read_role, table
 
@@ -76,6 +78,41 @@ class Plan(unittest.TestCase):
                 self.assertIsNone(report)
                 self.assertEqual(doc, other)
 
+    def test_one_descriptor_per_role(self):
+        with TemporaryDirectory(dir=REPO/"target") as tmp:
+            root = Path(tmp)
+            prepared, pin = create(root, 7, 0, "offline", "one", 1, [], profile="step")
+            ctx = prepared.context
+            master = read_master(prepared, pin)
+            for name in master["ports"]:
+                fd = prepared.role_fd(name)
+                self.assertFalse(os.get_inheritable(fd))
+                with self.assertRaises(PermissionError):
+                    os.write(fd, b"x")
+                media, reporter, timing = read_role(ctx, name, master["hashes"][name+".json"], fd)
+                with self.assertRaises(OSError):
+                    os.fstat(fd)
+                self.assertEqual(timing["count"], 1)
+                self.assertLessEqual(timing["bytes"], 65536)
+                self.assertNotIn("report_masks", media.config)
+                if name.startswith("v"):
+                    self.assertEqual(reporter.masks, tuple(self.masks[int(name[1])]))
+                else:
+                    self.assertIsNone(reporter)
+                if name in ("relay", "shared"):
+                    for path in ("release_path", "log_dir"):
+                        for doc in prepared.documents:
+                            with self.assertRaises(FileNotFoundError):
+                                Path(media.config[path]).with_name(doc).read_bytes()
+                    self.assertEqual(list(ctx.directory.iterdir()), [])
+            archive = root/"offline"
+            archive.mkdir()
+            prepared.archive_after_exit(archive)
+            for name, raw in prepared.documents.items():
+                self.assertEqual((archive/ctx.run/name).read_bytes(), raw)
+            with self.assertRaises(FileExistsError):
+                prepared.archive_after_exit(archive)
+
     def test_input_rejection(self):
         doc = projection(self.ctx, "v0", self.rows, self.phase, self.masks[0])
         for key, bad in (("kind", "lifecycle"), ("schema", "mv.i1.1"), ("truth", []),
@@ -122,11 +159,12 @@ class Plan(unittest.TestCase):
 
 def sample(path):
     args = (path, 1, 0, "offline", "unit", 1, sys.argv)
-    ctx, pin = create(*args, profile="step")
-    master = read_master(ctx, pin)
+    prepared, pin = create(*args, profile="step")
+    master = read_master(prepared, pin)
     measurements = {}
     for role in master["ports"]:
-        _, _, measurements[role] = read_role(ctx, role, master["hashes"][role+".json"])
+        _, _, measurements[role] = read_role(
+            prepared.context, role, master["hashes"][role+".json"], prepared.role_fd(role))
     with (path/"readback.json").open("xb") as f:
         f.write(encode(dict(master=pin, reads=measurements)))
     try:

@@ -1,5 +1,9 @@
 """Private, deterministic I1 planner. Nothing in this module is a policy input."""
 import csv
+from dataclasses import dataclass
+import fcntl
+import os
+from types import MappingProxyType
 import io
 import json
 import random
@@ -152,6 +156,40 @@ def private(ctx, series, slot, attempt, argv, build, hashes, phase, outputs):
                 root_decimal=str(ROOT), streams=SEEDS, outputs=outputs, hashes=hashes, build=build)
 
 
+@dataclass(frozen=True)
+class Prepared:
+    """Launcher-only canonical bytes. Never pass this object to a role.
+
+    There is no shared config tree. Give a child only its own descriptor,
+    context and digest. Same-UID processes are trusted (no OS sandbox).
+    """
+    context: Context
+    documents: MappingProxyType
+
+    def role_fd(self, role):
+        require(role in ports(self.context.kind, self.context.profile), "role")
+        fd = os.memfd_create("i1-input", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+        try:
+            raw = self.documents[role+".json"]
+            require(os.write(fd, raw) == len(raw), "short role input")
+            os.lseek(fd, 0, os.SEEK_SET)
+            fcntl.fcntl(fd, fcntl.F_ADD_SEALS, fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW |
+                        fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def archive_after_exit(self, root):
+        """Offline only, after every role has exited. Use a separate evidence root."""
+        directory = root/self.context.run
+        directory.mkdir(mode=0o700)
+        for name, raw in self.documents.items():
+            with (directory/name).open("xb") as f:
+                f.write(raw)
+            (directory/name).chmod(0o400)
+
+
 def create(root, number, start_us, series, slot, attempt, argv, kind="smoke", profile="direct"):
     build = verify()
     rows = read_table()
@@ -160,13 +198,12 @@ def create(root, number, start_us, series, slot, attempt, argv, kind="smoke", pr
     ctx = Context(kind, profile, run, integer(start_us)+LIMITS["lead_us"], root/run)
     ctx.directory.mkdir(mode=0o700)
     count = KIND[kind][0]
-    hashes = {}
+    hashes, documents = {}, {}
 
     def write(name, obj):
         raw = encode(obj)
-        with (ctx.directory/name).open("xb") as f:
-            f.write(raw)
-        (ctx.directory/name).chmod(0o400)
+        require(name not in documents, "duplicate document")
+        documents[name] = raw
         hashes[name] = digest(raw)
 
     offers = opportunities(ctx, rows, phase)
@@ -178,16 +215,17 @@ def create(root, number, start_us, series, slot, attempt, argv, kind="smoke", pr
         write(role+".json", projection(ctx, role, rows, phase, own))
     master = private(ctx, series, slot, attempt, argv, build, dict(hashes), phase, outputs)
     write("master.json", master)
-    return ctx, hashes["master.json"]
+    return Prepared(ctx, MappingProxyType(documents)), hashes["master.json"]
 
 
-def read_master(ctx, pin):
-    raw = (ctx.directory/"master.json").read_bytes()
+def read_master(attempt, pin):
+    ctx = attempt.context
+    raw = attempt.documents["master.json"]
     require(digest(raw) == pin, "master digest")
     doc = decode(raw)
     phase, _, outputs = truth()
     files = [r+".json" for r in ports(ctx.kind, ctx.profile)] + ["opportunities.json", "truth.json"]
-    hashes = {name: digest((ctx.directory/name).read_bytes()) for name in files}
+    hashes = {name: digest(attempt.documents[name]) for name in files}
     expected = private(ctx, doc["series"], doc["slot"], doc["attempt"], doc["argv"],
                        verify(), hashes, phase, outputs)
     require(raw == encode(expected), "private schema or pin")

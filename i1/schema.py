@@ -1,5 +1,6 @@
 """Closed role schemas, with report input detached at the one read boundary."""
 from dataclasses import dataclass
+import os
 from pathlib import Path
 
 from i1.common import (CLASSES, CLOCK, RUN, SCHEMA, decode, digest, encode,
@@ -146,10 +147,11 @@ def parse_role(raw, ctx, role, expected_hash):
     return cls(doc), report
 
 
-def read_role(ctx, role, expected_hash):
+def read_role(ctx, role, expected_hash, fd):
+    """Consume the one inherited input, close it before exposing parsed state."""
     require(role in ports(ctx.kind, ctx.profile), "role")
     start = now()
-    with (ctx.directory/(role+".json")).open("rb") as f:
+    with os.fdopen(fd, "rb") as f:
         opened = now()
         raw = f.read(65537)
         read = now()
