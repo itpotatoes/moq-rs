@@ -4,7 +4,10 @@ The decoder supplies a bound viewer endpoint and canonical logical member (a = t
 b/e followed by one hex tile). A seal attests continuous receiver and validation
 coverage through its timestamp except for explicit holes. Never infer one from EOF.
 """
+from bisect import bisect_right
+from collections import defaultdict
 from dataclasses import dataclass, field
+from operator import itemgetter
 import re
 
 from i1.common import D, RUN, SCHEMA, g, integer, require, tick_event, u
@@ -85,6 +88,10 @@ class Picture:
     def required(self):
         return tuple(f"b{t:x}" for t in range(16) if self.occupied & self.truth & (1 << t))
 
+    @property
+    def orphaned(self):
+        return tuple(t for t in self.selected or () if t[0] == "e" and "b"+t[1] not in self.selected)
+
     def member(self, token):
         return Member(self.viewer, 3*self.index if token == "a" else self.index, token)
 
@@ -101,10 +108,16 @@ class Journal:
                 and all(t.token == "a" for t in self.ticks)
                 and {p.member("a") for p in self.pictures} <= set(self.ticks), "ledger")
         self.members = {k: Evidence() for k in (*self.ticks, *visual)}
-        self.faults = []
+        self.faults = [("dependency", p.member(token))
+                       for p in self.pictures for token in p.orphaned]
         self.audit = []
         self.frames = {}
-        self.last_stage = {}
+        self.stages = defaultdict(list)
+
+    def stage_at(self, key, time_us):
+        events = self.stages.get(key, ())
+        end = bisect_right(events, time_us, key=itemgetter(0))
+        return events[end-1] if end else None
 
     @classmethod
     def from_plan(cls, master, ledger, truth, selections):
@@ -133,7 +146,11 @@ class Journal:
     def read(self, decoded):
         """Ingest decoded records in any journal order. A separate valid event binds the read."""
         require(not self.frames, "already ingested")
-        pending = {}
+        pending, generated = {}, {}
+        # All viewers share a generation stamp for the entire picture.
+        def source(key):
+            return key.token == "a", key.index
+
         for row in decoded:
             e = Frame(**row)
             require(e.schema == SCHEMA and e.run == self.run, "journal schema or run")
@@ -160,9 +177,16 @@ class Journal:
             elif e.kind == "stage":
                 require(e.stage in ("generated", "partial", "ingress", "join", "admitted",
                                     "opened", "committed", "handoff", "reset", "terminal"), "stage")
-                self.last_stage[key] = max(self.last_stage.get(key, ()), (e.time_us, e.seq, e.stage))
+                self.stages[key].append((e.time_us, e.seq, e.stage))
+                if e.stage == "generated" and generated.setdefault(source(key), e.time_us) != e.time_us:
+                    self.faults.append(("generation_conflict", key))
             else:
                 require(e.kind in ("valid", "invalid"), "event kind")
+        for events in self.stages.values():
+            events.sort()
+        for ident, key in pending.items():
+            if self.frames[ident].time_us < generated.get(source(key), 0):
+                self.faults.append(("receipt_before_generation", key))
         for e in self.frames.values():
             if e.ref is None:
                 continue

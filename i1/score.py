@@ -84,6 +84,9 @@ def picture(journal, pic, cutoff=O):
     p, a = quorum(required), ages["a"]
     full = (Possibilities(tuple(span for token in pic.visuals for span in ages[token].ranges))
             if selected is None else quorum(selected))
+    if pic.orphaned:
+        # Keep the injected selection visible, but it cannot complete a quorum.
+        full = Possibilities()
     gap = difference(p, a)
     warm, empty = i < 15, not required
     counts = dict(on=p.test(upper=TIMELY), received=p.test(), matched=gap.test(),
@@ -95,15 +98,17 @@ def picture(journal, pic, cutoff=O):
     misses = Counter()
     for token in pic.selected or ():
         if ages[token].test() == 0:
-            stage = journal.last_stage.get(pic.member(token))
-            misses[stage[2] if stage and stage[0] <= journal.t0+cutoff else UNKNOWN] += 1
-    return dict(viewer=pic.viewer, index=i, N=int(not (warm or empty)), warm=int(warm),
+            stage = journal.stage_at(pic.member(token), journal.t0+cutoff)
+            misses[stage[2] if stage else UNKNOWN] += 1
+    primary = not (warm or empty)
+    contributions = {k: value if primary else None for k, value in counts.items()}
+    return dict(viewer=pic.viewer, index=i, N=int(primary), warm=int(warm),
                 empty=int(empty), P=p.exact, F=full.exact, A=a.exact, gap=gap.exact,
                 selected_misses=UNKNOWN if selected is None else dict(misses),
                 duplicates=sum(m.duplicates for m in members.values()),
                 required_inventory=inventory(required),
                 selected_inventory=UNKNOWN if selected is None else inventory(selected),
-                anchor_inventory=inventory([a]), **counts)
+                anchor_inventory=inventory([a]), raw=counts, **contributions)
 
 
 def tick(journal, key, cutoff=O):
@@ -175,10 +180,11 @@ def object_rows(journal):
         selected = 1 if k.token == "a" else UNKNOWN if choice is None else int(k.token in choice)
         row = dict(viewer=k.viewer, index=k.index, member=k.token, selected=selected,
                    receipts=data.receipts, invalid=data.invalid, duplicates=data.duplicates,
-                   last_stage=journal.last_stage.get(k))
+                   stages=journal.stages.get(k, []))
         for label, limit in (("closure", TIMELY), ("O", O-k.pts), ("D", D-k.pts)):
             value = earliest(data, limit)
-            row[label] = dict(age=value.exact, **inventory([value]))
+            row[label] = dict(age=value.exact, **inventory([value]),
+                              last_stage=journal.stage_at(k, journal.t0+k.pts+limit))
         yield row
 
 

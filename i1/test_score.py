@@ -68,9 +68,9 @@ class Score(unittest.TestCase):
             pictures[row["case"]] = obs
             out = {k: obs[k] for k in ("N","warm","empty","P","A","F","gap","duplicates")}
             for k in ("on","sync","full_on","received","matched"):
-                out[k] = obs[k] if obs["N"] else None
+                out[k] = obs[k]
             for k in ("received","matched"):
-                out["drain_"+k] = drain[k] if obs["N"] else None
+                out["drain_"+k] = drain[k]
             fields += compare(row, out, {"case", *args})
         self.assertEqual(fields, 525)
         print("pictures.csv 35/35 525/525 fields", flush=True)
