@@ -83,6 +83,7 @@ fn revoke_order(){
         if first{l.revoke("reader error");}
         complete(&l,147,BASE+1);
         if !first{l.revoke("reader error");}
+        assert!(!l.live(),"revoked bit");
         assert_eq!(rows(&log,"sub_fence").len(),2,"no later stop required");
         assert!(w.0.load(Ordering::SeqCst),"wake blocked writer");
         let revocation=rows(&log,"revoke").pop().unwrap();

@@ -118,3 +118,34 @@ async fn native_receipt_clock(){
     assert_eq!(validation["read"],raw["read_at"]);
     assert!(validation["read"].as_u64()<validation["validated"].as_u64());
 }
+
+#[tokio::test]
+async fn pump_retains_integrity(){
+    tokio::time::timeout(std::time::Duration::from_secs(4),async{
+        let (c,s)=super::super::loopback::endpoints().await;
+        time(G+1);
+        let (l,log)=fixture(Start::LargestObject);
+        l.native.set(s).unwrap();
+        join(&l,147);
+        add(&l,20,BASE,147);
+        add(&l,22,BASE+1,147);
+        visible(&l,147,BASE);
+        complete(&l,147,BASE);
+        l.begin_output((20,147,0),"visual",33,None).unwrap();
+        let owner=l.clone();
+        let pump=tokio::spawn(async move{owner.run_sub_output().await});
+        while rows(&log,"sub_writer_terminal").is_empty() && !pump.is_finished(){
+            tokio::task::yield_now().await;
+        }
+        assert!(!pump.is_finished(),"retain original failure and continue receiving work");
+        visible(&l,147,BASE+1);
+        complete(&l,147,BASE+1);
+        let mut later=raw::Connection::accept_uni(&c).await.unwrap();
+        later.read_to_end(256).await.unwrap();
+        l.signal_drain();
+        assert!(matches!(pump.await.unwrap(),Err(SessionError::WrongSize)));
+        assert_eq!(rows(&log,"sub_charge").last().unwrap()["jobs"],0);
+        drop((later,c));
+        l.join_observers().await.unwrap();
+    }).await.unwrap();
+}

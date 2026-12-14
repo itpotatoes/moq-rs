@@ -415,3 +415,21 @@ impl Link {
         first.map_or(Ok(()),Err)
     }
 }
+
+#[cfg(test)]
+#[test]
+fn rejected_offer(){
+    use super::tests::{add,fixture,join,time,visible,BASE,G};
+    time(G+1);
+    let (l,_log)=fixture(Start::LargestObject);
+    join(&l,147);
+    add(&l,20,BASE,147);
+    visible(&l,147,BASE);
+    l.offer((20,147,0),"visual",33,None).unwrap();
+    l.sub_publish((147,BASE),Publish::Complete(Bytes::from_static(&[0;33]))).unwrap();
+    assert!(matches!(l.sub_publish((147,BASE),Publish::Validated),Err(SessionError::TooManyRequests)));
+    let state=l.port(true).unwrap().state.lock().unwrap();
+    assert!(state.relay.jobs.is_empty() && state.relay.ready.is_empty());
+    assert!(state.relay.readers[&20].admitted.is_empty());
+    assert_eq!(state.relay.outstanding,0);
+}
