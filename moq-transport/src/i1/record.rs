@@ -3,7 +3,7 @@
 use super::Result;
 use crate::session::wiring::Sink;
 use serde_json::{Value,json};
-use std::{collections::BTreeMap, fs::{File,OpenOptions}, io::{Seek,Write},
+use std::{collections::{BTreeMap,VecDeque}, fs::{File,OpenOptions}, io::{Seek,Write},
     path::{Path,PathBuf},sync::{Arc,Mutex,mpsc},thread};
 
 const WIDTH:usize=1024;
@@ -31,15 +31,18 @@ fn create(path:&Path)->Result<File>{
     OpenOptions::new().create_new(true).write(true).open(path).map_err(|_|"new journal")
 }
 
-struct Row{len:u16,bytes:[u8;WIDTH]}
+// Pack complete LF-terminated records into fixed-size slots. Only the producer
+// lock can append to the tail or remove the head. The writer owns a detached
+// slot while doing I/O, and rotates shards on record rather than slot boundaries.
+struct Slot{len:usize,bytes:[u8;WIDTH]}
 #[derive(Default)]
 struct State{
     attempted:BTreeMap<String,u64>,
-    n:u64,bytes:usize,depth:usize,high:usize,peak:usize,
+    n:u64,bytes:usize,slots:VecDeque<Slot>,high:usize,peak:usize,
     loss:Option<Value>, closed:bool,
 }
 impl State{
-    fn put(&mut self,tx:&mpsc::SyncSender<Row>,role:&str,cap:u64,mut row:Value){
+    fn put(&mut self,tx:&mpsc::SyncSender<()>,role:&str,cap:u64,mut row:Value){
         self.n+=1;
         let at=row["at"].as_u64();
         let kind=row["kind"].as_str().filter(|k|!k.is_empty() && k.len()<=48 && k.is_ascii());
@@ -55,14 +58,19 @@ impl State{
         if raw.len()>WIDTH{
             self.loss=Some(json!([self.n,at,role,"width"]));return;
         }
-        let mut slot=Row{len:raw.len() as u16,bytes:[0;WIDTH]};
-        slot.bytes[..raw.len()].copy_from_slice(&raw);
-        if self.depth==QUEUE || tx.try_send(slot).is_err(){
-            self.loss=Some(json!([self.n,at,role,"queue"]));return;
+        if self.slots.back().is_none_or(|s|s.len+raw.len()>WIDTH){
+            // One nonblocking notification per new slot. The consumer takes
+            // this same lock before dequeue, so it cannot see a partial slot.
+            if self.slots.len()==QUEUE || tx.try_send(()).is_err(){
+                self.loss=Some(json!([self.n,at,role,"queue"]));return;
+            }
+            self.slots.push_back(Slot{len:0,bytes:[0;WIDTH]});
         }
+        let slot=self.slots.back_mut().unwrap();
+        slot.bytes[slot.len..slot.len+raw.len()].copy_from_slice(&raw);
+        slot.len+=raw.len();
         self.bytes+=raw.len();
-        self.depth+=1;
-        self.high=self.high.max(self.depth);
+        self.high=self.high.max(self.slots.len());
         self.peak=self.peak.max(self.bytes);
     }
 }
@@ -76,8 +84,7 @@ impl<H:Hash> Consumer<H>{
         self.file.as_mut().ok_or("file")?.write_all(raw).map_err(|_|"write")?;
         self.hash.update(raw);Ok(())
     }
-    fn record(&mut self,row:Row)->Result<()>{
-        let raw=&row.bytes[..row.len as usize];
+    fn record(&mut self,raw:&[u8])->Result<()>{
         let value:Value=serde_json::from_slice(raw).map_err(|_|"shape")?;
         if value[0].as_u64()!=Some(self.n+1){return Err("sequence");}
         self.last=value[1].as_u64().ok_or("stamp")?;
@@ -111,6 +118,9 @@ pub struct Journal<H:Hash>{
 }
 impl<H:Hash> Journal<H>{
     pub fn start(root:&Path,run:u64,role:&'static str)->Result<Self>{
+        Self::start_after(root,run,role,||{})
+    }
+    fn start_after(root:&Path,run:u64,role:&'static str,before_drain:impl FnOnce()+Send+'static)->Result<Self>{
         let cap=match role{"relay"=>2097152,"shared"|"v0"|"v1"|"v2"=>1048576,_=>return Err("role")};
         std::fs::create_dir(root).map_err(|_|"journal directory")?;
         let mut reserve=create(&root.join("seal"))?;
@@ -118,19 +128,23 @@ impl<H:Hash> Journal<H>{
         let id=json!(["mv.i1.records.1",format!("{run:016x}"),role]);
         let mut consumer=Consumer::<H>{root:root.into(),chain:hash::<H>(&encode(&id)),id,
             shards:0,n:0,first:0,last:0,counts:Default::default(),hash:H::default(),file:None};
-        let (tx,rx)=mpsc::sync_channel::<Row>(QUEUE);
-        let state=Arc::new(Mutex::new(State::default()));
+        let (tx,rx)=mpsc::sync_channel::<()>(QUEUE);
+        let state=Arc::new(Mutex::new(State{slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
         let sink:Sink=Arc::new(move|row|s.lock().unwrap().put(&tx,role,cap,row));
         let s=state.clone();
         let writer=thread::spawn(move||{
-            for row in rx{
-                {
+            before_drain();
+            for () in rx{
+                let slot={
                     let mut state=s.lock().unwrap();
-                    state.depth-=1;
-                    state.bytes-=row.len as usize;
+                    let slot=state.slots.pop_front().ok_or("missing slot")?;
+                    state.bytes-=slot.len;
+                    slot
+                };
+                for raw in slot.bytes[..slot.len].split_inclusive(|&b|b==b'\n'){
+                    consumer.record(raw)?;
                 }
-                consumer.record(row)?;
             }
             consumer.finish()?;
             Ok(consumer)
@@ -170,5 +184,88 @@ impl<H:Hash> Journal<H>{
             .map_err(|_|"seal")?;
         File::open(c.root).and_then(|d|d.sync_all()).map_err(|_|"directory")?;
         Ok(seal)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead,BufReader};
+
+    // The native dependency implements Hash on the non-test crate instance.
+    #[derive(Default)]
+    struct TestHash;
+    impl Hash for TestHash{
+        fn update(&mut self,_:&[u8]){}
+        fn finish(self)->String{"unused".into()}
+    }
+
+    #[test]
+    fn stalled_snapshot_and_sticky_queue_loss(){
+        // Upper bound: a full Quinn ring, every registered job with a
+        // positive range, then two full-width summaries. No consumer progress.
+        const BRANCHES:usize=32768;
+        const JOBS:usize=13496;
+        const SNAPSHOT:usize=BRANCHES+JOBS+2;
+        let max=u64::MAX;
+        for overflow in [false,true]{
+            let path=std::env::temp_dir().join(format!("i1-burst-{}",uuid::Uuid::new_v4()));
+            let (resume,wait)=mpsc::channel();
+            let journal=Journal::<TestHash>::start_after(
+                &path,1,"relay",move||{let _=wait.recv();}).unwrap();
+            let sink=journal.sink();
+            for i in 0..BRANCHES+JOBS{
+                let mut row=if i<BRANCHES{
+                    json!({"kind":"quinn_branch","seq":max,"event":[max,max,max,max,max,max,max,max]})
+                }else{
+                    json!({"kind":"pending_range","actual":max,"span":[max,max,max,max,max]})
+                };
+                row["session"]=json!(max);
+                row["connection"]=json!(max);
+                row["peer"]=json!(max);
+                row["at"]=json!(max);
+                sink(row);
+            }
+            let large=|kind:&str|json!({"kind":kind,"at":max,"pad":"x".repeat(930)});
+            sink(large("stats"));
+            sink(large("writer_interval"));
+            let used={
+                let state=journal.state.lock().unwrap();
+                assert_eq!(state.loss,None);
+                assert_eq!(state.n,SNAPSHOT as u64);
+                assert!(state.high<=(BRANCHES+JOBS).div_ceil(2)+2);
+                state.high
+            };
+            if overflow{
+                for _ in used..QUEUE{sink(large("padding"));}
+                sink(large("extra"));
+                sink(json!({"kind":"disconnect","at":max}));
+            }
+            drop(sink);
+            resume.send(()).unwrap();
+            let sealed=journal.seal(max,json!({}),"closed").unwrap();
+            let bytes=std::fs::read(path.join("seal")).unwrap();
+            let disk:Value=serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(disk[0],sealed);
+            let kept=SNAPSHOT+if overflow{QUEUE-used}else{0};
+            assert_eq!(sealed["last"],kept);
+            assert_eq!(sealed["high"],if overflow{QUEUE}else{used});
+            assert_eq!(sealed["lost"],if overflow{2}else{0});
+            assert_eq!(sealed["first_loss"],if overflow{json!([kept+1,max,"relay","queue"])}else{Value::Null});
+            if overflow{assert_eq!(sealed["attempted"]["disconnect"],1);}
+            let file=File::open(path.join("00000.i1")).unwrap();
+            let mut lines=BufReader::new(file).lines().skip(1);
+            for n in 1..=kept{
+                let row:Value=serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+                assert_eq!(row[0],n);
+            }
+            assert!(lines.next().unwrap().unwrap().starts_with("[\"end\","));
+            assert!(lines.next().is_none());
+            println!("snapshot={SNAPSHOT} slots={used} high={} bytes={} kept={kept} lost={} first_loss={}",
+                     sealed["high"],sealed["bytes_high"],sealed["lost"],sealed["first_loss"]);
+            std::fs::remove_file(path.join("00000.i1")).unwrap();
+            std::fs::remove_file(path.join("seal")).unwrap();
+            std::fs::remove_dir(path).unwrap();
+        }
     }
 }

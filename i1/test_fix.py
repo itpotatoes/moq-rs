@@ -352,7 +352,8 @@ class Review(unittest.TestCase):
         from i1.records import AUX,CAP
         s=worksheet()
         self.assertEqual({k:sum(r["mix"].values()) for k,r in s["roles"].items()},CAP)
-        self.assertGreater(s["burst"]["snapshot"],s["queue_entries"])
+        self.assertEqual(s["burst"]["snapshot"],32768+13496+2)
+        self.assertLessEqual(s["burst"]["snapshot_slots"],s["queue_entries"])
         self.assertLess(s["total_B"],s["stop_B"])
         self.assertRaises(ValueError,worksheet,1024,dict(AUX,reductions=0))
 

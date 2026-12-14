@@ -49,11 +49,11 @@ def worksheet(ceiling=WIDTH, extras=None):
     total = sum(r["max_B"]+r["headers_B"]+r["reserve_B"] for r in roles.values())+sum(extra.values())
     require(WIDTH <= ceiling <= L["record_B"] and total <= L["output_B"], "storage")
     require(QUEUE*(ceiling+128) <= L["queue_B"], "producer")
-    # A producer commits exactly one row per try_send. A stats call can
-    # attempt an entire Quinn ring plus its two summaries. A stalled writer
-    # can also see the complete terminal inventory. Excess is sticky loss,
-    # never a blocking send or an extension of the physical queue.
-    burst=dict(snapshot=32768+2, gate_audit=3*(420+3*L["visual_jobs"]+1),
+    # Native slots pack whole lines. Two worst-width branch/range lines fit
+    # per slot even with 20-digit integer fields. Charge each summary a slot.
+    small=32768+CLIENT
+    require((small+1)//2+2<=QUEUE, "snapshot burst")
+    burst=dict(snapshot=small+2, snapshot_slots=(small+1)//2+2, gate_audit=3*(420+3*L["visual_jobs"]+1),
                io_terminal=2*L["incoming"]+L["outgoing"]+L["control_tasks"])
     require(QUEUE<=L["queue_rows"] and KINDS*(48+2*20+32)*3<MIB,"seal reserve")
     return dict(roles=roles, aux=extra, total_B=total, margin_B=L["output_B"]-total,

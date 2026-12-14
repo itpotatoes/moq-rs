@@ -1,6 +1,8 @@
 # I1 hook register v3.1
 
-The register covers 290 single edits. The 130 Rust edits exercise the feature-enabled implementation and the 160 Python edits exercise replay, accounting, launch and fixture boundaries. All 290 failed their named tests. Six families of decisions or proofs remain deferred. One edit keeps P06 as a historical compatibility test.
+Phase C recorded 130 Rust and 160 Python single edits. Step 7 preparation adds two native recorder edits, bringing the register to 292. Each failed its named test in its recorded batch. Six families of decisions or proofs remain deferred. One edit keeps P06 as a historical compatibility test.
+
+The two additional controls and edits are under `step7_prep/rustPrep/`. The targeted runner `step7_prep/mutation.py` uses the recorder test only. The original 290 results belong to phase C.
 
 ## Reproduction
 
@@ -53,7 +55,9 @@ T denotes moq-transport/src, N denotes moq-native-ietf/src and Q denotes target/
 | sample_clock | Q/stats.rs:226 | `SAMPLE_CLOCK.with(&#124;c&#124; c.get().m…` → `None` | live_dual_role_and_ranges | rustC2 |
 | queue_accounting | T/session/wiring/meter.rs:108 | `p[0]+=writer;` → delete | live_dual_role_and_ranges | rustC3 |
 | observer_correlation | T/session/wiring/output.rs:71 | `raw::ConnectionStats::i1_poll(poll,` → `raw::ConnectionStats::i1_poll(0,` | live_dual_role_and_ranges | rustC0 |
-| failure_seal | T/i1/record.rs:153 | `if bytes.len()<=RESERVE` → `if false` | reserved_seal_on_consumer_failure | rustC1 |
+| failure_seal | T/i1/record.rs:167 | `if bytes.len()<=RESERVE` → `if false` | reserved_seal_on_consumer_failure | rustC1 |
+| pack_snapshot | T/i1/record.rs:61 | Start a new slot for every record | stalled_snapshot_and_sticky_queue_loss | rustPrep |
+| overflow_evidence | T/i1/record.rs:65 | Delete the queue loss marker | stalled_snapshot_and_sticky_queue_loss | rustPrep |
 | drain_commit | T/session/wiring.rs:340 | `self.drained(66)?;` → delete | live_dual_role_and_ranges | rustC2 |
 | terminal_evidence | T/session/wiring.rs:407 | `guard.2=true;` → `guard.2=false;` | live_dual_role_and_ranges | rustC3 |
 | fence_count | T/session/wiring.rs:248 | `let count=all.get(&alias).map_or(0,&#124;…` → `let count=0;` | live_dual_role_and_ranges | rustC0 |
