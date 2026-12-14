@@ -82,7 +82,11 @@ def picture(journal, pic, cutoff=O):
     required = [ages[t] for t in pic.required]
     selected = None if pic.selected is None else [ages[t] for t in pic.selected]
     p, a = quorum(required), ages["a"]
-    full = (Possibilities(tuple(span for token in pic.visuals for span in ages[token].ranges))
+    # With S lost, any possible base alone can witness success. Every legal
+    # nonempty S needs at least one such base, including at the timely cutoff.
+    # Empty S remains possible, so neither success nor an exact F is implied.
+    full = (Possibilities(tuple(span for token in pic.visuals if token.startswith("b")
+                                for span in ages[token].ranges))
             if selected is None else quorum(selected))
     if pic.orphaned:
         # Keep the injected selection visible, but it cannot complete a quorum.

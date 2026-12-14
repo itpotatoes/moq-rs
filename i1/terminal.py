@@ -31,6 +31,10 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
     last = 0
     done = None
     closed = joined = retired = cancelled = fence = outcome = False
+
+    def unfinished():
+        return bool(outstanding or pending or done is None or len(opened) != done)
+
     for seq, token in enumerate(events):
         match = re.fullmatch(r"([a-zA-Z_]+)(?:\((\d+)(?:\.\.(\d+))?\))?", token)
         require(match, "terminal token")
@@ -43,9 +47,17 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
             last = stamp
             if op in ("D", "read_at_D"):
                 require(stamp == drain, "D marker")
+            if stamp > drain and not fence:
+                # Snapshot before the first post-D transition, even when no
+                # explicit token separates the read from FIN or Done.
+                outcome |= unfinished()
+                fence = True
+            elif stamp <= drain and fence and op != "D":
+                faults.append("read_order" if op in ("read_at_D", "forward", "report")
+                              else "fence_order")
         elif op in ("D", "read_at_D"):
             stamp = drain
-        in_scope = not fence and (stamp is None or stamp <= drain)
+        in_scope = not fence if timestamps is None else stamp <= drain
         point = (stamp, seq, in_scope)
         if op in OPEN:
             if closed or retired or k in opened or k in suppressed:
@@ -61,7 +73,7 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
                 if op == "forward":
                     valid.add(k)
                 else:
-                    if fence:
+                    if fence and timestamps is None:
                         faults.append("read_order")
                     pending.add(k)
             elif op in ("partial", "raw"):
@@ -101,7 +113,7 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
             if fence:
                 faults.append("duplicate_fence")
             fence = True
-            outcome |= bool(outstanding or pending or done is None or len(opened) != done)
+            outcome |= unfinished()
         elif op == "unsubscribe":
             cancelled = outcome = True
         elif op == "last_viewer_cancel":
@@ -129,6 +141,8 @@ def terminal(route, events, count=420, *, timestamps=None, drain=D, audit=None):
             faults.append("lookup_failed")
         elif op != "task_ok":
             raise ValueError("terminal operation")
+    if timestamps is not None and not fence:
+        outcome |= unfinished()
     if done is not None and done != len(opened):
         faults.append("stream_count")
     if not retired or not joined or not closed:
