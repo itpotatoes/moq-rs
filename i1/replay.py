@@ -1,7 +1,7 @@
 """Offline decision and gate checks. No imports from the generator or controller."""
 from collections import Counter
 
-from i1.gate_replay import Source, ViewerReplay, reconcile
+from i1.gate_replay import Source, ViewerReplay, reconcile, tier
 from i1.common import D, TIMELY, g
 
 
@@ -229,6 +229,29 @@ def clone_flags(selected, freeze, anchor, complete, valid, logged, drain, cancel
     return faults
 
 
+def fixture_occupancy(ledger, planned, decisions, journal, errors):
+    """Sparse clones witness occupied tiles, never absence of other tiles.
+
+    An explicit ledger row or typed picture binds the replay. A small fixture
+    without either declares its occupancy on the decision input. All viewers
+    sharing that picture must agree, regardless of which clones they exercise.
+    """
+    masks = dict(ledger.get("occupied", {}))
+    pictures = {(v, k[0]) for v, k, _ in planned}
+    if journal is not None:
+        for p in journal.pictures:
+            if masks.setdefault(p.index, p.occupied) != p.occupied:
+                errors.append("occupancy")
+    for decision, _ in decisions:
+        for i, bits in enumerate(decision["rows"]):
+            if (decision["viewer"], i) in pictures and masks.setdefault(i, bits) != bits:
+                errors.append("occupancy")
+    for _, (i, layer), _ in planned:
+        if not 1 <= layer <= 32 or not masks.get(i, 0) & (1 << ((layer-1)//2)):
+            errors.append("occupancy")
+    return masks
+
+
 def audit_gates(script, observed, *, journal=None):
     """Bound replay of injected gate events. Only explicitly isolated §3.4
     gate fixtures can supply pre-frozen layers without decision evidence.
@@ -248,8 +271,10 @@ def audit_gates(script, observed, *, journal=None):
         planned = [(v,tuple(k),size) for v,k,size in ledger["clones"]]
         if Counter(planned) != Counter(catalogue):
             errors.append("clone_inventory")
+        occupied = fixture_occupancy(ledger, planned, decisions, journal, errors)
         for decision, records in decisions:
-            expected, flags = decision_versions(decision, records)
+            rows = [occupied.get(i, bits) for i, bits in enumerate(decision["rows"])]
+            expected, flags = decision_versions(dict(decision, rows=rows), records)
             errors.extend(flags)
             if (decision["run"], decision["t0"]) != (run, t0):
                 errors.append("run_identity")
@@ -326,6 +351,19 @@ def visual_inventory(ledger, table, phase, t0):
     return occupied, offers, planned
 
 
+def journal_opportunities(journal, ledger, planned):
+    """Check the whole episode, including nonanchor ticks and sealed extras."""
+    pictures = {(r["viewer"], r["index"]):r["occupied"] for r in ledger["pictures"]}
+    ticks = {(r["viewer"], r["index"]) for r in ledger["ticks"]}
+    members = {(v, i, layer) for v, keys in enumerate(planned) for i, layer in keys}
+    members.update((v, j, 0) for v, j in ticks)
+    actual = {(k.viewer, k.index, 0 if k.token == "a" else tier(k.token)) for k in journal.members}
+    return (len(journal.pictures) == len(pictures) and
+            {(p.viewer, p.index):p.occupied for p in journal.pictures} == pictures and
+            len(ledger["ticks"]) == len(ticks) == len(journal.ticks) == 3780 and
+            {(m.viewer, m.index) for m in journal.ticks} == ticks and actual == members)
+
+
 def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     """Combined §3.4 audit of the three-viewer Catalogue adapter.
 
@@ -338,6 +376,8 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     t0 = ledger["pictures"][0]["schedule_us"]
     occupied, offers, planned = visual_inventory(ledger, table, phase, t0)
     flags = []
+    if journal is not None and not journal_opportunities(journal, ledger, planned):
+        flags.append("journal_opportunities")
     scope = script.get("scope", {})
     covered = scope.get("kind") == "episode" and scope.get("covered") is True
     if (script["run"], script["t0"]) != (run, t0):

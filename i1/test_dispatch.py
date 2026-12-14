@@ -350,8 +350,8 @@ class Dispatch(unittest.TestCase):
                     action(logged["first_byte"],"write",n=1)
                 action(D-g(i)+1,"timer")
             joined = gates(catalogue, events)
-            joined["binding"] = dict(run=RUN, t0=T0, clones=tuple(catalogue)), decisions_to_bind
-            out = self.checked_gates(joined)
+            ledger = dict(run=RUN, t0=T0, clones=tuple(catalogue), occupied={i:mask(inp["occupied"])})
+            out = self.checked_binding(joined, ledger, decisions_to_bind)
             self.assertEqual(out["stores"],1)
             self.assertIsNone(out["final"][0]["state"]["open"])
             if "fast" in case:
@@ -380,6 +380,16 @@ class Dispatch(unittest.TestCase):
     def test_reverse_lookup(self):
         self.assertEqual(reconcile([1,2],[dict(key=1,selected=False,admit=None,open=None)],
                          [(1,"write"),(3,"receive")]),dict(unexpected=1,unexplained=1,missing=1))
+
+    def checked_binding(self, joined, ledger, decisions_to_bind):
+        joined["binding"] = ledger, decisions_to_bind
+        out = self.checked_gates(joined)
+        # Keep legal gate inputs and output fixed. Only the independent
+        # occupancy changes, so this must fail inside linked replay.
+        changed = dict(ledger, occupied={i:0 for i in ledger["occupied"]})
+        inconsistent = dict(joined, binding=(changed, decisions_to_bind))
+        self.assertIn("occupancy", audit_gates(inconsistent, out))
+        return out
 
     def test_catalogue(self):
         phase, masks, _ = truth()
