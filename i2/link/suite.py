@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from i1.common import digest, encode, integer, now, require
+from i1.guard import REAP_US
 from i1.launch import exclusive, immutable, sync
 from i2 import schema as c
 from .protocol import STAGES, WALL, READBACK, REQUEST, preflight
@@ -26,6 +27,12 @@ class Grant:
         return self.start+WALL
 
     @property
+    def work_deadline(self):
+        # W8 may require more headroom. Preserve at least the inherited
+        # supervisor reserve for termination, reaping and durable seals.
+        return self.deadline-REAP_US
+
+    @property
     def path(self):
         return self.root/self.attempt.slot.profile/str(self.attempt.number)
 
@@ -35,6 +42,7 @@ class Grant:
         require(re.fullmatch("[a-f0-9]{64}", self.permission) and
                 re.fullmatch("[a-f0-9]{64}", self.protocol), "grant hashes")
         require((self.attempt.number == 1) == (self.previous is None), "retry history")
+        require(self.previous is None or re.fullmatch("[a-f0-9]{64}", self.previous), "retry digest")
         return dict(root=str(self.root), attempt=self.attempt.as_dict(), protocol=self.protocol,
                     permission=self.permission, previous=self.previous, start=integer(self.start),
                     deadline=self.deadline, preflight=[REQUEST, READBACK])
@@ -49,8 +57,8 @@ def prior(grant):
         return
     first = grant.path.parent/"1"
     reserved = read(first/"reserved")
-    outcome = read(first/"outcome")
-    require(digest(encode(outcome)) == grant.previous and outcome["status"] == "failed"
+    outcome, completed = sealed(first, grant.previous)
+    require(outcome["status"] == "failed" and completed <= grant.start
             and outcome["safe"] is True and outcome["stop"] <= grant.start, "retry eligibility")
     binding = reserved["binding"]
     require(outcome["reservation"] == digest(encode(reserved)) and binding["root"] == str(grant.root)
@@ -99,29 +107,99 @@ def artifacts(path):
     return result
 
 
+CONTROLS = ("reserved", "started", "checked",
+            *(s+suffix for s in STAGES for suffix in (".intent", ".return")))
+
+
+def controls(path):
+    """The absent entries are part of the signed evidence, even on a crash."""
+    require(path.is_dir() and not path.is_symlink(), "suite directory")
+    require({p.name for p in path.iterdir()} <= {*CONTROLS, *STAGES, "outcome", "completion"},
+            "unexpected suite file")
+    result = {}
+    for name in CONTROLS:
+        p = path/name
+        require(not p.is_symlink(), "aliased control")
+        result[name] = digest(p.read_bytes()) if p.exists() else None
+    return result
+
+
+def history(grant, journal):
+    """Check the ordered control prefix independently of the UDP verdicts."""
+    path = grant.path
+    reserved = read(path/"reserved")
+    start = integer(reserved["at"], grant.start, grant.deadline-1)
+    expected = dict(binding=grant.binding(), at=start, event=grant.event(None, "reserved"),
+                    stages=[grant.event(s, "unstarted") for s in STAGES])
+    require(encode(reserved) == encode(expected), "reservation event or binding")
+    cursor = start
+    running = journal["started"] is not None
+    if running:
+        began = read(path/"started")
+        cursor = integer(began["at"], cursor, grant.deadline-1)
+        require(encode(began) == encode(dict(at=cursor, event=grant.event(None, "started"))), "start event")
+    for stage in STAGES:
+        if journal[stage+".intent"] is None:
+            require(journal[stage+".return"] is None, "return without intent")
+            running = False
+            continue
+        intent = read(path/(stage+".intent"))
+        cursor = integer(intent["at"], cursor, grant.work_deadline-1)
+        require(running and encode(intent) == encode(dict(at=cursor, event=grant.event(stage, "started"))), "stage intent")
+        if journal[stage+".return"] is None:
+            running = False
+            continue
+        returned = read(path/(stage+".return"))
+        cursor = integer(returned["at"], cursor, grant.deadline)
+        require(set(returned) == {"at", "error"} and
+                (returned["error"] is None or type(returned["error"]) is str), "stage return")
+    if journal["checked"] is not None:
+        require(journal["started"] is not None, "checked without start")
+        cursor = integer(read(path/"checked")["at"], cursor, grant.deadline)
+    return cursor
+
+
+def sealed(path, signed):
+    """The reviewed digest names the guard witness written after outcome fsync."""
+    require(not (path/"completion").is_symlink() and not (path/"outcome").is_symlink(), "aliased seal")
+    completion = read(path/"completion")
+    outcome = read(path/"outcome")
+    require(digest(encode(completion)) == signed and completion["outcome"] == digest(encode(outcome)),
+            "signed outcome")
+    require(outcome["controls"] == controls(path), "control history changed")
+    at = integer(completion["at"], outcome["stop"], outcome["guard"]["deadline"])
+    return outcome, at
+
+
 def evaluate(grant, hashes, start):
-    """Re-evaluate all four stages even on damage. No summary is a substitute for replay."""
+    """Grade all four directories independently, including an interrupted capture."""
     results, processes, inodes = {}, set(), set()
     for stage in STAGES:
         files = hashes[stage]
-        if files is None:
+        intent_file = grant.path/(stage+".intent")
+        returned = grant.path/(stage+".return")
+        if not intent_file.exists() and not files:
             results[stage] = dict(status="unstarted")
             continue
+        finished = returned.exists()
         try:
-            intent = read(grant.path/(stage+".intent"))
+            intent = read(intent_file)
             require(intent["event"] == grant.event(stage, "started"), "stage intent")
             data = verify_stage(grant.path/stage, grant.attempt, stage, grant.protocol, files)
-            require(start <= data.trace.start and grant.start <= integer(intent["at"]) <= data.trace.start
-                    and data.stopped <= grant.deadline, "stage wall/order")
+            stop = read(returned)["at"] if finished else grant.deadline
+            require(start <= integer(intent["at"]) <= data.first_arm <= data.trace.start
+                    and data.stopped <= stop <= grant.deadline, "stage wall/order")
             require(data.process not in processes and not inodes.intersection(data.inodes), "reused proxy/socket")
             processes.add(data.process)
             inodes.update(data.inodes)
             start = data.stopped
             status = "failed" if data.trace.faults else "pending" if data.trace.pending else "passed"
-            results[stage] = dict(status=status, intent=digest(encode(intent)), summary=digest(encode(data.summary())), stop=start,
+            if finished and read(returned)["error"] is not None:
+                status = "failed"
+            results[stage] = dict(status=status, summary=digest(encode(data.summary())), stop=start,
                                   fault_count=len(data.trace.faults), pending=data.trace.pending)
         except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, RecursionError) as exc:
-            results[stage] = dict(status="failed", error=str(exc)[:256])
+            results[stage] = dict(status="failed" if finished else "interrupted", error=str(exc)[:256])
     return results
 
 
@@ -133,11 +211,8 @@ def status_of(grades, failures, safe):
 
 
 def conduct(grant, capture, safe, *, clock=now):
-    """Only the holder of a new reservation may start. Re-entry cannot resume a fragment.
-
-    capture(stage, directory, deadline_us) must reap the stage, fail by exception
-    and preserve partial files. safe() includes permission, veto, resource and
-    child checks. W8 fences dead workers independently, then calls settle.
+    """W8 rechecks the same permission and work deadline at each actual spawn.
+    capture(stage, directory, work_deadline_us) reaps before returning.
     """
     path = grant.path
     reserved = read(path/"reserved")
@@ -150,57 +225,89 @@ def conduct(grant, capture, safe, *, clock=now):
         if not safe():
             failures["safety"] = "veto or unsafe continuation"
             break
-        if clock() >= grant.deadline:
+        if clock() >= grant.work_deadline:
+            failures["safety"] = "cleanup reserve"
             break
         (path/stage).mkdir()
         intent = clock()
-        if intent >= grant.deadline:
+        if intent >= grant.work_deadline:
             failures["safety"] = "expired stage guard"
             break
         immutable(path/(stage+".intent"), dict(at=intent, event=grant.event(stage, "started")))
+        if not safe() or clock() >= grant.work_deadline:
+            failures["safety"] = "permission or clock expired during intent"
+            break
         try:
-            capture(stage, path/stage, grant.deadline)
+            capture(stage, path/stage, grant.work_deadline)
         except Exception as exc:
             failures[stage] = str(exc)[:256]
+        returned = clock()
+        immutable(path/(stage+".return"), dict(at=returned, error=failures.get(stage)))
+        if returned >= grant.work_deadline:
+            failures["safety"] = "stage overran cleanup reserve"
+            break
     hashes = artifacts(path)
+    journal = controls(path)
     grades = evaluate(grant, hashes, began)
     checked = clock()
     require(began <= checked <= grant.deadline, "verification wall")
-    immutable(path/"checked", dict(at=checked, grades=grades, artifacts=hashes, failures=failures))
+    immutable(path/"checked", dict(at=checked, grades=grades, artifacts=hashes, failures=failures,
+                                   controls=journal))
 
 
 def settle(grant, guard, *, clock=now):
-    """Seal once under W8's outer guard. Preserve interruptions, never synthesize a pass."""
+    """W8 seals once after reap. A missed final guard check yields no signable digest."""
     path = grant.path
     reserved = read(path/"reserved")
     require(reserved["binding"] == grant.binding() and not (path/"outcome").exists(), "reservation mismatch")
+    journal = controls(path)
+    cursor = history(grant, journal)
     hashes = artifacts(path)
     inventory_ok = not any(files and "inventory_error" in files for files in hashes.values())
-    failures = {}
-    grades = {s: dict(status="unstarted" if hashes[s] is None else "failed") for s in STAGES}
+    # mkdir may precede a crash before intent fsync. No stage may write
+    # evidence in that gap, or claim the supervisor's cleanup reserve.
+    for s in STAGES:
+        if hashes[s] and journal[s+".intent"] is None:
+            inventory_ok = False
+        if journal[s+".return"] and read(path/(s+".return"))["at"] >= grant.work_deadline:
+            inventory_ok = False
     safe = (guard["action"] == grant.permission and guard["start"] == grant.start
             and guard["deadline"] == grant.deadline and guard["reaped"] is True
             and guard["ports_free"] is True and guard["no_veto"] is True and guard["safe"] is True)
-    if (path/"checked").exists():
+    if journal["checked"] is not None:
         checked = read(path/"checked")
-        require(hashes == checked["artifacts"], "stage changed before seal")
+        require(hashes == checked["artifacts"] and dict(journal, checked=None) == checked["controls"],
+                "stage changed before seal")
         grades, failures = checked["grades"], checked["failures"]
-        if any(g.get("stop", 0) > checked["at"] for g in grades.values()):
-            failures["order"] = "stage after verification"
     else:
-        failures["interrupted"] = "unfinished suite"
+        failures = {"interrupted": "unfinished suite"}
+        grades = evaluate(grant, hashes, reserved["at"])
+        for s in STAGES:
+            if journal[s+".return"]:
+                error = read(path/(s+".return"))["error"]
+                if error is not None:
+                    failures[s] = error
     if type(guard["exit"]) is not int or guard["exit"] != 0:
         failures["worker"] = "abnormal exit"
     stop = clock()
-    safe = safe and inventory_ok and "safety" not in failures and reserved["at"] <= stop <= grant.deadline
+    verified = cursor if journal["checked"] else stop
+    if any(g.get("stop", 0) > verified for g in grades.values()):
+        failures["order"] = "stage after verification"
+    safe = safe and inventory_ok and "safety" not in failures and cursor <= stop <= grant.deadline
     status = status_of(grades, failures, safe)
     events = []
     for s in STAGES:
         state = "failed" if s in failures else grades[s]["status"]
-        events.append(grant.event(s, "started" if state == "pending" else state, digest(encode(hashes[s]))))
-    return immutable(path/"outcome", dict(status=status, safe=safe, stop=stop, guard=guard,
-                     reservation=digest(encode(reserved)), artifacts=hashes, grades=grades,
-                     failures=failures, stages=events))
+        events.append(grant.event(s, "started" if state in ("pending", "interrupted") else state,
+                                  digest(encode(hashes[s]))))
+    outcome = immutable(path/"outcome", dict(status=status, safe=safe, stop=stop, guard=guard,
+                        reservation=digest(encode(reserved)), controls=journal, artifacts=hashes,
+                        grades=grades, failures=failures, stages=events))
+    completed = clock()
+    require(stop <= completed <= grant.deadline, "outcome seal wall")
+    signed = immutable(path/"completion", dict(outcome=outcome, at=completed))
+    require(completed <= clock() <= grant.deadline, "completion seal wall")
+    return signed
 
 
 def handoff(grant, signed_outcome, review_sha256):
@@ -210,12 +317,13 @@ def handoff(grant, signed_outcome, review_sha256):
     prior(grant)
     path = grant.path
     require(not (path.parent/"2").exists() or grant.attempt.number == 2, "superseded try")
-    reserved, started, checked, result = (read(path/name) for name in ("reserved", "started", "checked", "outcome"))
-    require(digest(encode(result)) == signed_outcome and result["status"] == "passed" and result["safe"] is True
-            and not result["failures"] and not checked["failures"], "signed outcome")
-    require(reserved["binding"] == binding and digest(encode(reserved)) == result["reservation"]
-            and grant.start <= reserved["at"] <= started["at"] <= checked["at"] <= result["stop"] <= grant.deadline,
-            "handoff wall/binding")
+    result, _ = sealed(path, signed_outcome)
+    require(result["status"] == "passed" and result["safe"] is True and not result["failures"], "signed outcome")
+    reserved, started, checked = (read(path/name) for name in ("reserved", "started", "checked"))
+    require(digest(encode(reserved)) == result["reservation"], "handoff reservation")
+    require(history(grant, result["controls"]) <= result["stop"] <= grant.deadline
+            and not checked["failures"] and all(result["controls"][s+".return"] for s in STAGES),
+            "handoff history")
     guard = result["guard"]
     expected = dict(action=grant.permission, start=grant.start, deadline=grant.deadline, exit=0,
                     reaped=True, ports_free=True, no_veto=True, safe=True)
@@ -227,6 +335,6 @@ def handoff(grant, signed_outcome, review_sha256):
     require(files == checked["artifacts"] == result["artifacts"] and grades == result["grades"] == checked["grades"]
             and all(row["status"] == "passed" and row["stop"] <= checked["at"] for row in grades.values()),
             "independent stage verification")
-    return dict(version="mv.i2.handoff.1", binding=binding, outcome=signed_outcome, review=review_sha256,
+    return dict(version="mv.i2.handoff.2", binding=binding, outcome=signed_outcome, review=review_sha256,
                 service=next(s.as_dict() for s in c.SERVICES if s.profile == grant.attempt.slot.profile),
                 event=grant.event(None, "handoff", signed_outcome))

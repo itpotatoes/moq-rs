@@ -91,6 +91,11 @@ impl Socket {
         send_datagram(self.index,self.ports,side,data,|buf,addr|self.sock.send_to(buf,addr))
     }
     pub fn read(&self)->Result<Read>{
+        Self::receive_message(self.ports,self.index,
+            |msg|unsafe{libc::recvmsg(self.sock.as_raw_fd(),msg,0)},now)
+    }
+    fn receive_message(ports:[u16;3],index:usize,recv:impl FnOnce(&mut libc::msghdr)->isize,
+                       clock:impl FnOnce()->u64)->Result<Read>{
         // MSG_TRUNC rejects datagrams larger than the bucket on either path.
         let mut data=[0u8;4096];
         unsafe {
@@ -104,7 +109,7 @@ impl Socket {
             msg.msg_iovlen=1;
             msg.msg_control=ancillary.as_mut_ptr().cast();
             msg.msg_controllen=mem::size_of_val(&ancillary);
-            let n=libc::recvmsg(self.sock.as_raw_fd(),&mut msg,0);
+            let n=recv(&mut msg);
             if n<0 {
                 let e=io::Error::last_os_error();
                 return match e.kind(){
@@ -113,6 +118,8 @@ impl Socket {
                     _=>Err(e.into())
                 };
             }
+            // Capture immediately on success, before validation, lookup or copying.
+            let at=clock();
             ensure!(addr.sin_family as i32==libc::AF_INET,"address family");
             let mut loss=0;
             let mut c=libc::CMSG_FIRSTHDR(&msg);
@@ -125,8 +132,8 @@ impl Socket {
             }
             let peer=u16::from_be(addr.sin_port);
             validate(msg.msg_flags,addr.sin_addr.s_addr.to_ne_bytes(),loss)?;
-            let side=source(self.ports,self.index,peer)?;
-            Ok(Read::Packet(side,data[..n as usize].to_vec()))
+            let side=source(ports,index,peer)?;
+            Ok(Read::Packet(side,data[..n as usize].to_vec(),at))
         }
     }
 }
@@ -183,11 +190,42 @@ mod tests{
         assert!(validate(0,[127,0,0,2],0).is_err());
     }
     #[test]
+    fn receive_boundary(){
+        // Fill the same sockaddr, iovec and ancillary buffer used with recvmsg.
+        // Even invalid returns must be dated before ancillary parsing.
+        for (loss,short) in [(0u32,false),(1,false),(0,true)] {
+            let sampled=std::cell::Cell::new(false);
+            let result=Socket::receive_message([47810,47811,47812],2,|msg| unsafe {
+                let addr=&mut *msg.msg_name.cast::<libc::sockaddr_in>();
+                addr.sin_family=libc::AF_INET as _;
+                addr.sin_addr.s_addr=u32::from_ne_bytes([127,0,0,1]);
+                addr.sin_port=47811u16.to_be();
+                std::ptr::copy_nonoverlapping([19u8,20,21].as_ptr(),(*msg.msg_iov).iov_base.cast(),3);
+                msg.msg_controllen=libc::CMSG_SPACE(4) as usize;
+                let c=libc::CMSG_FIRSTHDR(msg);
+                (*c).cmsg_level=libc::SOL_SOCKET;
+                (*c).cmsg_type=libc::SO_RXQ_OVFL;
+                (*c).cmsg_len=libc::CMSG_LEN(if short {3}else{4}) as usize;
+                std::ptr::write_unaligned(libc::CMSG_DATA(c).cast::<u32>(),loss);
+                3
+            },||{sampled.set(true);499999});
+            assert!(sampled.get());
+            if loss>0 || short {assert!(result.is_err());}
+            else if let Ok(Read::Packet(side,data,rx))=result {
+                assert_eq!((side,data,rx),(1,vec![19,20,21],499999));
+            } else {panic!("missing receipt");}
+        }
+    }
+    #[test]
     fn empty_loopback_fd(){
         // No traffic and no host changes. A small host limit is preflight-blocked.
         assert_eq!(REQUEST,4194304);
         let sock=Socket::bind([0;3],2);
-        if let Err(e)=&sock {assert!(e.to_string().contains("socket arm"));return;}
+        if let Err(e)=&sock {
+            assert!(e.to_string().contains("socket arm"));
+            eprintln!("UNAVAILABLE: actual socket arm, poll and finish: {e}");
+            return;
+        }
         let mut s=sock.unwrap();
         assert_eq!(s.arm.requested,4_194_304);
         assert_eq!(s.arm.overflow,1);

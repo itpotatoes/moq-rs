@@ -22,7 +22,8 @@ def attempt(profile=STEP, number=1, media=False):
     if media:
         slot = (c.Slot(c.Fixture.PRESSURE, None, profile, None, None) if profile == c.Profile.PRESSURE
                 else c.Slot(c.Fixture.CONCURRENT, c.Arm.FULL, profile, c.Speed.V1, None))
-    return c.Attempt(slot, number, RUN if number == 1 else "0123456789abcdef", "d"*64)
+    run = "000000001234abcd" if media else RUN if number == 1 else "0123456789abcdef"
+    return c.Attempt(slot, number, run, "d"*64)
 
 
 def grant(path, profile=STEP, number=1, previous=None, start=20_000_000):

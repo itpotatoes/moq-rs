@@ -57,7 +57,7 @@ impl Plan {
 #[derive(Debug,Serialize,Clone,PartialEq,Eq)]
 #[serde(rename_all="lowercase")]
 pub enum Op {
-    Input(u64,u64,usize,u64,usize,usize,usize,bool), // decision,receipt,side,id,len,before,after,drop
+    Input(u64,u64,usize,u64,usize,usize,usize,u64,bool), // decision,receipt,side,id,len,before,after,admission,drop
     Debit(u64,u64,usize,usize,u64,u64,u64), // at,id,before,after,credit,eligible,rate
     Send(u64,u64,usize,u64,usize,u64), // decision,return,side,id,len,due
     Edge(u64,u64,u64,usize,u64), // applied,planned,new rate,backlog,credit at edge
@@ -69,7 +69,7 @@ pub enum Op {
 #[serde(rename_all="lowercase")]
 pub enum Wake { Input, Timer, Interrupt, Recheck }
 
-pub enum Read { Empty, Interrupted, Packet(usize,Vec<u8>) }
+pub enum Read { Empty, Interrupted, Packet(usize,Vec<u8>,u64) }
 pub trait Port {
     fn now(&self)->u64;
     fn receive(&mut self)->Result<Read>;
@@ -138,6 +138,11 @@ impl Bucket {
     }
 }
 
+fn live(t:u64,watchdog:u64)->Result<u64>{
+    ensure!(t<watchdog,"proxy watchdog");
+    Ok(t)
+}
+
 /// W8 supplies a nonblocking generation/stop callback. True means both
 /// senders have been fenced. Drain queued, propagated and unread input first.
 pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
@@ -152,9 +157,8 @@ pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
     let (mut queued,mut seq,mut eligible)=(0,0,None);
     let mut closing=false;
     loop {
-        closing |= fenced(io.now())?;
-        let t=io.now();
-        ensure!(t<watchdog,"proxy watchdog");
+        closing |= fenced(live(io.now(),watchdog)?)?;
+        let t=live(io.now(),watchdog)?;
         if let Some(&(edge,rate))=bucket.steps.front(){
             if edge<=t {
                 bucket.fill(edge);
@@ -184,17 +188,20 @@ pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
         if let Some((due,side))=next.filter(|(due,_)|*due<=t) {
             let path=&mut flight[side];
             let (_,packet)=path.pending.pop_front().unwrap();
+            live(io.now(),watchdog)?;
             let n=io.send(side,&packet.data)?;
-            let sent=io.now();
+            let sent=live(io.now(),watchdog)?;
             ensure!(n==packet.data.len(),"short send");
             path.bytes-=n;
             journal.append(Op::Send(t,sent,side,packet.id,n,due),&mut emit)?;
             continue;
         }
+        live(io.now(),watchdog)?;
         let read=io.receive()?;
-        let rx=io.now();
+        let returned=live(io.now(),watchdog)?;
         match read {
-            Read::Packet(side,data)=>{
+            Read::Packet(side,data,rx)=>{
+                ensure!(t<=rx && rx<=returned,"receipt clock");
                 let n=data.len();
                 ensure!(side<2 && (1..=4096).contains(&n),"invalid datagram");
                 seq+=1;
@@ -207,9 +214,11 @@ pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
                     bucket.fill(edge);
                     bucket.rate=rate;
                     bucket.steps.pop_front();
-                    journal.append(Op::Edge(rx,edge,rate,queued,bucket.credit),&mut emit)?;
+                    let applied=live(io.now(),watchdog)?;
+                    journal.append(Op::Edge(applied,edge,rate,queued,bucket.credit),&mut emit)?;
                 }
                 bucket.fill(rx);
+                let admission=live(io.now(),watchdog)?;
                 let p=Packet{id,data};
                 if side==1 {flight[1].push(rx,p)?;}
                 else if !drop {
@@ -217,19 +226,24 @@ pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
                     queued+=n;
                     fifo.push_back(p);
                 }
-                journal.append(Op::Input(t,rx,side,id,n,before,if side==0{queued}else{0},drop),&mut emit)?;
+                journal.append(Op::Input(t,rx,side,id,n,before,if side==0{queued}else{0},admission,drop),&mut emit)?;
                 continue;
             }
-            Read::Interrupted=>{journal.append(Op::Interrupt(t,rx),&mut emit)?;continue;}
+            Read::Interrupted=>{journal.append(Op::Interrupt(t,returned),&mut emit)?;continue;}
             Read::Empty=>(),
         }
         if closing && queued==0 && next.is_none() {
-            journal.append(Op::Done(t,rx),&mut emit)?;
+            journal.append(Op::Done(t,returned),&mut emit)?;
+            live(io.now(),watchdog)?;
             return Ok(());
         }
-        let decision=io.now();
+        let decision=live(io.now(),watchdog)?;
         let request=bucket.deadline(decision,eligible,&flight);
+        // Never program a shorter service wake to fit the supervisor's wall.
+        // If this wait would consume it, abort before sleeping.
+        live(request,watchdog)?;
         let (check,timeout,returned,cause)=io.poll(request)?;
+        live(returned,watchdog)?;
         journal.append(Op::Poll(t,decision,request,check,timeout,returned,cause),&mut emit)?;
     }
 }
@@ -260,7 +274,7 @@ mod tests {
         assert_eq!((journal.attempted[1],journal.persisted[1]),(1,0));
         let u=u64::MAX;
         let wide=[Op::Poll(u,u,u,u,u,u,Wake::Interrupt),
-                  Op::Input(u,u,1,u,4096,262144,262144,false),
+                  Op::Input(u,u,1,u,4096,262144,262144,u,false),
                   Op::Debit(u,u,262144,262144,u,u,u)];
         for row in wide {assert!(serde_json::to_vec(&(u,row)).unwrap().len()<256);}
     }

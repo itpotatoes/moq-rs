@@ -572,18 +572,18 @@
     {
       "id": "w6_watchdog",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 157,
+      "line": 142,
       "matches": 1,
       "occurrence": 0,
       "before": "ensure!(t<watchdog",
-      "after": "ensure!(t<watchdog+10_000",
+      "after": "ensure!(t<=watchdog",
       "control_keys": "i2_proxy",
-      "assertion": "limits_and_failures",
+      "assertion": "watchdog_crossings",
       "reason": "watchdog",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "limits_and_failures",
+        "witness": "watchdog_crossings",
         "input_or_action": "watchdog",
         "direction": "both",
         "viewer": "v0",
@@ -599,7 +599,7 @@
     {
       "id": "w6_edge_apply",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 161,
+      "line": 165,
       "matches": 2,
       "occurrence": 0,
       "before": "bucket.rate=rate;",
@@ -626,7 +626,7 @@
     {
       "id": "w6_edge_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 163,
+      "line": 167,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Edge(t,edge,rate,queued,bucket.credit)",
@@ -653,7 +653,7 @@
     {
       "id": "w6_whole_debit",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 173,
+      "line": 177,
       "matches": 1,
       "occurrence": 0,
       "before": "bucket.credit-=cost;",
@@ -680,7 +680,7 @@
     {
       "id": "w6_debit_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 178,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Debit(t,id,before,queued,bucket.credit",
@@ -707,7 +707,7 @@
     {
       "id": "w6_fifo_order",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 218,
+      "line": 227,
       "matches": 1,
       "occurrence": 0,
       "before": "fifo.push_back(p)",
@@ -734,7 +734,7 @@
     {
       "id": "w6_head_recompute",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 216,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "eligible=Some(bucket.eligible(n))",
@@ -761,7 +761,7 @@
     {
       "id": "w6_propagation_order",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 186,
+      "line": 190,
       "matches": 1,
       "occurrence": 0,
       "before": "path.pending.pop_front()",
@@ -788,7 +788,7 @@
     {
       "id": "w6_socket_send",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 187,
+      "line": 192,
       "matches": 1,
       "occurrence": 0,
       "before": "io.send(side,&packet.data)?",
@@ -815,7 +815,7 @@
     {
       "id": "w6_send_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 191,
+      "line": 196,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Send(t,sent,side,packet.id,n,due)",
@@ -842,7 +842,7 @@
     {
       "id": "w6_oversize",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 199,
+      "line": 206,
       "matches": 1,
       "occurrence": 0,
       "before": "1..=4096",
@@ -869,7 +869,7 @@
     {
       "id": "w6_drop_tail",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 203,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "queued+n>plan.limit",
@@ -896,7 +896,7 @@
     {
       "id": "w6_reverse_service",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 214,
+      "line": 223,
       "matches": 1,
       "occurrence": 0,
       "before": "flight[1].push(rx,p)?",
@@ -923,7 +923,7 @@
     {
       "id": "w6_input_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 220,
+      "line": 229,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Input(t,rx,side,id,n,before",
@@ -950,10 +950,10 @@
     {
       "id": "w6_drain_signal",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 155,
+      "line": 160,
       "matches": 1,
       "occurrence": 0,
-      "before": "closing |= fenced(io.now())?",
+      "before": "closing |= fenced(live(io.now(),watchdog)?)?",
       "after": "closing = true",
       "control_keys": "i2_proxy",
       "assertion": "limits_and_failures",
@@ -977,11 +977,11 @@
     {
       "id": "w6_drain_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 227,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
-      "before": "journal.append(Op::Done(t,rx),&mut emit)?;",
-      "after": "let _ = rx;",
+      "before": "journal.append(Op::Done(t,returned),&mut emit)?;",
+      "after": "let _ = returned;",
       "control_keys": "i2_proxy",
       "assertion": "synthetic_suites",
       "reason": "drain evidence",
@@ -1004,7 +1004,7 @@
     {
       "id": "w6_poll_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 233,
+      "line": 247,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Poll(t,decision,request,check,timeout,returned,cause)",
@@ -1265,7 +1265,7 @@
     {
       "id": "w6_endpoint_write",
       "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
-      "line": 67,
+      "line": 68,
       "matches": 1,
       "occurrence": 0,
       "before": "io.write(side,&data)?",
@@ -1291,7 +1291,7 @@
     {
       "id": "w6_tx_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
-      "line": 70,
+      "line": 72,
       "matches": 1,
       "occurrence": 0,
       "before": "emit(Observation::Tx(id,side,n,scheduled,start,last))?;",
@@ -1317,7 +1317,7 @@
     {
       "id": "w6_rx_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
-      "line": 85,
+      "line": 89,
       "matches": 1,
       "occurrence": 0,
       "before": "emit(Observation::Rx(id,side,data.len(),at))?;",
@@ -1343,7 +1343,7 @@
     {
       "id": "w6_endpoint_drain",
       "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
-      "line": 75,
+      "line": 77,
       "matches": 1,
       "occurrence": 0,
       "before": "t>=last+160_000",
@@ -1531,7 +1531,7 @@
     {
       "id": "w6_immediate_recheck",
       "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
-      "line": 140,
+      "line": 147,
       "matches": 1,
       "occurrence": 0,
       "before": "0,check,Wake::Recheck",
@@ -1558,7 +1558,7 @@
     {
       "id": "w6_poll_timeout",
       "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
-      "line": 141,
+      "line": 148,
       "matches": 1,
       "occurrence": 0,
       "before": "let wait=request-check;",
@@ -1585,7 +1585,7 @@
     {
       "id": "w6_timer_expiration",
       "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
-      "line": 146,
+      "line": 153,
       "matches": 1,
       "occurrence": 0,
       "before": "0=>Wake::Timer",
@@ -1720,7 +1720,7 @@
     {
       "id": "w6_drain_ack",
       "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
-      "line": 75,
+      "line": 77,
       "matches": 1,
       "occurrence": 0,
       "before": "&& drain()?",
@@ -1759,6 +1759,595 @@
         "check_class": "engineering_acceptance",
         "witness": "endpoint_actions",
         "input_or_action": "size marker",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_watchdog_fence",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 160,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "closing |= fenced(live(io.now(),watchdog)?)?",
+      "after": "closing |= fenced(io.now())?",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "watchdog fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "watchdog fence",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_receive",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 199,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live(io.now(),watchdog)?;\n        let read",
+      "after": "let read",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "watchdog receive",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "watchdog receive",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_send",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 191,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live(io.now(),watchdog)?;\n            let n=io.send",
+      "after": "let n=io.send",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "watchdog send",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "watchdog send",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_sent",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 193,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let sent=live(io.now(),watchdog)?",
+      "after": "let sent=io.now()",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "watchdog sent",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "watchdog sent",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_done",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 237,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live(io.now(),watchdog)?;\n            return Ok(())",
+      "after": "return Ok(())",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "watchdog done",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "watchdog done",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_raw_receipt_bounds",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 204,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "t<=rx && rx<=returned",
+      "after": "true",
+      "control_keys": "i2_proxy",
+      "assertion": "proxy_guard_boundaries",
+      "reason": "raw receipt bounds",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "proxy_guard_boundaries",
+        "input_or_action": "raw receipt bounds",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_sleep",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 244,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live(request,watchdog)?;",
+      "after": "",
+      "control_keys": "i2_proxy",
+      "assertion": "limits_and_failures",
+      "reason": "watchdog sleep",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "limits_and_failures",
+        "input_or_action": "watchdog sleep",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_watchdog_poll",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 246,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "live(returned,watchdog)?;",
+      "after": "",
+      "control_keys": "i2_proxy",
+      "assertion": "watchdog_crossings",
+      "reason": "watchdog poll",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "watchdog_crossings",
+        "input_or_action": "watchdog poll",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_raw_receipt",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 203,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Read::Packet(side,data,rx)=>{",
+      "after": "Read::Packet(side,data,_)=>{let rx=returned;",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_and_fresh_timer",
+      "reason": "raw receipt",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_and_fresh_timer",
+        "input_or_action": "raw receipt",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_admission_time",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 229,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "},admission,drop)",
+      "after": "},rx,drop)",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_and_fresh_timer",
+      "reason": "admission time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_and_fresh_timer",
+        "input_or_action": "admission time",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_crossing_edge",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 218,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Op::Edge(applied,edge",
+      "after": "Op::Edge(rx,edge",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_and_fresh_timer",
+      "reason": "crossing edge",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_and_fresh_timer",
+        "input_or_action": "crossing edge",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_fresh_timer",
+      "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+      "line": 240,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let decision=live(io.now(),watchdog)?;",
+      "after": "let decision=t;",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_and_fresh_timer",
+      "reason": "fresh timer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_and_fresh_timer",
+        "input_or_action": "fresh timer",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_rx_return_clock",
+      "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+      "line": 122,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let at=clock();",
+      "after": "let at=0;",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_boundary",
+      "reason": "rx return clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_boundary",
+        "input_or_action": "rx return clock",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_rx_ancillary",
+      "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+      "line": 129,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "loss |= std::ptr::read_unaligned(libc::CMSG_DATA(c).cast::<u32>());",
+      "after": "loss=0;",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_boundary",
+      "reason": "rx ancillary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_boundary",
+        "input_or_action": "rx ancillary",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_rx_control_length",
+      "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+      "line": 128,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(*c).cmsg_len>=libc::CMSG_LEN(4) as usize",
+      "after": "true",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_boundary",
+      "reason": "rx control length",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_boundary",
+        "input_or_action": "rx control length",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_rx_peer",
+      "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+      "line": 135,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let side=source(ports,index,peer)?;",
+      "after": "let side=0;",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_boundary",
+      "reason": "rx peer",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_boundary",
+        "input_or_action": "rx peer",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_rx_data",
+      "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+      "line": 136,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "data[..n as usize].to_vec()",
+      "after": "data[..1].to_vec()",
+      "control_keys": "i2_proxy",
+      "assertion": "receive_boundary",
+      "reason": "rx data",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "receive_boundary",
+        "input_or_action": "rx data",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_endpoint_clock",
+      "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
+      "line": 87,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let id=marker(&data,side)?;",
+      "after": "let at=io.now();let id=marker(&data,side)?;",
+      "control_keys": "i2_proxy",
+      "assertion": "endpoint_boundaries",
+      "reason": "endpoint clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "endpoint_boundaries",
+        "input_or_action": "endpoint clock",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_endpoint_tx_guard",
+      "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
+      "line": 67,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "start<deadline",
+      "after": "true",
+      "control_keys": "i2_proxy",
+      "assertion": "endpoint_boundaries",
+      "reason": "endpoint tx guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "endpoint_boundaries",
+        "input_or_action": "endpoint tx guard",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_endpoint_tx_return",
+      "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
+      "line": 70,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "last<deadline",
+      "after": "true",
+      "control_keys": "i2_proxy",
+      "assertion": "endpoint_boundaries",
+      "reason": "endpoint tx return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "endpoint_boundaries",
+        "input_or_action": "endpoint tx return",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_endpoint_rx_guard",
+      "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
+      "line": 80,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "io.now()<deadline,\"RX wall\"",
+      "after": "true,\"RX wall\"",
+      "control_keys": "i2_proxy",
+      "assertion": "endpoint_boundaries",
+      "reason": "endpoint rx guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "endpoint_boundaries",
+        "input_or_action": "endpoint rx guard",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_endpoint_rx_return",
+      "path": "skew-moq-spike/src/bin/i2_proxy/probes.rs",
+      "line": 82,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "io.now()<deadline,\"RX return wall\"",
+      "after": "true,\"RX return wall\"",
+      "control_keys": "i2_proxy",
+      "assertion": "endpoint_actions",
+      "reason": "endpoint rx return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "endpoint_actions",
+        "input_or_action": "endpoint rx return",
         "direction": "both",
         "viewer": "v0",
         "interval": "setup_through_shutdown",
@@ -2136,7 +2725,7 @@
     {
       "id": "w6_source_inventory",
       "path": "i2/link/protocol.py",
-      "line": 87,
+      "line": 89,
       "matches": 1,
       "occurrence": 0,
       "before": "sources=pins",
@@ -2162,7 +2751,7 @@
     {
       "id": "w6_wrapper_hash",
       "path": "i2/link/protocol.py",
-      "line": 86,
+      "line": 88,
       "matches": 1,
       "occurrence": 0,
       "before": "wrapper=file_sha(wrapper)",
@@ -2431,7 +3020,7 @@
     {
       "id": "w6_classify_idle",
       "path": "i2/link/replay.py",
-      "line": 245,
+      "line": 250,
       "matches": 1,
       "occurrence": 0,
       "before": "\"timer\" if active else \"idle\"",
@@ -2539,18 +3128,18 @@
     {
       "id": "w6_clock_order",
       "path": "i2/link/replay.py",
-      "line": 147,
+      "line": 148,
       "matches": 1,
       "occurrence": 0,
       "before": "lower <= at <= t0+WALL",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "clock order",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "clock order",
         "direction": "both",
         "viewer": "v0",
@@ -2566,18 +3155,18 @@
     {
       "id": "w6_priority_order",
       "path": "i2/link/replay.py",
-      "line": 169,
+      "line": 174,
       "matches": 1,
       "occurrence": 0,
       "before": "if priority[0] <= at:",
       "after": "if priority[0] < at:",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "priority order",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "priority order",
         "direction": "both",
         "viewer": "v0",
@@ -2596,15 +3185,15 @@
       "line": 151,
       "matches": 1,
       "occurrence": 0,
-      "before": "edges[0] == [planned, new]",
-      "after": "True",
+      "before": "and planned <= at and backlog == queued,",
+      "after": "and planned <= at,",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_edge",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
       "reason": "edge backlog",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_edge",
+        "witness": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
         "input_or_action": "edge backlog",
         "direction": "both",
         "viewer": "v0",
@@ -2647,7 +3236,7 @@
     {
       "id": "w6_edge_service",
       "path": "i2/link/replay.py",
-      "line": 207,
+      "line": 212,
       "matches": 1,
       "occurrence": 0,
       "before": "at-waiting_edge > 5000",
@@ -2701,18 +3290,18 @@
     {
       "id": "w6_edge_presence",
       "path": "i2/link/replay.py",
-      "line": 167,
+      "line": 168,
       "matches": 1,
       "occurrence": 0,
       "before": "not edges or edges[0][0] > at",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_edge",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
       "reason": "edge presence",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_edge",
+        "witness": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
         "input_or_action": "edge presence",
         "direction": "both",
         "viewer": "v0",
@@ -2728,18 +3317,18 @@
     {
       "id": "w6_packet_bound",
       "path": "i2/link/replay.py",
-      "line": 174,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "size <= BUCKET",
       "after": "size <= BUCKET+1",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "packet bound",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "packet bound",
         "direction": "both",
         "viewer": "v0",
@@ -2755,18 +3344,18 @@
     {
       "id": "w6_packet_uniqueness",
       "path": "i2/link/replay.py",
-      "line": 175,
+      "line": 180,
       "matches": 1,
       "occurrence": 0,
       "before": "packet not in seen",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "packet uniqueness",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "packet uniqueness",
         "direction": "both",
         "viewer": "v0",
@@ -2782,18 +3371,18 @@
     {
       "id": "w6_admission_predicate",
       "path": "i2/link/replay.py",
-      "line": 182,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "dropped == (side == 0 and queued+size > plan[\"limit\"])",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "admission predicate",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "admission predicate",
         "direction": "both",
         "viewer": "v0",
@@ -2809,7 +3398,7 @@
     {
       "id": "w6_queue_witness",
       "path": "i2/link/replay.py",
-      "line": 191,
+      "line": 196,
       "matches": 1,
       "occurrence": 0,
       "before": "after == (0 if side else queued)",
@@ -2836,18 +3425,18 @@
     {
       "id": "w6_fifo_service",
       "path": "i2/link/replay.py",
-      "line": 202,
+      "line": 207,
       "matches": 1,
       "occurrence": 0,
       "before": "ident == packet and before == queued",
       "after": "before == queued",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "fifo service",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "fifo service",
         "direction": "both",
         "viewer": "v0",
@@ -2863,7 +3452,7 @@
     {
       "id": "w6_service_rate",
       "path": "i2/link/replay.py",
-      "line": 200,
+      "line": 205,
       "matches": 1,
       "occurrence": 0,
       "before": "rate == level",
@@ -2890,7 +3479,7 @@
     {
       "id": "w6_actual_debit",
       "path": "i2/link/replay.py",
-      "line": 204,
+      "line": 209,
       "matches": 1,
       "occurrence": 0,
       "before": "credit == balance, \"debit credit\"",
@@ -2917,18 +3506,18 @@
     {
       "id": "w6_send_due",
       "path": "i2/link/replay.py",
-      "line": 221,
+      "line": 226,
       "matches": 1,
       "occurrence": 0,
       "before": "priority == (due, 2, side)",
-      "after": "priority[2] == side",
+      "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "send due",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "send due",
         "direction": "both",
         "viewer": "v0",
@@ -2944,18 +3533,18 @@
     {
       "id": "w6_send_order",
       "path": "i2/link/replay.py",
-      "line": 223,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "(target, ident, n) == (due, packet, size)",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "send order",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "send order",
         "direction": "both",
         "viewer": "v0",
@@ -2971,18 +3560,18 @@
     {
       "id": "w6_request",
       "path": "i2/link/replay.py",
-      "line": 238,
+      "line": 243,
       "matches": 1,
       "occurrence": 0,
-      "before": "request == target and timeout == max(0, request-check)",
-      "after": "timeout == max(0, target-check)",
+      "before": "request == target and timeout",
+      "after": "timeout",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
       "reason": "request",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_isolated_defects",
         "input_or_action": "request",
         "direction": "both",
         "viewer": "v0",
@@ -2998,7 +3587,7 @@
     {
       "id": "w6_effective_timeout",
       "path": "i2/link/replay.py",
-      "line": 238,
+      "line": 243,
       "matches": 1,
       "occurrence": 0,
       "before": "timeout == max(0, request-check)",
@@ -3025,7 +3614,7 @@
     {
       "id": "w6_recheck",
       "path": "i2/link/replay.py",
-      "line": 240,
+      "line": 245,
       "matches": 1,
       "occurrence": 0,
       "before": "((cause == \"recheck\") == (timeout == 0))",
@@ -3052,7 +3641,7 @@
     {
       "id": "w6_timer_return",
       "path": "i2/link/replay.py",
-      "line": 244,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "returned >= request",
@@ -3079,18 +3668,18 @@
     {
       "id": "w6_drain",
       "path": "i2/link/replay.py",
-      "line": 255,
+      "line": 260,
       "matches": 1,
       "occurrence": 0,
       "before": "not edges and not fifo and not any(props) and not any(prop_bytes)",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_replay",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
       "reason": "drain",
       "result": "pending_merge",
       "dependency": {
         "check_class": "treatment_validity",
-        "witness": "i2.tests.link.test_link.Link.test_replay",
+        "witness": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
         "input_or_action": "drain",
         "direction": "both",
         "viewer": "v0",
@@ -3106,7 +3695,7 @@
     {
       "id": "w6_terminal",
       "path": "i2/link/replay.py",
-      "line": 262,
+      "line": 267,
       "matches": 1,
       "occurrence": 0,
       "before": "out.end > 0",
@@ -3133,7 +3722,7 @@
     {
       "id": "w6_kernel_drop",
       "path": "i2/link/verify.py",
-      "line": 56,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "drops == arm[\"drops\"] == 0",
@@ -3159,7 +3748,7 @@
     {
       "id": "w6_inode",
       "path": "i2/link/verify.py",
-      "line": 56,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "inode == arm[\"inode\"] > 0",
@@ -3185,7 +3774,7 @@
     {
       "id": "w6_readback",
       "path": "i2/link/verify.py",
-      "line": 54,
+      "line": 55,
       "matches": 1,
       "occurrence": 0,
       "before": "port, REQUEST, READBACK, 1",
@@ -3211,7 +3800,7 @@
     {
       "id": "w6_fence_time",
       "path": "i2/link/verify.py",
-      "line": 57,
+      "line": 58,
       "matches": 1,
       "occurrence": 0,
       "before": "start <= end <= stop",
@@ -3237,7 +3826,7 @@
     {
       "id": "w6_light_count",
       "path": "i2/link/verify.py",
-      "line": 62,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "len(delays) == 30",
@@ -3263,7 +3852,7 @@
     {
       "id": "w6_light_floor",
       "path": "i2/link/verify.py",
-      "line": 62,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "min(delays) >= DELAY",
@@ -3289,7 +3878,7 @@
     {
       "id": "w6_light_ceiling",
       "path": "i2/link/verify.py",
-      "line": 62,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "max(delays) <= 13_000",
@@ -3315,7 +3904,7 @@
     {
       "id": "w6_light_tail",
       "path": "i2/link/verify.py",
-      "line": 63,
+      "line": 64,
       "matches": 1,
       "occurrence": 0,
       "before": "in delays) >= 29",
@@ -3341,7 +3930,7 @@
     {
       "id": "w6_sink_rate",
       "path": "i2/link/verify.py",
-      "line": 68,
+      "line": 69,
       "matches": 1,
       "occurrence": 0,
       "before": "97*target <= 400*sink <= 103*target",
@@ -3367,7 +3956,7 @@
     {
       "id": "w6_input_rate",
       "path": "i2/link/verify.py",
-      "line": 69,
+      "line": 70,
       "matches": 1,
       "occurrence": 0,
       "before": "400*offered >= 105*target",
@@ -3393,7 +3982,7 @@
     {
       "id": "w6_busy_fraction",
       "path": "i2/link/verify.py",
-      "line": 70,
+      "line": 71,
       "matches": 1,
       "occurrence": 0,
       "before": "busy >= 1_900_000",
@@ -3419,7 +4008,7 @@
     {
       "id": "w6_busy_integration",
       "path": "i2/link/verify.py",
-      "line": 90,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
       "before": "min(at, right)-max(prev, left)",
@@ -3445,7 +4034,7 @@
     {
       "id": "w6_positive_edges",
       "path": "i2/link/verify.py",
-      "line": 75,
+      "line": 76,
       "matches": 1,
       "occurrence": 0,
       "before": "all(q > 0 for _, _, q in edges)",
@@ -3471,7 +4060,7 @@
     {
       "id": "w6_preload_peak",
       "path": "i2/link/verify.py",
-      "line": 101,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "limit-1000 < trace.peak",
@@ -3497,7 +4086,7 @@
     {
       "id": "w6_preload_cut",
       "path": "i2/link/verify.py",
-      "line": 103,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "trace.inputs[-1][0] < mark",
@@ -3523,7 +4112,7 @@
     {
       "id": "w6_preload_service",
       "path": "i2/link/verify.py",
-      "line": 106,
+      "line": 107,
       "matches": 1,
       "occurrence": 0,
       "before": "first-mark <= 5000",
@@ -3549,7 +4138,7 @@
     {
       "id": "w6_peak_rule",
       "path": "i2/link/verify.py",
-      "line": 114,
+      "line": 115,
       "matches": 1,
       "occurrence": 0,
       "before": "83_800 <= trace.peak",
@@ -3575,7 +4164,7 @@
     {
       "id": "w6_peak_sink",
       "path": "i2/link/verify.py",
-      "line": 112,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "down[\"send\"] > 0",
@@ -3601,7 +4190,7 @@
     {
       "id": "w6_tx_schedule",
       "path": "i2/link/verify.py",
-      "line": 135,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "max(due, previous) <= start",
@@ -3627,7 +4216,7 @@
     {
       "id": "w6_tx_stamp",
       "path": "i2/link/verify.py",
-      "line": 139,
+      "line": 180,
       "matches": 1,
       "occurrence": 0,
       "before": "ident, \"tx\", size",
@@ -3653,7 +4242,7 @@
     {
       "id": "w6_rx_stamp",
       "path": "i2/link/verify.py",
-      "line": 148,
+      "line": 193,
       "matches": 1,
       "occurrence": 0,
       "before": "packet, \"rx\", n",
@@ -3679,7 +4268,7 @@
     {
       "id": "w6_min_drain",
       "path": "i2/link/verify.py",
-      "line": 140,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "trace.end >= previous+DRAIN",
@@ -3705,18 +4294,18 @@
     {
       "id": "w6_rx_marker",
       "path": "i2/link/verify.py",
-      "line": 143,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "(packet, side, n) == tx[packet-1][:3]",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Link.test_traffic",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_rx_marker",
       "reason": "rx marker",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.link.test_link.Link.test_traffic",
+        "witness": "i2.tests.link.test_fixes.Replay.test_rx_marker",
         "input_or_action": "rx marker",
         "direction": "both",
         "viewer": "v0",
@@ -3731,7 +4320,7 @@
     {
       "id": "w6_ingress_time",
       "path": "i2/link/verify.py",
-      "line": 154,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "at <= receipt, \"ingress",
@@ -3757,7 +4346,7 @@
     {
       "id": "w6_receipt_bound",
       "path": "i2/link/verify.py",
-      "line": 159,
+      "line": 204,
       "matches": 1,
       "occurrence": 0,
       "before": "at >= due, \"egress",
@@ -3783,7 +4372,7 @@
     {
       "id": "w6_leg_balance",
       "path": "i2/link/media.py",
-      "line": 34,
+      "line": 39,
       "matches": 1,
       "occurrence": 0,
       "before": "for index in (0, 1):",
@@ -3810,7 +4399,7 @@
     {
       "id": "w6_read_seal",
       "path": "i2/link/media.py",
-      "line": 32,
+      "line": 37,
       "matches": 1,
       "occurrence": 0,
       "before": "self.sealed is True",
@@ -3837,7 +4426,7 @@
     {
       "id": "w6_destination_cut",
       "path": "i2/link/media.py",
-      "line": 32,
+      "line": 37,
       "matches": 1,
       "occurrence": 0,
       "before": "self.eagain is True",
@@ -3864,7 +4453,7 @@
     {
       "id": "w6_truncate",
       "path": "i2/link/media.py",
-      "line": 31,
+      "line": 36,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(self.truncated) == 0",
@@ -3891,7 +4480,7 @@
     {
       "id": "w6_proved_loss",
       "path": "i2/link/media.py",
-      "line": 31,
+      "line": 36,
       "matches": 1,
       "occurrence": 0,
       "before": "self.losses == (0, 0)",
@@ -3918,7 +4507,7 @@
     {
       "id": "w6_topology",
       "path": "i2/link/media.py",
-      "line": 43,
+      "line": 48,
       "matches": 1,
       "occurrence": 0,
       "before": "47801, 47803, 47804",
@@ -3945,7 +4534,7 @@
     {
       "id": "w6_suite_try",
       "path": "i2/link/suite.py",
-      "line": 34,
+      "line": 41,
       "matches": 1,
       "occurrence": 0,
       "before": "self.attempt.number in (1, 2)",
@@ -3971,7 +4560,7 @@
     {
       "id": "w6_platform_block",
       "path": "i2/link/suite.py",
-      "line": 75,
+      "line": 83,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(actual) == encode([REQUEST, READBACK])",
@@ -3997,7 +4586,7 @@
     {
       "id": "w6_pre_spawn_wall",
       "path": "i2/link/suite.py",
-      "line": 81,
+      "line": 89,
       "matches": 1,
       "occurrence": 0,
       "before": "grant.start <= at < grant.deadline",
@@ -4023,8 +4612,8 @@
     {
       "id": "w6_unstarted_stages",
       "path": "i2/link/suite.py",
-      "line": 87,
-      "matches": 1,
+      "line": 95,
+      "matches": 2,
       "occurrence": 0,
       "before": "grant.event(s, \"unstarted\") for s in STAGES",
       "after": "grant.event(s, \"unstarted\") for s in STAGES[:1]",
@@ -4049,18 +4638,18 @@
     {
       "id": "w6_retain_previous",
       "path": "i2/link/suite.py",
-      "line": 53,
+      "line": 167,
       "matches": 1,
       "occurrence": 0,
-      "before": "digest(encode(outcome)) == grant.previous",
+      "before": "completion[\"outcome\"] == digest(encode(outcome))",
       "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+      "assertion": "i2.tests.link.test_fixes.History.test_outcome_substitution",
       "reason": "retain previous",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+        "witness": "i2.tests.link.test_fixes.History.test_outcome_substitution",
         "input_or_action": "retain previous",
         "direction": "both",
         "viewer": "v0",
@@ -4075,7 +4664,7 @@
     {
       "id": "w6_same_profile",
       "path": "i2/link/suite.py",
-      "line": 57,
+      "line": 65,
       "matches": 1,
       "occurrence": 0,
       "before": "binding[\"protocol\"] == grant.protocol",
@@ -4101,7 +4690,7 @@
     {
       "id": "w6_fresh_review",
       "path": "i2/link/suite.py",
-      "line": 58,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "binding[\"permission\"] != grant.permission",
@@ -4127,18 +4716,18 @@
     {
       "id": "w6_no_resume",
       "path": "i2/link/suite.py",
-      "line": 144,
+      "line": 219,
       "matches": 2,
       "occurrence": 0,
       "before": "and not (path/\"outcome\").exists()",
       "after": "and True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+      "assertion": "i2.tests.link.test_fixes.History.test_orphaned_history",
       "reason": "no resume",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.link.test_link.Reservations.test_crash_and_retry",
+        "witness": "i2.tests.link.test_fixes.History.test_orphaned_history",
         "input_or_action": "no resume",
         "direction": "both",
         "viewer": "v0",
@@ -4153,11 +4742,11 @@
     {
       "id": "w6_interrupt",
       "path": "i2/link/suite.py",
-      "line": 180,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
-      "before": "dict(status=\"unstarted\" if hashes[s] is None else \"failed\")",
-      "after": "dict(status=\"unstarted\")",
+      "before": "\"failed\" if finished else \"interrupted\"",
+      "after": "\"failed\"",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Reservations.test_crash_and_retry",
       "reason": "interrupt",
@@ -4179,7 +4768,7 @@
     {
       "id": "w6_veto",
       "path": "i2/link/suite.py",
-      "line": 54,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome[\"safe\"] is True",
@@ -4205,7 +4794,7 @@
     {
       "id": "w6_pending",
       "path": "i2/link/suite.py",
-      "line": 132,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "return \"pending\" if \"pending\" in states else \"passed\"",
@@ -4231,10 +4820,10 @@
     {
       "id": "w6_wall_cap",
       "path": "i2/link/suite.py",
-      "line": 195,
+      "line": 296,
       "matches": 1,
       "occurrence": 0,
-      "before": "reserved[\"at\"] <= stop <= grant.deadline",
+      "before": "cursor <= stop <= grant.deadline",
       "after": "True",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Reservations.test_wall",
@@ -4257,7 +4846,7 @@
     {
       "id": "w6_review_required",
       "path": "i2/link/suite.py",
-      "line": 208,
+      "line": 315,
       "matches": 1,
       "occurrence": 0,
       "before": "re.fullmatch(\"[a-f0-9]{64}\", review_sha256)",
@@ -4283,10 +4872,10 @@
     {
       "id": "w6_signed_handoff",
       "path": "i2/link/suite.py",
-      "line": 214,
+      "line": 167,
       "matches": 1,
       "occurrence": 0,
-      "before": "digest(encode(result)) == signed_outcome",
+      "before": "digest(encode(completion)) == signed",
       "after": "True",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Evidence.test_handoff",
@@ -4309,7 +4898,7 @@
     {
       "id": "w6_retry_only_on_failure",
       "path": "i2/link/suite.py",
-      "line": 53,
+      "line": 61,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome[\"status\"] == \"failed\"",
@@ -4335,18 +4924,18 @@
     {
       "id": "w6_pinned_binding",
       "path": "i2/link/suite.py",
-      "line": 216,
+      "line": 134,
       "matches": 1,
       "occurrence": 0,
-      "before": "reserved[\"binding\"] == binding and digest(encode(reserved))",
-      "after": "True and digest(encode(reserved))",
+      "before": "encode(reserved) == encode(expected)",
+      "after": "True",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Evidence.test_handoff",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
       "reason": "pinned binding",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.link.test_link.Evidence.test_handoff",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
         "input_or_action": "pinned binding",
         "direction": "both",
         "viewer": "v0",
@@ -4361,7 +4950,7 @@
     {
       "id": "w6_artifact_hashes",
       "path": "i2/link/suite.py",
-      "line": 227,
+      "line": 335,
       "matches": 1,
       "occurrence": 0,
       "before": "files == checked[\"artifacts\"] == result[\"artifacts\"]",
@@ -4387,7 +4976,7 @@
     {
       "id": "w6_independent_replay",
       "path": "i2/link/suite.py",
-      "line": 226,
+      "line": 334,
       "matches": 1,
       "occurrence": 0,
       "before": "grades = evaluate(grant, files, started[\"at\"])",
@@ -4413,7 +5002,7 @@
     {
       "id": "w6_handoff_event",
       "path": "i2/link/suite.py",
-      "line": 232,
+      "line": 340,
       "matches": 1,
       "occurrence": 0,
       "before": "grant.event(None, \"handoff\", signed_outcome)",
@@ -4439,10 +5028,10 @@
     {
       "id": "w6_capture_stages",
       "path": "i2/link/suite.py",
-      "line": 162,
+      "line": 241,
       "matches": 1,
       "occurrence": 0,
-      "before": "capture(stage, path/stage, grant.deadline)",
+      "before": "capture(stage, path/stage, grant.work_deadline)",
       "after": "pass",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Evidence.test_remaining_stages",
@@ -4465,7 +5054,7 @@
     {
       "id": "w6_stage_errors",
       "path": "i2/link/suite.py",
-      "line": 164,
+      "line": 243,
       "matches": 1,
       "occurrence": 0,
       "before": "failures[stage] = str(exc)[:256]",
@@ -4491,10 +5080,10 @@
     {
       "id": "w6_run_all",
       "path": "i2/link/suite.py",
-      "line": 124,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
-      "before": "results[stage] = dict(status=\"failed\", error=str(exc)[:256])",
+      "before": "results[stage] = dict(status=\"failed\" if finished else \"interrupted\", error=str(exc)[:256])",
       "after": "break",
       "control_keys": "py",
       "assertion": "i2.tests.link.test_link.Evidence.test_remaining_stages",
@@ -4517,7 +5106,7 @@
     {
       "id": "w6_guard_action",
       "path": "i2/link/suite.py",
-      "line": 181,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "guard[\"action\"] == grant.permission",
@@ -4543,7 +5132,7 @@
     {
       "id": "w6_native_shard_size",
       "path": "i2/link/verify.py",
-      "line": 41,
+      "line": 42,
       "matches": 1,
       "occurrence": 0,
       "before": "len(raw) <= 256",
@@ -4569,7 +5158,7 @@
     {
       "id": "w6_native_shard_hash",
       "path": "i2/link/verify.py",
-      "line": 45,
+      "line": 46,
       "matches": 1,
       "occurrence": 0,
       "before": "h.hexdigest() == hashes[key]",
@@ -4595,7 +5184,7 @@
     {
       "id": "w6_native_shard_extra",
       "path": "i2/link/verify.py",
-      "line": 44,
+      "line": 45,
       "matches": 1,
       "occurrence": 0,
       "before": "not f.read(1)",
@@ -4621,7 +5210,7 @@
     {
       "id": "w6_ingress_carrier",
       "path": "i2/link/media.py",
-      "line": 57,
+      "line": 103,
       "matches": 1,
       "occurrence": 0,
       "before": "inbound.read == (totals[\"input\"], totals[\"input_B\"])",
@@ -4648,7 +5237,7 @@
     {
       "id": "w6_egress_carrier",
       "path": "i2/link/media.py",
-      "line": 58,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "outbound.sent == (totals[\"send\"], totals[\"send_B\"])",
@@ -4675,7 +5264,7 @@
     {
       "id": "w6_carrier_interval",
       "path": "i2/link/media.py",
-      "line": 59,
+      "line": 105,
       "matches": 1,
       "occurrence": 0,
       "before": "inbound.cutoff >= trace.end",
@@ -4702,7 +5291,7 @@
     {
       "id": "w6_direct_exercise",
       "path": "i2/link/media.py",
-      "line": 53,
+      "line": 99,
       "matches": 1,
       "occurrence": 0,
       "before": "trace.pending.append((\"direct\", key))",
@@ -4729,7 +5318,7 @@
     {
       "id": "w6_saved_integrity",
       "path": "i2/link/verify.py",
-      "line": 196,
+      "line": 244,
       "matches": 1,
       "occurrence": 0,
       "before": "inventory(path) == hashes",
@@ -4755,7 +5344,7 @@
     {
       "id": "w6_header",
       "path": "i2/link/verify.py",
-      "line": 204,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(capture[\"header\"]) == header.dumps()",
@@ -4781,7 +5370,7 @@
     {
       "id": "w6_stage_pin",
       "path": "i2/link/verify.py",
-      "line": 204,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
       "before": "capture[\"pin\"] == pin",
@@ -4807,7 +5396,7 @@
     {
       "id": "w6_stage_identity",
       "path": "i2/link/verify.py",
-      "line": 206,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "re.fullmatch(\"[a-f0-9]{16}\", capture[\"process\"])",
@@ -4833,7 +5422,7 @@
     {
       "id": "w6_stage_loss",
       "path": "i2/link/verify.py",
-      "line": 208,
+      "line": 256,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(capture[key]) == 0",
@@ -4859,7 +5448,7 @@
     {
       "id": "w6_cutoff",
       "path": "i2/link/verify.py",
-      "line": 209,
+      "line": 257,
       "matches": 1,
       "occurrence": 0,
       "before": "capture[\"eagain\"] is True",
@@ -4885,7 +5474,7 @@
     {
       "id": "w6_stage_settings",
       "path": "i2/link/verify.py",
-      "line": 214,
+      "line": 262,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(plan) == encode(settings(profile, stage, t0))",
@@ -4911,7 +5500,7 @@
     {
       "id": "w6_stage_wall",
       "path": "i2/link/verify.py",
-      "line": 216,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "stop <= start+WALL",
@@ -4937,7 +5526,7 @@
     {
       "id": "w6_stage_files",
       "path": "i2/link/verify.py",
-      "line": 223,
+      "line": 271,
       "matches": 1,
       "occurrence": 0,
       "before": "set(hashes) == allowed",
@@ -4963,18 +5552,18 @@
     {
       "id": "w6_stage_traffic",
       "path": "i2/link/verify.py",
-      "line": 227,
+      "line": 275,
       "matches": 1,
       "occurrence": 0,
       "before": "checks = traffic(trace,",
       "after": "checks = (trace,",
       "control_keys": "py",
-      "assertion": "i2.tests.link.test_link.Evidence.test_sealed_stage",
+      "assertion": "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
       "reason": "stage traffic",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "i2.tests.link.test_link.Evidence.test_sealed_stage",
+        "witness": "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
         "input_or_action": "stage traffic",
         "direction": "both",
         "viewer": "v0",
@@ -4989,7 +5578,7 @@
     {
       "id": "w6_socket_lifetime",
       "path": "i2/link/verify.py",
-      "line": 236,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
       "before": "inode not in inodes",
@@ -5015,7 +5604,7 @@
     {
       "id": "w6_service_gap",
       "path": "i2/link/replay.py",
-      "line": 205,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "at-max(receipt, prior_service) > 20000",
@@ -5042,7 +5631,7 @@
     {
       "id": "w6_send_gap",
       "path": "i2/link/replay.py",
-      "line": 224,
+      "line": 229,
       "matches": 1,
       "occurrence": 0,
       "before": "sent-max(prior_send[side], receipt+DELAY) > 20000",
@@ -5069,7 +5658,7 @@
     {
       "id": "w6_normalized_debit",
       "path": "i2/link/replay.py",
-      "line": 217,
+      "line": 222,
       "matches": 1,
       "occurrence": 0,
       "before": "packet, \"debit\", size",
@@ -5096,7 +5685,7 @@
     {
       "id": "w6_normalized_queue",
       "path": "i2/link/replay.py",
-      "line": 193,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "\"queued\" if not side",
@@ -5150,7 +5739,7 @@
     {
       "id": "w6_normalized_timer",
       "path": "i2/link/replay.py",
-      "line": 247,
+      "line": 252,
       "matches": 1,
       "occurrence": 0,
       "before": "\"wake\" if active",
@@ -5177,7 +5766,7 @@
     {
       "id": "w6_normalized_send",
       "path": "i2/link/replay.py",
-      "line": 232,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "emit(sent, c.Datagram",
@@ -5204,7 +5793,7 @@
     {
       "id": "w6_signed_media",
       "path": "i2/link/media.py",
-      "line": 71,
+      "line": 128,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(encode(handoff)) == approved_sha256",
@@ -5231,7 +5820,7 @@
     {
       "id": "w6_proof_settings",
       "path": "i2/link/media.py",
-      "line": 73,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
       "before": "handoff[\"service\"] == next(s.as_dict() for s in c.SERVICES if s.profile == profile)",
@@ -5258,7 +5847,7 @@
     {
       "id": "w6_proof_event",
       "path": "i2/link/media.py",
-      "line": 70,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "event.evidence_sha256 == handoff[\"outcome\"]",
@@ -5285,7 +5874,7 @@
     {
       "id": "w6_proof_protocol",
       "path": "i2/link/media.py",
-      "line": 72,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "handoff[\"binding\"][\"protocol\"] == pin",
@@ -5312,7 +5901,7 @@
     {
       "id": "w6_proof_clock",
       "path": "i2/link/media.py",
-      "line": 77,
+      "line": 134,
       "matches": 1,
       "occurrence": 0,
       "before": "timeline.drain_us <= result.trace.end",
@@ -5339,7 +5928,7 @@
     {
       "id": "w6_inventory_error",
       "path": "i2/link/suite.py",
-      "line": 195,
+      "line": 296,
       "matches": 1,
       "occurrence": 0,
       "before": "safe and inventory_ok and",
@@ -5352,6 +5941,1642 @@
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.link.test_link.Evidence.test_unreadable_inventory",
         "input_or_action": "inventory error",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_edge_plan",
+      "path": "i2/link/replay.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "edges[0] == [planned, new]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+      "reason": "edge plan",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_edge_backlog",
+        "input_or_action": "edge plan",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_earliest_arm",
+      "path": "i2/link/verify.py",
+      "line": 288,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "min(arm[\"at\"] for arm, _ in capture[\"sockets\"])",
+      "after": "max(arm[\"at\"] for arm, _ in capture[\"sockets\"])",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
+      "reason": "earliest arm",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_saved.Saved.test_actual_udp_replay",
+        "input_or_action": "earliest arm",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_late_service_priority",
+      "path": "i2/link/replay.py",
+      "line": 172,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "head_due is not None and head_due <= at",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "reason": "late service priority",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+        "input_or_action": "late service priority",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_send_decision",
+      "path": "i2/link/replay.py",
+      "line": 232,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "out.sent.append((sent, side, packet, size, due, at))",
+      "after": "out.sent.append((sent, side, packet, size, due, due))",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+      "reason": "send decision",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_late_dispatch",
+        "input_or_action": "send decision",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_post_parse_clock",
+      "path": "i2/link/replay.py",
+      "line": 184,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "last = admission",
+      "after": "last = receipt",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "reason": "post parse clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+        "input_or_action": "post parse clock",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_input_clocks",
+      "path": "i2/link/replay.py",
+      "line": 178,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "receipt <= admission",
+      "after": "receipt <= t0+WALL",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "reason": "input clocks",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+        "input_or_action": "input clocks",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_edge_overlap",
+      "path": "i2/link/replay.py",
+      "line": 146,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "data[1] <= last <= data[7]",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+      "reason": "edge overlap",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Replay.test_receipt_clock",
+        "input_or_action": "edge overlap",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_endpoint_serial",
+      "path": "i2/link/verify.py",
+      "line": 189,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "next_tx == len(tx) or at <= tx[next_tx][3]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "reason": "endpoint serial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+        "input_or_action": "endpoint serial",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_decision_floor",
+      "path": "i2/link/verify.py",
+      "line": 205,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "at >= decision",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "reason": "decision floor",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+        "input_or_action": "decision floor",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_tx_slip",
+      "path": "i2/link/verify.py",
+      "line": 134,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "max(start-due",
+      "after": "max(start-due+1",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+      "reason": "tx slip",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_endpoint_chronology",
+        "input_or_action": "tx slip",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_separate_offers",
+      "path": "i2/link/verify.py",
+      "line": 154,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "start >= boundary",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "separate offers",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "separate offers",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_isolated_probe",
+      "path": "i2/link/verify.py",
+      "line": 148,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "delivered[packet] > tx[i+1][3]",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "isolated probe",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "isolated probe",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_burst_count",
+      "path": "i2/link/verify.py",
+      "line": 145,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "groups.append([due, start, end])",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "burst count",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "burst count",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_burst_boundary",
+      "path": "i2/link/verify.py",
+      "line": 156,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "min(end, receipts[packet]) >= boundary",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "burst boundary",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "burst boundary",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_early_ingress",
+      "path": "i2/link/verify.py",
+      "line": 156,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "min(end, receipts[packet]) >= boundary",
+      "after": "end >= boundary",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "early ingress",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "early ingress",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_final_burst",
+      "path": "i2/link/verify.py",
+      "line": 151,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "boundary = trace.plan[\"t0\"]+1_000_000",
+      "after": "continue",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+      "reason": "final burst",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.Replay.test_stimulus_groups",
+        "input_or_action": "final burst",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_outbound_clock",
+      "path": "i2/link/media.py",
+      "line": 74,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "classify(start) <= expected <= classify(end)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "outbound clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "outbound clock",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_outbound_bytes",
+      "path": "i2/link/media.py",
+      "line": 87,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "tuple(actual[k]) == v",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "outbound bytes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "outbound bytes",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_outbound_cut",
+      "path": "i2/link/media.py",
+      "line": 76,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "classify(start) != classify(end)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "outbound cut",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "outbound cut",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_crossing_order",
+      "path": "i2/link/media.py",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "position == expected",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "crossing order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "crossing order",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_cut_tie",
+      "path": "i2/link/media.py",
+      "line": 63,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(send, 1) not in (arm, cut)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "cut tie",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "cut tie",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_cut_serial",
+      "path": "i2/link/media.py",
+      "line": 64,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fences in (None, (arm, cut))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "cut serial",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "cut serial",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_empty_interval",
+      "path": "i2/link/media.py",
+      "line": 75,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scope != \"active\" or leg.armed < leg.cutoff",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "empty interval",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "empty interval",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_crossing_ref",
+      "path": "i2/link/media.py",
+      "line": 61,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ref != leg.witness",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "crossing ref",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "crossing ref",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_cut_unique",
+      "path": "i2/link/media.py",
+      "line": 61,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(packet, 1) not in orders",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "cut unique",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "cut unique",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_cut_inventory",
+      "path": "i2/link/media.py",
+      "line": 87,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "not orders and all(",
+      "after": "all(",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "cut inventory",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "cut inventory",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_active_reads",
+      "path": "i2/link/media.py",
+      "line": 89,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not leg.read[0]:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+      "reason": "active reads",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_fixes.Boundaries.test_outbound_cuts",
+        "input_or_action": "active reads",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_outbound_reconciliation",
+      "path": "i2/link/media.py",
+      "line": 106,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outbound_interval(trace, side, outbound)",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_saved.Saved.test_media",
+      "reason": "outbound reconciliation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_saved.Saved.test_media",
+        "input_or_action": "outbound reconciliation",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_handoff_shape",
+      "path": "i2/link/media.py",
+      "line": 115,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "set(handoff) ==",
+      "after": "set(handoff) >=",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "handoff shape",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "handoff shape",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_review_digest",
+      "path": "i2/link/media.py",
+      "line": 116,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "re.fullmatch(\"[a-f0-9]{64}\", handoff[\"review\"])",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "review digest",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "review digest",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_suite_number",
+      "path": "i2/link/media.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "udp.number == event.suite_try",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "suite number",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "suite number",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_suite_profile",
+      "path": "i2/link/media.py",
+      "line": 125,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "udp.slot.profile == profile",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "suite profile",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "suite profile",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_distinct_run",
+      "path": "i2/link/media.py",
+      "line": 125,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "udp.run != attempt.run",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "distinct run",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "distinct run",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_exact_grant",
+      "path": "i2/link/media.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "encode(grant.binding()) == encode(binding)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Evidence.test_media_proof",
+      "reason": "exact grant",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.link.test_link.Evidence.test_media_proof",
+        "input_or_action": "exact grant",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "slot",
+          "service",
+          "feedback"
+        ],
+        "next_action": "hold_affected_slot"
+      }
+    },
+    {
+      "id": "w6_durability_pin",
+      "path": "i2/link/protocol.py",
+      "line": 84,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"launch.py\", \"schema.py\",",
+      "after": "",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_link.Link.test_protocol_pin",
+      "reason": "durability pin",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_link.Link.test_protocol_pin",
+        "input_or_action": "durability pin",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_control_seal",
+      "path": "i2/link/suite.py",
+      "line": 169,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "outcome[\"controls\"] == controls(path)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_control_inventory",
+      "reason": "control seal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_control_inventory",
+        "input_or_action": "control seal",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_control_names",
+      "path": "i2/link/suite.py",
+      "line": 117,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "{p.name for p in path.iterdir()} <=",
+      "after": "set() <=",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_control_inventory",
+      "reason": "control names",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_control_inventory",
+        "input_or_action": "control names",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_control_absence",
+      "path": "i2/link/suite.py",
+      "line": 123,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if p.exists() else None",
+      "after": "if p.exists() else 'missing'",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_interruption",
+      "reason": "control absence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_interruption",
+        "input_or_action": "control absence",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_stage_return",
+      "path": "i2/link/suite.py",
+      "line": 245,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "immutable(path/(stage+\".return\"), dict(at=returned, error=failures.get(stage)))",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_interruption",
+      "reason": "stage return",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_interruption",
+        "input_or_action": "stage return",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_control_identity",
+      "path": "i2/link/suite.py",
+      "line": 140,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "encode(began) == encode(dict(at=cursor, event=grant.event(None, \"started\")))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "control identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "control identity",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_ordered_intent",
+      "path": "i2/link/suite.py",
+      "line": 147,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(intent[\"at\"], cursor, grant.work_deadline-1)",
+      "after": "integer(intent[\"at\"], grant.start, grant.work_deadline-1)",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "ordered intent",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "ordered intent",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_intent_event",
+      "path": "i2/link/suite.py",
+      "line": 148,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "encode(intent) == encode(dict(at=cursor, event=grant.event(stage, \"started\")))",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "intent event",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "intent event",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_return_order",
+      "path": "i2/link/suite.py",
+      "line": 153,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(returned[\"at\"], cursor, grant.deadline)",
+      "after": "integer(returned[\"at\"], grant.start, grant.deadline)",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "return order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "return order",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_checked_order",
+      "path": "i2/link/suite.py",
+      "line": 158,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "integer(read(path/\"checked\")[\"at\"], cursor, grant.deadline)",
+      "after": "integer(read(path/\"checked\")[\"at\"], grant.start, grant.deadline)",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "checked order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "checked order",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_checked_controls",
+      "path": "i2/link/suite.py",
+      "line": 279,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "dict(journal, checked=None) == checked[\"controls\"]",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_history_order",
+      "reason": "checked controls",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_history_order",
+        "input_or_action": "checked controls",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_intent_arm",
+      "path": "i2/link/suite.py",
+      "line": 190,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "<= data.first_arm <= data.trace.start",
+      "after": "<= data.trace.start",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "reason": "intent arm",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+        "input_or_action": "intent arm",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_previous_stop",
+      "path": "i2/link/suite.py",
+      "line": 190,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "start <= integer(intent[\"at\"])",
+      "after": "grant.start <= integer(intent[\"at\"])",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "reason": "previous stop",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+        "input_or_action": "previous stop",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_reap_time",
+      "path": "i2/link/suite.py",
+      "line": 191,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "data.stopped <= stop <= grant.deadline",
+      "after": "data.stopped <= grant.deadline",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+      "reason": "reap time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_arm_return",
+        "input_or_action": "reap time",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_interrupted_grades",
+      "path": "i2/link/suite.py",
+      "line": 284,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "grades = evaluate(grant, hashes, reserved[\"at\"])",
+      "after": "grades = {s:dict(status=\"failed\") for s in STAGES}",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_interruption",
+      "reason": "interrupted grades",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_interruption",
+        "input_or_action": "interrupted grades",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_retain_failure",
+      "path": "i2/link/suite.py",
+      "line": 289,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "failures[s] = error",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_interruption",
+      "reason": "retain failure",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_interruption",
+        "input_or_action": "retain failure",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_return_guard",
+      "path": "i2/link/suite.py",
+      "line": 246,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if returned >= grant.work_deadline:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_return_guard",
+      "reason": "return guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_return_guard",
+        "input_or_action": "return guard",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_stage_guard",
+      "path": "i2/link/suite.py",
+      "line": 228,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if clock() >= grant.work_deadline:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_before_intent",
+      "reason": "stage guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_before_intent",
+        "input_or_action": "stage guard",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_intent_guard",
+      "path": "i2/link/suite.py",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if intent >= grant.work_deadline:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_before_intent",
+      "reason": "intent guard",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_before_intent",
+        "input_or_action": "intent guard",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_cleanup_reserve",
+      "path": "i2/link/suite.py",
+      "line": 33,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.deadline-REAP_US",
+      "after": "self.deadline",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "reason": "cleanup reserve",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_expiry",
+        "input_or_action": "cleanup reserve",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_spawn_veto",
+      "path": "i2/link/suite.py",
+      "line": 237,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not safe() or clock() >= grant.work_deadline:",
+      "after": "if clock() >= grant.work_deadline:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "reason": "spawn veto",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_expiry",
+        "input_or_action": "spawn veto",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_spawn_wall",
+      "path": "i2/link/suite.py",
+      "line": 237,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not safe() or clock() >= grant.work_deadline:",
+      "after": "if not safe():",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_intent_expiry",
+      "reason": "spawn wall",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_intent_expiry",
+        "input_or_action": "spawn wall",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_outcome_fsync",
+      "path": "i2/link/suite.py",
+      "line": 307,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stop <= completed <= grant.deadline",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "reason": "outcome fsync",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_post_write_wall",
+        "input_or_action": "outcome fsync",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_completion_fsync",
+      "path": "i2/link/suite.py",
+      "line": 309,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "completed <= clock() <= grant.deadline",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "reason": "completion fsync",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_post_write_wall",
+        "input_or_action": "completion fsync",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_completion_clock",
+      "path": "i2/link/suite.py",
+      "line": 308,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "dict(outcome=outcome, at=completed)",
+      "after": "dict(outcome=outcome, at=stop)",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "reason": "completion clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_post_write_wall",
+        "input_or_action": "completion clock",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_prior_completion",
+      "path": "i2/link/suite.py",
+      "line": 61,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "completed <= grant.start",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_post_write_wall",
+      "reason": "prior completion",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_post_write_wall",
+        "input_or_action": "prior completion",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_orphan_evidence",
+      "path": "i2/link/suite.py",
+      "line": 270,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if hashes[s] and journal[s+\".intent\"] is None:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_orphaned_history",
+      "reason": "orphan evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_orphaned_history",
+        "input_or_action": "orphan evidence",
+        "direction": "both",
+        "viewer": "v0",
+        "interval": "setup_through_shutdown",
+        "dependents": [
+          "qualification",
+          "handoff"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w6_interrupted_overrun",
+      "path": "i2/link/suite.py",
+      "line": 272,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if journal[s+\".return\"] and read(path/(s+\".return\"))[\"at\"] >= grant.work_deadline:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.link.test_fixes.History.test_interrupted_overrun",
+      "reason": "interrupted overrun",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.link.test_fixes.History.test_interrupted_overrun",
+        "input_or_action": "interrupted overrun",
         "direction": "both",
         "viewer": "v0",
         "interval": "setup_through_shutdown",

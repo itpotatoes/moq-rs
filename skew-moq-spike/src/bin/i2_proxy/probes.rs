@@ -64,8 +64,10 @@ pub fn collect(io:&mut impl Endpoints,plan:&Plan,deadline:u64,
                 let id=i as u64+1;
                 let data=payload(id,side,n);
                 let start=io.now();
+                ensure!(start<deadline,"TX wall");
                 let written=io.write(side,&data)?;
                 last=io.now();
+                ensure!(last<deadline,"TX return wall");
                 ensure!(written==n,"probe short send");
                 emit(Observation::Tx(id,side,n,scheduled,start,last))?;
                 i+=1;
@@ -75,11 +77,13 @@ pub fn collect(io:&mut impl Endpoints,plan:&Plan,deadline:u64,
         let drained=offer(plan,i).is_none() && t>=last+160_000 && drain()?;
         let mut empty=true;
         for index in 0..2 {
-            match io.read(index)? {
+            ensure!(io.now()<deadline,"RX wall");
+            let read=io.read(index)?;
+            ensure!(io.now()<deadline,"RX return wall");
+            match read {
                 Read::Empty=>(),
                 Read::Interrupted=>empty=false,
-                Read::Packet(side,data)=>{
-                    let at=io.now();
+                Read::Packet(side,data,at)=>{
                     let id=marker(&data,side)?;
                     ensure!(side!=index && id<=i as u64,"misdelivery");
                     emit(Observation::Rx(id,side,data.len(),at))?;

@@ -1,4 +1,5 @@
 """Read sealed native evidence without invoking the emulator or trusting a stage verdict."""
+from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
 import re
@@ -122,6 +123,46 @@ def endpoint_rows(source, key):
         yield row[key]
 
 
+def pacing(trace, tx, rx):
+    """Prove distinct groups without a new scheduler jitter threshold.
+
+    A late return alone says nothing about when a datagram left the socket.
+    Either TX return or observed ingress can prove an offer preceded the
+    next scheduled group. Preserve unresolved intervals for review.
+    """
+    stage = trace.plan["stage"]
+    worst = max(start-due for _, _, _, start, _, due in tx)
+    evidence = dict(max_tx_lateness_us=worst)
+    if stage == "saturated":
+        # The continuous train has its own three integrated load witnesses.
+        return evidence
+    receipts = {packet: t for t, _, packet, _, _ in trace.inputs}
+    delivered = {packet: t for packet, _, _, t in rx}
+    groups = []
+    for i, (packet, _, _, start, end, due) in enumerate(tx):
+        if i+1 < len(tx) and tx[i+1][5] == due:
+            continue
+        groups.append([due, start, end])
+        if i+1 < len(tx):
+            boundary = tx[i+1][5]
+            if stage in ("light", "preload") and delivered[packet] > tx[i+1][3]:
+                trace.faults.append(("probe not isolated", packet))
+        elif stage == "peak":
+            boundary = trace.plan["t0"]+1_000_000
+        else:
+            continue
+        if start >= boundary:
+            trace.faults.append(("missed offer group", packet))
+        elif min(end, receipts[packet]) >= boundary:
+            trace.pending.append(("offer boundary", packet))
+    return dict(evidence, groups=groups)
+
+
+def rx_identity(tx, packet, side, n, at, previous, through):
+    require(0 < packet <= len(tx) and (packet, side, n) == tx[packet-1][:3]
+            and previous <= at <= through, "RX identity")
+
+
 def traffic(trace, tx_rows, rx_rows, through, emit=None):
     """RX can precede post-send. Verify the marker, retained order and service+delay."""
     plan = trace.plan
@@ -134,14 +175,18 @@ def traffic(trace, tx_rows, rx_rows, through, emit=None):
         require((packet, src, n, due) == (ident, side, size, t0+offset)
                 and max(due, previous) <= start <= end <= trace.end, "TX plan")
         previous = end
-        tx.append((ident, side, size, start))
+        tx.append((ident, side, size, start, end, due))
         if emit:
             emit(start, c.Datagram(profile, stage, SIDES[side], ident, "tx", size, 0, 0, None, None, None))
     require(trace.end >= previous+DRAIN and through >= trace.end, "short drain")
     previous = t0
+    ends = [row[4] for row in tx]
     for packet, side, n, at in endpoint_rows(rx_rows, "rx"):
-        require(0 < packet <= len(tx) and (packet, side, n) == tx[packet-1][:3]
-                and previous <= at <= through, "RX identity")
+        rx_identity(tx, packet, side, n, at, previous, through)
+        # A single endpoint worker executes every TX and RX. Equality
+        # within the same clock tick is possible on either boundary.
+        next_tx = bisect_right(ends, at)
+        require(next_tx == len(tx) or at <= tx[next_tx][3], "RX during endpoint TX")
         rx.append((packet, side, n, at))
         previous = at
         if emit:
@@ -150,17 +195,19 @@ def traffic(trace, tx_rows, rx_rows, through, emit=None):
     for i, name in enumerate(SIDES):
         source = (x for x in tx if x[1] == i)
         observed = (x for x in trace.inputs if x[1] == i)
-        for (ident, _, size, at), (receipt, _, packet, n, _) in zip(source, observed, strict=True):
+        for (ident, _, size, at, _, _), (receipt, _, packet, n, _) in zip(source, observed, strict=True):
             require((ident, size) == (packet, n) and at <= receipt, "ingress identity")
         kept = (x for x in trace.sent if x[1] == i)
         sink = (x for x in rx if x[1] == i)
         delays = []
-        for (_, _, ident, size, due), (packet, _, n, at) in zip(kept, sink, strict=True):
+        for (_, _, ident, size, due, decision), (packet, _, n, at) in zip(kept, sink, strict=True):
             require((ident, size) == (packet, n) and at >= due, "egress identity/propagation")
+            require(at >= decision, "RX before send decision")
             delays.append(at-tx[packet-1][3])
         if stage == "light":
             light(delays)
             result[name+"_us"] = delays
+    result.update(pacing(trace, tx, rx))
     if stage == "saturated":
         result["windows"] = saturation(trace, rx)
     elif stage == "preload":
@@ -177,10 +224,11 @@ class Stage:
     inodes: tuple
     process: str
     stopped: int
+    first_arm: int
 
     def summary(self):
         t = self.trace
-        return dict(start=t.start, t0=t.plan["t0"], end=t.end, stopped=self.stopped,
+        return dict(first_arm=self.first_arm, start=t.start, t0=t.plan["t0"], end=t.end, stopped=self.stopped,
                     process=self.process, inodes=list(self.inodes), counts=t.counts,
                     peak=t.peak, propagation=t.high_water, edges=t.edges, totals=t.totals,
                     timing=list(t.timing()), faults=t.faults, pending=t.pending,
@@ -236,4 +284,5 @@ def verify_stage(path, attempt, stage, pin, hashes, emit=None):
         require(inode not in inodes and final[2] <= stop and (port == plan["ports"][2] or final[2] >= through),
                 "socket overlap")
         inodes.append(inode)
-    return Stage(trace, checks, tuple(inodes), capture["process"], stop)
+    return Stage(trace, checks, tuple(inodes), capture["process"], stop,
+                 min(arm["at"] for arm, _ in capture["sockets"]))

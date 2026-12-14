@@ -80,9 +80,11 @@ def protocol(profile, binary: Path, instrumentation: Path, wrapper: Path):
     src = root/"skew-moq-spike/src/bin/i2_proxy"
     modules = [*Path(__file__).parent.glob("*.py"), *src.glob("*.rs"),
                root/"i2/schema.py", *sorted((root/"i2/contracts").glob("*.py")),
-               root/"i1/common.py", root/"Cargo.lock"]
+               root/"i2/__init__.py", root/"Cargo.lock",
+               *(root/"i1"/name for name in ("common.py", "launch.py", "schema.py",
+                                            "pins.py", "records.py", "guard.py"))]
     pins = {str(p.resolve().relative_to(root)): file_sha(p) for p in modules}
-    return dict(version="mv.i2.link.1", design=DESIGN, clock="CLOCK_MONOTONIC",
+    return dict(version="mv.i2.link.2", design=DESIGN, clock="CLOCK_MONOTONIC",
                 binary=file_sha(binary), wrapper=file_sha(wrapper), instrumentation=file_sha(instrumentation),
                 python=file_sha(Path(sys.executable)), sources=pins, profile=profile, stages=list(STAGES),
                 settings=[settings(profile, s, 1) for s in (*STAGES, "media")],

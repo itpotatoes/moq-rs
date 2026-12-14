@@ -9,14 +9,22 @@ struct Virtual {
     offers:VecDeque<(u64,usize,Vec<u8>)>,
     received:Vec<Observation>,
     interrupt:bool,
+    slip:u64,
+    processing:u64,
+    syscall:u64,
+    empty_cost:u64,
 }
 impl Port for Virtual {
     fn now(&self)->u64 {self.at}
     fn receive(&mut self)->Result<Read> {
         if self.offers.front().is_some_and(|r|r.0<=self.at){
             let (_,side,p)=self.offers.pop_front().unwrap();
-            return Ok(Read::Packet(side,p));
+            self.at+=self.syscall;
+            let raw=self.at;
+            self.at+=self.processing;
+            return Ok(Read::Packet(side,p,raw));
         }
+        self.at+=self.empty_cost;
         Ok(Read::Empty)
     }
     fn send(&mut self,side:usize,p:&[u8])->Result<usize>{
@@ -35,6 +43,7 @@ impl Port for Virtual {
             cause=Wake::Input;
             self.at=at;
         }
+        if cause==Wake::Timer {self.at+=self.slip;}
         Ok((start,request-start,self.at,cause))
     }
 }
@@ -43,18 +52,54 @@ fn save(path:&Path,name:&str,rows:impl Iterator<Item=impl serde::Serialize>){
     for row in rows {serde_json::to_writer(&mut f,&row).unwrap();writeln!(f).unwrap();}
     f.flush().unwrap();
 }
+// Run the actual endpoint worker first to obtain the offered datagrams,
+// then again against the proxy's dated deliveries. The two TX runs must agree.
+struct Worker<'a>{
+    plan:&'a Plan, at:u64, sent:Vec<(u64,usize,Vec<u8>)>, incoming:VecDeque<Observation>,
+}
+impl Endpoints for Worker<'_>{
+    fn now(&self)->u64{self.at}
+    fn write(&mut self,side:usize,data:&[u8])->Result<usize>{
+        self.sent.push((self.at,side,data.to_vec()));
+        Ok(data.len())
+    }
+    fn read(&mut self,index:usize)->Result<Read>{
+        let mut next=match offer(self.plan,self.sent.len()) {
+            Some((offset,_,_))=>self.plan.t0+offset,
+            None=>self.sent.last().unwrap().0+160_000,
+        };
+        if let Some(&Observation::Rx(id,side,n,when))=self.incoming.front(){
+            if when<=self.at && side!=index {
+                self.incoming.pop_front();
+                return Ok(Read::Packet(side,payload(id,side,n),self.at));
+            }
+            next=next.min(when);
+        }
+        if index==1 {self.at=self.at.max(next);}
+        Ok(Read::Empty)
+    }
+}
+fn worker(plan:&Plan,incoming:Vec<Observation>)->(Vec<(u64,usize,Vec<u8>)>,Vec<Observation>,Vec<Observation>){
+    let mut io=Worker{plan,at:plan.t0-1000,sent:vec![],incoming:incoming.into()};
+    let (mut tx,mut rx)=(vec![],vec![]);
+    collect(&mut io,plan,plan.t0+20_000_000,||Ok(true),|o|{
+        match o {Observation::Tx(..)=>tx.push(o),Observation::Rx(..)=>rx.push(o)}
+        Ok(())
+    }).unwrap();
+    assert!(io.incoming.is_empty());
+    (io.sent,tx,rx)
+}
 fn run(plan:&Plan,dir:Option<&Path>)->(Vec<Op>,Vec<Observation>) {
     let mut io=Virtual{at:plan.t0-1000,interrupt:true,..Default::default()};
     let mut tx=Vec::new();
-    let mut end=plan.t0;
-    for i in 0.. {
-        let Some((offset,side,n))=offer(plan,i) else{break};
-        let id=i as u64+1;
-        end=plan.t0+offset;
-        tx.push(Observation::Tx(id,side,n,end,end,end));
-        io.offers.push_back((end,side,payload(id,side,n)));
-    }
-    if plan.stage==Stage::Media {
+    let end;
+    if plan.stage!=Stage::Media {
+        let (sent,rows,_)=worker(plan,vec![]);
+        end=sent.last().unwrap().0;
+        io.offers=sent.into();
+        tx=rows;
+        if plan.stage==Stage::Saturated {io.slip=20;}
+    } else {
         for (i,(offset,side)) in [(0,0),(30_000,1),(3_100_000,0),(if plan.profile==Profile::Pressure {3_900_000}else{9_100_000},0)].into_iter().enumerate(){
             io.offers.push_back((T+offset,side,payload(i as u64+1,side,1200)));
         }
@@ -67,6 +112,11 @@ fn run(plan:&Plan,dir:Option<&Path>)->(Vec<Op>,Vec<Observation>) {
     assert_eq!(journal.attempted,journal.persisted);
     assert_eq!(journal.persisted.iter().sum::<usize>(),ops.len());
     assert!(matches!(ops.last(),Some(Op::Done(..))));
+    if plan.stage!=Stage::Media {
+        let (_,repeated,rx)=worker(plan,io.received);
+        assert_eq!(repeated,tx);
+        io.received=rx;
+    }
     if let Some(path)=dir{
         std::fs::create_dir(path).unwrap();
         save(path,"settings",std::iter::once(plan));
@@ -88,7 +138,7 @@ fn synthetic_suites(){
             let path=dest.as_ref().map(|dir|Path::new(dir).join(format!("{p:?}-{stage:?}")));
             let (ops,rx)=run(&plan,path.as_deref());
             let inputs=ops.iter().filter(|o|matches!(o,Op::Input(..))).count();
-            let dropped=ops.iter().filter(|o|matches!(o,Op::Input(_,_,_,_,_,_,_,true))).count();
+            let dropped=ops.iter().filter(|o|matches!(o,Op::Input(_,_,_,_,_,_,_,_,true))).count();
             assert_eq!(inputs,rx.len()+dropped);
             assert_eq!(ops.iter().filter(|o|matches!(o,Op::Edge(..))).count(),plan.edges.len());
             if stage==Stage::Media {assert_eq!(inputs,4);continue;}
@@ -126,8 +176,8 @@ fn settings_and_offers(){
 fn credit_and_ties(){
     let plan=Plan::new(Profile::Pressure,Stage::Preload,T);
     let (ops,_)=run(&plan,None);
-    assert!(ops.contains(&Op::Input(T+480000,T+480000,0,91,1000,84000,85000,false)));
-    assert!(ops.contains(&Op::Input(T+480000,T+480000,0,92,1000,85000,85000,true)));
+    assert!(ops.contains(&Op::Input(T+480000,T+480000,0,91,1000,84000,85000,T+480000,false)));
+    assert!(ops.contains(&Op::Input(T+480000,T+480000,0,92,1000,85000,85000,T+480000,true)));
     assert!(ops.contains(&Op::Debit(T+480000,3,1000,0,3096*8000000,T+480000,13600000)));
     assert!(ops.contains(&Op::Edge(T+500000,T+500000,66000000,51000,96*8000000)));
     assert!(ops.contains(&Op::Debit(T+500110,41,51000,50000,28000000,T+500110,66000000)));
@@ -182,13 +232,14 @@ fn limits_and_failures(){
     let mut io=Virtual{at:T-1,..Default::default()};
     let err=drive(&mut io,&plan,T+50000,&mut Journal::default(),|_|Ok(false),|_,_|Ok(())).unwrap_err();
     assert_eq!(err.to_string(),"proxy watchdog");
-    assert_eq!(io.at,T+59_999);
+    assert_eq!(io.at,T+49_999);
 }
 #[derive(Default)]
-struct Echo {at:u64,rx:VecDeque<(usize,Vec<u8>)>,wrong:bool}
+struct Echo {at:u64,rx:VecDeque<(usize,Vec<u8>)>,wrong:bool,parse:u64,send_cost:u64}
 impl Endpoints for Echo{
     fn now(&self)->u64{self.at}
     fn write(&mut self,side:usize,p:&[u8])->Result<usize>{
+        self.at+=self.send_cost;
         self.rx.push_back((side,p.to_vec()));
         Ok(p.len()-self.wrong as usize)
     }
@@ -196,7 +247,9 @@ impl Endpoints for Echo{
         self.at+=100;
         if self.rx.front().is_some_and(|x|x.0!=index){
             let (side,p)=self.rx.pop_front().unwrap();
-            return Ok(Read::Packet(side,p))
+            let raw=self.at;
+            self.at+=self.parse;
+            return Ok(Read::Packet(side,p,raw))
         }
         Ok(Read::Empty)
     }
@@ -217,7 +270,7 @@ fn endpoint_actions(){
     let mut io=Echo::default();
     collect(&mut io,&plan,2_000_000,||{fenced+=1;Ok(fenced==2)},|_|Ok(())).unwrap();
     assert_eq!(fenced,2);
-    assert_eq!(collect(&mut Echo::default(),&plan,900,||Ok(false),|_|Ok(())).unwrap_err().to_string(),"suite wall");
+    assert_eq!(collect(&mut Echo::default(),&plan,900,||Ok(false),|_|Ok(())).unwrap_err().to_string(),"RX return wall");
     let mut io=Echo{wrong:true,..Default::default()};
     assert!(collect(&mut io,&plan,2000,||Ok(true),|_|Ok(())).unwrap_err().to_string().contains("short"));
     let x=payload(77,1,96);
@@ -225,4 +278,101 @@ fn endpoint_actions(){
     assert!(marker(&x,0).is_err());
     assert!(marker(&x[..95],1).is_err());
     assert!(marker(&payload(0,0,96),0).is_err());
+}
+
+#[test]
+fn receive_and_fresh_timer(){
+    let plan=Plan::new(Profile::Step,Stage::Preload,T);
+    let edge=T+500_000;
+    let mut io=Virtual{at:T-1,syscall:2,processing:3,..Default::default()};
+    io.offers.push_back((edge-1,1,payload(1,1,96)));
+    let mut ops=vec![];
+    drive(&mut io,&plan,T+600_000,&mut Journal::default(),|t|Ok(t>edge+10000),
+          |_,op|{ops.push(op);Ok(())}).unwrap();
+    assert!(ops.contains(&Op::Edge(edge+4,edge,78290712,0,4096*8000000)));
+    assert!(ops.contains(&Op::Input(edge-1,edge+1,1,1,96,0,0,edge+4,false)));
+    for arrival in [edge-1,edge+1] {
+        let mut io=Virtual{at:T-1,processing:2,empty_cost:1,..Default::default()};
+        io.offers.push_back((arrival,1,payload(1,1,96)));
+        let mut ops=vec![];
+        drive(&mut io,&plan,T+600_000,&mut Journal::default(),|t|Ok(t>edge+10000),
+              |_,op|{ops.push(op);Ok(())}).unwrap();
+        assert!(ops.contains(&Op::Poll(T-1,T,T+10_000,T,10_000,T+10_000,Wake::Timer)));
+        assert!(ops.contains(&Op::Input(arrival,arrival,1,1,96,0,0,arrival+2,false)));
+        assert!(ops.contains(&Op::Send(arrival+10000,arrival+10000,1,1,96,arrival+10000)));
+        assert!(ops.contains(&Op::Edge(if arrival<edge {arrival+2}else{edge},edge,78290712,0,4096*8000000)));
+    }
+}
+#[test]
+fn watchdog_crossings(){
+    let plan=Plan::new(Profile::Ample,Stage::Light,T);
+    let mut io=Virtual{at:T-1,empty_cost:2,..Default::default()};
+    let r=drive(&mut io,&plan,T+1,&mut Journal::default(),|_|Ok(true),|_,_|Ok(()));
+    assert!(r.is_err(),"no late done");
+    let mut io=Virtual{at:T-1,slip:100,..Default::default()};
+    let mut rows=vec![];
+    let r=drive(&mut io,&plan,T+10_000,&mut Journal::default(),|_|Ok(false),
+                |_,op|{rows.push(op);Ok(())});
+    assert!(r.is_err());
+    assert!(rows.is_empty(),"no expired poll publication");
+}
+
+#[test]
+fn endpoint_boundaries(){
+    let plan=Plan::new(Profile::Step,Stage::Light,1000);
+    let mut io=Echo{parse:3,..Default::default()};
+    let mut rows=vec![];
+    collect(&mut io,&plan,2_000_000,||Ok(true),|o|{rows.push(o);Ok(())}).unwrap();
+    assert_eq!(rows[1],Observation::Rx(1,0,96,1200));
+    let mut io=Echo{send_cost:10,..Default::default()};
+    let mut rows=vec![];
+    assert!(collect(&mut io,&plan,1010,||Ok(true),|o|{rows.push(o);Ok(())}).is_err());
+    assert!(rows.is_empty());
+    // Changes between a scheduling decision and the external action.
+    struct Jump{calls:std::cell::Cell<usize>,jump:usize,writes:usize,reads:usize}
+    impl Endpoints for Jump {
+        fn now(&self)->u64{
+            let i=self.calls.get();
+            self.calls.set(i+1);
+            if i>=2 {2000}else if i==0 || self.jump==3 {999}else{1000}
+        }
+        fn write(&mut self,_:usize,p:&[u8])->Result<usize>{self.writes+=1;Ok(p.len())}
+        fn read(&mut self,_:usize)->Result<Read>{self.reads+=1;Ok(Read::Empty)}
+    }
+    for jump in [2,3]{
+        let mut io=Jump{calls:0.into(),jump,writes:0,reads:0};
+        assert!(collect(&mut io,&plan,2000,||Ok(true),|_|Ok(())).is_err());
+        assert_eq!((io.writes,io.reads),(0,0));
+    }
+}
+
+#[test]
+fn proxy_guard_boundaries(){
+    struct Jump {calls:std::cell::Cell<usize>,jump:usize,reads:usize,writes:usize,base:u64}
+    impl Port for Jump {
+        fn now(&self)->u64{
+            let i=self.calls.get();
+            self.calls.set(i+1);
+            if i>=self.jump {T+20_000} else if i>=6 {T+10_000} else {self.base}
+        }
+        fn receive(&mut self)->Result<Read>{
+            self.reads+=1;
+            Ok(if self.jump<=5 {Read::Empty}else{Read::Packet(1,payload(1,1,96),if self.jump==7 {T}else{self.base})})
+        }
+        fn send(&mut self,_:usize,data:&[u8])->Result<usize>{self.writes+=1;Ok(data.len())}
+        fn poll(&mut self,_:u64)->Result<(u64,u64,u64,Wake)>{panic!("expired wait")}
+    }
+    let plan=Plan::new(Profile::Ample,Stage::Light,T);
+    for jump in [1,2,3,4,5,6,7,8,9] {
+        let mut io=Jump{calls:0.into(),jump,reads:0,writes:0,base:T-1};
+        let mut calls=0;
+        let mut rows=vec![];
+        let result=drive(&mut io,&plan,T+20_000,&mut Journal::default(),
+            |_|{calls+=1;Ok(true)},|_,op|{rows.push(op);Ok(())});
+        assert!(result.is_err());
+        assert_eq!(calls,usize::from(jump>1)+usize::from(jump>=8));
+        assert_eq!(io.writes,usize::from(jump==9));
+        assert_eq!(io.reads,usize::from(jump>3));
+        assert_eq!(rows.len(),usize::from(jump>=5 && jump!=7));
+    }
 }

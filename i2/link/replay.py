@@ -8,7 +8,7 @@ from .protocol import BUCKET, DELAY, SIDES, UNIT, WALL, settings
 
 FULL = BUCKET * UNIT
 MAX_ROWS = 1 << 20
-ACTIONS = {"input": 8, "debit": 7, "send": 6, "poll": 7, "edge": 5, "interrupt": 2, "done": 2}
+ACTIONS = {"input": 9, "debit": 7, "send": 6, "poll": 7, "edge": 5, "interrupt": 2, "done": 2}
 
 
 def eligibility(t, rate, credit, size, edges):
@@ -56,7 +56,7 @@ class Trace:
     counts: list = field(default_factory=lambda: [0, 0])
     inputs: list = field(default_factory=list)   # (receipt, side, id, size, drop)
     services: list = field(default_factory=list)  # (at, id, size)
-    sent: list = field(default_factory=list)     # (post-send, side, id, size, due)
+    sent: list = field(default_factory=list)     # (post-send, side, id, size, due, decision)
     queue: list = field(default_factory=list)
     edges: list = field(default_factory=list)
     series: dict = field(default_factory=lambda: {
@@ -140,12 +140,12 @@ def replay(profile, stage, t0, start, rows, emit=None):
         for v in (data[:-1] if kind in ("input", "poll") else data):
             integer(v)
         at = data[0]
-        # A recv begun before an edge can finish across it. Its edge record
-        # is stamped at return, immediately before admission, with old backlog.
-        overlap = kind == "input" and crossing and at < crossing[1] and data[1] == last
+        # A recv begun before an edge may cross it. The raw receipt
+        # precedes processing that edge with the pre-admission backlog.
+        overlap = (kind == "input" and crossing and at < crossing[1] and crossing[2] <= data[1]
+                   and data[1] <= last <= data[7])
         lower = crossing[0] if overlap else last
         require(lower <= at <= t0+WALL, "operation clock")
-        crossing = None
         if kind == "edge":
             _, planned, new, backlog, balance = data
             require(edges and edges[0] == [planned, new] and planned <= at and backlog == queued,
@@ -160,23 +160,28 @@ def replay(profile, stage, t0, start, rows, emit=None):
             out.edges.append((planned, at, queued))
             if emit:
                 emit(at, c.Timer(profile, stage, "down", "edge", "active", planned, at, new, queued))
-            crossing = last, planned
+            crossing = (*crossing[:2], planned) if crossing else (last, planned, planned)
             last, cursor, rate = at, planned, new
             continue
 
+        crossing = None
         require(not edges or edges[0][0] > at, "missing edge")
+        # A correct minimum wake can mature several obligations. Recheck
+        # eligible work first, even when propagation was due earlier.
         priority = wake(at, head_due, props, edges)
+        if head_due is not None and head_due <= at:
+            priority = (head_due, 1, 0)
         if priority[0] <= at:
             require(kind == ("debit" if priority[1] == 1 else "send"), "deferred work")
         if kind == "input":
-            _, receipt, side, packet, size, before, after, dropped = data
-            require(at <= receipt <= t0+WALL and (not edges or edges[0][0] > receipt), "receipt time")
+            _, receipt, side, packet, size, before, after, admission, dropped = data
+            require(at <= receipt <= admission <= t0+WALL and (not edges or edges[0][0] > receipt), "receipt time")
             require(side < 2 and 0 < size <= BUCKET and type(dropped) is bool, "datagram bounds")
             require(packet > 0 and packet not in seen, "duplicate packet")
             seen.add(packet)
             if stage == "media":
                 require(packet == len(seen), "proxy packet sequence")
-            last = receipt
+            last = admission
             out.add(receipt, side, "input", size)
             out.inputs.append((receipt, side, packet, size, dropped))
             require(before == (0 if side else queued) and dropped == (side == 0 and queued+size > plan["limit"]),
@@ -224,7 +229,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
             if sent-max(prior_send[side], receipt+DELAY) > 20000:
                 out.faults.append(("send gap", side, sent))
             out.series[side, "propagation"].append((sent, sent-due))
-            out.sent.append((sent, side, packet, size, due))
+            out.sent.append((sent, side, packet, size, due, at))
             out.add(sent, side, "send", size)
             prior_send[side] = last = sent
             prop_bytes[side] -= size

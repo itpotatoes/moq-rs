@@ -16,9 +16,9 @@ P = c.Profile.PRESSURE
 A = c.Profile.AMPLE
 T = 100_000
 SMALL = [
-    {"input": [T, T, 0, 1, 4096, 0, 4096, False]},
+    {"input": [T, T, 0, 1, 4096, 0, 4096, T, False]},
     {"debit": [T, 1, 4096, 0, 0, T, 13600000]},
-    {"input": [T, T, 0, 2, 1200, 0, 1200, False]},
+    {"input": [T, T, 0, 2, 1200, 0, 1200, T, False]},
     {"poll": [T, T, T+706, T+1, 705, T+706, "timer"]},
     {"debit": [T+706, 2, 1200, 0, 1600000, T+706, 13600000]},
     {"poll": [T+706, T+706, T+10000, T+707, 9293, T+10000, "timer"]},
@@ -59,7 +59,9 @@ class Link(TestCase):
     def test_protocol_pin(self):
         f = Path(__file__).resolve()
         doc = protocol.protocol(P, f, f, f)
-        self.assertIn("i2/link/verify.py", doc["sources"])
+        for filename in ("i2/link/verify.py", "i1/launch.py", "i1/schema.py", "i1/records.py",
+                         "i1/guard.py", "i1/pins.py"):
+            self.assertEqual(doc["sources"].get(filename), protocol.file_sha(Path(filename)))
         self.assertEqual(doc["wrapper"], protocol.file_sha(f))
         self.assertEqual(doc["stages"], ["light", "saturated", "preload", "peak"])
         self.assertEqual(doc["wall"], 45000000)
@@ -95,7 +97,7 @@ class Link(TestCase):
         self.assertEqual(list(x.rates())[2]["serviced_bps"], 5296*80)
         for i, j, bad, reason in [
             (0, 4, 4097, "datagram bounds"), (0, 5, 1, "admission"),
-            (0, 6, 1, "queue after"), (0, 7, True, "admission"),
+            (0, 6, 1, "queue after"), (0, 8, True, "admission"),
             (1, 0, T-1, "operation clock"), (1, 1, 2, "^FIFO$"),
             (1, 4, 1, "debit credit"), (1, 5, T-1, "eligibility"),
             (2, 3, 1, "duplicate packet"), (3, 2, T+1000, "requested wake"),
@@ -122,9 +124,9 @@ class Link(TestCase):
 
     def test_edge(self):
         edge = T+500000
-        rows = [dict(input=[edge-1, edge-1, 0, 1, 4096, 0, 4096, False]),
+        rows = [dict(input=[edge-1, edge-1, 0, 1, 4096, 0, 4096, edge-1, False]),
                 dict(debit=[edge-1, 1, 4096, 0, 0, edge-1, 13600000]),
-                dict(input=[edge-1, edge-1, 0, 2, 1200, 0, 1200, False]),
+                dict(input=[edge-1, edge-1, 0, 2, 1200, 0, 1200, edge-1, False]),
                 dict(poll=[edge-1, edge-1, edge, edge-1, 1, edge, "timer"]),
                 dict(edge=[edge, edge, 66000000, 1200, 13600000]),
                 dict(debit=[edge+146, 2, 1200, 0, 49600000, edge+146, 66000000]),
@@ -203,6 +205,7 @@ class Link(TestCase):
         self.assertEqual(verify.preload(x)["first_service_us"], 5000)
         x.services[0] = (T+505001, 3, 1000)
         self.assertRaises(ValueError, verify.preload, x)
+        x.services[0] = (T+505000, 3, 1000)
         x.inputs[-1] = (T+500000, 0, 3, 1000, False)
         self.assertRaisesRegex(ValueError, "arrivals", verify.preload, x)
 
@@ -214,7 +217,7 @@ class Link(TestCase):
             tx.append(dict(tx=[i+1, i%2, 96, t, t, t]))
             rx.append(dict(rx=[i+1, i%2, 96, t+10000]))
             x.inputs.append((t, i%2, i+1, 96, False))
-            x.sent.append((t+10001, i%2, i+1, 96, t+10000))
+            x.sent.append((t+10001, i%2, i+1, 96, t+10000, t+10000))
         events = []
         try:
             verify.traffic(x, tx, rx, x.end, lambda at, record: events.append(record.action))
@@ -234,8 +237,9 @@ class Link(TestCase):
         x.inputs[0] = (T-1, 0, 1, 96, False)
         self.assertRaisesRegex(ValueError, "ingress", verify.traffic, x, tx, rx, x.end)
         x.inputs[0] = (T, 0, 1, 96, False)
-        x.sent[0] = (T+10001, 0, 1, 96, T+10001)
+        x.sent[0] = (T+10001, 0, 1, 96, T+10001, T+10000)
         self.assertRaisesRegex(ValueError, "egress", verify.traffic, x, tx, rx, x.end)
+        x.sent[0] = (T+10001, 0, 1, 96, T+10000, T+10000)
         x.end -= 1
         self.assertRaisesRegex(ValueError, "drain", verify.traffic, x, tx, rx, x.end)
 
@@ -256,6 +260,7 @@ class Link(TestCase):
         self.assertEqual([r["target"] for r in result], [66000000, 13600000, 66000000])
         x.queue[3] = (4499999, 0)
         self.assertRaisesRegex(ValueError, "busy", verify.saturation, x, received)
+        x.queue[3] = (4500000, 0)
         x.edges[0] = (2400000, 2400000, 0)
         self.assertRaisesRegex(ValueError, "backlog", verify.saturation, x, received)
 
@@ -303,15 +308,18 @@ class Reservations(TestCase):
     def test_crash_and_retry(self):
         g = self.g
         self.spend(g)
-        (g.path/"light").mkdir()
-        (g.path/"light"/"partial").write_bytes(b"incomplete")
+        def interrupted(stage, path, deadline):
+            (path/"partial").write_bytes(b"incomplete")
+            raise KeyboardInterrupt
+        self.assertRaises(KeyboardInterrupt, suite.conduct, g, interrupted, lambda: True, clock=lambda: g.start)
         retry = grant(g.root, number=2, start=g.start+10, previous=PIN)
         self.assertRaises(OSError, self.spend, retry)
         first = suite.settle(g, guard(g), clock=lambda: g.start+1)
         self.assertRaises(ValueError, suite.conduct, g, None, lambda: False, clock=lambda: g.start+2)
         doc = verify.read(g.path/"outcome")
         self.assertEqual(doc["status"], "failed")
-        self.assertEqual([e["status"] for e in doc["stages"]], ["failed"]+["unstarted"]*3)
+        self.assertEqual([e["status"] for e in doc["stages"]], ["started"]+["unstarted"]*3)
+        self.assertEqual(doc["grades"]["light"]["status"], "interrupted")
         self.assertRaises(ValueError, self.spend, retry)
         retry = replace(retry, previous=first)
         self.assertRaises(ValueError, self.spend, replace(retry, protocol="e"*64))
@@ -334,7 +342,7 @@ class Reservations(TestCase):
     def test_wall(self):
         g = self.g
         self.spend(g)
-        suite.settle(g, guard(g), clock=lambda: g.deadline+1)
+        self.assertRaises(ValueError, suite.settle, g, guard(g), clock=lambda: g.deadline+1)
         self.assertFalse(verify.read(g.path/"outcome")["safe"])
 
 
@@ -353,8 +361,8 @@ class Evidence(TestCase):
             i = protocol.STAGES.index(stage)
             trace = Trace(protocol.settings(STEP, stage, T), g.start+100+i)
             trace.end = trace.start
-            return verify.Stage(trace, {}, (i+1,), str(i), trace.end)
-        ticks = iter([g.start]*9+[g.start+200])
+            return verify.Stage(trace, {}, (i+1,), str(i), trace.end, trace.start)
+        ticks = iter([g.start]+[g.start+100+i for i in range(4) for _ in range(4)]+[g.start+200])
         with patch.object(suite, "verify_stage", side_effect=verify_one) as check:
             suite.conduct(g, collect, lambda: True, clock=lambda: next(ticks))
             self.assertEqual(check.call_count, 4)
@@ -363,7 +371,9 @@ class Evidence(TestCase):
                 result = suite.handoff(g, signed, PIN)
             except Exception as exc:
                 self.fail(str(exc))
-            self.assertEqual(check.call_count, 8)
+            check.side_effect = ValueError("damaged during independent replay")
+            self.assertRaises(ValueError, suite.handoff, g, signed, PIN)
+            check.side_effect = verify_one
             self.assertEqual(result["event"]["status"], "handoff")
             self.assertRaisesRegex(ValueError, "signed outcome", suite.handoff, g, "0"*64, PIN)
             self.assertRaisesRegex(ValueError, "review", suite.handoff, g, signed, "")
@@ -373,7 +383,6 @@ class Evidence(TestCase):
                                    clock=lambda: g.start+203, platform=mock_platform)
             (g.path/"light"/"data").write_bytes(b"")
             self.assertRaisesRegex(ValueError, "independent stage", suite.handoff, g, signed, PIN)
-            self.assertEqual(check.call_count, 12)
 
     def test_remaining_stages(self):
         g = self.g
@@ -409,8 +418,12 @@ class Evidence(TestCase):
         f.write_bytes(b'{"tx":[2,0,96,0,0,0]}\n')
         self.assertRaisesRegex(ValueError, "digest", rows, 1)
         f.write_bytes(b"[]\n[]\n")
+        # A valid digest for the first row isolates the trailing-data check.
+        from i1.common import digest
+        sealed["tx.0000"] = digest(b"[]\n")
         self.assertRaisesRegex(ValueError, "extra", rows, 1)
         f.write_bytes(b" "*254+b"[]\n")
+        sealed = verify.inventory(root)
         self.assertRaisesRegex(ValueError, "oversized", rows, 1)
 
     def test_leg_totals(self):
@@ -420,6 +433,7 @@ class Evidence(TestCase):
         for i in range(2):
             x.add(T, i, "input", 1200)
             x.add(T+5, i, "send", 1200)
+            x.sent.append((T+5, i, i+1, 1200, T+4, T+4))
         legs = dict.fromkeys(media.peers(False), leg)
         self.assertFalse(media.reconcile(x, legs).pending)
         legs[47800, 47805] = replace(leg, read=(1, 1199), sent=(1, 1199))
@@ -427,9 +441,9 @@ class Evidence(TestCase):
         legs[47800, 47805] = replace(leg, cutoff=T-1)
         self.assertRaisesRegex(ValueError, "input interval", media.reconcile, x, legs)
         legs[47800, 47805] = leg
-        legs[47805, 47800] = replace(leg, sent=(1, 1201), read=(1, 1201))
+        x.totals[1]["send_B"] += 1
         self.assertRaisesRegex(ValueError, "proxy leg", media.reconcile, x, legs)
-        legs[47805, 47800] = leg
+        x.totals[1]["send_B"] -= 1
         legs[47801, 47800] = replace(leg, read=(0, 0), post_cut=(1, 1200))
         self.assertIn(("direct", (47801, 47800)), media.reconcile(x, legs).pending)
 
@@ -450,9 +464,8 @@ class Evidence(TestCase):
         def check(doc, hashes=None):
             (root/"capture").write_bytes(encode(doc))
             return verify.verify_stage(root, g.attempt, s, PIN, hashes or verify.inventory(root))
-        with patch.object(verify, "traffic", return_value={}) as traffic:
+        with patch.object(verify, "traffic", return_value={}):
             self.assertEqual(check(meta).trace.end, T)
-            self.assertEqual(traffic.call_count, 1)
             baseline = verify.inventory(root)
             for key, value, reason in [
                 ("header", dict(meta["header"], run="0"*16), "stage binding"),
@@ -460,12 +473,15 @@ class Evidence(TestCase):
                 ("exit", -1, "integer"), ("eagain", False, "missing cutoff"),
                 ("stop", T+45000000, "stage clock"), ("process", "", "process generation")]:
                 self.assertRaisesRegex(ValueError, reason, check, dict(meta, **{key: value}))
-            self.assertRaisesRegex(ValueError, "artifact integrity", check, dict(meta, pin="0"*64), baseline)
+            (root/"unsealed").touch()
+            self.assertRaisesRegex(ValueError, "artifact integrity", check, meta, baseline)
+            (root/"unsealed").unlink()
             wrong = deepcopy(meta)
             wrong["sockets"][0][0]["inode"] = wrong["sockets"][0][1][0] = 47811
             self.assertRaisesRegex(ValueError, "socket overlap", check, wrong)
             (root/"extra").touch()
             self.assertRaisesRegex(ValueError, "file set", check, meta)
+            (root/"extra").unlink()
             (root/"settings").write_bytes(encode(protocol.settings(A, s, T)))
             self.assertRaisesRegex(ValueError, "stage settings", check, meta)
 
@@ -501,7 +517,7 @@ class Evidence(TestCase):
 
     def test_media_proof(self):
         g = self.g
-        proof = dict(version="mv.i2.handoff.1", binding=dict(protocol=PIN),
+        proof = dict(version="mv.i2.handoff.2", binding=g.binding(), review="b"*64,
                      service=c.SERVICES[1].as_dict(), event=g.event(None, "handoff", PIN), outcome=PIN)
         from i1.common import digest
         from i2.tests.link.fixtures import attempt
@@ -510,13 +526,22 @@ class Evidence(TestCase):
         def call(doc, sha=None):
             return media.verify_media(g.root, a, timeline, PIN, {}, doc, sha or digest(encode(doc)), {})
         trace = Trace(protocol.settings(STEP, "media", timeline.t0_us), 10, end=37_000_000)
-        stage = verify.Stage(trace, {}, (), "1"*16, 37_000_001)
+        stage = verify.Stage(trace, {}, (), "1"*16, 37_000_001, 1)
         with patch.object(media, "verify_stage", return_value=stage), patch.object(media, "reconcile", return_value=1):
             self.assertEqual(call(proof), 1)
             self.assertRaises(ValueError, call, proof, "0"*64)
             self.assertRaises(ValueError, call, dict(proof, outcome="0"*64))
             self.assertRaises(ValueError, call, dict(proof, service=c.SERVICES[0].as_dict()))
-            self.assertRaises(ValueError, call, dict(proof, binding=dict(protocol="1"*64)))
+            self.assertRaises(ValueError, call, dict(proof, binding=dict(g.binding(), protocol="1"*64)))
+            for field in ("review", "binding"):
+                self.assertRaises(ValueError, call, {k: v for k, v in proof.items() if k != field})
+            for bad in (dict(proof, extra=1), dict(proof, review=""), dict(proof, binding=dict(protocol=PIN)),
+                        dict(proof, event=dict(proof["event"], suite_try=2))):
+                self.assertRaises(ValueError, call, bad)
+            self.assertRaises(ValueError, call, dict(proof, binding=dict(g.binding(), deadline=g.deadline+1)))
+            for change in (dict(run=a.run), dict(slot=dict(g.binding()["attempt"]["slot"], profile="Ample"))):
+                binding = dict(g.binding(), attempt=dict(g.binding()["attempt"], **change))
+                self.assertRaises(ValueError, call, dict(proof, binding=binding))
             trace.end -= 1
             self.assertRaisesRegex(ValueError, "media clock", call, proof)
 
