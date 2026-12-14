@@ -816,3 +816,63 @@ async fn tick_waits_for_meter_inside_admission() {
     assert!(guarded,"tick took meter before admission guard");
     assert!(denied,"tick did not recheck D after meter wait");
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn persistent_visual_permission_after_meter_wait() {
+    use crate::i1::dispatch as d;
+    use std::sync::atomic::AtomicU64;
+    const T:u64=20_000_000;
+    const D:u64=T+17_000_000;
+    static PHYSICAL:AtomicU64=AtomicU64::new(D);
+    struct Clock(AtomicU64);
+    impl d::Capture for Clock {
+        fn now(&self)->u64{self.0.load(Ordering::SeqCst)}
+        fn record(&self,_:u64,_:Value)->d::Ref{d::Ref{role:"relay".into(),seq:1}}
+        fn sha256(&self,_:&[u8])->String{"b".repeat(64)}
+    }
+    for late in [false,true] {
+        let (_client,server)=super::loopback::endpoints().await;
+        let link=Observer::new(26,||PHYSICAL.load(Ordering::SeqCst),Arc::new(|_|{}))
+            .link(true,Some(1),server.remote_address(),D).unwrap();
+        link.configure_i2(sub::Profile::Persistent).unwrap();
+        link.native.set(server).unwrap();
+        let clock=Arc::new(Clock(AtomicU64::new(T+1)));
+        let mut frame=[[0,0];16];
+        frame[..4].fill([8,2]);
+        let p=d::Plan::new(26,T,"b".repeat(64),d::Fixture::Comparison,Some(d::Arm::Full),
+            &[frame;15],0).unwrap();
+        let mut hub=d::Fanout::new(p.clone(),clock.clone()).unwrap();
+        let leg=hub.viewer(1).unwrap();
+        let read=d::Read{work:Value::Null,stream:1,complete:d::Ref{role:"shared".into(),seq:1},complete_us:T+1};
+        leg.lock().unwrap().install(|_|Ok(d::Binding{tier:1,request:2,alias:2,incarnation:3,
+            client_session:7,relay_session:8,lower:(0,0),install:read.complete.clone()})).unwrap();
+        leg.lock().unwrap().scheduled(0).unwrap();
+        let media=wire::Media{tier:1,index:0,t0:T,length:p.table()[&(0,1)]};
+        hub.visual((0,1),media.encode(T).unwrap(),0,0,read.clone()).unwrap();
+        let tick=wire::Media{tier:0,index:0,t0:T,length:wire::tick_len(0)};
+        hub.tick(0,tick.encode(T).unwrap(),0,0,read,|_,_,_|Ok(())).unwrap();
+        clock.0.store(D,Ordering::SeqCst);
+        leg.lock().unwrap().advance().unwrap();
+        assert_eq!(leg.lock().unwrap().next_open(),Some(((0,1),3)));
+        link.attach_i2_gate(leg.clone()).unwrap();
+        PHYSICAL.store(D,Ordering::SeqCst);
+        let meter=link.meter.lock().unwrap();
+        let peer=link.clone();
+        let writer=std::thread::spawn(move||{
+            let mut out=Output{totals:Default::default(),link:peer,alias:2,key:Some((0,1)),stream:None,
+                offset:0,ordinal:0,waiting:None,class:"visual",group:0};
+            let mut called=false;
+            let result=out.poll::<()>(Stage::Open,1,|_|{called=true;Poll::Pending});
+            (called,result.is_pending())
+        });
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(2);
+        while leg.try_lock().is_ok() && std::time::Instant::now()<deadline {std::thread::yield_now();}
+        let waiting=leg.try_lock().is_err();
+        PHYSICAL.store(D+u64::from(late),Ordering::SeqCst);
+        drop(meter);
+        let result=writer.join().unwrap();
+        assert!(waiting,"dispatch did not wait inside owner");
+        assert_eq!(result,(!late,!late),"physical permission after meter wait");
+    }
+}
