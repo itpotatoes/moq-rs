@@ -3,9 +3,10 @@ from dataclasses import dataclass
 from collections import Counter, defaultdict
 from fractions import Fraction
 
-from i1.common import digest, encode, require
+from i1.common import TIMELY, digest, encode, g, require, u
 from i1.score import NAN, UNKNOWN
-from i2.schema import Arm, Attempt, Disposition, Fixture, Profile, Slot, Speed
+from i2.schema import Arm, Attempt, Disposition, Fixture, Profile, Slot, Speed, Timeline
+from i2.validity import reduce_attempt, scope
 from .cost import differences
 from .score import WINDOWS
 
@@ -37,20 +38,29 @@ class Signature:
         # Remove slot identity and absolute clocks, never remove unsent members.
         normalized = sorted((k.viewer if k.viewer is not None else -1, k.media, k.index, k.tier, size)
                             for k, size in ledger.replay.planned.items())
-        return cls(ledger.phase, digest(encode(normalized)), digest(encode(ledger.inputs.truth)))
+        pin = ledger.replay.projection
+        return cls(ledger.phase, digest(encode([normalized, pin.frames])), pin.masks)
 
 
 @dataclass(frozen=True)
 class Run:
     """One measure at one scheduled window. first_run comes from locked entry history."""
     attempt: Attempt
-    first_run: str | None
+    first_run: Attempt | str | None
     signature: Signature
     measure: 'Measure'
     levels: tuple
-    dispositions: tuple[Disposition, ...]
+    dispositions: tuple['MetricVerdict', ...]
     balance: dict | None = None
     branch: str | None = None
+    timeline: Timeline | None = None
+
+    def __post_init__(self):
+        if isinstance(self.first_run, Attempt):
+            require(self.first_run.slot == self.attempt.slot, "foreign first entry")
+            require(self.first_run.run != self.attempt.run or self.first_run == self.attempt,
+                    "conflicting first entry")
+            object.__setattr__(self, "first_run", self.first_run.run)
 
 
 @dataclass(frozen=True)
@@ -59,6 +69,67 @@ class Measure:
     unit: str
     window: str
     horizon: str
+
+
+@dataclass(frozen=True)
+class MetricVerdict:
+    """One W5 reduction output, bound at reduction time, never at scoring."""
+    attempt: Attempt
+    measure: Measure
+    disposition: Disposition
+
+
+def metric_scope(timeline, measure, viewer):
+    lo, hi = WINDOWS[measure.window]
+    first = timeline.t0_us+g(lo)
+    last = u(3*hi-1) if measure.name.startswith("ticks.") else g(hi-1)
+    end = {"deadline": timeline.t0_us+last+TIMELY, "O": timeline.observation_us,
+           "D": timeline.drain_us, "settlement": None}[measure.horizon]
+    direction = "viewer_to_relay" if measure.name.startswith("reverse.") else "relay_to_viewer"
+    family = "work" if measure.name.startswith(("down.", "reverse.")) and ".validated." not in measure.name else "l1"
+    dependency = f"{family}.w7.{viewer}.{measure.window}.{measure.horizon}.{measure.name}"
+    return scope(viewer, direction, first, end, measure.horizon, (measure.name, dependency), False)
+
+
+def reduce_metrics(attempt, timeline, measure, facts, checks, states, **proofs):
+    """W5 must supply the registered dependency graph, including object-level edges."""
+    require(len(states) == 3, "three endpoint states")
+    targets = {metric_scope(timeline, measure, v): state for v, state in enumerate(states)}
+    # W5's default graph does not connect per-object scopes to aggregates.
+    # An explicit empty edge list records an independent observation.
+    edges = proofs.get("edges") or {}
+    for check in checks.values():
+        for dep in check.scope.dependents:
+            if dep.startswith("l1.") and not dep.startswith("l1.w7."):
+                require(dep in edges, "missing object dependencies")
+    result = reduce_attempt(attempt, facts, checks, targets, **proofs)
+    return tuple(MetricVerdict(attempt, measure, result[target]) for target in targets)
+
+
+def unavailable(run, v, level, proof):
+    if not isinstance(proof, MetricVerdict) or proof.attempt != run.attempt:
+        return "unbound attempt"
+    if run.timeline is None or proof.measure != run.measure or run.timeline.fixture != run.attempt.slot.fixture:
+        return "unbound measure"
+    d = proof.disposition
+    target = metric_scope(run.timeline, run.measure, v)
+    if d.scope != target:
+        return "unrelated disposition"
+    if run.attempt.run != run.first_run or d.entry != "yes":
+        return "unverified first entry"
+    if d.treatment != "verified":
+        return "treatment "+d.treatment
+    if d.l1 in ("invalid", "unknown") or d.l1 == "NA" and target.dependents[1].startswith("l1."):
+        return "endpoint "+d.l1
+    if d.verdict not in ("CLEAN", "OUTCOME"):
+        return "scoped verdict "+d.verdict
+    if level == NAN:
+        return "undefined (NaN)"
+    if exact(level) is None:
+        return "unidentified metric"
+    if d.l1 == "absent" and exact(level) != 0:
+        return "contradictory absence"
+    return None
 
 
 def exact(value):
@@ -77,12 +148,7 @@ def levels(run, unit):
     require(len(run.levels) == len(run.dispositions) == 3, "three viewer results")
     values, reasons = [], []
     for v, (level, d) in enumerate(zip(run.levels, run.dispositions)):
-        require(d.scope.viewer in (None, v) and d.scope.horizon in (None, run.measure.horizon),
-                "viewer disposition")
-        reason = ("unverified first entry" if run.attempt.run != run.first_run or d.entry != "yes" else
-                  "treatment "+d.treatment if d.treatment != "verified" else
-                  "endpoint "+d.l1 if d.l1 in ("invalid", "unknown") else
-                  "unidentified metric" if exact(level) is None else None)
+        reason = unavailable(run, v, level, d)
         values.append(None if reason else exact(level)*UNITS[unit][1])
         reasons.append(reason)
     groups = {"v0": (0,), "v1": (1,), "v2": (2,), "slow": (0,), "fast": (1, 2),
@@ -129,7 +195,7 @@ def balance(left, right):
     return result
 
 
-def pair(b, cell, arms, selected, group, missing):
+def pair(b, cell, arms, selected, group, missing, originals):
     slots = [slot(b, cell, a) for a in arms]
     ids = [s.stable_id for s in slots]
     entries = [selected.get(s) for s in slots]
@@ -156,7 +222,7 @@ def pair(b, cell, arms, selected, group, missing):
         flags = balance(left, right)
     return dict(block=b, cell=cell, arms=arms, interpretation=desc, slot_ids=ids,
                 runs=[r.attempt.run if r else None for r in runs],
-                first_runs=[r.first_run if r else None for r in runs],
+                first_runs=[r.first_run if r else originals.get(s) for s, r in zip(slots, runs)],
                 status="unstarted" if unstarted else "unavailable" if reasons else "complete",
                 reasons=reasons, levels=sides, imbalance=flags,
                 difference=None if reasons else sides[0]["value"]-sides[1]["value"])
@@ -187,11 +253,14 @@ def inventory(runs, measure: Measure, group, missing=None):
             or group == "aggregate" and measure.unit == "B", "measure class")
     selected, seen, deviations, branches = {}, set(), [], set()
     absent = dict(missing or {})
+    originals = {}
     for run in runs:
         require(run.measure == measure, "mixed measure or window")
         s = run.attempt.slot
         require(s.fixture == Fixture.COMPARISON and run.attempt.run not in seen, "comparison identity")
         seen.add(run.attempt.run)
+        if run.first_run:
+            require(originals.setdefault(s, run.first_run) == run.first_run, "conflicting original")
         if run.first_run and run.first_run != run.attempt.run:
             deviations.append(run.attempt)
             absent.setdefault(s.stable_id, ('unavailable', 'first entry lost'))
@@ -208,7 +277,7 @@ def inventory(runs, measure: Measure, group, missing=None):
             for arms in CONTRASTS:
                 if cell == "A" and Arm.BLIND in arms:
                     continue
-                pairs[block, cell, arms] = pair(block, cell, arms, selected, group, absent)
+                pairs[block, cell, arms] = pair(block, cell, arms, selected, group, absent, originals)
                 if measure.window == "middle" and (
                         cell == "B" and Arm.BLIND not in arms or cell == "C" and arms in CADENCE):
                     lower = "A" if cell == "B" else "B"
@@ -220,7 +289,8 @@ def inventory(runs, measure: Measure, group, missing=None):
         return [dict(cell=c, arms=a, **summarize(panel)) for (c, a), panel in panels.items()]
     return dict(measure=measure, group=group, unit=UNITS[measure.unit][0],
                 scope="descriptive L1 arrival, correlated blocks and shared references",
-                runs=[dict(attempt=r.attempt, signature=r.signature, levels=values,
+                runs=[dict(attempt=r.attempt, timeline=r.timeline, signature=r.signature, levels=values,
                            dispositions=r.dispositions) for r, values in selected.values()],
-                deviations=deviations, pairs=list(pairs.values()), interactions=interactions,
+                deviations=deviations, deviation_first_runs=[originals[a.slot] for a in deviations],
+                pairs=list(pairs.values()), interactions=interactions,
                 summaries=summaries(pairs.values()), interaction_summaries=summaries(interactions))

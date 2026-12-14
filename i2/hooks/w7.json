@@ -5,7 +5,7 @@
     {
       "id": "w7_receipt_clock",
       "path": "i2/analysis/adapter.py",
-      "line": 36,
+      "line": 68,
       "matches": 1,
       "occurrence": 0,
       "before": "rr.complete_us >= origin",
@@ -32,7 +32,7 @@
     {
       "id": "w7_horizon_scope",
       "path": "i2/analysis/adapter.py",
-      "line": 43,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
       "before": "proof.horizon == h",
@@ -59,7 +59,7 @@
     {
       "id": "w7_earliest",
       "path": "i2/analysis/adapter.py",
-      "line": 49,
+      "line": 81,
       "matches": 1,
       "occurrence": 0,
       "before": "proof.receipt.complete_us == origin + data.receipts[0][0]",
@@ -86,7 +86,7 @@
     {
       "id": "w7_absence",
       "path": "i2/analysis/adapter.py",
-      "line": 51,
+      "line": 83,
       "matches": 1,
       "occurrence": 0,
       "before": "not observed, \"contradictory",
@@ -113,7 +113,7 @@
     {
       "id": "w7_continuity",
       "path": "i2/analysis/adapter.py",
-      "line": 52,
+      "line": 84,
       "matches": 1,
       "occurrence": 0,
       "before": "if proof.coverage and",
@@ -140,7 +140,7 @@
     {
       "id": "w7_through",
       "path": "i2/analysis/adapter.py",
-      "line": 53,
+      "line": 85,
       "matches": 1,
       "occurrence": 0,
       "before": "max(data.through, limit-origin)",
@@ -167,7 +167,7 @@
     {
       "id": "w7_reordering",
       "path": "i2/analysis/adapter.py",
-      "line": 38,
+      "line": 70,
       "matches": 1,
       "occurrence": 0,
       "before": "data.receipts.sort()",
@@ -194,7 +194,7 @@
     {
       "id": "w7_tier",
       "path": "i2/analysis/adapter.py",
-      "line": 19,
+      "line": 51,
       "matches": 1,
       "occurrence": 0,
       "before": "(tier-1)//2",
@@ -221,7 +221,7 @@
     {
       "id": "w7_attempt",
       "path": "i2/analysis/adapter.py",
-      "line": 91,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "attempt == replay.trace.attempt",
@@ -248,7 +248,7 @@
     {
       "id": "w7_fixture",
       "path": "i2/analysis/adapter.py",
-      "line": 94,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "len(inputs.frames) == 420",
@@ -275,7 +275,7 @@
     {
       "id": "w7_schedule",
       "path": "i2/analysis/adapter.py",
-      "line": 120,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == replay.planned",
@@ -302,7 +302,7 @@
     {
       "id": "w7_proof_key",
       "path": "i2/analysis/adapter.py",
-      "line": 126,
+      "line": 161,
       "matches": 1,
       "occurrence": 0,
       "before": "(k, p.horizon) not in proofs",
@@ -329,7 +329,7 @@
     {
       "id": "w7_truth",
       "path": "i2/analysis/adapter.py",
-      "line": 106,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "inputs.truth[v][i], selected",
@@ -356,7 +356,7 @@
     {
       "id": "w7_normalization",
       "path": "i2/analysis/adapter.py",
-      "line": 137,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "journal.members[member] = ages[key]",
@@ -383,7 +383,7 @@
     {
       "id": "w7_picture_cut",
       "path": "i2/analysis/score.py",
-      "line": 78,
+      "line": 117,
       "matches": 1,
       "occurrence": 0,
       "before": "cutoff = ledger.limits(i)[horizon]",
@@ -410,7 +410,7 @@
     {
       "id": "w7_member_cut",
       "path": "i2/analysis/score.py",
-      "line": 200,
+      "line": 238,
       "matches": 2,
       "occurrence": 1,
       "before": "TIMELY if h == \"deadline\" else ledger",
@@ -437,7 +437,7 @@
     {
       "id": "w7_post_d",
       "path": "i2/analysis/score.py",
-      "line": 206,
+      "line": 244,
       "matches": 1,
       "occurrence": 0,
       "before": "> ledger.limits(0)[\"D\"]",
@@ -464,7 +464,7 @@
     {
       "id": "w7_inventory_bins",
       "path": "i2/analysis/score.py",
-      "line": 166,
+      "line": 204,
       "matches": 1,
       "occurrence": 0,
       "before": "if observation == 0 and drain == 1",
@@ -491,7 +491,7 @@
     {
       "id": "w7_detail",
       "path": "i2/analysis/score.py",
-      "line": 86,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "(\"e\"+b[1])",
@@ -518,7 +518,7 @@
     {
       "id": "w7_detail_deadline",
       "path": "i2/analysis/score.py",
-      "line": 91,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
       "before": "quorum(ages).test(upper=TIMELY)",
@@ -545,7 +545,7 @@
     {
       "id": "w7_anchor_miss",
       "path": "i2/analysis/score.py",
-      "line": 126,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "if anchor.test() == 0",
@@ -572,7 +572,7 @@
     {
       "id": "w7_signed_failure",
       "path": "i2/analysis/score.py",
-      "line": 128,
+      "line": 166,
       "matches": 1,
       "occurrence": 0,
       "before": "raw[\"gap_below\"] == 1",
@@ -599,7 +599,7 @@
     {
       "id": "w7_warm",
       "path": "i2/analysis/score.py",
-      "line": 135,
+      "line": 173,
       "matches": 1,
       "occurrence": 0,
       "before": "if r[\"N\"]]",
@@ -626,7 +626,7 @@
     {
       "id": "w7_selection_failure",
       "path": "i2/analysis/score.py",
-      "line": 100,
+      "line": 139,
       "matches": 1,
       "occurrence": 0,
       "before": "both(parts[\"selection_covered\"], inverse(raw[name]))",
@@ -653,7 +653,7 @@
     {
       "id": "w7_rate",
       "path": "i2/analysis/score.py",
-      "line": 148,
+      "line": 186,
       "matches": 1,
       "occurrence": 0,
       "before": "fraction(value, len(primary))",
@@ -680,7 +680,7 @@
     {
       "id": "w7_intent_label",
       "path": "i2/analysis/score.py",
-      "line": 8,
+      "line": 9,
       "matches": 1,
       "occurrence": 0,
       "before": "intent including dated shadows",
@@ -707,7 +707,7 @@
     {
       "id": "w7_shadow_gate",
       "path": "i2/analysis/score.py",
-      "line": 82,
+      "line": 121,
       "matches": 1,
       "occurrence": 0,
       "before": "intent.shadow_only if intent else UNKNOWN",
@@ -734,7 +734,7 @@
     {
       "id": "w7_actual_coverage",
       "path": "i2/analysis/score.py",
-      "line": 90,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "both(actual, covered)",
@@ -761,7 +761,7 @@
     {
       "id": "w7_shadow_coverage",
       "path": "i2/analysis/score.py",
-      "line": 90,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "both(shadow, covered)",
@@ -788,7 +788,7 @@
     {
       "id": "w7_actual_full",
       "path": "i2/analysis/score.py",
-      "line": 93,
+      "line": 132,
       "matches": 1,
       "occurrence": 0,
       "before": "both(actual, raw[name])",
@@ -815,7 +815,7 @@
     {
       "id": "w7_shadow_full",
       "path": "i2/analysis/score.py",
-      "line": 94,
+      "line": 133,
       "matches": 1,
       "occurrence": 0,
       "before": "both(shadow, raw[name])",
@@ -842,7 +842,7 @@
     {
       "id": "w7_shadow_fraction",
       "path": "i2/analysis/score.py",
-      "line": 149,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "result[\"shadow_covered\"], result[\"shadow\"]",
@@ -869,7 +869,7 @@
     {
       "id": "w7_stage_order",
       "path": "i2/analysis/score.py",
-      "line": 39,
+      "line": 80,
       "matches": 1,
       "occurrence": 0,
       "before": "if stage in causes",
@@ -896,7 +896,7 @@
     {
       "id": "w7_execution",
       "path": "i2/analysis/score.py",
-      "line": 118,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "executed=intent.executed if",
@@ -923,7 +923,7 @@
     {
       "id": "w7_witness",
       "path": "i2/analysis/score.py",
-      "line": 52,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
       "before": "witnesses[m.token] = intervals",
@@ -950,9 +950,9 @@
     {
       "id": "w7_effective_unknown",
       "path": "i2/analysis/score.py",
-      "line": 53,
-      "matches": 1,
-      "occurrence": 0,
+      "line": 92,
+      "matches": 2,
+      "occurrence": 1,
       "before": "UNKNOWN if intervals is None",
       "after": "0 if intervals is None",
       "control_keys": "py",
@@ -977,7 +977,7 @@
     {
       "id": "w7_older",
       "path": "i2/analysis/score.py",
-      "line": 63,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "installed.record.target < pic.index",
@@ -1004,7 +1004,7 @@
     {
       "id": "w7_rescue",
       "path": "i2/analysis/score.py",
-      "line": 71,
+      "line": 110,
       "matches": 1,
       "occurrence": 0,
       "before": "both(inverse(covered), success)",
@@ -1031,7 +1031,7 @@
     {
       "id": "w7_old_rescue",
       "path": "i2/analysis/score.py",
-      "line": 73,
+      "line": 112,
       "matches": 1,
       "occurrence": 0,
       "before": "both(rescued, outside_old)",
@@ -1058,7 +1058,7 @@
     {
       "id": "w7_reach_failure",
       "path": "i2/analysis/score.py",
-      "line": 73,
+      "line": 112,
       "matches": 1,
       "occurrence": 0,
       "before": "both(effective, inverse(success))",
@@ -1085,7 +1085,7 @@
     {
       "id": "w7_cross",
       "path": "i2/analysis/score.py",
-      "line": 155,
+      "line": 193,
       "matches": 1,
       "occurrence": 0,
       "before": "zip(names, key)",
@@ -1112,7 +1112,7 @@
     {
       "id": "w7_scheduled_window",
       "path": "i2/analysis/score.py",
-      "line": 10,
+      "line": 11,
       "matches": 1,
       "occurrence": 0,
       "before": "\"middle\": (90, 270)",
@@ -1139,7 +1139,7 @@
     {
       "id": "w7_ticks",
       "path": "i2/analysis/score.py",
-      "line": 182,
+      "line": 220,
       "matches": 1,
       "occurrence": 0,
       "before": "tr[3*lo:3*hi]",
@@ -1166,7 +1166,7 @@
     {
       "id": "w7_anchors",
       "path": "i2/analysis/score.py",
-      "line": 185,
+      "line": 223,
       "matches": 1,
       "occurrence": 0,
       "before": "window[::3]",
@@ -1193,7 +1193,7 @@
     {
       "id": "w7_relative",
       "path": "i2/analysis/cost.py",
-      "line": 171,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "Fraction(diff, base)",
@@ -1221,7 +1221,7 @@
     {
       "id": "w7_flag",
       "path": "i2/analysis/cost.py",
-      "line": 172,
+      "line": 177,
       "matches": 1,
       "occurrence": 0,
       "before": "abs(diff)*100 > percent*base",
@@ -1249,7 +1249,7 @@
     {
       "id": "w7_blind_denominator",
       "path": "i2/analysis/cost.py",
-      "line": 172,
+      "line": 177,
       "matches": 1,
       "occurrence": 0,
       "before": "percent*base",
@@ -1277,7 +1277,7 @@
     {
       "id": "w7_blind_sign",
       "path": "i2/analysis/cost.py",
-      "line": 169,
+      "line": 174,
       "matches": 1,
       "occurrence": 0,
       "before": "diff = base-other",
@@ -1305,7 +1305,7 @@
     {
       "id": "w7_blind_unknown",
       "path": "i2/analysis/cost.py",
-      "line": 174,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "UNKNOWN if UNKNOWN in flags else False",
@@ -1361,7 +1361,7 @@
     {
       "id": "w7_zero_burst",
       "path": "i2/analysis/cost.py",
-      "line": 157,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "tail(sizes)[4]",
@@ -1389,7 +1389,7 @@
     {
       "id": "w7_turnover",
       "path": "i2/analysis/cost.py",
-      "line": 157,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "len(a ^ b)",
@@ -1417,7 +1417,7 @@
     {
       "id": "w7_tiles",
       "path": "i2/analysis/cost.py",
-      "line": 152,
+      "line": 157,
       "matches": 1,
       "occurrence": 0,
       "before": "(x-1)//2 for x in unique",
@@ -1445,7 +1445,7 @@
     {
       "id": "w7_lost_burst",
       "path": "i2/analysis/cost.py",
-      "line": 149,
+      "line": 154,
       "matches": 1,
       "occurrence": 0,
       "before": "dict.fromkeys(LIMITS, UNKNOWN)",
@@ -1473,7 +1473,7 @@
     {
       "id": "w7_header",
       "path": "i2/analysis/cost.py",
-      "line": 65,
+      "line": 70,
       "matches": 1,
       "occurrence": 0,
       "before": "32-offset",
@@ -1501,7 +1501,7 @@
     {
       "id": "w7_replication",
       "path": "i2/analysis/cost.py",
-      "line": 78,
+      "line": 83,
       "matches": 1,
       "occurrence": 0,
       "before": "if hop.startswith(\"down\")",
@@ -1529,7 +1529,7 @@
     {
       "id": "w7_distinct",
       "path": "i2/analysis/cost.py",
-      "line": 81,
+      "line": 86,
       "matches": 1,
       "occurrence": 0,
       "before": "if (key, ident) not in self.seen",
@@ -1557,7 +1557,7 @@
     {
       "id": "w7_stage_clock",
       "path": "i2/analysis/cost.py",
-      "line": 133,
+      "line": 138,
       "matches": 1,
       "occurrence": 0,
       "before": "stamp > limit",
@@ -1585,7 +1585,7 @@
     {
       "id": "w7_header_partial",
       "path": "i2/analysis/cost.py",
-      "line": 139,
+      "line": 144,
       "matches": 1,
       "occurrence": 0,
       "before": "if 0 < amount < size",
@@ -1613,7 +1613,7 @@
     {
       "id": "w7_framing",
       "path": "i2/analysis/cost.py",
-      "line": 119,
+      "line": 124,
       "matches": 1,
       "occurrence": 0,
       "before": "\"WT\" if p.stage == \"Prefix\"",
@@ -1641,7 +1641,7 @@
     {
       "id": "w7_abandon",
       "path": "i2/analysis/cost.py",
-      "line": 124,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "r.end_B-r.start_B, r.start_B",
@@ -1697,7 +1697,7 @@
     {
       "id": "w7_setup",
       "path": "i2/analysis/cost.py",
-      "line": 69,
+      "line": 74,
       "matches": 1,
       "occurrence": 0,
       "before": "delta < 0 else",
@@ -1725,7 +1725,7 @@
     {
       "id": "w7_udp",
       "path": "i2/analysis/cost.py",
-      "line": 322,
+      "line": 378,
       "matches": 1,
       "occurrence": 0,
       "before": "r.bytes_B, app=False",
@@ -1753,7 +1753,7 @@
     {
       "id": "w7_missing_meter",
       "path": "i2/analysis/cost.py",
-      "line": 300,
+      "line": 338,
       "matches": 1,
       "occurrence": 0,
       "before": "observed != UNKNOWN if stage == \"validated\" else complete",
@@ -1781,7 +1781,7 @@
     {
       "id": "w7_intent",
       "path": "i2/analysis/cost.py",
-      "line": 230,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "k.tier in intent.layers if intent",
@@ -1809,7 +1809,7 @@
     {
       "id": "w7_delayed",
       "path": "i2/analysis/cost.py",
-      "line": 278,
+      "line": 316,
       "matches": 1,
       "occurrence": 0,
       "before": "if at > deadline:",
@@ -1837,7 +1837,7 @@
     {
       "id": "w7_useless",
       "path": "i2/analysis/cost.py",
-      "line": 280,
+      "line": 318,
       "matches": 1,
       "occurrence": 0,
       "before": "if observed == 0 and h == \"D\"",
@@ -1865,7 +1865,7 @@
     {
       "id": "w7_balance_panel",
       "path": "i2/analysis/cost.py",
-      "line": 327,
+      "line": 383,
       "matches": 1,
       "occurrence": 0,
       "before": "burst(seq, *WINDOWS[name])",
@@ -1893,11 +1893,11 @@
     {
       "id": "w7_reading",
       "path": "i2/analysis/cost.py",
-      "line": 184,
+      "line": 203,
       "matches": 1,
       "occurrence": 0,
       "before": "r.source in t.by_ref and r.source.role in t.seals",
-      "after": "True",
+      "after": "r.source in t.by_ref",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_cost.Costs.test_native",
       "reason": "reading / native",
@@ -1921,7 +1921,7 @@
     {
       "id": "w7_double_read",
       "path": "i2/analysis/cost.py",
-      "line": 189,
+      "line": 208,
       "matches": 1,
       "occurrence": 0,
       "before": "(key, r.source) not in seen",
@@ -1949,7 +1949,7 @@
     {
       "id": "w7_native_units",
       "path": "i2/analysis/cost.py",
-      "line": 200,
+      "line": 237,
       "matches": 1,
       "occurrence": 0,
       "before": "max if gauge else sum",
@@ -1977,7 +1977,7 @@
     {
       "id": "w7_meter_scope",
       "path": "i2/analysis/cost.py",
-      "line": 201,
+      "line": 238,
       "matches": 1,
       "occurrence": 0,
       "before": "key in accounts.complete_series and bool(entries)",
@@ -2005,7 +2005,7 @@
     {
       "id": "w7_denominators",
       "path": "i2/analysis/pairs.py",
-      "line": 70,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "Fraction(n, d)",
@@ -2031,7 +2031,7 @@
     {
       "id": "w7_rounding",
       "path": "i2/analysis/pairs.py",
-      "line": 71,
+      "line": 142,
       "matches": 1,
       "occurrence": 0,
       "before": "type(value) in (int, Fraction)",
@@ -2057,7 +2057,7 @@
     {
       "id": "w7_class",
       "path": "i2/analysis/pairs.py",
-      "line": 105,
+      "line": 171,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(selected)/len(selected)",
@@ -2083,7 +2083,7 @@
     {
       "id": "w7_ties",
       "path": "i2/analysis/pairs.py",
-      "line": 101,
+      "line": 167,
       "matches": 1,
       "occurrence": 0,
       "before": "if values[v] == value",
@@ -2109,7 +2109,7 @@
     {
       "id": "w7_aggregate",
       "path": "i2/analysis/pairs.py",
-      "line": 103,
+      "line": 169,
       "matches": 1,
       "occurrence": 0,
       "before": "value = sum(selected)\n",
@@ -2135,7 +2135,7 @@
     {
       "id": "w7_maximum",
       "path": "i2/analysis/pairs.py",
-      "line": 100,
+      "line": 166,
       "matches": 1,
       "occurrence": 0,
       "before": "min if name == \"minimum\" else max",
@@ -2161,7 +2161,7 @@
     {
       "id": "w7_millis",
       "path": "i2/analysis/pairs.py",
-      "line": 25,
+      "line": 26,
       "matches": 1,
       "occurrence": 0,
       "before": "Fraction(1, 1000)",
@@ -2187,7 +2187,7 @@
     {
       "id": "w7_megabytes",
       "path": "i2/analysis/pairs.py",
-      "line": 26,
+      "line": 27,
       "matches": 1,
       "occurrence": 0,
       "before": "Fraction(1, 1_000_000)",
@@ -2213,7 +2213,7 @@
     {
       "id": "w7_direction",
       "path": "i2/analysis/pairs.py",
-      "line": 162,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "sides[0][\"value\"]-sides[1][\"value\"]",
@@ -2239,7 +2239,7 @@
     {
       "id": "w7_interaction",
       "path": "i2/analysis/pairs.py",
-      "line": 178,
+      "line": 244,
       "matches": 1,
       "occurrence": 0,
       "before": "upper[\"difference\"]-lower[\"difference\"]",
@@ -2265,7 +2265,7 @@
     {
       "id": "w7_block_mean",
       "path": "i2/analysis/pairs.py",
-      "line": 115,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(usable)/6",
@@ -2291,7 +2291,7 @@
     {
       "id": "w7_block_ties",
       "path": "i2/analysis/pairs.py",
-      "line": 114,
+      "line": 180,
       "matches": 1,
       "occurrence": 0,
       "before": "ties=usable.count(0)",
@@ -2317,7 +2317,7 @@
     {
       "id": "w7_interaction_window",
       "path": "i2/analysis/pairs.py",
-      "line": 212,
+      "line": 281,
       "matches": 1,
       "occurrence": 0,
       "before": "measure.window == \"middle\"",
@@ -2343,7 +2343,7 @@
     {
       "id": "w7_cadence",
       "path": "i2/analysis/pairs.py",
-      "line": 213,
+      "line": 282,
       "matches": 1,
       "occurrence": 0,
       "before": "cell == \"C\" and arms in CADENCE",
@@ -2369,19 +2369,19 @@
     {
       "id": "w7_pair_roster",
       "path": "i2/analysis/pairs.py",
-      "line": 206,
+      "line": 275,
       "matches": 1,
       "occurrence": 0,
       "before": "for block in range(1, 7)",
       "after": "for block in range(1, 6)",
       "control_keys": "py",
-      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_inventory",
-      "reason": "pair roster / inventory",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_roster",
+      "reason": "pair roster / pairs.roster",
       "result": "pending_merge",
       "dependency": {
         "check_class": "endpoint_availability",
-        "witness": "i2.tests.analysis.test_pairs.Pairs.test_inventory",
-        "input_or_action": "pair roster / inventory",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_roster",
+        "input_or_action": "pair roster / pairs.roster",
         "direction": "all",
         "viewer": "all",
         "interval": "scheduled window and dependent observations through settlement",
@@ -2395,7 +2395,7 @@
     {
       "id": "w7_sub_label",
       "path": "i2/analysis/pairs.py",
-      "line": 152,
+      "line": 218,
       "matches": 1,
       "occurrence": 0,
       "before": "left.branch == \"LargestObject\"",
@@ -2421,7 +2421,7 @@
     {
       "id": "w7_balance_report",
       "path": "i2/analysis/pairs.py",
-      "line": 156,
+      "line": 222,
       "matches": 1,
       "occurrence": 0,
       "before": "flags = balance(left, right)",
@@ -2447,7 +2447,7 @@
     {
       "id": "w7_withhold",
       "path": "i2/analysis/pairs.py",
-      "line": 115,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "if n == 6 else None",
@@ -2473,7 +2473,7 @@
     {
       "id": "w7_deviation",
       "path": "i2/analysis/pairs.py",
-      "line": 196,
+      "line": 265,
       "matches": 1,
       "occurrence": 0,
       "before": "deviations.append(run.attempt)",
@@ -2499,7 +2499,7 @@
     {
       "id": "w7_planned",
       "path": "i2/analysis/pairs.py",
-      "line": 145,
+      "line": 211,
       "matches": 1,
       "occurrence": 0,
       "before": "unstarted |= status == \"unstarted\"",
@@ -2525,7 +2525,7 @@
     {
       "id": "w7_compatible",
       "path": "i2/analysis/pairs.py",
-      "line": 149,
+      "line": 215,
       "matches": 1,
       "occurrence": 0,
       "before": "left.signature != right.signature",
@@ -2551,7 +2551,7 @@
     {
       "id": "w7_common_masks",
       "path": "i2/analysis/pairs.py",
-      "line": 172,
+      "line": 238,
       "matches": 1,
       "occurrence": 0,
       "before": "cell == \"B-A\" and a.masks != b.masks",
@@ -2577,7 +2577,7 @@
     {
       "id": "w7_run_identity",
       "path": "i2/analysis/pairs.py",
-      "line": 193,
+      "line": 260,
       "matches": 1,
       "occurrence": 0,
       "before": "run.attempt.run not in seen",
@@ -2603,7 +2603,7 @@
     {
       "id": "w7_measure",
       "path": "i2/analysis/pairs.py",
-      "line": 191,
+      "line": 258,
       "matches": 1,
       "occurrence": 0,
       "before": "run.measure == measure",
@@ -2629,7 +2629,7 @@
     {
       "id": "w7_one_branch",
       "path": "i2/analysis/pairs.py",
-      "line": 204,
+      "line": 273,
       "matches": 1,
       "occurrence": 0,
       "before": "len(branches) <= 1",
@@ -2655,7 +2655,7 @@
     {
       "id": "w7_treatment",
       "path": "i2/analysis/pairs.py",
-      "line": 83,
+      "line": 120,
       "matches": 1,
       "occurrence": 0,
       "before": "d.treatment != \"verified\"",
@@ -2681,7 +2681,7 @@
     {
       "id": "w7_audit",
       "path": "i2/analysis/pairs.py",
-      "line": 82,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "d.entry != \"yes\"",
@@ -2707,7 +2707,7 @@
     {
       "id": "w7_propagation",
       "path": "i2/analysis/mechanism.py",
-      "line": 57,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
       "before": "reverse_delay(winning[\"send_us\"], winning[\"read_us\"], row[\"anchor_us\"])",
@@ -2732,10 +2732,10 @@
     {
       "id": "w7_lag_tie",
       "path": "i2/analysis/mechanism.py",
-      "line": 30,
+      "line": 32,
       "matches": 1,
       "occurrence": 0,
-      "before": "r[\"tie\"] and r[\"reason\"] == \"before\"",
+      "before": "r[\"tie\"] and r.get(\"ordering\", r[\"reason\"]) == \"before\"",
       "after": "False",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_report.ReportTest.test_timing",
@@ -2757,10 +2757,10 @@
     {
       "id": "w7_lag_after",
       "path": "i2/analysis/mechanism.py",
-      "line": 31,
+      "line": 33,
       "matches": 1,
       "occurrence": 0,
-      "before": "r[\"tie\"] and r[\"reason\"] == \"after\"",
+      "before": "r[\"tie\"] and r.get(\"ordering\", r[\"reason\"]) == \"after\"",
       "after": "False",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_report.ReportTest.test_timing",
@@ -2782,7 +2782,7 @@
     {
       "id": "w7_lag_applicable",
       "path": "i2/analysis/mechanism.py",
-      "line": 26,
+      "line": 28,
       "matches": 1,
       "occurrence": 0,
       "before": "if r[\"lags\"][lag][\"applicable\"]",
@@ -2807,11 +2807,11 @@
     {
       "id": "w7_freeze",
       "path": "i2/analysis/mechanism.py",
-      "line": 80,
-      "matches": 1,
+      "line": 121,
+      "matches": 2,
       "occurrence": 0,
-      "before": "delta(freeze, winning[\"generation_us\"])",
-      "after": "delta(freeze, winning[\"due_us\"])",
+      "before": "delta(freeze, winning[\"due_us\"])",
+      "after": "delta(freeze, winning[\"generation_us\"])",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_report.ReportTest.test_timing",
       "reason": "freeze / timing",
@@ -2832,7 +2832,7 @@
     {
       "id": "w7_drift",
       "path": "i2/analysis/mechanism.py",
-      "line": 82,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "delta(freeze, due)",
@@ -2857,7 +2857,7 @@
     {
       "id": "w7_hold",
       "path": "i2/analysis/mechanism.py",
-      "line": 82,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "hold=i-choice.refresh",
@@ -2882,7 +2882,7 @@
     {
       "id": "w7_report_use",
       "path": "i2/analysis/mechanism.py",
-      "line": 91,
+      "line": 132,
       "matches": 1,
       "occurrence": 0,
       "before": "for x in r[\"uses\"] if x[1]",
@@ -2907,7 +2907,7 @@
     {
       "id": "w7_tails",
       "path": "i2/analysis/mechanism.py",
-      "line": 114,
+      "line": 158,
       "matches": 1,
       "occurrence": 0,
       "before": "reports if r[\"dated_us\"] is None",
@@ -2932,7 +2932,7 @@
     {
       "id": "w7_unchanged",
       "path": "i2/analysis/mechanism.py",
-      "line": 16,
+      "line": 18,
       "matches": 1,
       "occurrence": 0,
       "before": "r.get(\"mask_changed\") is False",
@@ -2957,7 +2957,7 @@
     {
       "id": "w7_current_supplier",
       "path": "i2/analysis/mechanism.py",
-      "line": 142,
+      "line": 234,
       "matches": 1,
       "occurrence": 0,
       "before": "r.other_supplier is not None",
@@ -2982,7 +2982,7 @@
     {
       "id": "w7_ok",
       "path": "i2/analysis/mechanism.py",
-      "line": 134,
+      "line": 220,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"response_lag_us\"] if ok",
@@ -3007,7 +3007,7 @@
     {
       "id": "w7_censor",
       "path": "i2/analysis/mechanism.py",
-      "line": 140,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(r.censor for r in rows)",
@@ -3032,7 +3032,7 @@
     {
       "id": "w7_layer_count",
       "path": "i2/analysis/mechanism.py",
-      "line": 128,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "counts[x, r[\"action\"]] += 1",
@@ -3057,7 +3057,7 @@
     {
       "id": "w7_churn",
       "path": "i2/analysis/mechanism.py",
-      "line": 156,
+      "line": 248,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(len(row[name]) for row in changes)",
@@ -3082,7 +3082,7 @@
     {
       "id": "w7_useful",
       "path": "i2/analysis/mechanism.py",
-      "line": 143,
+      "line": 235,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"horizons\"].get(h, {}).get(key)",
@@ -3107,7 +3107,7 @@
     {
       "id": "w7_lag_gap",
       "path": "i2/analysis/mechanism.py",
-      "line": 71,
+      "line": 106,
       "matches": 1,
       "occurrence": 0,
       "before": "item.update(reason=UNKNOWN",
@@ -3132,11 +3132,11 @@
     {
       "id": "w7_publish_id",
       "path": "i2/analysis/mechanism.py",
-      "line": 94,
+      "line": 138,
       "matches": 1,
       "occurrence": 0,
-      "before": "18 if v == 0",
-      "after": "66 if v == 0",
+      "before": "observed.work.binding.request if observed else UNKNOWN",
+      "after": "r[\"expected_report_id\"]",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_report.ReportTest.test_missing_journals",
       "reason": "publish id / missing journals",
@@ -3157,7 +3157,7 @@
     {
       "id": "w7_startup",
       "path": "i2/analysis/mechanism.py",
-      "line": 172,
+      "line": 262,
       "matches": 1,
       "occurrence": 0,
       "before": "(ledger.phase+i)%15",
@@ -3182,7 +3182,7 @@
     {
       "id": "w7_startup_groups",
       "path": "i2/analysis/mechanism.py",
-      "line": 182,
+      "line": 272,
       "matches": 1,
       "occurrence": 0,
       "before": "planned=hi-lo",
@@ -3207,7 +3207,7 @@
     {
       "id": "w7_startup_ticks",
       "path": "i2/analysis/mechanism.py",
-      "line": 177,
+      "line": 267,
       "matches": 1,
       "occurrence": 0,
       "before": "[3*i:3*i+3]",
@@ -3232,7 +3232,7 @@
     {
       "id": "w7_rational",
       "path": "i2/analysis/report.py",
-      "line": 38,
+      "line": 39,
       "matches": 1,
       "occurrence": 0,
       "before": "value.numerator, value.denominator",
@@ -3259,7 +3259,7 @@
     {
       "id": "w7_rescore",
       "path": "i2/analysis/report.py",
-      "line": 53,
+      "line": 54,
       "matches": 1,
       "occurrence": 0,
       "before": "prior.inputs_sha256, prior.scope",
@@ -3286,7 +3286,7 @@
     {
       "id": "w7_result",
       "path": "i2/analysis/report.py",
-      "line": 56,
+      "line": 57,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(raw), scorer_sha256",
@@ -3313,7 +3313,7 @@
     {
       "id": "w7_wire_permission",
       "path": "i2/analysis/audit.py",
-      "line": 47,
+      "line": 84,
       "matches": 1,
       "occurrence": 0,
       "before": "if sub and not missing_permission and",
@@ -3340,7 +3340,7 @@
     {
       "id": "w7_late_open",
       "path": "i2/analysis/audit.py",
-      "line": 54,
+      "line": 93,
       "matches": 1,
       "occurrence": 0,
       "before": "e.at_us > deadline for e in opens",
@@ -3367,7 +3367,7 @@
     {
       "id": "w7_race",
       "path": "i2/analysis/audit.py",
-      "line": 58,
+      "line": 98,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(e.record.racing_B for e in polls)",
@@ -3394,7 +3394,7 @@
     {
       "id": "w7_work",
       "path": "i2/analysis/audit.py",
-      "line": 56,
+      "line": 96,
       "matches": 1,
       "occurrence": 0,
       "before": "0 < accepted < r.planned.get(k, 0)",
@@ -3421,7 +3421,7 @@
     {
       "id": "w7_fence",
       "path": "i2/analysis/audit.py",
-      "line": 62,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "e.at_us > interval.end[0]",
@@ -3448,7 +3448,7 @@
     {
       "id": "w7_unknown_permission",
       "path": "i2/analysis/audit.py",
-      "line": 69,
+      "line": 109,
       "matches": 1,
       "occurrence": 0,
       "before": "UNKNOWN if missing_permission else unauthorized",
@@ -3475,7 +3475,7 @@
     {
       "id": "w7_member_witness",
       "path": "i2/analysis/score.py",
-      "line": 203,
+      "line": 241,
       "matches": 1,
       "occurrence": 0,
       "before": "ledger.replay.work.effective.get((k, h))",
@@ -3502,7 +3502,7 @@
     {
       "id": "w7_selected_misses",
       "path": "i2/analysis/score.py",
-      "line": 115,
+      "line": 153,
       "matches": 1,
       "occurrence": 0,
       "before": "row[\"selected_misses\"] = dict(misses)",
@@ -3529,7 +3529,7 @@
     {
       "id": "w7_phase",
       "path": "i2/analysis/adapter.py",
-      "line": 97,
+      "line": 129,
       "matches": 1,
       "occurrence": 0,
       "before": "phase == ((9",
@@ -3556,7 +3556,7 @@
     {
       "id": "w7_startup_counts",
       "path": "i2/analysis/cost.py",
-      "line": 291,
+      "line": 329,
       "matches": 1,
       "occurrence": 0,
       "before": "if (ident, tag) not in startup_seen",
@@ -3584,7 +3584,7 @@
     {
       "id": "w7_metric_unit",
       "path": "i2/analysis/pairs.py",
-      "line": 76,
+      "line": 147,
       "matches": 1,
       "occurrence": 0,
       "before": "run.measure.unit == unit",
@@ -3610,19 +3610,19 @@
     {
       "id": "w7_scope",
       "path": "i2/analysis/pairs.py",
-      "line": 80,
+      "line": 116,
       "matches": 1,
       "occurrence": 0,
-      "before": "d.scope.horizon in (None, run.measure.horizon)",
-      "after": "True",
+      "before": "d.scope != target",
+      "after": "False",
       "control_keys": "py",
-      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
-      "reason": "scope / metric run",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "scope / pairs.scoped",
       "result": "pending_merge",
       "dependency": {
         "check_class": "endpoint_availability",
-        "witness": "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
-        "input_or_action": "scope / metric run",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "scope / pairs.scoped",
         "direction": "all",
         "viewer": "all",
         "interval": "scheduled window and dependent observations through settlement",
@@ -3636,7 +3636,7 @@
     {
       "id": "w7_classes",
       "path": "i2/analysis/pairs.py",
-      "line": 185,
+      "line": 251,
       "matches": 1,
       "occurrence": 0,
       "before": "group in (\"v0\"",
@@ -3662,7 +3662,7 @@
     {
       "id": "w7_score_level",
       "path": "i2/analysis/report.py",
-      "line": 86,
+      "line": 87,
       "matches": 1,
       "occurrence": 0,
       "before": "panel.get(key, UNKNOWN)",
@@ -3689,7 +3689,7 @@
     {
       "id": "w7_tail_level",
       "path": "i2/analysis/report.py",
-      "line": 81,
+      "line": 82,
       "matches": 1,
       "occurrence": 0,
       "before": "else vector[rank]",
@@ -3716,7 +3716,7 @@
     {
       "id": "w7_cost_gap",
       "path": "i2/analysis/report.py",
-      "line": 99,
+      "line": 103,
       "matches": 1,
       "occurrence": 0,
       "before": "r[\"window\"] == measure.window",
@@ -3743,7 +3743,7 @@
     {
       "id": "w7_cost_amount",
       "path": "i2/analysis/report.py",
-      "line": 101,
+      "line": 104,
       "matches": 1,
       "occurrence": 0,
       "before": "sum(row[field] for",
@@ -3770,7 +3770,7 @@
     {
       "id": "w7_metric_dimension",
       "path": "i2/analysis/report.py",
-      "line": 85,
+      "line": 86,
       "matches": 1,
       "occurrence": 0,
       "before": "measure.unit == (\"share\" if share else \"count\")",
@@ -3797,7 +3797,7 @@
     {
       "id": "w7_cost_stage",
       "path": "i2/analysis/report.py",
-      "line": 91,
+      "line": 94,
       "matches": 1,
       "occurrence": 0,
       "before": "stage in (\"planned\"",
@@ -3824,7 +3824,7 @@
     {
       "id": "w7_bind_version",
       "path": "i2/analysis/adapter.py",
-      "line": 129,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "p.version == (intent.version if intent else None)",
@@ -3851,7 +3851,7 @@
     {
       "id": "w7_project_receipt",
       "path": "i2/analysis/adapter.py",
-      "line": 137,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "journal.members[member] = ages[key]",
@@ -3878,7 +3878,7 @@
     {
       "id": "w7_first_receipt_bin",
       "path": "i2/analysis/score.py",
-      "line": 192,
+      "line": 230,
       "matches": 1,
       "occurrence": 0,
       "before": "rows[\"D\"][name+\"_arrival\"] = buckets(values)",
@@ -3905,7 +3905,7 @@
     {
       "id": "w7_control",
       "path": "i2/analysis/cost.py",
-      "line": 317,
+      "line": 356,
       "matches": 1,
       "occurrence": 0,
       "before": "r.wire_B, app=False",
@@ -3933,7 +3933,7 @@
     {
       "id": "w7_generation",
       "path": "i2/analysis/cost.py",
-      "line": 308,
+      "line": 346,
       "matches": 1,
       "occurrence": 0,
       "before": "if r.generated_us is not None and",
@@ -3961,7 +3961,7 @@
     {
       "id": "w7_partial_bin",
       "path": "i2/analysis/cost.py",
-      "line": 251,
+      "line": 289,
       "matches": 1,
       "occurrence": 0,
       "before": "if sum(n for _, n, _ in fragments) < size",
@@ -3980,6 +3980,2941 @@
         "dependents": [
           "cost",
           "balance",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_witness",
+      "path": "i2/analysis/score.py",
+      "line": 103,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "any(x.binding == binding for x in intervals)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_sub",
+      "reason": "review witness / score.sub",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_sub",
+        "input_or_action": "review witness / score.sub",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_skip_shadow",
+      "path": "i2/analysis/score.py",
+      "line": 68,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if shadow or dynamic:",
+      "after": "if dynamic:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "review skip shadow / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "review skip shadow / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_omit_earlier_miss",
+      "path": "i2/analysis/score.py",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "UNKNOWN if UNKNOWN in causes and stage != first else stage",
+      "after": "stage",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "review omit earlier miss / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "review omit earlier miss / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_foreign_run",
+      "path": "i2/analysis/adapter.py",
+      "line": 169,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.work.binding.session.run == attempt.run",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "reason": "review foreign run / report.positive_projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+        "input_or_action": "review foreign run / report.positive_projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_shadow_basis",
+      "path": "i2/analysis/adapter.py",
+      "line": 99,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "expected.site == \"missed_J\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_shadow",
+      "reason": "review shadow basis / score.shadow",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_shadow",
+        "input_or_action": "review shadow basis / score.shadow",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_tick_deadline",
+      "path": "i2/analysis/score.py",
+      "line": 216,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "m.pts+TIMELY if h == \"deadline\"",
+      "after": "m.pts+TIMELY+1 if h == \"deadline\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_tick_limit",
+      "reason": "review tick deadline / score.tick_limit",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_tick_limit",
+        "input_or_action": "review tick deadline / score.tick_limit",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_endpoint",
+      "path": "i2/analysis/pairs.py",
+      "line": 122,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.l1 in (\"invalid\", \"unknown\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "review endpoint / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "review endpoint / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_first_entry",
+      "path": "i2/analysis/pairs.py",
+      "line": 118,
+      "matches": 1,
+      "occurrence": 0,
+      "before": " or d.entry != \"yes\"",
+      "after": "",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "review first entry / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "review first entry / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_arm_order",
+      "path": "i2/analysis/pairs.py",
+      "line": 21,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(Arm.ALLBASE, Arm.FULL)",
+      "after": "(Arm.FULL, Arm.ALLBASE)",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_roster",
+      "reason": "review arm order / pairs.roster",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_roster",
+        "input_or_action": "review arm order / pairs.roster",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_endpoint_actual",
+      "path": "i2/analysis/mechanism.py",
+      "line": 127,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if \"endpoint\" in info and actual else None",
+      "after": "if False else None",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+      "reason": "review endpoint actual / report.positive_projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_positive_projection",
+        "input_or_action": "review endpoint actual / report.positive_projection",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_unused",
+      "path": "i2/analysis/mechanism.py",
+      "line": 132,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if x[1]]",
+      "after": "if True]",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "reason": "review unused / report.timing",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_timing",
+        "input_or_action": "review unused / report.timing",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_replicate",
+      "path": "i2/analysis/cost.py",
+      "line": 56,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"reverse\" if k.media == \"report\"",
+      "after": "\"down\" if k.media == \"report\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "reason": "review replicate / accounting.paths",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+        "input_or_action": "review replicate / accounting.paths",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_hide_shadow_cost",
+      "path": "i2/analysis/cost.py",
+      "line": 301,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if intent and intent.shadow_only:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "reason": "review hide shadow cost / accounting.paths",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+        "input_or_action": "review hide shadow cost / accounting.paths",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_drop_accepted",
+      "path": "i2/analysis/cost.py",
+      "line": 119,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if p.stage == \"Application\":",
+      "after": "if p.stage == \"Application\" and key.viewer is not None:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+      "reason": "review drop accepted / accounting.paths",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_paths",
+        "input_or_action": "review drop accepted / accounting.paths",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_outstanding",
+      "path": "i2/analysis/audit.py",
+      "line": 94,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "int(outstanding)",
+      "after": "0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "review outstanding / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "review outstanding / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_lost_duplicate",
+      "path": "i2/analysis/audit.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "duplicate_receipts=duplicates",
+      "after": "duplicate_receipts=0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "review lost duplicate / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "review lost duplicate / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_review_silent_cost_zero",
+      "path": "i2/analysis/report.py",
+      "line": 104,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if uncertain else sum",
+      "after": "if uncertain and v == 1 else sum",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+      "reason": "review silent cost zero / pairs.metric_run",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_metric_run",
+        "input_or_action": "review silent cost zero / pairs.metric_run",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_manifest_pin",
+      "path": "i2/analysis/adapter.py",
+      "line": 45,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "pin.sha256 == projection_sha256",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "manifest pin / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "manifest pin / binding.projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_projection_join",
+      "path": "i2/analysis/adapter.py",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "replay.projection == Projection.capture(inputs)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "projection join / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "projection join / binding.projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_frame_points",
+      "path": "i2/analysis/adapter.py",
+      "line": 27,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sorted(f.points.items())",
+      "after": "[]",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "frame points / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "frame points / binding.projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_truth_digest",
+      "path": "i2/analysis/adapter.py",
+      "line": 28,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "digest(encode(inputs.truth))",
+      "after": "digest(encode([]))",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "truth digest / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "truth digest / binding.projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_isolate_inputs",
+      "path": "i2/analysis/adapter.py",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "inputs = deepcopy(inputs)",
+      "after": "inputs = inputs",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "isolate inputs / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "isolate inputs / binding.projection",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_mask_signature",
+      "path": "i2/analysis/pairs.py",
+      "line": 42,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "pin.masks)",
+      "after": "pin.frames)",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+      "reason": "mask signature / binding.projection",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_projection",
+        "input_or_action": "mask signature / binding.projection",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_attempt_proof",
+      "path": "i2/analysis/pairs.py",
+      "line": 110,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "proof.attempt != run.attempt",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "attempt proof / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "attempt proof / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_measure_proof",
+      "path": "i2/analysis/pairs.py",
+      "line": 112,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "proof.measure != run.measure",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "measure proof / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "measure proof / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_verdict",
+      "path": "i2/analysis/pairs.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict not in (\"CLEAN\", \"OUTCOME\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "verdict / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "verdict / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_endpoint_na",
+      "path": "i2/analysis/pairs.py",
+      "line": 122,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.l1 == \"NA\"",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "endpoint na / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "endpoint na / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_audit_worst",
+      "path": "i2/analysis/pairs.py",
+      "line": 124,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.verdict not in",
+      "after": "d.worst_attempt not in",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "audit worst / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "audit worst / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_tick_cohort",
+      "path": "i2/analysis/pairs.py",
+      "line": 85,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "u(3*hi-1)",
+      "after": "u(3*hi)",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "tick cohort / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "tick cohort / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_scope_direction",
+      "path": "i2/analysis/pairs.py",
+      "line": 88,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "measure.name.startswith(\"reverse.\")",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "scope direction / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "scope direction / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_scope_id",
+      "path": "i2/analysis/pairs.py",
+      "line": 90,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "f\"{family}.w7.{viewer}.{measure.window}.{measure.horizon}.{measure.name}\"",
+      "after": "measure.name",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "scope id / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "scope id / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_scoped_reduce",
+      "path": "i2/analysis/pairs.py",
+      "line": 105,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "facts, checks, targets",
+      "after": "facts, {}, targets",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "scoped reduce / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "scoped reduce / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_first_slot",
+      "path": "i2/analysis/pairs.py",
+      "line": 60,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.first_run.slot == self.attempt.slot",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "reason": "first slot / pairs.source_identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+        "input_or_action": "first slot / pairs.source_identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_first_identity",
+      "path": "i2/analysis/pairs.py",
+      "line": 61,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.first_run == self.attempt",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "reason": "first identity / pairs.source_identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+        "input_or_action": "first identity / pairs.source_identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_first_typed",
+      "path": "i2/analysis/pairs.py",
+      "line": 63,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "object.__setattr__(self, \"first_run\", self.first_run.run)",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "reason": "first typed / pairs.source_identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+        "input_or_action": "first typed / pairs.source_identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_undefined",
+      "path": "i2/analysis/pairs.py",
+      "line": 126,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if level == NAN:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+      "reason": "undefined / pairs.source_identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_source_identity",
+        "input_or_action": "undefined / pairs.source_identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_originals",
+      "path": "i2/analysis/pairs.py",
+      "line": 225,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else originals.get(s)",
+      "after": "else None",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "reason": "originals / pairs.reference",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_reference",
+        "input_or_action": "originals / pairs.reference",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_original_deviation",
+      "path": "i2/analysis/pairs.py",
+      "line": 294,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "[originals[a.slot] for a in deviations]",
+      "after": "[]",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_reference",
+      "reason": "original deviation / pairs.reference",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_reference",
+        "input_or_action": "original deviation / pairs.reference",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_stage_earliest",
+      "path": "i2/analysis/score.py",
+      "line": 78,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if s in possible",
+      "after": "if s in causes",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "stage earliest / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "stage earliest / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_stage_ingress",
+      "path": "i2/analysis/score.py",
+      "line": 41,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "earliest(ingress, age).test() if ingress else UNKNOWN",
+      "after": "UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "stage ingress / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "stage ingress / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_stage_join",
+      "path": "i2/analysis/score.py",
+      "line": 44,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "bool(joins[pair]) if pair in joins else UNKNOWN",
+      "after": "UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "stage join / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "stage join / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_stage_selection",
+      "path": "i2/analysis/score.py",
+      "line": 40,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "member.token in pic.selected",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "stage selection / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "stage selection / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_strengthened",
+      "path": "i2/analysis/score.py",
+      "line": 31,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "received = earliest(data, age).test()",
+      "after": "received = UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "strengthened / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "strengthened / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_proof_flags",
+      "path": "i2/analysis/score.py",
+      "line": 32,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "set(p.flags if p else ())",
+      "after": "set()",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "proof flags / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "proof flags / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_member_cause",
+      "path": "i2/analysis/score.py",
+      "line": 59,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "name if received == 0 else UNKNOWN",
+      "after": "UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_score.Score.test_causes",
+      "reason": "member cause / score.causes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_score.Score.test_causes",
+        "input_or_action": "member cause / score.causes",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_report_freeze",
+      "path": "i2/analysis/mechanism.py",
+      "line": 135,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "delta(pictures[use[0]][\"freeze_us\"], r[\"due_us\"])",
+      "after": "delta(pictures[use[0]][\"freeze_us\"], r[\"generation_us\"])",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_timing",
+      "reason": "report freeze / report.timing",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_timing",
+        "input_or_action": "report freeze / report.timing",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_startup_eligible",
+      "path": "i2/analysis/mechanism.py",
+      "line": 109,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if i < 3:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "reason": "startup eligible / report.policy_lags",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+        "input_or_action": "startup eligible / report.policy_lags",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_late_eligible",
+      "path": "i2/analysis/mechanism.py",
+      "line": 111,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "anchor.record.order.at_us > due+TIMELY",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "reason": "late eligible / report.policy_lags",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+        "input_or_action": "late eligible / report.policy_lags",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_no_anchor_eligible",
+      "path": "i2/analysis/mechanism.py",
+      "line": 113,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "elif row[\"no_anchor\"]:",
+      "after": "elif False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "reason": "no anchor eligible / report.policy_lags",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+        "input_or_action": "no anchor eligible / report.policy_lags",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_raw_order",
+      "path": "i2/analysis/mechanism.py",
+      "line": 100,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "item[\"ordering\"] = item[\"reason\"]",
+      "after": "item[\"ordering\"] = UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+      "reason": "raw order / report.policy_lags",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_policy_lags",
+        "input_or_action": "raw order / report.policy_lags",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_session",
+      "path": "i2/analysis/mechanism.py",
+      "line": 49,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "w.sessions.get(v+1) != session",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish session / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish session / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_member",
+      "path": "i2/analysis/mechanism.py",
+      "line": 49,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "b not in w.bindings",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish member / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish member / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_readback",
+      "path": "i2/analysis/mechanism.py",
+      "line": 56,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "len(readbacks) != 2 or {e.record.side for e in readbacks} != {\"client\",\"relay\"}",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish readback / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish readback / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_raw",
+      "path": "i2/analysis/mechanism.py",
+      "line": 63,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "b.data_direction, rr.stream",
+      "after": "b.data_direction, 7",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish raw / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish raw / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_verified",
+      "path": "i2/analysis/mechanism.py",
+      "line": 138,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "observed.work.binding.request if observed else UNKNOWN",
+      "after": "UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish verified / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish verified / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_receipt",
+      "path": "i2/analysis/mechanism.py",
+      "line": 137,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r[\"report_receipt\"] = publish_observation(replay, v, r[\"j\"])",
+      "after": "r[\"report_receipt\"] = None",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish receipt / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish receipt / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_rx_continuity",
+      "path": "i2/analysis/mechanism.py",
+      "line": 170,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "complete = any(rx.lookup(key, cut, until)[3] for cut in HORIZONS)",
+      "after": "complete = True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "rx continuity / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "rx continuity / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_absence_state",
+      "path": "i2/analysis/mechanism.py",
+      "line": 172,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "else \"missing\" if complete else UNKNOWN",
+      "after": "else UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "absence state / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "absence state / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_useful_state",
+      "path": "i2/analysis/mechanism.py",
+      "line": 184,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if complete and not uncertain else UNKNOWN",
+      "after": "if True else UNKNOWN",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "useful state / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "useful state / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_unknown",
+      "path": "i2/analysis/mechanism.py",
+      "line": 232,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "unknown_receipt=sum(n for (_, state, _), n in status.items() if state == UNKNOWN)",
+      "after": "unknown_receipt=0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add unknown / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add unknown / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_unidentified",
+      "path": "i2/analysis/mechanism.py",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "unknown_useful=sum(n for (_, _, state), n in status.items() if state == UNKNOWN)",
+      "after": "unknown_useful=0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add unidentified / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add unidentified / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_negative",
+      "path": "i2/analysis/mechanism.py",
+      "line": 231,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if state == \"missing\"",
+      "after": "if state != \"present\"",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add negative / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add negative / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_earlier",
+      "path": "i2/analysis/mechanism.py",
+      "line": 180,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "uncertain = True",
+      "after": "uncertain = False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add earlier / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add earlier / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_lag_gap",
+      "path": "i2/analysis/mechanism.py",
+      "line": 216,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if not panel[\"first_useful_identified\"]:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add lag gap / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add lag gap / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_cross",
+      "path": "i2/analysis/mechanism.py",
+      "line": 229,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "n=n)",
+      "after": "n=n+1)",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add cross / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add cross / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_add_supplier",
+      "path": "i2/analysis/mechanism.py",
+      "line": 201,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "own[receipt.work.binding].append(receipt)",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "add supplier / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "add supplier / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_permission_gap",
+      "path": "i2/analysis/audit.py",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sub and not wire.complete",
+      "after": "sub and not interval and not wire.complete",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "permission gap / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "permission gap / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_wait_crossing",
+      "path": "i2/analysis/audit.py",
+      "line": 14,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "any(e.at_us > end for e in opened)",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "wait crossing / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "wait crossing / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_open_fence",
+      "path": "i2/analysis/audit.py",
+      "line": 18,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fence[0] <= end",
+      "after": "fence[0] < end",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "open fence / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "open fence / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_open_release",
+      "path": "i2/analysis/audit.py",
+      "line": 29,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.action == \"release\"",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "open release / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "open release / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_open_abandon",
+      "path": "i2/analysis/audit.py",
+      "line": 34,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.action == \"abandon\"",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "open abandon / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "open abandon / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_open_range",
+      "path": "i2/analysis/audit.py",
+      "line": 38,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "start <= cursor",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "open range / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "open range / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_open_clock",
+      "path": "i2/analysis/audit.py",
+      "line": 26,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "waiting.at_us <= e.at_us <= end",
+      "after": "waiting.at_us <= e.at_us",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "open clock / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "open clock / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_wait_binding",
+      "path": "i2/analysis/audit.py",
+      "line": 88,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fences.get(b)",
+      "after": "next(iter(fences.values()),None)",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "wait binding / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "wait binding / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_valid",
+      "path": "i2/analysis/cost.py",
+      "line": 214,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "and sample.valid",
+      "after": "and True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native valid / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native valid / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_digest",
+      "path": "i2/analysis/cost.py",
+      "line": 215,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sample.inventory_sha256 == sample_digest(readings)",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native digest / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native digest / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_connection",
+      "path": "i2/analysis/cost.py",
+      "line": 220,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sample.connection == conn",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native connection / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native connection / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_time",
+      "path": "i2/analysis/cost.py",
+      "line": 220,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "event.at_us == r.at_us",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native time / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native time / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_series",
+      "path": "i2/analysis/cost.py",
+      "line": 221,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "sample.series == r.series",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native series / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native series / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_gauge",
+      "path": "i2/analysis/cost.py",
+      "line": 184,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.unit, r.value, r.gauge",
+      "after": "r.unit, r.value, False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "native gauge / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "native gauge / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_scope",
+      "path": "i2/analysis/cost.py",
+      "line": 190,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "a <= lo and hi <= b",
+      "after": "a <= lo",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native",
+      "reason": "native scope / cost.native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native",
+        "input_or_action": "native scope / cost.native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_window",
+      "path": "i2/analysis/cost.py",
+      "line": 188,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "lo <= r.at_us < hi",
+      "after": "lo <= r.at_us <= hi",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native",
+      "reason": "native window / cost.native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native",
+        "input_or_action": "native window / cost.native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_native_observed",
+      "path": "i2/analysis/cost.py",
+      "line": 189,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "max(values) if series",
+      "after": "sum(values) if series",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native",
+      "reason": "native observed / cost.native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native",
+        "input_or_action": "native observed / cost.native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_interval_claim",
+      "path": "i2/analysis/cost.py",
+      "line": 228,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "intervals[hop, name, unit].append((lo, hi))",
+      "after": "pass",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native",
+      "reason": "interval claim / cost.native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native",
+        "input_or_action": "interval claim / cost.native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_startup_sample",
+      "path": "i2/analysis/mechanism.py",
+      "line": 261,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "native_window(s, lo, hi)",
+      "after": "native_window(s, lo, hi)['observed']",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+      "reason": "startup sample / accounting.startup_native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+        "input_or_action": "startup sample / accounting.startup_native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_startup_subtotal",
+      "path": "i2/analysis/mechanism.py",
+      "line": 275,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "native_window(s, t0+g(lo), t0+g(hi))",
+      "after": "native_window(s,t0,t0+g(1))",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+      "reason": "startup subtotal / accounting.startup_native",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_startup_native",
+        "input_or_action": "startup subtotal / accounting.startup_native",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_target",
+      "path": "i2/analysis/cost.py",
+      "line": 357,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "i = r.target",
+      "after": "i = 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control target / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control target / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_cut",
+      "path": "i2/analysis/cost.py",
+      "line": 363,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if e.at_us > limit:",
+      "after": "if False:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control cut / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control cut / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_phase",
+      "path": "i2/analysis/cost.py",
+      "line": 358,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "ref(e) in accounts.teardown_controls",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control phase / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control phase / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_prebind",
+      "path": "i2/analysis/cost.py",
+      "line": 359,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "i == 0 and r.action",
+      "after": "False and r.action",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control prebind / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control prebind / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_bytes",
+      "path": "i2/analysis/cost.py",
+      "line": 361,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "objects=1, B=r.wire_B",
+      "after": "objects=1, B=0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control bytes / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control bytes / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_count",
+      "path": "i2/analysis/cost.py",
+      "line": 361,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "objects=1, B=r.wire_B",
+      "after": "objects=0, B=r.wire_B",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control count / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control count / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_window",
+      "path": "i2/analysis/cost.py",
+      "line": 369,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if lo <= i < hi:",
+      "after": "if lo <= i < hi-1:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control window / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control window / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_table",
+      "path": "i2/analysis/cost.py",
+      "line": 386,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scheduled.rows()+controls",
+      "after": "scheduled.rows()",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control table / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control table / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_startup",
+      "path": "i2/analysis/cost.py",
+      "line": 372,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "[\"control_\"+r.action+\"_objects\"] += 1",
+      "after": "[\"control_\"+r.action+\"_objects\"] += 2",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control startup / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control startup / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_startup_B",
+      "path": "i2/analysis/cost.py",
+      "line": 373,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "[\"control_\"+r.action+\"_B\"] += r.wire_B",
+      "after": "[\"control_\"+r.action+\"_B\"] += 0",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control startup B / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control startup B / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_field",
+      "path": "i2/analysis/report.py",
+      "line": 107,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(row.get(\"kind\") == \"control\") == control",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control field / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control field / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_scope",
+      "path": "i2/analysis/report.py",
+      "line": 101,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "control and hop not in cost[\"complete_paths\"]",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control scope / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control scope / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_control_action",
+      "path": "i2/analysis/report.py",
+      "line": 93,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "stage in (\"add\", \"remove\", \"ok\", \"error\", \"done\", \"cancel\", \"retire\")",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+      "reason": "control action / accounting.control_targets",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
+        "input_or_action": "control action / accounting.control_targets",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_proof_edges",
+      "path": "i2/analysis/pairs.py",
+      "line": 104,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "require(dep in edges,",
+      "after": "require(True,",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "proof edges / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "proof edges / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_absence_zero",
+      "path": "i2/analysis/pairs.py",
+      "line": 130,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "d.l1 == \"absent\" and exact(level) != 0",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+      "reason": "absence zero / pairs.scoped",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_scoped",
+        "input_or_action": "absence zero / pairs.scoped",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_export_clock",
+      "path": "i2/analysis/pairs.py",
+      "line": 292,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "timeline=r.timeline",
+      "after": "timeline=None",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+      "reason": "export clock / pairs.inventory",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_pairs.Pairs.test_inventory",
+        "input_or_action": "export clock / pairs.inventory",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_release_identity",
+      "path": "i2/analysis/audit.py",
+      "line": 30,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "(e.header.role, r.resource, r.charge_id, r.bytes_B) in acquired",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "release identity / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "release identity / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_wait_terminal",
+      "path": "i2/analysis/audit.py",
+      "line": 18,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "waiting.record.result != \"pending\"",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+      "reason": "wait terminal / accounting.open",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_open",
+        "input_or_action": "wait terminal / accounting.open",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_any_first",
+      "path": "i2/analysis/mechanism.py",
+      "line": 187,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "first_any_identified=any_known",
+      "after": "first_any_identified=False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "any first / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "any first / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_ambiguous_validation",
+      "path": "i2/analysis/mechanism.py",
+      "line": 217,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "scheduled_useful_us=None, validation_us=None",
+      "after": "scheduled_useful_us=None",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+      "reason": "ambiguous validation / report.subscription",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_report.ReportTest.test_subscription",
+        "input_or_action": "ambiguous validation / report.subscription",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_alias",
+      "path": "i2/analysis/mechanism.py",
+      "line": 64,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "read.record.binding != b",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish alias / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish alias / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_publish_location",
+      "path": "i2/analysis/mechanism.py",
+      "line": 65,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "complete.record.location != work.location",
+      "after": "False",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+      "reason": "publish location / binding.publish",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_publish",
+        "input_or_action": "publish location / binding.publish",
+        "direction": "viewer_to_relay",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "diagnostic"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_sample_producer",
+      "path": "i2/analysis/cost.py",
+      "line": 214,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "event.producer == \"W4\"",
+      "after": "True",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_cost.Costs.test_native_source",
+      "reason": "sample producer / cost.native_source",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_cost.Costs.test_native_source",
+        "input_or_action": "sample producer / cost.native_source",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "cost",
+          "diagnostic",
+          "pair",
+          "interaction"
+        ],
+        "next_action": "withhold"
+      }
+    },
+    {
+      "id": "w7_late_shadow_join",
+      "path": "i2/analysis/score.py",
+      "line": 39,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "elif not skip_selection:",
+      "after": "else:",
+      "control_keys": "py",
+      "assertion": "i2.tests.analysis.test_binding.BindingTest.test_late_anchor",
+      "reason": "late shadow join / binding.late_anchor",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "endpoint_availability",
+        "witness": "i2.tests.analysis.test_binding.BindingTest.test_late_anchor",
+        "input_or_action": "late shadow join / binding.late_anchor",
+        "direction": "relay_to_viewer",
+        "viewer": "all",
+        "interval": "scheduled window and dependent observations through settlement",
+        "dependents": [
+          "score",
           "pair",
           "interaction"
         ],

@@ -4,15 +4,47 @@ Never construct the I1 smoke plan or ingest a synthetic seal. W5 owns positive
 attestation, C2 continuity, settlement, identity, and execution replay. The
 absence of a W5 row does not remove a member or certify a negative observation.
 """
+from copy import deepcopy
 from dataclasses import dataclass
 
-from i1.common import TIMELY, g, require, tick_size, u
+from i1.common import TIMELY, digest, encode, g, require, tick_size, u
 from i1.journal import Evidence, Journal, Member, Picture
 from i2 import schema as c
-from i2.replay import Inputs, Replay
+from i2.replay import Inputs, Replay, replay
 from i2.replay.evidence import horizon_times, path
 
 HORIZONS = ("deadline", "O", "D")
+
+
+@dataclass(frozen=True)
+class Projection:
+    attempt: c.Attempt
+    frames: str
+    masks: str
+
+    @classmethod
+    def capture(cls, inputs):
+        frames = [(sorted(f.sizes.items()), sorted(f.points.items())) for f in inputs.frames]
+        return cls(inputs.attempt, digest(encode(frames)), digest(encode(inputs.truth)))
+
+    @property
+    def sha256(self):
+        # The external manifest commits to this value, so exclude its own hash.
+        return digest(encode([self.frames, self.masks]))
+
+
+@dataclass
+class BoundReplay(Replay):
+    projection: Projection
+
+
+def replay_bound(inputs, journals, *, projection_sha256):
+    """Pin the W1 projection before W5 consumes it, even with no ReportSample."""
+    snapshot = deepcopy(inputs)
+    pin = Projection.capture(snapshot)
+    require(pin.sha256 == projection_sha256, "manifest projection")
+    result = replay(snapshot, journals)
+    return BoundReplay(**vars(result), projection=pin)
 
 
 def token(tier):
@@ -95,6 +127,9 @@ def normalize(inputs: Inputs, replay: Replay, phase: int) -> Ledger:
             and all(len(seq) == 420 for seq in inputs.truth.values()), "I2 score scope")
     require(type(phase) is int and 0 <= phase < 15 and
             phase == ((9, 11, 14, 6, 4, 1)[attempt.slot.block-1] if attempt.slot.block else 0), "phase")
+    inputs = deepcopy(inputs)
+    require(isinstance(replay, BoundReplay) and replay.projection == Projection.capture(inputs),
+            "unbound replay projection")
     slot = attempt.slot.stable_id
     intents, pictures, ticks, keys = {}, [], [], {}
     expected = {}

@@ -5,20 +5,27 @@ pressure diagnostic separately. No API here creates entries, runs roles, picks
 a SUB start, closes evidence, or authorizes a live step.
 
 ```python
-from i2.analysis.cost import Accounting
+from i2.analysis.adapter import replay_bound
 from i2.analysis.report import analyze, artifact, metric_run
-from i2.analysis.pairs import Measure, inventory
+from i2.analysis.pairs import Measure, inventory, reduce_metrics
 
+replay = replay_bound(inputs, journals, projection_sha256=manifest_projection_sha256)
 tables = analyze(inputs, replay, phase=phase, accounts=accounts)
 m = Measure("pictures.sync_rate", "share", "middle", "O")
-row = metric_run(tables, m, first_run, dispositions)
+proofs = reduce_metrics(inputs.attempt, inputs.timeline, m, facts, checks, states, edges=edges)
+row = metric_run(tables, m, first_entries_by_slot[inputs.attempt.slot], proofs)
 # Collect one row per sealed slot for this m, retaining every deviation.
 panel = inventory(rows, m, "minimum", missing=missing_by_slot)
 raw, record = artifact("pair", panel, scope, raw_inventory_sha256, scorer_sha256)
 ```
 
-Supply the same W1 manifest, frames, private truth, clock, approved SUB branch
-and W5 Replay used for these facts. The adapter rebuilds all scheduled keys
+W1 must pin `Projection.capture(inputs).sha256` in the immutable attempt
+manifest before replay. W8 supplies that independently verified field. It
+covers the ordered frames (all sizes and point counts) and the three private
+mask histories, including unsampled rows. The W7 wrapper snapshots the input
+before W5 reads it and keeps a frozen projection with the full Attempt.
+Normalization rejects a bare Replay or a different projection. This adapter
+is for the W5 base without its own projection field. The adapter rebuilds all scheduled keys
 and relies on W5's binding, receiver, interval and decision verification.
 W5's attested positives remain visible through unrelated gaps. Without a
 C2 prefix, an earlier hidden receipt may precede an observed one. Only an
@@ -37,6 +44,24 @@ outside intent. Older contribution requires matching the actual receipt
 binding to its W5 interval and an earlier install target. A new request
 with the same track cannot supply this witness.
 
+## Timing and subscription
+
+The freeze clock is the scheduled g(j) for both pictures and report uses.
+Lag ordering and signed slack remain diagnostic at startup and after J.
+An eligibility flag concerns the pre-A comparison on a usable anchor,
+independently of eventual execution. The expected PUBLISH ID comes from
+the contract. An observed report ID requires the paired setup inventory,
+W5 positive receipt and matching raw object, stream, location and binding.
+Without this evidence the ID is unknown even for a local FIFO commit.
+
+For each SUB add, read the control censor together with first-any and
+first-useful availability. The raw W5 AddResult is retained for audit.
+The transition panel identifies whether the earliest useful time is
+established. An earlier unclassified intent can prevent that identification.
+A missing receipt needs W5 path-wide receiver continuity through the cut.
+A pending open at D excludes cancelled waits and separately counted
+crossing calls. A gap in permission history remains visible.
+
 ## Costs and diagnostics
 
 `Accounting()` assumes no complete physical path. Declare a path complete
@@ -49,6 +74,18 @@ separate. Each native series is identified by (path, name, unit). Attest the
 entire series before including it in complete_series. W7 retains observed
 samples through gaps. It sums deltas and takes peaks of gauges. Preserve
 original sampled and coverage records alongside these projections.
+
+W4 supplies all readings from one Sample together. The offline join requires
+the Sample inventory to match `sample_digest(readings)`, the SHA-256 of
+the canonical, sorted [path, name, unit, value, gauge] rows for that Ref.
+Match the sealed W4 producer, actual event clock, series and connection.
+Rejected readings cannot enter sums or bins. Startup rows and subtotals
+retain observed, complete and value separately. Supply `complete_intervals`
+as (path, name, unit, start_us, end_us) with exclusive end where only local
+coverage is proved. Include teardown control Refs in `teardown_controls`.
+Setup/prebind and teardown each get a separate bucket. Other sent controls
+use their target picture at each inclusive cut, even across window edges.
+Actual bins always retain send time.
 
 Scheduled buckets use (window, horizon). Physical bins use floor((time−t0) /
 100000), including negative setup bins and drain from bin 140. The grid gives
@@ -71,9 +108,20 @@ is NaN and the flag tests absolute inequality. A flag never changes a pair.
 
 ## Pairing and retention
 
-Obtain first_run from W5 first_entries on W8's complete attempt history.
-Use the three W5 dispositions scoped to the **specific measure** in viewer
-order. Endpoint gaps in a different measure have separate dispositions.
+Supply the picked Attempt from W5 first_entries on W8's complete attempt
+history, or its checked run ID. Keep the original reference even for a lost
+first entry. A typed Attempt must match the slot.
+Use the three W5 metric reductions in viewer order. Bind them to Attempt
+and Measure at reduction. The registered object-to-metric dependency graph
+must link relevant proof IDs to the matching `metric_scope` dependent.
+Include explicit empty edges for reviewed independent object scopes. A
+missing object registration is an input error. Use absent for a proven
+zero, valid for a separately established nonzero level.
+Supply independent endpoint states, entry facts and the complete check map.
+The scoped verdict, entry, treatment, L1, interval, direction and dependents
+must agree. Each bare or unrelated disposition withholds that component.
+The attempt-wide worst flag stays separate. A certified audit with a clean
+metric verdict leaves that metric available.
 Retain deviations. Supply a missing slot map keyed by stable slot ID with
 (status, reason) tuples, including failed attempts without an entry. A slot
 without a supplied record or reason defaults to unstarted. Keep A, B and C
@@ -83,9 +131,9 @@ and clocks. Check W1 provenance and seeds separately.
 Use one Measure per window, horizon and unit. Examples include
 `pictures.pair_coverage`, `pictures.match_rate`, `pictures.detail_on_rate`,
 `ticks.timely_rate`, `anchors.received_rate`, `pictures.P.p95`,
-`down.accepted.B` and `reverse.validated.objects`. Units are share, us, B and
+`down.accepted.B`, `reverse.validated.objects` and `reverse.control.add.B`. Units are share, us, B and
 count. For an externally identified diagnostic construct a Run directly
-with three unrounded values. Select v0, v1, v2, slow, fast, all, minimum
+with three unrounded values, a Timeline and the same bound verdicts. Select v0, v1, v2, slow, fast, all, minimum
 for success, maximum for costs or aggregate for bytes. Use the W5 scoped
 treatment status even if two observed levels coincide. No pooling or
 inference about playout, perception or controller runtime follows.

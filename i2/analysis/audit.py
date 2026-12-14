@@ -8,6 +8,38 @@ from .adapter import due
 from .cost import path
 
 
+def open_at_d(events, polls, end, fence, size):
+    """Pending permission waits and in-flight calls have different lifetimes."""
+    opened = [e for e in polls if e.record.stage == "Open" and e.record.start.at_us <= end]
+    crossing = any(e.at_us > end for e in opened)
+    if not opened or crossing:
+        return False, crossing
+    waiting = opened[-1]
+    if waiting.record.result != "pending" or fence is not None and fence[0] <= end:
+        return False, False
+    # A pending open has accepted no bytes. Reconcile all abandoned ranges.
+    ranges = []
+    acquired = {(e.header.role, r.resource, r.charge_id, r.bytes_B) for e in events
+                if isinstance((r := e.record), c.Charge) and r.action == "acquire"
+                and e.at_us <= waiting.record.start.at_us}
+    for e in events:
+        if not waiting.at_us <= e.at_us <= end:
+            continue
+        r = e.record
+        if isinstance(r, c.Charge) and r.action == "release" and r.resource in ("job", "writer"):
+            if (e.header.role, r.resource, r.charge_id, r.bytes_B) in acquired:
+                return False, False
+        if isinstance(r, c.Poll) and r.result in ("reset", "cancelled", "error"):
+            return False, False
+        if isinstance(r, c.RangeDelta) and r.action == "abandon":
+            ranges.append((r.start_B, r.end_B))
+    cursor = 0
+    for start, stop in sorted(ranges):
+        if start <= cursor:
+            cursor = max(cursor, stop)
+    return size is None or cursor < size, False
+
+
 def physical(ledger, complete_paths):
     """Count attempts and recorded bytes, including orphaned work.
 
@@ -18,12 +50,17 @@ def physical(ledger, complete_paths):
     r = ledger.replay
     t, wire = r.trace, r.wire
     by_attempt = defaultdict(list)
-    for cls in (c.Admission, c.Charge, c.Poll):
+    for cls in (c.Admission, c.Charge, c.Poll, c.RangeDelta):
         for e in t[cls]:
             by_attempt[e.record.work].append(e)
     for pairs in r.work.rx.positive.values():
         for rr, _ in pairs:
             by_attempt[rr.work]
+    fences = {}
+    for e in t[c.Fence]:
+        b, order = e.record.binding, e.record.order
+        at = (order.at_us, order.seq)
+        fences[b] = min(at, fences.get(b, at))
     rows = []
     totals = defaultdict(Counter)
     for attempt, events in by_attempt.items():
@@ -41,18 +78,21 @@ def physical(ledger, complete_paths):
         admissions = [ref(e) for e in events if isinstance(e.record, c.Admission)]
         receipts = [rr for rr, _ in r.work.rx.positive.get(k, ()) if rr.work == attempt]
         orphan = k not in r.planned or b not in wire.bindings
-        missing_permission = sub and not interval and not wire.complete
+        missing_permission = sub and not wire.complete
         unauthorized = []
         for e in polls:
             if sub and not missing_permission and (not interval or not interval.permits(
                     k.index, origin, t.time.drain_us, e.record.start)):
                 unauthorized.append(ref(e))
         end = t.time.drain_us
-        pending = [e for e in polls if e.record.stage == "Open" and e.record.start.at_us <= end]
-        outstanding = bool(pending and (pending[-1].at_us > end or pending[-1].record.result == "pending"))
+        fence = fences.get(b)
+        if interval and interval.end:
+            fence = min(fence or interval.end, interval.end)
+        outstanding, crossing = open_at_d(events, polls, end, fence, r.planned.get(k))
         accepted = sum(e.record.accepted_B for e in app)
         observed = dict(admissions=len(admissions), opens=len(opens), late_opens=sum(e.at_us > deadline for e in opens),
-                        outstanding_open_D=int(outstanding), resets=sum(e.record.stage == "Reset" for e in polls),
+                        outstanding_open_D=int(outstanding), crossing_open_D=int(crossing),
+                        resets=sum(e.record.stage == "Reset" for e in polls),
                         accepted_B=accepted, partial_B=accepted if 0 < accepted < r.planned.get(k, 0) else 0,
                         orphan_B=accepted if orphan else 0,
                         racing_B=sum(e.record.racing_B for e in polls),

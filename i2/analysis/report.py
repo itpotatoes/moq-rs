@@ -3,8 +3,8 @@ from dataclasses import fields, is_dataclass
 from fractions import Fraction
 from i1.common import digest, encode, require
 from i2 import schema as c
-from i2.replay import Inputs, Replay
-from .adapter import normalize
+from i2.replay import Inputs
+from .adapter import BoundReplay, normalize
 from .audit import physical
 from .cost import Accounting, costs
 from .mechanism import startup, subscription, timing
@@ -12,7 +12,7 @@ from .pairs import Signature
 from .score import LABEL, members, viewer
 
 
-def analyze(inputs: Inputs, replay: Replay, *, phase: int, accounts=Accounting()):
+def analyze(inputs: Inputs, replay: BoundReplay, *, phase: int, accounts=Accounting()):
     ledger = normalize(inputs, replay, phase)
     cost = costs(ledger, accounts)
     cost['physical'] = physical(ledger, accounts.complete_paths)
@@ -22,7 +22,8 @@ def analyze(inputs: Inputs, replay: Replay, *, phase: int, accounts=Accounting()
         history[v] = timing(ledger, v)
         early[v] = startup(ledger, v, scores[v], history[v], cost)
     t = replay.trace
-    return dict(attempt=inputs.attempt, signature=Signature.from_ledger(ledger),
+    return dict(attempt=inputs.attempt, timeline=inputs.timeline, projection=replay.projection,
+                signature=Signature.from_ledger(ledger),
                 scope="provisional L1, requires first entry and scoped dispositions",
                 score=dict(intent_label=LABEL, primary="post_warm", highlight="middle",
                            viewers=scores, objects=list(members(ledger)), faults=ledger.journal.faults),
@@ -85,23 +86,26 @@ def metric_run(report, measure, first_run, dispositions):
                 require(len(parts) == 2 and measure.unit == ("share" if share else "count"), "metric units")
                 value = panel.get(key, UNKNOWN)
         else:
-            path, stage, field = parts
+            control = len(parts) == 4 and parts[1] == "control"
+            path, stage, field = (parts[0], parts[2], parts[3]) if control else parts
             require(path in ("down", "reverse") and field in ("objects", "B")
                     and measure.unit == ("count" if field == "objects" else "B"), "cost units")
-            require(stage in ("planned", "intended", "suppressed", "admitted", "opened", "partial",
+            require(stage in ("add", "remove", "ok", "error", "done", "cancel", "retire") if control
+                    else stage in ("planned", "intended", "suppressed", "admitted", "opened", "partial",
                               "accepted", "handed_off", "abandoned", "validated", "WT", "MoQT"),
                     "cost stage")
             hop = path+str(v)
             cost = report["cost"]
             family = {"planned": None, "intended": "intent", "suppressed": "intent",
                       "validated": "receipt"}.get(stage, "physical")
-            uncertain = any(r["path"] == hop and r["horizon"] == measure.horizon
-                            and r["window"] == measure.window and r["evidence"] == family
-                            for r in cost["unknown"])
+            uncertain = (control and hop not in cost["complete_paths"]) or any(
+                r["path"] == hop and r["horizon"] == measure.horizon
+                and r["window"] == measure.window and r["evidence"] == family for r in cost["unknown"])
             value = UNKNOWN if uncertain else sum(row[field] for row in cost["scheduled"]
                     if row["bucket"] == (measure.window, measure.horizon) and
-                    row["path"] == hop and row["stage"] == stage)
+                    row["path"] == hop and row["stage"] == stage
+                    and (row.get("kind") == "control") == control)
         values.append(value)
     sub = report["diagnostic"]["subscription"]
     return Run(report["attempt"], first_run, report["signature"], measure, tuple(values),
-               tuple(dispositions), report["balance"], sub["branch"] if sub else None)
+               tuple(dispositions), report["balance"], sub["branch"] if sub else None, report["timeline"])

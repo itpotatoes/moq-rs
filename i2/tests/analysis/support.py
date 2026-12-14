@@ -5,10 +5,15 @@ from i1.common import g
 from i1.journal import Journal, Member, Picture
 from i2 import schema as c
 from i2.replay import Frame, Inputs
+from i2.analysis.adapter import Projection, replay_bound
 from i2.replay.choice import track, choose
 from i2.replay.evidence import observation_scope, horizon_times
 from i2.tests.replay.support import Events, RUN, T, binding
 from i2.analysis.adapter import Ledger, token
+
+
+def replay(inputs, journals):
+    return replay_bound(inputs, journals, projection_sha256=Projection.capture(inputs).sha256)
 
 
 def setup(arm=c.Arm.L1, i=15, v=0, selected=(1, 2), truth=7, tiles=(0, 4),

@@ -5,7 +5,7 @@ from dataclasses import replace
 from i1.common import g
 from i1.score import UNKNOWN, NAN
 from i2 import schema as c
-from i2.analysis.cost import Accounting, Reading, costs, burst, differences, LIMITS, native
+from i2.analysis.cost import Accounting, Reading, costs, burst, differences, LIMITS, native, native_window, sample_digest
 from i2.tests.analysis.support import setup, physical, reads, T, Events
 from i2.tests.replay.support import control
 
@@ -117,9 +117,10 @@ class Costs(unittest.TestCase):
         reading = []
         for i in range(2):
             at = T+i*100
-            source = e.emit(c.Sample("transport", at, 1, True, "a"*64, None), at)
+            source = c.Ref("fixture", i+1)
             reading.extend([Reading(source, at, "down0", "loss", "packets", i+1),
                             Reading(source, at, "down0", "flight", "B", 30-i, True)])
+            e.emit(c.Sample("transport", at, 1, True, sample_digest(reading[-2:]), None), at)
         ledger.replay.trace = e.trace()
         complete = frozenset({("down0","loss","packets"), ("down0","flight","B")})
         account = Accounting(readings=tuple(reading), complete_series=complete)
@@ -127,10 +128,46 @@ class Costs(unittest.TestCase):
         self.assertEqual([(r["name"], r["value"]) for r in rows], [("flight", 30), ("loss", 3)])
         self.assertEqual(rows[1]["bins"], [dict(bin=0, observed=3)])
         self.assertEqual(native(ledger, Accounting(readings=tuple(reading)))[0]["value"], UNKNOWN)
+        partial = native(ledger, Accounting(readings=tuple(reading)))[1]
+        self.assertEqual(native_window(partial,T,T+100), dict(observed=1, complete=False, value=UNKNOWN))
+        self.assertEqual(native_window(rows[1],T,T+100), dict(observed=1, complete=True, value=1))
+        self.assertEqual(native_window(rows[0],T,T+200)["observed"], 30)
+        self.assertFalse(native_window(rows[0],T+200,T+300)["complete"])
+        intervals = frozenset([("down0","loss","packets",T,T+100)])
+        local = native(ledger, replace(account, complete_series=frozenset(), complete_intervals=intervals))[1]
+        self.assertEqual(native_window(local,T,T+100)["value"], 1)
+        self.assertEqual(native_window(local,T,T+101)["value"], UNKNOWN)
         with self.assertRaisesRegex(ValueError, "duplicate"):
             native(ledger, replace(account, readings=tuple(reading*2)))
+        ledger.replay.trace.seals.clear()
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            native(ledger, account)
         with self.assertRaisesRegex(ValueError, "unbound"):
             native(ledger, replace(account, readings=(replace(reading[0], source=c.Ref("wrong", 7)),)))
+
+    def test_native_source(self):
+        ledger, _ = setup()
+        ref = c.Ref("fixture",1)
+        r = Reading(ref, T+6, "down0", "loss", "packets", 11)
+        sample = c.Sample("transport", T+5, 1, True, sample_digest([r]), None)
+        account = Accounting(readings=(r,), complete_series=frozenset([("down0","loss","packets")]))
+        for source, reading in ((replace(sample, valid=False),r), (replace(sample, connection=3),r),
+                                (replace(sample, series="socket"),r), (sample,replace(r, value=99)),
+                                (sample,replace(r,at_us=T+5)), (sample,replace(r,unit="B")),
+                                (sample,replace(r,gauge=True)), (sample,replace(r,path="reverse0")),
+                                (c.ReportFailure(0,0,"enqueue","lost",None),r)):
+            e = Events(c.Arm.L1)
+            e.emit(source, T+6)
+            ledger.replay.trace = e.trace()
+            table = native(ledger, replace(account, readings=(reading,)))
+            self.assertTrue(all(x["value"] == UNKNOWN and not x["complete"] for x in table))
+            self.assertFalse(any(x["bins"] for x in table))
+
+        e = Events(c.Arm.L1)
+        e.emit(sample,T+6)
+        e.rows[0] = replace(e.rows[0], producer="W6")
+        ledger.replay.trace = e.trace()
+        self.assertFalse(native(ledger, account)[0]["complete"])
 
     def test_audit(self):
         from i2.analysis.audit import physical as audit

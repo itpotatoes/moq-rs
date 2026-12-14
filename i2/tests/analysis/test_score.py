@@ -122,6 +122,48 @@ class Score(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive identity"):
             evidence(k, t, {}, [(replace(rr, complete_us=origin-1), val)])
 
+    def test_causes(self):
+        from i1.journal import Evidence
+        led, p = setup(tiles=(0,1), selected=(1,2,3,4))
+        k, other = [led.keys[p.member(name)] for name in p.required]
+        led.proofs[k, "O"] = proof(k, led.inputs.timeline, "O", reason="ingress")
+        led.proofs[other, "O"] = proof(other, led.inputs.timeline, "O", cover=False)
+        led.ages[other].through = -1
+        def cause():
+            return score_picture(led,p,"O")["obstruction"]
+        self.assertEqual(cause(), "ingress")
+        led.proofs[k, "O"] = proof(k, led.inputs.timeline, "O", reason="join")
+        self.assertEqual(cause(), UNKNOWN)
+        led.ages[replace(other, viewer=None)] = Evidence(receipts=[(1000,1)])
+        self.assertEqual(cause(), "join")
+        led.replay.work.joined = {(0,15):True}
+        led.proofs[k, "O"] = proof(k, led.inputs.timeline, "O", reason="admission")
+        self.assertEqual(cause(), "admission")
+        led, p = setup(selected=(9,10))
+        k = led.keys[p.member("b0")]
+        led.proofs[k,"O"] = proof(k, led.inputs.timeline, "O", cover=False)
+        led.proofs[k,"D"] = proof(k, led.inputs.timeline, "D", reason="selection")
+        led.journal.members[p.member("b0")] = evidence(k, led.inputs.timeline, led.proofs, [])
+        self.assertEqual(cause(), "selection")
+        self.assertIn("selection", score_picture(led,p,"O")["flags"])
+        led, p = setup(c.Arm.RELAY, selected=(9,10), shadow=True)
+        k = led.keys[p.member("b0")]
+        led.ages[replace(k,viewer=None)] = Evidence(receipts=[(2000,1)])
+        led.replay.work.joined = {(0,15):None}
+        led.proofs[k,"O"] = replace(proof(k, led.inputs.timeline, "O", intent=led.intents[0,15]),
+                                    flags=("selection",))
+        self.assertEqual(cause(), "join")
+        self.assertNotIn("selection", score_picture(led,p,"O")["flags"])
+
+    def test_tick_limit(self):
+        from i2.analysis.score import viewer
+        ledger, _ = setup()
+        for key, delta in zip(ledger.journal.ticks, (-1,0,1)):
+            ledger.journal.members[key].receipts = [(150000+delta, 1)]
+        out = viewer(ledger, 0)
+        self.assertEqual([r["received"] for r in out["deadline"]["ticks"]], [1,1,0])
+        self.assertEqual([r["received"] for r in out["O"]["ticks"]], [1,1,1])
+
     def test_shadow(self):
         for arm in (c.Arm.RELAY, c.Arm.FRESH):
             for v in range(3):
@@ -129,22 +171,31 @@ class Score(unittest.TestCase):
                     i = 96
                     due = T+g(i)
                     j = due+150000
-                    missing = edge > 0
-                    ledger, p = setup(arm, i, v, (19, 21, 23), 0x700, (8, 9, 10, 11),
-                                      shadow=missing, decision_us=j+edge+1)
-                    intent = ledger.intents[v, i]
-                    frame = ledger.inputs.frames[i]
+                    tiles = (0,1,2,3,8,9,10,11)
+                    seed, _ = setup(arm, i, v, tiles=tiles)
+                    frame = seed.inputs.frames[i]
                     hist = {"viewer": [], "relay": []}
                     a = c.Order(j+edge, 2, "relay")
-                    expected = choose(arm, v, i, T, frame, hist, a, no_anchor=missing)
-                    ledger.replay.decisions = NS(choices={(v,i): (replace(expected, layers=intent.layers), intent)})
+                    expected = choose(arm, v, i, T, frame, hist, a, no_anchor=a.at_us > j)
+                    missing = expected.shadow_only
+                    ledger, p = setup(arm, i, v, expected.layers, 0x700, tiles,
+                                      shadow=missing, decision_us=a.at_us+1)
+                    intent = ledger.intents[v, i]
+                    ledger.replay.decisions = NS(choices={(v,i): (expected, intent)})
                     self.assertEqual(intent_at(ledger.replay, v, i, frame), intent)
+                    if missing:
+                        ledger.replay.decisions.choices[v,i] = replace(expected, site="anchor"), intent
+                        with self.assertRaisesRegex(ValueError, "undated shadow"):
+                            intent_at(ledger.replay, v, i, frame)
+                    from i1.journal import Evidence
                     for b in p.required:
                         k = ledger.keys[p.member(b)]
-                        cause = "selection" if not missing and b == "b8" else "join"
-                        ledger.proofs[k, "O"] = proof(k, ledger.inputs.timeline, "O", intent=intent, reason=cause)
+                        ledger.ages[replace(k,viewer=None)] = Evidence(receipts=[(1000,1)])
+                    ledger.replay.work.joined = {(v,i): True if intent.executed else None}
                     row = score_picture(ledger, p, "O")
-                    self.assertEqual(row["obstruction"], "join" if missing else "selection")
+                    self.assertEqual(missing, edge == 1)
+                    self.assertEqual(row["obstruction"], "selection" if not missing and not v
+                                     else "join" if not intent.executed else UNKNOWN)
                     self.assertEqual((row["N"], row["actual"], row["executed"]), (1, int(not missing), edge == -1))
                     self.assertEqual(row["shadow_only"], missing)
         ledger, p = setup(c.Arm.RELAY, shadow=True)
@@ -178,6 +229,8 @@ class Score(unittest.TestCase):
         self.assertEqual(next(m for m in members(ledger) if m["key"] == k)["effective"]["O"], (interval,))
         self.assertEqual(picture_group([row], True)["cross"][0]["older_rescue"], 1)
         self.assertEqual(score_picture(ledger, p, "deadline")["effective"], UNKNOWN)
+        ledger.replay.work.effective[k, "O"] = (replace(interval, binding=physical(k,6).binding),)
+        self.assertEqual(score_picture(ledger, p, "O")["older_rescue"], UNKNOWN)
         ledger.replay.wire.installs[b].record.target = p.index
         self.assertEqual(score_picture(ledger, p, "D")["older_rescue"], 0)
         ledger.journal.members[p.member("b0")].receipts.clear()

@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from fractions import Fraction
 
-from i1.common import TIMELY, g, integer, require
+from i1.common import TIMELY, digest, encode, g, integer, require
 from i1.score import UNKNOWN, NAN, earliest, tail
 from i2 import schema as c
 from i2.replay.evidence import ref
@@ -34,6 +34,7 @@ class Reading:
     unit: str
     value: int
     gauge: bool = False
+    series: str = "transport"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,10 @@ class Accounting:
     complete_paths: frozenset[str] = frozenset()
     readings: tuple[Reading, ...] = ()
     complete_series: frozenset[tuple[str, str, str]] = frozenset()
+    teardown_controls: frozenset[c.Ref] = frozenset()
+    # Independently attested [start,end) windows, including local evidence
+    # that remains usable despite a gap elsewhere in the series.
+    complete_intervals: frozenset[tuple[str, str, str, int, int]] = frozenset()
 
 
 def path(k):
@@ -174,10 +179,24 @@ def differences(left, right):
     return dict(measures=rows, flagged=True if True in flags else UNKNOWN if UNKNOWN in flags else False)
 
 
+def sample_digest(readings):
+    """Canonical W4 handoff for one Sample. Include deltas, units and gauge semantics."""
+    return digest(encode(sorted([r.path, r.name, r.unit, r.value, r.gauge] for r in readings)))
+
+
+def native_window(series, lo, hi):
+    values = [r.value for r in series["readings"] if lo <= r.at_us < hi]
+    observed = (max(values) if series["gauge"] else sum(values)) if values else UNKNOWN
+    covered = series["complete"] or any(a <= lo and hi <= b for a, b in series["intervals"])
+    complete = covered and bool(values) and not any(
+        lo <= at < hi for at in series["rejected_us"])
+    return dict(observed=observed, complete=complete, value=observed if complete else UNKNOWN)
+
+
 def native(ledger, accounts):
     t = ledger.replay.trace
     t0 = t.time.t0_us
-    series = defaultdict(list)
+    series, samples, rejected = defaultdict(list), defaultdict(list), defaultdict(list)
     seen = set()
     for r in accounts.readings:
         require(r.path in (*PATHS, "host", "relay", "proxy", "relay_to_source") and
@@ -188,9 +207,27 @@ def native(ledger, accounts):
         integer(r.value)
         require((key, r.source) not in seen, "duplicate native reading")
         seen.add((key, r.source))
-        series[key].append(r)
+        samples[r.source].append(r)
+    for source, readings in samples.items():
+        event = t.by_ref[source]
+        sample = event.record
+        attested = (event.producer == "W4" and isinstance(sample, c.Sample) and sample.valid
+                    and sample.inventory_sha256 == sample_digest(readings))
+        for r in readings:
+            key = r.path, r.name, r.unit
+            conn = (int(r.path[-1])+1 if r.path.startswith(("down", "reverse")) else
+                    0 if r.path in ("upload", "relay_to_source") else None)
+            if (attested and sample.connection == conn and event.at_us == r.at_us
+                    and sample.series == r.series and type(r.gauge) is bool):
+                series[key].append(r)
+            else:
+                rejected[key].extend((r.at_us, event.at_us))
+    intervals = defaultdict(list)
+    for hop, name, unit, lo, hi in sorted(accounts.complete_intervals):
+        require(0 <= lo < hi, "native interval")
+        intervals[hop, name, unit].append((lo, hi))
     rows = []
-    for key in sorted(series.keys() | accounts.complete_series):
+    for key in sorted(series.keys() | accounts.complete_series | rejected.keys() | intervals.keys()):
         entries = sorted(series[key], key=lambda r: (r.at_us, r.source.role, r.source.seq))
         require(len({r.gauge for r in entries}) <= 1, "mixed deltas and gauges")
         bins = defaultdict(list)
@@ -198,8 +235,9 @@ def native(ledger, accounts):
             bins[(r.at_us-t0)//BIN_US].append(r.value)
         gauge = entries[0].gauge if entries else None
         reduce = max if gauge else sum
-        complete = key in accounts.complete_series and bool(entries)
+        complete = key in accounts.complete_series and bool(entries) and not rejected[key]
         rows.append(dict(path=key[0], name=key[1], unit=key[2], gauge=gauge, complete=complete,
+                         intervals=intervals[key], rejected_us=sorted(set(rejected[key])),
                          value=reduce(r.value for r in entries) if complete else UNKNOWN,
                          bins=[dict(bin=n, observed=reduce(values)) for n, values in bins.items()],
                          readings=entries))
@@ -308,6 +346,7 @@ def costs(ledger, accounts=Accounting()):
         if r.generated_us is not None and k in ledger.replay.planned:
             actual.add((e.at_us-t0)//BIN_US, path(k), category(k), "generated", k,
                        ledger.replay.planned[k])
+    controls = []
     for e in t[c.Control]:
         r = e.record
         if r.stage == "sent":
@@ -315,6 +354,23 @@ def costs(ledger, accounts=Accounting()):
             direction = ("reverse" if r.order.domain == "viewer" else "down")+str(conn-1) if conn else (
                 "relay_to_source" if r.order.domain == "relay" else "upload")
             actual.add((e.at_us-t0)//BIN_US, direction, "control", r.action, ref(e), r.wire_B, app=False)
+            i = r.target
+            phase = ("teardown" if ref(e) in accounts.teardown_controls else
+                     "setup" if i == 0 and r.action in ("add", "ok", "error") else "media")
+            item = dict(path=direction, kind="control", stage=r.action, target=i, phase=phase,
+                        source=ref(e), objects=1, B=r.wire_B)
+            for h, limit in (("deadline", t0+g(i)+TIMELY), ("O", t.time.observation_us), ("D", drain)):
+                if e.at_us > limit:
+                    continue
+                if phase != "media":
+                    controls.append(dict(item, bucket=(phase, h)))
+                    continue
+                for name, (lo, hi) in WINDOWS.items():
+                    if lo <= i < hi:
+                        controls.append(dict(item, bucket=(name, h)))
+                if i < 30 and h == "D":
+                    startup[direction, i]["control_"+r.action+"_objects"] += 1
+                    startup[direction, i]["control_"+r.action+"_B"] += r.wire_B
     for e in t[c.Datagram]:
         r = e.record
         if r.stage == "media":
@@ -327,7 +383,7 @@ def costs(ledger, accounts=Accounting()):
     panels = {name: {stage+"."+h: burst(seq, *WINDOWS[name]) for (stage, h), seq in series.items()}
               for name in ("post_warm", "middle")}
     return dict(observation="sparse observed totals, zeros require complete evidence",
-                scheduled=scheduled.rows(), actual=actual.rows(), grid=clocks(t0, end),
+                scheduled=scheduled.rows()+controls, actual=actual.rows(), grid=clocks(t0, end),
                 complete_paths=sorted(accounts.complete_paths), unknown=[
                     dict(path=p, horizon=h, window=name, evidence=kind, n=n)
                     for (p, h, name, kind), n in sorted(missing.items())],
