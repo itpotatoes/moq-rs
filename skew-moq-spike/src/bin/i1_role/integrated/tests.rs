@@ -137,6 +137,22 @@ async fn all_arms()->Result<()>{
         }
         assert_eq!(count(&logs[0],"Admission")+count(&logs[0],"sub_admission"),3);
         assert_eq!(count(&logs[0],"Anchor"),3);
+        if matches!(arm,Relay|Fresh){
+            // Startup gives the same choice on either path. Inspect the
+            // actual trigger before considering delivery or final intent.
+            let log=logs[0].lock().unwrap();
+            for a in log.iter().filter(|x|x["kind"]=="Anchor"){
+                let t=log.iter().find(|x|x["kind"]=="DecisionTrigger" &&
+                    x["version"]["viewer"]==a["viewer"]).unwrap();
+                assert_eq!(t["site"],"anchor","scheduled choice at anchor");
+                assert_eq!(t["anchor"],json!({"role":"relay","seq":a["dispatch_seq"]}));
+                assert_eq!(t["order"]["at_us"],a["order"]["at_us"]);
+                assert_eq!(t["order"]["seq"],a["order"]["seq"].as_u64().unwrap()+1);
+                assert_eq!(t["version"]["version_seq"],t["order"]["seq"]);
+                assert_eq!(t["cutoff"],if arm==Fresh{"F"}else{"R"});
+                assert_eq!(t["cutoff_us"],if arm==Fresh{a["order"]["at_us"].clone()}else{json!(T)});
+            }
+        }
         // A bypass can still deliver the bytes. Require the actual application
         // poll to have retired W2's job before any shutdown cleanup can run.
         for v in 0..3{
@@ -227,6 +243,12 @@ async fn all_arms()->Result<()>{
             assert_eq!(count(l,"receiver_inventory"),count(l,"sub_readback"));
             assert_eq!(count(l,"i2_ingress_end"),count(l,"sub_readback"));
             assert_eq!(count(l,"i2_monitor_end"),count(l,"sub_readback"));
+        }
+        for (i,l) in logs.iter().enumerate(){
+            let rows=l.lock().unwrap();
+            let born=|name:&str|rows.iter().filter(|x|x["kind"]=="sub_task" && x["work"]==name).count();
+            assert_eq!(born("monitor"),if i==0{4}else{1},"monitor permit");
+            assert_eq!(born("anchor"),if i==0{3}else{0},"anchor permits");
         }
         for j in journals{
             assert!(!j.lost());

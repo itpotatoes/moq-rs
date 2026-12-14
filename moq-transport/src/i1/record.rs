@@ -1,5 +1,6 @@
 //! Native process journal. Same byte format as i1/records.py.
 //! The application supplies the SHA-256 implementation from its TLS dependency.
+#[path="queue.rs"] mod queue;
 use super::Result;
 use crate::session::wiring::Sink;
 use serde_json::{Value,json};
@@ -47,7 +48,7 @@ struct Slot<const W:usize>{len:usize,bytes:[u8;W]}
 #[derive(Default)]
 struct State<const W:usize>{
     budget:u64,
-    encoded:u64,
+    encoded:u64,queued:u64,drained:u64,loss_start:Option<u64>,
     attempted:BTreeMap<String,u64>,
     n:u64,bytes:usize,slots:VecDeque<Slot<W>>,high:usize,peak:usize,
     loss:Option<Value>, closed:bool,
@@ -65,7 +66,8 @@ impl<const W:usize> State<W>{
         }
         row.as_object_mut().unwrap().remove("at");
         row.as_object_mut().unwrap().remove("kind");
-        let raw=encode(&json!([self.n,at,kind,role,row]));
+        let entry=json!([self.n,at,kind,role,row]);
+        let raw=encode(&entry);
         // The whole reservation is made before opening the directory. Count
         // header, trailer and the reserved failure file even on a partial write.
         let bound=RESERVE as u64+2*W as u64*self.n.div_ceil(SHARD)+self.encoded+raw.len() as u64;
@@ -75,6 +77,9 @@ impl<const W:usize> State<W>{
         if raw.len()>W || self.encoded+raw.len() as u64>cap*WIDTH as u64{
             self.loss=Some(json!([self.n,at,role,"width"]));return;
         }
+        let encoded=raw.len();
+        let packed=if W==1792 {queue::frame(&entry)}else{None};
+        let raw=packed.as_deref().filter(|v|v.len()<encoded).unwrap_or(&raw);
         let head=self.slots.back().map_or(0,|s|(W-s.len).min(raw.len()));
         if head<raw.len() && (self.slots.len()==QUEUE || tx.try_send(true).is_err()){
             self.loss=Some(json!([self.n,at,role,"queue"]));return;
@@ -89,7 +94,8 @@ impl<const W:usize> State<W>{
             slot.bytes[..slot.len].copy_from_slice(&raw[head..]);
             self.slots.push_back(slot);
         }
-        self.encoded+=raw.len() as u64;
+        self.encoded+=encoded as u64;
+        self.queued+=raw.len() as u64;
         self.bytes+=raw.len();
         self.high=self.high.max(self.slots.len());
         self.peak=self.peak.max(self.bytes);
@@ -172,8 +178,13 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         let sink:Sink=Arc::new(move|mut row|{
             let mut state=s.lock().unwrap();
             if W!=WIDTH {stamp_order(&mut row,web_transport::quinn::quinn::ConnectionStats::i2_order());}
+            let at=row["at"].as_u64().unwrap_or(0);
             let clean=state.loss.is_none();
             state.put(&tx,role,cap,row);
+            if state.loss.is_some(){
+                // Producer timestamps can regress across unrelated workers.
+                state.loss_start=Some(state.loss_start.unwrap_or(at).min(at));
+            }
             let failed=clean && state.loss.is_some();
             drop(state);
             if failed{on_loss();}
@@ -181,23 +192,19 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         let s=state.clone();
         let writer=thread::spawn(move||{
             before_drain();
-            let mut line=Vec::with_capacity(W);
+            let mut line=Vec::with_capacity(2*W);
             for more in rx{
                 if !more{break;}
                 let slot={
                     let mut state=s.lock().unwrap();
                     let slot=state.slots.pop_front().ok_or("missing slot")?;
+                    state.drained+=slot.len as u64;
                     state.bytes-=slot.len;
                     slot
                 };
-                for raw in slot.bytes[..slot.len].split_inclusive(|&b|b==b'\n'){
-                    if line.len()+raw.len()>W{return Err("record width");}
-                    line.extend_from_slice(raw);
-                    if raw.ends_with(b"\n"){
-                        consumer.record(&line)?;
-                        line.clear();
-                    }
-                }
+                let raw=&slot.bytes[..slot.len];
+                line.extend_from_slice(raw);
+                queue::drain::<_,W>(&mut consumer,&mut line,role)?;
             }
             if !line.is_empty(){return Err("partial record");}
             consumer.finish()?;
@@ -233,6 +240,8 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             Err(reason)=>{
                 let state=self.state.lock().unwrap();
                 let failure=json!({"error":reason,"attempted":state.attempted,"first_loss":state.loss,
+                    "earliest_loss_us":state.loss_start,
+                    "lost":state.loss.as_ref().map(|l|state.n+1-l[0].as_u64().unwrap()),
                     "last_attempt":state.n,"through":through,"status":"failed","balances":balances});
                 let bytes=encode(&json!([failure,hash::<H>(&encode(&failure))]));
                 if bytes.len()<=RESERVE {
@@ -254,6 +263,9 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             seal["encoded_B"]=json!(state.encoded);
             seal["reserved_B"]=json!(state.budget);
             seal["slot_B"]=json!(W);
+            seal["earliest_loss_us"]=json!(state.loss_start);
+            seal["queued_B"]=json!(state.queued);
+            seal["drained_B"]=json!(state.drained);
         }
         let raw=encode(&json!([seal,hash::<H>(&encode(&seal))]));
         if raw.len()>RESERVE{return Err("seal overflow");}
@@ -485,10 +497,18 @@ fn w4_extension(){
 #[test]
 fn w4_stalled(){
     use std::io::{BufRead,BufReader};
-    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    #[derive(Default)]
+    struct LocalHash(moq_native_ietf::I1Hash);
+    impl Hash for LocalHash{
+        fn update(&mut self,b:&[u8]){moq_native_ietf::JournalHash::update(&mut self.0,b)}
+        fn finish(self)->String{moq_native_ietf::JournalHash::finish(self.0)}
+    }
+    let export=std::env::var_os("I2_QUEUE_EVIDENCE");
+    let path=export.as_ref().map(PathBuf::from).unwrap_or_else(||
+        std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4())));
     let (resume,wait)=mpsc::channel();
     let (stop,observed)=mpsc::channel();
-    let j=I2Journal::<tests::TestHash>::reserved(&path,1,"relay",1<<30,
+    let j=I2Journal::<LocalHash>::reserved(&path,1,"relay",1<<30,
         Arc::new(move||stop.send(()).unwrap()),move||{let _=wait.recv();}).unwrap();
     let sink=j.sink();
     let max=u64::MAX;
@@ -498,7 +518,7 @@ fn w4_stalled(){
     for (kind,count,data) in [("i2_branches",4*32768usize.div_ceil(6),&branches),
         ("i2_pending",4*13496usize.div_ceil(10),&pending),
         ("i2_tail",4*32768usize.div_ceil(6),&branches),
-        ("i2_branches",QUEUE,&branches)] {
+        ("i2_branches",2*QUEUE,&branches)] {
         for _ in 0..count{
             sink(json!({"at":max,"kind":kind,"connection":3,"session":max,
                 "actual":max,"peer":47805,"first":max,"data":data}));
@@ -507,7 +527,7 @@ fn w4_stalled(){
         }
         if j.watermark().3{break;}
     }
-    sink(json!({"kind":"disconnect","at":max}));
+    sink(json!({"kind":"disconnect","at":499}));
     drop(sink);
     assert_eq!(j.watermark().1,QUEUE);
     observed.try_recv().unwrap();
@@ -517,7 +537,11 @@ fn w4_stalled(){
     let seal:Value=serde_json::from_slice(&bytes).unwrap();
     assert_eq!(seal[0]["first_loss"],json!([n+1,max,"relay","queue"]));
     assert_eq!(seal[0]["lost"],2);
+    assert_eq!(seal[0]["earliest_loss_us"],499,"loss lower bound");
     assert_eq!(seal[0]["last"],n);
+    assert_eq!(seal[0]["queued_B"],seal[0]["drained_B"]);
+    assert!(observed.try_recv().is_err(),"one stop notification");
+    if export.is_some(){return;}
     assert_eq!(seal[0]["attempted"]["disconnect"],1);
     println!("W4 stalled prefix {n} bytes {}",seal[0]["bytes_high"]);
     let mut i=0;
@@ -568,8 +592,14 @@ fn i2_concurrent_envelope() {
     push(json!({"kind":"poll_totals","alias":6722,"group":419,"object":0,"session":m,
                 "connection":1,"peer":47805,"bytes":262144,"pending":m,"progress":m}),3*11816);
     drop(push);
+    println!("I2 envelope {} attempted, {} B, {} slots, loss {:?}",state.n,state.encoded,state.high,state.loss);
+    assert_eq!((state.n,state.high),(116116,27640));
+    assert!(state.loss.is_none(),"original combined envelope");
+    for _ in 0..QUEUE{
+        state.put(&tx,"relay",2097152,json!({"at":m,"kind":"shutdown","detail":"x".repeat(1500)}));
+        if state.loss.is_some(){break;}
+    }
     let watermark=state.encoded;
-    println!("I2 envelope {} attempted, {} B, {} slots, loss {:?}",state.n,watermark,state.high,state.loss);
     assert_eq!(state.high,QUEUE);
     let first=state.loss.clone().expect("stalled envelope must refuse");
     assert_eq!(first[3],"queue");

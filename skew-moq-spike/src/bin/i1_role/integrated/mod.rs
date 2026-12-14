@@ -220,9 +220,11 @@ impl Role {
             }
         }
         let (io,mut publisher,mut sub)=l.establish(native).await?;
+        // Separate from the IO meter. This task survives the IO joins.
+        self.permits.push(l.task_permit("monitor")?);
+        self.permits.push(l.task_permit("session")?);
         let monitor=l.start_i2_monitor(l.now())?;
         let dynamic=setup.publish==Some(18);
-        self.permits.push(l.task_permit("session")?);
         self.legs.push(Leg{link:l.clone(),sub:sub.clone(),io:tokio::spawn(io.run()),leases:vec![],monitor,dynamic});
         if relay==v.is_none(){
             self.subscribe(l.clone(),&mut sub,&mut publisher,&setup).await?;
@@ -257,6 +259,10 @@ impl Role {
             l.event(json!({"kind":"lease","id":id,"add":true}));
             self.legs.last_mut().unwrap().leases.push(lease);
             if let Some(hub)=&self.hub{
+                if tier==0{
+                    // TickDriver keeps three ordered consumers through finish.
+                    for _ in 0..3{self.permits.push(l.task_permit("anchor")?);}
+                }
                 let driver=(tier==0).then(||TickDriver::new(&hub.lock().unwrap()));
                 self.spawn(&l,"upload",data::upload(l.clone(),rx,hub.clone(),driver,self.outputs.clone(),self.sink.clone(),tier))?;
             }else{
@@ -355,6 +361,14 @@ impl Role {
 
     pub async fn produce(&mut self,_release:&Release,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
+        // One spawned generator per source/viewer, or one relay clock
+        // per downstream leg. The other generator runs inline.
+        for leg in &self.legs{
+            if self.hub.is_none() || leg.link.viewer.is_some(){
+                let name=if self.hub.is_some(){"relay_clock"}else{"generator"};
+                self.permits.push(leg.link.task_permit(name)?);
+            }
+        }
         let p=self.plan.clone();
         if let Some(state)=&self.state{
             let result=controller::viewer(p.clone(),viewer(self.role)?.context("viewer")?,state.clone(),masks.context("reporter")?).await;

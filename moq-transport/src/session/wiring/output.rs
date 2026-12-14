@@ -115,7 +115,12 @@ impl Output {
                 result=Poll::Ready(Err(serve::ServeError::Cancel.into()));
                 return (0,start);
             }
-            let res=raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut()));
+            #[cfg(test)]
+            let hold = alias == 20 && key == Some((147,13)) && stage != Stage::Open
+                && sub::tests::meters::stop_at() == Some(self.offset);
+            #[cfg(not(test))]
+            let hold = false;
+            let res=if hold { Poll::Pending } else { raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut())) };
             let end=link.now();
             let (accepted,state)=match res{
                 Poll::Ready(Ok((n,v)))=>{result=Poll::Ready(Ok(v));(n,"positive")},
@@ -204,8 +209,15 @@ impl Output {
     }
     async fn write(&mut self,stage:Stage,mut b:&[u8])->Result<()> {
         while !b.is_empty(){
-            let n=poll_fn(|cx|self.poll_live(stage,b.len(),Some(cx.waker().clone()),|s|{
-                match Pin::new(s.unwrap()).poll_write(cx,b){
+            #[cfg(test)]
+            let offered=if self.alias==20 && self.key==Some((147,13)){
+                let n=sub::tests::meters::stop_at().unwrap_or(usize::MAX).saturating_sub(self.offset);
+                if n>0{&b[..b.len().min(n)]}else{b}
+            }else{b};
+            #[cfg(not(test))]
+            let offered=b;
+            let n=poll_fn(|cx|self.poll_live(stage,offered.len(),Some(cx.waker().clone()),|s|{
+                match Pin::new(s.unwrap()).poll_write(cx,offered){
                     Poll::Pending=>Poll::Pending,
                     Poll::Ready(Ok(n)) if n>0=>Poll::Ready(Ok((n,n))),
                     Poll::Ready(Err(raw::WriteError::Stopped(code)))=>Poll::Ready(Err(serve::ServeError::Closed(code.into_inner()).into())),

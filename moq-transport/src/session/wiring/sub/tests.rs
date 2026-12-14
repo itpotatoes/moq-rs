@@ -286,6 +286,20 @@ async fn maximum_churn(){
     let (relay,peer_log)=fixture(Start::LargestObject);
     let peer=RequestId::new(1,8192,8192,0);
     peer.validate_incoming(0).unwrap();
+    // Overlap the entire ID churn with pending cancellation, finished
+    // but uncollected control work, writers and incoming reader guards.
+    let mut join=tokio::task::JoinSet::new();
+    let done=join.spawn(async {});
+    let retiring=join.spawn(std::future::pending::<()>());
+    retiring.abort();
+    while !done.is_finished() || !retiring.is_finished(){tokio::task::yield_now().await;}
+    let mut control=(0..256).map(|_|l.task_permit("joining").unwrap()).collect::<Vec<_>>();
+    let outgoing=(0..16384).map(|_|l.permit("writer",true).unwrap()).collect::<Vec<_>>();
+    let incoming=(0..16384).map(|i|{
+        let id=i as u64*4+3;
+        assert!(l.reserve_reader(i,id));
+        super::super::RawGuard(l.clone(),id,true)
+    }).collect::<Vec<_>>();
     let mut removed=BTreeSet::new();
     let mut last=0;
     for i in 0..420 {
@@ -324,6 +338,17 @@ async fn maximum_churn(){
         assert!(removed.insert(id));
         relay.remove_sub(id).unwrap();
     }
+    assert!(l.task_permit("replacement").is_err(),"retiring controls still owned");
+    assert!(l.permit("extra_writer",true).is_err());
+    assert!(!l.reserve_reader(incoming.len(),99999));
+    assert_eq!(l.active.lock().unwrap().len(),16384);
+    while join.join_next().await.is_some(){
+        control.pop();
+        assert!(l.task_permit("after_join").is_ok());
+    }
+    drop((control,outgoing,incoming));
+    assert_eq!(rows(&log,"sub_task").len(),2*(16384+256+2));
+    assert_eq!(rows(&log,"rx_end").len(),16384);
     assert_eq!(rows(&peer_log,"sub_install").len(),3360);
     assert_eq!(rows(&peer_log,"sub_fence").len(),3360);
     assert!(rows(&peer_log,"sub_task").is_empty());
@@ -928,3 +953,5 @@ fn prejoin_capacity(){
 
 include!("fix.rs");
 include!("transport_tests.rs");
+
+#[path="meters.rs"] pub(in crate::session::wiring) mod meters;

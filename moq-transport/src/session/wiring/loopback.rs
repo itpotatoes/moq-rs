@@ -408,3 +408,23 @@ async fn round_two_peer(){
     use futures::FutureExt;
     assert!(matches!(link.establish(c).now_or_never(),Some(Err(SessionError::RoleViolation))));
 }
+
+pub(super) async fn meter_endpoints()->(quinn::Session,quinn::Session,[Arc<moq_native_ietf::i1_socket::Socket>;2]){
+    use moq_native_ietf::i1_socket::Socket;
+    let fixture=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../moq-relay-ietf/tests/fixtures");
+    let server_tls=tls::Args{cert:vec![fixture.join("localhost-test-only.crt")],
+        key:vec![fixture.join("localhost-test-only.key")],disable_verify:true,..Default::default()}.load().unwrap();
+    let client_tls=tls::Args{disable_verify:true,..Default::default()}.load().unwrap();
+    let socket=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let addr=socket.local_addr().unwrap();
+    let rx=Socket::arm(&socket).unwrap();
+    let client_socket=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let tx=Socket::arm(&client_socket).unwrap();
+    let (a,b)=(rx.clone(),tx.clone());
+    let mut server=quic::Endpoint::new(quic::Config::with_socket(socket,None,server_tls)
+        .with_socket_wrapper(move |_|a.clone()).with_congestion(quic::CongestionChoice::Cubic)).unwrap().server.unwrap();
+    let endpoint=quic::Endpoint::new(quic::Config::with_socket(client_socket,None,client_tls).with_socket_wrapper(move |_|b.clone())).unwrap();
+    let url=url::Url::parse(&format!("https://{addr}/")).unwrap();
+    let (client,peer)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
+    (client.unwrap().0,peer.unwrap().0,[tx,rx])
+}
