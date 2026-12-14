@@ -1,0 +1,67 @@
+"""W6 supplies full proxy and socket replay. Cross-check the selected media slot here."""
+from collections import defaultdict
+from i2 import schema as c
+from .evidence import ref
+
+
+def media_link(t):
+    profile = t.attempt.slot.profile
+    packets, series, edges = defaultdict(dict), defaultdict(list), []
+    witnesses = set()
+    for e in t[c.Datagram] + t[c.Timer]:
+        r = e.record
+        if not t.check("link", r.profile == profile and r.stage == "media", "profile", ref(e)):
+            continue
+        if isinstance(r, c.Datagram):
+            pair = r.direction, r.packet_seq
+            seen = packets[pair]
+            t.check("link", r.action not in seen and r.bytes_B <= 4096, "proxy_packet", ref(e))
+            seen[r.action] = e
+        elif r.exercise == "active" and r.action != "interruption":
+            if not t.check("link", True if r.actual_us is not None else None, "timer_clock", ref(e)):
+                continue
+            if r.action == "edge":
+                edges.append((r.requested_us, r.rate_bps))
+                t.check("link", 0 <= r.actual_us-r.requested_us <= 5000, "applied_edge", ref(e))
+            else:
+                series[r.direction, r.action].append((r.actual_us-r.requested_us, ref(e)))
+        elif r.exercise == "missing":
+            t.check("link", None, "missing_timer", ref(e))
+    if profile is None:
+        t.check("link", not packets and not series, "direct_path")
+        return {}
+    expected = next(s for s in c.SERVICES if s.profile == profile)
+    planned = [(t.time.t0_us+e.offset_us, e.rate_bps) for e in expected.edges]
+    t.check("link", True if sorted(edges) == planned else None if len(edges) < len(planned)
+            else False, "edge_schedule")
+    for (direction, _), seen in packets.items():
+        incoming = seen.get("input")
+        if not incoming:
+            t.check("link", None, "orphan_packet")
+            continue
+        r = incoming.record
+        drop = direction == "down" and r.before_B+r.bytes_B > expected.queue_B
+        ok = (all(e.record.bytes_B == r.bytes_B for e in seen.values())
+              and ("drop" in seen) == drop and ("send" in seen) != drop)
+        t.check("link", ok, "packet_balance", ref(incoming))
+        if "send" in seen:
+            witnesses.add(direction)
+            origin = seen.get("debit") if direction == "down" else incoming
+            if t.check("link", True if origin else None, "missing_service", ref(incoming)):
+                t.check("link", seen["send"].at_us >= origin.at_us+expected.propagation_us,
+                        "early_send", ref(seen["send"]))
+    if t.spec.fixture != c.Fixture.COMPARISON:
+        t.check("exercise", witnesses == {"up", "down"}, "bidirectional", pending=True)
+        t.check("exercise", bool(series), "active_timer", pending=True)
+    for (_, action), values in series.items():
+        slips = sorted(v for v, _ in values)
+        # Keep all raw violations, including audit-only candidates. W8 can supply
+        # an independent final boundary to the reducer, never crop a series here.
+        p99 = slips[(99*len(slips)-1)//100]
+        for slip, address in values:
+            if slip < 0 or slip > 20000 or p99 > 5000 and slip > 5000:
+                e = t.by_ref[address]
+                from i2.validity import scope
+                t.check("link", False, action, address, affected=scope(
+                        start=min(e.record.requested_us, e.at_us), boundary=address))
+    return dict(series)
