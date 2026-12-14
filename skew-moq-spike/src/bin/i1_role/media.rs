@@ -21,6 +21,20 @@ fn emit(tracks:&Mutex<Tracks>,obj:wire::Media,generated:u64)->Result<()>{
     let mut tracks=tracks.lock().unwrap();
     checked(if obj.tier==0{tracks.tick(obj.index,body)}else{tracks.visual((obj.index,obj.tier),body)})
 }
+// Poll both generators throughout production. Whichever returns first sets
+// the initial status. The survivor must finish even when its sibling fails.
+pub(super) async fn join_generators(
+    pictures:impl std::future::Future<Output=Result<()>>,
+    ticks:impl std::future::Future<Output=Result<()>>,
+)->Result<()>{
+    tokio::pin!(pictures,ticks);
+    tokio::select!{
+        biased;
+        first=&mut pictures=>first.and(ticks.await),
+        first=&mut ticks=>first.and(pictures.await),
+    }
+}
+
 impl Work {
     pub async fn produce(self,p:&Plan,table:&Table,core:Option<&Arc<Mutex<Relay>>>,sink:&Sink)->Result<()>{
         let t=p.t0_us;
@@ -30,40 +44,54 @@ impl Work {
                 let tracks=Arc::new(Mutex::new(tracks));
                 let count=p.pictures;
                 let ticks=tracks.clone();
-                let tick_task=tokio::spawn(async move{
+                let tick_task=async move{
                     for j in 0..3*count {
                         let obj=wire::Media{tier:0,index:j,length:wire::tick_len(j),t0:t};
                         until(obj.scheduled()).await;
                         emit(&ticks,obj,now())?;
                     }
                     Ok::<_,anyhow::Error>(())
-                });
-                for i in 0..count {
-                    until(g(t,i)).await;
-                    let stamp=now();
-                    for obj in picture(table,t,i,p.pressure()){
-                        emit(&tracks,obj,stamp)?;
+                };
+                let pictures=async {
+                    for i in 0..count {
+                        until(g(t,i)).await;
+                        let stamp=now();
+                        for obj in picture(table,t,i,p.pressure()){
+                            emit(&tracks,obj,stamp)?;
+                        }
+                        sink(json!({"kind":"picture_generation","at":stamp,"index":i}));
                     }
-                    sink(json!({"kind":"picture_generation","at":stamp,"index":i}));
-                }
-                tick_task.await??;
+                    Ok::<_,anyhow::Error>(())
+                };
+                // The futures share the owner's lifetime, including early errors.
+                let status=join_generators(pictures,tick_task).await;
                 until(close).await;
+                if status.is_err(){tracks.lock().unwrap().account_skipped(count,table);}
                 tracks.lock().unwrap().finish();
                 // Keep the namespace through producer close and the final Done.
                 until(p.end()+1_000_000).await;
                 drop(namespace);
+                status?;
             }
             Self::Reports(link,mut groups,masks)=>{
-                let mut group=groups.append(0)?;
-                for (j,mask) in masks.into_iter().enumerate(){
-                    until(g(t,j)).await;
-                    let r=sample(p.number(),link.viewer.context("viewer")?,t,j,mask,now());
-                    let bytes=link.enqueue_report(r)?;
-                    group.write(bytes::Bytes::copy_from_slice(&bytes))?;
+                let status:Result<()>=async {
+                    let mut group=groups.append(0)?;
+                    for (j,mask) in masks.into_iter().enumerate(){
+                        until(g(t,j)).await;
+                        let r=sample(p.number(),link.viewer.context("viewer")?,t,j,mask,now());
+                        let bytes=link.enqueue_report(r)?;
+                        group.write(bytes::Bytes::copy_from_slice(&bytes))?;
+                    }
+                    until(close).await;
+                    drop(group);
+                    Ok(())
+                }.await;
+                if status.is_err(){
+                    until(close).await;
+                    for j in 0..p.pictures {link.skipped((66,0,j as u64));}
                 }
-                until(close).await;
-                drop(group);
                 drop(groups);
+                status?;
             }
             Self::Controller=>{
                 let relay=core.context("controller")?;

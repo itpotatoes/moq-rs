@@ -21,6 +21,7 @@ enum Input {
     Raw(web_transport::quinn::quinn::RecvStream),
     #[cfg(feature = "i1")]
     #[cfg(test)] Fixture,
+    #[cfg(all(feature="i1",test))] Reset,
     #[cfg(feature = "i1")]
     #[cfg(test)] Script(u64,tokio::sync::mpsc::Receiver<Bytes>),
     Generic(web_transport::RecvStream),
@@ -50,6 +51,8 @@ impl Reader {
     #[cfg(feature = "i1")]
     #[cfg(test)]
     pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer,trace:None,cursor:0}}
+    #[cfg(all(feature="i1",test))]
+    pub(super) fn reset_fixture()->Self{Self{stream:Input::Reset,..Self::fixture(BytesMut::new())}}
     pub fn new(stream: web_transport::RecvStream) -> Self {
         Self {
             stream: Input::Generic(stream),
@@ -73,7 +76,7 @@ impl Reader {
             #[cfg(feature = "i1")]
             #[cfg(test)] Input::Script(id,_)=>Some(*id),
             #[cfg(feature = "i1")]
-            #[cfg(test)] Input::Fixture=>Some(6),
+            #[cfg(test)] Input::Fixture|Input::Reset=>Some(6),
             Input::Generic(_) => None,
         }
     }
@@ -93,20 +96,30 @@ impl Reader {
     }
     #[cfg(feature = "i1")]
     async fn fill(&mut self) -> Result<Option<usize>, SessionError> {
+        self.acquire(None).await.0
+    }
+    #[cfg(feature = "i1")]
+    async fn acquire(&mut self,control:Option<&super::wiring::Link>)
+        -> (Result<Option<usize>,SessionError>,u64) {
         let result=self.fill_inner().await;
-        if let Some(link)=&self.trace{
+        let link=control.or(self.trace.as_deref());
+        let read_at=link.map_or(0,|l|l.now());
+        if let Some(link)=link {
             let n=result.as_ref().ok().copied().flatten();
             link.event(serde_json::json!({"kind":"input_span","stream":self.stream_id(),
-                "cursor":self.cursor,"read":n,"error":result.is_err()}));
+                "cursor":self.cursor,"read_at":read_at,"buffered":self.buffer.len(),
+                "read":n,"error":result.is_err()}));
             self.cursor+=n.unwrap_or(0);
+            if let Some(id)=self.stream_id(){link.raw_progress(id,self.cursor);}
         }
-        result
+        (result,read_at)
     }
     #[cfg(feature = "i1")]
     async fn fill_inner(&mut self) -> Result<Option<usize>, SessionError> {
         match &mut self.stream {
             Input::Generic(s) => Ok(s.read_buf(&mut self.buffer).await?),
             #[cfg(test)] Input::Script(_,rx)=>Ok(rx.recv().await.map(|b|{self.buffer.extend_from_slice(&b);b.len()})),
+            #[cfg(test)] Input::Reset=>Err(SessionError::Serve(ServeError::Cancel)),
             #[cfg(test)] Input::Fixture=>Ok(None),
             Input::Raw(s)=>{
                 let Some(chunk)=s.read_chunk(8192,true).await.map_err(raw_error)? else{return Ok(None)};
@@ -125,12 +138,14 @@ impl Reader {
     #[cfg(feature = "i1")]
     pub(super) async fn control_i1(&mut self, link:&super::wiring::Link)
         -> Result<Option<crate::message::Message>,SessionError> {
-        if self.buffer.is_empty() && self.fill().await?.is_none() {
-            if link.now() > link.drain {
-                link.event(serde_json::json!({"kind":"control_eof","cursor":self.cursor}));
+        if self.buffer.is_empty() {
+            let (result,read_at)=self.acquire(Some(link)).await;
+            if result?.is_none() {
+                if read_at <= link.drain {return Err(DecodeError::More(1).into());}
+                link.event(serde_json::json!({"kind":"control_eof","cursor":self.cursor,
+                    "read_at":read_at,"buffered":self.buffer.len()}));
                 return Ok(None);
             }
-            return Err(DecodeError::More(1).into());
         }
         self.decode().await.map(Some)
     }
@@ -241,7 +256,8 @@ impl Reader {
             #[cfg(feature = "i1")]
             #[cfg(test)] Input::Script(_,rx)=>rx.recv().await,
             #[cfg(feature = "i1")]
-            #[cfg(test)] Input::Fixture=>None,
+            #[cfg(test)] Input::Reset=>return Err(SessionError::Serve(ServeError::Cancel)),
+            #[cfg(all(feature="i1",test))] Input::Fixture=>None,
             Input::Native(s) => s.read_chunk(max, true).await.map_err(web_transport::Error::from)?
                 .map(|c| c.bytes),
         };

@@ -8,7 +8,8 @@ from i1.common import RUN, decode, digest, encode, require
 from i1.evidence import Evidence
 from i1.launch import load
 from i1.lite import SLOTS, a6
-from i1.native import Native, summarize
+from i1.native import Native
+from i1 import lite_entry as entry
 from i1.plan import Prepared, opportunities, read_master, read_table, truth
 from i1.records import replay
 from i1.reductions import fallback
@@ -52,6 +53,7 @@ def proxy_inventory(ctx):
     p = ports(ctx.kind,ctx.profile)
     rate, steps = (link.LOW,[]) if ctx.kind=="pressure" else (link.HIGH,link.STEPS)
     require(cfg==link.config(ctx.t0_us,p["relay"],p["proxy"],p["v0"],rate,steps),"proxy route")
+    require(load(ctx.directory/"schedule.json")==steps,"proxy schedule")
     result, events = link.verify(ctx.directory,cfg)
     down = [e for e in events if e["down"]]
     result.update(queue=[(e["received_us"]-ctx.t0_us,e["queue_before"]+(0 if e["dropped"] else e["bytes"])) for e in down],
@@ -85,7 +87,7 @@ class LiteEvidence(Evidence):
         super().take(role,row)
         if kind=="bootstrap":
             require(role not in self.inputs_seen and x["count"]==1 and x["clock"]=="CLOCK_MONOTONIC"
-                    and x["workers"]==2 and self.processes["starts"][role]<=x["start"]<=x["opened"]
+                    and x["workers"]==2 and self.processes.get("starts",{}).get(role,0)<=x["start"]<=x["opened"]
                     <=x["read"]<=x["parsed"]<=at<self.n.ctx.t0_us and
                     x["hash"]==self.master["hashes"][role+".json"],"clock or role")
             self.inputs_seen.add(role)
@@ -123,6 +125,7 @@ class LiteEvidence(Evidence):
             peer = n.role(c) if role=="relay" else "relay"
             port = n.port["proxy" if c==1 and "proxy" in n.port else peer]
             used.add((role,port))
+            self.socket.pop(tag,None)
             if role not in self.armed or tag not in self.closed or role not in self.quiet or role not in n.seals:
                 n.gaps.append((tag,"role lifetime"))
                 continue
@@ -130,9 +133,15 @@ class LiteEvidence(Evidence):
                 n.gaps.append((tag,"socket cuts"))
                 continue
             d, final = (self.counts[role,port,h] for h in ("D","final"))
-            require(d["at"]<=self.closed[tag]<=self.quiet[role]<=max(self.quiet.values())<=final["at"]
-                    and final["at"]<=n.seals[role]["through"] and d["sequence"]<final["sequence"],
-                    "socket stop order")
+            try:
+                ordered=(d["at"]<=self.closed[tag]<=self.quiet[role]<=max(self.quiet.values())<=final["at"]
+                         and final["at"]<=n.seals[role]["through"] and d["sequence"]<final["sequence"])
+            except (KeyError,TypeError):
+                n.gaps.append((tag,"socket fence inputs"))
+                continue
+            if not ordered:
+                n.faults.append((role,tag,"socket stop order"))
+                continue
             self.socket[tag] = final
             # WT control and CONNECT can live until endpoint destruction. Only
             # discharge those explicitly identified infrastructure streams here.
@@ -143,7 +152,8 @@ class LiteEvidence(Evidence):
                     if n.branches.get((tag,stream))==("infra",direction,index):
                         credit.live.remove(index)
                         self.infra.append((tag,stream,self.quiet[role]))
-        require({k[:2] for k in self.counts}<=used,"unplanned socket peer")
+        if {k[:2] for k in self.counts}-used:
+            n.faults.append(("carrier",None,"unplanned socket peer"))
         super().audit()
 
     def carrier(self,tag,peer):
@@ -170,31 +180,51 @@ class LiteEvidence(Evidence):
 def reduce_run(root,run):
     ctx,master,ledger,private = restore(root,run)
     d = ctx.directory
-    logs = load(d/"processes.json")
-    require(set(logs["exits"])==set(ports(ctx.kind,ctx.profile)), "process inventory")
-    supervisor = []
-    replay(d/"launcher",run,"launcher",lambda r: supervisor.append(r) if r[2] in ("ready","go") else None)
-    roles = [r for r in ports(ctx.kind,ctx.profile) if r!="proxy"]
-    require([r[2] for r in supervisor]==["ready","go"] and supervisor[0][4]["roles"]==roles
-            and supervisor[0][1]<=ctx.t0_us-2000000 and supervisor[0][1]<=supervisor[1][1]<ctx.t0_us
-            and supervisor[1][4]["run"]==run and (d/"go").read_text()==run, "launcher readiness")
     n = Native(ctx,ledger)
-    if logs["error"] is not None or any(x!=0 for x in logs["exits"].values()):
-        n.gaps.append(("launcher","abnormal exit"))
+    roles = [r for r in ports(ctx.kind,ctx.profile) if r!="proxy"]
+
+    def auxiliary(scope, read, fallback):
+        try:
+            return read()
+        except (OSError,KeyError,IndexError,TypeError,AttributeError,RecursionError,UnicodeError) as exc:
+            n.gaps.append((scope,"missing or malformed "+type(exc).__name__))
+        except ValueError as exc:
+            n.faults.append((scope,None,str(exc)))
+        return fallback
+
+    def processes():
+        logs=load(d/"processes.json")
+        require(set(logs["exits"])==set(ports(ctx.kind,ctx.profile)) and isinstance(logs["starts"],dict),
+                "process inventory")
+        if logs["error"] is not None or any(x!=0 for x in logs["exits"].values()):
+            n.gaps.append(("launcher","abnormal exit"))
+        return logs
+
+    def release():
+        supervisor=[]
+        seal=replay(d/"launcher",run,"launcher",lambda r: supervisor.append(r) if r[2] in ("ready","go") else None)
+        require(seal["status"]=="closed" and not any(seal["balances"].values()),"launcher seal")
+        require([r[2] for r in supervisor]==["ready","go"] and supervisor[0][4]["roles"]==roles
+                and supervisor[0][1]<=ctx.t0_us-2000000 and supervisor[0][1]<=supervisor[1][1]<ctx.t0_us
+                and supervisor[1][4]["run"]==run and (d/"go").read_text()==run,"launcher readiness")
+        return supervisor[0][1]
+
+    logs=auxiliary("processes",processes,dict(starts={},exits={}))
+    ready=auxiliary("launcher",release,None)
     e = n.evidence = LiteEvidence(n,master,logs)
-    e.proxy = proxy_inventory(ctx)
+    e.proxy = auxiliary("proxy",lambda:proxy_inventory(ctx),{})
     for role in roles:
         n.load(d/role,role)
-        if role not in e.armed or e.ready[role]>supervisor[0][1] or e.armed[role]<supervisor[0][1]:
+        if ready is None or role not in e.armed or not e.ready[role]<=ready<=e.armed[role]:
             n.gaps.append((role,"setup barrier"))
     n.reconcile()
     issues = Issues()
     e.work(issues)
     rows = list(n.materialize())
     result = dict(run=run,slot=master["slot"],unit="us",opportunities=len(rows),faults=n.faults,
-                  classification=load(d/"classification.json") if (d/"classification.json").exists() else None,
+                  classification=auxiliary("classification",lambda:load(d/"classification.json"),None),
                   exits=logs["exits"],ready=e.ready,armed=e.armed,unreleased_leases=sorted(e.leases),
-                  remaining_tasks=sorted(e.tasks),
+                  remaining_tasks=sorted(e.tasks),control_eof=sorted(e.eof.items()),
                   gaps=n.gaps,issues=issues.rows,terminal=n.terminal,diagnostics=n.diagnostics,
                   coverage=sorted(n.coverage),seals=n.seals,infra=e.infra,carrier=e.deltas,
                   cuts=[(k,v) for k,v in e.counts.items()],settlement=list(e.settlement.watermarks.items()),
@@ -203,11 +233,15 @@ def reduce_run(root,run):
                   suppressed=sum(r.get("selected") is False for r in rows),
                   commits=sum(len(v) for v in n.history.values()),snapshots=len(n.snapshots),
                   replayed=len(n.selection),link=e.proxy)
-    count = len(ledger["reports"])//(1 if ctx.kind=="pressure" else 3)
-    result["delay"] = list(summarize(rows,ctx.t0_us,count).items())
     result["traffic"] = list(n.counts.items())
     if ctx.kind=="pressure":
         result["windows"],result["exercise"] = e.pressure(e.proxy)
+        if not e.proxy or ready is None or not logs["exits"]:
+            result["exercise"]=False
+            for window in result["windows"].values():
+                window.update(exercise=False,label="offered load, saturation or exposure unverified")
+                for name in ("tick","report"):
+                    window[name]["claim"]=False
     else:
         result["timing"] = derive(n,master,rows)
         journal = n.score_input(master,private)
@@ -217,17 +251,35 @@ def reduce_run(root,run):
         result["startup"] = [fallback(v,ledger["pictures"],rows,n.snapshots,
             {x["index"]:x for x in result["scores"][v]["O"]["pictures"]}, startup(n,v,e.proxy)) for v in range(3)]
         result["paths"] = {k:v for k,v in n.paths().items() if not k.endswith("_isolation")}
+    from i1.lite_delay import delays
+    result["delay"]=delays(n,master,rows,result)
+    for field in ("faults","gaps","issues","diagnostics","infra","carrier","cuts","settlement","traffic"):
+        result[field]=sorted(result[field],key=encode)
     return result, rows
 
 
 def export(root,run,output):
+    require(RUN.fullmatch(run),"run")
+    if (root/"series.json").exists():
+        from i1.launch import exclusive
+        with exclusive(root/"series.lock"):
+            return write_export(root,run,output)
+    return write_export(root,run,output)
+
+
+def write_export(root,run,output):
+    entry.export_room(root/run,output,entry.EXPORT)
     result, rows = reduce_run(root,run)
-    output.mkdir(mode=0o700)
+    summary=encode(result)
+    size=len(summary)+sum(len(encode(row)) for row in rows)
+    require(size<=entry.EXPORT,"export budget")
+    entry.export_room(root/run,output,size)
+    output.mkdir(mode=0o700,parents=True)
     with (output/"ledger.jsonl").open("xb") as f:
         for row in rows:
             f.write(encode(row))
     with (output/"reduction.json").open("xb") as f:
-        f.write(encode(result))
+        f.write(summary)
     print(run, "faults",len(result["faults"]),"gaps",len(result["gaps"]),"rows",len(rows))
     return int(bool(result["faults"] or result["gaps"] or result.get("score_faults")
                     or any(x[2] in ("fault","gap","required") for x in result["issues"])))

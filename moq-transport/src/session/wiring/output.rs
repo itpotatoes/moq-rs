@@ -185,7 +185,18 @@ impl Link{
         if failed || active!=0{return Err(SessionError::Internal);}
         Ok(())
     }
-    pub(in crate::session) async fn send_group(self:&Arc<Self>,header:data::SubgroupHeader,mut group:serve::SubgroupReader,
+    pub(in crate::session) async fn send_group(self:&Arc<Self>,header:data::SubgroupHeader,group:serve::SubgroupReader,
+        first:serve::SubgroupObjectReader)->Result<()> {
+        self.until_drain(self.write_group(header,group,first)).await
+    }
+    async fn until_drain(&self,write:impl Future<Output=Result<()>>)->Result<()>{
+        tokio::select!{
+            biased;
+            _=Self::wait(&self.draining)=>Err(SessionError::Serve(serve::ServeError::Cancel)),
+            res=write=>res
+        }
+    }
+    async fn write_group(self:&Arc<Self>,header:data::SubgroupHeader,mut group:serve::SubgroupReader,
         first:serve::SubgroupObjectReader)->Result<()> {
         let alias=header.track_alias;
         let report=alias==66 && self.viewer.is_some() && !self.relay;
@@ -372,4 +383,43 @@ async fn interrupted_native_stream(){
     let mut fin=raw::Connection::open_uni(&c).await.unwrap();
     assert!(Output::send_fin(&mut fin));
     assert!(fin.finish().is_err());
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn lite_blocked_writer(){
+    use std::sync::atomic::AtomicU64;
+    static NOW:AtomicU64=AtomicU64::new(100);
+    let log=Arc::new(Mutex::new(Vec::new()));
+    let sink=log.clone();
+    let l=Observer::new(1,||NOW.load(Ordering::SeqCst),Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),100).unwrap();
+    l.offer((2,30,0),"visual",16416,None).unwrap();
+    l.begin_output((2,30,0),"visual",16416,None).unwrap();
+    let mut out=Output{totals:Default::default(),link:l.clone(),alias:2,key:Some((30,1)),stream:None,
+        offset:0,ordinal:0,waiting:None,class:"visual",group:30};
+    let write=l.until_drain(async move{
+        poll_fn(|cx|out.poll_live::<()>(Stage::Open,1,Some(cx.waker().clone()),|_|{
+            NOW.store(101,Ordering::SeqCst);
+            Poll::Pending
+        })).await
+    });
+    tokio::pin!(write);
+    struct Notified(AtomicBool);
+    impl std::task::Wake for Notified {
+        fn wake(self:Arc<Self>){self.0.store(true,Ordering::SeqCst);}
+    }
+    let flag=Arc::new(Notified(AtomicBool::new(false)));
+    let waker=std::task::Waker::from(flag.clone());
+    let mut cx=std::task::Context::from_waker(&waker);
+    assert!(write.as_mut().poll(&mut cx).is_pending());
+    l.cancel_queued(None);
+    assert_eq!(l.meter.lock().unwrap().pending(&[]).unwrap()[0][0],16416);
+    l.signal_drain();
+    assert!(flag.0.load(Ordering::SeqCst),"drain explicitly wakes writer");
+    assert!(matches!(futures::poll!(&mut write),Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)))),"pending writer drain");
+    assert_eq!(l.meter.lock().unwrap().pending(&[]).unwrap()[0],[0;5],"released suffix");
+    let log=log.lock().unwrap();
+    assert_eq!((&log[0]["kind"],&log[1]["start"],&log[1]["end"]),(&json!("offer"),&json!(100),&json!(101)));
+    assert_eq!(log.last().unwrap()["kind"],"open_cancel");
 }

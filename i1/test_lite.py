@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from i1 import lite
-from i1.common import decode, encode, g
+from i1.common import decode, digest, encode, g
 from i1.evidence import Evidence
 from i1.journal import Journal
 from i1.launch import immutable, load
@@ -52,6 +52,7 @@ class Contracts(unittest.TestCase):
             self.assertNotIn("127.0.0.1:47802", roles["peers"])
             d = plan.context.directory
             immutable(d/"link-config.json",spec)
+            immutable(d/"schedule.json",spec["steps"])
             at = spec["t0_us"]
             events = [dict(down=True, received_us=at+1, service_us=at+10, queue_before=2, dropped=False, bytes=7),
                       dict(down=True, received_us=at+2, queue_before=85000, dropped=True, bytes=5),dict(down=False)]
@@ -74,10 +75,7 @@ class Contracts(unittest.TestCase):
             d.mkdir(parents=True)
             immutable(d/"outcome.json",dict(passed=True,pin="p",stages=steps))
             self.assertRaises(ValueError,lite.qualification,root,"other")
-            if i:
-                self.assertEqual(lite.qualification(root,"p"),0)
-            else:
-                self.assertRaises(ValueError,lite.qualification,root,"p")
+            self.assertRaises(ValueError,lite.qualification,root,"p")
 
     def test_qualification_gate(self):
         with patch.object(lite,"pin",return_value={}), patch.object(lite,"suite_pin",return_value={}), \
@@ -90,15 +88,21 @@ class Contracts(unittest.TestCase):
         stages = ["latency","saturation","burst","high_peak"]
         calls = []
         suite = SimpleNamespace(STAGES=stages,stage=calls.append)
-        with patch.object(lite,"a6",return_value=(None,None,suite)),patch.object(lite,"suite_pin",return_value={}):
+        with patch.object(lite,"a6",return_value=(None,None,suite)),patch.object(lite,"suite_pin",return_value={}), \
+             patch.object(lite.entry,"authorize") as authorize,patch.object(lite,"pin",return_value={}), \
+             patch.object(lite.entry,"artifacts",return_value={}),patch.object(lite.entry,"verify_stages"):
             lite.qualify(self.root)
-            self.assertEqual(calls,stages)
+            self.assertEqual(authorize.call_count,1,"suite dispatch")
+            self.assertEqual(calls,stages,"stage action")
             state = load(self.root/"qualification-1"/"outcome.json")
-            self.assertTrue(state["passed"])
+            self.assertTrue(state["passed"],"stage result")
             self.assertEqual(state["stages"],stages)
+            self.assertEqual(state.get("protocol"),digest((self.root/"qualification-1"/"protocol.json").read_bytes()),"suite protocol hash")
             self.assertRaises(ValueError,lite.qualify,self.root)
 
-    def test_attempts(self):
+    @patch.object(lite.entry,"authorize")
+    @patch.object(lite.entry,"ordinary",return_value=True)
+    def test_attempts(self,*mocks):
         for i in (1,2,3):
             self.assertEqual(lite.budget(self.root,"direct","p"),i)
             name = f"{i:016x}"
@@ -128,7 +132,7 @@ class Contracts(unittest.TestCase):
         d.mkdir()
         immutable(d/"manifest.json",dict(slot="functional"))
         log = dict(setup_only=False,commands={"relay":[]},exits={"relay":-15})
-        self.assertTrue(lite.premedia(d, log))
+        self.assertFalse(lite.premedia(d, log))
         self.assertFalse(lite.premedia(d, dict(log,commands={"relay":[],"v0":[]})))
         (d/"listen.ready").touch()
         self.assertFalse(lite.premedia(d, log))
@@ -180,7 +184,8 @@ class Contracts(unittest.TestCase):
                                                pending=[[0]*5,[0]*5,[0,32,0,32,1]]))
             self.assertEqual(ok,offset>0)
 
-    def test_mock_launcher(self):
+    @patch.object(lite.entry,"authorize")
+    def test_mock_launcher(self,authorization):
         # Exercise launch sequencing with no subprocess, listener or media.
         stages = []
         class Stub(lite.Children):
@@ -211,11 +216,12 @@ class Contracts(unittest.TestCase):
         self.assertEqual(set(proc["commands"]),set(roles))
         for role in roles:
             data = (self.root/"archive"/RUN/(role+".json")).read_bytes()
-            self.assertEqual(proc["commands"][role][3],lite.digest(data))
+            self.assertEqual(proc["commands"][role][3],lite.digest(data),"role projection hash")
         lite.classify(self.root,RUN,"ran","mock only")
         self.assertRaises(ValueError,lite.budget,self.root,"functional",lite.digest(encode({})))
 
-    def test_proxy_bootstrap(self):
+    @patch.object(lite.entry,"authorize")
+    def test_proxy_bootstrap(self,authorization):
         # Command construction and teardown sequencing only. Stub every IO edge.
         old, link, suite = lite.a6()
         events = []
@@ -308,7 +314,10 @@ class Contracts(unittest.TestCase):
         self.assertEqual(e.socket[tag]["sequence"],5)
         e.counts["v0",47800,"final"]["at"] = n.end+1
         with patch.object(Evidence,"audit"):
-            self.assertRaises(ValueError,e.audit)
+            e.audit()
+            self.assertNotIn(tag,e.socket)
+            e.counts["v0",47800,"final"]["at"]=n.end+3
+            e.audit()
         self.assertEqual(len(e.infra),1)
         e.socket[tag].update(sent=[10,2],read=[1,1])
         peer = ("relay",1)

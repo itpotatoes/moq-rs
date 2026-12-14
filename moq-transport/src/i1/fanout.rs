@@ -69,6 +69,13 @@ impl Tracks {
         self.tick.as_mut().unwrap().write(body).map_err(|_|"tick")?;
         self.ticks+=1;Ok(())
     }
+    pub fn account_skipped(&self,count:usize,table:&Table) {
+        if let Some(link)=&self.output {
+            let side=u64::from(!link.relay);
+            for j in 0..3*count {link.skipped((side,0,j as u64));}
+            for &(i,tier) in table.keys(){link.skipped((tier as u64*2+side,i as u64,0));}
+        }
+    }
     pub fn finish(&mut self){self.tick.take();self.writers.clear();}
 }
 struct Clone {

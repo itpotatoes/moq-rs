@@ -34,7 +34,8 @@ impl Observer {
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),
-            finished:Default::default(), completion:Default::default(),active:Default::default()}))
+            finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
+            drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
 }
 
@@ -91,6 +92,10 @@ pub struct Link{
     pub(super) acks:Mutex<tokio::task::JoinSet<()>>,
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
+    draining:tokio::sync::watch::Sender<bool>,
+    drained_io:tokio::sync::watch::Sender<bool>,
+    owners_done:tokio::sync::watch::Sender<bool>,
+    cursors:Mutex<BTreeMap<u64,usize>>,
     pub(super) active:Mutex<BTreeSet<u64>>,
 }
 impl fmt::Debug for Link {
@@ -266,6 +271,12 @@ impl Link {
         self.event(json!({"kind":"receipt","stream":stream,"object":id,"read":read}));
     }
     pub(crate) fn attested(&self){self.counts.lock().unwrap().1+=1;}
+    pub fn balances(&self)->[usize;3]{
+        let aliases=self.rx.lock().unwrap().values().filter(|r|!r.life.retired).count();
+        let readers=self.active.lock().unwrap().len();
+        let pending=self.completion.lock().unwrap().len();
+        [readers,pending,aliases]
+    }
     pub fn receiver_inventory(&self)->Result<()>{
         let rx=self.rx.lock().unwrap();
         let active=self.active.lock().unwrap();
@@ -301,6 +312,10 @@ impl Link {
         self.bind(66,&reader.info,true,true)?;
         handle.accept(true)?;
         Ok((handle,reader))
+    }
+    pub async fn pressure_reports(&self,reader:TrackReader,t0:u64,n:usize)->Result<usize>{
+        if n!=120{return Err(SessionError::WrongSize);}
+        self.drain_reports(reader,t0,n,None).await
     }
     pub async fn drain_reports(&self,reader:TrackReader,t0:u64,n:usize,viewer:Option<&crate::i1::Viewer>)->Result<usize>{
         let v=self.viewer.ok_or(SessionError::RoleViolation)?;
@@ -373,6 +388,42 @@ impl Link{
     fn reserve_reader(&self,count:usize,id:u64)->bool{
         count<16384 && self.active.lock().unwrap().insert(id)
     }
+    pub(super) fn raw_progress(&self,id:u64,cursor:usize){
+        self.cursors.lock().unwrap().insert(id,cursor);
+    }
+    fn signal_drain(&self){
+        self.draining.send_replace(true);
+    }
+    async fn wait(signal:&tokio::sync::watch::Sender<bool>){
+        let _=signal.subscribe().wait_for(|v|*v).await;
+    }
+    pub async fn readers_done(&self){
+        Self::wait(&self.drained_io).await;
+    }
+    pub fn owners_done(&self){self.owners_done.send_replace(true);}
+    async fn raw_task(self:Arc<Self>,subscriber:Subscriber,id:u64,mut reader:Reader)->Result<()>{
+        let mut guard=RawGuard(self.clone(),id,false);
+        let read=async {
+            reader.observe(self.clone());
+            for b in super::subscribed::diagnostic_prefix(){
+                let bytes=reader.read_chunk(1).await?.ok_or(SessionError::WrongSize)?;
+                if bytes.as_ref()!=[b]{return Err(SessionError::RoleViolation);}
+            }
+            self.event(json!({"kind":"prefix_read","stream":id}));
+            subscriber.recv_stream(reader).await
+        };
+        let (result,drained)=tokio::select!{
+            biased;
+            _=Self::wait(&self.draining)=>(Ok(()),true),
+            r=read=>(r,false)
+        };
+        let cursor=self.cursors.lock().unwrap().remove(&id).unwrap_or_default();
+        self.event(json!({"kind":"rx_terminal","stream":id,"cursor":cursor,"drain_stop":drained,
+            "class":result.as_ref().err().map(error_class),"error":result.as_ref().err().map(|e|e.to_string())}));
+        guard.2=true;
+        drop(guard);
+        result
+    }
     pub(super) async fn receive_streams(self:&Arc<Self>,s:Subscriber)->Result<()>{
         let native=self.native()?;
         let mut tasks=FuturesUnordered::new();
@@ -380,6 +431,8 @@ impl Link{
         let mut first=None;
         while accepting || !tasks.is_empty(){
             tokio::select!{
+                biased;
+                _=Self::wait(&self.draining),if accepting=>{accepting=false;}
                 res=raw::Connection::accept_uni(native),if accepting=>{
                     let Ok(stream)=res else {
                         accepting=false;
@@ -390,29 +443,14 @@ impl Link{
                     let id=u64::from(stream.id());
                     self.event(json!({"kind":"raw_accept","stream":id}));
                     if !self.reserve_reader(tasks.len(),id){return Err(SessionError::TooManyRequests);}
-                    let mut guard=RawGuard(self.clone(),id,false);
-                    let subscriber=s.clone();
-                    tasks.push(async move{
-                        let result=async {
-                            let mut reader=Reader::raw(stream);
-                            reader.observe(guard.0.clone());
-                            for b in super::subscribed::diagnostic_prefix(){
-                                let bytes=reader.read_chunk(1).await?.ok_or(SessionError::WrongSize)?;
-                                if bytes.as_ref()!=[b]{return Err(SessionError::RoleViolation);}
-                            }
-                            guard.0.event(json!({"kind":"prefix_read","stream":id}));
-                            subscriber.recv_stream(reader).await
-                        }.await;
-                        guard.0.event(json!({"kind":"rx_terminal","stream":id,"class":result.as_ref().err().map(error_class),"error":result.as_ref().err().map(|e|e.to_string())}));
-                        guard.2=true;drop(guard);
-                        result
-                    });
+                    tasks.push(self.clone().raw_task(s.clone(),id,Reader::raw(stream)));
                 }
                 Some(result)=tasks.next(),if !tasks.is_empty()=>{
                     if let Err(e)=result{self.revoke("reader error");first.get_or_insert(e);}
                 }
             }
         }
+        self.drained_io.send_replace(true);
         first.map_or(Ok(()),Err)
     }
 }
@@ -475,6 +513,14 @@ impl Session {
             }
         }
         if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
+        // Snapshot before waking blocked writers. Keep both controls live
+        // through producer retirement and the last queued Done.
+        l.signal_drain();
+        let budget=std::time::Duration::from_micros((l.drain+1_800_000).saturating_sub(l.now()));
+        let _=tokio::time::timeout(budget,async{
+            Link::wait(&l.owners_done).await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }).await;
         set.abort_all();
         while let Some(r)=set.join_next().await{
             if let Ok((_,Err(e)))=r{error.get_or_insert(e);continue;}

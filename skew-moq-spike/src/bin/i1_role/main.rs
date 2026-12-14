@@ -84,6 +84,17 @@ struct Session {
     leases:Vec<Subscribe>,
 }
 impl Session {
+    fn final_sample(&self)->Result<()> {
+        self.link.sample(now(),true)?;
+        Ok(())
+    }
+    fn release(&mut self){
+        for lease in self.leases.drain(..) {
+            let id=lease.id;
+            drop(lease);
+            self.link.event(json!({"kind":"lease","id":id,"add":false}));
+        }
+    }
     fn aliases(&self)->Vec<u64>{
         match (self.link.relay,self.link.viewer){
             (true,None)=>(1..66).step_by(2).collect(),
@@ -132,7 +143,9 @@ impl Process {
                     let (writer,reader)=Track::new(wire::namespace(p.number(),false),wire::media_name(tier)).produce();
                     let mut params=KeyValuePairs::default();
                     params.set_forward(true);
-                    leases.push(sub.subscribe_open_with_params(writer,params).await?);
+                    let lease=sub.subscribe_open_with_params(writer,params).await?;
+                    link.event(json!({"kind":"lease","id":lease.id,"add":true}));
+                    leases.push(lease);
                     checked(self.owner.spawn("viewer",fanout::attest(link.clone(),reader,self.table.clone(),p.t0_us,p.pictures)))?;
                 }
                 let (writer,reader)=Track::new(wire::namespace(p.number(),true),format!("view.v{id}")).produce();
@@ -161,7 +174,7 @@ impl Process {
                     let l=link.clone();
                     let (t,n)=(p.t0_us,p.pictures);
                     checked(self.owner.spawn("pressure reports",async move{
-                        let res=l.drain_reports(r,t,n,None).await;
+                        let res=l.pressure_reports(r,t,n).await;
                         drop(h);
                         res.map(|_|())
                     }))?;
@@ -172,7 +185,7 @@ impl Process {
         self.sessions.push(Session{link,sub,io,leases});
         Ok(work)
     }
-    async fn run(mut self,mut endpoint:quic::Endpoint,masks:Option<Vec<u16>>,socket:&Socket)->Result<(Fence,Result<()>)>{
+    async fn run(mut self,mut endpoint:quic::Endpoint,masks:Option<Vec<u16>>,socket:&Socket)->Result<(Fence,Result<()>,Value)>{
         let work=if let Some(server)=endpoint.server.as_mut(){
             File::create_new("listen.ready")?;
             let mut work=media::Work::Controller;
@@ -199,23 +212,40 @@ impl Process {
             ensure!(now()<p.t0_us && self.sessions.iter().all(|s|s.link.live() && !s.io.is_finished()),"setup withheld");
             sleep(Duration::from_millis(5)).await;
         }
-        armed(p,&self.observer.sink,&fs::read_to_string("go")?,now())?;
-        work.produce(p,&self.table,self.core.as_ref(),&self.observer.sink).await?;
+        let release=fs::read_to_string("go").context("release")
+            .and_then(|run|armed(p,&self.observer.sink,&run,now()));
+        Ok(self.after_go(work,socket,release).await)
+    }
+    async fn after_go(mut self,work:media::Work,socket:&Socket,mut status:Result<()>)->(Fence,Result<()>,Value){
+        let p=&self.plan;
+        if status.is_ok(){
+            status=work.produce(p,&self.table,self.core.as_ref(),&self.observer.sink).await;
+        }else{drop(work);}
+        (self.observer.sink)(json!({"kind":"production_end","at":now(),"failed":status.is_err()}));
         until(p.drain()+1).await;
         let d=socket.snapshot();
-        let mut status=Ok(());
         if let Some(core)=&self.core {retain(&mut status,checked(core.lock().unwrap().finish()));}
         for s in &mut self.sessions{
-            let io=(&mut s.io).await.context("IO task").and_then(|r|r.context("IO branch"));
-            retain(&mut status,io);
+            let wait=Duration::from_micros((p.drain()+1_000_000).saturating_sub(now()));
+            retain(&mut status,tokio::time::timeout(wait,s.link.readers_done()).await.context("reader drain"));
             retain(&mut status,s.sub.i1_fence().map_err(Into::into));
         }
         retain(&mut status,checked(self.owner.shutdown(p.drain()+1_700_000).await));
+        for s in &self.sessions {s.link.owners_done();}
         for s in &mut self.sessions {
+            let budget=Duration::from_micros((p.drain()+2_000_000).saturating_sub(now()));
+            if tokio::time::timeout(budget,async{
+                let io=(&mut s.io).await.context("IO task").and_then(|r|r.context("IO branch"));
+                retain(&mut status,io);
+            }).await.is_err(){
+                s.io.abort();
+                let _=(&mut s.io).await;
+                retain(&mut status,Err(anyhow!("IO deadline")));
+            }
             for alias in s.aliases(){
                 retain(&mut status,s.sub.i1_retire(alias).map_err(Into::into));
             }
-            s.leases.clear();
+            s.release();
             retain(&mut status,s.link.join_observers().await.map_err(Into::into));
             retain(&mut status,s.link.receiver_inventory().map_err(Into::into));
         }
@@ -223,16 +253,39 @@ impl Process {
         // Let the peer finish D and its final control reads before closing.
         until(p.drain()+400_000).await;
         if p.role!="relay"{
-            for s in &self.sessions {raw::Connection::close(s.link.native()?,0u32.into(),b"end");}
+            for s in &self.sessions {if let Ok(native)=s.link.native(){raw::Connection::close(native,0u32.into(),b"end");}}
         }
         until(p.drain()+800_000).await;
         for s in &self.sessions {
-            let native=s.link.native()?;
+            let Ok(native)=s.link.native() else{retain(&mut status,Err(anyhow!("missing connection")));continue};
             if native.close_reason().is_none(){raw::Connection::close(native,0u32.into(),b"end");}
-            retain(&mut status,s.link.sample(now(),true).map_err(Into::into));
+            retain(&mut status,s.final_sample());
             s.link.event(json!({"kind":"connection_end","closed":native.close_reason().is_some()}));
         }
-        Ok((d,status))
+        let mut sums=[0;3];
+        for s in &self.sessions{
+            for (total,live) in sums.iter_mut().zip(s.link.balances()){*total+=live;}
+        }
+        let leases=self.sessions.iter().map(|s|s.leases.len()).sum::<usize>();
+        let balances=json!({"readers":sums[0],"validations":sums[1],"aliases":sums[2],"viewer_leases":leases});
+        (d,status,balances)
+    }
+}
+
+fn settle_attempt(status:&mut Result<()>,socket:&Socket,cut:Fence,role:&str,sink:&Sink,deadline:u64,dir:&Path){
+    let result=network::settle(socket,cut,role,sink,deadline,dir);
+    sink(json!({"kind":"settlement_end","at":now(),"failed":result.is_err(),"prior_error":status.is_err()}));
+    retain(status,result);
+}
+
+async fn withheld(dir:&Path,run:&str,sink:&Sink){
+    loop {
+        if dir.join("go").exists() {std::future::pending::<()>().await;}
+        if fs::read_to_string(dir.join("withheld")).as_deref().ok()==Some(run) && !dir.join("go").exists(){
+            sink(json!({"kind":"setup_withheld","run":run,"at":now()}));
+            return;
+        }
+        sleep(Duration::from_millis(5)).await;
     }
 }
 
@@ -266,6 +319,7 @@ fn main()->Result<()>{
     let sink=journal.sink();
     bootstrap(&sink,&args[3],start,opened,read,parsed,size);
     let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+    let mut balances=json!({"readers":null,"validations":null,"aliases":null,"viewer_leases":null});
     let result:Result<()>= (||{
         let table=Arc::new(plan.table()?);
         let observer=Observer::new(plan.number(),now,sink.clone());
@@ -277,17 +331,25 @@ fn main()->Result<()>{
             network::endpoint(&plan,&args[4],Path::new("loopback.pem"),&sink)?
         };
         let process=Process{plan,table,observer,core,owner:Owner::new(sink.clone(),now),sessions:vec![]};
-        let d=runtime.block_on(process.run(endpoint,masks,&socket));
+        let run=process.plan.run.clone();
+        let d=runtime.block_on(async{
+            tokio::select!{
+                biased;
+                result=process.run(endpoint,masks,&socket)=>Some(result),
+                _=withheld(Path::new("."),&run,&sink)=>None,
+            }
+        });
         drop(runtime);
-        let (cut,mut status)=d?;
-        retain(&mut status,network::settle(&socket,cut,role,&sink,deadline,Path::new(".")));
+        let Some(result)=d else{return Ok(())};
+        let (cut,mut status,observed)=result?;
+        balances=observed;
+        settle_attempt(&mut status,&socket,cut,role,&sink,deadline,Path::new("."));
         status
     })();
     drop(sink);
     let ok=result.is_ok();
     if let Err(ref e)=result{eprintln!("{role}: {e:#}");}
-    let seal=checked(journal.seal(now(),json!({"readers":u8::from(!ok),"validations":u8::from(!ok),
-        "aliases":u8::from(!ok)}),if ok{"closed"}else{"failed"}))?;
+    let seal=checked(journal.seal(now(),balances,if ok{"closed"}else{"failed"}))?;
     ensure!(seal["lost"]==0,"journal lost events: {}",seal["first_loss"]);
     result
 }

@@ -10,7 +10,8 @@ from i1.common import RUN, decode, digest, encode, now, require
 from i1.launch import exclusive, immutable, inventory, load, preflight, sample
 from i1.pins import REPO
 from i1.plan import create, read_master
-from i1.records import Recorder
+from i1.records import Recorder, AUX
+from i1 import lite_entry as entry
 from i1.schema import limits, parse_role, ports
 
 A6 = REPO/"skew-moq-spike/a6_main"
@@ -42,12 +43,14 @@ def pin():
     for path in [REPO/"i1_lite.py", REPO/"skew-moq-spike/Cargo.toml",
                  *A6.glob("*.py"), *(REPO/"skew-moq-spike/src").rglob("*.rs")]:
         build["files"][str(path.relative_to(REPO))] = digest(path.read_bytes())
+    build["interpreter"]=str(Path(sys.executable).resolve())
     return build
 
 
 def suite_pin():
-    return {str(p.relative_to(REPO)): digest(p.read_bytes())
-            for p in (BIN/"a5_ratecap", A6/"qualify.py", A6/"link.py", A6/"design.py")}
+    files=(BIN/"a5_ratecap", A6/"qualify.py", A6/"link.py", A6/"design.py",
+           REPO/"i1_lite.py", REPO/"i1/lite.py", REPO/"i1/lite_entry.py", Path(sys.executable).resolve())
+    return {str(p):entry.sha(p) for p in files}
 
 
 def qualification(root, expected):
@@ -58,28 +61,34 @@ def qualification(root, expected):
         result = load(path/"outcome.json")
         require(result["pin"] == expected, "qualification changed")
         if result["passed"] is True:
-            require(result["stages"] == ["latency", "saturation", "burst", "high_peak"],
-                    "incomplete qualification")
+            require(result["stages"]==list(entry.STAGES) and "artifacts" in result,"incomplete qualification")
+            _,link,suite=a6()
+            entry.verify_stages(path,result,expected,suite,link)
             return 0
         require(result["passed"] is False, "ambiguous qualification")
     raise ValueError("qualification exhausted")
 
 
 def qualify(root):
+    entry.authorize(root,"qualify",digest(encode(pin())))
     _, _, suite = a6()
     expected = suite_pin()
     number = qualification(root, expected)
     require(number, "already qualified")
     suite.ROOT = root/f"qualification-{number}"
     suite.ROOT.mkdir(mode=0o700)
-    immutable(suite.ROOT/"protocol.json", dict(pin=expected, argv=sys.argv, stages=list(suite.STAGES)))
+    protocol=immutable(suite.ROOT/"protocol.json", dict(pin=expected, argv=sys.argv, stages=list(suite.STAGES),
+        root=str(suite.ROOT.resolve()),python=str(Path(sys.executable).resolve())))
     stages = []
+    files = {}
     try:
         for name in suite.STAGES:
             suite.stage(name)
+            files.update(entry.artifacts(suite.ROOT,[name]))
             stages.append(name)
     finally:
-        immutable(suite.ROOT/"outcome.json", dict(pin=expected, stages=stages, passed=len(stages)==4))
+        immutable(suite.ROOT/"outcome.json", dict(pin=expected, stages=stages, passed=len(stages)==4,
+            protocol=protocol,artifacts=files))
 
 
 def proxy(ctx):
@@ -91,27 +100,17 @@ def proxy(ctx):
 
 
 def premedia(d, logs):
-    if (d/"go").exists():
-        return False
-    if logs["setup_only"]:
-        return True
-    # A functional launcher fault before any client was spawned cannot
-    # produce media. Keep the failed journal and its separate review.
-    return (load(d/"manifest.json")["slot"]=="functional" and set(logs["commands"])=={"relay"}
-            and set(logs["exits"])=={"relay"} and logs["exits"]["relay"] is not None
-            and not (d/"listen.ready").exists())
+    return entry.ordinary(d,logs)
 
 
 def budget(root, slot, identity):
+    entry.authorize(root,slot,identity)
     prior = sorted(root.glob(slot+"-try-*.json"))
     require(len(prior) < 3, "setup attempts exhausted")
     for n, path in enumerate(prior, 1):
         old = load(path)
         d = root/old["run"]
         same = old["pin"] == identity
-        if not same and slot=="functional":
-            raw = (d/"build.json").read_bytes()
-            same = digest(raw)==old["pin"] and decode(raw)["files"]["target/release/i1_role"]==digest((BIN/"i1_role").read_bytes())
         require(old["attempt"] == n and same, "different inputs")
         require(load(d/"classification.json")["label"] == "setup failure"
                 and premedia(d,load(d/"processes.json")), "slot closed or unclassified")
@@ -138,6 +137,7 @@ class Children:
         self.deadline = self.t-2_000_000
         self.children, self.starts, self.commands, self.usage = {}, {}, {}, {}
         self.last = 0
+        self.early = set()
 
     def spawn(self, role, argv, fds=()):
         self.starts[role] = now()
@@ -159,32 +159,50 @@ class Children:
         if now()-self.last < 100000:
             return
         self.last = now()
-        usage = {}
+        usage = {"launcher":list(sample(os.getpid()))}
         for role, child in self.children.items():
             if child.returncode is None:
                 try:
                     usage[role] = list(sample(child.pid))
                 except FileNotFoundError:
                     require(self.status(role) is not None, "missing process")
-        size = sum(p.stat().st_size for p in self.d.rglob("*") if p.is_file())
+        size = entry.room(self.d,AUX["inputs"]+AUX["supervisor"]+entry.EXPORT)
         require(self.log.put(now(),"host","launcher",usage=usage,output_B=size,
                              load_milli=[round(x*1000) for x in os.getloadavg()]), "launcher journal")
-        require(sum(r for _,r in usage.values())<=4<<30 and size<(12<<30)-(7<<20), "resource stop")
+        require(sum(r for _,r in usage.values())<=4<<30, "resource stop")
 
     def wait(self, files, deadline=None):
         limit = self.deadline if deadline is None else deadline
         while True:
             self.monitor()
             require(now()<=limit, "barrier timeout "+str(files))
-            # Keep the remaining socket owners alive for settlement after a
-            # post-D failure. finish() still fails the attempt on any bad exit.
+            # A dead child cannot make its quiet marker. After release, give
+            # surviving peers their ordinary D and socket settlement window.
             exited = {name+".quiet" for name in self.children if self.status(name) is not None}
             if exited:
-                require(deadline is not None and now()>self.ends["watchdog_us"]-4000000
-                        and "proxy.quiet" not in exited, "early exit "+str(sorted(exited)))
+                late = now()>self.ends["watchdog_us"]-4000000 and "proxy.quiet" not in exited
+                require(deadline is not None and (late or (self.d/"go").is_file()),
+                        "early exit "+str(sorted(exited)))
+                if not late:
+                    self.early.update(exited)
             if all(name in exited or (self.d/name).is_file() for name in files):
                 return
             time.sleep(.005)
+
+    def withhold(self,exc,run):
+        if (not isinstance(exc,ValueError) or not str(exc).startswith("barrier timeout ")
+                or (self.d/"go").exists() or (self.d/"go.staged").exists()
+                or self.log.first_loss or not self.children or any(self.status(r) is not None for r in self.children)):
+            return None
+        with (self.d/"withheld").open("x") as marker:
+            marker.write(run)
+        self.log.put(now(),"setup_withheld","launcher",run=run)
+        if "proxy" in self.children:
+            os.kill(self.children["proxy"].pid,15)
+        stop=now()+750000
+        while now()<stop and any(self.status(r) is None for r in self.children):
+            time.sleep(.005)
+        return "barrier timeout"
 
     def finish(self, failed):
         kill_at = min(self.ends["reap_us"]-500000, now()+1500000) if failed else self.ends["watchdog_us"]
@@ -232,7 +250,7 @@ def launch(root, slot):
     log = Recorder(d/"launcher",run,"launcher")
     c = Children(ctx,log)
     roles = [r for r in ports(kind,profile) if r!="proxy"]
-    error = None
+    error = cause = None
     def spawn(role, tls=-1):
         fd = prepared.role_fd(role)
         try:
@@ -272,26 +290,38 @@ def launch(root, slot):
         c.wait([r+".quiet" for r in roles], c.ends["watchdog_us"])
         if profile=="step":
             child = c.children["proxy"]
-            os.kill(child.pid,15)
+            if "proxy.quiet" not in c.early:
+                try:
+                    os.kill(child.pid,15)
+                except ProcessLookupError:
+                    c.early.add("proxy.quiet")
             while c.status("proxy") is None:
                 require(now()<c.ends["watchdog_us"], "proxy drain timeout")
+                c.monitor()
                 time.sleep(.005)
-            require(c.status("proxy")==0, "proxy exit")
         (d/"drain").touch(exist_ok=False)
         c.finish(False)
-        require(all(p.returncode==0 for p in c.children.values()), "role exit")
-    except BaseException:
+        require(not c.early and all(p.returncode==0 for p in c.children.values()), "role exit")
+    except BaseException as exc:
         error = traceback.format_exc()
-        c.finish(True)
+        try:
+            cause=c.withhold(exc,run)
+        finally:
+            c.finish(True)
     finally:
         archive = root/"archive"
         archive.mkdir(mode=0o700,exist_ok=True)
-        prepared.archive_after_exit(archive)
+        try:
+            entry.room(d,sum(map(len,prepared.documents.values()))+AUX["supervisor"])
+            prepared.archive_after_exit(archive)
+        except (ValueError,OSError):
+            error=error or traceback.format_exc()
+            cause="archive failure"
         exits = {r:p.returncode for r,p in c.children.items()}
         seal = log.close(now(),dict(children=sum(x is None for x in exits.values())))
         immutable(d/"processes.json",dict(commands=c.commands,starts=c.starts,usage=c.usage,exits=exits,
-            stop=now(),error=error,setup_only=not (d/"go").exists() and not seal["lost"]
-            and all(x is not None for x in exits.values()) and error is not None and "resource stop" not in error))
+            stop=now(),early=sorted(c.early),error=error,cause=cause,setup_only=not (d/"go").exists() and not seal["lost"]
+            and all(x==0 for x in exits.values()) and cause=="barrier timeout"))
     if error:
         print(error,file=sys.stderr)
         return 1

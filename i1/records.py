@@ -49,7 +49,7 @@ def worksheet(ceiling=WIDTH, extras=None):
     total = sum(r["max_B"]+r["headers_B"]+r["reserve_B"] for r in roles.values())+sum(extra.values())
     require(WIDTH <= ceiling <= L["record_B"] and total <= L["output_B"], "storage")
     require(QUEUE*(ceiling+128) <= L["queue_B"], "producer")
-    # Native slots pack whole lines. Two worst-width branch/range lines fit
+    # Native slots pack LF-delimited bytes. Two worst-width branch/range lines fit
     # per slot even with 20-digit integer fields. Charge each summary a slot.
     small=32768+CLIENT
     require((small+1)//2+2<=QUEUE, "snapshot burst")

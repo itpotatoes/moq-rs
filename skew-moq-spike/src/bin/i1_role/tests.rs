@@ -143,7 +143,7 @@ async fn setup(role:&str,pressure:bool)->Result<()>{
     let sink=collect(&logs);
     let mut a=plan(role);
     let mut b=plan("relay");
-    if pressure {for p in [&mut a,&mut b]{p.kind="pressure".into();p.pictures=120;}}
+    if pressure {for p in [&mut a,&mut b]{p.kind="pressure".into();p.pictures=120;p.t0_us=now()-6_500_000;}}
     let mut client=process(a,sink.clone());
     let mut relay=process(b,sink.clone());
     let (server,rs)=network::endpoint(&relay.plan,&key.as_raw_fd().to_string(),Path::new(&path),&sink)?;
@@ -156,7 +156,7 @@ async fn setup(role:&str,pressure:bool)->Result<()>{
     let (a,b)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
     let server=b.context("connect")?.0;
     let (source,consumer)=tokio::try_join!(
-        client.session(a?.0,(role!="shared").then(||vec![7;30])),
+        client.session(a?.0,(role!="shared").then(||vec![7;if pressure{120}else{30}])),
         async {
             let w=relay.session(server,None).await?;
             ensure!(relay.owner.active()>0,"relay handlers");
@@ -166,7 +166,7 @@ async fn setup(role:&str,pressure:bool)->Result<()>{
     let upstream=role=="shared";
     assert_eq!(client.sessions[0].aliases().len(),if upstream{0}else{33});
     assert_eq!(relay.sessions[0].aliases().len(),if upstream{33}else{1});
-    assert_eq!(client.sessions[0].leases.len(),if upstream{0}else{33});
+    assert_eq!(client.sessions[0].leases.len(),if upstream{0}else{33},"persistent handles");
     assert_eq!(matches!(source,media::Work::Reports(..)),!upstream);
     assert_eq!(matches!(consumer,media::Work::Controller),!pressure);
     assert!(!rs.snapshot().peers.is_empty() && !cs.snapshot().peers.is_empty());
@@ -174,11 +174,61 @@ async fn setup(role:&str,pressure:bool)->Result<()>{
     assert_eq!(log.iter().filter(|r|r["kind"]=="socket_arm" && r["requested"]==4194304
         && r["buffers"]==json!([8388608,8388608])).count(),2);
     assert_eq!(log.iter().filter(|r|r["kind"]=="task_start" && r["work"]=="viewer").count(),if upstream{0}else{33});
-    assert_eq!(log.iter().filter(|r|r["kind"]=="task_start" && r["work"]=="source").count(),if upstream{33}else{0});
-    assert_eq!(log.iter().filter(|r|r["kind"]=="task_start" && r["work"]=="reports").count(),if upstream{0}else{1});
+    assert_eq!(log.iter().filter(|r|r["kind"]=="task_start" && r["work"]=="source").count(),if upstream||pressure{33}else{0});
+    assert_eq!(log.iter().filter(|r|r["kind"]=="task_start" && r["work"]==if pressure{"pressure reports"}else{"reports"}).count(),if upstream{0}else{1});
     assert_eq!(log.iter().filter(|r|r["kind"]=="bind").count(),if upstream{66}else{68});
     assert_eq!(log.iter().filter(|r|r["kind"]=="task_start").count(),if upstream{67}else{68});
     assert_eq!(log.iter().filter(|r|r["kind"]=="generator").count(),0);
+    let prior=log.iter().filter(|r|r["kind"]=="stats" && r["inventory"]==true).count();
+    client.sessions[0].final_sample()?;
+    assert_eq!(logs.lock().unwrap().iter().filter(|r|r["kind"]=="stats" && r["inventory"]==true).count(),prior+1,"final inventory");
+    // Close empty tracks. A pending future with the correct task label cannot
+    // manufacture Done, validator retirement or 33 corresponding releases.
+    let mut leases=None;
+    if pressure {
+        let client_link=client.sessions[0].link.clone();
+        let withheld=||Err(anyhow!("fixture withheld"));
+        let ((_,a,live),(_,b,_))=tokio::join!(
+            client.after_go(source,&cs,withheld()),relay.after_go(consumer,&rs,withheld()));
+        assert_eq!(a.unwrap_err().to_string(),"fixture withheld");
+        assert_eq!(b.unwrap_err().to_string(),"fixture withheld");
+        assert!(tokio::time::timeout(Duration::from_millis(5),client_link.readers_done()).await.is_ok(),
+                "reader drain fence");
+        leases=Some(live);
+    }else{
+        drop(source);
+        drop(consumer);
+        if upstream {let _=relay.owner.shutdown(now()+600_000).await;}
+    }
+    if pressure || upstream {
+        let deadline=now()+600_000;
+        while upstream && now()<deadline {
+            if logs.lock().unwrap().iter().filter(|r|r["kind"]=="drained").count()==33 {break;}
+            sleep(Duration::from_millis(2)).await;
+        }
+        let rows=logs.lock().unwrap().clone();
+        let count=|kind:&str|rows.iter().filter(|r|r["kind"]==kind).count();
+        assert_eq!(count("generator"),0);
+        assert_eq!(count("fence"),if upstream{33}else{34},"serve termination");
+        assert_eq!(count("drained"),33,"readers consumed end");
+        for acquired in [false,true]{
+            let ids=rows.iter().filter(|r|r["kind"]=="lease" && r["add"]==acquired)
+                .map(|r|r["id"].as_u64().unwrap()).collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(ids.len(),33,"lease evidence");
+        }
+        if pressure {
+            assert_eq!(leases.unwrap()["viewer_leases"],0,"actual lease retirement");
+            assert_eq!(count("io_stopped"),2,"IO joined");
+            assert_eq!(count("owner_join"),2,"both owners");
+            assert_eq!(count("connection_end"),2,"final endpoints");
+            let last=rows.iter().rposition(|r|r["kind"]=="owner_join").unwrap();
+            assert!(!rows.iter().any(|r|r["kind"]=="task_end" && r["result"]=="aborted"),"no pending handler");
+            assert_eq!(count("retire"),33,"aliases retired");
+            assert_eq!(count("receiver_inventory"),1,"positive receiver inventory");
+            assert_eq!(count("task_end"),68,"pressure handler returned");
+            assert!(rows[last..].iter().filter(|r|r["kind"]=="stats" && r["inventory"]==true).count()>=4,"post owner samples");
+        }
+    }
     Ok(())
 }
 #[tokio::test]
@@ -277,4 +327,88 @@ async fn socket_barrier(){
     assert_eq!(rows[1]["kind"],"quiescent");
     assert_eq!(rows[2]["phase"],"final");
     assert_eq!(rows[2]["stopped"],true);
+}
+
+#[tokio::test]
+async fn pressure_setup_only(){
+    tokio::time::timeout(Duration::from_secs(3),setup("v0",true)).await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn lite_failure_eight(){
+    let mut p=plan("shared");
+    p.t0_us=now()-5_000_000;
+    let log=Log::default();
+    let sink=collect(&log);
+    let l=Observer::new(26,now,sink.clone()).link(false,None,"127.0.0.1:47800".parse().unwrap(),p.drain()).unwrap();
+    let mut table=p.table().unwrap();
+    table.insert((8,17),1);
+    let mut tracks=Tracks::new(26).unwrap();
+    tracks.attach_output(l).unwrap();
+    let failed=media::Work::Media(tracks,None).produce(&p,&table,None,&sink).await;
+    assert!(failed.is_err(),"production error retained");
+    let rows=log.lock().unwrap();
+    assert_eq!(rows.iter().filter(|r|r["class"]=="tick").count(),90,"tick join");
+    assert_eq!(rows.iter().filter(|r|r["skipped"]==true).count(),22*32,"skipped suffix");
+    assert_eq!(rows.iter().filter(|r|r["kind"]=="generator").count(),1050,"ledger");
+}
+
+#[tokio::test]
+async fn lite_failed_cleanup(){
+    let mut p=plan("shared");
+    p.t0_us=now()-5_000_000;
+    let log=Log::default();
+    let sink=collect(&log);
+    let udp=UdpSocket::bind("127.0.0.1:0").unwrap();
+    let socket=Socket::arm(&udp).unwrap();
+    socket.fence_destination("127.0.0.1:47800".parse().unwrap()).unwrap();
+    let mut proc=process(p,sink.clone());
+    let mut tracks=Tracks::new(26).unwrap();
+    let link=proc.observer.link(false,None,"127.0.0.1:47800".parse().unwrap(),proc.plan.drain()).unwrap();
+    tracks.attach_output(link).unwrap();
+    Arc::make_mut(&mut proc.table).insert((8,17),1);
+    proc.owner.spawn("fixture",async{Ok::<_,&str>(())}).unwrap();
+    let (cut,mut status,balances)=proc.after_go(media::Work::Media(tracks,None),&socket,Ok(())).await;
+    let dir=std::env::temp_dir().join(format!("lite-cleanup-{}",std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    settle_attempt(&mut status,&socket,cut,"shared",&sink,now(),&dir);
+    assert_eq!(status.unwrap_err().to_string(),"schedule","first failure");
+    assert_eq!(balances["readers"],0,"observed balances");
+    let rows=log.lock().unwrap().clone();
+    let count=|kind:&str|rows.iter().filter(|r|r["kind"]==kind).count();
+    assert_eq!(count("generator"),1050,"production invoked");
+    assert_eq!(count("task_start"),1);
+    assert_eq!(count("owner_join"),1,"owner shutdown");
+    assert_eq!(count("task_end"),1,"child terminal");
+    assert!(rows.iter().any(|r|r["kind"]=="production_end" && r["failed"]==true),"failed production");
+    assert!(rows.iter().any(|r|r["kind"]=="settlement_end" && r["failed"]==true && r["prior_error"]==true),"failed settlement");
+}
+
+#[tokio::test]
+async fn setup_withholding(){
+    let dir=std::env::temp_dir().join(format!("i1-withheld-{}",std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("withheld"),"one").unwrap();
+    let rows=Log::default();
+    let sink=collect(&rows);
+    let wait=|run|tokio::time::timeout(Duration::from_millis(15),withheld(&dir,run,&sink));
+    assert!(wait("other").await.is_err(),"matching run only");
+    assert!(wait("one").await.is_ok(),"withholding returned");
+    fs::write(dir.join("go"),"one").unwrap();
+    assert!(wait("one").await.is_err(),"cannot withhold go");
+    assert_eq!(rows.lock().unwrap()[0]["kind"],"setup_withheld","withholding record");
+}
+
+#[tokio::test]
+async fn generator_first_failure(){
+    let mut finished=false;
+    let pictures=async{
+        tokio::task::yield_now().await;
+        finished=true;
+        Err(anyhow!("later picture"))
+    };
+    let ticks=async{Err(anyhow!("earlier tick"))};
+    let first=media::join_generators(pictures,ticks).await;
+    assert!(finished,"picture sibling joined");
+    assert_eq!(first.unwrap_err().to_string(),"earlier tick","first generator failure");
 }

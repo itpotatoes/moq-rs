@@ -127,10 +127,11 @@ impl Link {
     }
     /// Register at producer enqueue, before making the object visible to a track reader.
     pub fn enqueue_object(&self,key:Key,class:&str,n:usize)->Result<()>{
+        self.offer(key,class,n,None)?;
         if !self.relay || self.viewer.is_some() && self.gate.get().is_none(){
             self.event(json!({"kind":"generator","job":key,"skipped":false}));
         }
-        self.offer(key,class,n,None)
+        Ok(())
     }
     pub(super) fn begin_output(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
         let mut meter=self.meter.lock().unwrap();
@@ -148,6 +149,13 @@ impl Link {
         meter.register(key,kind,n as u64,stream)?;
         self.event(json!({"kind":"offer","job":key,"class":class,"n":n,"stream":stream}));
         Ok(())
+    }
+    /// Recover the generation ledger when a producer fails before close.
+    /// A registered offer already has a generator row even if publication failed.
+    pub fn skipped(&self,key:(u64,u64,u64)) {
+        if !self.meter.lock().unwrap().jobs.contains_key(&key) {
+            self.event(json!({"kind":"generator","job":key,"skipped":true,"terminal":"drain_stop"}));
+        }
     }
     /// Transfer and cancellation share the meter lock. Claimed jobs belong to Output.
     pub(crate) fn cancel_queued(&self,alias:Option<u64>){

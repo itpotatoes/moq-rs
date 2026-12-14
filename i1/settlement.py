@@ -17,12 +17,36 @@ class Settlement:
         self.starts={}
         self.ranges=defaultdict(list)
         self.retired={}
+        self.retirement=defaultdict(dict)
+        self.batch=defaultdict(set)
+        self.sampled=defaultdict(list)
+        self.invalid=set()
         self.crossings=defaultdict(list)
         self.snapshots={}
         self.watermarks={}
         self.d={}
         self.history=defaultdict(list)
         self.by_start={}
+
+    def retire(self,stream,source,at):
+        tag,_=stream
+        facts=self.retirement[stream]
+        facts[source]=min(facts.get(source,at),integer(at))
+        self.retired[stream]=min(facts.values())
+        # ACK callbacks can arrive on either side of a sample's journal
+        # entries. A branch release in the captured batch precedes its ranges.
+        if source=="release":
+            self.batch[tag].add(stream)
+        for sample in self.sampled.pop(stream,()):
+            if sample["actual"]>=self.retired[stream]:
+                self.invalid.add((tag,sample["actual"]))
+                self.native.faults.append((tag,sample["seq"],"range after retirement"))
+                for index in (self.d,self.snapshots):
+                    if index.get(tag) is sample:
+                        del index[tag]
+                sample["invalid"]=True
+            else:
+                self.sampled[stream].append(sample)
 
     def abandon(self,tag,key,at,claimed=None):
         suffix=self.offers[key][1]-self.accepted[key]
@@ -65,11 +89,11 @@ class Settlement:
             if k in self.offers and k not in self.abandoned:
                 self.abandon(tag,k,at)
             if x["reset"]:
-                self.retired[stream]=at
+                self.retire(stream,"reset",at)
         elif kind=="stopped" and x["status"]=="ack":
-            self.retired[(tag,x["stream"])]=at
+            self.retire((tag,x["stream"]),"ack",at)
         elif kind=="quinn_branch" and x["event"][2]==4:
-            self.retired.setdefault((tag,x["event"][3]),x["event"][0])
+            self.retire((tag,x["event"][3]),"release",x["event"][0])
         elif kind=="pending_range":
             self.ranges[tag].append((x["actual"],x["span"]))
         elif kind=="stats" and "pending" in x:
@@ -78,6 +102,8 @@ class Settlement:
             except (ValueError,TypeError,KeyError,IndexError):
                 n.faults.append((tag,seq,"pending inventory"))
                 return False
+            finally:
+                self.batch[tag].clear()
         return True
 
     def snapshot(self,tag,seq,at,x,spans):
@@ -94,7 +120,7 @@ class Settlement:
             # The meter samples under the connection lock. Its journal rows
             # can follow a later ACK on a different task. Equal times give no
             # proof that the sample preceded an already recorded retirement.
-            require(stamp==actual and stream in self.native.writers and
+            require(stamp==actual and stream in self.native.writers and stream not in self.batch[tag] and
                     (stream not in self.retired or actual<self.retired[stream]),"dead range")
             k=self.native.writers[stream]
             key=self.by_start.get((stream,a))
@@ -112,6 +138,8 @@ class Settlement:
         require(x["pending"]==rows,"pending decomposition")
         result=dict(seq=seq,actual=actual,scheduled=x["scheduled"],pending=rows,
                     cwnd=x.get("cwnd"),flight=x.get("flight"),rtt_us=x.get("rtt_us"),delta=x.get("delta"))
+        for _,span in spans:
+            self.sampled[tag,span[0]].append(result)
         self.snapshots[tag]=result
         self.history[tag].append(result)
         if actual==self.native.end and x.get("inventory") is True and not x.get("lost"):
@@ -138,7 +166,9 @@ class Settlement:
         final=self.partition(tag,2**64-1)
         sample=self.d.get(tag)
         last=self.snapshots.get(tag)
-        if sample is None:
+        if (tag,n.end) in self.invalid:
+            n.gaps.append((tag,"D range boundary unknown"))
+        elif sample is None:
             # A late zero alone cannot date Qv. Replay an empty set only when
             # every positive D span was affirmatively retired by the cut.
             empty=all(self.retired.get(stream,n.end+1)<=n.end

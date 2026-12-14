@@ -90,14 +90,18 @@ class Native:
             try:
                 self.evidence.take(role,row)
             except (TypeError, KeyError, IndexError) as exc:
+                self.evidence.reject_bin(role,row)
                 self.gaps.append((role,row[0],str(exc)))
             except ValueError as exc:
+                self.evidence.reject_bin(role,row)
                 self.faults.append((role,row[0],str(exc)))
             try:
                 self.read(role, row)
             except (TypeError, KeyError, IndexError) as exc:
+                self.evidence.reject_bin(role,row)
                 self.gaps.append((role, row[0], str(exc)))
             except ValueError as exc:
+                self.evidence.reject_bin(role,row)
                 self.faults.append((role, row[0], str(exc)))
 
         try:

@@ -96,7 +96,7 @@ async fn pressure_commit_without_selector(){
     }
     s.clone().recv_stream(Reader::fixture(buf)).await.unwrap();
     s.recv_message(done(66,1).into()).unwrap();
-    assert_eq!(l.drain_reports(r,T,120,None).await.unwrap(),120);
+    assert_eq!(l.pressure_reports(r,T,120).await.unwrap(),120,"pressure drained");
     s.i1_retire(66).unwrap();
     let events=rows.lock().unwrap().clone();
     assert_eq!(events.iter().filter(|r|r["kind"]=="report" && r["commit"]["record"]==r["record"]
@@ -789,6 +789,109 @@ async fn lite_control_boundary(){
         let bytes=if partial {BytesMut::from(&[0x80u8][..])}else{BytesMut::new()};
         let res=Session::run_recv(Reader::fixture(bytes),None,Some(s.clone()),None,
             s.request_id.clone(),PendingRequests::default(),l.session).await;
-        assert_eq!(res.is_ok(),ok,"{drain} {partial}");
+        assert_eq!(res.is_ok(),ok,"strict control boundary");
     }
+}
+
+#[tokio::test]
+async fn lite_control_read_return() {
+    static CLOCK:AtomicU64=AtomicU64::new(0);
+    for stamp in [100,99,101] {
+        CLOCK.store(stamp,Ordering::SeqCst);
+        let log=Arc::new(Mutex::new(Vec::new()));
+        let out=log.clone();
+        let link=Observer::new(RUN,||CLOCK.load(Ordering::SeqCst),Arc::new(move|r|{
+            if r["kind"]=="input_span"{CLOCK.store(101,Ordering::SeqCst);}
+            out.lock().unwrap().push(r);
+        })).link(true,None,"127.0.0.1:47802".parse().unwrap(),100).unwrap();
+        let mut reader=Reader::fixture(BytesMut::new());
+        reader.observe(link.clone());
+        assert_eq!(reader.control_i1(&link).await.is_ok(),stamp>100,"strict read stamp");
+        assert!(Reader::reset_fixture().control_i1(&link).await.is_err(),"reset preserved");
+        let rows=log.lock().unwrap();
+        assert_eq!(rows[0]["read_at"],stamp,"acquisition event");
+        assert_eq!(rows[0]["buffered"],0,"empty boundary");
+        if stamp>100 {
+            assert_eq!(rows[1]["read_at"],stamp,"EOF evidence");
+            assert_eq!(rows[1]["cursor"],0);
+        }
+    }
+}
+
+#[tokio::test]
+async fn lite_partial_reader(){
+    let log=Arc::new(Mutex::new(Vec::new()));
+    let out=log.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|out.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),15999999).unwrap();
+    let (s,_q)=incoming(&l);
+    assert!(l.reserve_reader(0,6));
+    let (tx,reader)=Reader::script(6);
+    tx.send(bytes::Bytes::copy_from_slice(&super::super::subscribed::diagnostic_prefix()[..2])).await.unwrap();
+    let task=l.clone().raw_task(s,6,reader);
+    tokio::pin!(task);
+    assert!(futures::poll!(&mut task).is_pending());
+    l.signal_drain();
+    assert!(matches!(futures::poll!(&mut task),std::task::Poll::Ready(Ok(()))),"drain wake");
+    let rows=log.lock().unwrap();
+    assert!(rows.iter().any(|r|r["kind"]=="rx_terminal" && r["drain_stop"]==true && r["cursor"]==2),"partial terminal");
+    assert_eq!(rows.last().unwrap()["kind"],"rx_end","reader retirement");
+    assert!(l.active.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn lite_in_memory_attestation(){
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(false,Some(0),"127.0.0.1:47800".parse().unwrap(),18000000).unwrap();
+    let (tx,mut q)=Queue::default().split();
+    let ids=RequestId::new(0,100,100,1);ids.attach(l.clone()).unwrap();
+    let mut s=Subscriber::new(tx,None,ids,PendingRequests::default());
+    let (w,r)=Track::new(namespace(RUN,false),"tick").produce();
+    let mut open=s.clone();
+    let drive=async{
+        assert!(matches!(q.pop().await,Some(Message::Subscribe(_))));
+        s.recv_message(message::SubscribeOk{id:0,track_alias:0,params:Default::default(),track_extensions:Default::default()}.into()).unwrap();
+    };
+    let (handle,_)=tokio::join!(open.subscribe_open(w),drive);
+    let _lease=handle.unwrap();
+    let media=Media{tier:0,index:0,length:tick_len(0),t0:T};
+    let mut data=output::framing(0,0,0,media.length,true).unwrap();
+    data.extend_from_slice(&media.encode(T).unwrap());
+    let (tx,reader)=Reader::script(7);
+    tx.send(data.into()).await.unwrap();
+    drop(tx);
+    s.clone().recv_stream(reader).await.unwrap();
+    s.recv_message(done(0,1).into()).unwrap();
+    crate::i1::fanout::attest(l.clone(),r,Arc::new(Default::default()),T,120).await.unwrap();
+    s.i1_retire(0).unwrap();
+    let log=rows.lock().unwrap();
+    assert!(log.iter().any(|r|r["kind"]=="payload" && r["bytes"]==media.length),"payload consumed");
+    assert!(log.iter().any(|r|r["kind"]=="attestation" && r["gen"]==T),"tick attested");
+    assert_eq!(l.balances(),[0;3],"retired balances");
+}
+
+#[tokio::test]
+async fn lite_full_prefix(){
+    let log=Arc::new(Mutex::new(Vec::new()));
+    let out=log.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|out.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),15999999).unwrap();
+    let (s,_q)=incoming(&l);
+    assert!(l.reserve_reader(0,6));
+    let (tx,reader)=Reader::script(6);
+    let prefix=super::super::subscribed::diagnostic_prefix();
+    let length=prefix.len();
+    tx.send(prefix.into()).await.unwrap();
+    let task=l.clone().raw_task(s,6,reader);
+    tokio::pin!(task);
+    assert!(futures::poll!(&mut task).is_pending());
+    l.signal_drain();
+    assert!(matches!(futures::poll!(&mut task),std::task::Poll::Ready(Ok(()))),"drain wake");
+    let rows=log.lock().unwrap();
+    assert!(rows.iter().any(|r|r["kind"]=="prefix_read"),"prefix evidence");
+    assert!(rows.iter().any(|r|r["kind"]=="rx_terminal" && r["drain_stop"]==true && r["cursor"]==length),"partial terminal");
+    assert_eq!(rows.last().unwrap()["kind"],"rx_end","reader retirement");
+    assert!(l.active.lock().unwrap().is_empty());
 }

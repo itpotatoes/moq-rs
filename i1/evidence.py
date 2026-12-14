@@ -128,6 +128,21 @@ class Evidence:
         self.visible={}
         self.outstanding={}
         self.traffic_samples=defaultdict(set)
+        self.bad_bins=set()
+        self.bad_batch=set()
+        self.fin={}
+        self.eof={}
+        self.writer_end={}
+
+    def reject_bin(self,role,row):
+        _,_,kind,_,x=row
+        if not isinstance(x,dict) or type(x.get("connection")) is not int:
+            return
+        tag=role,x["connection"]
+        if kind in ("stats","writer_interval","pending_range") and type(x.get("actual")) is int:
+            self.bad_bins.add((tag,x["actual"]))
+        if kind in ("quinn_branch","pending_range"):
+            self.bad_batch.add(tag)
 
     def take(self, role, row):
         seq, at, kind, scope, x = row
@@ -221,6 +236,13 @@ class Evidence:
             self.publications[tag].append(x["length"])
         elif kind=="input_span":
             self.input_bytes[raw]+=integer(x["read"] or 0)
+            if raw[1] is None and x["read"] is None and "read_at" in x:
+                require(tag not in self.fin,"duplicate control FIN")
+                self.fin[tag]=(x["cursor"],x["read_at"],x["buffered"],x["error"])
+        elif kind=="control_eof":
+            require(tag not in self.eof and n.end<x["read_at"]<=at and x["buffered"]==0 and
+                    self.fin.get(tag)==(x["cursor"],x["read_at"],0,False),"control EOF stamp")
+            self.eof[tag]=(x["cursor"],x["read_at"])
         elif kind=="payload" and x["remaining"]>0 and x["bytes"]>0 and not c:
             key=n.readers[raw]
             self.holds.setdefault(key,at)
@@ -272,6 +294,7 @@ class Evidence:
             require(x["work"] not in self.io_ends[tag],"duplicate IO end")
             self.io_ends[tag].add(x["work"])
             if x["work"]=="uni":self.io_cut[tag]=at
+            if x["work"]=="control_out":self.writer_end[tag]=at
         elif kind=="observer_join":
             require(x["active"]==0 and x["failed"] is False,"observer join")
             self.observer_joins.add(tag)
@@ -313,6 +336,10 @@ class Evidence:
         elif kind=="rx_terminal":
             require(raw in n.raw and raw not in self.terms,"reader terminal")
             self.terms.add(raw)
+            if x.get("drain_stop"):
+                require(at>n.end and x["cursor"]==self.input_bytes[raw],"drain cursor")
+                self.terminal_errors.add(raw)
+                n.terminal.append((role,at,"drain stop"))
             if x.get("error"):
                 self.terminal_errors.add(raw)
                 n.terminal.append((role,at,"stream failure"))
@@ -383,8 +410,8 @@ class Evidence:
             for field,p in (("first",polls[0]),("last",polls[-1])):
                 require(data[field]==[p["poll"],p["start"],p["end"]],"poll stamps")
         elif kind=="writer_interval":
-            self.traffic_samples[tag].add(x["actual"])
             require(x["classes"]==self.intervals.pop(tag,[[0,0,0] for _ in range(3)]),"writer interval")
+            self.traffic_samples[tag].add(x["actual"])
         elif kind=="offer":
             key=(c,*x["job"])
             self.outstanding[key]=x["n"]
@@ -440,14 +467,18 @@ class Evidence:
                 self.block_counts[tag][5]+=int(mask.bit_count()>1)
                 self.block_counts[tag][6]+=1
         elif kind=="stats":
+            counters=self.block_counts.pop(tag,Counter())
+            complete=tag not in self.bad_batch
+            self.bad_batch.discard(tag)
+            require(x["delta"][:7]==[counters[i] for i in range(7)],"block counters")
             if x.get("inventory") is False:
+                require((x["scheduled"]-n.ctx.t0_us)%10000==0 and x["scheduled"]<=x["actual"]<=at,
+                        "sample alignment")
                 pending=x["pending"][0]
                 require(sum(pending[:3])==pending[3] and all(integer(v)>=0 for v in pending),"pending decomposition")
                 require(self.queued[tag]==pending[0],"writer queue snapshot")
                 self.stats[tag].append((x["scheduled"]-n.ctx.t0_us,x["actual"]-n.ctx.t0_us,pending[3],
-                    meter_ok and not x["lost"] and not x["missed"] and not x["duplicate"] and x.get("cwnd",0)>0))
-            require(x["delta"][:7]==[self.block_counts[tag][i] for i in range(7)],"block counters")
-            self.block_counts[tag].clear()
+                    complete and meter_ok and not x["lost"] and not x["missed"] and not x["duplicate"] and x.get("cwnd",0)>0))
         elif kind=="generator":
             key=(c,*x["job"])
             require(key in n.objects and n.sender(key)==role and key not in self.generated and
@@ -465,11 +496,11 @@ class Evidence:
 
     def audit(self):
         n=self.n
-        for role in self.owners:
+        for role in sorted(self.owners):
             if not self.owner_joins[role]:
                 n.gaps.append((role,"missing owner join"))
-        if self.tasks or self.leases:
-            n.faults.append(("relay",None,"ownership leak"))
+        for role in sorted({role for role,_ in self.tasks|self.leases}):
+            n.faults.append((role,None,"ownership leak"))
         for raw in n.raw:
             if raw not in self.terms or raw not in n.retired:
                 n.gaps.append((raw,"receiver terminal"))
@@ -541,12 +572,31 @@ class Evidence:
         for tag in n.tags:
             role,c=tag
             peer=("relay" if role!="relay" else n.role(c),c)
-            self.settlement.finish(tag)
+            try:
+                self.settlement.finish(tag)
+            except ValueError as exc:
+                n.faults.append((tag,None,str(exc)))
+            except (TypeError,KeyError,IndexError,OverflowError):
+                n.gaps.append((tag,"incomplete settlement"))
             if tag not in self.control_priority:
                 n.gaps.append((tag,"control priority"))
             if tag in self.suffix and self.suffix[tag]!=self.ended.get((tag,66)):
                 n.faults.append((role,tag,"suffix status"))
             decoded=self.control[tag,"decoded"]
+            if tag in self.eof:
+                cursor,stamp=self.eof[tag]
+                if peer not in n.tags or not self.publications.get(peer):
+                    n.gaps.append((tag,"EOF peer controls"))
+                elif (cursor!=n.cursors[peer,"control"] or n.cursors[peer,"suffix"] or
+                      cursor!=7+sum(len(m[2]) for m in decoded) or cursor!=n.cursors[tag,"rx",None]):
+                    n.faults.append((role,tag,"control EOF cursor"))
+                if (peer not in self.stopped or peer not in self.writer_end or
+                    peer[0] not in n.seals or "control_in" not in self.io_ends[tag]):
+                    n.gaps.append((tag,"EOF peer teardown"))
+                if peer in self.writer_end and self.writer_end[peer]<=n.end:
+                    n.faults.append((role,tag,"early peer teardown"))
+            elif tag in self.fin and not self.fin[tag][3]:
+                n.gaps.append((tag,"unreconciled control FIN"))
             if decoded and self.input_bytes[tag,None]<sum(len(m[2]) for m in decoded):
                 n.gaps.append((tag,"control receive spans"))
             stages=[self.control[tag,k] for k in ("enqueue","dequeue","encoded")]+[self.control[peer,"decoded"]]
@@ -680,5 +730,8 @@ class Evidence:
                         receipts=reads,covered="live" if receiver in n.coverage else False,reason=end[1],
                         writer_through=through-n.ctx.t0_us if complete and tag in self.stopped and (tag,sid) in self.end else -1)
         tag=("relay",1)
-        return pressure_seconds(self.stats[tag],self.blocked[tag],proxy.get("queue",[]),
+        samples=[(s,t,b,ok and t+n.ctx.t0_us in self.traffic_samples[tag]
+                  and (tag,t+n.ctx.t0_us) not in self.bad_bins|self.settlement.invalid)
+                 for s,t,b,ok in self.stats[tag]]
+        return pressure_seconds(samples,self.blocked[tag],proxy.get("queue",[]),
                                 proxy.get("serviced",[]),stream(0),stream(66))

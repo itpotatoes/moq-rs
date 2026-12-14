@@ -181,7 +181,7 @@ def startup(n,v,link):
     table={}
     for i in range(30):
         a,b=g(i),g(i+1)
-        batch=[s for s in records if a<=s["actual"]-n.ctx.t0_us<b]
+        batch=[s for s in records if not s.get("invalid") and a<=s["actual"]-n.ctx.t0_us<b]
         report=n.marks.get((v+1,66,0,i),{})
         queue=[size for t,size in link.get("queue",()) if a<=t<b] if not v else []
         drops=[size for t,size in link.get("drops",()) if a<=t<b] if not v else []
