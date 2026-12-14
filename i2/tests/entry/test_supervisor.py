@@ -92,7 +92,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual(load(directory/"v1.closed")["cause"], "bind")
 
     def test_revoked_ok(self):
-        directory, att, d, audit, end = self.run_attempt({"v0": {"revoke": "1/ok/0"}})
+        directory, att, d, audit, end = self.run_attempt({"v0": {"revoke": "0/0"}})
         f = audit.facts
         self.assertEqual(audit.cause, "revoked")
         self.assertIs(load(directory/"v0.revoked")["post"], False)
@@ -101,8 +101,8 @@ class Attempts(unittest.TestCase):
 
     def test_terminal_before_byte(self):
         everyone = {r: {"terminal": k} for r, k in
-                    (("relay", "0/session"), ("shared", "0/session"), ("v0", "1/session"),
-                     ("v1", "2/session"), ("v2", "3/session"))}
+                    (("relay", "upload"), ("shared", "upload"), ("v0", "0/session"),
+                     ("v1", "1/session"), ("v2", "2/session"))}
         directory, att, d, audit, end = self.run_attempt(everyone)
         f = audit.facts
         self.assertEqual((f.entry, f.zero_production, f.reaped), ("yes", True, True))

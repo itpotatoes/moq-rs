@@ -7,7 +7,15 @@ pub mod socket;
 pub mod probes;
 #[cfg(all(test,feature="i1"))]
 mod tests;
+#[cfg(feature="i1")]
+#[path="../i1_role/release.rs"]
+mod participant;
+#[cfg(feature="i1")]
+mod release;
 
 fn main() -> anyhow::Result<()> {
+    #[cfg(feature="i1")]
+    return release::entry(&std::env::args().collect::<Vec<_>>(),moq_native_ietf::quic::clock_monotonic_us);
+    #[cfg(not(feature="i1"))]
     anyhow::bail!("I2 proxy requires the reviewed W8 supervisor")
 }

@@ -61,3 +61,31 @@ fn locked_revocation(){
         std::fs::remove_dir(dir).unwrap();
     }
 }
+
+// W8: live generation readback for the I2 release interlock. Appended so the
+// registered revocation site above keeps its location.
+impl Link{
+    /// (role, binding key, armed generation) for the ready document, only while
+    /// the armed session is live. A revoked or unarmed session fails closed.
+    pub fn release_readback(&self)->Result<(String,String,u64)>{
+        let b=self.interlock.get().ok_or(SessionError::RoleViolation)?;
+        if !self.live(){return Err(SessionError::Internal);}
+        Ok((b.role.clone(),b.key.clone(),b.generation))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn release_readback(){
+    let dir=std::env::temp_dir().join(format!("readback-{}",uuid::Uuid::new_v4()));
+    std::fs::create_dir(&dir).unwrap();
+    let link=Observer::new(1,||99,Arc::new(|_|{})).link(false,Some(2),"127.0.0.1:47800".parse().unwrap(),100).unwrap();
+    assert!(link.release_readback().is_err());
+    link.arm_release(&dir,7).unwrap();
+    assert_eq!(link.release_readback().unwrap(),("v2".to_string(),"2/session".to_string(),7));
+    link.revoke("end");
+    assert!(link.release_readback().is_err());
+    let doc:Value=serde_json::from_slice(&std::fs::read(dir.join("v2.revoked")).unwrap()).unwrap();
+    assert_eq!(doc,json!({"at":99,"binding":"2/session","generation":7,"post":false}));
+    std::fs::remove_dir_all(dir).unwrap();
+}

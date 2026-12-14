@@ -305,6 +305,7 @@ async fn withheld(dir:&Path,run:&str,sink:&Sink){
 fn main()->Result<()>{
     let start=now();
     let args:Vec<_>=std::env::args().collect();
+    if args.get(1).is_some_and(|a|a=="--i2"){return release::role_entry(&args,start,now);}
     ensure!(args.len()==6,"usage: i1_role ROLE PROJECTION_FD SHA256 TLS_FD WATCHDOG_US");
     let role= ["shared","relay","v0","v1","v2"].into_iter().find(|s|*s==args[1]).context("role")?;
     let deadline=args[5].parse::<u64>()?;
@@ -366,3 +367,5 @@ fn main()->Result<()>{
     ensure!(seal["lost"]==0,"journal lost events: {}",seal["first_loss"]);
     result
 }
+// W8 I2 participant protocol. Appended so registered sites keep their lines.
+mod release;

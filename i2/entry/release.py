@@ -27,21 +27,27 @@ def keys(slot, role):
     sub = slot.arm == c.Arm.SUB
     if (role == "relay" and slot.fixture != c.Fixture.PRESSURE) or (sub and role == "v0"):
         out.add("policy")
+    # Session keys equal wiring::interlock's armed Binding keys ("upload" for the
+    # source connection, "{v}/session" per viewer), so a Rust revocation names them.
     for b in plan.setup(slot).bindings:
-        n = b.connection
-        if role not in ("relay", "shared" if n == 0 else f"v{b.viewer}"):
+        if role not in ("relay", "shared" if b.connection == 0 else f"v{b.viewer}"):
             continue
-        out.add(f"{n}/session")
-        if b.namespace_id is not None:
-            out.add(f"{n}/namespace")
-        out.update(f"{n}/ok/{i}" for i in b.media_ids)
-        if b.report_id is not None:
-            out.update((f"{n}/publish_ok", f"{n}/sink"))
+        if b.connection == 0:
+            out.add("upload")
+            if b.namespace_id is not None:
+                out.add("namespace")
+            out.update(f"up/{i}" for i in b.media_ids)
+        else:
+            v = b.viewer
+            out.add(f"{v}/session")
+            out.update(f"{v}/{i}" for i in b.media_ids)
+            if b.report_id is not None:
+                out.update((f"{v}/publish_ok", f"{v}/sink"))
     return tuple(sorted(out))
 
 
 def sessions(slot, role):
-    return sum(k.endswith("/session") for k in keys(slot, role))
+    return sum(k == "upload" or k.endswith("/session") for k in keys(slot, role))
 
 
 class Interlock:
@@ -57,8 +63,8 @@ class Interlock:
         self.staged = self.path/"release.staged"
         self.roles = tuple(plan.topology(ctx.slot))
         require(type(manifest) is str and authority.HEX.fullmatch(manifest), "manifest digest")
-        self.meta = dict(run=ctx.run, t0=deadlines.t0, manifest=manifest,
-                         slot=ctx.slot.stable_id, version=VERSION)
+        # The manifest digest binds the slot. Participants verify every field.
+        self.meta = dict(run=ctx.run, t0=deadlines.t0, manifest=manifest, version=VERSION)
         self.observed = {}
 
     def _keys(self, role):

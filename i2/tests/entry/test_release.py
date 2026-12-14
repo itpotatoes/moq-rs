@@ -69,13 +69,16 @@ class Release(Base):
             self.assertIn("writer", keys(FULL, role))
         self.assertEqual(keys(FULL, "proxy"), ("armed", "clock", "qualified", "recorder", "resource"))
         relay = keys(FULL, "relay")
-        self.assertTrue({"policy", "0/namespace", "0/session", "1/publish_ok", "1/sink", "3/session"} <= set(relay))
-        self.assertEqual(sum(k.startswith("0/ok/") for k in relay), 33)
-        self.assertEqual(sum("/ok/" in k for k in relay), 33+99)
-        self.assertEqual(sum("/ok/" in k for k in keys(SUB, "relay")), 33+75)
+        self.assertTrue({"policy", "namespace", "upload", "0/publish_ok", "0/sink", "2/session"} <= set(relay))
+        self.assertEqual(sum(k.startswith("up/") for k in relay), 33)
+        oks = lambda ks: sum(k.split("/")[-1].isdigit() for k in ks)  # noqa: E731
+        self.assertEqual(oks(relay), 33+99)
+        self.assertEqual(oks(keys(SUB, "relay")), 33+75)
+        self.assertEqual(oks(keys(SUB, "v0")), 9)
+        self.assertEqual(sorted(k for k in keys(FULL, "v1") if k.startswith("1/"))[:3], ["1/0", "1/10", "1/12"])
         self.assertIn("policy", keys(SUB, "v0"))
         self.assertNotIn("policy", keys(FULL, "v0"))
-        self.assertEqual(sum("/ok/" in k for k in keys(PRESSURE, "relay")), 33)
+        self.assertEqual(oks(keys(PRESSURE, "relay")), 33)
         self.assertNotIn("policy", keys(PRESSURE, "relay"))
         self.assertEqual(sessions(FULL, "relay"), 4)
         self.assertEqual(sessions(PRESSURE, "relay"), 1)
@@ -118,7 +121,7 @@ class Release(Base):
     def test_revoke_first(self):
         refs = self.ready_all()
         g = load(self.dir/"v1.ready")["generations"]
-        self.assertFalse(self.lock.revoke("v1", "2/session", g["2/session"]))
+        self.assertFalse(self.lock.revoke("v1", "1/session", g["1/session"]))
         self.clock.t = self.d.publish_from
         with self.assertRaisesRegex(ValueError, "revoked"):
             self.lock.commit(refs, lambda r: True, self.log, lambda: {})
@@ -129,7 +132,7 @@ class Release(Base):
         self.commit()
         g = load(self.dir/"v1.ready")["generations"]
         self.clock.t = self.d.publish_from+5
-        self.assertTrue(self.lock.revoke("v1", "2/session", g["2/session"]))
+        self.assertTrue(self.lock.revoke("v1", "1/session", g["1/session"]))
         self.assertIs(load(self.dir/"v1.revoked")["post"], True)
         issues = Issues()
         self.log.close(self.clock(), {})
@@ -142,7 +145,7 @@ class Release(Base):
     def test_stale_revocation(self):
         self.ready_all()
         with self.assertRaisesRegex(ValueError, "stale revocation"):
-            self.lock.revoke("v1", "2/session", 999)
+            self.lock.revoke("v1", "1/session", 999)
 
     def test_veto_before(self):
         refs = self.ready_all()
