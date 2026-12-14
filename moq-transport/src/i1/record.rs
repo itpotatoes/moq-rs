@@ -6,6 +6,15 @@ use serde_json::{Value,json};
 use std::{collections::{BTreeMap,VecDeque}, fs::{File,OpenOptions}, io::{Seek,Write},
     path::{Path,PathBuf},sync::{Arc,Mutex,mpsc},thread};
 
+// Inherent observer methods take precedence in a prepared I2 build.
+#[allow(dead_code)]
+trait NoOrder {fn i2_order()->u64{0}}
+impl NoOrder for web_transport::quinn::quinn::ConnectionStats {}
+fn stamp_order(row:&mut Value,order:u64){
+    if matches!(row["kind"].as_str(),Some("offer"|"poll"|"abandon"|"reset"|"open_cancel"|"writer_interval"|"stopped")){
+        row["lock_order"]=json!(order);
+    }
+}
 const WIDTH:usize=1024;
 const QUEUE:usize=32768;
 const SHARD:u64=65536;
@@ -34,14 +43,16 @@ fn create(path:&Path)->Result<File>{
 // Whole-record admission, byte-packed slots. A line of at most WIDTH bytes
 // crosses at most one slot boundary. Reserve the second slot and its wake
 // before touching the tail. A failed enqueue leaves only complete records.
-struct Slot{len:usize,bytes:[u8;WIDTH]}
+struct Slot<const W:usize>{len:usize,bytes:[u8;W]}
 #[derive(Default)]
-struct State{
+struct State<const W:usize>{
+    budget:u64,
+    encoded:u64,
     attempted:BTreeMap<String,u64>,
-    n:u64,bytes:usize,slots:VecDeque<Slot>,high:usize,peak:usize,
+    n:u64,bytes:usize,slots:VecDeque<Slot<W>>,high:usize,peak:usize,
     loss:Option<Value>, closed:bool,
 }
-impl State{
+impl<const W:usize> State<W>{
     fn put(&mut self,tx:&mpsc::SyncSender<bool>,role:&str,cap:u64,mut row:Value){
         self.n+=1;
         let at=row["at"].as_u64();
@@ -55,10 +66,16 @@ impl State{
         row.as_object_mut().unwrap().remove("at");
         row.as_object_mut().unwrap().remove("kind");
         let raw=encode(&json!([self.n,at,kind,role,row]));
-        if raw.len()>WIDTH{
+        // The whole reservation is made before opening the directory. Count
+        // header, trailer and the reserved failure file even on a partial write.
+        let bound=RESERVE as u64+2*W as u64*self.n.div_ceil(SHARD)+self.encoded+raw.len() as u64;
+        if W!=WIDTH && bound>self.budget{
+            self.loss=Some(json!([self.n,at,role,"reservation"]));return;
+        }
+        if raw.len()>W || self.encoded+raw.len() as u64>cap*WIDTH as u64{
             self.loss=Some(json!([self.n,at,role,"width"]));return;
         }
-        let head=self.slots.back().map_or(0,|s|(WIDTH-s.len).min(raw.len()));
+        let head=self.slots.back().map_or(0,|s|(W-s.len).min(raw.len()));
         if head<raw.len() && (self.slots.len()==QUEUE || tx.try_send(true).is_err()){
             self.loss=Some(json!([self.n,at,role,"queue"]));return;
         }
@@ -68,10 +85,11 @@ impl State{
             tail.len+=head;
         }
         if head<raw.len(){
-            let mut slot=Slot{len:raw.len()-head,bytes:[0;WIDTH]};
+            let mut slot=Slot{len:raw.len()-head,bytes:[0;W]};
             slot.bytes[..slot.len].copy_from_slice(&raw[head..]);
             self.slots.push_back(slot);
         }
+        self.encoded+=raw.len() as u64;
         self.bytes+=raw.len();
         self.high=self.high.max(self.slots.len());
         self.peak=self.peak.max(self.bytes);
@@ -115,31 +133,55 @@ impl<H:Hash> Consumer<H>{
     }
 }
 
-pub struct Journal<H:Hash>{
-    stop:mpsc::SyncSender<bool>,sink:Sink,state:Arc<Mutex<State>>,
+/// Slots fit a maximum compact event. Total admitted row bytes are still
+/// capped at 1 KiB times the role cap, including framing and LF.
+pub type I2Journal<H> = Journal<H,1792>;
+
+pub struct Journal<H:Hash,const W:usize=WIDTH>{
+    stop:mpsc::SyncSender<bool>,sink:Sink,state:Arc<Mutex<State<W>>>,
     writer:thread::JoinHandle<Result<Consumer<H>>>,reserve:File,cap:u64,
 }
-impl<H:Hash> Journal<H>{
+impl<H:Hash,const W:usize> Journal<H,W>{
     pub fn start(root:&Path,run:u64,role:&'static str)->Result<Self>{
         Self::start_after(root,run,role,||{})
     }
     fn start_after(root:&Path,run:u64,role:&'static str,before_drain:impl FnOnce()+Send+'static)->Result<Self>{
+        if W!=WIDTH{return Err("I2 reservation required");}
+        Self::reserved(root,run,role,0,Arc::new(||{}),before_drain)
+    }
+    /// Caller reserves all bytes first. The nonblocking stop callback is
+    /// independent of the full queue and cannot grant another attempt.
+    pub fn start_i2(root:&Path,run:u64,role:&'static str,budget:u64,stop:Arc<dyn Fn()+Send+Sync>)->Result<Self>{
+        if W!=1792 || budget<RESERVE as u64 || budget>12<<30{return Err("reservation");}
+        Self::reserved(root,run,role,budget,stop,||{})
+    }
+    fn reserved(root:&Path,run:u64,role:&'static str,budget:u64,on_loss:Arc<dyn Fn()+Send+Sync>,
+                before_drain:impl FnOnce()+Send+'static)->Result<Self>{
         let cap=match role{"relay"=>2097152,"shared"|"v0"|"v1"|"v2"=>1048576,_=>return Err("role")};
         std::fs::create_dir(root).map_err(|_|"journal directory")?;
         let mut reserve=create(&root.join("seal"))?;
         reserve.write_all(&vec![0;RESERVE]).and_then(|_|reserve.sync_all()).map_err(|_|"reserve")?;
-        let id=json!(["mv.i1.records.1",format!("{run:016x}"),role]);
+        let version=if W==WIDTH{"mv.i1.records.1"}else{"mv.i2.native.1"};
+        let id=json!([version,format!("{run:016x}"),role]);
         let mut consumer=Consumer::<H>{root:root.into(),chain:hash::<H>(&encode(&id)),id,
             shards:0,n:0,first:0,last:0,counts:Default::default(),hash:H::default(),file:None};
         let (tx,rx)=mpsc::sync_channel::<bool>(QUEUE+1);
         let stop=tx.clone();
-        let state=Arc::new(Mutex::new(State{slots:VecDeque::with_capacity(QUEUE),..State::default()}));
+        let state=Arc::new(Mutex::new(State::<W>{budget,slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
-        let sink:Sink=Arc::new(move|row|s.lock().unwrap().put(&tx,role,cap,row));
+        let sink:Sink=Arc::new(move|mut row|{
+            let mut state=s.lock().unwrap();
+            if W!=WIDTH {stamp_order(&mut row,web_transport::quinn::quinn::ConnectionStats::i2_order());}
+            let clean=state.loss.is_none();
+            state.put(&tx,role,cap,row);
+            let failed=clean && state.loss.is_some();
+            drop(state);
+            if failed{on_loss();}
+        });
         let s=state.clone();
         let writer=thread::spawn(move||{
             before_drain();
-            let mut line=Vec::with_capacity(WIDTH);
+            let mut line=Vec::with_capacity(W);
             for more in rx{
                 if !more{break;}
                 let slot={
@@ -149,7 +191,7 @@ impl<H:Hash> Journal<H>{
                     slot
                 };
                 for raw in slot.bytes[..slot.len].split_inclusive(|&b|b==b'\n'){
-                    if line.len()+raw.len()>WIDTH{return Err("record width");}
+                    if line.len()+raw.len()>W{return Err("record width");}
                     line.extend_from_slice(raw);
                     if raw.ends_with(b"\n"){
                         consumer.record(&line)?;
@@ -162,6 +204,19 @@ impl<H:Hash> Journal<H>{
             Ok(consumer)
         });
         Ok(Self{stop,sink,state,writer,reserve,cap})
+    }
+    /// Apply a larger role reservation only after W8 has charged the
+    /// corresponding increase against the media budget under the barrier.
+    pub fn extend_i2(&self,budget:u64)->Result<()> {
+        let mut s=self.state.lock().unwrap();
+        if W!=1792 || s.loss.is_some() || budget<=s.budget || budget>12<<30{return Err("budget increase");}
+        s.budget=budget;
+        Ok(())
+    }
+    /// Queue peak (bytes, slots), cumulative admitted bytes and sticky loss.
+    pub fn watermark(&self)->(usize,usize,u64,bool) {
+        let s=self.state.lock().unwrap();
+        (s.peak,s.high,s.encoded,s.loss.is_some())
     }
     pub fn sink(&self)->Sink{self.sink.clone()}
     pub fn seal(mut self,through:u64,balances:Value,status:&str)->Result<Value>{
@@ -191,16 +246,22 @@ impl<H:Hash> Journal<H>{
         let state=self.state.lock().unwrap();
         let error=outstanding.then_some("outstanding producers");
         let status=if outstanding || state.loss.is_some() {"failed"} else {status};
-        let seal=json!({"id":c.id,"cap":self.cap,"queue":QUEUE,"shard":SHARD,"shards":c.shards,
+        let mut seal=json!({"id":c.id,"cap":self.cap,"queue":QUEUE,"shard":SHARD,"shards":c.shards,
             "chain":c.chain,"attempted":state.attempted,"persisted":c.counts,"last":c.n,"lost":state.n-c.n,
             "high":state.high,"bytes_high":state.peak,"first_loss":state.loss,"through":through,
             "balances":balances,"status":status,"error":error});
+        if W!=WIDTH{
+            seal["encoded_B"]=json!(state.encoded);
+            seal["reserved_B"]=json!(state.budget);
+            seal["slot_B"]=json!(W);
+        }
         let raw=encode(&json!([seal,hash::<H>(&encode(&seal))]));
         if raw.len()>RESERVE{return Err("seal overflow");}
         self.reserve.rewind().and_then(|_|self.reserve.write_all(&raw))
             .and_then(|_|self.reserve.set_len(raw.len() as u64)).and_then(|_|self.reserve.sync_all())
             .map_err(|_|"seal")?;
         File::open(c.root).and_then(|d|d.sync_all()).map_err(|_|"directory")?;
+        if W!=WIDTH && !matches!(status,"closed"|"reset"|"drain_stop"){return Err("failed I2 seal");}
         Ok(seal)
     }
 }
@@ -212,7 +273,7 @@ mod tests {
 
     // The native dependency implements Hash on the non-test crate instance.
     #[derive(Default)]
-    struct TestHash;
+    pub(super) struct TestHash;
     impl Hash for TestHash{
         fn update(&mut self,_:&[u8]){}
         fn finish(self)->String{"unused".into()}
@@ -354,4 +415,124 @@ fn lite_outstanding_sink() {
     assert_eq!(seal[0]["error"],"outstanding producers");
     assert_eq!(seal[0]["last"],1,"recoverable prefix");
     drop(late);
+}
+
+/// Lowercase hex, little-endian u64 arrays. No float or delimiter ambiguity.
+pub fn packed<const N:usize>(rows:&[[u64;N]])->String {
+    const HEX:&[u8]=b"0123456789abcdef";
+    let mut out=String::with_capacity(rows.len()*N*16);
+    for byte in rows.iter().flatten().flat_map(|x|x.to_le_bytes()) {
+        out.push(HEX[(byte>>4) as usize] as char);
+        out.push(HEX[(byte&15) as usize] as char);
+    }
+    out
+}
+
+#[test]
+fn w4_aggregate_and_burst(){
+    let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
+    let mut state=State::<1792>{budget:12<<30,..Default::default()};
+    assert_eq!(packed(&[[1,0x1234]]),"01000000000000003412000000000000");
+    let mut row=json!({"kind":"poll","at":2,"data":"a".repeat(1120)});
+    stamp_order(&mut row,42);
+    assert_eq!(row["lock_order"],42);
+    state.put(&tx,"relay",2,row.clone());
+    assert_eq!(state.loss,None);
+    state.put(&tx,"relay",2,row);
+    assert!(state.loss.is_some(),"total encoded cap");
+}
+
+#[test]
+fn w4_reservation(){
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    type J=I2Journal<tests::TestHash>;
+    assert!(J::start(&path,1,"relay").is_err());
+    assert!(!path.exists());
+    let failures=Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen=failures.clone();
+    let stop=Arc::new(move||{seen.fetch_add(1,std::sync::atomic::Ordering::Relaxed);});
+    assert!(J::start_i2(&path,1,"relay",1,stop.clone()).is_err());
+    let j=J::start_i2(&path,1,"relay",RESERVE as u64+3584,stop).unwrap();
+    j.sink()(json!({"kind":"poll","at":1}));
+    j.sink()(json!({"kind":"disconnect","at":2}));
+    assert!(j.watermark().3);
+    assert_eq!(failures.load(std::sync::atomic::Ordering::Relaxed),1);
+    assert!(j.seal(3,json!({}),"closed").is_err());
+    let bytes=std::fs::read(path.join("seal")).unwrap();
+    let seal:Value=serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(seal[0]["lost"],2);
+    assert_eq!(seal[0]["status"],"failed");
+    assert!(!path.join("00000.i1").exists());
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
+}
+
+#[test]
+fn w4_extension(){
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    let j=I2Journal::<tests::TestHash>::start_i2(&path,1,"relay",RESERVE as u64,Arc::new(||{})).unwrap();
+    assert!(j.extend_i2(RESERVE as u64).is_err());
+    j.extend_i2(2<<20).unwrap();
+    j.sink()(json!({"kind":"ready","at":1}));
+    assert!(!j.watermark().3);
+    let seal=j.seal(2,json!({}),"closed").unwrap();
+    assert_eq!(seal["reserved_B"],2<<20);
+    std::fs::remove_file(path.join("00000.i1")).unwrap();
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
+}
+
+#[test]
+fn w4_stalled(){
+    use std::io::{BufRead,BufReader};
+    let path=std::env::temp_dir().join(format!("w4-{}",uuid::Uuid::new_v4()));
+    let (resume,wait)=mpsc::channel();
+    let (stop,observed)=mpsc::channel();
+    let j=I2Journal::<tests::TestHash>::reserved(&path,1,"relay",1<<30,
+        Arc::new(move||stop.send(()).unwrap()),move||{let _=wait.recv();}).unwrap();
+    let sink=j.sink();
+    let max=u64::MAX;
+    let branches=packed(&[[max;8];6]);
+    let pending=packed(&[[max;5];10]);
+    let mut n=0u64;
+    for (kind,count,data) in [("i2_branches",4*32768usize.div_ceil(6),&branches),
+        ("i2_pending",4*13496usize.div_ceil(10),&pending),
+        ("i2_tail",4*32768usize.div_ceil(6),&branches),
+        ("i2_branches",QUEUE,&branches)] {
+        for _ in 0..count{
+            sink(json!({"at":max,"kind":kind,"connection":3,"session":max,
+                "actual":max,"peer":47805,"first":max,"data":data}));
+            if j.watermark().3{break;}
+            n+=1;
+        }
+        if j.watermark().3{break;}
+    }
+    sink(json!({"kind":"disconnect","at":max}));
+    drop(sink);
+    assert_eq!(j.watermark().1,QUEUE);
+    observed.try_recv().unwrap();
+    resume.send(()).unwrap();
+    assert!(j.seal(max,json!({}),"closed").is_err());
+    let bytes=std::fs::read(path.join("seal")).unwrap();
+    let seal:Value=serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(seal[0]["first_loss"],json!([n+1,max,"relay","queue"]));
+    assert_eq!(seal[0]["lost"],2);
+    assert_eq!(seal[0]["last"],n);
+    assert_eq!(seal[0]["attempted"]["disconnect"],1);
+    println!("W4 stalled prefix {n} bytes {}",seal[0]["bytes_high"]);
+    let mut i=0;
+    for shard in 0..n.div_ceil(SHARD){
+        let name=path.join(format!("{shard:05}.i1"));
+        let mut lines=BufReader::new(File::open(&name).unwrap()).lines().skip(1);
+        while i<n.min((shard+1)*SHARD){
+            i+=1;
+            let row:Value=serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+            assert_eq!(row[0],i);
+        }
+        assert!(lines.next().unwrap().unwrap().starts_with("[\"end\","));
+        assert!(lines.next().is_none());
+        std::fs::remove_file(name).unwrap();
+    }
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
 }

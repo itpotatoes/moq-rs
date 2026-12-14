@@ -108,6 +108,17 @@ impl Reader {
         let link=control.or(self.trace.as_deref());
         let read_at=link.map_or(0,|l|l.now());
         if let Some(link)=link {
+            if let Some(id)=self.stream_id().filter(|_|control.is_none()) {
+                let (action,n,reason)=match &result {
+                    Ok(Some(n))=>("read",*n,"ok"),
+                    Ok(None)=>("eof",0,"fin"),
+                    Err(SessionError::DrainReset)=>("reset",0,"drain"),
+                    Err(_)=>("abort",0,"read_error"),
+                };
+                if let Err(e)=link.i2_raw(id,action,read_at,self.cursor,n,reason){
+                    return (Err(e),read_at);
+                }
+            }
             if matches!(result,Err(SessionError::DrainReset)){
                 if read_at<=link.drain{return (Err(SessionError::RoleViolation),read_at);}
                 link.mark_drain(self.stream_id().unwrap());
@@ -283,4 +294,32 @@ impl Reader {
 
         Ok(self.fill().await?.is_none())
     }
+}
+
+#[cfg(all(test,feature="i1"))]
+#[tokio::test]
+async fn w4_read_return() {
+    use super::wiring::Observer;
+    use std::sync::{Arc,Mutex};
+    let events=Arc::new(Mutex::new(Vec::new()));
+    let log=events.clone();
+    let link=Observer::new(1,||91,Arc::new(move|r|log.lock().unwrap().push(r)))
+        .link(false,Some(0),"127.0.0.1:47801".parse().unwrap(),90).unwrap();
+    link.enable_i2_meter().unwrap();
+    link.i2_raw(3,"accept",91,0,0,"ok").unwrap();
+    let (tx,mut r)=Reader::script(3);
+    r.observe(link.clone());
+    tx.send(Bytes::from_static(b"abc")).await.unwrap();
+    drop(tx);
+    assert_eq!(r.read_chunk(1).await.unwrap().unwrap().len(),1);
+    assert_eq!(r.read_chunk(2).await.unwrap().unwrap().len(),2);
+    assert!(r.done().await.unwrap());
+    link.i2_accept_stop(91,"drain").unwrap();
+    link.i2_ingress_end().unwrap();
+    let e=events.lock().unwrap();
+    let raw:Vec<_>=e.iter().filter(|v|v["kind"]=="i2_raw").collect();
+    assert_eq!(raw.len(),3);
+    assert_eq!(raw[1]["length"],3);
+    assert_eq!(raw[2]["action"],"eof");
+    assert!(e.iter().any(|row|row["kind"]=="i2_accept_stop" && row["actual"]==91 && row["cause"]=="drain"));
 }
