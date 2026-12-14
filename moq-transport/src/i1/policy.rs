@@ -16,15 +16,20 @@ pub(super) struct Selection {
 
 /// Tier IDs 1..=32 in cyclic creation order.
 pub(super) fn select(class: Class, i: usize, occupied: u16, candidate: Option<Eligible>) -> Selection {
-    let fast = matches!(class, Class::Fast);
     let usable = candidate.filter(|r| i - r.index <= 6);
-    let mut reason = match usable {
+    let reason = match usable {
         Some(r) if i - r.index == 3 => "fresh",
         Some(_) => "held",
         None if i < 3 => "startup",
         None if candidate.is_some() => "stale",
         None => "missing",
     };
+    from_version(class,i,occupied,usable,reason)
+}
+
+/// Eligibility and age have already been settled at the refresh.
+pub(super) fn from_version(class: Class, i: usize, occupied: u16, usable: Option<Eligible>, mut reason: &'static str) -> Selection {
+    let fast = matches!(class, Class::Fast);
     let mut layers = Vec::with_capacity(32);
     let mut first = None;
     for k in 0..16 {

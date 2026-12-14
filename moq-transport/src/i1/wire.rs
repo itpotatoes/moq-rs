@@ -106,3 +106,6 @@ impl Reports {
         Ok(Report{run,viewer:peer,j,mask,sample_us,generation_us,read_us:read})
     }
 }
+pub fn i2_namespace(run:u64,reports:bool)->TrackNamespace {
+    TrackNamespace::from_utf8_path(&format!("i2/{run:016x}/{}",if reports {"reports"} else {"media"}))
+}
