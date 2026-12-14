@@ -536,3 +536,44 @@ fn w4_stalled(){
     std::fs::remove_file(path.join("seal")).unwrap();
     std::fs::remove_dir(path).unwrap();
 }
+
+#[test]
+fn i2_concurrent_envelope() {
+    // No drain credit. Feed the real byte packer a simultaneous terminal
+    // snapshot from four sessions, then terminal, gate and churn traffic.
+    let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
+    let mut state=State::<1792>{budget:1536<<20,..Default::default()};
+    let m=u64::MAX;
+    let branches=packed(&[[m;8];6]);
+    let pending=packed(&[[m;5];10]);
+    let order=json!({"at_us":m,"seq":m});
+    let mut push=|mut x:Value,n:usize|{
+        x["at"]=json!(m);
+        for _ in 0..n {state.put(&tx,"relay",2097152,x.clone());}
+    };
+    for c in 0..4{
+        push(json!({"kind":"i2_branches","connection":c,"session":m,"actual":m,"peer":47805,
+                    "lock_order":m,"first":m,"data":branches}),32768usize.div_ceil(6));
+        push(json!({"kind":"i2_pending","connection":c,"session":m,"actual":m,"peer":47805,
+                    "lock_order":m,"data":pending}),13496usize.div_ceil(10));
+        push(json!({"kind":"i2_tail","observer":m,"data":branches}),32768usize.div_ceil(6));
+        push(json!({"kind":"i2_counters","actual":m,"last":m,"data":packed(&[[m;16];2])}),1);
+        push(json!({"kind":"writer_interval","scheduled":m,"actual":m,"classes":vec![vec![m;3];3]}),1);
+        push(json!({"kind":"i2_disposal","observer":m,"rows":32768,"lost":0,"counters":vec![m;16]}),1);
+    }
+    push(json!({"kind":"sub_charge","connection":1,"session":m,"action":"release","id":6722,
+                "group":419,"bytes":262144,"attempt":11816,"order":order,"jobs":11815,"total":100663296}),11816);
+    push(json!({"kind":"sub_fence","id":6722,"cause":"removal","order":order,"track_seq":m}),3360);
+    push(json!({"kind":"sub_task","id":m,"work":"writer","action":"free","count":16383}),16384);
+    push(json!({"kind":"poll_totals","alias":6722,"group":419,"object":0,"session":m,
+                "connection":1,"peer":47805,"bytes":262144,"pending":m,"progress":m}),3*11816);
+    drop(push);
+    let watermark=state.encoded;
+    println!("I2 envelope {} attempted, {} B, {} slots, loss {:?}",state.n,watermark,state.high,state.loss);
+    assert_eq!(state.high,QUEUE);
+    let first=state.loss.clone().expect("stalled envelope must refuse");
+    assert_eq!(first[3],"queue");
+    state.put(&tx,"relay",2097152,json!({"kind":"shutdown","at":m}));
+    assert_eq!(state.encoded,watermark);
+    assert_eq!(state.loss,Some(first));
+}
