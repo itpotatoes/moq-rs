@@ -21,6 +21,9 @@ BUILD = "cargo build --offline --locked --release -p skew-moq-spike --features i
 # The functional slot borrows ONLY the 30-picture input schema. No lifecycle case.
 SLOTS = {"functional": ("lifecycle", "direct"), "direct": ("smoke", "direct"),
          "pressure": ("pressure", "step"), "step": ("smoke", "step")}
+# Allow for binary hashes and replay of all four saved stage journals before B.
+PRESTART_US = 10_000_000
+TEARDOWN_US = 4_000_000  # Includes the guard's 500 ms reap reserve.
 
 
 def a6():
@@ -71,7 +74,7 @@ def qualification(root, expected):
 
 
 def qualify(root):
-    return guard.run(root,"qualify",lambda:_qualify(root))
+    return guard.run(root,"qualify",lambda:_qualify(root),wall_us=guard.WALL_US)
 
 
 def _qualify(root):
@@ -231,10 +234,13 @@ class Children:
 
 
 def launch(root, slot):
-    return guard.run(root,slot,lambda:_launch(root,slot))
+    schedule = limits(SLOTS[slot][0])
+    wall = PRESTART_US + schedule["lead_us"] + schedule["reap_us"] + TEARDOWN_US
+    return guard.run(root,slot,lambda setup:_launch(root,slot,setup),
+                     wall_us=wall,prestart_us=PRESTART_US)
 
 
-def _launch(root, slot):
+def _launch(root, slot, setup):
     old, _, _ = a6()
     build = pin()
     identity = digest(encode(build))
@@ -244,6 +250,8 @@ def _launch(root, slot):
     attempt = budget(root, slot, identity)
     preflight(root,{})
     start = now()
+    if not setup.record(start):
+        return 1
     number = time.time_ns()
     run = f"{number:016x}"
     label = "FUNCTIONAL ONLY" if slot=="functional" else "EXPLORATORY"

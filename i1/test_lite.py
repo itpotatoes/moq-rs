@@ -31,7 +31,7 @@ class Contracts(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.enterContext(patch.object(lite.guard,"run",side_effect=lambda root,action,work:work()))
+        self.enterContext(patch.object(lite.guard,"run",side_effect=self.inline))
         self.enterContext(patch.object(lite.guard,"clear"))
 
     def test_proxy(self):
@@ -329,6 +329,12 @@ class Contracts(unittest.TestCase):
         e.carrier(tag,peer)
         self.assertIn((tag,"socket versus Quinn final counters"),n.gaps)
         self.assertEqual(e.deltas[0]["socket_minus_quinn_tx"],[1,0])
+
+    def inline(self,root,action,work,*,wall_us,prestart_us=None):
+        if prestart_us is None:
+            return work()
+        start=lite.now()
+        return work(lite.guard.Prestart(root/f"guard-{start}.setup",action,start,start+prestart_us))
 
 
 @unittest.skipUnless(RECORDED,"set I1_LITE_RECORDED to the preserved functional directory")
