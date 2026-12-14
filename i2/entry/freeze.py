@@ -38,21 +38,21 @@ def tree(base):
     return h.hexdigest()
 
 
-def sources(root, folders, top, exclude):
+def sources(root, folders, top):
     files = {}
     for name in folders:
         base = root/name
         require(base.is_dir() and not base.is_symlink(), "source folder "+name)
         for p in sorted(base.rglob("*")):
             rel = p.relative_to(root)
-            if SKIP.intersection(rel.parts) or p in exclude:
+            if SKIP.intersection(rel.parts):
                 continue
             require(not p.is_symlink(), "linked source "+rel.as_posix())
             if p.is_file() and p.suffix in SUFFIXES:
                 files[rel.as_posix()] = _file(p)
     for name in top:
         p = root/name
-        if p.exists() and p not in exclude:
+        if p.exists():
             files[name] = _file(p)
     return files
 
@@ -66,15 +66,14 @@ def generate(root, out, *, commands, features, executables, preparations, review
     require(features and all(type(x) is str for x in features), "features")
     record = out.with_name(out.name+".sha256")
     # Outside every scanned folder, so a later regeneration sees the same tree.
-    require(not any(root/f in out.parents or root/f == out for f in folders) and out.name not in top,
-            "inventory inside a scanned folder")
-    exclude = {out, record}
+    require(not any(root/f in out.parents or root/f == out for f in folders) and out.name not in top
+            and record.name not in top, "inventory inside a scanned folder")
     binaries = {}
     for name, p in sorted(executables.items()):
         p = Path(p)
         require(p.is_absolute() and p.resolve() == p and os.access(p, os.X_OK), "executable "+name)
         binaries[name] = dict(path=str(p), sha256=_file(p))
-    doc = dict(version=VERSION, root=str(root), files=sources(root, folders, top, exclude),
+    doc = dict(version=VERSION, root=str(root), files=sources(root, folders, top),
                executables=binaries,
                preparations={k: dict(path=str(v), tree=tree(v)) for k, v in sorted(preparations.items())},
                reviews={k: dict(path=str(v), sha256=_file(Path(v))) for k, v in sorted(reviews.items())},

@@ -76,6 +76,41 @@ class Authority(unittest.TestCase):
         self.assertFalse((self.root/"authority"/"consumed").exists())
 
 
+class InProcess(unittest.TestCase):
+    """The same entry imported in process, so source overlays reach it."""
+    def call(self, argv):
+        import contextlib
+        import importlib
+        import io
+        sys.path.insert(0, str(REPO))
+        try:
+            run = importlib.import_module("i2_run")
+        finally:
+            sys.path.remove(str(REPO))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = run.main(argv)
+        return rc, err.getvalue()
+
+    def test_refusals(self):
+        tmp = root()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.assertEqual(self.call([])[0], 2)
+        series = cursor.Series(str(tmp/"series"), "11"*32, "22"*32, "33"*32,
+                               __import__("i1.common", fromlist=["digest"]).digest(encode(order.document())))
+        cursor.Cursor(series).initialize()
+        sha = authority.record(Path(series.root), grant(series_id=series.stable_id, not_after_us=2**63))
+        args = ["readiness_row", "--root", series.root, "--authorization", sha, "--inputs", INPUTS,
+                "--target", "row-3", "--attempt", "1"]
+        rc, err = self.call(args)
+        self.assertEqual(rc, 2)
+        self.assertIn("live dispatch is not bound", err)
+        rc, err = self.call(args[:-1]+["2"])
+        self.assertEqual(rc, 2)
+        self.assertIn("authorization scope", err)
+        self.assertFalse((Path(series.root)/"authority"/"consumed").exists())
+
+
 class Entry(unittest.TestCase):
     """The default entry refuses with and without arguments and creates nothing."""
     def run_entry(self, *args, cwd):

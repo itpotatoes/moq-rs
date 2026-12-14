@@ -58,7 +58,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual(grid, [0, 100_000, 200_000, 300_000])
         self.assertTrue(all(r[0]["valid"] for r in rows))
         begin = next(r for r in journal(directory) if r[2] == "begin")
-        self.assertGreater(begin[1], d.B+100_000)
+        self.assertTrue(begin[1] > d.B+100_000)
         self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), d.duration)
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.verdict, overall.next_action, overall.permitted), ("CLEAN", "review", True))
@@ -71,8 +71,7 @@ class Attempts(unittest.TestCase):
         self.assertFalse((directory/"release.staged").exists())
         self.assertEqual(load(directory/"v2.closed")["cause"], "withheld")
         stop = next(r for r in journal(directory) if r[2] == "stop")
-        self.assertGreater(stop[1], d.ready)
-        self.assertLessEqual(stop[1], d.publish_from)
+        self.assertTrue(d.ready < stop[1] <= d.publish_from)
 
     def test_crash_setup(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
@@ -118,12 +117,11 @@ class Attempts(unittest.TestCase):
         rows = journal(directory)
         own = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v1")
         self.assertEqual(own[4]["status"], -int(signal.SIGALRM))
-        self.assertGreaterEqual(own[1], d.watchdog)
+        self.assertTrue(own[1] >= d.watchdog)
         signals = [(r[1], r[4]["sig"]) for r in rows if r[2] == "signal" and r[4]["role"] == "v2"]
         self.assertEqual([sig for _, sig in signals], [int(signal.SIGTERM), int(signal.SIGKILL)])
-        self.assertGreaterEqual(signals[0][0], d.watchdog)
-        self.assertGreaterEqual(signals[1][0], d.stop)
-        self.assertLess(signals[1][0], d.reap)
+        self.assertTrue(d.watchdog <= signals[0][0] < d.stop)
+        self.assertTrue(d.stop <= signals[1][0] < d.reap)
         exit_ = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v2")
         self.assertEqual(exit_[4]["status"], -9)
         self.assertEqual(audit.facts.entry, "yes")
@@ -148,13 +146,37 @@ class Attempts(unittest.TestCase):
                                           command=s.command, series_root=series, precheck=s.quota, ports=(),
                                           gauge=Lossy(directory))
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
-        self.assertEqual(end["stop"]["due"], d.B+500_000)
+        self.assertTrue(end["stop"]["due"] == d.B+500_000)
         self.assertFalse(end["clean"])
         self.assertTrue((directory/"withheld").exists())
         f = audit.facts
         self.assertEqual(f.entry, "no")
         self.assertFalse(f.ordinary_cause)
         self.assertIn(("guard", end["stop"]["at"], "fault", "safety stop"), audit.issues.rows)
+
+    def test_safety_after_release(self):
+        class Late(supervisor.Gauge):
+            n = 0
+
+            def read(self):
+                row = super().read()
+                Late.n += 1
+                row["loss"] = Late.n > 197          # first bad bin at B+19.7 s
+                return row
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
+                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
+                                          gauge=Late(directory))
+        rows = journal(directory)
+        terms = [r[1] for r in rows if r[2] == "signal" and r[4]["sig"] == int(signal.SIGTERM)]
+        self.assertTrue(terms and all(t < d.t0 for t in terms))
+        self.assertEqual(sorted({r[4]["status"] for r in rows if r[2] == "exit"}), [-int(signal.SIGTERM)])
+        self.assertEqual(audit.facts.entry, "yes")
+        self.assertFalse(end["clean"])
+        self.assertFalse(any((directory/(r+".end")).exists() for r in ("relay", "shared", "v0", "v1", "v2")))
 
     def test_unsealed_exit(self):
         directory, att, d, audit, end = self.run_attempt(

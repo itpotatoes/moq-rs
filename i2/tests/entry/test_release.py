@@ -9,7 +9,10 @@ from i1.common import digest, encode
 from i1.launch import load
 from i1.records import Recorder
 from i2 import plan
-from i2.entry import authority, release, timeline
+from unittest import mock
+
+from i1.launch import immutable
+from i2.entry import authority, release, setup, timeline
 from i2.entry.release import GRANT, Interlock, keys, sessions
 from i2.tests.entry.support import Clock, FULL, LIFE, PRESSURE, RUN, SUB, root
 
@@ -50,6 +53,15 @@ class Base(unittest.TestCase):
 
 
 class Release(Base):
+    def test_offset_cross_check(self):
+        with mock.patch.dict(timeline.TABLE, lifecycle=(1_450_000, 1_700_000, 4_000_000, 6_000_000,
+                                                        8_000_000, 10_000_000, 12_000_001)):
+            with self.assertRaisesRegex(ValueError, "offset table"):
+                timeline.deadlines(LIFE, B)
+        with mock.patch.object(timeline, "OBSERVE_US", 19_750_001):
+            with self.assertRaisesRegex(ValueError, "release offsets"):
+                timeline.deadlines(LIFE, B)
+
     def test_offsets(self):
         for slot, rel in ((LIFE, timeline.TABLE["lifecycle"]), (PRESSURE, timeline.TABLE["pressure"]),
                           (FULL, timeline.TABLE["concurrent"])):
@@ -246,6 +258,83 @@ class Release(Base):
         self.assertEqual(load(self.dir/"v0.closed")["generated"], 0)
         self.log.close(self.clock(), {})
         self.assertIs(release.publication(self.lock, Issues()), False)
+
+
+class Audit(Base):
+    """Setup-cause reconstruction from primary evidence only (no attempt.json)."""
+    def journal(self, stop, roles=None):
+        for i, role in enumerate(roles or self.lock.roles, 1):
+            self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
+        for i, role in enumerate(roles or self.lock.roles, 1):
+            self.log.put(self.d.ready+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i, status=0,
+                         cpu_us=1, rss_B=1)
+        if stop:
+            self.log.put(self.d.ready+50, "stop", "launcher", error=stop)
+
+    def guard(self, **kw):
+        doc = dict(reason="exit", status=1, reaped=[], clean=True, sampler=True, stop=None, B=B,
+                   end=self.d.reap, reap=self.d.reap)
+        doc.update(kw)
+        immutable(self.dir/"guard.end", doc)
+
+    def withheld(self, missing=()):
+        self.clock.t = self.d.ready
+        for role in self.lock.roles:
+            if role not in missing:
+                g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+                self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
+        self.clock.t = self.d.ready+10
+        self.lock.withhold()
+        for role in self.lock.roles:
+            self.lock.close_generator(role, "withheld", 0)
+
+    def test_concordant_cause(self):
+        self.withheld(missing=("v2",))
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        f = setup.reconstruct(self.lock, self.series).facts
+        self.assertTrue(f.retry_evidence)
+
+    def test_discordant_cause(self):
+        self.withheld()
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertFalse(audit.facts.ordinary_cause)
+        self.assertIn(("launcher", None, "gap", "unproved setup cause"), audit.issues.rows)
+
+    def test_possible_release(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        live = iter([True]*len(self.lock.roles)+[False]*len(self.lock.roles))
+        with self.assertRaisesRegex(ValueError, "late commit"):
+            self.lock.commit(refs, lambda r: next(live), self.log, lambda: {})
+        self.journal(None)
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        f = setup.reconstruct(self.lock, self.series).facts
+        self.assertEqual((f.entry, f.possible_release, f.retry_evidence), ("unknown", True, False))
+
+    def test_vetoed_withholding(self):
+        self.withheld(missing=("v2",))
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        authority.veto(self.series, "student veto", "student", self.clock)
+        f = setup.reconstruct(self.lock, self.series).facts
+        self.assertTrue(f.veto)
+        self.assertFalse(f.retry_evidence)
+
+    def test_orphan_reap(self):
+        self.withheld(missing=("v2",))
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard(reaped=[[4242, -9]], clean=False)
+        f = setup.reconstruct(self.lock, self.series).facts
+        self.assertFalse(f.reaped)
+        self.assertFalse(f.retry_evidence)
 
 
 class Veto(unittest.TestCase):

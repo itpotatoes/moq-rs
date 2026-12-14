@@ -158,9 +158,12 @@ class Launcher:
     def released(self):
         return self.lock.release.exists() or self.lock.staged.exists()
 
-    def finish(self, release):
-        """Normal close: never cut writes before the child watchdog."""
-        stages = ((self.d.watchdog, signal.SIGTERM), (self.d.stop, signal.SIGKILL))
+    def finish(self, release, hurry=False):
+        """Normal close never cuts writes before the child watchdog. A safety stop
+        after release stops participants at once, then kills after the grace."""
+        t = self.clock()
+        stages = (((t, signal.SIGTERM), (min(t+GRACE_US, self.d.stop), signal.SIGKILL)) if hurry else
+                  ((self.d.watchdog, signal.SIGTERM), (self.d.stop, signal.SIGKILL)))
         sent = set()
         while any(c.status is None for c in self.children.values()) and self.clock() < self.d.reap:
             self.poll()
@@ -232,7 +235,7 @@ class Launcher:
             if not self.released():
                 self.abort()
             else:
-                self.finish(release)
+                self.finish(release, hurry=isinstance(exc, Stop))
         finally:
             for role in roles:
                 if role not in self.spawned:

@@ -64,6 +64,15 @@ class Progression(unittest.TestCase):
             d = progression.overall(a, recs, replace(RETRY, **{field: False}))
             self.assertEqual((d.next_action, d.permitted), ("stop", False), field)
 
+    def test_forged_third_retry(self):
+        a = attempt(3)
+        forged = {scope(): c.Disposition(scope(), (), "no", "verified", "NA", (), (), (), "SETUP_RETRY",
+                                         "SETUP_RETRY", "review_setup_retry", False)}
+        d = progression.overall(a, forged, RETRY)
+        self.assertEqual((d.next_action, d.permitted), ("stop", False))
+        d = progression.overall(attempt(2), forged, RETRY)
+        self.assertEqual((d.next_action, d.permitted), ("retry", True))
+
     def test_lifecycle_once(self):
         a = attempt(1, slot=order.MEDIA_READINESS[0])
         d = progression.overall(a, recommend(a, RETRY), RETRY)
