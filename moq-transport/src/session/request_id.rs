@@ -82,7 +82,7 @@ impl RequestId {
         let send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
         let recv = self.inner.recv.lock().map_err(|_| SessionError::Internal)?;
         link.event(serde_json::json!({"kind":"limits","local":recv.our_max,"peer_limit":send.peer_max}));
-        if (send.peer_max,recv.our_max)!=(100,100) { return Err(SessionError::TooManyRequests); }
+        if (send.peer_max,recv.our_max)!=(link.request_limit(),link.request_limit()) { return Err(SessionError::TooManyRequests); }
         self.inner.link.set(link).map_err(|_|SessionError::Duplicate)
     }
     #[cfg(feature = "i1")]
@@ -212,6 +212,10 @@ impl RequestId {
     pub fn apply_max_request_id(&self, msg: &MaxRequestId) -> Result<(), SessionError> {
         let mut send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
 
+        #[cfg(feature = "i1")]
+        if self.link().is_some_and(|l|l.request_limit()==8192) {
+            return Err(SessionError::RoleViolation);
+        }
         if msg.request_id <= send.peer_max {
             return Err(SessionError::ProtocolViolation(
                 "MAX_REQUEST_ID must be strictly increasing".to_string(),

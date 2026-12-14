@@ -2,6 +2,7 @@
 //! both external handles and both IO handles. No process-global "current peer".
 use super::*;
 mod output;
+pub mod sub;
 mod meter;
 mod interlock;
 pub use output::lengths;
@@ -16,12 +17,12 @@ pub(super) const DRAIN_RESET:u32=0x10d;
 pub type Sink=Arc<dyn Fn(Value)+Send+Sync>;
 pub struct Observer {
     pub run:u64, pub clock:fn()->u64,pub sink:Sink,
-    tracks:Mutex<Vec<Arc<Track>>>, peers:Mutex<BTreeSet<Option<u8>>>,
+    tracks:Mutex<Vec<Arc<Track>>>, identities:Mutex<BTreeSet<(u64,u64)>>, peers:Mutex<BTreeSet<Option<u8>>>,
 }
 impl Observer {
     pub fn new(run:u64,clock:fn()->u64,sink:Sink)->Arc<Self>{
         raw::ConnectionStats::i1_clock(clock);
-        Arc::new(Self{run,clock,sink,tracks:Default::default(),peers:Default::default()})
+        Arc::new(Self{run,clock,sink,tracks:Default::default(),identities:Default::default(),peers:Default::default()})
     }
     fn incarnation(&self,track:&Arc<Track>)->Result<usize>{
         let mut t=self.tracks.lock().unwrap();
@@ -32,7 +33,7 @@ impl Observer {
     pub fn link(self:&Arc<Self>,relay:bool,viewer:Option<u8>,peer:SocketAddr,drain:u64)->Result<Arc<Link>> {
         if peer.ip()!=std::net::Ipv4Addr::LOCALHOST || peer.port()==0 || viewer.is_some_and(|v|v>2) ||
            !self.peers.lock().unwrap().insert(viewer){return Err(SessionError::RoleViolation);}
-        Ok(Arc::new(Link{observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
+        Ok(Arc::new(Link{i2:OnceLock::new(),observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
@@ -83,6 +84,7 @@ pub(super) struct Receiver{
     pub validated:bool,pub life:Lifetime, pub track:Arc<Track>, pub incarnation:usize, pub report:bool
 }
 pub struct Link{
+    i2:OnceLock<sub::Port>,
     pub observer:Arc<Observer>,pub relay:bool,pub viewer:Option<u8>,pub session:u64,
     since:u64,counts:Mutex<(u64,u64)>,interlock:OnceLock<interlock::Binding>,
     catalogue:OnceLock<Arc<crate::i1::fanout::Table>>,
@@ -173,7 +175,7 @@ impl Link {
         let wt=web_transport::Session::from(native.clone());
         let state=native.congestion_state().into_any();
         let cc=if state.is::<raw::congestion::Bbr>() {"bbr"} else if state.is::<raw::congestion::Cubic>() {"cubic"} else {"unknown"};
-        let cfg=SessionConfig{max_request_id:100,data_priority_mapping:DataPriorityMapping::MoqtV2,
+        let cfg=SessionConfig{max_request_id:self.request_limit(),data_priority_mapping:DataPriorityMapping::MoqtV2,
             handoff_limit:None,publisher_delivery_timeouts:vec![]};
         self.event(json!({"kind":"connection","path":wt.url().path(),"protocol":wt.protocol(),
             "remote":native.remote_address().to_string(),"cc":cc,"cid":native.stable_id(),
@@ -198,7 +200,8 @@ impl Link {
         let hex:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
         let done=if let Message::PublishDone(d)=msg {Some((d.id,d.stream_count,d.status_code))}else{None};
         self.event(json!({"kind":"control","stage":stage,"name":msg.name(),"hex":hex,"encodable":ok,"done":done}));
-        if !ok || matches!(msg,Message::RequestError(_)|Message::Unsubscribe(_)|Message::PublishDone(_)|
+        let local=self.sub_control(msg);
+        if !ok || !local && matches!(msg,Message::RequestError(_)|Message::Unsubscribe(_)|Message::PublishDone(_)|
             Message::PublishNamespaceDone(_)|Message::PublishNamespaceCancel(_)|Message::GoAway(_)){
             self.revoke(msg.name());
         }
@@ -207,25 +210,31 @@ impl Link {
         let from_client=self.relay==incoming;
         match msg {
             Message::PublishNamespace(m) if from_client && self.viewer.is_none() && m.id==0 &&
-                m.track_namespace==wire::namespace(self.observer.run,false)=>{},
+                m.track_namespace==self.namespace(false)=>{},
+            Message::Subscribe(m) if self.dynamic().is_some() && m.id!=0=>{
+                if !from_client || m.track_namespace!=self.namespace(false){return Err(SessionError::RoleViolation);}
+                self.dynamic().unwrap().decode(m)?;
+            }
             Message::Subscribe(m)=>{
                 let t=wire::tier(m.track_name.as_ref()).map_err(|_|SessionError::RoleViolation)?;
-                if from_client!=self.viewer.is_some() || m.id!=t as u64*2+(!from_client as u64) ||
-                    m.track_namespace!=wire::namespace(self.observer.run,false) || !m.params.forward()?.unwrap_or(true)
+                if self.dynamic().is_some() && t!=0 || from_client!=self.viewer.is_some() || m.id!=t as u64*2+(!from_client as u64) ||
+                    m.track_namespace!=self.namespace(false) || !m.params.forward()?.unwrap_or(true)
                     || m.params.delivery_timeout()?.is_some() || m.params.subscription_filter()?.is_some()
                     || m.params.subscriber_priority()?.unwrap_or(128)!=128 ||
                     !matches!(m.params.group_order()?,None|Some(message::GroupOrder::Publisher)){return Err(SessionError::RoleViolation);}
             }
             Message::Publish(m)=>{
                 let v=self.viewer.ok_or(SessionError::RoleViolation)?;
-                if !from_client || m.id!=66 || m.track_alias!=66 || m.track_namespace!=wire::namespace(self.observer.run,true) ||
+                if !from_client || m.id!=self.report_alias() || m.track_alias!=self.report_alias() || m.track_namespace!=self.namespace(true) ||
                     m.track_name.as_ref()!=format!("view.v{v}").as_bytes() || !m.track_extensions.is_empty() ||
                     m.params.forward()?!=Some(true) || m.params.delivery_timeout()?.is_some(){return Err(SessionError::RoleViolation);}
             }
-            Message::PublishOk(m) if self.viewer.is_some() && !from_client && m.id==66 && m.params.forward()?==Some(true)=>{},
-            Message::SubscribeOk(m) if from_client==self.viewer.is_none() && m.id==m.track_alias && m.id<=65 &&
+            Message::PublishOk(m) if self.viewer.is_some() && !from_client && m.id==self.report_alias() && m.params.forward()?==Some(true)=>{},
+            Message::SubscribeOk(m) if from_client==self.viewer.is_none() && m.id==m.track_alias && (if self.dynamic().is_some(){m.id%2==0 && m.id<=6722 && m.id!=18}else{m.id<=65}) &&
                 m.params.delivery_timeout()?.is_none()=>{},
             Message::RequestOk(m) if self.viewer.is_none() && m.id==0 && !from_client=>{},
+            Message::Unsubscribe(_) if self.sub_control(msg) && !from_client=>return Err(SessionError::RoleViolation),
+            Message::PublishDone(_)|Message::RequestError(_) if self.sub_control(msg) && from_client=>return Err(SessionError::RoleViolation),
             Message::PublishDone(_)|Message::RequestError(_)|Message::Unsubscribe(_)|
             Message::PublishNamespaceDone(_)|Message::PublishNamespaceCancel(_)|Message::RequestsBlocked(_)=>{},
             _=>return Err(SessionError::RoleViolation),
@@ -233,7 +242,13 @@ impl Link {
         Ok(())
     }
     pub(super) fn bind(&self,id:u64,track:&Arc<Track>,incoming:bool,report:bool)->Result<()>{
-        let inc=self.observer.incarnation(track)?;
+        let inc=if self.i2.get().is_some(){
+            let mut history=self.observer.identities.lock().unwrap();
+            if history.len()>=16384{return Err(SessionError::TooManyRequests);}
+            if !history.insert((self.session,id)){return Err(SessionError::Duplicate);}
+            // Nonzero, session-scoped and identical at the two endpoints.
+            id as usize+1
+        }else{self.observer.incarnation(track)?};
         if incoming {
             let mut rx=self.rx.lock().unwrap();
             if rx.contains_key(&id)||rx.values().any(|r|Arc::ptr_eq(track,&r.track)){return Err(SessionError::Duplicate);}
@@ -302,17 +317,17 @@ impl Link {
         let mut params=KeyValuePairs::default();params.set_forward(true);
         let mut published=p.publish(reader,params).await?;
         published.ok().await?;
-        if published.id!=66{return Err(SessionError::InvalidRequestId);}
+        if published.id!=self.report_alias(){return Err(SessionError::InvalidRequestId);}
         Ok(published)
     }
     pub fn accept_reports(&self,mut handle:PublishReceived)->Result<(PublishReceived,TrackReader)>{
         let v=self.viewer.ok_or(SessionError::RoleViolation)?;
-        if !self.relay || handle.track_alias()!=66 || !handle.initial_forward() ||
-           handle.namespace()!=&wire::namespace(self.observer.run,true) || handle.name().as_ref()!=format!("view.v{v}").as_bytes() {
+        if !self.relay || handle.track_alias()!=self.report_alias() || !handle.initial_forward() ||
+           handle.namespace()!=&self.namespace(true) || handle.name().as_ref()!=format!("view.v{v}").as_bytes() {
             return Err(SessionError::RoleViolation);
         }
         let reader=handle.take_reader()?;
-        self.bind(66,&reader.info,true,true)?;
+        self.bind(self.report_alias(),&reader.info,true,true)?;
         handle.accept(true)?;
         Ok((handle,reader))
     }
@@ -345,13 +360,13 @@ impl Link {
             count+=1;
         }
         if groups.next().await?.is_some(){return Err(SessionError::Duplicate);}
-        let done=self.rx.lock().unwrap()[&66].life.done;
+        let done=self.rx.lock().unwrap()[&self.report_alias()].life.done;
         let drain_stream=self.report_drain();
         self.event(json!({"kind":"report_suffix","received":count,"expected":n,"done":done,"drain_stream":drain_stream}));
         if let Some((_,code))=done {
             match code {
                 2=>{},
-                3 if self.rx.lock().unwrap()[&66].life.cancelled=>return Err(SessionError::Serve(crate::serve::ServeError::Cancel)),
+                3 if self.rx.lock().unwrap()[&self.report_alias()].life.cancelled=>return Err(SessionError::Serve(crate::serve::ServeError::Cancel)),
                 5=>return Err(SessionError::ProtocolViolation("expired".into())),
                 18=>return Err(SessionError::ProtocolViolation("invalid content".into())),
                 _=>return Err(SessionError::ProtocolViolation(format!("unexpected Done {code}"))),
@@ -360,7 +375,7 @@ impl Link {
         if count!=n && drain_stream.is_none() && done.is_none_or(|(_,code)|code==message::PublishDoneCode::TrackEnded as u64) {
             return Err(SessionError::ProtocolViolation("short report stream".into()));
         }
-        self.drained(66)?;
+        self.drained(self.report_alias())?;
         Ok(count)
     }
 }
@@ -408,7 +423,7 @@ impl Link{
     fn report_drain(&self)->Option<u64>{
         let rx=self.rx.lock().unwrap();
         let ids=self.drain_ids.lock().unwrap();
-        rx.get(&66)?.life.ids.intersection(&ids).next().copied()
+        rx.get(&self.report_alias())?.life.ids.intersection(&ids).next().copied()
     }
     async fn wait(signal:&tokio::sync::watch::Sender<bool>){
         let _=signal.subscribe().wait_for(|v|*v).await;

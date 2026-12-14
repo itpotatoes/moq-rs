@@ -66,6 +66,8 @@ impl Output {
     fn poll_live<T>(&mut self,stage:Stage,offered:usize,waker:Option<std::task::Waker>,op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
         let link=self.link.clone();
         let mut result=Poll::Pending;
+        let alias=self.alias;
+        let key=self.key;
         let drive=|start,meter:&mut super::meter::Meter|{
             let poll=meter.poll_id();
             let live=link.live() && link.native().is_ok_and(|s|s.close_reason().is_none())
@@ -102,7 +104,13 @@ impl Output {
             if stage!=Stage::Open{self.offset+=accepted;}
             (accepted,end)
         };
-        if let (Some(key),Some(gate))=(self.key,link.gate.get()){
+        if let Some(key)=key.filter(|_|link.dynamic().is_some() && link.relay) {
+            let issued=link.sub_poll(alias,key,waker,|order|{
+                let mut meter_guard=link.meter.lock().unwrap();
+                drive(order.at_us,&mut meter_guard)
+            });
+            if let Err(e)=issued{return Poll::Ready(Err(e));}
+        }else if let (Some(key),Some(gate))=(self.key,link.gate.get()){
             let issued=gate.with(|s|{
                 let mut meter=link.meter.lock().unwrap();
                 let start=link.now();
@@ -204,7 +212,11 @@ impl Link{
     async fn write_group(self:&Arc<Self>,header:data::SubgroupHeader,mut group:serve::SubgroupReader,
         first:serve::SubgroupObjectReader)->Result<()> {
         let alias=header.track_alias;
-        let report=alias==66 && self.viewer.is_some() && !self.relay;
+        let report=self.viewer.is_some() && !self.relay && alias==self.report_alias();
+        if report && (group.track.namespace!=self.namespace(true) ||
+            group.track.name.as_ref()!=format!("view.v{}",self.viewer.unwrap()).as_bytes()) {
+            return Err(SessionError::RoleViolation);
+        }
         let tier=if report {0}else{wire::tier(group.track.name.as_ref()).map_err(|_|SessionError::RoleViolation)?};
         let priority=(tier!=0) as u8;
         if group.priority!=priority || group.subgroup_id!=0 || tier==0 && group.group_id!=0 {return Err(SessionError::RoleViolation);}
@@ -256,7 +268,9 @@ impl Link{
             out.ordinal+=1;
             next=group.next().await?;
         }
-        out.finish()
+        if let Some(key)=out.key.filter(|_|self.dynamic().is_some() && self.relay) {
+            self.sub_poll(alias,key,None,|_|out.finish())?
+        }else{out.finish()}
     }
 }
 

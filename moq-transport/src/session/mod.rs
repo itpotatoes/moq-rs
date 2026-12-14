@@ -1012,6 +1012,16 @@ impl Session {
                 request_id.validate_incoming(id)?;
             }
 
+            #[cfg(feature="i1")]
+            if let Some(l)=request_id.link().filter(|l| l.sub_control(&msg) && l.relay) {
+                let sender=publisher.as_mut().ok_or(SessionError::RoleViolation)?;
+                match &msg {
+                    Message::Subscribe(m)=>sender.send_message(l.install_sub(m)?)?,
+                    Message::Unsubscribe(m)=>sender.send_message(l.remove_sub(m.id)?)?,
+                    _=>return Err(SessionError::RoleViolation),
+                }
+                continue;
+            }
             let msg = match msg {
                 Message::RequestOk(msg) => {
                     Self::recv_request_ok(&pending_requests, &mut publisher, msg)?;

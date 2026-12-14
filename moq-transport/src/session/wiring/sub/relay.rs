@@ -1,0 +1,302 @@
+use super::*;
+use crate::{coding::ReasonPhrase, data, serve::{Subgroup,Subgroups,SubgroupsReader,SubgroupsWriter}};
+use bytes::Bytes;
+use std::task::Waker;
+
+#[derive(Default)]
+pub(super) struct Relay {
+    tracks:BTreeMap<u8,Serving>,
+    readers:BTreeMap<u64,ReaderState>,
+    joins:BTreeMap<usize,Join>,
+    ready:VecDeque<Work>,
+    jobs:BTreeMap<(u64,usize),Charge>,
+    outstanding:usize,
+    attempt:u64,
+}
+
+#[derive(Default)]
+struct Join { catalogue:bool, anchor:bool, latched:bool }
+
+struct Serving {
+    writer: SubgroupsWriter,
+    reader: SubgroupsReader,
+    groups:BTreeMap<usize,Publication>,
+    active:Option<u64>,
+    seq:u64,
+}
+
+enum Publication {
+    Registered,
+    Empty(serve::SubgroupWriter),
+    Visible(serve::SubgroupObjectWriter),
+    Complete,
+    Validated,
+}
+impl Publication {
+    fn visible(&self)->bool{!matches!(self,Self::Registered|Self::Empty(_))}
+}
+
+struct ReaderState {
+    tier:u8,
+    filter:DeliveryFilter,
+    install:Order,
+    fence:Option<Order>,
+    admitted:BTreeSet<usize>,
+}
+
+pub(super) struct Work { id:u64, key:Key, group:serve::SubgroupReader }
+struct Charge {attempt:u64, bytes:usize, waker:Option<Waker>}
+
+impl Serving {
+    fn new(l:&Link,tier:u8)->Self{
+        let track=Arc::new(Track::new(l.namespace(false),wire::media_name(tier)));
+        let (writer,reader)=Subgroups{track}.produce();
+        Self{writer,reader,groups:Default::default(),active:None,seq:0}
+    }
+    fn high(&self)->Option<Location> {self.reader.latest().map(|(g,o)|Location::new(g,o))}
+    fn next(&mut self)->u64 {self.seq+=1;self.seq}
+}
+fn location(loc:Option<Location>)->Option<(u64,u64)>{loc.map(|p|(p.group_id,p.object_id))}
+
+impl Relay {
+    fn permitted(&self,id:u64,(i,t):Key)->bool {
+        self.readers.get(&id).is_some_and(|r|r.tier==t && r.fence.is_none() &&
+            r.filter.allows(i as u64,0) && r.admitted.contains(&i)) &&
+            self.jobs.contains_key(&(id,i))
+    }
+    fn release(&mut self,l:&Link,id:u64,i:usize,order:Order)->Result<()>{
+        let c=self.jobs.remove(&(id,i)).ok_or(SessionError::Internal)?;
+        self.outstanding-=c.bytes;
+        l.event(json!({"kind":"sub_charge","action":"release","id":id,"group":i,
+            "attempt":c.attempt,"bytes":c.bytes,"order":order,"jobs":self.jobs.len(),"total":self.outstanding}));
+        Ok(())
+    }
+}
+
+impl State {
+    // Called inside the same transition that completed the last prerequisite.
+    // History is per reader, deliberately never a logical replay suppressor.
+    fn admit(&mut self,l:&Link,(i,t):Key)->Result<()>{
+        let r=&mut self.relay;
+        let Some(track)=r.tracks.get(&t) else{return Ok(())};
+        let Some(id)=track.active else{return Ok(())};
+        let reader=r.readers.get(&id).ok_or(SessionError::Internal)?;
+        if !matches!(track.groups.get(&i),Some(Publication::Validated)) ||
+            !r.joins.get(&i).is_some_and(|j|j.latched) || reader.fence.is_some() ||
+            !reader.filter.allows(i as u64,0) || reader.admitted.contains(&i) || !l.live() {
+            return Ok(());
+        }
+        let group=track.reader.retained_visual(i as u64).ok_or(SessionError::Internal)?;
+        let n=l.visual_size((i,t))?;
+        let order=self.stamp(l)?;
+        if order.at_us>l.drain || order.at_us<g(l.t0(),i){return Ok(());}
+        let r=&mut self.relay;
+        if r.jobs.len()>=11816 || r.outstanding+n>96*1024*1024{return Err(SessionError::TooManyRequests);}
+        l.offer((id,i as u64,0),"visual",n,None)?;
+        let reader=r.readers.get_mut(&id).unwrap();
+        reader.admitted.insert(i);
+        r.attempt+=1;
+        let attempt=r.attempt;
+        r.outstanding+=n;
+        r.jobs.insert((id,i),Charge{attempt,bytes:n,waker:None});
+        r.ready.push_back(Work{id,key:(i,t),group});
+        l.event(json!({"kind":"sub_offer","state":"offered","id":id,"group":i,"tier":t,"order":order}));
+        l.event(json!({"kind":"sub_admission","id":id,"key":[i,t],"attempt":attempt,"install":reader.install,"order":order}));
+        l.event(json!({"kind":"sub_charge","action":"acquire","id":id,"group":i,"attempt":attempt,
+            "bytes":n,"order":order,"jobs":r.jobs.len(),"total":r.outstanding}));
+        l.port(true)?.ready.notify_one();
+        Ok(())
+    }
+
+    fn withdraw(&mut self,l:&Link,id:u64,cause:&str)->Result<u64>{
+        let order=self.stamp(l)?;
+        let r=&mut self.relay;
+        let reader=r.readers.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        if reader.fence.is_some(){return Err(SessionError::Duplicate);}
+        reader.fence=Some(order);
+        let track=r.tracks.get_mut(&reader.tier).unwrap();
+        if track.active.take()!=Some(id){return Err(SessionError::Internal);}
+        l.event(json!({"kind":"sub_fence","id":id,"cause":cause,"track_seq":track.next(),"order":order}));
+        let count=l.finish_binding(id);
+        let mut removed=Vec::new();
+        r.ready.retain(|w|{if w.id==id {removed.push(w.key.0);false}else{true}});
+        for i in removed {r.release(l,id,i,order)?;}
+        for (_,job) in r.jobs.range_mut((id,0)..=(id,usize::MAX)){
+            if let Some(w)=job.waker.take(){w.wake();}
+        }
+        Ok(count)
+    }
+}
+
+impl Link {
+    fn visual_size(&self,key:Key)->Result<usize>{
+        self.catalogue.get().and_then(|c|c.get(&key)).copied().ok_or(SessionError::WrongSize)
+    }
+
+    /// The actual decoded SUBSCRIBE handler. LargestObject has no target
+    /// field on the wire. Join its viewer target by request in replay.
+    pub(in crate::session) fn install_sub(&self,m:&message::Subscribe)->Result<message::SubscribeOk>{
+        let p=self.port(true)?;
+        let start=p.start.unwrap();
+        let (tier,info)=start.decode(m)?;
+        if m.track_namespace!=self.namespace(false){return Err(SessionError::RoleViolation);}
+        let mut s=p.state.lock().unwrap();
+        if s.relay.readers.contains_key(&m.id){return Err(SessionError::Duplicate);}
+        let track=s.relay.tracks.entry(tier).or_insert_with(||Serving::new(self,tier));
+        if track.active.is_some(){return Err(SessionError::Duplicate);}
+        let high=track.high();
+        let filter=info.delivery_filter(high);
+        let mut params=KeyValuePairs::default();
+        if let Some(loc)=high {params.set_largest_object(loc)?;}
+        let (available,skipped):(Vec<_>,Vec<_>)=track.groups.iter().filter(|(_,v)|v.visible())
+            .map(|(&i,_)|i).partition(|&i|filter.allows(i as u64,0));
+        self.bind(m.id,&track.reader.info,false,false)?;
+        let order=s.stamp(self)?;
+        let r=&mut s.relay;
+        let track=r.tracks.get_mut(&tier).unwrap();
+        track.active=Some(m.id);
+        r.readers.insert(m.id,ReaderState{tier,filter,install:order,fence:None,admitted:Default::default()});
+        self.event(json!({"kind":"sub_install","id":m.id,"tier":tier,"start":start,
+            "requested":location(info.start_location),"high":location(high),"lower":location(filter.start_location),
+            "track_seq":track.next(),"order":order,"available":available,"skipped":skipped}));
+        for i in available {s.admit(self,(i,tier))?;}
+        Ok(message::SubscribeOk{id:m.id,track_alias:m.id,params,track_extensions:Default::default()})
+    }
+
+    pub(in crate::session) fn remove_sub(&self,id:u64)->Result<message::PublishDone>{
+        let count=self.port(true)?.state.lock().unwrap().withdraw(self,id,"removal")?;
+        Ok(message::PublishDone{id,stream_count:count,status_code:message::PublishDoneCode::SubscriptionEnded.into(),
+            reason:ReasonPhrase("unsubscribed".into())})
+    }
+
+    /// W2 supplies the raw registration, then the serving-track transitions.
+    /// Body must be the shared immutable allocation. No relay view input.
+    pub fn sub_publish(&self,key:Key,step:Publish)->Result<()>{
+        let (i,t)=key;
+        let n=self.visual_size(key)?;
+        let mut s=self.port(true)?.state.lock().unwrap();
+        let order=s.stamp(self)?;
+        let track=s.relay.tracks.entry(t).or_insert_with(||Serving::new(self,t));
+        let previous=track.groups.get_mut(&i);
+        let (next,label)=match (previous,step) {
+            (None,Publish::IngressRegistered)=>(Publication::Registered,"ingress_registered"),
+            (Some(Publication::Registered),Publish::Empty)=>(Publication::Empty(track.writer.create(
+                Subgroup{group_id:i as u64,subgroup_id:0,priority:1})?),"empty_subgroup"),
+            (Some(Publication::Empty(group)),Publish::Visible)=>(Publication::Visible(group.create(n,None)?),"visible"),
+            (Some(Publication::Visible(obj)),Publish::Complete(body)) if body.len()==n=>{
+                obj.write(body)?;
+                (Publication::Complete,"complete")
+            }
+            (Some(Publication::Complete),Publish::Validated)=>(Publication::Validated,"validated"),
+            _=>return Err(SessionError::ProtocolViolation("publication order or size".into())),
+        };
+        let loc=next.visible().then_some((i,0));
+        track.groups.insert(i,next);
+        self.event(json!({"kind":"sub_publication","key":key,"stage":label,"order":order,
+            "location":loc,"high":location(track.high()),"track_seq":track.next()}));
+        if label=="visible" {
+            if let Some(id)=track.active {
+                let allowed=s.relay.readers[&id].filter.allows(i as u64,0);
+                self.event(json!({"kind":"sub_offer","id":id,"group":i,"order":order,
+                    "state":if allowed{"available"}else{"skipped"}}));
+            }
+        }
+        s.admit(self,key)
+    }
+
+    /// Record C_i (strictly after g) or the validated anchor registration.
+    /// Both are public inputs. A closed join can never be revived.
+    pub fn sub_join(&self,i:usize,input:JoinInput)->Result<Order>{
+        if i>=420{return Err(SessionError::WrongSize);}
+        let mut s=self.port(true)?.state.lock().unwrap();
+        let order=s.stamp(self)?;
+        let due=g(self.t0(),i);
+        let j=s.relay.joins.entry(i).or_default();
+        let field=match input {
+            JoinInput::Catalogue if order.at_us>due=>&mut j.catalogue,
+            JoinInput::Anchor if order.at_us>=due=>&mut j.anchor,
+            _=>return Err(SessionError::RoleViolation),
+        };
+        if std::mem::replace(field,true){return Err(SessionError::Duplicate);}
+        j.latched=j.anchor && j.catalogue && order.at_us<=due+150_000;
+        self.event(json!({"kind":"sub_join","group":i,"input":input,"order":order,"latched":j.latched}));
+        if j.latched {
+            for t in cyclic(i) {s.admit(self,(i,t))?;}
+        }
+        Ok(order)
+    }
+}
+
+pub enum Publish {IngressRegistered,Empty,Visible,Complete(Bytes),Validated}
+#[derive(Clone,Copy,serde::Serialize)]
+pub enum JoinInput {Catalogue,Anchor}
+
+pub(super) fn cyclic(i:usize)->impl Iterator<Item=u8>{
+    (0..32).map(move|x|((2*i+x)%32+1) as u8)
+}
+
+pub(super) struct Lease {
+    link:Arc<Link>,
+    id:u64,
+    i:usize,
+}
+impl Drop for Lease {
+    fn drop(&mut self){
+        let l=&self.link;
+        let mut state=l.port(true).unwrap().state.lock().unwrap();
+        let released=state.stamp(l).and_then(|o|state.relay.release(l,self.id,self.i,o));
+        if released.is_err(){l.revoke("sub_release");}
+    }
+}
+
+impl Link {
+    pub(in crate::session::wiring) fn sub_poll<T>(&self,id:u64,key:Key,waker:Option<Waker>,
+        op:impl FnOnce(Order)->T)->Result<T>{
+        let mut s=self.port(true)?.state.lock().unwrap();
+        let order=s.stamp(self)?;
+        if order.at_us>self.drain || !self.live() || !s.relay.permitted(id,key){
+            return Err(serve::ServeError::Cancel.into());
+        }
+        let charge=s.relay.jobs.get_mut(&(id,key.0)).unwrap();
+        charge.waker=waker;
+        let result=op(order);
+        self.event(json!({"kind":"sub_poll","order":order,"attempt":charge.attempt,"id":id,"key":key}));
+        Ok(result)
+    }
+
+    pub(super) fn next_work(self:&Arc<Self>)->Result<Option<(Lease,Work)>>{
+        let mut s=self.port(true)?.state.lock().unwrap();
+        Ok(s.relay.ready.pop_front().map(|w|(Lease{link:self.clone(),id:w.id,i:w.key.0},w)))
+    }
+
+    pub(super) async fn dispatch_sub((lease,mut work):(Lease,Work))->Result<()> {
+        let l=&lease.link;
+        let first=work.group.next().await?.ok_or(SessionError::WrongSize)?;
+        let header=data::SubgroupHeader{header_type:data::StreamHeaderType::SubgroupIdExt,track_alias:work.id,
+            group_id:work.key.0 as u64,subgroup_id:Some(0),publisher_priority:1};
+        let result=l.send_group(header,work.group,first).await;
+        if !l.port(true)?.state.lock().unwrap().relay.permitted(work.id,work.key) || l.now()>l.drain {
+            if result.is_err(){l.event(json!({"kind":"sub_cancel","id":work.id,"key":work.key}));}
+            return Ok(());
+        }
+        result
+    }
+
+    /// One pump per SUB relay session, surviving ingress producer close.
+    pub async fn run_sub_output(self:&Arc<Self>)->Result<()>{
+        let p=self.port(true)?;
+        let mut writing=FuturesUnordered::new();
+        loop {
+            while let Some(work)=self.next_work()? {
+                writing.push(Self::dispatch_sub(work));
+            }
+            tokio::select!{
+                biased;
+                _=Self::wait(&self.draining)=>break,
+                Some(res)=writing.next(),if !writing.is_empty()=>res?,
+                _=p.ready.notified()=>{}
+            }
+        }
+        Ok(())
+    }
+}
