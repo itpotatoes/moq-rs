@@ -266,3 +266,19 @@ class Integrated(TestCase):
                 grouped[tag].append((seq, at, dict(x, **edits) if kind == tag else x))
             with self.assertRaisesRegex(ValueError, message):
                 cap.check_readers("v0", 1, grouped)
+
+    def test_native_corruption(self):
+        from dataclasses import replace
+        cap = load(self.root, "LargestObject")
+        for role, tag, changes, reason in (
+                ("relay", "sub_install", dict(requested=[999, 8]), "SUB installation"),
+                ("relay", "sub_join", dict(latched=False), "latch inventory"),
+                ("relay", "sub_task", dict(count=99999), "task count"),
+                ("v0", "sub_fifo", dict(order=dict(at_us=99999999, seq=1)), "FIFO proof"),
+                ("v0", "sub_fifo", dict(bytes=[0]*32), "FIFO proof")):
+            src = cap.sources[role]
+            altered = tuple((seq, at, kind, dict(x, **changes) if tag == kind else x)
+                            for seq, at, kind, x in src.rows)
+            self.assertNotEqual(altered, src.rows)
+            with self.assertRaisesRegex(ValueError, reason, msg=tag):
+                Capture(cap.attempt, cap.time, dict(cap.sources, **{role: replace(src, rows=altered)}))

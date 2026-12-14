@@ -282,3 +282,53 @@ class Findings(unittest.TestCase):
         self.assertNotIn("w5_exercise", {r.hook_id for r in out.checks})
         self.assertEqual(out.recommend(EntryFacts("yes"), {scope(): "unknown"},
                                       role="review")[scope()].next_action, "stop")
+
+    def test_queued_withdrawal(self):
+        def check(case):
+            f = Events()
+            b = binding(20)
+            key = c.OpportunityKey(f.slot, 0, "visual", 0, 13)
+            w = c.PhysicalKey(key, b, 1, c.Location(0, 0))
+            def at(seq):
+                return c.Order(T+10, seq, "relay")
+            upstream = replace(key, viewer=None)
+            sender = c.Incarnation(c.Session(RUN, 0, 2, 3), "relay_to_source",
+                                   "source_to_relay", 27, 66, 1, b.track)
+            rr = c.ReceiptRef(replace(w, logical=upstream, binding=sender), 8, c.Ref("source", 3), T+3)
+            proof = f.emit(c.Validation(rr, True, "ok", T+4), T+4)
+            install = f.emit(c.Install(b, 0, proof, "AbsoluteStart", None, w.location, 1, at(1), proof))
+            anchor = f.emit(c.Anchor(0, 0, proof, proof, at(2)))
+            cat = f.emit(c.CatalogueCommit(0, T, 64, at(3)))
+            join = f.emit(c.Join(0, 0, anchor, cat, "activated", at(4), T+150000))
+            f.emit(c.GateInput(key, proof, at(5), True))
+            offer = f.emit(c.GroupOffer(b, 0, "eligible", "serving", at(6)))
+            f.emit(c.Admission(w, install, join, proof, at(7)))
+            if case != "missing":
+                f.emit(c.Charge(w, "sub_job", 1, "acquire", 64, at(8)))
+            if case in ("open", "reset", "late"):
+                f.emit(c.Charge(w, "writer", 2, "acquire", 64, at(9)))
+                f.emit(c.Poll(w, "Open", 7, at(10), T+10, 0, 0, 0, "acquired", False, 0), T+10)
+            fence = f.emit(c.Fence(b, "removal", proof, at(11), 2))
+            if case in ("open", "reset", "late"):
+                if case == "late":
+                    f.emit(c.Poll(w, "Prefix", 7, at(12), T+10, 0, 3, 3, "progress", False, 0), T+10)
+                f.emit(c.Poll(w, "Reset", 7, at(13), T+10, 0, 0, 0, "reset", False, 0), T+10)
+                f.emit(c.Charge(w, "writer", 2, "release", 64, at(14)))
+            if case != "missing":
+                f.emit(c.Charge(w, "sub_job", 1, "release", 64,
+                                at(11 if case in ("queued", "open") else 15)))
+            t = f.trace()
+            interval = Interval(b, install, w.location, (T+10, 1), (T+10, 11))
+            wire = NS(sub=True, complete=True, bindings={b}, by_layer={13: [interval]},
+                      offers={b: [t.by_ref[offer]]}, intervals={b: interval},
+                      installs={b: t.by_ref[install]}, fences={b: t.by_ref[fence]})
+            choices = NS(anchors={(0, 0): t.by_ref[anchor]}, choices={})
+            Work(t, {key: 64}, wire, choices, NS(positive={upstream: [(rr, proof)]}))
+            return witnesses(t)
+
+        self.assertEqual(check("queued"), set())
+        self.assertEqual(check("reset"), set())
+        self.assertEqual(check("dequeued"), set())
+        self.assertIn("physical_charges", check("missing"))
+        self.assertIn("physical_charges", check("open"))
+        self.assertIn("poll_permission", check("late"))

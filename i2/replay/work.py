@@ -175,13 +175,23 @@ class Work:
                     reservations = [e.record for e in charges if e.record.work == attempt
                                     and e.record.resource == "sub_job"]
                     fence = wire.fences.get(attempt.binding) if dynamic else None
-                    cancelled = (fence and len(reservations) == 2 and
-                                 [r.action for r in reservations] == ["acquire", "release"] and
-                                 reservations[0].charge_id == reservations[1].charge_id and
-                                 reservations[0].bytes_B == reservations[1].bytes_B == planned[k] and
-                                 reservations[1].order == fence.record.order and
-                                 stamp(reservations[0].order) < stamp(fence.record.order))
-                    unclaimed = (admitted and not writes and not owned and (cancelled or
+                    # A SUB reservation encloses the writer, including disposal.
+                    # A queued cancellation releases at the fence. A dequeued
+                    # lease can be dropped later without ever claiming a writer.
+                    reserved = (len(admitted) == 1 and len(reservations) == 2 and
+                                [r.action for r in reservations] == ["acquire", "release"] and
+                                reservations[0].charge_id == reservations[1].charge_id and
+                                reservations[0].bytes_B == reservations[1].bytes_B == planned[k] and
+                                all(r.order.domain == "relay" for r in reservations) and
+                                stamp(admitted[0].record.order) < stamp(reservations[0].order)
+                                < stamp(reservations[1].order))
+                    if dynamic and owned:
+                        live = (live and reserved and
+                                stamp(reservations[0].order) < stamp(acquire[0].record.order) and
+                                stamp(release[0].record.order) < stamp(reservations[1].order))
+                    cancelled = (fence and reserved and stamp(reservations[0].order)
+                                 < stamp(fence.record.order) <= stamp(reservations[1].order))
+                    unclaimed = (admitted and not writes and not owned and (cancelled if dynamic else
                                  ref(admitted[0]) in self.certified.get("cancel_before_open", ())))
                     t.check("charge", live if owned else True if unclaimed else None,
                             "physical_charges", *map(ref, owned))
