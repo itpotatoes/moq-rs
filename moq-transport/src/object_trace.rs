@@ -59,8 +59,6 @@ pub enum ControlDirection {
 /// Borrowed view of the control messages observed for subscription propagation.
 #[derive(Clone, Copy, Debug)]
 pub enum ControlMessage<'a> {
-    Publish(&'a message::Publish),
-    PublishOk(&'a message::PublishOk),
     Subscribe(&'a message::Subscribe),
     SubscribeOk(&'a message::SubscribeOk),
     RequestError(&'a message::RequestError),
@@ -71,8 +69,6 @@ impl<'a> ControlMessage<'a> {
     /// The tracked view of `msg`, or None for every other message type.
     pub fn of(msg: &'a message::Message) -> Option<Self> {
         match msg {
-            message::Message::Publish(m)=>Some(Self::Publish(m)),
-            message::Message::PublishOk(m)=>Some(Self::PublishOk(m)),
             message::Message::Subscribe(m) => Some(Self::Subscribe(m)),
             message::Message::SubscribeOk(m) => Some(Self::SubscribeOk(m)),
             message::Message::RequestError(m) => Some(Self::RequestError(m)),
@@ -84,10 +80,6 @@ impl<'a> ControlMessage<'a> {
     /// Stable boundary name of this message at `direction`.
     pub fn boundary(&self, direction: ControlDirection) -> &'static str {
         match (self, direction) {
-            (Self::Publish(_),ControlDirection::Sent)=>"publish_sent",
-            (Self::Publish(_),ControlDirection::Received)=>"publish_received",
-            (Self::PublishOk(_),ControlDirection::Sent)=>"publish_ok_sent",
-            (Self::PublishOk(_),ControlDirection::Received)=>"publish_ok_received",
             (Self::Subscribe(_), ControlDirection::Sent) => "subscribe_sent",
             (Self::Subscribe(_), ControlDirection::Received) => "subscribe_received",
             (Self::SubscribeOk(_), ControlDirection::Sent) => "subscribe_ok_sent",
@@ -364,8 +356,6 @@ mod tests {
         fn record_control(&self, direction: ControlDirection, message: ControlMessage<'_>,
                           session: u64, timestamp_us: u64, send_begin_us: Option<u64>) {
             let id = match message {
-                ControlMessage::Publish(m)=>m.id,
-                ControlMessage::PublishOk(m)=>m.id,
                 ControlMessage::Subscribe(m) => m.id,
                 ControlMessage::SubscribeOk(m) => m.id,
                 ControlMessage::RequestError(m) => m.id,

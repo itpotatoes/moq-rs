@@ -21,6 +21,8 @@ use crate::{
 
 use crate::watch::Queue;
 
+#[cfg(not(feature = "i1"))]
+use super::RequestIdAllocation;
 use super::{
     PendingRequest, PendingRequests, PublishReceived, PublishReceivedRecv, PublishedNamespace,
     PublishedNamespaceRecv, Reader, RequestId, Session, SessionConfig,
@@ -332,11 +334,23 @@ impl Subscriber {
         self.add_mlog_event(|time| mlog::events::request_error_created(time, 0, request_kind, msg));
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) {
+        self.add_mlog_event(|time| mlog::events::request_ok_created(time, 0, request_kind, &msg));
+        self.send_message(msg);
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) -> Result<(),SessionError> {
         self.add_mlog_event(|time| mlog::events::request_ok_created(time, 0, request_kind, &msg));
         self.send_message(msg)
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) {
+        self.log_request_error_created(request_kind, &msg);
+        self.send_message(msg);
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) -> Result<(),SessionError> {
         self.log_request_error_created(request_kind, &msg);
         self.send_message(msg)
@@ -346,6 +360,19 @@ impl Subscriber {
     ///
     /// Returns `Err(TooManyRequests)` if no budget remains and also sends
     /// REQUESTS_BLOCKED if not already sent for this limit.
+    #[cfg(not(feature = "i1"))]
+    fn get_next_request_id(&mut self) -> Result<u64, SessionError> {
+        match self.request_id.allocate()? {
+            RequestIdAllocation::Allocated(id) => Ok(id),
+            blocked @ RequestIdAllocation::Blocked { .. } => {
+                if let Some(msg) = blocked.requests_blocked() {
+                    let _ = self.outgoing.push(msg.into());
+                }
+                Err(SessionError::TooManyRequests)
+            }
+        }
+    }
+    #[cfg(feature = "i1")]
     fn get_next_request_id(&mut self) -> Result<u64, SessionError> {
         self.request_id.issue(&mut self.outgoing)
     }
@@ -355,7 +382,9 @@ impl Subscriber {
         track_namespace: &TrackNamespace,
         track_name: impl Into<TrackName>,
     ) {
+        #[cfg(feature = "i1")]
         let ids=self.request_id.clone();
+        #[cfg(feature = "i1")]
         let Ok(_dispatch)=ids.dispatch() else {return;};
         let id = match self.get_next_request_id() {
             Ok(id) => id,
@@ -403,8 +432,15 @@ impl Subscriber {
         track: serve::TrackWriter,
         params: crate::coding::KeyValuePairs,
     ) -> Result<Subscribe, ServeError> {
+        #[cfg(feature = "i1")]
         let ids=self.request_id.clone();
+        #[cfg(feature = "i1")]
         let dispatch=ids.dispatch()?;
+        #[cfg(feature = "i1")]
+        if ids.link().is_some() && self.subscriber_names.lock().map_err(|_|ServeError::Cancel)?
+            .contains_name(&FullTrackName{namespace:track.namespace.clone(),name:track.name.clone()}) {
+            return Err(ServeError::Duplicate);
+        }
         let request_id = self
             .get_next_request_id()
             .map_err(|e| ServeError::internal_ctx(format!("request ID limit: {}", e)))?;
@@ -442,6 +478,7 @@ impl Subscriber {
 
         // Bind this request to its track incarnation for an opted-in observer
         // only (no Arc clone otherwise); bound before the SUBSCRIBE is queued.
+        #[cfg(feature = "i1")]
         if let Some(l)=ids.link(){l.bind(request_id,&track.info,true,false)?;}
         let trace_track = crate::object_trace::observing_control().then(|| track.info.clone());
         let (mut send, recv) =
@@ -473,13 +510,32 @@ impl Subscriber {
                 self.trace_session, request_id, track,
             );
         }
+        #[cfg(not(feature = "i1"))]
+        send.send_request();
+        #[cfg(feature = "i1")]
         send.send_request()?;
+        #[cfg(feature = "i1")]
         drop(dispatch);
         send.ok().await?;
         Ok(send)
     }
 
     /// Send a message to the publisher via the control stream.
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_message<M: Into<message::Subscriber>>(&mut self, msg: M) {
+        let msg = msg.into();
+
+        // Remove our entry on terminal state.
+        // Draft-16: PUBLISH_NAMESPACE_CANCEL carries Request ID, so look up
+        // the namespace by iterating the map.
+        if let message::Subscriber::PublishNamespaceCancel(msg) = &msg {
+            let _ = self.drop_publish_namespace(msg.id);
+        }
+
+        // TODO report dropped messages?
+        let _ = self.outgoing.push(msg.into());
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_message<M: Into<message::Subscriber>>(&mut self, msg: M) -> Result<(),SessionError> {
         let msg = msg.into();
 
@@ -623,7 +679,7 @@ impl Subscriber {
         // TODO(itzmanish): lift this restriction once TrackExtensions are
         // carried through TrackReader/TrackWriter.
         if !msg.track_extensions.is_empty() {
-            self.send_request_error(
+            let _sent = self.send_request_error(
                 "publish",
                 message::RequestError {
                     id: msg.id,
@@ -633,7 +689,9 @@ impl Subscriber {
                         "track extensions not supported".to_string(),
                     ),
                 },
-            )?;
+            );
+            #[cfg(feature = "i1")]
+            _sent?;
             return Ok(());
         }
 
@@ -666,7 +724,7 @@ impl Subscriber {
                 .map_err(|_| SessionError::Internal)?;
             if names.contains_name(&full_name) {
                 drop(names);
-                self.send_request_error(
+                let _sent = self.send_request_error(
                     "publish",
                     message::RequestError {
                         id: msg.id,
@@ -674,7 +732,9 @@ impl Subscriber {
                         retry_interval: 0,
                         reason: crate::coding::ReasonPhrase("duplicate subscription".to_string()),
                     },
-                )?;
+                );
+                #[cfg(feature = "i1")]
+                _sent?;
                 return Ok(());
             }
 
@@ -770,6 +830,7 @@ impl Subscriber {
     /// push).  The request id alone does not tell us which map to look in,
     /// so we check both.
     fn recv_publish_done(&mut self, msg: &message::PublishDone) -> Result<(), SessionError> {
+        #[cfg(feature = "i1")]
         if let Some(link)=self.request_id.link(){
             let mut rx=link.rx.lock().unwrap();
             let r=rx.get_mut(&msg.id).ok_or(SessionError::InvalidRequestId)?;
@@ -815,6 +876,7 @@ impl Subscriber {
         Ok(())
     }
 
+    #[cfg(feature = "i1")]
     pub(super) fn i1_close(&self,id:u64,fence:bool)->Result<(),SessionError>{
         let link=self.request_id.link().ok_or(SessionError::Internal)?;
         let mut rx=link.rx.lock().unwrap();
@@ -830,6 +892,7 @@ impl Subscriber {
         link.event(serde_json::json!({"kind":"producer_close","id":id,"fence":fence}));
         Ok(())
     }
+    #[cfg(feature = "i1")]
     pub fn i1_fence(&self)->Result<(),SessionError>{
         let l=self.request_id.link().ok_or(SessionError::Internal)?;
         if l.now()<=l.drain {return Err(SessionError::Internal);}
@@ -838,10 +901,15 @@ impl Subscriber {
         Ok(())
     }
     /// Called by the supervising owner after validator and reader futures settle.
+    #[cfg(feature = "i1")]
     pub fn i1_retire(&mut self,id:u64)->Result<(),SessionError>{
         let link=self.request_id.link().ok_or(SessionError::Internal)?.clone();
         let mut rx=link.rx.lock().unwrap();
         let r=rx.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        if !r.validated || !r.life.ids.is_disjoint(&link.active.lock().unwrap()) {
+            return Err(SessionError::ProtocolViolation("reader not joined".into()));
+        }
+        if link.completion.lock().unwrap().keys().any(|(raw,_)|r.life.ids.contains(raw)) {return Err(SessionError::Internal);}
         r.life.join()?;
         link.event(serde_json::json!({"kind":"join","id":id}));
         if r.report{self.remove_publish_received(id);}else{self.remove_subscribe(id);}
@@ -1063,6 +1131,7 @@ impl Subscriber {
         let res = self
             .recv_stream_inner(reader, stream_header.header_type, subgroup_header, mlog)
             .await;
+        #[cfg(feature = "i1")]
         if self.request_id.link().is_some(){return res;}
         if let Err(SessionError::Serve(err)) = &res {
             // An error scoped to this one subgroup stream must not tear down
@@ -1119,9 +1188,14 @@ impl Subscriber {
                 )))
             })?;
 
+        #[cfg(feature = "i1")]
         if let Some(l)=self.request_id.link().cloned(){
             let raw=reader.stream_id().ok_or(SessionError::Internal)?;
-            let track={let rx=l.rx.lock().unwrap();rx.get(&track_alias).ok_or(SessionError::RoleViolation)?.track.clone()};
+            let track=match origin {
+                TrackOrigin::Subscribe(id)=>self.subscribes.lock().unwrap().get(&id).and_then(|r|r.writer_track()),
+                TrackOrigin::Publish(id)=>self.publishes_received.lock().unwrap().get(&id).and_then(|r|r.writer_track()),
+            }.ok_or(SessionError::RoleViolation)?;
+            if origin.request_id()!=track_alias {return Err(SessionError::RoleViolation);}
             l.lookup(track_alias,raw,&track,subgroup_header.group_id)?;
             let guard=super::wiring::StreamGuard(self.clone(),track_alias,raw);
             let res=self.recv_subgroup(stream_header_type,subgroup_header,origin,reader,mlog).await;
@@ -1154,6 +1228,7 @@ impl Subscriber {
         mut subgroup_header: data::SubgroupHeader,
         mut reader: Reader,
         mlog: Option<Arc<Mutex<mlog::MlogWriter>>>,
+        #[cfg(feature = "i1")]
         link:Option<Arc<super::wiring::Link>>,
         mut get_writer: impl FnMut(data::SubgroupHeader) -> Result<serve::SubgroupWriter, SessionError>,
     ) -> Result<(), SessionError> {
@@ -1231,6 +1306,7 @@ impl Subscriber {
                     })?,
                 None => object_id_delta,
             };
+            #[cfg(feature = "i1")]
             if let Some(l)=&link{
                 let raw=reader.stream_id().ok_or(SessionError::Internal)?;
                 let rx=l.rx.lock().unwrap();
@@ -1243,6 +1319,10 @@ impl Subscriber {
                     || subgroup_header.publisher_priority!=(!persistent as u8) || subgroup_header.subgroup_id!=Some(0)
                     || !stream_header_type.has_extension_headers() || decoded_object.as_ref().is_some_and(|o|!o.extension_headers.is_empty()){
                     return Err(SessionError::WrongSize);
+                }
+                if !persistent {
+                    let tier=crate::i1::wire::tier(binding.track.name.as_ref()).map_err(|_|SessionError::RoleViolation)?;
+                    l.reserve_visual((subgroup_header.group_id as usize,tier),remaining_bytes)?;
                 }
                 l.event(serde_json::json!({"kind":"header","stream":raw,"object":current_object_id,"length":remaining_bytes,
                     "alias":subgroup_header.track_alias,"group":subgroup_header.group_id,"priority":subgroup_header.publisher_priority}));
@@ -1264,6 +1344,9 @@ impl Subscriber {
             // header, not from sender generation time or after payload
             // completion. Capture it before opening/writing the local object.
             let stamp = reader.stream_id().map(|stream| serve::ObjectStamp {
+                #[cfg(not(feature = "i1"))]
+                origin_us: crate::object_trace::timestamp().expect("diagnostic observer installed"),
+                #[cfg(feature = "i1")]
                 origin_us: link.as_ref().map_or_else(||crate::object_trace::timestamp().expect("diagnostic observer installed"),|l|l.now()),
                 wire: Some((stream, current_object_id)),
             });
@@ -1323,6 +1406,7 @@ impl Subscriber {
                 object_received_at,
                 stamp,
             )?;
+            #[cfg(feature = "i1")]
             if let Some(l)=&link{
                 crate::i1::wire::check_id(current_object_id,object_writer.object_id,true).map_err(|e|SessionError::ProtocolViolation(e.into()))?;
                 l.event(serde_json::json!({"kind":"visible","stream":reader.stream_id(),"object":current_object_id}));
@@ -1342,6 +1426,7 @@ impl Subscriber {
 
             // Keep one physical store for I1 even when the network splits an
             // object. The published reader cannot see a complete result yet.
+            #[cfg(feature = "i1")]
             let mut assembly=link.as_ref().map(|_|bytes::BytesMut::with_capacity(remaining_bytes));
             while remaining_bytes > 0 {
                 let chunk = match reader.read_chunk(remaining_bytes).await {
@@ -1365,12 +1450,14 @@ impl Subscriber {
                     }
                     Err(err) => return Err(err),
                 };
+                #[cfg(feature = "i1")]
                 let read=link.as_ref().map(|l|l.now());
                 remaining_bytes -= chunk.len();
+                #[cfg(feature = "i1")]
                 if let Some(l)=&link{
                     let stream=reader.stream_id().ok_or(SessionError::Internal)?;
                     if remaining_bytes==0 {l.complete(stream,current_object_id,read.unwrap());}
-                    if remaining_bytes+chunk.len()==object_writer.size || remaining_bytes==0 {
+                    {
                         l.event(serde_json::json!({"kind":"payload","stream":stream,"object":current_object_id,"read":read,
                             "bytes":object_writer.size-remaining_bytes,"remaining":remaining_bytes}));
                     }
@@ -1381,6 +1468,9 @@ impl Subscriber {
                     // the last chunk so forwarding completion cannot race ahead.
                     receive_trace.finish(crate::object_trace::Boundary::ReceiveComplete);
                 }
+                #[cfg(not(feature = "i1"))]
+                object_writer.write(chunk)?;
+                #[cfg(feature = "i1")]
                 if let Some(body)=&mut assembly{
                     body.extend_from_slice(&chunk);
                     if remaining_bytes==0{object_writer.write(body.split().freeze())?;}
@@ -1388,6 +1478,7 @@ impl Subscriber {
             }
 
             object_count += 1;
+            #[cfg(feature = "i1")]
             #[cfg(test)]
             if object_count==419 && link.is_some(){tokio::task::yield_now().await;}
         }
@@ -1422,6 +1513,7 @@ impl Subscriber {
             subgroup_header,
             reader,
             mlog,
+            #[cfg(feature = "i1")]
             self.request_id.link().cloned(),
             move |header| match origin {
                 TrackOrigin::Subscribe(subscribe_id) => {

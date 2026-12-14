@@ -3,6 +3,7 @@
 use super::*;
 mod output;
 mod meter;
+mod interlock;
 pub use output::lengths;
 use crate::{i1::wire,serve::{Track,TrackReader,TrackReaderMode},coding::Encode};
 use serde_json::{json,Value};
@@ -29,8 +30,8 @@ impl Observer {
     pub fn link(self:&Arc<Self>,relay:bool,viewer:Option<u8>,peer:SocketAddr,drain:u64)->Result<Arc<Link>> {
         if peer.ip()!=std::net::Ipv4Addr::LOCALHOST || peer.port()==0 || viewer.is_some_and(|v|v>2) ||
            !self.peers.lock().unwrap().insert(viewer){return Err(SessionError::RoleViolation);}
-        Ok(Arc::new(Link{observer:self.clone(),relay,viewer,peer,drain,
-            session:crate::object_trace::next_session_ordinal(),meter:Default::default(),native:OnceLock::new(),
+        Ok(Arc::new(Link{observer:self.clone(),relay,viewer,peer,drain,since:(self.clock)(),counts:Default::default(),interlock:OnceLock::new(),
+            session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),
             finished:Default::default(), completion:Default::default(),active:Default::default()}))
@@ -76,18 +77,21 @@ impl Lifetime{
     }
 }
 pub(super) struct Receiver{
-    pub life:Lifetime, pub track:Arc<Track>, pub incarnation:usize, pub report:bool
+    pub validated:bool,pub life:Lifetime, pub track:Arc<Track>, pub incarnation:usize, pub report:bool
 }
 pub struct Link{
     pub observer:Arc<Observer>,pub relay:bool,pub viewer:Option<u8>,pub session:u64,
+    since:u64,counts:Mutex<(u64,u64)>,interlock:OnceLock<interlock::Binding>,
+    catalogue:OnceLock<Arc<crate::i1::fanout::Table>>,
+    declared:Mutex<(BTreeSet<crate::i1::gate::Key>,usize)>,
     meter:Mutex<meter::Meter>,
     peer:SocketAddr,pub drain:u64,native:OnceLock<quinn::Session>,revoked:AtomicBool,
     pub(super) queue:Mutex<()>,pub(super) rx:Mutex<BTreeMap<u64,Receiver>>,
     opened:Mutex<BTreeMap<u64,BTreeSet<u64>>>,finished:Mutex<BTreeSet<u64>>,
     pub(super) acks:Mutex<tokio::task::JoinSet<()>>,
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
-    completion:Mutex<BTreeMap<(u64,u64),u64>>,
-    active:Mutex<BTreeSet<u64>>,
+    pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
+    pub(super) active:Mutex<BTreeSet<u64>>,
 }
 impl fmt::Debug for Link {
     fn fmt(&self,f:&mut fmt::Formatter)->fmt::Result{f.debug_tuple("I1").field(&self.session).finish()}
@@ -97,6 +101,29 @@ pub(super) fn setup(stage:&str,side:&str,limit:u64){
     let _=SETUP.try_with(|l|l.event(json!({"kind":"setup","stage":stage,"side":side,"limit":limit,"priority":CONTROL_STREAM_PRIORITY})));
 }
 impl Link {
+    pub fn install_catalogue(&self,table:Arc<crate::i1::fanout::Table>)->Result<()>{
+        if table.len()>11816 || table.iter().any(|(&(i,t),&n)| i>=420 || !(1..=32).contains(&t) || !(33..=262144).contains(&n))
+            || table.values().sum::<usize>()+264320>96*1024*1024 {return Err(SessionError::WrongSize);}
+        if self.catalogue.get().is_some_and(|existing|existing.as_ref()!=table.as_ref()){return Err(SessionError::Duplicate);}
+        self.catalogue.get_or_init(||table);
+        Ok(())
+    }
+    pub(super) fn reserve_visual(&self,key:crate::i1::gate::Key,n:usize)->Result<()>{
+        if self.catalogue.get().and_then(|t|t.get(&key))!=Some(&n){return Err(SessionError::WrongSize);}
+        let mut store=self.declared.lock().unwrap();
+        if store.0.len()>=11816 || store.1+n+264320>96*1024*1024 || !store.0.insert(key){return Err(SessionError::TooManyRequests);}
+        store.1+=n;
+        self.event(json!({"kind":"declared","key":key,"bytes":n,"total":store.1,"objects":store.0.len()}));
+        Ok(())
+    }
+    pub(crate) fn drained(&self,id:u64)->Result<()>{
+        let mut map=self.rx.lock().unwrap();
+        let r=map.get_mut(&id).ok_or(SessionError::InvalidRequestId)?;
+        if !r.life.closed || r.validated {return Err(SessionError::Internal);}
+        r.validated=true;
+        self.event(json!({"kind":"drained","id":id}));
+        Ok(())
+    }
     pub fn now(&self)->u64{(self.observer.clock)()}
     pub fn event(&self,mut row:Value){
         row["session"]=json!(self.session);
@@ -106,7 +133,12 @@ impl Link {
         (self.observer.sink)(row)
     }
     pub fn revoke(&self,cause:&str){
-        self.revoked.store(true,Ordering::Release);
+        if let Some(binding)=self.interlock.get(){
+            if binding.revoke(self).is_err(){
+                self.revoked.store(true,Ordering::Release);
+                self.event(json!({"kind":"interlock_failure"}));
+            }
+        }else{self.revoked.store(true,Ordering::Release);}
         self.event(json!({"kind":"revoke","cause":cause}));
     }
     pub fn live(&self)->bool{!self.revoked.load(Ordering::Acquire)}
@@ -143,7 +175,8 @@ impl Link {
         let ok=msg.encode(&mut bytes).is_ok();
         // Exact draft-16 message bytes, including ID, alias, parameters and reason.
         let hex:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
-        self.event(json!({"kind":"control","stage":stage,"name":msg.name(),"hex":hex,"encodable":ok}));
+        let done=if let Message::PublishDone(d)=msg {Some((d.id,d.stream_count,d.status_code))}else{None};
+        self.event(json!({"kind":"control","stage":stage,"name":msg.name(),"hex":hex,"encodable":ok,"done":done}));
         if !ok || matches!(msg,Message::RequestError(_)|Message::Unsubscribe(_)|Message::PublishDone(_)|
             Message::PublishNamespaceDone(_)|Message::PublishNamespaceCancel(_)|Message::GoAway(_)){
             self.revoke(msg.name());
@@ -183,7 +216,7 @@ impl Link {
         if incoming {
             let mut rx=self.rx.lock().unwrap();
             if rx.contains_key(&id)||rx.values().any(|r|Arc::ptr_eq(track,&r.track)){return Err(SessionError::Duplicate);}
-            rx.insert(id,Receiver{track:track.clone(),incarnation:inc,life:Lifetime::default(),report});
+            rx.insert(id,Receiver{validated:false,track:track.clone(),incarnation:inc,life:Lifetime::default(),report});
         }
         self.event(json!({"kind":"bind","id":id,"inc":inc,"in":incoming,"report":report,"track":track.name.to_string_lossy(),"namespace":track.namespace.to_string()}));
         Ok(())
@@ -213,8 +246,23 @@ impl Link {
         Ok(())
     }
     pub(super) fn complete(&self,stream:u64,id:u64,read:u64){
+        self.counts.lock().unwrap().0+=1;
         self.completion.lock().unwrap().insert((stream,id),read);
         self.event(json!({"kind":"receipt","stream":stream,"object":id,"read":read}));
+    }
+    pub(crate) fn attested(&self){self.counts.lock().unwrap().1+=1;}
+    pub fn receiver_inventory(&self)->Result<()>{
+        let rx=self.rx.lock().unwrap();
+        let active=self.active.lock().unwrap();
+        let pending=self.completion.lock().unwrap();
+        let (reads,attested)=*self.counts.lock().unwrap();
+        let through=self.now();
+        if through<=self.drain || reads!=attested || !pending.is_empty() || !active.is_empty()
+            || rx.values().any(|r|!r.life.retired || !r.validated) {return Err(SessionError::Internal);}
+        self.event(json!({"kind":"receiver_inventory","clock":"CLOCK_MONOTONIC","through":through,
+            "since":self.since,"reads":reads,"attested":attested,"readers":active.len(),
+            "validations":pending.len(),"aliases":rx.values().filter(|r|!r.life.retired).count()}));
+        Ok(())
     }
     pub fn read_stamp(&self,obj:&crate::serve::SubgroupObject)->Result<(u64,u64,u64)>{
         let (raw,id)=obj.stamp.and_then(|s|s.wire).ok_or(SessionError::Internal)?;
@@ -251,11 +299,21 @@ impl Link {
             let report=reports.receive(v,id,object.object_id,&b,read).map_err(|e|SessionError::ProtocolViolation(e.into()))?;
             let commit=if let Some(owner)=viewer{
                 owner.with(|s|{s.commit(report,||self.now())?;Ok(s.commits()[report.j])}).map_err(|e|SessionError::ProtocolViolation(e.into()))?
+            }else if n==120{
+                Some(crate::i1::Commit{record:report,seq:count as u64+1,commit_us:self.now(),
+                    first_index:report.j+3,first_us:crate::i1::g(t0,report.j+3)})
             }else{None};
+            self.attested();
             self.event(json!({"kind":"report","record":report,"commit":commit,"validated":self.now(),"stream":stream}));
             count+=1;
         }
         if groups.next().await?.is_some(){return Err(SessionError::Duplicate);}
+        let done=self.rx.lock().unwrap()[&66].life.done;
+        self.event(json!({"kind":"report_suffix","received":count,"expected":n,"done":done}));
+        if count!=n && done.is_none_or(|(_,code)|code==message::PublishDoneCode::TrackEnded as u64) {
+            return Err(SessionError::ProtocolViolation("short report stream".into()));
+        }
+        self.drained(66)?;
         Ok(count)
     }
 }
@@ -268,11 +326,11 @@ impl Drop for StreamGuard {
         if settled.is_err() || self.0.i1_close(self.1,l.now()>l.drain).is_err(){l.revoke("settle_error");}
     }
 }
-struct RawGuard(Arc<Link>,u64);
+struct RawGuard(Arc<Link>,u64,bool);
 impl Drop for RawGuard{
     fn drop(&mut self){
         self.0.active.lock().unwrap().remove(&self.1);
-        self.0.event(json!({"kind":"rx_end","stream":self.1}));
+        self.0.event(json!({"kind":if self.2{"rx_end"}else{"rx_aborted"},"stream":self.1}));
     }
 }
 impl Link{
@@ -283,14 +341,21 @@ impl Link{
     pub(super) async fn receive_streams(self:&Arc<Self>,s:Subscriber)->Result<()>{
         let native=self.native()?;
         let mut tasks=FuturesUnordered::new();
-        loop{
+        let mut accepting=true;
+        let mut first=None;
+        while accepting || !tasks.is_empty(){
             tokio::select!{
-                res=raw::Connection::accept_uni(native)=>{
-                    let stream=res.map_err(|_|SessionError::Internal)?;
+                res=raw::Connection::accept_uni(native),if accepting=>{
+                    let Ok(stream)=res else {
+                        accepting=false;
+                        self.revoke("accept failed");
+                        first.get_or_insert(SessionError::Internal);
+                        continue;
+                    };
                     let id=u64::from(stream.id());
                     self.event(json!({"kind":"raw_accept","stream":id}));
                     if tasks.len()>=16384 || !self.active.lock().unwrap().insert(id){return Err(SessionError::TooManyRequests);}
-                    let guard=RawGuard(self.clone(),id);
+                    let mut guard=RawGuard(self.clone(),id,false);
                     let subscriber=s.clone();
                     tasks.push(async move{
                         let result=async {
@@ -303,17 +368,28 @@ impl Link{
                             guard.0.event(json!({"kind":"prefix_read","stream":id}));
                             subscriber.recv_stream(reader).await
                         }.await;
-                        guard.0.event(json!({"kind":"rx_terminal","stream":id,"error":result.err().map(|e|e.to_string())}));
+                        guard.0.event(json!({"kind":"rx_terminal","stream":id,"error":result.as_ref().err().map(|e|e.to_string())}));
+                        guard.2=true;drop(guard);
+                        result
                     });
                 }
-                _=tasks.next(),if !tasks.is_empty()=>{}
+                Some(result)=tasks.next(),if !tasks.is_empty()=>{
+                    if let Err(e)=result{self.revoke("reader error");first.get_or_insert(e);}
+                }
             }
         }
+        first.map_or(Ok(()),Err)
     }
 }
 
 #[cfg(test)] mod tests;
 
+struct IoGuard(Arc<Link>,&'static str,bool);
+impl Drop for IoGuard{
+    fn drop(&mut self){
+        if !self.2{self.0.event(json!({"kind":"io_end","work":self.1,"cancelled":true}));}
+    }
+}
 impl Session {
     // IO termination is scoped to this connection. A lost control stream
     // revokes readiness immediately, but cannot discard already readable data.
@@ -324,8 +400,11 @@ impl Session {
                 let link=l.clone();
                 let work=$future;
                 link.event(json!({"kind":"io_start","work":$kind}));
+                let guard=IoGuard(link.clone(),$kind,false);
                 set.spawn(async move{
+                    let mut guard=guard;
                     let res=work.await;
+                    guard.2=true;drop(guard);
                     link.event(json!({"kind":"io_end","work":$kind,"error":res.as_ref().err().map(|e|e.to_string())}));
                     ($kind,res)
                 });
@@ -349,16 +428,17 @@ impl Session {
                     Some(Ok((kind,res)))=>{
                         l.revoke(kind);
                         if let Err(e)=res{error.get_or_insert(e);}
-                        if l.native()?.close_reason().is_some(){break;}
+                        if kind=="uni" && l.native()?.close_reason().is_some(){break;}
                     }
                     Some(Err(_))=>{l.revoke("panic");error=Some(SessionError::Internal);}
                     None=>break
                 }
             }
         }
-        if let Err(e)=l.sample(l.drain,true){error.get_or_insert(e);}
+        if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
         set.abort_all();
         while let Some(r)=set.join_next().await{
+            if let Ok((_,Err(e)))=r{error.get_or_insert(e);continue;}
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
         if let Err(e)=l.sample(l.now(),true){error.get_or_insert(e);}
@@ -366,3 +446,5 @@ impl Session {
         error.map_or(Ok(()),Err)
     }
 }
+
+#[cfg(test)] mod loopback;

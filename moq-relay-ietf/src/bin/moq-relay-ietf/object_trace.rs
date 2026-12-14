@@ -84,13 +84,6 @@ impl ControlRecord {
             error_code: None, status_code: None, stream_count: None, reason: None,
         };
         match message {
-            ControlMessage::Publish(m) => {
-                record.request_id = m.id;
-                record.namespace = Some(m.track_namespace.clone());
-                record.track_name = Some(m.track_name.clone());
-                record.track_alias = Some(m.track_alias);
-            }
-            ControlMessage::PublishOk(m) => record.request_id = m.id,
             ControlMessage::Subscribe(m) => {
                 record.request_id = m.id;
                 record.namespace = Some(m.track_namespace.clone());

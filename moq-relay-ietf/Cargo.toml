@@ -74,3 +74,4 @@ metrics-exporter-prometheus = { version = "0.16", optional = true }
 [features]
 default = []
 metrics-prometheus = ["dep:metrics-exporter-prometheus"]
+i1 = ["moq-native-ietf/i1", "moq-transport/i1"]

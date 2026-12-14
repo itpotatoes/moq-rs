@@ -268,8 +268,6 @@ impl Observer for Probe {
         send_begin_us: Option<u64>,
     ) {
         let (request_id, track, error_code, status_code) = match message {
-            ControlMessage::Publish(m) => (m.id, Some(m.track_name.to_string_lossy().into_owned()), None, None),
-            ControlMessage::PublishOk(m) => (m.id, None, None, None),
             ControlMessage::Subscribe(m) => (m.id, Some(m.track_name.to_string_lossy().into_owned()), None, None),
             ControlMessage::SubscribeOk(m) => (m.id, None, None, None),
             ControlMessage::RequestError(m) => (m.id, None, Some(m.error_code), None),

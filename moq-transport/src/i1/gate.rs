@@ -190,6 +190,8 @@ pub struct Gate {
     drained: bool,
     pub charges: Vec<Balance>,
     pub polls: Vec<PollRecord>,
+    crossing: Option<(Key,usize)>,
+    waiters: BTreeMap<Key,std::task::Waker>,
     pub inversions: usize,
 }
 
@@ -201,7 +203,7 @@ impl Gate {
     pub fn for_viewer(run: u64, viewer: u8, t0: u64, drain: u64) -> Self {
         Self {run,viewer,t0,drain,last:t0,seq:0, joins:BTreeMap::new(),clones:BTreeMap::new(),declared_bytes:0,
             deadlines:BTreeSet::new(), waiting:BTreeSet::new(),bytes:0,
-            ready:BTreeSet::new(),jobs:0,drained:false,charges:vec![],polls:vec![],inversions:0}
+            ready:BTreeSet::new(),jobs:0,drained:false,charges:vec![],polls:vec![],inversions:0,crossing:None,waiters:Default::default()}
     }
 
     pub fn register(&mut self, key: Key, size: usize) -> Result<()> {
@@ -227,6 +229,7 @@ impl Gate {
     pub fn join(&self, i: usize) -> Result<&Join> {self.joins.get(&i).ok_or("unknown picture")}
     pub fn waiting(&self) -> (usize,usize) {(self.waiting.len(),self.bytes)}
     pub fn next_open(&self) -> Option<Key> {self.ready.first().map(|rank|rank.4)}
+    pub(super) fn sequence(&self)->u64{self.seq}
     pub fn jobs(&self) -> usize {self.jobs}
     pub fn data(&self, key: Key) -> Option<&[u8]> {
         self.clones.get(&key)?.data.as_ref().map(|v|v.bytes.as_ref())
@@ -259,7 +262,11 @@ impl Gate {
                                        refs:self.waiting.len(),bytes:self.bytes});
         }
     }
+    pub(crate) fn wait_writer(&mut self,key:Key,waker:&std::task::Waker) {
+        self.waiters.insert(key,waker.clone());
+    }
     fn finish(&mut self, key: Key) {
+        if let Some(w)=self.waiters.remove(&key){w.wake();}
         self.release_wait(key);
         let c = self.clones.get_mut(&key).unwrap();
         if let Some(rank) = c.rank.take() {self.ready.remove(&rank);}
@@ -291,8 +298,8 @@ impl Gate {
                 let c = self.clones.get_mut(&key).unwrap();
                 c.stopped = c.handoff.is_none_or(|t| t > self.drain) && c.cancel.is_none();
                 let opened = c.open.is_some_and(|t| t <= self.drain);
-                let cursor = self.polls.last().filter(|p| p.crossing && p.key == key)
-                    .map_or(c.prefix+c.framing+c.application, |p| p.cursor);
+                let cursor = self.crossing.filter(|(k,_)|*k==key)
+                    .map_or(c.prefix+c.framing+c.application, |(_,before)|before);
                 let result = self.disposition(key, true)?;
                 let unsealed = self.disposition(key, false)?;
                 self.clones.get_mut(&key).unwrap().at_d = Some(AtDrain {result,unsealed,opened,cursor});
@@ -429,6 +436,7 @@ impl Gate {
         let (accepted,end)=op();
         if end < start || accepted > remaining {return Err("poll result");}
         self.last=end;
+        if end>self.drain {self.crossing=Some((key,cursor));}
         self.polls.push(PollRecord {key,seq,kind,start,end,cursor,accepted,crossing:end>self.drain});
         if accepted==0 {return Ok(true);}
         if kind==Poll::Open {

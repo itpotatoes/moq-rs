@@ -26,7 +26,7 @@ impl TrackStatusRequested {
         error_code: u64,
         error_message: &str,
     ) -> Result<(), SessionError> {
-        self.publisher.send_request_error(
+        let _sent = self.publisher.send_request_error(
             "track_status",
             message::RequestError {
                 id: self.request_msg.id,
@@ -34,7 +34,9 @@ impl TrackStatusRequested {
                 retry_interval: 0,
                 reason: ReasonPhrase(error_message.to_string()),
             },
-        )?;
+        );
+        #[cfg(feature = "i1")]
+        _sent?;
         Ok(())
     }
 
@@ -52,13 +54,15 @@ impl TrackStatusRequested {
                 .map_err(|_| SessionError::Internal)?;
         }
 
-        self.publisher.send_request_ok(
+        let _sent = self.publisher.send_request_ok(
             "track_status",
             RequestOk {
                 id: self.request_msg.id,
                 params,
             },
-        )?;
+        );
+        #[cfg(feature = "i1")]
+        _sent?;
 
         Ok(())
     }

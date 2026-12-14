@@ -142,7 +142,22 @@ impl<H:Hash> Journal<H>{
         if Arc::strong_count(&self.sink)!=1{return Err("outstanding producers");}
         self.state.lock().unwrap().closed=true;
         drop(self.sink);
-        let c=self.writer.join().map_err(|_|"journal join")??;
+        let outcome=self.writer.join().unwrap_or(Err("journal join"));
+        let c=match outcome {
+            Ok(c)=>c,
+            Err(reason)=>{
+                let state=self.state.lock().unwrap();
+                let failure=json!({"error":reason,"attempted":state.attempted,"first_loss":state.loss,
+                    "last_attempt":state.n,"through":through,"status":"failed","balances":balances});
+                let bytes=encode(&json!([failure,hash::<H>(&encode(&failure))]));
+                if bytes.len()<=RESERVE {
+                    self.reserve.rewind().and_then(|_|self.reserve.write_all(&bytes))
+                        .and_then(|_|self.reserve.set_len(bytes.len() as u64)).and_then(|_|self.reserve.sync_all())
+                        .map_err(|_|"failure seal")?;
+                }
+                return Err(reason);
+            }
+        };
         let state=self.state.lock().unwrap();
         let seal=json!({"id":c.id,"cap":self.cap,"queue":QUEUE,"shard":SHARD,"shards":c.shards,
             "chain":c.chain,"attempted":state.attempted,"persisted":c.counts,"last":c.n,"lost":state.n-c.n,

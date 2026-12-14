@@ -418,7 +418,7 @@ impl Subscribed {
             params.set_delivery_timeout(timeout_ms);
         }
 
-        self.forwarder
+        let _sent = self.forwarder
             .publisher
             .send_message_and_wait(message::SubscribeOk {
                 id: self.info.id,
@@ -426,11 +426,14 @@ impl Subscribed {
                 params,
                 track_extensions: Default::default(),
             })
-            .await?;
+            .await;
+        #[cfg(feature = "i1")]
+        _sent?;
 
         if let Some(diag) = &self.forwarder.publisher.diagnostic {
             diag.link.binding("binding", &track.info, self.info.id);
         }
+        #[cfg(feature = "i1")]
         if let Some(l)=self.forwarder.publisher.request_id.link(){l.bind(self.info.id,&track.info,false,false)?;}
         self.ok = true; // So we send PUBLISH_DONE on drop
         self.accepted_largest = Some(largest_location);
@@ -496,6 +499,7 @@ impl Drop for Subscribed {
     fn drop(&mut self) {
         let (err, stream_count, unsubscribed) = self.forwarder.terminal_state();
 
+        #[cfg(feature = "i1")]
         let stream_count=self.forwarder.publisher.request_id.link().map_or(stream_count,|l|l.finish_binding(self.info.id));
         // Subscriber already sent UNSUBSCRIBE — no terminal message needed.
         if unsubscribed {
@@ -562,6 +566,7 @@ impl Subscribed {
 }
 
 impl ObjectForwarder {
+    #[cfg(not(feature = "i1"))]
     async fn serve_subgroups(
         &mut self,
         subgroups: serve::SubgroupsReader,
@@ -572,6 +577,31 @@ impl ObjectForwarder {
         let state = self.state.clone();
         let mlog = self.mlog.clone();
         let track_alias = self.track_alias;
+        Self::forward_subgroups(subgroups, self.closed(), move |subgroup| {
+            let header = data::SubgroupHeader {
+                header_type: data::StreamHeaderType::SubgroupIdExt,
+                track_alias,
+                group_id: subgroup.group_id,
+                subgroup_id: Some(subgroup.subgroup_id),
+                publisher_priority: subgroup.priority,
+            };
+            Self::serve_subgroup(header, subgroup, publisher.clone(), state.clone(),
+                mlog.clone(), delivery_filter, delivery_timeout)
+        }).await
+    }
+
+    #[cfg(feature = "i1")]
+    async fn serve_subgroups(
+        &mut self,
+        subgroups: serve::SubgroupsReader,
+        delivery_filter: DeliveryFilter,
+        delivery_timeout: Option<std::time::Duration>,
+    ) -> Result<(), SessionError> {
+        let publisher = self.publisher.clone();
+        let state = self.state.clone();
+        let mlog = self.mlog.clone();
+        let track_alias = self.track_alias;
+        #[cfg(feature = "i1")]
         let i1=publisher.request_id.link().cloned();
         Self::drive_groups(subgroups,self.closed(),i1,move |subgroup| {
             let header = data::SubgroupHeader {
@@ -601,6 +631,62 @@ impl ObjectForwarder {
     /// ([`subgroup_reader_error`]). The parent therefore never substitutes a
     /// stored terminal for a child error, so a real object abort observed
     /// after a racing UNSUBSCRIBE stays a fault.
+    #[cfg(not(feature = "i1"))]
+    async fn forward_subgroups<F, Fut>(
+        mut subgroups: serve::SubgroupsReader,
+        closed: impl std::future::Future<Output = Result<(), ServeError>>,
+        mut forward: F,
+    ) -> Result<(), SessionError>
+    where
+        F: FnMut(serve::SubgroupReader) -> Fut,
+        Fut: std::future::Future<Output = Result<(), SessionError>>,
+    {
+        let mut tasks: FuturesUnordered<Fut> = FuturesUnordered::new();
+        let mut done = false;
+        let mut close_seen = false;
+        tokio::pin!(closed);
+        loop {
+            tokio::select! {
+                // A stored remote error wins over final success.
+                biased;
+                result = &mut closed, if !close_seen => {
+                    close_seen = true;
+                    result?;
+                    // A dropped watch peer is not proof that queued groups
+                    // were forwarded. Drain the reader and child futures;
+                    // their own outcomes decide completion.
+                }
+                result = tasks.next(), if !tasks.is_empty() => {
+                    if let Some(result) = result {
+                        // Already classified at the source (see the doc
+                        // comment above); ordinary end-of-subgroup and the
+                        // DELIVERY_TIMEOUT paths returned Ok inside the child.
+                        result?;
+                    }
+                }
+                result = subgroups.next(), if !done => match result {
+                    Ok(Some(subgroup)) => tasks.push(forward(subgroup)),
+                    // The normal end of the track producer: `Ok(None)` when its
+                    // writer was dropped, `Err(Done)` when it was closed with
+                    // `Done`, which is what a relay's upstream PUBLISH_DONE
+                    // (TrackEnded) does through `Subscribe::error(Done)`. That
+                    // control message is sent at CONTROL_STREAM_PRIORITY and
+                    // can overtake the tail of the last object on its data
+                    // stream. No new subgroup can appear, but every child
+                    // already forwarding owns its own subgroup and object
+                    // readers and must finish (or fail) on its own: returning
+                    // here would drop it, quinn FINs a dropped send stream, and
+                    // the downstream subscriber would read the truncated object
+                    // as `wrong size`. Every other terminal (`Closed(code)`,
+                    // `Cancel`, ...) still ends the forward at once.
+                    Ok(None) | Err(ServeError::Done) => done = true,
+                    Err(err) => return Err(err.into()),
+                },
+                _ = std::future::ready(()), if done && tasks.is_empty() => return Ok(()),
+            }
+        }
+    }
+    #[cfg(feature = "i1")]
     #[cfg(test)]
     async fn forward_subgroups<F, Fut>(
         subgroups: serve::SubgroupsReader,
@@ -611,6 +697,7 @@ impl ObjectForwarder {
         Self::drive_groups(subgroups,closed,None,forward).await
     }
 
+    #[cfg(feature = "i1")]
     async fn drive_groups<F, Fut>(
         mut subgroups: serve::SubgroupsReader,
         closed: impl std::future::Future<Output = Result<(), ServeError>>,
@@ -632,7 +719,12 @@ impl ObjectForwarder {
                 biased;
                 result = &mut closed, if !close_seen => {
                     close_seen = true;
-                    result?;
+                    if let Err(e)=result {
+                        let Some(l)=&link else{return Err(e.into())};
+                        l.revoke("remote cancellation");
+                        done=true;
+                        first_error.get_or_insert(SessionError::Serve(e));
+                    }
                     // A dropped watch peer is not proof that queued groups
                     // were forwarded. Drain the reader and child futures;
                     // their own outcomes decide completion.
@@ -667,7 +759,12 @@ impl ObjectForwarder {
                     // as `wrong size`. Every other terminal (`Closed(code)`,
                     // `Cancel`, ...) still ends the forward at once.
                     Ok(None) | Err(ServeError::Done) => done = true,
-                    Err(err) => return Err(err.into()),
+                    Err(err) => {
+                        let Some(l)=&link else{return Err(err.into())};
+                        l.revoke("track failure");
+                        done=true;
+                        first_error.get_or_insert(SessionError::Serve(err));
+                    },
                 },
                 _ = std::future::ready(()), if done && tasks.is_empty() => return first_error.map_or(Ok(()),Err),
             }
@@ -696,6 +793,7 @@ impl ObjectForwarder {
             return Ok(());
         };
 
+        #[cfg(feature = "i1")]
         if let Some(link)=publisher.request_id.link(){
             if publisher.handoff_limiter.is_some() || !publisher.publisher_delivery_timeouts.is_empty()
                 || delivery_timeout.is_some() || !delivery_filter.forward || delivery_filter.start_location.is_some()

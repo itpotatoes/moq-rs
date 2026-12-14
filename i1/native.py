@@ -65,6 +65,8 @@ class Native:
         self.live_tasks = set()
         self.snap_times = defaultdict(set)
         self.diagnostics = []
+        from i1.evidence import Evidence
+        self.evidence = Evidence(self)
 
     def role(self, connection):
         return "shared" if connection == 0 else f"v{connection-1}"
@@ -80,6 +82,12 @@ class Native:
 
     def load(self, path, role):
         def receive(row):
+            try:
+                self.evidence.take(role,row)
+            except (TypeError, KeyError, IndexError) as exc:
+                self.gaps.append((role,row[0],str(exc)))
+            except ValueError as exc:
+                self.faults.append((role,row[0],str(exc)))
             try:
                 self.read(role, row)
             except (TypeError, KeyError, IndexError) as exc:
@@ -111,6 +119,7 @@ class Native:
             require(self.objects[key]["schedule_us"] <= x["gen"] <= x["read"] <= at, "relay attestation")
             self.stamp(key, "validated", at, seq)
             self.marks[key]["attested_read"] = x["read"]
+            self.marks[key]["gen"] = x["gen"]
             return
         if kind == "snapshot":
             require(role == "relay", "selector role")
@@ -178,7 +187,7 @@ class Native:
             self.live_tasks.remove((tag, x["work"]))
         elif kind == "io_stopped":
             require(x["active"] == 0, "outstanding streams")
-            self.live_tasks = {k for k in self.live_tasks if k[0] != tag}
+
         elif kind in ("reset", "partial_reset", "disconnect") and "stream" not in x:
             self.terminal.append((role, at, kind))
         elif kind == "bind":
@@ -305,11 +314,16 @@ class Native:
                 if kind == "report":
                     from i1.report_audit import report_faults
                     require(not list(report_faults([x["record"]], int(self.ctx.run, 16), c-1)), "report truth")
-                    if self.ctx.kind != "pressure":
+                    record=x["record"]
+                    require(record["sample_us"]==self.objects[key]["schedule_us"]<=record["generation_us"]<=read
+                            and obj==len(self.history[c-1]),"report sequence or time")
+                    if x.get("commit") is not None:
                         commit = x["commit"]
                         require(read <= commit["commit_us"] <= at and commit["record"] == x["record"], "commit")
                         self.stamp(key, "commit", commit["commit_us"], seq)
-                        self.history[c-1][obj] = dict(at=commit["commit_us"], report=x["record"], seq=commit["seq"])
+                        self.history[c-1][obj] = dict(at=commit["commit_us"], report=x["record"], seq=integer(commit["seq"],1))
+                    else:
+                        self.gaps.append((key,"missing commit"))
                 else:
                     if x["error"] is not None:
                         self.stamp(key, "invalid", at, seq)
@@ -350,10 +364,13 @@ class Native:
         credit = self.credit[tag, direction]
         require(credit.next == nxt and credit.grant == maximum, "branch credit")
         if op in (1, 2):
+            if poll:
+                require((tag,poll) not in self.evidence.correlated,"branch duplicate")
+                self.evidence.correlated.add((tag,poll))
             require(value == side, "initiator")
             if poll:
                 key, start, end, result = self.polls[tag, poll]
-                require(start <= at <= end and result == ("positive" if op == 1 else "pending"), "branch poll")
+                require((tag,poll) in self.evidence.open_polls and start <= at <= end and result == ("positive" if op == 1 else "pending"), "branch poll")
             else:
                 key = ("infra", direction, nxt)
             credit.event(at, "open" if op == 1 else "refused", nxt, maximum, key, poll or fields["seq"])
@@ -368,7 +385,11 @@ class Native:
             raise ValueError("branch")
 
     def reconcile(self):
-        from i1.replay import expected_snapshot
+        # A broken transport row cannot suppress a separately provable gate fault.
+        try:
+            self.evidence.audit()
+        except (TypeError, KeyError, IndexError, ValueError, OverflowError):
+            self.gaps.append(("transport","malformed audit"))
         if self.live_tasks or any(self.charge_sets.values()):
             self.faults.append(("relay", None, "resource leak"))
         for stream in self.opened:
@@ -387,52 +408,24 @@ class Native:
                 continue
             required = {alias for conn, alias, _, _ in self.objects
                         if conn == c and self.sender((conn, alias)) != role}
+            # Empty visual tracks are obligations too, including pressure.
+            if c and role!="relay":
+                required=set(range(0,66,2))
+            elif not c and role=="relay":
+                required=set(range(1,66,2))
             raw = {k for k in self.raw if k[0] == tag}
             sealed = self.seals[role]
             settled = all(self.marks[key].get("validated") is not None or self.marks[key].get("invalid") is not None
                           for key in self.objects if key[0] == c and self.sender(key) != role and "read" in self.marks.get(key, {}))
             balances = sealed["balances"]
-            if (required <= self.witness[tag] and raw <= self.retired and settled and
+            if (self.evidence.covered(tag,required,raw) and required <= self.witness[tag] and raw <= self.retired and settled and
                     all(balances.get(k) == 0 for k in ("readers", "validations", "aliases"))
                     and not any(f[0] == role for f in self.faults)):
                 self.coverage.add(tag)
         if self.ctx.kind == "pressure":
             return
-        for (v, i), occupied in self.occupied.items():
-            snap = self.snapshots.get((v, i))
-            if snap is None:
-                self.gaps.append(((v, i), "snapshot"))
-                continue
-            first = {j: r for j, r in self.history[v].items() if r["seq"] < snap["seq"]}
-            seqs = {j: r["seq"] for j, r in first.items()}
-            expected = expected_snapshot(self.ctx.t0_us, int(self.ctx.run, 16), v, i, occupied, first,
-                                         seqs, snap["freeze"], snap["seq"], max(seqs.values(), default=0))
-            if snap["freeze"] <= self.ctx.t0_us+g(i) or encode(expected) != encode(snap):
-                self.faults.append(("relay", (v, i), "snapshot mismatch"))
-            else:
-                self.selection[v, i] = tuple(("b" if t % 2 else "e")+format((t-1)//2, "x") for t in expected["layers"])
-            for tile in range(16):
-                if not occupied >> tile & 1:
-                    continue
-                for tier in (2*tile+1, 2*tile+2):
-                    key = v+1, 2*tier, i, 0
-                    clone = self.dispositions.get(key)
-                    m = self.marks[key]
-                    m["selected"] = tier in expected["layers"]
-                    if not m["selected"] and any(k in m for k in ("offered", "opened", "read", "header")):
-                        self.faults.append(("relay", key, "suppression leak"))
-                    if clone is None or (v, i) not in self.joins:
-                        self.gaps.append((key, "gate"))
-                        continue
-                    join = self.joins[v, i]
-                    m.update(admit=clone["admit"], join=join["activation"], eligible=clone["earliest"])
-                    upload = self.marks.get((0, 2*tier+1, i, 0), {})
-                    m["ingress"] = upload.get("read")
-                    if (clone["selected"] is not m["selected"] or join["freeze"] != snap["freeze"] or
-                            ("opened" in m and (m["admit"] is None or m["admit"] > m["opened"])) or
-                            (m["admit"] is not None and (not m["selected"] or m["join"] is None or
-                             "validated" not in upload or max(m["join"], upload["validated"]) > m["admit"]))):
-                        self.faults.append(("relay", key, "gate mismatch"))
+        from i1.native_gate import gates
+        gates(self)
 
     def materialize(self):
         """One row per ledger opportunity even when a whole role is unavailable."""
@@ -449,7 +442,9 @@ class Native:
                 h = self.ctx.t0_us+limits(self.ctx.kind)[label+"_us"]
                 valid = ("validated" in m and m.get("read", h+1) <= h and m.get("bytes") == obj["app_B"]
                          and m.get("attested_read", m.get("read")) == m.get("read"))
-                covered = (receiver, key[0]) in self.coverage and self.seals.get(receiver, {}).get("through", -1) >= h
+                tag=receiver,key[0]
+                covered = tag in self.coverage and (self.seals.get(receiver, {}).get("through", -1) >= h or
+                        self.evidence.observed.get(tag,{}).get("irreversible") is True)
                 if valid:
                     out[label] = "valid"
                 elif not covered:
@@ -503,6 +498,7 @@ class Native:
         """Direct exercise witnesses are joined on one actual version and clone."""
         bits = {}
         for v in range(3):
+            bits[f"v{v}_isolation"] = v in self.evidence.isolation
             bits[f"v{v}_join"] = bits[f"v{v}_tick"] = bits[f"v{v}_suppression"] = False
         for key, obj in self.objects.items():
             c, alias, group, ordinal = key
@@ -512,18 +508,19 @@ class Native:
             m = self.marks.get(key, {})
             upload = self.marks.get((0, alias+1, group, ordinal), {})
             if not alias:
-                if all("validated" in k for k in (upload, m)):
+                if all(all(stage in k for stage in ("offered","first_app","read","validated","gen")) for k in (upload,m)) and upload["gen"]==m["gen"]:
                     bits[f"v{v}_tick"] = True
                 continue
             if m.get("selected") is False and "opened" not in m and "header" not in m and (f"v{v}", c) in self.coverage:
                 bits[f"v{v}_suppression"] = True
             snap = self.snapshots.get((v, i))
-            if not snap or (v, i) not in self.selection or snap["winner"] is None:
+            if not snap or (v, i) not in self.selection or snap.get("winner") is None:
                 continue
             sample = self.marks.get((c, 66, 0, snap["winner"]), {})
             if (m.get("selected") and all(m.get(k) is not None for k in ("admit", "first_app", "validated"))
                     and all(k in sample for k in ("offered", "first_app", "read", "commit"))
-                    and all(k in upload for k in ("offered", "read", "validated"))):
+                    and all(k in upload for k in ("offered","first_app","read","validated","gen"))
+                    and m.get("gen")==upload["gen"] and "read" in m):
                 bits[f"v{v}_join"] = True
         return bits
 

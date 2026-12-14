@@ -10,6 +10,7 @@
 //! See the [specification](https://datatracker.ietf.org/doc/draft-ietf-moq-transport/) and [github](https://github.com/moq-wg/moq-transport) for any updates.
 pub mod accept_trace;
 pub mod handoff_trace;
+#[cfg(feature = "i1")]
 pub mod i1;
 pub mod coding;
 pub mod data;

@@ -207,6 +207,9 @@ impl Drop for Published {
             .try_send_message(message::PublishDone {
                 id: self.info.id,
                 status_code: publish_done_code(&err),
+                #[cfg(not(feature = "i1"))]
+                stream_count: 0,
+                #[cfg(feature = "i1")]
                 stream_count: self.publisher.request_id.link().map_or(0,|l|l.finish_binding(self.info.id)),
                 reason: ReasonPhrase("publish ended".to_string()),
             })

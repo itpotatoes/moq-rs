@@ -37,3 +37,15 @@ serde_with = "3"
 tokio = { version = "1", features = ["test-util"] }
 moq-native-ietf = { path = "../moq-native-ietf" }
 url = "2"
+
+[features]
+default = []
+i1 = ["moq-native-ietf/i1"]
+
+[[example]]
+name = "i1_driver"
+required-features = ["i1"]
+
+[[test]]
+name = "i1"
+required-features = ["i1"]

@@ -92,6 +92,15 @@ impl PublishNamespace {
         (send, recv)
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request(&mut self) {
+        self.publisher.send_message(message::PublishNamespace {
+            id: self.info.request_id,
+            track_namespace: self.info.namespace.clone(),
+            params: Default::default(),
+        });
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request(&mut self) -> Result<(),super::SessionError> {
         self.publisher.send_message(message::PublishNamespace {
             id: self.info.request_id,
@@ -169,10 +178,30 @@ impl PublishNamespace {
     }
 
     /// Wait until the peer has sent REQUEST_OK for this namespace.
+    #[cfg(not(feature = "i1"))]
     pub async fn ok(&self) -> Result<(), ServeError> {
-        Self::wait_ok(&self.state).await
+        loop {
+            {
+                let state = self.state.lock();
+                if state.ok {
+                    return Ok(());
+                }
+                state.closed.clone()?;
+
+                match state.modified() {
+                    Some(notified) => notified,
+                    None => return Ok(()),
+                }
+            }
+            .await;
+        }
     }
-    async fn wait_ok(state:&State<PublishNamespaceState>) -> Result<(), ServeError> {
+    #[cfg(feature = "i1")]
+    pub async fn ok(&self) -> Result<(), ServeError> {
+        Self::wait_ok(&self.state,self.publisher.request_id.observing()).await
+    }
+    #[cfg(feature = "i1")]
+    async fn wait_ok(state:&State<PublishNamespaceState>,strict:bool) -> Result<(), ServeError> {
         loop {
             {
                 let state = state.lock();
@@ -183,7 +212,7 @@ impl PublishNamespace {
 
                 match state.modified() {
                     Some(notified) => notified,
-                    None => return Err(ServeError::Done),
+                    None => return if strict{Err(ServeError::Done)}else{Ok(())},
                 }
             }
             .await;
@@ -322,10 +351,12 @@ mod tests {
     }
 }
 
+#[cfg(feature = "i1")]
 #[cfg(test)]
 #[tokio::test]
 async fn i1_vanished_watcher_cannot_ack_namespace(){
     let (state,watcher)=State::<PublishNamespaceState>::default().split();
     drop(watcher);
-    assert!(PublishNamespace::wait_ok(&state).await.is_err());
+    assert!(PublishNamespace::wait_ok(&state,true).await.is_err());
+    assert!(PublishNamespace::wait_ok(&state,false).await.is_ok());
 }

@@ -226,6 +226,16 @@ impl Subscribe {
         Ok((send, recv))
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request(&mut self) {
+        self.subscriber.send_message(message::Subscribe {
+            id: self.info.id,
+            track_namespace: self.info.track_namespace.clone(),
+            track_name: self.info.track_name.clone(),
+            params: self.info.params.clone(),
+        });
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request(&mut self) -> Result<(),super::SessionError> {
         self.subscriber.send_message(message::Subscribe {
             id: self.info.id,
@@ -276,6 +286,7 @@ impl Subscribe {
 
 impl Drop for Subscribe {
     fn drop(&mut self) {
+        #[cfg(feature = "i1")]
         if let Some(l)=self.subscriber.request_id.link(){
             let mut rx=l.rx.lock().unwrap();
             if let Some(r)=rx.get_mut(&self.info.id){
@@ -306,6 +317,15 @@ pub(super) struct SubscribeRecv {
 }
 
 impl SubscribeRecv {
+    #[cfg(feature = "i1")]
+    pub(super) fn writer_track(&self)->Option<std::sync::Arc<serve::Track>> {
+        match self.writer.as_ref()? {
+            TrackWriterMode::Track(w)=>Some(w.info.clone()),
+            TrackWriterMode::Subgroups(w)=>Some(w.info.clone()),
+            _=>None,
+        }
+    }
+
     pub fn ok(&mut self, alias: u64) -> Result<(), ServeError> {
         let state = self.state.lock();
         if state.ok {
@@ -320,6 +340,7 @@ impl SubscribeRecv {
         Ok(())
     }
 
+    #[cfg(feature = "i1")]
     pub(super) fn end_producer(&mut self,code:u64){
         self.writer.take();
         if let Some(mut state)=self.state.lock_mut(){

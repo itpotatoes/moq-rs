@@ -9,14 +9,19 @@ use bytes::{Buf, Bytes, BytesMut};
 use crate::coding::{Decode, DecodeError};
 
 use super::SessionError;
+#[cfg(feature = "i1")]
 use crate::serve::ServeError;
 
+#[cfg(feature = "i1")]
 fn raw_error(e:web_transport::quinn::quinn::ReadError)->SessionError{
     SessionError::Serve(ServeError::internal_ctx(format!("raw receive {e:?}")))
 }
 enum Input {
+    #[cfg(feature = "i1")]
     Raw(web_transport::quinn::quinn::RecvStream),
+    #[cfg(feature = "i1")]
     #[cfg(test)] Fixture,
+    #[cfg(feature = "i1")]
     #[cfg(test)] Script(u64,tokio::sync::mpsc::Receiver<Bytes>),
     Generic(web_transport::RecvStream),
     Native(web_transport::quinn::RecvStream),
@@ -25,44 +30,68 @@ enum Input {
 pub struct Reader {
     stream: Input,
     buffer: BytesMut,
+    #[cfg(feature = "i1")]
     trace: Option<std::sync::Arc<super::wiring::Link>>,
+    #[cfg(feature = "i1")]
     cursor: usize,
 }
 
 impl Reader {
+    #[cfg(feature = "i1")]
     pub(super) fn raw(s:web_transport::quinn::quinn::RecvStream)->Self{
         Self{stream:Input::Raw(s),buffer:Default::default(),trace:None,cursor:0}
     }
+    #[cfg(feature = "i1")]
     #[cfg(test)]
     pub(super) fn script(raw:u64)->(tokio::sync::mpsc::Sender<Bytes>,Self){
         let (tx,rx)=tokio::sync::mpsc::channel(8);
         (tx,Self{stream:Input::Script(raw,rx),buffer:Default::default(),trace:None,cursor:0})
     }
+    #[cfg(feature = "i1")]
     #[cfg(test)]
     pub(super) fn fixture(buffer:BytesMut)->Self{Self{stream:Input::Fixture,buffer,trace:None,cursor:0}}
     pub fn new(stream: web_transport::RecvStream) -> Self {
         Self {
             stream: Input::Generic(stream),
-            trace: super::wiring::SETUP.try_with(std::sync::Arc::clone).ok(), cursor:0,
+            #[cfg(feature = "i1")]
+            trace: super::wiring::SETUP.try_with(std::sync::Arc::clone).ok(),
+            #[cfg(feature = "i1")]
+            cursor:0,
             buffer: Default::default(),
         }
     }
 
     pub(super) fn native(stream: web_transport::quinn::RecvStream) -> Self {
-        Self { stream: Input::Native(stream), buffer: Default::default(),trace:None,cursor:0 }
+        Self { stream: Input::Native(stream), buffer: Default::default(),#[cfg(feature = "i1")] trace:None,#[cfg(feature = "i1")] cursor:0 }
     }
 
     pub(super) fn stream_id(&self) -> Option<u64> {
         match &self.stream {
             Input::Native(s) => Some(s.quic_id().into()),
+            #[cfg(feature = "i1")]
             Input::Raw(s)=>Some(s.id().into()),
+            #[cfg(feature = "i1")]
             #[cfg(test)] Input::Script(id,_)=>Some(*id),
+            #[cfg(feature = "i1")]
             #[cfg(test)] Input::Fixture=>Some(6),
             Input::Generic(_) => None,
         }
     }
 
+    #[cfg(feature = "i1")]
     pub(super) fn observe(&mut self,link:std::sync::Arc<super::wiring::Link>){self.trace=Some(link);}
+    #[cfg(not(feature = "i1"))]
+    async fn fill(&mut self) -> Result<Option<usize>, web_transport::Error> {
+        match &mut self.stream {
+            Input::Generic(s) => s.read_buf(&mut self.buffer).await,
+            Input::Native(s) => {
+                let Some(chunk) = s.read_chunk(8192, true).await? else { return Ok(None) };
+                self.buffer.extend_from_slice(&chunk.bytes);
+                Ok(Some(chunk.bytes.len()))
+            }
+        }
+    }
+    #[cfg(feature = "i1")]
     async fn fill(&mut self) -> Result<Option<usize>, SessionError> {
         let result=self.fill_inner().await;
         if let Some(link)=&self.trace{
@@ -73,6 +102,7 @@ impl Reader {
         }
         result
     }
+    #[cfg(feature = "i1")]
     async fn fill_inner(&mut self) -> Result<Option<usize>, SessionError> {
         match &mut self.stream {
             Input::Generic(s) => Ok(s.read_buf(&mut self.buffer).await?),
@@ -173,6 +203,11 @@ impl Reader {
             self.buffer.len()
         );
 
+        // Raw WT prefix and direct payload reads use the same acquisition boundary as headers.
+        #[cfg(feature = "i1")]
+        if self.trace.is_some() && self.buffer.is_empty() && self.fill().await?.is_none() {
+            return Ok(None);
+        }
         if !self.buffer.is_empty() {
             let size = cmp::min(max, self.buffer.len());
             let data = self.buffer.split_to(size).freeze();
@@ -186,8 +221,11 @@ impl Reader {
 
         let chunk = match &mut self.stream {
             Input::Generic(s) => s.read(max).await?,
+            #[cfg(feature = "i1")]
             Input::Raw(s)=>s.read_chunk(max,true).await.map_err(raw_error)?.map(|c|c.bytes),
+            #[cfg(feature = "i1")]
             #[cfg(test)] Input::Script(_,rx)=>rx.recv().await,
+            #[cfg(feature = "i1")]
             #[cfg(test)] Input::Fixture=>None,
             Input::Native(s) => s.read_chunk(max, true).await.map_err(web_transport::Error::from)?
                 .map(|c| c.bytes),

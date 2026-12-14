@@ -134,7 +134,8 @@ class Interlock:
             doc["id"] = digest(encode(doc))
             stage = self.path/"release.staged"
             immutable(stage, doc)
-            require(self.clock() <= self.ctx.t0_us-1000000 and all(alive(r) for r in self.roles), "late commit")
+            require(all(alive(r) for r in self.roles) and expected == self.references()
+                    and self.clock() <= self.ctx.t0_us-1000000, "late commit")
             os.link(stage, self.release)  # exclusive exposure, no overwrite
             published = self.clock()
             sync(self.path)
@@ -159,6 +160,12 @@ class Interlock:
             immutable(self.path/(role+".observed"), dict(at=stamp, release=release))
             self.observed[role] = release
             return release
+
+    def close_generator(self,role,cause,generated):
+        with exclusive(self.lock,True):
+            require(role in self.roles and not self.release.exists() and not self.observed,"already released")
+            immutable(self.path/(role+".closed"),dict(run=self.ctx.run,role=role,at=self.clock(),
+                      generated=integer(generated),released=False,cause=cause))
 
     def due(self, role, when):
         return role in self.observed and self.clock() >= integer(when, self.ctx.t0_us)
@@ -312,7 +319,9 @@ def launch(root, archive, number, series, slot, attempt, kind, profile, binaries
                 supervisor.spawn(role)
             while supervisor.check() < start+L["release_from_us"]:
                 if len(supervisor.children) != len(lock.roles):
-                    raise ValueError("setup exit")
+                    ended = set(lock.roles)-supervisor.children.keys()
+                    causes = {load(ctx.directory/(role+".closed"))["cause"] for role in ended}
+                    raise ValueError(causes.pop() if len(causes)==1 else "setup exit")
                 time.sleep(.001)
             if not all((ctx.directory/(role+".ready")).exists() for role in lock.roles):
                 raise TimeoutError("readiness")
@@ -329,7 +338,7 @@ def launch(root, archive, number, series, slot, attempt, kind, profile, binaries
                 require(observed["release"] == rid and observed["at"] <= start+L["observe_us"], "missing observation")
             supervisor.reap()
         except Exception as exc:
-            failure = ("readiness" if isinstance(exc, TimeoutError) and str(exc) == "readiness"
+            failure = (str(exc) if str(exc) in ("setup","readiness","bind","handshake")
                        else type(exc).__name__)
             journal.put(now(), "stop", "launcher", error=failure)
             if supervisor:
@@ -385,6 +394,10 @@ def publication(lock, issues):
         try:
             withheld = load(lock.path/"withheld")
             require(withheld == dict(**lock.meta, at=integer(withheld["at"])), "interlock")
+            if any((lock.path/(role+".observed")).exists() for role in lock.roles):
+                issues.add("launcher",withheld["at"],"fault","observed withheld release")
+            if withheld["at"]>seal["through"]:
+                issues.add("launcher",withheld["at"],"gap","withholding after seal")
         except (OSError, TypeError, ValueError, KeyError):
             issues.add("launcher", None, "gap", "no interlock")
             return None
@@ -393,6 +406,8 @@ def publication(lock, issues):
         doc = load(lock.release)
         rid = doc.pop("id")
         require(rid == digest(encode(doc)), "id")
+        if not lock.release.samefile(lock.path/"release.staged"):
+            issues.add("launcher",None,"fault","publication inode")
         if doc != dict(**lock.meta, ready=lock.references(), at=doc["at"]):
             issues.add("launcher", doc["at"], "fault", "stale generation")
         if not lock.ctx.t0_us-1500000 <= doc["at"] <= lock.ctx.t0_us-1000000:
@@ -401,22 +416,27 @@ def publication(lock, issues):
             issues.add("launcher", doc["at"], "gap", "publication sync")
         elif (len(commits) != 1 or commits[0][4]["release"] != rid or
               not doc["at"] <= commits[0][1] <= lock.ctx.t0_us-1000000 or
-              commits[0][4]["synced"] < commits[0][1]):
+              not commits[0][1] <= commits[0][4]["synced"] <= seal["through"]):
             issues.add("launcher", doc["at"], "fault", "publication mismatch")
     except (OSError, TypeError, ValueError, KeyError, IndexError):
         issues.add("launcher", None, "gap", "release document")
         return None
+    if (lock.path/"withheld").exists():
+        issues.add("launcher", None, "fault", "release and withholding")
+    fence = commits[0][4].get("synced",doc["at"]) if commits else doc["at"]
     for role in lock.roles:
         try:
             path = lock.path/(role+".revoked")
             if path.exists():
                 revoked = load(path)
-                if revoked["post"] is not True or revoked["at"] < doc["at"]:
+                ready = load(lock.path/(role+".ready"))
+                if (revoked["post"] is not True or revoked["at"] < fence or
+                        ready["generations"].get(revoked["binding"]) != revoked["generation"]):
                     issues.add(role, revoked["at"], "fault", "revoked binding")
                 else:
                     issues.add(role, revoked["at"], "service", "post-entry terminal")
             seen = load(lock.path/(role+".observed"))
-            if seen["release"] != rid or not doc["at"] <= seen["at"] <= lock.ctx.t0_us-250000:
+            if seen["release"] != rid or not fence <= seen["at"] <= lock.ctx.t0_us-250000:
                 issues.add(role, seen["at"], "fault", "observation")
         except (OSError, TypeError, ValueError, KeyError):
             issues.add(role, None, "gap", "observation")

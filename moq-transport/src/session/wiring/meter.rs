@@ -42,6 +42,7 @@ struct Job {
 #[derive(Default)]
 pub(super) struct Meter {
     jobs:BTreeMap<Key,Job>,
+    media_bytes:u64,visual_count:usize,
     poll:u64,
     prior:[u64;16],
     branch:u64,
@@ -53,6 +54,14 @@ impl Meter {
     fn register(&mut self,key:Key,class:usize,n:u64,stream:Option<u64>)->Result<()> {
         if self.jobs.len()>=13496 || self.jobs.contains_key(&key) || n==0 {
             return Err(SessionError::TooManyRequests);
+        }
+        if class==0 && (n>262144 || key.1>=420 || self.visual_count>=11816) ||
+           class==1 && (key.2>=1260 || n!=wire::tick_len(key.2 as usize) as u64) ||
+           class==2 && (key.2>=420 || n!=32) {return Err(SessionError::WrongSize);}
+        if class!=2{
+            if self.media_bytes+n>96*1024*1024{return Err(SessionError::TooManyRequests);}
+            self.media_bytes+=n;
+            self.visual_count+=usize::from(class==0);
         }
         self.jobs.insert(key,Job{class,offered:n,bound:stream,start:None,accepted:0,reset:false});
         Ok(())
@@ -104,6 +113,22 @@ impl Meter {
     }
 }
 impl Link {
+    /// Register at producer enqueue, before making the object visible to a track reader.
+    pub fn enqueue_object(&self,key:Key,class:&str,n:usize)->Result<()>{
+        if !self.relay || self.viewer.is_some() && self.gate.get().is_none(){
+            self.event(json!({"kind":"generator","job":key,"skipped":false}));
+        }
+        self.offer(key,class,n,None)
+    }
+    pub(super) fn begin_output(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
+        let mut meter=self.meter.lock().unwrap();
+        let job=meter.jobs.get_mut(&key).ok_or(SessionError::InvalidRequestId)?;
+        if job.bound.is_some() || job.offered!=n as u64 || ["visual","tick","report"][job.class]!=class {
+            return Err(SessionError::WrongSize);
+        }
+        job.bound=stream;
+        Ok(())
+    }
     pub(super) fn offer(&self,key:Key,class:&str,n:usize,stream:Option<u64>)->Result<()>{
         let mut meter=self.meter.lock().unwrap();
         let kind=match class{"visual"=>0,"tick"=>1,"report"=>2,_=>return Err(SessionError::RoleViolation)};
@@ -137,8 +162,8 @@ impl Link {
     pub fn sample(&self,scheduled:u64,fence:bool)->Result<()>{
         let connection=self.native()?;
         let mut meter=self.meter.lock().unwrap();
-        let (stats,spans,rows,lost)=raw::ConnectionStats::i1_sample(meter.ranges(),||raw::Connection::stats(connection));
-        let actual=self.now();
+        let (stats,spans,rows,lost)=raw::ConnectionStats::i1_sample_at(self.observer.clock,meter.ranges(),||raw::Connection::stats(connection));
+        let actual=stats.i1_at.ok_or(SessionError::Internal)?;
         let pending=meter.pending(&spans)?;
         let duplicate=!fence && meter.sample.is_some_and(|prev|scheduled<=prev);
         let missed=if fence{0}else{meter.sample.map_or(0,|prev|scheduled.saturating_sub(prev)/10000).saturating_sub(1)};
@@ -172,6 +197,12 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aggregate_logical_budget(){
+        let mut m=Meter::default();
+        for i in 0..384{m.register((2,i,0),0,262144,None).unwrap();}
+        assert!(m.register((2,384,0),0,33,None).is_err());
+    }
     #[test]
     fn offer_partial_handoff_queued_ack_fin_and_reset(){
         let mut meter=Meter::default();

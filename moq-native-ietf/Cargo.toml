@@ -38,3 +38,7 @@ libc = "0.2"
 anyhow = { version = "1", features = ["backtrace"] }
 clap = { version = "4", features = ["derive", "env"] }
 tracing = { workspace = true }
+
+[features]
+default = []
+i1 = ["moq-transport/i1"]

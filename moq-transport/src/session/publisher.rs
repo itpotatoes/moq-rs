@@ -18,6 +18,8 @@ use crate::{
 
 use crate::watch::Queue;
 
+#[cfg(not(feature = "i1"))]
+use super::RequestIdAllocation;
 use super::{
     split_published_state, DataPriorityMapping, ObjectForwarderRecv, PendingRequest,
     PendingRequests, PublishNamespace, PublishNamespaceRecv, Published, PublishedInfo,
@@ -244,8 +246,11 @@ impl Publisher {
         &mut self,
         namespace: TrackNamespace,
     ) -> Result<PublishNamespace, SessionError> {
+        #[cfg(feature = "i1")]
         let ids=self.request_id.clone();
+        #[cfg(feature = "i1")]
         let _dispatch=ids.dispatch()?;
+        #[allow(unused_mut)]
         let mut publish_ns = match self
             .publish_namespaces
             .lock()
@@ -257,15 +262,30 @@ impl Publisher {
 
             hash_map::Entry::Vacant(entry) => {
                 // Allocate a request ID, enforcing the peer-advertised maximum.
+                #[cfg(not(feature = "i1"))]
+                let request_id = match self.request_id.allocate()? {
+                    RequestIdAllocation::Allocated(id) => id,
+                    blocked @ RequestIdAllocation::Blocked { .. } => {
+                        if let Some(msg) = blocked.requests_blocked() {
+                            let _ = self.outgoing.push(msg.into());
+                        }
+                        return Err(SessionError::TooManyRequests);
+                    }
+                };
+                #[cfg(feature = "i1")]
                 let request_id = self.request_id.issue(&mut self.outgoing)?;
                 self.pending_requests
                     .insert(request_id, PendingRequest::PublishNamespace)?;
-                let (send, recv) = PublishNamespace::new(self.clone(), request_id, namespace);
+                #[allow(unused_mut)]
+                let (mut send, recv) = PublishNamespace::new(self.clone(), request_id, namespace);
                 entry.insert(recv);
+                #[cfg(not(feature = "i1"))]
+                send.send_request();
                 send
             }
         };
 
+        #[cfg(feature = "i1")]
         publish_ns.send_request()?;
         Ok(publish_ns)
     }
@@ -336,7 +356,9 @@ impl Publisher {
         track: TrackReader,
         mut params: KeyValuePairs,
     ) -> Result<Published, SessionError> {
+        #[cfg(feature = "i1")]
         let ids=self.request_id.clone();
+        #[cfg(feature = "i1")]
         let _dispatch=ids.dispatch()?;
         let full_name = FullTrackName {
             namespace: track.namespace.clone(),
@@ -374,6 +396,17 @@ impl Publisher {
                 return Err(SessionError::Serve(ServeError::Duplicate));
             }
 
+            #[cfg(not(feature = "i1"))]
+            let request_id = match self.request_id.allocate()? {
+                RequestIdAllocation::Allocated(id) => id,
+                blocked @ RequestIdAllocation::Blocked { .. } => {
+                    if let Some(msg) = blocked.requests_blocked() {
+                        let _ = self.outgoing.push(msg.into());
+                    }
+                    return Err(SessionError::TooManyRequests);
+                }
+            };
+            #[cfg(feature = "i1")]
             let request_id = self.request_id.issue(&mut self.outgoing)?;
 
             if !published_names.reserve(full_name.clone(), request_id) {
@@ -427,9 +460,13 @@ impl Publisher {
             params,
             track_extensions: Default::default(),
         };
+        #[cfg(feature = "i1")]
         if let Some(link)=self.request_id.link(){link.bind(request_id,&track.info,false,true)?;}
+        #[cfg(feature = "i1")]
         self.send_message(msg)?;
         let published = Published::new(self.clone(), info, published_state, track);
+        #[cfg(not(feature = "i1"))]
+        self.send_message(msg);
 
         Ok(published)
     }
@@ -511,11 +548,23 @@ impl Publisher {
         self.add_mlog_event(|time| mlog::events::request_error_created(time, 0, request_kind, msg));
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) {
+        self.add_mlog_event(|time| mlog::events::request_ok_created(time, 0, request_kind, &msg));
+        self.send_message(msg);
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request_ok(&mut self, request_kind: &str, msg: message::RequestOk) -> Result<(),SessionError> {
         self.add_mlog_event(|time| mlog::events::request_ok_created(time, 0, request_kind, &msg));
         self.send_message(msg)
     }
 
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) {
+        self.log_request_error_created(request_kind, &msg);
+        self.send_message(msg);
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_request_error(&mut self, request_kind: &str, msg: message::RequestError) -> Result<(),SessionError> {
         self.log_request_error_created(request_kind, &msg);
         self.send_message(msg)
@@ -536,7 +585,9 @@ impl Publisher {
             message::Subscriber::Unsubscribe(msg) => self.recv_unsubscribe(msg)?,
             // FETCH not yet implemented — send REQUEST_ERROR NOT_SUPPORTED (§4).
             message::Subscriber::Fetch(msg) => {
-                self.send_not_supported(msg.id, "fetch")?;
+                let _sent = self.send_not_supported(msg.id, "fetch");
+                #[cfg(feature = "i1")]
+                _sent?;
             }
             // FETCH_CANCEL references an existing request; log and ignore.
             message::Subscriber::FetchCancel(msg) => {
@@ -549,7 +600,9 @@ impl Publisher {
             message::Subscriber::TrackStatus(msg) => self.recv_track_status(msg)?,
             // SUBSCRIBE_NAMESPACE not yet implemented — send REQUEST_ERROR NOT_SUPPORTED (§4).
             message::Subscriber::SubscribeNamespace(msg) => {
-                self.send_not_supported(msg.id, "subscribe_namespace")?;
+                let _sent = self.send_not_supported(msg.id, "subscribe_namespace");
+                #[cfg(feature = "i1")]
+                _sent?;
             }
             message::Subscriber::PublishNamespaceCancel(msg) => {
                 self.recv_publish_namespace_cancel(msg)?;
@@ -564,6 +617,24 @@ impl Publisher {
     ///
     /// Draft-16 §4: limited endpoints SHOULD respond with NOT_SUPPORTED rather
     /// than ignoring unsupported request types.
+    #[cfg(not(feature = "i1"))]
+    fn send_not_supported(&mut self, request_id: u64, request_kind: &str) {
+        tracing::debug!(
+            target: "moq_transport::control",
+            request_id,
+            "sending REQUEST_ERROR NOT_SUPPORTED for unimplemented request"
+        );
+        self.send_request_error(
+            request_kind,
+            message::RequestError {
+                id: request_id,
+                error_code: RequestErrorCode::NotSupported as u64,
+                retry_interval: 0,
+                reason: crate::coding::ReasonPhrase("not supported".to_string()),
+            },
+        );
+    }
+    #[cfg(feature = "i1")]
     fn send_not_supported(&mut self, request_id: u64, request_kind: &str) -> Result<(),SessionError> {
         tracing::debug!(
             target: "moq_transport::control",
@@ -667,7 +738,7 @@ impl Publisher {
     /// pretending dynamic Forward updates are wired into the data-plane serve
     /// loop.
     fn recv_request_update(&mut self, msg: message::RequestUpdate) -> Result<(), SessionError> {
-        self.send_request_error(
+        let _sent = self.send_request_error(
             "request_update",
             message::RequestError {
                 id: msg.id,
@@ -675,7 +746,9 @@ impl Publisher {
                 retry_interval: 0,
                 reason: crate::coding::ReasonPhrase("not supported".to_string()),
             },
-        )?;
+        );
+        #[cfg(feature = "i1")]
+        _sent?;
         Ok(())
     }
 
@@ -708,7 +781,7 @@ impl Publisher {
                 drop(subscribeds);
                 // Draft-16 §5.1: duplicate SUBSCRIBE for the same request ID
                 // MUST be rejected with DUPLICATE_SUBSCRIPTION, not a session close.
-                self.send_request_error(
+                let _sent = self.send_request_error(
                     "subscribe",
                     message::RequestError {
                         id,
@@ -716,7 +789,9 @@ impl Publisher {
                         retry_interval: 0,
                         reason: crate::coding::ReasonPhrase("duplicate subscription".to_string()),
                     },
-                )?;
+                );
+                #[cfg(feature = "i1")]
+                _sent?;
                 return Ok(());
             }
 
@@ -734,7 +809,7 @@ impl Publisher {
                 let id = msg.id;
                 drop(subscribed_names);
                 drop(subscribeds);
-                self.send_request_error(
+                let _sent = self.send_request_error(
                     "subscribe",
                     message::RequestError {
                         id,
@@ -742,7 +817,9 @@ impl Publisher {
                         retry_interval: 0,
                         reason: crate::coding::ReasonPhrase("duplicate subscription".to_string()),
                     },
-                )?;
+                );
+                #[cfg(feature = "i1")]
+                _sent?;
                 return Ok(());
             }
 
@@ -838,26 +915,58 @@ impl Publisher {
     }
 
     /// Enqueue a control message for sending (fire-and-forget).
+    #[cfg(not(feature = "i1"))]
+    pub(super) fn send_message<T: Into<message::Publisher> + Into<Message>>(&mut self, msg: T) {
+        let msg = self.act_on_message_to_send(msg);
+        self.outgoing.push(msg.into()).ok();
+    }
+    #[cfg(feature = "i1")]
     pub(super) fn send_message<T: Into<message::Publisher> + Into<Message>>(&mut self, msg: T) -> Result<(),SessionError> {
         let msg = self.act_on_message_to_send(msg);
         self.request_id.enqueue(&mut self.outgoing,msg.into())
     }
 
     /// Enqueue a control message without panicking on poisoned queue state.
+    #[cfg(not(feature = "i1"))]
     pub(super) fn try_send_message<T: Into<message::Publisher> + Into<Message>>(
         &mut self,
         msg: T,
     ) -> Result<(), ()> {
         let msg = self.act_on_message_to_send(msg);
+        self.outgoing.try_push(msg.into()).map_err(|_| ())
+    }
+    #[cfg(feature = "i1")]
+    pub(super) fn try_send_message<T: Into<message::Publisher> + Into<Message>>(
+        &mut self,
+        msg: T,
+    ) -> Result<(), ()> {
+        let msg = self.act_on_message_to_send(msg);
+        if !self.request_id.observing(){return self.outgoing.try_push(msg.into()).map_err(|_|());}
         self.request_id.enqueue(&mut self.outgoing,msg.into()).map_err(|_| ())
     }
 
     /// Enqueue a control message and wait until it has been dequeued for sending.
+    #[cfg(not(feature = "i1"))]
+    pub(super) async fn send_message_and_wait<T: Into<message::Publisher> + Into<Message>>(
+        &mut self,
+        msg: T,
+    ) {
+        let msg = self.act_on_message_to_send(msg);
+        self.outgoing
+            .push_and_wait_until_popped(msg.into())
+            .await
+            .ok();
+    }
+    #[cfg(feature = "i1")]
     pub(super) async fn send_message_and_wait<T: Into<message::Publisher> + Into<Message>>(
         &mut self,
         msg: T,
     ) -> Result<(),SessionError> {
         let msg:Message = self.act_on_message_to_send(msg).into();
+        if !self.request_id.observing(){
+            self.outgoing.push_and_wait_until_popped(msg).await.ok();
+            return Ok(());
+        }
         let wait = {
             let link = self.request_id.link();
             let _order = link.map(|l|l.queue.lock().unwrap());

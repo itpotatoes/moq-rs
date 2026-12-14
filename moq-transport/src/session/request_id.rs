@@ -27,8 +27,13 @@ pub struct RequestId {
 
 #[derive(Debug)]
 struct RequestIdInner {
+    #[cfg(all(feature="i1",test))]
+    strict_fixture:bool,
+    #[cfg(feature = "i1")]
     dispatch: Mutex<()>,
+    #[cfg(feature = "i1")]
     failed: std::sync::atomic::AtomicBool,
+    #[cfg(feature = "i1")]
     link: std::sync::OnceLock<Arc<super::wiring::Link>>,
     send: Mutex<SendState>,
     recv: Mutex<RecvState>,
@@ -72,28 +77,52 @@ impl RequestIdAllocation {
 }
 
 impl RequestId {
+    #[cfg(feature = "i1")]
     pub(super) fn attach(&self, link: Arc<super::wiring::Link>) -> Result<(), SessionError> {
         let send = self.inner.send.lock().map_err(|_| SessionError::Internal)?;
         let recv = self.inner.recv.lock().map_err(|_| SessionError::Internal)?;
-        link.event(serde_json::json!({"kind":"limits","local":recv.our_max,"peer":send.peer_max}));
+        link.event(serde_json::json!({"kind":"limits","local":recv.our_max,"peer_limit":send.peer_max}));
         if (send.peer_max,recv.our_max)!=(100,100) { return Err(SessionError::TooManyRequests); }
         self.inner.link.set(link).map_err(|_|SessionError::Duplicate)
     }
+    #[cfg(feature = "i1")]
+    #[cfg(test)]
+    pub(super) fn dispatch_locked(&self)->bool { self.inner.dispatch.try_lock().is_err() }
+    #[cfg(feature = "i1")]
     pub(super) fn link(&self) -> Option<&Arc<super::wiring::Link>> {self.inner.link.get()}
 
+    #[cfg(all(feature="i1",test))]
+    pub(super) fn strict_fixture(mut self)->Self{
+        Arc::get_mut(&mut self.inner).unwrap().strict_fixture=true;
+        self
+    }
+    #[cfg(feature="i1")]
+    pub(super) fn observing(&self)->bool{
+        #[cfg(test)]
+        if self.inner.strict_fixture{return true;}
+        self.link().is_some()
+    }
+
     // Kept only through synchronous enqueue. Never held while awaiting an OK.
-    pub(super) fn dispatch(&self) -> Result<std::sync::MutexGuard<'_, ()>, SessionError> {
+    #[cfg(feature = "i1")]
+    pub(super) fn dispatch(&self) -> Result<Option<std::sync::MutexGuard<'_, ()>>, SessionError> {
+        if !self.observing(){return Ok(None);}
         let guard=self.inner.dispatch.lock().map_err(|_|SessionError::Internal)?;
         if self.failed() {return Err(SessionError::Internal);}
-        Ok(guard)
+        Ok(Some(guard))
     }
+    #[cfg(feature = "i1")]
     pub fn failed(&self) -> bool {self.inner.failed.load(std::sync::atomic::Ordering::Acquire)}
+    #[cfg(feature = "i1")]
     pub(super) fn fail(&self) {
+        if !self.observing(){return;}
         self.inner.failed.store(true,std::sync::atomic::Ordering::Release);
         if let Some(link)=self.link() { link.revoke("enqueue_failed"); }
     }
+    #[cfg(feature = "i1")]
     pub(super) fn enqueue(&self, queue:&mut super::Queue<crate::message::Message>, msg:crate::message::Message)
       -> Result<(),SessionError> {
+        if !self.observing(){queue.push(msg).ok();return Ok(());}
         let link = self.link();
         let _order = link.map(|l| l.queue.lock().unwrap());
         if let Some(l)=link { l.check(&msg,false).inspect_err(|_|self.fail())?; }
@@ -104,6 +133,7 @@ impl RequestId {
         }
         result.map_err(|_|{ self.fail(); SessionError::Internal })
     }
+    #[cfg(feature = "i1")]
     pub(super) fn issue(&self, queue:&mut super::Queue<crate::message::Message>) -> Result<u64,SessionError> {
         match self.allocate()? {
             RequestIdAllocation::Allocated(id) => {
@@ -127,7 +157,14 @@ impl RequestId {
     pub fn new(local_first_id: u64, peer_max: u64, our_max: u64, peer_first_id: u64) -> Self {
         Self {
             inner: Arc::new(RequestIdInner {
-                dispatch: Default::default(), failed: Default::default(), link: Default::default(),
+                #[cfg(all(feature="i1",test))]
+                strict_fixture:false,
+                #[cfg(feature = "i1")]
+                dispatch: Default::default(),
+                #[cfg(feature = "i1")]
+                failed: Default::default(),
+                #[cfg(feature = "i1")]
+                link: Default::default(),
                 send: Mutex::new(SendState {
                     next: local_first_id,
                     peer_max,

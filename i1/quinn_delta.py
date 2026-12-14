@@ -9,6 +9,7 @@ type Span = [u64; 5];
 type Query = (Vec<Span>, Vec<Branch>, u64);
 static CLOCK: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
 std::thread_local! {
+    static SAMPLE_CLOCK: std::cell::Cell<Option<fn()->u64>> = const {std::cell::Cell::new(None)};
     static QUERY: std::cell::RefCell<Option<Query>> = const { std::cell::RefCell::new(None) };
     static POLL: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -30,6 +31,10 @@ impl Observation {
     }
 
     pub(crate) fn deny(&mut self, mask: u64, id: u64) {
+        if CLOCK.get().is_none(){return;}
+        self.count(mask,id);
+    }
+    fn count(&mut self, mask:u64, id:u64) {
         if mask == 0 {return;}
         for i in 0..5 {
             self.counters[i] += (mask >> i) & 1;
@@ -43,6 +48,7 @@ impl Observation {
         stats.i1[..7].copy_from_slice(&self.counters);
         QUERY.with(|query| {
             if let Some((spans, rows, lost)) = query.borrow_mut().as_mut() {
+                stats.i1_at = SAMPLE_CLOCK.with(|c| c.get().map(|clock|clock()));
                 for span in spans {
                     let (unsent, retry) = pending(span[0], span[1], span[2]);
                     span[3] = unsent;
@@ -62,7 +68,7 @@ impl ConnectionStats {
     pub fn i1_probe(masks: &[u64], offset:u64, sent:u64, trim:u64,
                     retries:&[(u64,u64)], acks:&[(u64,u64)], query:(u64,u64)) -> ([u64;8], (u64,u64)) {
         let mut obs = Observation::default();
-        for mask in masks {obs.deny(*mask, 6);}
+        for mask in masks {obs.count(*mask, 6);}
         let mut stats = Self::default();
         obs.snapshot(&mut stats, |_,_,_|(0,0));
         (stats.i1, super::send_buffer::SendBuffer::i1_probe(offset,sent,trim,retries,acks,query))
@@ -84,6 +90,14 @@ impl ConnectionStats {
     pub fn i1_causes(live: bool, conn: bool, stream: bool, local: bool) -> u64 {
         if !live {return 0;}
         conn as u64 | (stream as u64)<<1 | (local as u64)<<2
+    }
+    /// Read time under the connection lock, with the same clock as the application.
+    pub fn i1_sample_at(clock:fn()->u64, spans: Vec<Span>, op:impl FnOnce()->Self) -> (Self,Vec<Span>,Vec<Branch>,u64) {
+        struct Clear;
+        impl Drop for Clear {fn drop(&mut self){SAMPLE_CLOCK.with(|c|c.set(None));}}
+        let _clear=Clear;
+        SAMPLE_CLOCK.with(|c|c.set(Some(clock)));
+        Self::i1_sample(spans,op)
     }
     /// Synchronous stats call only. Each input span is [stream,start,end,0,0].
     pub fn i1_sample(spans: Vec<Span>, op: impl FnOnce()->Self) -> (Self,Vec<Span>,Vec<Branch>,u64) {
@@ -129,7 +143,9 @@ DELTA = {
     "stats.rs": [
         ("pub a6: [u64; 6],", """pub a6: [u64; 6],
     /// I1 MAX_DATA, MAX_STREAM_DATA, local, congestion, pacing, joint, any and current flight B.
-    pub i1: [u64; 8],"""),
+    pub i1: [u64; 8],
+    /// Time of an explicitly requested I1 sample.
+    pub i1_at: Option<u64>,"""),
         ("    pub path: PathStats,\n}", "    pub path: PathStats,\n}\n"+HOOK)],
     "send_buffer.rs": [("impl SendBuffer {", "impl SendBuffer {"+RANGES)],
     "streams/state.rs": [

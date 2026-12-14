@@ -137,10 +137,12 @@ impl PublishReceived {
         params.set_forward(forward);
 
         // PUBLISH_OK uses its own message type 0x1E (§9.14).
-        self.session.send_message(message::PublishOk {
+        let _sent = self.session.send_message(message::PublishOk {
             id: self.request_id,
             params,
-        })?;
+        });
+        #[cfg(feature = "i1")]
+        _sent?;
         self.ok = true;
 
         Ok(())
@@ -259,6 +261,15 @@ pub(crate) struct PublishReceivedRecv {
 }
 
 impl PublishReceivedRecv {
+    #[cfg(feature = "i1")]
+    pub(super) fn writer_track(&self)->Option<std::sync::Arc<serve::Track>> {
+        match self.writer.as_ref()? {
+            TrackWriterMode::Track(w)=>Some(w.info.clone()),
+            TrackWriterMode::Subgroups(w)=>Some(w.info.clone()),
+            _=>None,
+        }
+    }
+
     /// Create a `PublishReceived` / `PublishReceivedRecv` pair from a PUBLISH
     /// message. Both handles share the same state.
     #[allow(clippy::too_many_arguments)]

@@ -33,7 +33,7 @@ FIXTURES = "e5c2ed0fb3b19667dd7436b9f7bb69d90f038e2fdd5d986c092c1d24a2c18cf3"
 
 
 OBSERVED = {
-    "stats.rs": "7ffa8ee5b5801ff6807b6a60f6c59b17bce8f4e499893969923d04e518d39aac",
+    "stats.rs": "582f13980f8a14b6af74a634056c139c2acb0b1958c1c4a442787ac4a36fa249",
     "send_buffer.rs": "10596a97ddbee8df77c81d1405a8b379853765de1bbe10c3a191d0e3488748fe",
     "streams/state.rs": "e3f04abc5c9e293473b03252b4b11e792f7c9b0064efa3e32da1d450ea128d15",
     "streams/mod.rs": "1947af3edae8d314103cff310c3c272e250f5c7d11a5fefc39ae9e53d651f2f2",

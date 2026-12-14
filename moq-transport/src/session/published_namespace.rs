@@ -66,13 +66,15 @@ impl PublishedNamespace {
 
         // Draft-16 §6.2: acceptance is signalled with REQUEST_OK, not the
         // legacy PUBLISH_NAMESPACE_OK.
-        self.session.send_request_ok(
+        let _sent = self.session.send_request_ok(
             "publish_namespace",
             message::RequestOk {
                 id: self.info.request_id,
                 params: Default::default(),
             },
-        )?;
+        );
+        #[cfg(feature = "i1")]
+        _sent?;
 
         self.ok = true;
 

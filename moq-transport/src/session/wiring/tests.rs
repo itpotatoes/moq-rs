@@ -65,6 +65,7 @@ async fn dual_role_same_alias_and_raw_id_done_before_during_after(){
             let (a,_)=tokio::join!(biased;recv,send_done);a.unwrap();
         }else{recv.await.unwrap();}
         if v==2{s.recv_message(done(66,1).into()).unwrap();}
+        assert!(s.i1_retire(66).is_err());
         assert_eq!(l.drain_reports(r,T,420,Some(&viewer)).await.unwrap(),420);
         viewer.with(|state|{
             for j in [0,1,3,419]{assert_eq!(state.commits()[j].unwrap().record.encode(),record(v,j).encode());} Ok(())
@@ -79,6 +80,29 @@ async fn dual_role_same_alias_and_raw_id_done_before_during_after(){
     assert_eq!(ids.len(),3);
     assert_eq!(rows.iter().filter(|e|e["kind"]=="report").count(),1260);
 }
+#[tokio::test]
+async fn pressure_commit_without_selector(){
+    let rows=Arc::new(Mutex::new(Vec::new()));let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap();
+    let (mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    let mut buf=BytesMut::new();
+    for j in 0..120{
+        buf.extend_from_slice(&output::framing(66,0,0,32,j==0).unwrap());
+        buf.extend_from_slice(&record(0,j).encode());
+    }
+    s.clone().recv_stream(Reader::fixture(buf)).await.unwrap();
+    s.recv_message(done(66,1).into()).unwrap();
+    assert_eq!(l.drain_reports(r,T,120,None).await.unwrap(),120);
+    s.i1_retire(66).unwrap();
+    let events=rows.lock().unwrap().clone();
+    assert_eq!(events.iter().filter(|r|r["kind"]=="report" && r["commit"]["record"]==r["record"]
+                && r["commit"]["commit_us"]==16000000).count(),120);
+}
+
 #[tokio::test]
 async fn invalid_report_route_wire_delta_and_alias(){
     let l=link();let(mut s,mut q)=incoming(&l);
@@ -120,12 +144,20 @@ async fn handle_drop_fence_and_done_audit(){
     assert!(r.mode().now_or_never().is_none());
     NOW.store(101,Ordering::SeqCst);s.i1_fence().unwrap();
     assert!(r.mode().await.is_err());
+    assert!(s.i1_retire(0).is_err());
+    l.drained(0).unwrap();
     s.i1_retire(0).unwrap();
     assert!(l.rx.lock().unwrap()[&0].life.retired);
 }
 #[test]
 fn competing_producers_and_budget(){
-    let ids=RequestId::new(0,100,100,1);
+    let ordinary=RequestId::new(0,100,100,1);
+    let (mut sender,receiver)=Queue::default().split();
+    drop(receiver);
+    assert!(ordinary.dispatch().unwrap().is_none());
+    ordinary.enqueue(&mut sender,message::RequestOk{id:0,params:Default::default()}.into()).unwrap();
+    assert!(!ordinary.failed());
+    let ids=RequestId::new(0,100,100,1).strict_fixture();
     let (tx,mut rx)=Queue::default().split();
     std::thread::scope(|scope|{
         for _ in 0..2{
@@ -145,7 +177,7 @@ fn competing_producers_and_budget(){
     }
     assert!(peer.validate_incoming(70).is_err());
     for closed in [false,true] {
-        let rid=RequestId::new(0,66,100,1);
+        let rid=RequestId::new(0,66,100,1).strict_fixture();
         let (mut tx,rx)=Queue::default().split();
         let mut rx=Some(rx);
         for i in 0..33{assert_eq!(rid.issue(&mut tx).unwrap(),2*i);}
@@ -285,6 +317,7 @@ async fn namespace_leases_partial_latches_and_sparse_resume(){
     peer.recv_message(message::PublishNamespaceDone{id:0}.into()).unwrap();
     tokio::task::yield_now().await;
     assert_eq!(owner.active(),33);
+    assert!(!l.live());
     TIME.store(T+2,Ordering::SeqCst);
     let report=Report{mask:(1<<12)|12,read_us:T+2,..record(0,0)};
     v0.with(|s|s.commit(report,now)).unwrap();
@@ -362,15 +395,25 @@ async fn namespace_leases_partial_latches_and_sparse_resume(){
     TIME.store(T+4000001,Ordering::SeqCst);
     shared.lock().unwrap().finish().unwrap();
     owner.shutdown(T+6000000).await.unwrap();
+    assert!(l.receiver_inventory().is_err());
     for t in 0..33{peer.i1_retire(2*t+1).unwrap();}
+    l.receiver_inventory().unwrap();
     for viewer in [&v0,&v1,&late]{
         viewer.with(|s|{assert_eq!(s.gate().jobs(),0);assert_eq!(s.gate().waiting(),(0,0));Ok(())}).unwrap();
     }
     let rows=rows.lock().unwrap();
+    assert!(rows.iter().any(|e|e["cause"]=="namespace closed"));
     assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==true).count(),33);
     assert_eq!(rows.iter().filter(|e|e["kind"]=="lease"&&e["add"]==false).count(),33);
     assert!(rows.iter().any(|e|e["kind"]=="validated"&&e["key"]==json!([5,7])));
     assert_eq!(rows.iter().filter(|e|e["kind"]=="retire").count(),33);
+    assert!(rows.iter().any(|e|e["kind"]=="receiver_inventory" && e["attested"]==4 && e["reads"]==4));
+    for viewer in 0..3{
+        for key in [[9,0],[3,7]]{
+            assert!(rows.iter().any(|e|e["kind"]=="gate_input" && e["key"]==json!(key) && e["viewer"]==viewer && e["seq"]!=0));
+        }
+        assert!(rows.iter().any(|e|e["kind"]=="disconnect" && e["viewer"]==viewer && e["seq"]!=0));
+    }
     assert_eq!(rows.iter().filter(|e|e["kind"]=="task_end").count(),34);
 }
 #[tokio::test]
@@ -385,7 +428,7 @@ async fn owner_failure_abort_and_join_budget(){
     assert_eq!(owner.active(),2);
     lease.abort();
     owner.spawn("later",async move{tx.send(()).map_err(|_|"missing sibling")}).unwrap();
-    owner.shutdown(1000010).await.unwrap();
+    assert_eq!(owner.shutdown(1000010).await,Err("child failure"));
     let mut stalled=Owner::new(Arc::new(|_|{}),||11);
     stalled.spawn("hung",std::future::pending::<std::result::Result<(),&str>>()).unwrap();
     assert_eq!(stalled.shutdown(11).await,Err("join budget"));
@@ -448,4 +491,113 @@ fn fixture_lifetimes_through_producer_close(){
         assert_eq!(case["expected"],if fault.is_some(){"FAULT"}else if outcome{"OUTCOME"}else{"CLEAN"});
         if let Some(required)=case.get("required_flag"){assert_eq!(fault.unwrap(),*required);}
     }
+}
+
+#[tokio::test]
+async fn review_short_clean_report_stream() {
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let sink=rows.clone();
+    let l=Observer::new(RUN,||16000000,Arc::new(move|r|sink.lock().unwrap().push(r)))
+        .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),18000000).unwrap();
+    let(mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    let mut data=output::framing(66,0,0,32,true).unwrap();
+    let framing=data.len();
+    data.extend_from_slice(&record(0,0).encode()[..9]);
+    let (tx,mut reader)=Reader::script(6);
+    reader.observe(l.clone());
+    tx.send(data.into()).await.unwrap();
+    tx.send(record(0,0).encode()[9..].to_vec().into()).await.unwrap();
+    drop(tx);
+    s.clone().recv_stream(reader).await.unwrap();
+    s.recv_message(done(66,1).into()).unwrap();
+    let result=l.drain_reports(r,T,420,None).await;
+    let retire=s.i1_retire(66);
+    let rows=rows.lock().unwrap();
+    let counted=rows.iter().filter(|r|r["kind"]=="input_span").map(|r|r["read"].as_u64().unwrap_or(0)).sum::<u64>();
+    let limits=rows.iter().find(|r|r["kind"]=="limits").unwrap();
+    assert_eq!((result.is_err(),retire.is_err(),counted,limits["peer_limit"].as_u64()),(true,true,(framing+32) as u64,Some(100)));
+}
+#[test]
+fn review_quinn_grid() {
+    let mut checked=0;
+    for sent in 0..=16u64 {
+        for trim in 0..=sent {
+            for lo in 0..=18u64 {
+                for hi in lo..=18u64 {
+                    let retries=[(0,8.min(sent)),(3.min(sent),10.min(sent)),(12.min(sent),sent)];
+                    let acks=[(1.min(sent),4.min(sent)),(6.min(sent),7.min(sent)),(14.min(sent),15.min(sent))];
+                    let rr:Vec<_>=retries.iter().copied().filter(|(a,b)|a<b).collect();
+                    let aa:Vec<_>=acks.iter().copied().filter(|(a,b)|a<b).collect();
+                    let (_,obs)=raw::ConnectionStats::i1_probe(&[],16,sent,trim,&rr,&aa,(lo,hi));
+                    let mut want=(0,0);
+                    for i in lo..hi.min(16) {
+                        if i>=sent{want.0+=1;}
+                        else if i>=trim && rr.iter().any(|&(a,b)|a<=i && i<b)
+                            && !aa.iter().any(|&(a,b)|a<=i && i<b){want.1+=1;}
+                    }
+                    assert_eq!(obs,want);
+                    checked+=1;
+                }
+            }
+        }
+    }
+    println!("R4 detached SendBuffer range comparisons {checked}");
+}
+#[tokio::test]
+async fn review_owner_propagation() {
+    let mut owner=Owner::new(Arc::new(|_|{}),||10);
+    owner.spawn("reports",async{Err("bad content")}).unwrap();
+    assert!(owner.shutdown(1000010).await.is_err());
+}
+
+#[tokio::test]
+async fn actual_origin_and_held_validation() {
+    let l=link();
+    let (mut s,mut q)=incoming(&l);
+    s.recv_message(publish(0).into()).unwrap();
+    let (_h,_r)=l.accept_reports(s.publish_received().await.unwrap()).unwrap();
+    q.pop().await.unwrap();
+    // Replace only the binding. The actual PublishReceivedRecv still owns the original writer.
+    let mut table=l.rx.lock().unwrap();
+    let r=table.get_mut(&66).unwrap();
+    r.track=Arc::new((*r.track).clone());
+    drop(table);
+    assert!(matches!(s.clone().recv_stream(wire_report(0,false)).await,Err(SessionError::RoleViolation)));
+    s.recv_message(done(66,0).into()).unwrap();
+    assert!(s.i1_retire(66).is_err());
+}
+#[test]
+fn declared_size_before_allocation(){
+    let l=link();
+    l.install_catalogue(Arc::new(BTreeMap::from([((3,7),1082)]))).unwrap();
+    assert!(l.reserve_visual((3,7),262144).is_err());
+    assert!(l.reserve_visual((4,7),1082).is_err());
+    l.reserve_visual((3,7),1082).unwrap();
+    assert!(l.reserve_visual((3,7),1082).is_err());
+    assert_eq!(l.declared.lock().unwrap().1,1082);
+}
+#[test]
+fn reserved_seal_on_consumer_failure(){
+    use crate::i1::record::Journal;
+    let path=std::env::temp_dir().join(format!("i1-record-{}",uuid::Uuid::new_v4()));
+    #[derive(Default)]
+    struct TestHash;
+    impl crate::i1::record::Hash for TestHash {
+        fn update(&mut self,_:&[u8]){}
+        fn finish(self)->String{"unused".into()}
+    }
+    let log=Journal::<TestHash>::start(&path,RUN,"relay").unwrap();
+    std::fs::create_dir(path.join("00000.i1")).unwrap();
+    (log.sink())(json!({"kind":"receipt","at":2}));
+    assert!(log.seal(3,json!({}),"closed").is_err());
+    let bytes=std::fs::read(path.join("seal")).unwrap();
+    std::fs::remove_dir(path.join("00000.i1")).unwrap();
+    std::fs::remove_file(path.join("seal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
+    let seal:Value=serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(seal[0]["status"],"failed");
+    assert_eq!(seal[0]["attempted"]["receipt"],1);
 }

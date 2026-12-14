@@ -35,7 +35,8 @@ pub struct Peer {
 pub struct Fence {
     pub at:u64, pub sequence:u64, pub drops:u64, pub inode:u64,
     pub peers:BTreeMap<SocketAddr,Peer>, pub errors:u64, pub batches:u64,
-    pub stopped:bool, pub overflow:bool,
+    pub stopped:bool, pub overflow:bool, pub truncated:u64,
+    peer_cut:std::collections::BTreeSet<SocketAddr>,
 }
 impl Fence {
     fn peer(&mut self,addr:SocketAddr)->Option<&mut Peer>{
@@ -88,6 +89,14 @@ impl Socket {
         let (inode,drops)=identity(&io)?;
         let arm=Fence{inode,drops,at:now(),..Default::default()};
         Ok(Arc::new(Self{io,state,totals:Mutex::new(arm.clone()),arm}))
+    }
+    /// The caller holds the common leg fence while stopping the peer receiver.
+    pub fn fence_destination(&self,peer:SocketAddr)->io::Result<Fence>{
+        let mut state=self.totals.lock().unwrap();
+        if state.peer(peer).is_none() || !state.peer_cut.insert(peer){return Err(io::ErrorKind::InvalidInput.into());}
+        state.sequence+=1;
+        state.at=now();
+        Ok(state.clone())
     }
     pub fn start(&self)->Fence{self.arm.clone()}
     pub fn snapshot(&self)->Fence{
@@ -145,14 +154,14 @@ impl AsyncUdpSocket for Socket {
         let mut s=self.totals.lock().unwrap();
         let result=self.io.try_io(Interest::WRITABLE,||self.state.try_send((&self.io).into(),t));
         let deferred=matches!(&result,Err(e) if e.kind()==io::ErrorKind::WouldBlock);
-        let stopped=s.stopped;
+        let stopped=s.peer_cut.contains(&t.destination);
         s.sequence+=1;
         if let Some(p)=s.peer(t.destination){
             let stat=if deferred{&mut p.deferred}else if result.is_err(){&mut p.failed}
                 else if stopped{&mut p.post}else{&mut p.sent};
             stat.add(t.contents.len(),t.segment_size.unwrap_or(0));
         }
-        if deferred{result}else{Ok(())}
+        result
     }
     fn poll_recv(&self,cx:&mut Context<'_>,bufs:&mut [IoSliceMut<'_>],meta:&mut [RecvMeta])->Poll<io::Result<usize>>{
         loop{
@@ -160,7 +169,14 @@ impl AsyncUdpSocket for Socket {
             let mut s=self.totals.lock().unwrap();
             if s.stopped{return Poll::Pending;}
             match self.io.try_io(Interest::READABLE,||self.state.recv((&self.io).into(),bufs,meta)){
-                Ok(n)=>{s.receive(&meta[..n],false);return Poll::Ready(Ok(n));}
+                Ok(n)=>{
+                    for (item,buf) in meta[..n].iter().zip(bufs.iter()){
+                        if item.len>=buf.len() && buf.len()<65536 {
+                            s.truncated+=1;
+                        }
+                    }
+                    s.receive(&meta[..n],false);return Poll::Ready(Ok(n));
+                }
                 Err(e) if e.kind()==io::ErrorKind::WouldBlock=>continue,
                 Err(e)=>{s.errors+=1;return Poll::Ready(Err(e));}
             }
@@ -175,6 +191,30 @@ impl AsyncUdpSocket for Socket {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn peer_cut_and_unread(){
+        let local=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let peer=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let a=Socket::arm(&local).unwrap();
+        let b=Socket::arm(&peer).unwrap();
+        let destination=peer.local_addr().unwrap();
+        let src=local.local_addr().unwrap();
+        let t=Transmit{destination,ecn:None,contents:&[0;107],segment_size:None,src_ip:None};
+        a.io.writable().await.unwrap();
+        a.try_send(&t).unwrap();
+        assert_eq!(a.fence_destination(destination).unwrap().peers[&destination].sent.bytes,107);
+        assert!(a.fence_destination(destination).is_err());
+        let fence=b.cutoff().unwrap();
+        assert_eq!(fence.peers[&src].unread.bytes,107);
+        assert_eq!(b.start().drops,fence.drops);
+        a.try_send(&t).unwrap();
+        let snapshot=a.snapshot();
+        assert_eq!(snapshot.peers[&destination].post.bytes,107);
+        assert_eq!(snapshot.peers[&destination].sent.datagrams,1);
+        let hard=Transmit{contents:&[1;66000],..t};
+        assert!(a.try_send(&hard).is_err());
+        assert_eq!(a.snapshot().peers[&destination].failed.bytes,66000);
+    }
     #[test]
     fn segments_and_bounded_peer_identity(){
         let mut f=Fence::default();

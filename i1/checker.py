@@ -105,23 +105,24 @@ def adjudicate(root, run, attempt, t0, focus, drain, lifecycle=False):
                     if at < due or entry is False:
                         early = True
                         mark("fault", "early")
-                    if at <= drain:
-                        covered.add((data["id"], at))
+                    require((data["id"], at) not in covered, "duplicate read")
+                    covered.add((data["id"], at))
                 elif kind == "validation":
                     require(role == "v0", kind)
                     validated += 1
-                    if at <= drain and (data["id"], data["read"]) not in covered or data["read"] > at:
+                    if (data["id"], data["read"]) not in covered or data["read"] > at:
                         mark("fault" if intact else "gap", "validation order")
                         continue
+                    covered.remove((data["id"], data["read"]))
                     if data["digest"] != expected:
                         mark("fault", "content")
-                        bad |= at <= drain
+                        bad |= data["read"] <= drain
                     else:
                         copies += 1
                         if copies > 1:
                             mark("fault", "duplicate")
-                        if at <= drain and first is None:
-                            first = at
+                        if data["read"] <= drain and first is None:
+                            first = data["read"]
                 elif kind == "receiver":
                     require(role == "v0" and role not in commits, kind)
                     commits[role] = data
@@ -225,7 +226,7 @@ def adjudicate(root, run, attempt, t0, focus, drain, lifecycle=False):
     through = seal.get("through", -1)
     terminal = rx.get("terminal")
     absent = (rx.get("session") == session and rx.get("clock") is True and
-              rx.get("reads") == received == validated == rx.get("validations")
+              not covered and rx.get("reads") == received == validated == rx.get("validations")
               and rx.get("readers") == rx.get("pending") == 0 and
               (through >= drain or type(terminal) is int and terminal <= through and rx.get("irreversible") is True))
     if entry is False and not early and not received:
@@ -265,24 +266,105 @@ def pairing(plan, inventory):
                 summary=not missing and not deviations)
 
 
-def progress(slot, gate, bits):
+REQUIRED = {
+    "direct": {f"v{v}_{path}" for v in range(3) for path in ("join", "tick", "suppression", "isolation")},
+    "pressure": {"reverse", "saturation", "exercise", "qualified", "telemetry"},
+    "prerequisites": {"fixtures", "controls", "negative", "lifecycle", "isolation", "resources", "preflight"},
+    "step": {"path", "edges", "reverse", "offered", "telemetry", "sealed"},
+}
+
+
+def progress(slot, gate, bits, pending=()):
     if slot in ("qual1", "qual2"):
         if gate == "pass":
-            return "pressure", "review"
+            return "pressure", "pending" if pending else "review"
         return ("qual2", "review") if slot == "qual1" else ("stop", "hold")
     if gate == "wait":
         return "retry", "open"
     if gate == "hold":
         return "stop", "hold"
     require(gate in ("pass", "pending"), "local")
-    exercised = bool(bits) and all(bits.values())
+    exercised = REQUIRED[slot] <= bits.keys() and all(v is True for v in bits.values())
     if slot in ("direct", "prerequisites") and not exercised:
         return "stop", "pending"
     return {"prerequisites": "direct", "direct": "qualify", "pressure": "step", "step": "finish"}[slot], (
-        "review" if gate == "pass" and exercised else "pending")
+        "review" if gate == "pass" and exercised and not pending else "pending")
 
 
-def attempt(prepared, pin):
+def lifecycle_isolation(first, second):
+    """Match the two independently replayed lifecycle attempts in §7.1."""
+    if len(first)!=2 or len(second)!=2:
+        return set()
+    (sa,a),(sb,b)=first,second
+    for summary,n in (first,second):
+        if (n is None or n.ctx.kind!="lifecycle" or n.ctx.profile!="direct"
+                or summary.get("run")!=n.ctx.run or summary.get("entry") is not True
+                or summary.get("gate")!="pass" or n.faults or n.gaps or len(n.coverage)!=8):
+            return set()
+    if a.ctx.run==b.ctx.run or sa["series"]!=sb["series"] or a.ctx.t0_us>=b.ctx.t0_us:
+        return set()
+    # A. Three independent reverse streams and shared provenance, including the tail.
+    for c in (1,2,3):
+        if not all("commit" in a.marks.get((c,66,0,j),{}) for j in (0,1,29)):
+            return set()
+        if not any(k[:2]==(c,0) and "validated" in m for k,m in a.marks.items()):
+            return set()
+    clones=defaultdict(set)
+    for (c,alias,i,j),m in a.marks.items():
+        if c and 0<alias<66 and "validated" in m and "gen" in m:
+            up=a.marks.get((0,alias+1,i,j),{})
+            if "validated" in up and m["gen"]==up.get("gen"):
+                clones[alias,i].add(c)
+    if not any(len(v)>=2 for v in clones.values()) or set().union(*clones.values())!={1,2,3}:
+        return set()
+    # B. A partial first i3 upload and a pre-prefix v1 disconnect must both be observed.
+    e=b.evidence
+    if set(e.disconnect)!={1}:
+        return set()
+    cut=e.disconnect[1]
+    k=next((key for key in b.objects if key[0]==0 and key[2]==3),None)
+    if (not k or k[:3] not in e.holds or k[:3] not in e.visible or
+            max(e.holds[k[:3]],e.visible[k[:3]])>=b.marks.get(k,{}).get("read",0)):
+        return set()
+    candidates=[(m["opened"],key) for key,m in b.marks.items() if key[0]==2 and 0<key[1]<66
+                and key[2]>=4 and "opened" in m and m.get("admit") is not None]
+    if not candidates:
+        return set()
+    opened,key=min(candidates)
+    if opened>cut or "committed" in b.marks[key] or any(p[0]=="Prefix" for p in e.physical.get(key,[])):
+        return set()
+    if any(k[0]==0 and "offered" not in b.marks.get(k,{}) for k in b.objects):
+        return set()
+    for c in (1,3):
+        if not (b.marks.get((c,0,0,89),{}).get("validated",0)>cut
+                and b.marks.get((c,66,0,29),{}).get("commit",0)>cut
+                and any(k[0]==c and 0<k[1]<66 and k[2]>key[2] and m.get("validated",0)>cut
+                        for k,m in b.marks.items())):
+            return set()
+    return {0,1,2}
+
+
+def exercise_bits(state,inventory,issues):
+    if state.ctx.kind!="pressure" and state.ctx.profile=="direct":
+        return state.paths()
+    link=inventory.get("link",{})
+    telemetry=not state.diagnostics and all(reason!="telemetry grid" for _,_,_,reason in issues.rows)
+    reverse=any(k[:2]==(1,66) and "first_app" in m for k,m in state.marks.items())
+    if state.ctx.kind=="pressure":
+        saturated=any(sec>=2 and (w["stats"]["proxy"] or w["stats"]["transport"])
+                      for sec,w in inventory.get("windows",{}).items())
+        # Offline evidence cannot assert that qualification was run.
+        return dict(exercise=inventory.get("exercise",False),telemetry=telemetry,reverse=reverse,
+                    saturation=saturated,qualified=False)
+    paths={(k[0],state.objects[k]["kind"]) for k,m in state.marks.items() if k in state.objects and "first_app" in m}
+    return dict(reverse=reverse,edges=link.get("edges")==2,telemetry=telemetry,
+                offered=all("offered" in state.marks.get(k,{}) or k in state.evidence.unable
+                            for k in state.objects if k[0]==0 or k[1]==66 or state.marks.get(k,{}).get("admit") is not None),
+                path=all((c,kind) in paths for c in (1,2,3) for kind in ("tick","visual","report")),
+                sealed=len(state.coverage)==8 and len(state.seals)==5)
+
+
+def attempt(prepared, pin, *, lifecycle=()):
     """Inventory a native attempt, including aborts without any role journal."""
     from i1.common import decode
     from i1.launch import Interlock, publication, load
@@ -291,7 +373,8 @@ def attempt(prepared, pin):
     from i1.schema import ports
     ctx = prepared.context
     issues = Issues()
-    entry = publication(Interlock(ctx, pin), issues)
+    lock = Interlock(ctx, pin)
+    entry = publication(lock, issues)
     retryable = False
     state = None
     number = 1
@@ -303,16 +386,8 @@ def attempt(prepared, pin):
         state = Native(ctx, decode(prepared.documents["opportunities.json"]))
     except (OSError, KeyError, TypeError, IndexError, ValueError):
         issues.add("launcher", None, "gap", "private inventory")
-    try:
-        summary = load(ctx.directory/"attempt.json")
-        if summary["run"] != ctx.run or summary["attempt"] != number or summary["unjoined"]:
-            issues.add("launcher", None, "fault", "attempt or join")
-        if entry is False:
-            retryable = summary["failure"] in ("bind", "readiness", "handshake", "setup")
-            if not retryable:
-                issues.add("launcher", None, "gap", "unproved setup")
-    except (OSError, KeyError, TypeError, ValueError):
-        issues.add("launcher", None, "gap", "attempt summary")
+    from i1.launch_audit import audit
+    retryable = audit(lock,issues,entry,inventory)
     if state is not None:
         for role in ports(ctx.kind, ctx.profile):
             if role == "proxy":
@@ -321,11 +396,12 @@ def attempt(prepared, pin):
             if entry is not False or path.exists():
                 state.load(path, role)
         if entry is False:
-            if any(any(stage in v for stage in ("offered", "opened", "read", "validated")) for v in state.marks.values()):
+            if state.evidence.generated or any(any(stage in v for stage in ("offered", "opened", "read", "validated")) for v in state.marks.values()):
                 issues.add("media", None, "fault", "media before release")
         else:
             from i1.reductions import link_inventory
             inventory["link"] = link_inventory(ctx, issues)
+            state.evidence.proxy=inventory["link"]
             try:
                 state.reconcile()
             except (KeyError, TypeError, ValueError, IndexError):
@@ -337,11 +413,21 @@ def attempt(prepared, pin):
                     issues.add(tag, None, "gap", "connection")
                 if tag not in state.snap_times:
                     issues.add(tag, None, "required", "sampler")
+            state.evidence.work(issues)
+            if ctx.kind=="pressure":
+                try:
+                    windows,exercise=state.evidence.pressure(inventory["link"])
+                    inventory.update(windows=windows,exercise=exercise)
+                    if not exercise:
+                        issues.add("relay",None,"required","pressure exercise")
+                except (ValueError,IndexError,KeyError,TypeError):
+                    issues.add("relay",None,"gap","pressure writer history")
             for credit in state.credit.values():
                 if credit.stalls:
                     issues.add("transport", None, "service", "credit stall")
             counts = defaultdict(int)
-            for row in state.materialize():
+            rows=list(state.materialize())
+            for row in rows:
                 key = row["key"]
                 for horizon in ("O", "D"):
                     counts[(key[0], horizon, row[horizon])] += 1
@@ -349,7 +435,14 @@ def attempt(prepared, pin):
                     issues.add(key, state.end, "gap", "receiver coverage")
                 elif row["D"] == "absent" and row.get("selected") is not False:
                     issues.add(key, state.end, "service", "absent")
-            inventory.update(opportunities=len(state.objects), paths=state.paths(),
+            from i1.native import summarize
+            from i1.reductions import fallback
+            inventory["series_summary"]=summarize(rows,ctx.t0_us,len(state.ledger["pictures"])//(1 if ctx.kind=="pressure" else 3))
+            if ctx.kind!="pressure":
+                inventory["fallback"]=[fallback(v,state.ledger["pictures"],rows,state.snapshots,{}, {}) for v in range(3)]
+            if lifecycle and len(lifecycle)==2:
+                state.evidence.isolation=lifecycle_isolation(*lifecycle)
+            inventory.update(opportunities=len(state.objects), paths=exercise_bits(state,inventory,issues),
                              counts=[(*key, value) for key, value in counts.items()])
         for scope, at, reason in state.terminal:
             issues.add(scope, at, "service", reason)

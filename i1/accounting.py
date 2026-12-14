@@ -34,7 +34,7 @@ def resources(events, capacities, expected):
             require(live.pop(key, None) == size, "release")
             current[slot] -= size
         else:
-            require(op == "wait" and size+before > cap and key not in live and expected[key] == size, "false full")
+            require(op == "wait" and size+before > cap and key not in charged and expected[key] == size, "false full")
         require(current[slot] == integer(after, 0, cap), "occupancy")
         high[slot] = max(high[slot], after)
     require(not live and charged == set(expected), "missing charge or release")
@@ -135,12 +135,12 @@ class Spans:
         else:
             require(self.active == (key, amount) and action in ("positive", "pending", "error")
                     and bool(accepted) == (action == "positive"), "suffix")
+            if start <= self.drain < end:
+                self.crossing.append((seq, start, end, offset, accepted))
             if action == "pending":
                 if self.wait is None:
                     self.wait = end
                 return
-            if start <= self.drain < end:
-                self.crossing.append((seq, start, end, offset, accepted))
             if accepted:
                 self.cursor += accepted
                 self.add(end, key[0], accepted)

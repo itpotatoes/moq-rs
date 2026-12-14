@@ -33,10 +33,11 @@ pub struct Tracks{
     tick:Option<SubgroupWriter>,
     ticks:usize,
     emitted:BTreeSet<Key>,
+    output:Option<Arc<Link>>,
 }
 impl Tracks {
     pub fn new(run:u64)->Result<Self>{
-        let mut tracks=Self{readers:Vec::new(),writers:Vec::new(),tick:None,ticks:0,emitted:BTreeSet::new()};
+        let mut tracks=Self{readers:Vec::new(),writers:Vec::new(),tick:None,ticks:0,emitted:BTreeSet::new(),output:None};
         for tier in 0..33 {
             let (w,r)=Track::new(wire::namespace(run,false),wire::media_name(tier)).produce();
             tracks.writers.push(w.subgroups().map_err(|_|"writer")?);
@@ -44,14 +45,24 @@ impl Tracks {
         }
         Ok(tracks)
     }
+    pub fn attach_output(&mut self,link:Arc<Link>)->Result<()>{
+        if self.output.is_some() || self.ticks!=0 || !self.emitted.is_empty(){return Err("late attachment");}
+        self.output=Some(link);Ok(())
+    }
     pub fn visual(&mut self,key:Key,body:Bytes)->Result<()>{
         if key.1==0 || key.1>32 || key.0>=420 || self.emitted.len()>=11816 || !self.emitted.insert(key){return Err("duplicate visual");}
+        if let Some(l)=&self.output{
+            l.enqueue_object((key.1 as u64*2+u64::from(!l.relay),key.0 as u64,0),"visual",body.len()).map_err(|_|"visual meter")?;
+        }
         self.writers.get_mut(key.1 as usize).ok_or("closed")?
             .create(Subgroup{group_id:key.0 as u64,subgroup_id:0,priority:1}).map_err(|_|"group")?
             .write(body).map_err(|_|"visual")
     }
     pub fn tick(&mut self,j:usize,body:Bytes)->Result<()>{
         if j!=self.ticks || j>=1260 || body.len()!=wire::tick_len(j){return Err("tick order");}
+        if let Some(l)=&self.output{
+            l.enqueue_object((u64::from(!l.relay),0,j as u64),"tick",body.len()).map_err(|_|"tick meter")?;
+        }
         if self.tick.is_none(){
             self.tick=Some(self.writers.first_mut().ok_or("closed")?.append(0).map_err(|_|"tick stream")?);
         }
@@ -67,6 +78,15 @@ pub struct Relay {
     run:u64,t0:u64,count:usize,table:Table,clock:fn()->u64,sink:Sink,
     viewers:BTreeMap<u8,Clone>,store:BTreeMap<Key,IngressResult>,
     ticks:Vec<Bytes>,generations:BTreeMap<usize,u64>,
+}
+// Capture the actual inputs while holding the same viewer mutex as freeze and commit.
+fn input(g:&mut super::gate::Gate,v:u8,key:Key,at:u64,visual:Option<IngressResult>,sink:&Sink)->Result<()>{
+    let valid=match visual{
+        None=>{g.anchor(key.0,at)?;true}
+        Some(value)=>{let valid=value.is_ok();g.ingress(key,at,value)?;valid}
+    };
+    sink(json!({"kind":if valid{"gate_input"}else{"gate_failed"},"viewer":v,"key":key,"at":at,"seq":g.sequence()}));
+    Ok(())
 }
 impl Relay {
     pub fn new(run:u64,t0:u64,count:usize,table:Table,clock:fn()->u64,sink:Sink)->Result<Self>{
@@ -88,22 +108,33 @@ impl Relay {
             }
             for (j,tick) in self.ticks.iter().enumerate(){
                 tracks.tick(j,tick.clone())?;
-                if j%3==0{s.gate().anchor(j,(self.clock)())?;}
+                if j%3==0{input(s.gate(),v,(j,0),(self.clock)(),None,&self.sink)?;}
             }
-            for (&key,r) in &self.store{s.gate().ingress(key,(self.clock)(),r.clone())?;}
+            for (&key,r) in &self.store{input(s.gate(),v,key,(self.clock)(),Some(r.clone()),&self.sink)?;}
             Ok(())
         })?;
         let readers=tracks.readers.clone();
         self.viewers.insert(v,Clone{owner:owner.clone(),tracks,live:true});
         Ok((owner,readers))
     }
+    pub(crate) fn connect_output(&mut self,v:u8,link:Arc<Link>)->Result<()>{
+        let c=self.viewers.get_mut(&v).ok_or("viewer")?;
+        if link.viewer!=Some(v) || link.observer.run!=self.run{return Err("wrong viewer");}
+        link.attach_gate(c.owner.clone()).map_err(|_|"gate")?;
+        c.tracks.attach_output(link)
+    }
     pub fn cancel(&mut self,v:u8)->Result<()>{
         let clone=self.viewers.get_mut(&v).ok_or("viewer")?;
         if !clone.live{return Err("duplicate cancellation");}
         clone.live=false;
-        clone.owner.with(|s|s.gate().disconnect((self.clock)()))?;
+        clone.owner.with(|s|{
+            let at=(self.clock)();
+            let g=s.gate();
+            g.disconnect(at)?;
+            (self.sink)(json!({"kind":"disconnect","viewer":v,"at":at,"seq":g.sequence()}));
+            Ok(())
+        })?;
         clone.tracks.finish();
-        (self.sink)(json!({"kind":"disconnect","viewer":v,"at":(self.clock)()}));
         Ok(())
     }
     fn dispatch(clone:&mut Clone)->Result<()>{
@@ -137,8 +168,8 @@ impl Relay {
         if self.store.contains_key(&key){return Err("duplicate ingress");}
         self.store.insert(key,value.clone());
         let mut first=None;
-        for c in self.viewers.values_mut(){
-            if let Err(e)=c.owner.with(|s|s.gate().ingress(key,(self.clock)(),value.clone()))
+        for (&v,c) in &mut self.viewers{
+            if let Err(e)=c.owner.with(|s|input(s.gate(),v,key,(self.clock)(),Some(value.clone()),&self.sink))
                 .and_then(|()|Self::dispatch(c)){first.get_or_insert(e);}
         }
         first.map_or(Ok(()),Err)
@@ -160,8 +191,8 @@ impl Relay {
             (self.sink)(json!({"kind":"validated","key":key,"gen":generation,"read":read,"at":(self.clock)()}));
             for c in self.viewers.values_mut().filter(|c|c.live){c.tracks.tick(i,body.clone())?;}
             if i%3==0{
-                for c in self.viewers.values_mut(){
-                    c.owner.with(|s|s.gate().anchor(i,(self.clock)()))?;
+                for (&v,c) in &mut self.viewers{
+                    c.owner.with(|s|input(s.gate(),v,(i,0),(self.clock)(),None,&self.sink))?;
                     Self::dispatch(c)?;
                 }
             }
@@ -212,14 +243,19 @@ impl Relay {
 /// Read each subgroup independently, including a new one after a reset.
 /// Keeping this upstream consumer alive is independent of downstream interest.
 pub async fn consume(link:Arc<Link>,reader:TrackReader,relay:Arc<Mutex<Relay>>)->std::result::Result<(),SessionError>{
-    consume_media(link,reader,Some(relay),None).await
+    let id=2*wire::tier(reader.name.as_ref()).map_err(|_|SessionError::RoleViolation)? as u64+1;
+    consume_media(link.clone(),reader,Some(relay),None).await?;
+    link.drained(id)
 }
 
 /// A receiving viewer has no selector, truth table or future report input.
 pub async fn attest(link:Arc<Link>,reader:TrackReader,table:Arc<Table>,t0:u64,count:usize)
     ->std::result::Result<(),SessionError>{
     if link.relay || link.viewer.is_none() || !matches!(count,30|120|420){return Err(SessionError::RoleViolation);}
-    consume_media(link,reader,None,Some((table,t0,count))).await
+    let id=2*wire::tier(reader.name.as_ref()).map_err(|_|SessionError::RoleViolation)? as u64;
+    link.install_catalogue(table.clone())?;
+    consume_media(link.clone(),reader,None,Some((table,t0,count))).await?;
+    link.drained(id)
 }
 async fn consume_media(link:Arc<Link>,reader:TrackReader,relay:Option<Arc<Mutex<Relay>>>,viewer:Option<(Arc<Table>,u64,usize)>)
     ->std::result::Result<(),SessionError>{
@@ -271,6 +307,7 @@ async fn consume_media(link:Arc<Link>,reader:TrackReader,relay:Option<Arc<Mutex<
                                     "read":read,"gen":valid.as_ref().ok(),"error":valid.as_ref().err()}));
                                 valid?;
                             }else{return Err("receiver");}
+                            link.attested();
                             count+=1;
                         }
                     });
@@ -289,7 +326,7 @@ async fn consume_media(link:Arc<Link>,reader:TrackReader,relay:Option<Arc<Mutex<
 /// An explicit, bounded owner for namespace, lease, handler and stream work.
 /// Each future is born before spawn and settled on success, failure or abort.
 pub struct Owner {
-    tasks:tokio::task::JoinSet<()>,ledger:Arc<Mutex<BTreeSet<u64>>>,
+    tasks:tokio::task::JoinSet<bool>,ledger:Arc<Mutex<BTreeSet<u64>>>,
     serial:u64,sink:Sink,clock:fn()->u64,leases:Vec<Subscribe>
 }
 struct Guard{ledger:Arc<Mutex<BTreeSet<u64>>>,id:u64,sink:Sink,clock:fn()->u64,result:String}
@@ -314,16 +351,24 @@ impl Owner{
         Ok(self.tasks.spawn(async move{
             let mut guard=guard;
             let result=f.await;
+            let failed=result.is_err();
             guard.result=result.map_or_else(|e|e.to_string(),|_|"completed".into());
             drop(guard);
+            failed
         }))
     }
     pub async fn upstream(&mut self,link:Arc<Link>,subscriber:&mut Subscriber,relay:Arc<Mutex<Relay>>)->std::result::Result<(),SessionError>{
         if !self.leases.is_empty(){return Err(SessionError::Duplicate);}
+        link.install_catalogue(Arc::new(relay.lock().unwrap().table.clone()))?;
         let mut ns=subscriber.published_namespace().await.ok_or(SessionError::Internal)?;
         if ns.namespace!=wire::namespace(link.observer.run,false){return Err(SessionError::RoleViolation);}
         ns.ok()?;
-        self.spawn("namespace",async move{ns.closed().await}).map_err(|_|SessionError::Internal)?;
+        let namespace_link=link.clone();
+        self.spawn("namespace",async move{
+            let result=ns.closed().await;
+            namespace_link.revoke("namespace closed");
+            result
+        }).map_err(|_|SessionError::Internal)?;
         for tier in 0..33{
             let (w,r)=Track::new(wire::namespace(link.observer.run,false),wire::media_name(tier)).produce();
             let mut params=crate::coding::KeyValuePairs::default();params.set_forward(true);
@@ -338,16 +383,18 @@ impl Owner{
     pub async fn shutdown(mut self,deadline:u64)->Result<()>{
         let budget=Duration::from_micros(deadline.saturating_sub((self.clock)()));
         let mut panicked=false;
+        let mut failed=false;
         let joined=tokio::time::timeout(budget,async{
-            while let Some(res)=self.tasks.join_next().await{panicked|=res.is_err_and(|e|e.is_panic());}
+            while let Some(res)=self.tasks.join_next().await{match res{Ok(bad)=>failed|=bad,Err(e)=>panicked|=e.is_panic()}}
         }).await;
         if joined.is_err(){
             self.tasks.abort_all();
-            while let Some(res)=self.tasks.join_next().await{panicked|=res.is_err_and(|e|e.is_panic());}
+            while let Some(res)=self.tasks.join_next().await{match res{Ok(bad)=>failed|=bad,Err(e)=>panicked|=e.is_panic()}}
         }
         for h in self.leases.drain(..){
             (self.sink)(json!({"kind":"lease","id":h.id,"add":false,"at":(self.clock)()}));drop(h);
         }
+        if failed{return Err("child failure");}
         if self.active()!=0||panicked||joined.is_err()||(self.clock)()>deadline{return Err("join budget");}
         Ok(())
     }
@@ -361,9 +408,9 @@ impl Owner {
         let (viewer,readers,t0,n)={
             let mut r=relay.lock().unwrap();
             let (viewer,readers)=r.register(v).map_err(|_|SessionError::Internal)?;
+            r.connect_output(v,link.clone()).map_err(|_|SessionError::Internal)?;
             (viewer,readers,r.t0,r.count)
         };
-        link.attach_gate(viewer.clone())?;
         for reader in readers{
             let mut h=p.subscribed().await.ok_or(SessionError::Internal)?;
             h.accept(&reader).await?;

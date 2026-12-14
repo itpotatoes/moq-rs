@@ -37,6 +37,7 @@ def carrier(offers, reads, before, after, armed, cutoff, unread):
     require(armed <= cutoff and before[0] == after[0] and after[1] >= before[1], "identity/wrap")
     counts = Counter()
     sent = set()
+    available = defaultdict(list)
     for stamp, identity, length, size, result in offers:
         require(result in ("sent", "pending", "failed"), "socket offer")
         counts[result+"_batches"] += 1
@@ -47,12 +48,20 @@ def carrier(offers, reads, before, after, armed, cutoff, unread):
         sent.add(identity)
         bucket = "pre" if stamp < armed else "post" if stamp >= cutoff else "active"
         counts[bucket+"_B"] += length
-        counts[bucket] += len(segments(length, size))
+        for part in segments(length, size):
+            counts[bucket] += 1
+            available[bucket, part].append(stamp)
     for stamp, length, size, earlier, truncated in reads:
         require(not truncated and armed <= stamp < cutoff, "read")
+        for part in segments(length, size):
+            candidates = available["pre" if earlier else "active", part]
+            require(candidates and candidates.pop(0) <= stamp, "unbacked read")
         bucket = "delayed" if earlier else "reads"
         counts[bucket+"_B"] += length
         counts[bucket] += len(segments(length, size))
+    for part in unread:
+        require(available["active", part], "unread inventory")
+        available["active", part].pop()
     require(before[1] == after[1], "kernel loss")
     require(counts["active_B"] == counts["reads_B"]+sum(unread)
             and counts["active"] == counts["reads"]+len(unread), "carrier residual")
@@ -97,7 +106,7 @@ def proxy(rate, credit, head, edge, prop, request, returned, service):
 def proxy_replay(events, edges, initial=66000000):
     """Replay a downlink on absolute offsets from bind. Reject missing or delayed work."""
     from collections import deque
-    queue, prop = deque(), deque()
+    queue, prop, reverse = deque(), deque(), deque()
     rows = Counter()
     arrivals = set()
     timers, lags, excess = [], [], []
@@ -107,6 +116,7 @@ def proxy_replay(events, edges, initial=66000000):
     due = None
     for at, order, kind, data in events:
         require(at >= t and order > seq, "proxy order")
+        require(poll is None or kind in ("timer","interrupt","early"), "operation during poll")
         edge_due = bool(edges and edges[0][0] <= at)
         require((kind == "edge") == edge_due or edge_due and kind in ("timer", "interrupt", "early"), "unexpected edge")
         while edge_due and kind == "edge":
@@ -131,6 +141,14 @@ def proxy_replay(events, edges, initial=66000000):
         t, seq = at, order
         if kind == "edge":
             require(data == rate and at == t, "rate")
+        elif kind == "reverse_input":
+            packet, length = data
+            require(("up",packet) not in arrivals,"duplicate proxy packet")
+            arrivals.add(("up",packet))
+            reverse.append((packet,at+10000))
+        elif kind == "reverse_send":
+            require(reverse and reverse[0][0] == data and reverse[0][1] <= at,"propagation")
+            reverse.popleft()
         elif kind == "input":
             packet, length, drop = data
             require(packet not in arrivals, "duplicate proxy packet")
@@ -167,7 +185,7 @@ def proxy_replay(events, edges, initial=66000000):
             rows["out"] += length
             rows["out_n"] += 1
         elif kind == "poll":
-            _, wake, cause = deadline(at, rate, credit, queue[0][1] if queue else None, edges, [prop[0][3]] if prop else [])
+            _, wake, cause = deadline(at, rate, credit, queue[0][1] if queue else None, edges, ([prop[0][3]] if prop else [])+([reverse[0][1]] if reverse else []))
             require(poll is None and wake == data and wake > at, "poll deadline")
             poll = wake, cause
         elif kind in ("timer", "interrupt", "early"):
@@ -182,7 +200,7 @@ def proxy_replay(events, edges, initial=66000000):
             raise ValueError("proxy event")
         if queue and due is None:
             due = deadline(t, rate, credit, queue[0][1], edges)[0]
-    require(not edges and not queue and not prop and poll is None and rows["inputs"] == rows["drops"]+rows["out"], "unresolved")
+    require(not edges and not queue and not reverse and not prop and poll is None and rows["inputs"] == rows["drops"]+rows["out"], "unresolved")
     for series in timers, lags, excess:
         require(not series or tails(series)["p99"] <= 5000 and max(series) <= 20000, "active bound")
     return rows, [tails(x) for x in (timers, lags, excess)]
@@ -246,6 +264,8 @@ def union_us(intervals):
 def exposure(kind, second, polls, terminal, receipts, covered, stats):
     """Per single bound stream. Poll tuple is (j,start,end,cursor,offered,accepted,pending)."""
     require(kind in ("tick", "report"), "writer")
+    from i1.common import tick_size
+    size = tick_size if kind == "tick" else lambda _: 32
     schedule, n = (u, 360) if kind == "tick" else (g, 120)
     a = second*1000000
     b = a+1000000
@@ -267,9 +287,9 @@ def exposure(kind, second, polls, terminal, receipts, covered, stats):
         require(last <= j < n and start >= max(previous, schedule(j)) and start <= end <= terminal
                 and offered > 0 and 0 <= accepted <= offered and not (waiting and accepted), "poll")
         if j != last:
-            require(pending_at is None and j == last+1, "writer order")
+            require(pending_at is None and j == last+1 and (last < 0 or cursor == size(last)), "writer order")
             cursor = 0
-        require(offset == cursor, "cursor")
+        require(offset == cursor and offset+offered <= size(j), "cursor")
         if pending_at is not None and not waiting:
             clip(j, pending_at, end)
             pending_at = None
@@ -308,7 +328,11 @@ def pressure_seconds(samples, denials, queue, serviced, tick_stream, report_stre
     for sec in (0, 1, 2, 3):
         stats = grid(sec, samples, denials, queue, serviced)
         def writer(data, kind):
-            return exposure(kind, sec, data["polls"], data["end"], data["receipts"], data["covered"], stats)
+            row = exposure(kind, sec, data["polls"], data["end"], data["receipts"], data["covered"], stats)
+            row["reason"] = data.get("reason")
+            row["continuous"] = data.get("writer_through",-1) >= min(data["end"],(sec+1)*1000000)
+            row["claim"] &= row["continuous"]
+            return row
         tick = writer(tick_stream, "tick")
         report = writer(report_stream, "report")
         results[sec] = dict(stats=stats, tick=tick, report=report,
@@ -366,10 +390,13 @@ def link_inventory(ctx, issues):
         return {}
     reverse = deque()
     up = Counter()
+    sockets = {}
     complete = False
     slip = []
+    queue_samples, serviced, sizes = [], [], {}
+    backlog = 0
     def events():
-        nonlocal complete
+        nonlocal complete, backlog
         source = iterate(path, ctx.run, "proxy")
         previous = ctx.t0_us-20000000
         while True:
@@ -385,6 +412,10 @@ def link_inventory(ctx, issues):
                 issues.add("proxy", at, "fault", "proxy time")
             previous = at
             if kind == "socket":
+                if "direction" in data:
+                    direction=data["direction"]
+                    require(direction in ("up","down") and direction not in sockets,"socket direction")
+                    sockets[direction]=data
                 if data["drops"] or data["truncated"]:
                     issues.add("proxy", at, "fault", "socket")
                 continue
@@ -392,16 +423,28 @@ def link_inventory(ctx, issues):
             if (action in ("input", "send")) != (kind == "datagram"):
                 issues.add("proxy", at, "fault", "proxy quota class")
             if data["direction"] == "down":
+                if action == "input" and not item[2]:
+                    sizes[item[0]] = item[1]
+                    backlog += item[1]
+                    queue_samples.append((at-ctx.t0_us,backlog))
+                elif action == "service":
+                    size = sizes.pop(item,0)
+                    backlog -= size
+                    serviced.append((at-ctx.t0_us,size))
                 yield at, seq, action, item
             elif data["direction"] == "up" and action == "input":
+                yield at, seq, "reverse_input", item
                 packet, n = item
                 reverse.append((packet, at, integer(n, 1, 4096)))
                 up["in"] += n
+                up["input_n"] += 1
                 if len(reverse) > 16384 or up["in"]-up["out"] > 16*1024**2:
                     issues.add("proxy", at, "fault", "reverse capacity")
             elif data["direction"] == "up" and action == "send":
+                yield at, seq, "reverse_send", item
                 packet, t, n = reverse.popleft()
                 up["out"] += n
+                up["out_n"] += 1
                 slip.append(at-t-10000)
                 if item != packet or not 0 <= slip[-1] <= 20000:
                     issues.add("proxy", at, "fault", "reverse propagation")
@@ -419,9 +462,9 @@ def link_inventory(ctx, issues):
             issues.add("proxy", None, "service", "tail drop")
         if not series[0]["n"]:
             issues.add("proxy", None, "required", "timer exercise")
-        return dict(down=dict(down), up=dict(up), active=series, reverse=tails(slip))
+        return dict(down=dict(down), up=dict(up), sockets=sockets, edges=len(edges), active=series, reverse=tails(slip), queue=queue_samples, serviced=serviced)
     except (OSError, TypeError, KeyError, IndexError, ValueError) as exc:
-        severity = "fault" if str(exc) in {"proxy order", "edge", "unexpected edge", "duplicate proxy packet",
+        severity = "fault" if complete and str(exc)=="unresolved" or str(exc) in {"operation during poll","proxy order", "edge", "unexpected edge", "duplicate proxy packet",
                     "drop", "FIFO/credit", "service gap", "edge service", "propagation", "propagation cap",
                     "poll deadline", "early timer", "active bound"} else "gap"
         issues.add("proxy", None, severity, str(exc))

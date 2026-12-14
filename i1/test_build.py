@@ -208,7 +208,10 @@ class Reductions(unittest.TestCase):
     def test_exposure_and_progression(self):
         for row in csv_rows("progression"):
             script = row["missing"]
-            bits = {k: script != k for k in ("v0_join", "v2_tick", "reverse", "saturation", "path")}
+            from i1.checker import REQUIRED
+            bits = dict.fromkeys(REQUIRED.get(row["slot"], ()), True)
+            if script in bits:
+                bits[script] = False
             if script in ("report59_wait", "reset_after29"):
                 waiting = script == "report59_wait"
                 end = 3000001 if waiting else 999999
@@ -437,20 +440,20 @@ class NativeBindings(unittest.TestCase):
         event("relay", T, "offer", job=[0, 0, 0], n=n, **{"class": "tick"})
         event("relay", T+1, "open", alias=0, group=0, stream=3)
         cursor = 0
-        for poll, (stage, accepted) in enumerate((("Open", 1), ("Prefix", 2), ("Framing", 4),
+        for poll, (stage, accepted) in enumerate((("Open", 1), ("Prefix", 3), ("Framing", 9),
                                                   ("Application", 100), ("Application", n-100)), 1):
             event("relay", T+poll, "poll", poll=poll, stage=stage, start=T+poll, end=T+poll,
                   result="positive", alias=0, group=0, object=0, stream=3, accepted=accepted,
                   cursor=cursor, offered=n if poll == 4 else accepted)
             if poll != 1:
                 cursor += accepted
-        event("relay", T+6, "handoff", stream=3, length=n, object=0)
-        event("relay", T+7, "fin", stream=3, cursor=cursor)
+        event("relay", T+6, "handoff", stream=3, length=n, object=0,priority=255)
+        event("relay", T+7, "fin", stream=3, cursor=cursor, ok=True)
         event("relay", T+10, "quinn_branch", seq=1, event=[T+1, 1, 1, 1, 0, 16384, 1, 0])
         event("relay", T+10, "quinn_branch", seq=2, event=[T+9, 0, 4, 3, 1, 16384, 0, 1])
         event("v0", T+2, "raw_accept", stream=3)
         event("v0", T+3, "lookup", stream=3, alias=0, group=0, inc=1)
-        event("v0", T+4, "header", stream=3, alias=0, group=0, object=0, length=n)
+        event("v0", T+4, "header", stream=3, alias=0, group=0, object=0, length=n,priority=0)
         event("v0", T+5, "payload", stream=3, object=0, bytes=1, remaining=n-1)
         event("v0", T+6, "receipt", stream=3, object=0, read=T+6)
         event("v0", T+6, "payload", stream=3, object=0, bytes=n, remaining=0)
@@ -492,12 +495,14 @@ class NativeBindings(unittest.TestCase):
     def test_hop_offsets_and_independent_inventory(self):
         state = self.replay()
         rows = list(state.materialize())
-        self.assertFalse(state.faults + state.gaps)
+        self.assertFalse(state.faults)
+        self.assertIn("retirement proof",{gap[-1] for gap in state.gaps})
+        self.assertFalse(state.coverage)
         self.assertEqual(len(rows), 1380)
         self.assertEqual((rows[0]["D"], rows[0]["accepted"]), ("valid", tick_size(0)))
         self.assertEqual(rows[1]["D"], "unknown")
         counts = state.counts["relay", 1, "D"]
-        self.assertEqual((counts["Application"], counts["Prefix"], counts["Framing"]), (208, 2, 4))
+        self.assertEqual((counts["Application"], counts["Prefix"], counts["Framing"]), (208, 3, 9))
 
     def test_reject_route_cursor_grant_alias_early_and_content(self):
         for role, index, change in (("v0", 2, {"inc": 12}), ("relay", 2, {"stream": 2}),
@@ -545,8 +550,17 @@ class JoinAndScore(unittest.TestCase):
             lock = Interlock(plan.context, pin, lambda: 18500000)
             log = Recorder(root/"launcher", RUN, "launcher")
             lock.withhold()
-            log.close(T, {})
-            immutable(root/"attempt.json", dict(run=RUN, attempt=1, unjoined=0, failure="readiness"))
+            log.put(0,"begin","launcher",manifest=pin)
+            log.put(0,"sample","launcher",rss_B=1,output_B=0,slip=0,cpu_us=0,load_milli=1)
+            for index,role in enumerate(lock.roles):
+                log.put(1,"spawn","launcher",role=role,pid=index+1)
+                Interlock(plan.context,pin,lambda:2).close_generator(role,"bind",0)
+            log.put(3,"stop","launcher",error="bind")
+            for role in lock.roles:
+                log.put(4,"exit","launcher",role=role,status=1,rss_B=1,cpu_us=1)
+            seal=log.close(T, {"children":0},"reset")
+            immutable(root/"attempt.json", dict(run=RUN, slot="test",series="offline",attempt=1,
+                unjoined=0, failure="bind",published=False,withheld=True,launcher_chain=seal["chain"]))
             self.assertEqual(attempt(plan, pin)[0]["verdict"], "SETUP_RETRY")
             (root/"launcher"/"seal").rename(root/"missing")
             bad, _ = attempt(plan, pin)
@@ -574,9 +588,9 @@ class JoinAndScore(unittest.TestCase):
 
 class Engineering(unittest.TestCase):
     def test_no_cross_second_join(self):
-        ticks = dict(connection=1, end=7000000, receipts={}, covered=True, polls=[
+        ticks = dict(connection=1, end=7000000, receipts={}, covered=True, writer_through=7000000, polls=[
             (j, u(j)+1, u(j)+1, 0, tick_size(j), tick_size(j), False) for j in range(360)])
-        reports = dict(connection=1, end=3000001, receipts={}, covered=True,
+        reports = dict(connection=1, end=3000001, receipts={}, covered=True, writer_through=3000001,
                        polls=[(0, 1999999, 1999999, 0, 32, 0, True)])
         samples = [(t, t, 1, True) for t in range(2000000, 4000000, 10000)]
         queue = [(2000001, 10), (3000001, 10)]

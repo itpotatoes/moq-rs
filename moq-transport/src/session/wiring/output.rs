@@ -25,6 +25,17 @@ struct Output{
 impl Drop for Output{
     fn drop(&mut self){
         self.summary();
+        if let (Some(key),Some(gate))=(self.key,self.link.gate.get()){
+            if gate.with(|s|{
+                let g=s.gate();
+                if g.get(key)?.job_releases==0 {
+                    let now=self.link.now();
+                    g.cancel(key,now)?;
+                    self.link.event(json!({"kind":"writer_cancel","key":key,"cancel":now}));
+                }
+                Ok(())
+            }).is_err(){self.link.revoke("cancel");}
+        }
         let mut meter=self.link.meter.lock().unwrap();
         let key=(self.alias,self.group,self.ordinal);
         if let Some(mut s)=self.stream.take(){
@@ -32,7 +43,10 @@ impl Drop for Output{
             meter.abandon(key,Some(s.id().into()),reset);
             self.link.event(json!({"kind":"reset","stream":u64::from(s.id()),"cursor":self.offset,
                 "wait":self.waiting,"object":self.ordinal,"reset":reset}));
-        }else{meter.abandon(key,None,false);}
+        }else if self.ordinal==0{
+            meter.abandon(key,None,false);
+            self.link.event(json!({"kind":"open_cancel","job":key,"wait":self.waiting}));
+        }
     }
 }
 impl Output {
@@ -43,11 +57,14 @@ impl Output {
             "stream":self.stream.as_ref().map(|s|u64::from(s.id())),"cursor":self.offset,
             "data":std::mem::take(&mut self.totals)}));
     }
+    #[cfg(test)]
     fn poll<T>(&mut self,stage:Stage,offered:usize,op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
+        self.poll_live(stage,offered,None,op)
+    }
+    fn poll_live<T>(&mut self,stage:Stage,offered:usize,waker:Option<std::task::Waker>,op:impl FnOnce(Option<&mut raw::SendStream>)->Poll<Result<(usize,T)>>)->Poll<Result<T>>{
         let link=self.link.clone();
         let mut result=Poll::Pending;
-        let drive=|start|{
-            let mut meter=link.meter.lock().unwrap();
+        let drive=|start,meter:&mut super::meter::Meter|{
             let poll=meter.poll_id();
             let res=raw::ConnectionStats::i1_poll(poll,||op(self.stream.as_mut()));
             let end=link.now();
@@ -83,9 +100,13 @@ impl Output {
         };
         if let (Some(key),Some(gate))=(self.key,link.gate.get()){
             let issued=gate.with(|s|{
+                let mut meter=link.meter.lock().unwrap();
                 let start=link.now();
                 let gate=s.gate();
-                let result=gate.poll(key,stage,start,||drive(start));
+                let result=gate.poll(key,stage,start,||drive(start,&mut meter));
+                if result==Ok(true) && gate.polls.last().is_some_and(|p|p.accepted==0){
+                    if let Some(w)=waker {gate.wait_writer(key,&w);}
+                }
                 if let Some(p)=gate.polls.pop(){
                     link.event(json!({"kind":"gate_poll","data":p}));
                 }
@@ -93,15 +114,16 @@ impl Output {
             });
             if issued!=Ok(true){return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
         }else{
+            let mut meter=link.meter.lock().unwrap();
             let start=link.now();
             if start>link.drain{return Poll::Ready(Err(SessionError::Serve(serve::ServeError::Cancel)));}
-            drive(start);
+            drive(start,&mut meter);
         }
         result
     }
     async fn write(&mut self,stage:Stage,mut b:&[u8])->Result<()> {
         while !b.is_empty(){
-            let n=poll_fn(|cx|self.poll(stage,b.len(),|s|{
+            let n=poll_fn(|cx|self.poll_live(stage,b.len(),Some(cx.waker().clone()),|s|{
                 match Pin::new(s.unwrap()).poll_write(cx,b){
                     Poll::Pending=>Poll::Pending,
                     Poll::Ready(Ok(n)) if n>0=>Poll::Ready(Ok((n,n))),
@@ -114,6 +136,7 @@ impl Output {
         Ok(())
     }
     fn finish(&mut self)->Result<()>{
+        let _meter=self.link.meter.lock().unwrap();
         let mut stream=self.stream.take().unwrap();
         let id=u64::from(stream.id());
         let finished=stream.finish().is_ok();
@@ -124,14 +147,15 @@ impl Output {
         let peer=self.link.peer.port();
         let connection=self.link.viewer.map_or(0,|v|v+1);
         let mut acks=self.link.acks.lock().unwrap();
-        while acks.try_join_next().is_some(){}
+        while let Some(res)=acks.try_join_next(){res.map_err(|_|SessionError::Internal)?;}
         if acks.len()>=16384{return Err(SessionError::TooManyRequests);}
-        let timeout=self.link.drain.saturating_sub(self.link.now())+1;
+        let deadline=self.link.drain;
         acks.spawn(async move{
-            let status=match tokio::time::timeout(std::time::Duration::from_micros(timeout),stop).await{
+            let now=(observer.clock)();
+            let status=if now>deadline {"unobserved_D".into()} else {match tokio::time::timeout(std::time::Duration::from_micros(deadline-now+1),stop).await{
                 Ok(Ok(None))=>"ack".into(),Ok(Ok(Some(c)))=>format!("stop:{}",c.into_inner()),
                 Ok(Err(e))=>format!("error:{e}"),Err(_)=>"pending_D".into()
-            };
+            }};
             (observer.sink)(json!({"kind":"stopped","stream":id,"session":session,"connection":connection,
                 "peer":peer,"at":(observer.clock)(),"status":status}));
         });
@@ -156,11 +180,11 @@ impl Link{
             key:(tier>0).then_some((group.group_id as usize,tier)),group:group.group_id,
             class:if report{"report"}else if tier==0{"tick"}else{"visual"}};
         let native=self.native()?;
-        self.offer((alias,group.group_id,0),out.class,first.size,None)?;
+        self.begin_output((alias,group.group_id,0),out.class,first.size,None)?;
         let open=raw::Connection::open_uni(native);
         tokio::pin!(open);
         let id_group=group.group_id;
-        let stream=poll_fn(|cx|out.poll(Stage::Open,1,|_|{
+        let stream=poll_fn(|cx|out.poll_live(Stage::Open,1,Some(cx.waker().clone()),|_|{
             match open.as_mut().poll(cx){
                 Poll::Pending=>Poll::Pending,
                 Poll::Ready(Err(_))=>Poll::Ready(Err(SessionError::Internal)),
@@ -183,7 +207,7 @@ impl Link{
         let mut next=Some(first);
         while let Some(mut obj)=next{
             wire::check_id(obj.object_id,out.ordinal,tier==0).map_err(|_|SessionError::WrongSize)?;
-            if out.ordinal!=0{self.offer((alias,id_group,out.ordinal),out.class,obj.size,Some(id))?;}
+            if out.ordinal!=0{self.begin_output((alias,id_group,out.ordinal),out.class,obj.size,Some(id))?;}
             let frame=framing(alias,id_group,priority,obj.size,out.ordinal==0)?;
             out.write(Stage::Framing,&frame).await?;
             let mut remain=obj.size;
@@ -220,5 +244,90 @@ mod tests{
             let rows=rows.lock().unwrap();
             assert_eq!(rows[0]["accepted"],3);assert_eq!(rows[1]["cursor"],3);assert_eq!(rows[1]["result"],"pending");
         }
+    }
+}
+#[cfg(test)]
+#[test]
+fn disconnect_wakes_pending_writer(){
+    use crate::i1::{Viewer,gate::Ingress};
+    struct Wake(std::sync::atomic::AtomicBool);
+    impl std::task::Wake for Wake{
+        fn wake(self:Arc<Self>){self.0.store(true,Ordering::SeqCst);}
+    }
+    let owner=Arc::new(Viewer::new(1,0,0,vec![1;30]).unwrap());
+    let link=Observer::new(1,||1,Arc::new(|_|{})).link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),4000000).unwrap();
+    link.attach_gate(owner.clone()).unwrap();
+    let key=(0,1);
+    let mut data=Ingress::new(key,33).unwrap();
+    data.append(&[1;33],1).unwrap();
+    data.validate(1,|_|true).unwrap();
+    owner.with(|s|{
+        let g=s.gate();
+        g.register(key,33)?;
+        g.freeze(0,1,&[1])?;
+        g.ingress(key,1,data.result().unwrap())?;
+        g.anchor(0,1)?;
+        Ok(())
+    }).unwrap();
+    let w=Arc::new(Wake(Default::default()));
+    let mut out=Output{totals:Default::default(),link,alias:2,key:Some(key),stream:None,
+        offset:0,ordinal:0,waiting:None,class:"visual",group:0};
+    assert!(out.poll_live::<()>(Stage::Open,1,Some(w.clone().into()),|_|Poll::Pending).is_pending());
+    owner.with(|s|s.gate().disconnect(1)).unwrap();
+    assert!(w.0.load(Ordering::SeqCst));
+    assert!(matches!(out.poll::<()>(Stage::Open,1,|_|panic!("post-cancel poll")),Poll::Ready(Err(_))));
+    drop(out);
+    owner.with(|s|{assert_eq!(s.gate().get(key)?.job_releases,1);Ok(())}).unwrap();
+}
+
+#[test]
+fn review_d_crossing_and_drop(){
+    use crate::i1::{Viewer,gate::Ingress};
+    use std::sync::atomic::{AtomicU64,Ordering};
+    static CLOCK:AtomicU64=AtomicU64::new(0);
+    const D:u64=4000000;
+    for crossing in [true,false]{
+        CLOCK.store(1,Ordering::SeqCst);
+        let owner=Arc::new(Viewer::new(1,0,0,vec![1;30]).unwrap());
+        let link=Observer::new(1,||CLOCK.load(Ordering::SeqCst),Arc::new(|_|{}))
+            .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),D).unwrap();
+        link.attach_gate(owner.clone()).unwrap();
+        let key=(0,1);
+        let mut data=Ingress::new(key,33).unwrap();
+        data.append(&[1;33],1).unwrap();
+        data.validate(1,|_|true).unwrap();
+        owner.with(|s|{
+            let g=s.gate();
+            g.register(key,33)?;
+            g.freeze(0,1,&[1])?;
+            g.ingress(key,1,data.result().unwrap())?;
+            g.anchor(0,1)?;
+            Ok(())
+        }).unwrap();
+        let mut out=Output{totals:Default::default(),link,alias:2,key:Some(key),stream:None,offset:0,ordinal:0,
+            waiting:None,class:"visual",group:0};
+        if crossing {
+            assert!(matches!(out.poll(Stage::Open,1,|_|Poll::Ready(Ok((1,())))),Poll::Ready(Ok(()))));
+            CLOCK.store(D,Ordering::SeqCst);
+            assert!(matches!(out.poll(Stage::Prefix,1,|_|{
+                CLOCK.store(D+1,Ordering::SeqCst);
+                Poll::Ready(Ok((1,())))
+            }),Poll::Ready(Ok(()))));
+        }else{
+            assert!(out.poll::<()>(Stage::Open,1,|_|Poll::Pending).is_pending());
+        }
+        drop(out);
+        owner.with(|s|{
+            let g=s.gate();
+            if crossing{
+                g.advance(D+1)?;
+                let c=g.get(key)?;
+                assert_eq!((c.prefix,c.at_d.as_ref().unwrap().cursor),(1,0));
+            }else{
+                let c=g.get(key)?;
+                assert_eq!((g.jobs(),c.job_releases,c.cancel),(0,1,Some(1)));
+            }
+            Ok(())
+        }).unwrap();
     }
 }

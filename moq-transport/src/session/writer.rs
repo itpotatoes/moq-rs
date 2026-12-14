@@ -12,7 +12,9 @@ use bytes::Buf;
 pub struct Writer {
     stream: web_transport::SendStream,
     buffer: bytes::BytesMut,
+    #[cfg(feature = "i1")]
     control: Option<std::sync::Arc<super::wiring::Link>>,
+    #[cfg(feature = "i1")]
     cursor: usize,
 }
 
@@ -21,7 +23,9 @@ impl Writer {
         Self {
             stream,
             buffer: Default::default(),
+            #[cfg(feature = "i1")]
             control: super::wiring::SETUP.try_with(std::sync::Arc::clone).ok(),
+            #[cfg(feature = "i1")]
             cursor: 0,
         }
     }
@@ -41,19 +45,23 @@ impl Writer {
             encoded_len
         );
 
+        #[cfg(feature = "i1")]
         if let Some(link)=&self.control{
             link.event(serde_json::json!({"kind":"control_offer","cursor":self.cursor,"length":encoded_len}));
         }
         let mut total_written = 0;
         while !self.buffer.is_empty() {
+            #[cfg(feature = "i1")]
             let offered=self.buffer.len();
             let written = self.stream.write_buf(&mut self.buffer).await?;
+            #[cfg(feature = "i1")]
             if let Some(link)=&self.control{
                 link.event(serde_json::json!({"kind":"control_progress","cursor":self.cursor,
                     "offered":offered,"accepted":written}));
                 self.cursor+=written;
             }
-            if written==0{return Err(SessionError::WrongSize);}
+            #[cfg(feature = "i1")]
+            if written==0 && self.control.is_some(){return Err(SessionError::WrongSize);}
             total_written += written;
             tracing::trace!(
                 "[WRITER] encode: wrote {} bytes to stream (total={}/{}, remaining={})",
