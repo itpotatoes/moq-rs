@@ -663,7 +663,7 @@
     {
       "id": "w5_shared",
       "path": "i2/replay/evidence.py",
-      "line": 93,
+      "line": 100,
       "matches": 1,
       "occurrence": 0,
       "before": "for j in range(3*i, 3*i+3)",
@@ -688,7 +688,7 @@
     {
       "id": "w5_receipt",
       "path": "i2/replay/evidence.py",
-      "line": 281,
+      "line": 290,
       "matches": 1,
       "occurrence": 0,
       "before": "read.record.binding == b",
@@ -715,7 +715,7 @@
     {
       "id": "w5_coverage",
       "path": "i2/replay/evidence.py",
-      "line": 325,
+      "line": 355,
       "matches": 1,
       "occurrence": 0,
       "before": "r.clock_verified and r.contiguous",
@@ -742,7 +742,7 @@
     {
       "id": "w5_raw_sequence",
       "path": "i2/replay/evidence.py",
-      "line": 210,
+      "line": 217,
       "matches": 1,
       "occurrence": 0,
       "before": "r.io_seq != n",
@@ -769,7 +769,7 @@
     {
       "id": "w5_inventory",
       "path": "i2/replay/evidence.py",
-      "line": 330,
+      "line": 360,
       "matches": 1,
       "occurrence": 0,
       "before": "hashes[p] == (r.raw_inventory, r.object_inventory, r.validations)",
@@ -796,7 +796,7 @@
     {
       "id": "w5_terminal",
       "path": "i2/replay/evidence.py",
-      "line": 315,
+      "line": 324,
       "matches": 1,
       "occurrence": 0,
       "before": "and r.no_future_ingress",
@@ -823,7 +823,7 @@
     {
       "id": "w5_deadline",
       "path": "i2/replay/evidence.py",
-      "line": 341,
+      "line": 371,
       "matches": 1,
       "occurrence": 0,
       "before": "rows[0][0].complete_us <= when",
@@ -850,7 +850,7 @@
     {
       "id": "w5_identity",
       "path": "i2/replay/sub.py",
-      "line": 123,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "b.request == request",
@@ -875,7 +875,7 @@
     {
       "id": "w5_setup",
       "path": "i2/replay/sub.py",
-      "line": 108,
+      "line": 111,
       "matches": 1,
       "occurrence": 0,
       "before": "r.local_max_request_id == r.peer_max_request_id == limit",
@@ -900,7 +900,7 @@
     {
       "id": "w5_controls",
       "path": "i2/replay/sub.py",
-      "line": 177,
+      "line": 184,
       "matches": 1,
       "occurrence": 0,
       "before": "x.record.subscriber_priority == 128",
@@ -1000,7 +1000,7 @@
     {
       "id": "w5_effective",
       "path": "i2/replay/sub.py",
-      "line": 267,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "return witnesses if self.complete else None",
@@ -1027,7 +1027,7 @@
     {
       "id": "w5_add",
       "path": "i2/replay/sub.py",
-      "line": 392,
+      "line": 399,
       "matches": 2,
       "occurrence": 1,
       "before": "rr.complete_us <= until and j >= i",
@@ -1054,7 +1054,7 @@
     {
       "id": "w5_supplier",
       "path": "i2/replay/sub.py",
-      "line": 405,
+      "line": 412,
       "matches": 1,
       "occurrence": 0,
       "before": "rr.work.binding != b and rr.complete_us <= until",
@@ -1081,7 +1081,7 @@
     {
       "id": "w5_transition",
       "path": "i2/replay/sub.py",
-      "line": 341,
+      "line": 348,
       "matches": 1,
       "occurrence": 0,
       "before": "at - decision if at is not None",
@@ -1283,7 +1283,7 @@
     {
       "id": "w5_propagation",
       "path": "i2/replay/timing.py",
-      "line": 283,
+      "line": 292,
       "matches": 1,
       "occurrence": 0,
       "before": "anchor_slip_us=delta(a.at_us, due)",
@@ -1335,7 +1335,7 @@
     {
       "id": "w5_delays",
       "path": "i2/replay/timing.py",
-      "line": 310,
+      "line": 319,
       "matches": 1,
       "occurrence": 0,
       "before": "for domain in (\"viewer\", \"relay\"):",
@@ -1514,10 +1514,10 @@
     {
       "id": "w5_ingress",
       "path": "i2/replay/work.py",
-      "line": 98,
+      "line": 136,
       "matches": 1,
       "occurrence": 0,
-      "before": "r.valid and ok and r.key not in self.ingress",
+      "before": "r.valid and ok and r.key not in negatives and r.key not in self.ingress",
       "after": "False",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_join.Joined.test_physical",
@@ -1539,7 +1539,7 @@
     {
       "id": "w5_admission",
       "path": "i2/replay/work.py",
-      "line": 141,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "r.join == ref(join)",
@@ -1564,7 +1564,7 @@
     {
       "id": "w5_permission",
       "path": "i2/replay/work.py",
-      "line": 296,
+      "line": 366,
       "matches": 1,
       "occurrence": 0,
       "before": "(disposal or p.start.at_us <= drain) and p.crosses_D",
@@ -1589,7 +1589,7 @@
     {
       "id": "w5_open",
       "path": "i2/replay/work.py",
-      "line": 175,
+      "line": 259,
       "matches": 1,
       "occurrence": 0,
       "before": "self.first_open.get(pair, at)",
@@ -1614,7 +1614,7 @@
     {
       "id": "w5_prefix",
       "path": "i2/replay/work.py",
-      "line": 184,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "e.record.stage == \"Prefix\"",
@@ -1639,7 +1639,7 @@
     {
       "id": "w5_cost",
       "path": "i2/replay/work.py",
-      "line": 188,
+      "line": 272,
       "matches": 1,
       "occurrence": 0,
       "before": "if e.record.stage == \"Application\"),",
@@ -1664,7 +1664,7 @@
     {
       "id": "w5_tail",
       "path": "i2/replay/work.py",
-      "line": 190,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "if e.at_us > drain)",
@@ -1689,7 +1689,7 @@
     {
       "id": "w5_pressure",
       "path": "i2/replay/meter.py",
-      "line": 90,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "blocks >= 50",
@@ -1714,7 +1714,7 @@
     {
       "id": "w5_proxy",
       "path": "i2/replay/meter.py",
-      "line": 89,
+      "line": 122,
       "matches": 1,
       "occurrence": 0,
       "before": "serviced >= 1_615_000",
@@ -1739,7 +1739,7 @@
     {
       "id": "w5_grid",
       "path": "i2/replay/meter.py",
-      "line": 83,
+      "line": 116,
       "matches": 1,
       "occurrence": 0,
       "before": "len(by_slot[n]) == 1",
@@ -1764,7 +1764,7 @@
     {
       "id": "w5_closing",
       "path": "i2/replay/meter.py",
-      "line": 65,
+      "line": 98,
       "matches": 1,
       "occurrence": 0,
       "before": "and row.closing_batch_valid",
@@ -1789,7 +1789,7 @@
     {
       "id": "w5_exposure",
       "path": "i2/replay/meter.py",
-      "line": 98,
+      "line": 131,
       "matches": 1,
       "occurrence": 0,
       "before": "and w.live and w.continuous",
@@ -1814,7 +1814,7 @@
     {
       "id": "w5_wait",
       "path": "i2/replay/meter.py",
-      "line": 106,
+      "line": 139,
       "matches": 1,
       "occurrence": 0,
       "before": "max(w.start_us, a) < min(end, b)",
@@ -1839,7 +1839,7 @@
     {
       "id": "w5_pending",
       "path": "i2/replay/meter.py",
-      "line": 191,
+      "line": 224,
       "matches": 1,
       "occurrence": 0,
       "before": "queued = without(queued, (a, b))",
@@ -1864,7 +1864,7 @@
     {
       "id": "w5_settlement",
       "path": "i2/replay/meter.py",
-      "line": 227,
+      "line": 260,
       "matches": 2,
       "occurrence": 1,
       "before": "e.at_us <= drain:",
@@ -1889,7 +1889,7 @@
     {
       "id": "w5_disposal",
       "path": "i2/replay/meter.py",
-      "line": 324,
+      "line": 357,
       "matches": 1,
       "occurrence": 0,
       "before": "getattr(r, name) in certified.get(name, ())",
@@ -1914,7 +1914,7 @@
     {
       "id": "w5_safety",
       "path": "i2/validity/__init__.py",
-      "line": 284,
+      "line": 289,
       "matches": 1,
       "occurrence": 0,
       "before": "bad = check.status == \"fault\"",
@@ -1939,7 +1939,7 @@
     {
       "id": "w5_diagnostic",
       "path": "i2/validity/__init__.py",
-      "line": 275,
+      "line": 280,
       "matches": 1,
       "occurrence": 0,
       "before": "gaps.add(check.witness)\n            elif cls == C.ENGINEERING",
@@ -2041,7 +2041,7 @@
     {
       "id": "w5_scope",
       "path": "i2/validity/__init__.py",
-      "line": 234,
+      "line": 239,
       "matches": 1,
       "occurrence": 0,
       "before": "if source.shared or \"slot\" in deps:",
@@ -2066,7 +2066,7 @@
     {
       "id": "w5_attempt",
       "path": "i2/validity/__init__.py",
-      "line": 312,
+      "line": 317,
       "matches": 1,
       "occurrence": 0,
       "before": "key=PRIORITY.index",
@@ -2091,7 +2091,7 @@
     {
       "id": "w5_retry",
       "path": "i2/validity/__init__.py",
-      "line": 299,
+      "line": 304,
       "matches": 1,
       "occurrence": 0,
       "before": "attempt.number < 3",
@@ -2141,7 +2141,7 @@
     {
       "id": "w5_repeat",
       "path": "i2/validity/__init__.py",
-      "line": 338,
+      "line": 345,
       "matches": 1,
       "occurrence": 0,
       "before": "if slot in picked:",
@@ -2166,7 +2166,7 @@
     {
       "id": "w5_outcome",
       "path": "i2/validity/__init__.py",
-      "line": 304,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "elif outcome or receipt == \"absent\":",
@@ -2191,7 +2191,7 @@
     {
       "id": "w5_authority",
       "path": "i2/validity/__init__.py",
-      "line": 324,
+      "line": 329,
       "matches": 1,
       "occurrence": 0,
       "before": "worst, action, False",
@@ -2216,7 +2216,7 @@
     {
       "id": "w5_link",
       "path": "i2/replay/__init__.py",
-      "line": 233,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "True if link and \"link.media\" in t.seals",
@@ -2241,7 +2241,7 @@
     {
       "id": "w5_exercise",
       "path": "i2/replay/__init__.py",
-      "line": 188,
+      "line": 191,
       "matches": 1,
       "occurrence": 0,
       "before": "t.check(\"exercise\", ok, name, pending=True)",
@@ -2266,7 +2266,7 @@
     {
       "id": "w5_integration",
       "path": "i2/replay/__init__.py",
-      "line": 192,
+      "line": 195,
       "matches": 1,
       "occurrence": 0,
       "before": "row.hook_id not in FAMILIES and isinstance(rule, Predicate)\n                   and rule.matches(row, e.header.role) and all(r in t.by_ref and r.role in t.seals for r in row.evidence)",
@@ -2291,7 +2291,7 @@
     {
       "id": "w5_missing",
       "path": "i2/replay/__init__.py",
-      "line": 175,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "if p.presence == \"unknown\":",
@@ -2318,7 +2318,7 @@
     {
       "id": "w5_proof",
       "path": "i2/replay/__init__.py",
-      "line": 70,
+      "line": 71,
       "matches": 1,
       "occurrence": 0,
       "before": "yield from self.proofs",
@@ -2345,7 +2345,7 @@
     {
       "id": "w5_recommend",
       "path": "i2/replay/__init__.py",
-      "line": 55,
+      "line": 56,
       "matches": 1,
       "occurrence": 0,
       "before": "enumerate(self.checks, first_seq)",
@@ -2420,7 +2420,7 @@
     {
       "id": "w5_edge",
       "path": "i2/replay/link.py",
-      "line": 32,
+      "line": 36,
       "matches": 1,
       "occurrence": 0,
       "before": "0 <= r.actual_us-r.requested_us <= 5000",
@@ -2445,7 +2445,7 @@
     {
       "id": "w5_packet",
       "path": "i2/replay/link.py",
-      "line": 53,
+      "line": 67,
       "matches": 1,
       "occurrence": 0,
       "before": "r.before_B+r.bytes_B > expected.queue_B",
@@ -2470,11 +2470,11 @@
     {
       "id": "w5_timer",
       "path": "i2/replay/link.py",
-      "line": 72,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
-      "before": "p99 > 5000",
-      "after": "p99 > 5001",
+      "before": "slip > 5000",
+      "after": "slip > 5001",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_meter.Meter.test_link",
       "reason": "timer / link",
@@ -2495,7 +2495,7 @@
     {
       "id": "w5_early",
       "path": "i2/replay/link.py",
-      "line": 61,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
       "before": "origin.at_us+expected.propagation_us",
@@ -2520,7 +2520,7 @@
     {
       "id": "w5_changes",
       "path": "i2/replay/sub.py",
-      "line": 295,
+      "line": 302,
       "matches": 1,
       "occurrence": 0,
       "before": "active.get(x) == b",
@@ -2545,7 +2545,7 @@
     {
       "id": "w5_ordered",
       "path": "i2/replay/sub.py",
-      "line": 301,
+      "line": 308,
       "matches": 1,
       "occurrence": 0,
       "before": "[(\"remove\", x) for x in removes]",
@@ -2620,7 +2620,7 @@
     {
       "id": "w5_chain",
       "path": "i2/replay/__init__.py",
-      "line": 101,
+      "line": 102,
       "matches": 1,
       "occurrence": 0,
       "before": "source in positive",
@@ -2645,7 +2645,7 @@
     {
       "id": "w5_clone",
       "path": "i2/replay/__init__.py",
-      "line": 106,
+      "line": 107,
       "matches": 1,
       "occurrence": 0,
       "before": "len(v) >= 2",
@@ -2670,7 +2670,7 @@
     {
       "id": "w5_reports",
       "path": "i2/replay/__init__.py",
-      "line": 95,
+      "line": 96,
       "matches": 1,
       "occurrence": 0,
       "before": "{0, 1, 29} <= reports",
@@ -2695,7 +2695,7 @@
     {
       "id": "w5_suppressed",
       "path": "i2/replay/__init__.py",
-      "line": 109,
+      "line": 110,
       "matches": 1,
       "occurrence": 0,
       "before": "and not work.polls[k] and not work.admissions[k]",
@@ -2720,7 +2720,7 @@
     {
       "id": "w5_barrier",
       "path": "i2/replay/__init__.py",
-      "line": 119,
+      "line": 120,
       "matches": 1,
       "occurrence": 0,
       "before": "for s in (\"visible\", \"partial\", \"release_chunk\")))",
@@ -2745,7 +2745,7 @@
     {
       "id": "w5_sibling",
       "path": "i2/replay/__init__.py",
-      "line": 125,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "work.physical[v1[1]][\"first_prefix_us\"] is None",
@@ -2770,7 +2770,7 @@
     {
       "id": "w5_lost_object",
       "path": "i2/replay/evidence.py",
-      "line": 230,
+      "line": 239,
       "matches": 1,
       "occurrence": 0,
       "before": "full_reads.add(ref(e))",
@@ -2797,7 +2797,7 @@
     {
       "id": "w5_observation",
       "path": "i2/replay/evidence.py",
-      "line": 138,
+      "line": 145,
       "matches": 1,
       "occurrence": 0,
       "before": "{k.media}.{k.index}.{k.tier}",
@@ -2824,7 +2824,7 @@
     {
       "id": "w5_index",
       "path": "i2/validity/__init__.py",
-      "line": 248,
+      "line": 253,
       "matches": 1,
       "occurrence": 0,
       "before": "for item in specific.get(\"l1\", ()):",
@@ -2849,7 +2849,7 @@
     {
       "id": "w5_span",
       "path": "i2/replay/evidence.py",
-      "line": 246,
+      "line": 255,
       "matches": 1,
       "occurrence": 0,
       "before": "read.record.cursor_B + read.record.length_B == cursor == obj.length_B",
@@ -2874,7 +2874,7 @@
     {
       "id": "w5_unique_validation",
       "path": "i2/replay/evidence.py",
-      "line": 278,
+      "line": 287,
       "matches": 1,
       "occurrence": 0,
       "before": "len(valid[rr.complete]) == 1",
@@ -2899,7 +2899,7 @@
     {
       "id": "w5_bound",
       "path": "i2/replay/evidence.py",
-      "line": 339,
+      "line": 369,
       "matches": 1,
       "occurrence": 0,
       "before": "if k in self.bound else ()",
@@ -2924,7 +2924,7 @@
     {
       "id": "w5_crossed",
       "path": "i2/replay/evidence.py",
-      "line": 233,
+      "line": 242,
       "matches": 1,
       "occurrence": 0,
       "before": "bisect_right(limits, end)",
@@ -2949,7 +2949,7 @@
     {
       "id": "w5_closure_path",
       "path": "i2/replay/evidence.py",
-      "line": 311,
+      "line": 320,
       "matches": 1,
       "occurrence": 0,
       "before": "(closure.record.session, closure.record.direction) == (s, p[1])",
@@ -2974,7 +2974,7 @@
     {
       "id": "w5_closure_time",
       "path": "i2/replay/evidence.py",
-      "line": 314,
+      "line": 323,
       "matches": 1,
       "occurrence": 0,
       "before": "terminal.at_us <= closure.at_us <= r.through_us",
@@ -3074,7 +3074,7 @@
     {
       "id": "w5_freeze_order",
       "path": "i2/replay/timing.py",
-      "line": 265,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "previous is None or previous < stamp(tr.order)",
@@ -3099,7 +3099,7 @@
     {
       "id": "w5_registration",
       "path": "i2/replay/timing.py",
-      "line": 224,
+      "line": 229,
       "matches": 1,
       "occurrence": 0,
       "before": "True if (v, key.index//3) in self.anchors else None",
@@ -3124,7 +3124,7 @@
     {
       "id": "w5_trigger_site",
       "path": "i2/replay/timing.py",
-      "line": 260,
+      "line": 269,
       "matches": 1,
       "occurrence": 0,
       "before": "ok = (serial not in versions and tr.version == actual.version and trigger_matches(expected, tr,",
@@ -3149,7 +3149,7 @@
     {
       "id": "w5_own_delay",
       "path": "i2/replay/timing.py",
-      "line": 325,
+      "line": 334,
       "matches": 1,
       "occurrence": 0,
       "before": "reverse_delay(send, read, a),",
@@ -3174,7 +3174,7 @@
     {
       "id": "w5_freeze_age",
       "path": "i2/replay/timing.py",
-      "line": 334,
+      "line": 343,
       "matches": 1,
       "occurrence": 0,
       "before": "x[2]-due for x in used",
@@ -3249,7 +3249,7 @@
     {
       "id": "w5_gate_input",
       "path": "i2/replay/work.py",
-      "line": 124,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "True if gate else None",
@@ -3324,7 +3324,7 @@
     {
       "id": "w5_first_ready",
       "path": "i2/replay/work.py",
-      "line": 136,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "True if permissions.keys() <= {e.record.install for e in rows}",
@@ -3349,7 +3349,7 @@
     {
       "id": "w5_lock",
       "path": "i2/replay/work.py",
-      "line": 240,
+      "line": 340,
       "matches": 1,
       "occurrence": 0,
       "before": "(True if same_transition else None)",
@@ -3374,7 +3374,7 @@
     {
       "id": "w5_accepted",
       "path": "i2/replay/work.py",
-      "line": 180,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "accepted == planned[k]",
@@ -3399,7 +3399,7 @@
     {
       "id": "w5_closed",
       "path": "i2/replay/work.py",
-      "line": 253,
+      "line": 367,
       "matches": 1,
       "occurrence": 0,
       "before": "w not in closed",
@@ -3424,7 +3424,7 @@
     {
       "id": "w5_writer_lifetime",
       "path": "i2/replay/work.py",
-      "line": 165,
+      "line": 227,
       "matches": 1,
       "occurrence": 0,
       "before": "< stamp(release[0].record.order) and p.at_us",
@@ -3449,7 +3449,7 @@
     {
       "id": "w5_ordered_prefix",
       "path": "i2/replay/work.py",
-      "line": 288,
+      "line": 403,
       "matches": 1,
       "occurrence": 0,
       "before": "ok &= w in prefixed",
@@ -3474,7 +3474,7 @@
     {
       "id": "w5_fifo_stream",
       "path": "i2/replay/work.py",
-      "line": 210,
+      "line": 301,
       "matches": 1,
       "occurrence": 0,
       "before": "previous.result not in (",
@@ -3499,7 +3499,7 @@
     {
       "id": "w5_skip_choice",
       "path": "i2/replay/work.py",
-      "line": 314,
+      "line": 429,
       "matches": 1,
       "occurrence": 0,
       "before": "elif not choice or not choice.shadow_only:",
@@ -3524,7 +3524,7 @@
     {
       "id": "w5_switch_chain",
       "path": "i2/replay/sub.py",
-      "line": 166,
+      "line": 173,
       "matches": 1,
       "occurrence": 0,
       "before": "chain == list(order[:len(chain)])",
@@ -3549,7 +3549,7 @@
     {
       "id": "w5_install_order",
       "path": "i2/replay/sub.py",
-      "line": 216,
+      "line": 223,
       "matches": 1,
       "occurrence": 0,
       "before": "stamp(dec.record.order) < stamp(r.order)",
@@ -3574,7 +3574,7 @@
     {
       "id": "w5_availability",
       "path": "i2/replay/sub.py",
-      "line": 219,
+      "line": 226,
       "matches": 1,
       "occurrence": 0,
       "before": "sorted(avail.record.available) == sorted(offered)",
@@ -3599,7 +3599,7 @@
     {
       "id": "w5_cause",
       "path": "i2/replay/sub.py",
-      "line": 239,
+      "line": 246,
       "matches": 1,
       "occurrence": 0,
       "before": "ok = active == r.binding and valid",
@@ -3624,7 +3624,7 @@
     {
       "id": "w5_withdrawal",
       "path": "i2/replay/sub.py",
-      "line": 248,
+      "line": 255,
       "matches": 1,
       "occurrence": 0,
       "before": "True if r.binding in self.fences else None",
@@ -3649,7 +3649,7 @@
     {
       "id": "w5_versions",
       "path": "i2/replay/sub.py",
-      "line": 305,
+      "line": 312,
       "matches": 1,
       "occurrence": 0,
       "before": "e.record.decision == intent.version and e.record.order.seq > intent.decision.seq",
@@ -3674,7 +3674,7 @@
     {
       "id": "w5_eligible_offer",
       "path": "i2/replay/__init__.py",
-      "line": 137,
+      "line": 138,
       "matches": 1,
       "occurrence": 0,
       "before": "any(row.record.state == \"eligible\" for row in wire.offers[b])",
@@ -3699,7 +3699,7 @@
     {
       "id": "w5_censor",
       "path": "i2/replay/sub.py",
-      "line": 399,
+      "line": 406,
       "matches": 1,
       "occurrence": 0,
       "before": "if not coverage:",
@@ -3724,7 +3724,7 @@
     {
       "id": "w5_intent_gap",
       "path": "i2/replay/sub.py",
-      "line": 390,
+      "line": 397,
       "matches": 1,
       "occurrence": 0,
       "before": "and (not choice or not intent):",
@@ -3749,7 +3749,7 @@
     {
       "id": "w5_horizon",
       "path": "i2/replay/sub.py",
-      "line": 412,
+      "line": 419,
       "matches": 1,
       "occurrence": 0,
       "before": "interval and interval.start[0] <= until",
@@ -3774,7 +3774,7 @@
     {
       "id": "w5_skip_group",
       "path": "i2/replay/sub.py",
-      "line": 410,
+      "line": 417,
       "matches": 1,
       "occurrence": 0,
       "before": "e.record.state == \"skipped\" and e.record.group == i",
@@ -3799,7 +3799,7 @@
     {
       "id": "w5_tail_span",
       "path": "i2/replay/meter.py",
-      "line": 240,
+      "line": 273,
       "matches": 1,
       "occurrence": 0,
       "before": "totals(t, rows, planned)  # Include tail",
@@ -3824,7 +3824,7 @@
     {
       "id": "w5_cut_count",
       "path": "i2/replay/meter.py",
-      "line": 323,
+      "line": 356,
       "matches": 1,
       "occurrence": 0,
       "before": "and len(r.cuts) == (1 if r.direction == \"viewer_to_relay\" else 2)",
@@ -3849,7 +3849,7 @@
     {
       "id": "w5_cut_classes",
       "path": "i2/replay/meter.py",
-      "line": 320,
+      "line": 353,
       "matches": 1,
       "occurrence": 0,
       "before": "and {k[2] for k in complete if k[:2] == tag} == classes[r.direction]",
@@ -3874,7 +3874,7 @@
     {
       "id": "w5_expected_jobs",
       "path": "i2/replay/meter.py",
-      "line": 248,
+      "line": 281,
       "matches": 1,
       "occurrence": 0,
       "before": "if t.spec.fixture == c.Fixture.PRESSURE:",
@@ -3899,7 +3899,7 @@
     {
       "id": "w5_settled_bitmap",
       "path": "i2/replay/__init__.py",
-      "line": 75,
+      "line": 76,
       "matches": 1,
       "occurrence": 0,
       "before": "bool(settled) and not any(",
@@ -3924,7 +3924,7 @@
     {
       "id": "w5_pending_reset",
       "path": "i2/replay/meter.py",
-      "line": 104,
+      "line": 137,
       "matches": 1,
       "occurrence": 0,
       "before": "end = min(w.end_us, ends.get(w.application_poll, w.end_us))",
@@ -3949,7 +3949,7 @@
     {
       "id": "w5_sample_grid",
       "path": "i2/replay/meter.py",
-      "line": 64,
+      "line": 97,
       "matches": 1,
       "occurrence": 0,
       "before": "grid[e.record.scheduled_us] == 1",
@@ -3974,7 +3974,7 @@
     {
       "id": "w5_m6_bitmap",
       "path": "i2/replay/__init__.py",
-      "line": 192,
+      "line": 187,
       "matches": 1,
       "occurrence": 0,
       "before": "bits[\"M6\"] = any",
@@ -4024,7 +4024,7 @@
     {
       "id": "w5_invalid",
       "path": "i2/validity/__init__.py",
-      "line": 295,
+      "line": 300,
       "matches": 1,
       "occurrence": 0,
       "before": "receipt in (\"unknown\", \"invalid\")",
@@ -4074,10 +4074,10 @@
     {
       "id": "w5_timer_proof",
       "path": "i2/replay/link.py",
-      "line": 76,
-      "matches": 1,
-      "occurrence": 0,
-      "before": "boundary=address",
+      "line": 114,
+      "matches": 2,
+      "occurrence": 1,
+      "before": "boundary=evidence",
       "after": "boundary=None",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_findings.Findings.test_boundary",
@@ -4299,7 +4299,7 @@
     {
       "id": "w5_terminal_ref",
       "path": "i2/replay/evidence.py",
-      "line": 313,
+      "line": 322,
       "matches": 1,
       "occurrence": 0,
       "before": "and closure.record.terminal_fence == r.irreversible_terminal",
@@ -4374,7 +4374,7 @@
     {
       "id": "w5_unrepresented",
       "path": "i2/validity/__init__.py",
-      "line": 310,
+      "line": 315,
       "matches": 1,
       "occurrence": 0,
       "before": "for check in unmatched.values():",
@@ -4399,7 +4399,7 @@
     {
       "id": "w5_comparison",
       "path": "i2/replay/__init__.py",
-      "line": 181,
+      "line": 184,
       "matches": 1,
       "occurrence": 0,
       "before": "bits = {} if t.spec.fixture == c.Fixture.COMPARISON",
@@ -4424,7 +4424,7 @@
     {
       "id": "w5_timer_exercise",
       "path": "i2/replay/link.py",
-      "line": 63,
+      "line": 77,
       "matches": 1,
       "occurrence": 0,
       "before": "if t.spec.fixture != c.Fixture.COMPARISON:",
@@ -4449,7 +4449,7 @@
     {
       "id": "w5_suppliers",
       "path": "i2/replay/evidence.py",
-      "line": 295,
+      "line": 304,
       "matches": 1,
       "occurrence": 0,
       "before": "len(rows) == 1, \"duplicate_media\"",
@@ -4474,7 +4474,7 @@
     {
       "id": "w5_switch_taint",
       "path": "i2/replay/sub.py",
-      "line": 316,
+      "line": 323,
       "matches": 1,
       "occurrence": 0,
       "before": "self.complete = False",

@@ -220,7 +220,7 @@
   "w1b_cursor_advance": [
     [
       "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-      "i2/tests/plan/test_cursor.py:317",
+      "i2/tests/plan/test_cursor.py:322",
       "0 != 1"
     ]
   ],
@@ -262,7 +262,7 @@
   "w1b_cursor_deviation": [
     [
       "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-      "i2/tests/plan/test_cursor.py:323",
+      "i2/tests/plan/test_cursor.py:328",
       "Lists differ: [] != [('0000000000000002', 'gap')]"
     ]
   ],
@@ -468,7 +468,7 @@
   "w1b_cursor_result_log": [
     [
       "i2.tests.plan.test_cursor.CursorTests.test_consumed",
-      "i2/tests/plan/test_cursor.py:322",
+      "i2/tests/plan/test_cursor.py:327",
       "0 != 2"
     ]
   ],
@@ -1778,49 +1778,49 @@
   "w4_freeze_first": [
     [
       "i2.tests.capture.test_capture.Capture.test_score_set",
-      "i2/tests/capture/test_capture.py:1165",
+      "i2/tests/capture/test_capture.py:1186",
       "'5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9' != '7d44aa924db6dbb65bb5a1c50c16dbe738d521ad91f5d53f02777c30902645b3'"
     ]
   ],
   "w4_freeze_link": [
     [
       "i2.tests.capture.test_capture.Capture.test_score_set",
-      "i2/tests/capture/test_capture.py:1173",
+      "i2/tests/capture/test_capture.py:1194",
       "'6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b' != '99a5b49a6636f7e7a5f373c3e560e18882f2edbf57d60f2b20b2bbd351567257'"
     ]
   ],
   "w4_freeze_raw": [
     [
       "i2.tests.capture.test_capture.Capture.test_correction",
-      "i2/tests/capture/test_capture.py:1150",
+      "i2/tests/capture/test_capture.py:1171",
       "ValueError not raised"
     ]
   ],
   "w4_freeze_set": [
     [
       "i2.tests.capture.test_capture.Capture.test_correction",
-      "i2/tests/capture/test_capture.py:1147",
+      "i2/tests/capture/test_capture.py:1168",
       "'records' not found in set"
     ]
   ],
   "w4_guard_cpu": [
     [
       "i2.tests.capture.test_capture.Capture.test_process",
-      "i2/tests/capture/test_capture.py:1205",
+      "i2/tests/capture/test_capture.py:1226",
       "0 not greater than 0"
     ]
   ],
   "w4_guard_roster": [
     [
       "i2.tests.capture.test_capture.Capture.test_process",
-      "i2/tests/capture/test_capture.py:1207",
+      "i2/tests/capture/test_capture.py:1228",
       "ValueError not raised"
     ]
   ],
   "w4_guard_rss": [
     [
       "i2.tests.capture.test_capture.Capture.test_process",
-      "i2/tests/capture/test_capture.py:1203",
+      "i2/tests/capture/test_capture.py:1224",
       "0 not greater than 0"
     ]
   ],
@@ -1883,21 +1883,21 @@
   "w4_pacing_only": [
     [
       "i2.tests.capture.test_capture.Capture.test_press_exposure",
-      "i2/tests/capture/test_capture.py:1225",
+      "i2/tests/capture/test_capture.py:1246",
       "{200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, ... sha256=4c2112412e0f28020a54d7588b4f5e127bbc0aab2aee6fa97856819e6b64f357"
     ]
   ],
   "w4_poll_cursor": [
     [
       "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-      "i2/tests/capture/test_capture.py:1186",
+      "i2/tests/capture/test_capture.py:1207",
       "ValueError not raised"
     ]
   ],
   "w4_polls": [
     [
       "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-      "i2/tests/capture/test_capture.py:1186",
+      "i2/tests/capture/test_capture.py:1207",
       "\"application result\" does not match \"application continuity\""
     ]
   ],
@@ -2002,7 +2002,7 @@
   "w4_retain_prior": [
     [
       "i2.tests.capture.test_capture.Capture.test_correction",
-      "i2/tests/capture/test_capture.py:1156",
+      "i2/tests/capture/test_capture.py:1177",
       "\"immutable\" does not match \"first score inventory\""
     ]
   ],
@@ -2016,70 +2016,70 @@
   "w4_rx_attempts": [
     [
       "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "i2/tests/capture/test_capture.py:1034",
+      "i2/tests/capture/test_capture.py:1055",
       "ValueError not raised"
     ]
   ],
   "w4_rx_audit_period": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1097",
+      "i2/tests/capture/test_capture.py:1118",
       "'missing' != 'unknown'"
     ]
   ],
   "w4_rx_binding": [
     [
       "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-      "i2/tests/capture/test_capture.py:1180",
+      "i2/tests/capture/test_capture.py:1201",
       "'present' != 'unknown'"
     ]
   ],
   "w4_rx_child": [
     [
       "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "i2/tests/capture/test_capture.py:1023",
+      "i2/tests/capture/test_capture.py:1044",
       "Lists differ: ['missing', 'missing', 'missing'] != ['unknown', 'unknown', 'unknown']"
     ]
   ],
   "w4_rx_digest": [
     [
       "i2.tests.capture.test_capture.Capture.test_attestation",
-      "i2/tests/capture/test_capture.py:1081",
+      "i2/tests/capture/test_capture.py:1102",
       "'present' != 'unknown'"
     ]
   ],
   "w4_rx_endpoint": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1095",
+      "i2/tests/capture/test_capture.py:1116",
       "'missing' != 'unknown'"
     ]
   ],
   "w4_rx_exit": [
     [
       "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "i2/tests/capture/test_capture.py:1023",
+      "i2/tests/capture/test_capture.py:1044",
       "Lists differ: ['missing', 'missing', 'missing'] != ['unknown', 'unknown', 'unknown']"
     ]
   ],
   "w4_rx_frame": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1113",
+      "i2/tests/capture/test_capture.py:1134",
       "'missing' != 'unknown'"
     ]
   ],
   "w4_rx_key": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1101",
+      "i2/tests/capture/test_capture.py:1122",
       "'missing' != 'unknown'"
     ]
   ],
   "w4_rx_native_stamp": [
     [
       "i2.tests.capture.test_capture.Capture.test_attestation",
-      "i2/tests/capture/test_capture.py:1079",
+      "i2/tests/capture/test_capture.py:1100",
       "'present' != 'unknown'"
     ]
   ],
@@ -2093,56 +2093,56 @@
   "w4_rx_partial": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1124",
+      "i2/tests/capture/test_capture.py:1145",
       "'unknown' != 'missing'"
     ]
   ],
   "w4_rx_partition": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1105",
+      "i2/tests/capture/test_capture.py:1126",
       "'present' != 'unknown'"
     ]
   ],
   "w4_rx_positive_clock": [
     [
       "i2.tests.capture.test_capture.Capture.test_identity_and_cursor",
-      "i2/tests/capture/test_capture.py:1181",
+      "i2/tests/capture/test_capture.py:1202",
       "'present' != 'unknown'"
     ]
   ],
   "w4_rx_prefix": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1119",
+      "i2/tests/capture/test_capture.py:1140",
       "'missing' != 'unknown'"
     ]
   ],
   "w4_rx_ref": [
     [
       "i2.tests.capture.test_capture.Capture.test_attestation",
-      "i2/tests/capture/test_capture.py:1076",
+      "i2/tests/capture/test_capture.py:1097",
       "Ref(role='v0', seq=3) != Ref(role='v0', seq=103)"
     ]
   ],
   "w4_rx_result": [
     [
       "i2.tests.capture.test_capture.Capture.test_attestation",
-      "i2/tests/capture/test_capture.py:1087",
+      "i2/tests/capture/test_capture.py:1108",
       "'impossible return' not found in set()"
     ]
   ],
   "w4_rx_result_native": [
     [
       "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "i2/tests/capture/test_capture.py:1036",
+      "i2/tests/capture/test_capture.py:1057",
       "\"native result\" does not match \"independent raw inventory\""
     ]
   ],
   "w4_rx_span_result": [
     [
       "i2.tests.capture.test_capture.Capture.test_raw_boundary",
-      "i2/tests/capture/test_capture.py:1068",
+      "i2/tests/capture/test_capture.py:1089",
       "ValueError not raised"
     ]
   ],
@@ -2163,14 +2163,14 @@
   "w4_rx_stream_end": [
     [
       "i2.tests.capture.test_capture.Capture.test_native_ingress",
-      "i2/tests/capture/test_capture.py:1029",
+      "i2/tests/capture/test_capture.py:1050",
       "ValueError not raised"
     ]
   ],
   "w4_rx_track": [
     [
       "i2.tests.capture.test_capture.Capture.test_partition",
-      "i2/tests/capture/test_capture.py:1103",
+      "i2/tests/capture/test_capture.py:1124",
       "ValueError not raised"
     ]
   ],
@@ -2275,21 +2275,21 @@
   "w4_same_raw": [
     [
       "i2.tests.capture.test_capture.Capture.test_score_set",
-      "i2/tests/capture/test_capture.py:1170",
+      "i2/tests/capture/test_capture.py:1191",
       "ValueError not raised"
     ]
   ],
   "w4_score_review": [
     [
       "i2.tests.capture.test_capture.Capture.test_score_set",
-      "i2/tests/capture/test_capture.py:1168",
+      "i2/tests/capture/test_capture.py:1189",
       "ValueError not raised"
     ]
   ],
   "w4_score_unreviewed": [
     [
       "i2.tests.capture.test_capture.Capture.test_score_set",
-      "i2/tests/capture/test_capture.py:1166",
+      "i2/tests/capture/test_capture.py:1187",
       "ValueError not raised"
     ]
   ],
@@ -2436,14 +2436,14 @@
   "w4_source_digest": [
     [
       "i2.tests.capture.test_capture.Capture.test_source",
-      "i2/tests/capture/test_capture.py:1138",
+      "i2/tests/capture/test_capture.py:1159",
       "'ae76b95095dd1576c20e1b940a84db9f1317fd519d12d5bfd1d19f0e07ca28a6' != 'bd1190347abd977cb00879ed1bac4afa8c18339ffd5b48ed9f97e0ce0bf6d5c8'"
     ]
   ],
   "w4_source_seal": [
     [
       "i2.tests.capture.test_capture.Capture.test_source",
-      "i2/tests/capture/test_capture.py:1139",
+      "i2/tests/capture/test_capture.py:1160",
       "ValueError not raised"
     ]
   ],
@@ -2849,7 +2849,7 @@
   "w4_trigger_time": [
     [
       "i2.tests.capture.test_capture.Capture.test_press_exposure",
-      "i2/tests/capture/test_capture.py:1214",
+      "i2/tests/capture/test_capture.py:1235",
       "False is not true"
     ]
   ],
@@ -3052,7 +3052,7 @@
   "w4_write_class": [
     [
       "i2.tests.capture.test_capture.Capture.test_press_exposure",
-      "i2/tests/capture/test_capture.py:1217",
+      "i2/tests/capture/test_capture.py:1238",
       "Tuples differ: (WriterExposure(session=Session(run='00000[526 chars]rue)) != ()"
     ]
   ],

@@ -12,7 +12,7 @@
       "occurrence": 0,
       "matches": 1,
       "reason": "take the scheduled choice at the anchor timestamp for an equal startup winner",
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:149:17",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:223:17",
       "failure_reason": "assertion `left == right` failed: scheduled choice at anchor",
       "line": 202,
       "result": "pending_merge",
@@ -39,7 +39,7 @@
       "occurrence": 0,
       "reason": "resurrect acknowledged bytes on poll return",
       "matches": 1,
-      "line": 165,
+      "line": 198,
       "failure_sites": [
         [
           "i2.tests.replay.test_meter.Meter.test_append_race",
@@ -75,7 +75,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_auxiliary",
-          "i2/tests/integration/test_recorder.py:127",
+          "i2/tests/integration/test_recorder.py:132",
           "ValueError not raised"
         ]
       ],
@@ -103,7 +103,7 @@
       "occurrence": 0,
       "matches": 1,
       "reason": "substitute precomputable L1 layers without invoking the anchor selector",
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:162:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:236:13",
       "failure_reason": "assertion `left == right` failed: actual anchor selector calls",
       "line": 169,
       "result": "pending_merge",
@@ -157,11 +157,11 @@
       "occurrence": 0,
       "reason": "lose the control prefix finding at normalization",
       "matches": 1,
-      "line": 309,
+      "line": 345,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_unpaired_response",
-          "i2/tests/integration/test_join.py:306",
+          "i2/tests/integration/test_join.py:373",
           "('relay', 1, 'control_prefix') not found in []"
         ]
       ],
@@ -189,12 +189,12 @@
       "occurrence": 0,
       "reason": "omit one simultaneous relay session",
       "matches": 1,
-      "line": 23,
+      "line": 67,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "49530729 != 56966731"
+          "50325769 != 57761771"
         ]
       ],
       "result": "pending_merge",
@@ -221,11 +221,11 @@
       "occurrence": 0,
       "reason": "accept a final undelivered enqueue",
       "matches": 1,
-      "line": 159,
+      "line": 166,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_control_prefixes",
-          "i2/tests/integration/test_capture_bridge.py:132",
+          "i2/tests/integration/test_capture_bridge.py:135",
           "True is not false : 1"
         ]
       ],
@@ -253,11 +253,11 @@
       "occurrence": 0,
       "reason": "drop one full propagation direction from the bounded burst",
       "matches": 1,
-      "line": 20,
+      "line": 64,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_role_envelopes",
-          "i2/tests/integration/test_recorder.py:132",
+          "i2/tests/integration/test_recorder.py:137",
           "29368320 != 41951232"
         ]
       ],
@@ -289,7 +289,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_local",
-          "i2/tests/integration/test_recorder.py:88",
+          "i2/tests/integration/test_recorder.py:93",
           "False is not true"
         ]
       ],
@@ -371,9 +371,9 @@
       "occurrence": 0,
       "matches": 1,
       "reason": "omit dedicated monitor ownership",
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:264:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:338:13",
       "failure_reason": "assertion `left == right` failed: monitor permit",
-      "line": 224,
+      "line": 225,
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
@@ -398,11 +398,11 @@
       "occurrence": 0,
       "reason": "accept a missing monitor with balanced counts",
       "matches": 1,
-      "line": 1016,
+      "line": 1162,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
-          "i2/tests/integration/test_join.py:293",
+          "i2/tests/integration/test_join.py:360",
           "ValueError not raised"
         ]
       ],
@@ -430,7 +430,7 @@
       "occurrence": 0,
       "reason": "allow a different stream to justify a transport append",
       "matches": 1,
-      "line": 174,
+      "line": 207,
       "failure_sites": [
         [
           "i2.tests.replay.test_meter.Meter.test_append_race",
@@ -462,12 +462,12 @@
       "occurrence": 0,
       "reason": "omit the poll terminal summaries",
       "matches": 1,
-      "line": 41,
+      "line": 85,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "51121759 != 56966731"
+          "51916799 != 57761771"
         ]
       ],
       "result": "pending_merge",
@@ -494,9 +494,9 @@
       "occurrence": 0,
       "matches": 1,
       "reason": "allow proxy control evidence to resume after lost datagram evidence",
-      "failure_at": "skew-moq-spike/src/bin/i2_proxy/link.rs:303:9",
+      "failure_at": "skew-moq-spike/src/bin/i2_proxy/link.rs:314:9",
       "failure_reason": "suffix must remain lost",
-      "line": 102,
+      "line": 110,
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
@@ -521,11 +521,11 @@
       "occurrence": 0,
       "reason": "omit incoming reader overlap",
       "matches": 1,
-      "line": 173,
+      "line": 180,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_overlap",
-          "i2/tests/integration/test_capture_bridge.py:144",
+          "i2/tests/integration/test_capture_bridge.py:147",
           "ValueError not raised"
         ]
       ],
@@ -584,8 +584,8 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_local",
-          "i2/tests/integration/test_recorder.py:87",
-          "Lists differ: ['UNKNOWN', 'CLEAN', 'CLEAN'] != ['CLEAN', 'UNKNOWN', 'CLEAN']"
+          "i2/tests/integration/test_recorder.py:88",
+          "0 != 1"
         ]
       ],
       "result": "pending_merge",
@@ -612,11 +612,11 @@
       "occurrence": 0,
       "reason": "accept an incorrect sticky suffix count",
       "matches": 1,
-      "line": 190,
+      "line": 194,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_local",
-          "i2/tests/integration/test_recorder.py:97",
+          "i2/tests/integration/test_recorder.py:102",
           "ValueError not raised"
         ]
       ],
@@ -676,9 +676,9 @@
       "occurrence": 0,
       "matches": 1,
       "reason": "account for only two of three anchor consumers",
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:265:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:339:13",
       "failure_reason": "assertion `left == right` failed: anchor permits",
-      "line": 264,
+      "line": 265,
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",

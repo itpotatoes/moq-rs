@@ -2553,7 +2553,7 @@
         ],
         "next_action": "hold_readiness"
       },
-      "failure_at": "skew-moq-spike/src/bin/i1_role/tests.rs:632:9",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/tests.rs:655:9",
       "failure_reason": "assertion `left == right` failed"
     },
     {

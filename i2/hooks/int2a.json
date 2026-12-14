@@ -5,7 +5,7 @@
     {
       "id": "int2a_leases",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 260,
+      "line": 261,
       "matches": 1,
       "occurrence": 0,
       "before": "leases.push(lease);",
@@ -76,13 +76,13 @@
         ],
         "next_action": "hold_readiness"
       },
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:112:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:186:13",
       "failure_reason": "assertion `left == right` failed: initial FIFO commitment"
     },
     {
       "id": "int2a_prebind",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 275,
+      "line": 276,
       "matches": 1,
       "occurrence": 0,
       "before": "let change=sub.sub_decision(0,",
@@ -107,7 +107,7 @@
     {
       "id": "int2a_publication",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 312,
+      "line": 313,
       "matches": 1,
       "occurrence": 0,
       "before": ".link.attach_sub_publication(&l)?;",
@@ -132,7 +132,7 @@
     {
       "id": "int2a_physical",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 313,
+      "line": 314,
       "matches": 1,
       "occurrence": 0,
       "before": "l.attach_i2_gate(gate.clone())?;",
@@ -207,7 +207,7 @@
     {
       "id": "int2a_ingress",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 708,
+      "line": 712,
       "matches": 1,
       "occurrence": 0,
       "before": "if l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}",
@@ -232,7 +232,7 @@
     {
       "id": "int2a_monitor",
       "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
-      "line": 441,
+      "line": 456,
       "matches": 1,
       "occurrence": 0,
       "before": "monitor.0.send(at)",
@@ -289,7 +289,7 @@
     {
       "id": "int2a_carrier",
       "path": "i2/integration.py",
-      "line": 120,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "require((cut[\"armed\"], cut[\"cutoff\"]) ==",
@@ -321,7 +321,7 @@
     {
       "id": "int2a_proxy",
       "path": "i2/integration.py",
-      "line": 67,
+      "line": 74,
       "matches": 1,
       "occurrence": 0,
       "before": "header = c.Header.for_attempt(attempt, \"link.\"+stage)",
@@ -353,7 +353,7 @@
     {
       "id": "int2a_burst",
       "path": "i2/integration.py",
-      "line": 138,
+      "line": 145,
       "matches": 1,
       "occurrence": 0,
       "before": "lost is False and integer(peak_bytes)",
@@ -377,7 +377,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst",
-          "i2/tests/integration/test_capture_bridge.py:111",
+          "i2/tests/integration/test_capture_bridge.py:114",
           "ValueError not raised"
         ]
       ]
@@ -385,7 +385,7 @@
     {
       "id": "int2a_socket",
       "path": "i2/integration.py",
-      "line": 103,
+      "line": 110,
       "matches": 1,
       "occurrence": 0,
       "before": "telemetry.socket_bins(bins, final[peer], arm,",
@@ -441,7 +441,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_availability",
-          "i2/tests/integration/test_capture_bridge.py:118",
+          "i2/tests/integration/test_capture_bridge.py:121",
           "ValueError not raised"
         ]
       ]
@@ -449,7 +449,7 @@
     {
       "id": "int2a_meter",
       "path": "i2/integration.py",
-      "line": 173,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "pending = r.stats[\"pending\"][0][3]",
@@ -481,7 +481,7 @@
     {
       "id": "int2a_denial",
       "path": "i2/integration.py",
-      "line": 165,
+      "line": 173,
       "matches": 1,
       "occurrence": 0,
       "before": "(8, \"cc\")",
@@ -513,7 +513,7 @@
     {
       "id": "int2a_fifo",
       "path": "i2/capture/integrate.py",
-      "line": 774,
+      "line": 899,
       "matches": 1,
       "occurrence": 0,
       "before": "self.fifo[role, x[\"index\"]][\"id\"] == next",
@@ -545,7 +545,7 @@
     {
       "id": "int2a_sub_job",
       "path": "i2/capture/integrate.py",
-      "line": 1082,
+      "line": 1240,
       "matches": 1,
       "occurrence": 0,
       "before": "require((w.attempt_seq, w.logical.tier) ==",
@@ -577,7 +577,7 @@
     {
       "id": "int2a_handoff",
       "path": "i2/capture/integrate.py",
-      "line": 1073,
+      "line": 1231,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"priority\"] == priorities[sid][\"installed\"] and",
@@ -609,7 +609,7 @@
     {
       "id": "int2a_reader",
       "path": "i2/capture/integrate.py",
-      "line": 646,
+      "line": 771,
       "matches": 1,
       "occurrence": 0,
       "before": "read[\"cursor\"] <= end-length < end <= read[\"cursor\"]+read[\"length\"]",
@@ -641,7 +641,7 @@
     {
       "id": "int2a_removal",
       "path": "i2/capture/integrate.py",
-      "line": 1087,
+      "line": 1245,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"opens\"] == values(\"open\", \"alias\")[x[\"id\"]]",
@@ -673,7 +673,7 @@
     {
       "id": "int2a_owner",
       "path": "i2/capture/integrate.py",
-      "line": 967,
+      "line": 1113,
       "matches": 1,
       "occurrence": 0,
       "before": "starts == ends and all(v == 1",
@@ -705,7 +705,7 @@
     {
       "id": "int2a_cut",
       "path": "i2/capture/integrate.py",
-      "line": 884,
+      "line": 1030,
       "matches": 1,
       "occurrence": 0,
       "before": "for name in (\"deadline\", \"O\", \"D\"):",
@@ -729,7 +729,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_coverage",
-          "i2/tests/integration/test_join.py:200",
+          "i2/tests/integration/test_join.py:267",
           "14 != 21"
         ]
       ]
@@ -737,7 +737,7 @@
     {
       "id": "int2a_replay",
       "path": "i2/replay/work.py",
-      "line": 280,
+      "line": 394,
       "matches": 1,
       "occurrence": 0,
       "before": "owner = w if k.media == \"visual\" else b",
@@ -814,7 +814,7 @@
     {
       "id": "int2a_projection",
       "path": "i2/integration.py",
-      "line": 204,
+      "line": 229,
       "matches": 1,
       "occurrence": 0,
       "before": "projection_sha256=projection_sha256)",
@@ -838,7 +838,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_analysis",
-          "i2/tests/integration/test_join.py:208",
+          "i2/tests/integration/test_join.py:275",
           "ValueError not raised"
         ]
       ]
@@ -846,7 +846,7 @@
     {
       "id": "int2a_cost",
       "path": "i2/integration.py",
-      "line": 266,
+      "line": 293,
       "matches": 1,
       "occurrence": 0,
       "before": "enumerate((\"B\", \"datagrams\"))",
@@ -878,7 +878,7 @@
     {
       "id": "int2a_first",
       "path": "i2/integration.py",
-      "line": 344,
+      "line": 373,
       "matches": 1,
       "occurrence": 0,
       "before": "first = picked.get(table[\"attempt\"].slot)",
@@ -910,7 +910,7 @@
     {
       "id": "int2a_panel",
       "path": "i2/integration.py",
-      "line": 244,
+      "line": 271,
       "matches": 1,
       "occurrence": 0,
       "before": "ledger.append(\"score\", artifact, raw, write=write)",
@@ -942,7 +942,7 @@
     {
       "id": "int2a_lookup",
       "path": "i2/capture/integrate.py",
-      "line": 1164,
+      "line": 1322,
       "matches": 1,
       "occurrence": 0,
       "before": "and b.incarnation == x[\"inc\"]",
@@ -966,7 +966,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -974,7 +974,7 @@
     {
       "id": "int2a_span",
       "path": "i2/capture/integrate.py",
-      "line": 1161,
+      "line": 1319,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(observed) == Counter(actual)",
@@ -998,7 +998,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1006,7 +1006,7 @@
     {
       "id": "int2a_terminal",
       "path": "i2/capture/integrate.py",
-      "line": 1154,
+      "line": 1312,
       "matches": 1,
       "occurrence": 0,
       "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
@@ -1030,7 +1030,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1038,7 +1038,7 @@
     {
       "id": "int2a_io_join",
       "path": "i2/capture/integrate.py",
-      "line": 1135,
+      "line": 1293,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
@@ -1062,7 +1062,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1070,7 +1070,7 @@
     {
       "id": "int2a_closed",
       "path": "i2/capture/integrate.py",
-      "line": 1138,
+      "line": 1296,
       "matches": 1,
       "occurrence": 0,
       "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
@@ -1094,7 +1094,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1102,7 +1102,7 @@
     {
       "id": "int2a_validator",
       "path": "i2/capture/integrate.py",
-      "line": 1142,
+      "line": 1300,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
@@ -1126,7 +1126,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1134,7 +1134,7 @@
     {
       "id": "int2a_visible",
       "path": "i2/capture/integrate.py",
-      "line": 1169,
+      "line": 1327,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
@@ -1158,7 +1158,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]
@@ -1166,7 +1166,7 @@
     {
       "id": "int2a_setup",
       "path": "i2/capture/integrate.py",
-      "line": 1129,
+      "line": 1287,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
@@ -1190,7 +1190,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reader_links",
-          "i2/tests/integration/test_join.py:267",
+          "i2/tests/integration/test_join.py:334",
           "ValueError not raised"
         ]
       ]

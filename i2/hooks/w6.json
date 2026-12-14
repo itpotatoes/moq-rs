@@ -194,7 +194,7 @@
     {
       "id": "w6_record_ceiling",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 103,
+      "line": 111,
       "matches": 1,
       "occurrence": 0,
       "before": "self.attempted[class]<=LIMIT",
@@ -221,7 +221,7 @@
     {
       "id": "w6_journal_class",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 99,
+      "line": 107,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Debit(..)|Op::Send(..)",
@@ -248,7 +248,7 @@
     {
       "id": "w6_reserve_sequence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 101,
+      "line": 109,
       "matches": 1,
       "occurrence": 0,
       "before": "self.attempted[class]+=1",
@@ -275,7 +275,7 @@
     {
       "id": "w6_persist_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 105,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "self.persisted[class]+=1",
@@ -302,7 +302,7 @@
     {
       "id": "w6_packet_limit",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 116,
+      "line": 124,
       "matches": 1,
       "occurrence": 0,
       "before": "self.pending.len()<16384",
@@ -329,7 +329,7 @@
     {
       "id": "w6_byte_limit",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 116,
+      "line": 124,
       "matches": 1,
       "occurrence": 0,
       "before": "total<=16<<20",
@@ -356,7 +356,7 @@
     {
       "id": "w6_propagation_delay",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 118,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "at+DELAY,p",
@@ -383,7 +383,7 @@
     {
       "id": "w6_credit_clamp",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 129,
+      "line": 137,
       "matches": 1,
       "occurrence": 0,
       "before": "FULL.min(self.credit.saturating_add(accrued))",
@@ -410,7 +410,7 @@
     {
       "id": "w6_carry_credit",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 138,
+      "line": 146,
       "matches": 1,
       "occurrence": 0,
       "before": "remaining-=(edge-from)*rate",
@@ -437,7 +437,7 @@
     {
       "id": "w6_ceiling_wait",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 142,
+      "line": 150,
       "matches": 2,
       "occurrence": 1,
       "before": "remaining.div_ceil(rate)",
@@ -464,7 +464,7 @@
     {
       "id": "w6_housekeeping",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 145,
+      "line": 153,
       "matches": 1,
       "occurrence": 0,
       "before": "let mut wake=at+10_000",
@@ -491,7 +491,7 @@
     {
       "id": "w6_edge_wake",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 146,
+      "line": 154,
       "matches": 1,
       "occurrence": 0,
       "before": "wake=wake.min(edge)",
@@ -518,7 +518,7 @@
     {
       "id": "w6_head_wake",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 147,
+      "line": 155,
       "matches": 1,
       "occurrence": 0,
       "before": "wake=wake.min(t)",
@@ -545,7 +545,7 @@
     {
       "id": "w6_propagation_wake",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 149,
+      "line": 157,
       "matches": 1,
       "occurrence": 0,
       "before": "wake=wake.min(*due)",
@@ -572,7 +572,7 @@
     {
       "id": "w6_watchdog",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 156,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "ensure!(t<watchdog",
@@ -599,7 +599,7 @@
     {
       "id": "w6_edge_apply",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 179,
+      "line": 187,
       "matches": 2,
       "occurrence": 0,
       "before": "bucket.rate=rate;",
@@ -626,7 +626,7 @@
     {
       "id": "w6_edge_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 181,
+      "line": 189,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Edge(t,edge,rate,queued,bucket.credit)",
@@ -653,7 +653,7 @@
     {
       "id": "w6_whole_debit",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 191,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "bucket.credit-=cost;",
@@ -680,7 +680,7 @@
     {
       "id": "w6_debit_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 196,
+      "line": 204,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Debit(t,id,before,queued,bucket.credit",
@@ -707,7 +707,7 @@
     {
       "id": "w6_fifo_order",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 241,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "fifo.push_back(p)",
@@ -734,7 +734,7 @@
     {
       "id": "w6_head_recompute",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 239,
+      "line": 247,
       "matches": 1,
       "occurrence": 0,
       "before": "eligible=Some(bucket.eligible(n))",
@@ -761,7 +761,7 @@
     {
       "id": "w6_propagation_order",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 204,
+      "line": 212,
       "matches": 1,
       "occurrence": 0,
       "before": "path.pending.pop_front()",
@@ -788,7 +788,7 @@
     {
       "id": "w6_socket_send",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 206,
+      "line": 214,
       "matches": 1,
       "occurrence": 0,
       "before": "io.send(side,&packet.data)?",
@@ -815,7 +815,7 @@
     {
       "id": "w6_send_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 210,
+      "line": 218,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Send(t,sent,side,packet.id,n,due)",
@@ -842,7 +842,7 @@
     {
       "id": "w6_oversize",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 220,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "1..=4096",
@@ -869,7 +869,7 @@
     {
       "id": "w6_drop_tail",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 224,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "queued+n>plan.limit",
@@ -896,7 +896,7 @@
     {
       "id": "w6_reverse_service",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 237,
+      "line": 245,
       "matches": 1,
       "occurrence": 0,
       "before": "flight[1].push(rx,p)?",
@@ -923,7 +923,7 @@
     {
       "id": "w6_input_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 243,
+      "line": 251,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Input(t,rx,side,id,n,before",
@@ -950,7 +950,7 @@
     {
       "id": "w6_drain_signal",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 174,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "closing |= fenced(live(io.now(),watchdog)?)?",
@@ -977,7 +977,7 @@
     {
       "id": "w6_drain_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 250,
+      "line": 258,
       "matches": 1,
       "occurrence": 0,
       "before": "journal.append(Op::Done(t,returned),&mut emit)?;",
@@ -1004,7 +1004,7 @@
     {
       "id": "w6_poll_evidence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 261,
+      "line": 269,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Poll(t,decision,request,check,timeout,returned,cause)",
@@ -1772,7 +1772,7 @@
     {
       "id": "w6_watchdog_fence",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 174,
+      "line": 182,
       "matches": 1,
       "occurrence": 0,
       "before": "closing |= fenced(live(io.now(),watchdog)?)?",
@@ -1799,7 +1799,7 @@
     {
       "id": "w6_watchdog_receive",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 213,
+      "line": 221,
       "matches": 1,
       "occurrence": 0,
       "before": "live(io.now(),watchdog)?;\n        let read",
@@ -1826,7 +1826,7 @@
     {
       "id": "w6_watchdog_send",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 205,
+      "line": 213,
       "matches": 1,
       "occurrence": 0,
       "before": "live(io.now(),watchdog)?;\n            let n=io.send",
@@ -1853,7 +1853,7 @@
     {
       "id": "w6_watchdog_sent",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 207,
+      "line": 215,
       "matches": 1,
       "occurrence": 0,
       "before": "let sent=live(io.now(),watchdog)?",
@@ -1880,7 +1880,7 @@
     {
       "id": "w6_watchdog_done",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 251,
+      "line": 259,
       "matches": 1,
       "occurrence": 0,
       "before": "live(io.now(),watchdog)?;\n            return Ok(())",
@@ -1907,7 +1907,7 @@
     {
       "id": "w6_raw_receipt_bounds",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 218,
+      "line": 226,
       "matches": 1,
       "occurrence": 0,
       "before": "t<=rx && rx<=returned",
@@ -1934,7 +1934,7 @@
     {
       "id": "w6_watchdog_sleep",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 258,
+      "line": 266,
       "matches": 1,
       "occurrence": 0,
       "before": "live(request,watchdog)?;",
@@ -1961,7 +1961,7 @@
     {
       "id": "w6_watchdog_poll",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 260,
+      "line": 268,
       "matches": 1,
       "occurrence": 0,
       "before": "live(returned,watchdog)?;",
@@ -1988,7 +1988,7 @@
     {
       "id": "w6_raw_receipt",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 217,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "Read::Packet(side,data,rx)=>{",
@@ -2015,7 +2015,7 @@
     {
       "id": "w6_admission_time",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 243,
+      "line": 251,
       "matches": 1,
       "occurrence": 0,
       "before": "},admission,drop)",
@@ -2042,7 +2042,7 @@
     {
       "id": "w6_crossing_edge",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 232,
+      "line": 240,
       "matches": 1,
       "occurrence": 0,
       "before": "Op::Edge(applied,edge",
@@ -2069,7 +2069,7 @@
     {
       "id": "w6_fresh_timer",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 254,
+      "line": 262,
       "matches": 1,
       "occurrence": 0,
       "before": "let decision=live(io.now(),watchdog)?;",

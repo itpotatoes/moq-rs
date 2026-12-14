@@ -11,7 +11,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1030,
+      "line": 1176,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -43,7 +43,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 228,
+      "line": 223,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_cut_inventory",
@@ -171,7 +171,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 233,
+      "line": 260,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -203,11 +203,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1010,
+      "line": 1156,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
-          "i2/tests/integration/test_join.py:283",
+          "i2/tests/integration/test_join.py:350",
           "ValueError not raised : sub_task"
         ]
       ],
@@ -229,13 +229,13 @@
     {
       "id": "intfix_dequeued",
       "path": "i2/replay/work.py",
-      "before": "stamp(fence.record.order) <= stamp(reservations[1].order)",
+      "before": "stamp(fence.record.order) < stamp(reservations[1].order)",
       "after": "stamp(fence.record.order) == stamp(reservations[1].order)",
       "assertion": "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 193,
+      "line": 247,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -267,11 +267,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 312,
+      "line": 340,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_analysis",
-          "i2/tests/integration/test_join.py:214",
+          "i2/tests/integration/test_join.py:281",
           "1 != 9"
         ]
       ],
@@ -299,7 +299,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 265,
+      "line": 292,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_cost",
@@ -331,7 +331,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 928,
+      "line": 1074,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
@@ -363,7 +363,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 315,
+      "line": 385,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -427,7 +427,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:210:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:284:13",
       "failure_reason": "assertion `left == right` failed: eligible re-entry",
       "line": 147,
       "reason": "drop the physical re-entry eligibility witness",
@@ -486,7 +486,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 346,
+      "line": 375,
       "failure_sites": [
         [
           "i2.tests.integration.test_accounting.Accounting.test_first",
@@ -518,11 +518,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 772,
+      "line": 897,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
-          "i2/tests/integration/test_join.py:283",
+          "i2/tests/integration/test_join.py:350",
           "ValueError not raised : sub_fifo"
         ]
       ],
@@ -550,7 +550,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 244,
+      "line": 298,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_terminal_stream",
@@ -582,11 +582,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 772,
+      "line": 897,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
-          "i2/tests/integration/test_join.py:283",
+          "i2/tests/integration/test_join.py:350",
           "ValueError not raised : sub_fifo"
         ]
       ],
@@ -614,7 +614,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:138:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:212:13",
       "failure_reason": "assertion `left == right` failed: FIFO clock",
       "line": 123,
       "reason": "delay the committed FIFO timestamp",
@@ -641,7 +641,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:137:13",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:211:13",
       "failure_reason": "assertion `left == right` failed: FIFO ordinal",
       "line": 123,
       "reason": "alter the commit ordinal at FIFO insertion",
@@ -668,7 +668,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 222,
+      "line": 217,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_cut_inventory",
@@ -694,13 +694,13 @@
     {
       "id": "intfix_grade",
       "path": "i2/integration.py",
-      "before": "not summary[status]",
+      "before": "not residual[status]",
       "after": "True",
       "assertion": "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 61,
+      "line": 68,
       "failure_sites": [
         [
           "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
@@ -732,7 +732,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1067,
+      "line": 1225,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -764,7 +764,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 333,
+      "line": 338,
       "failure_sites": [
         [
           "i2.tests.replay.test_validity.Validity.test_setup",
@@ -796,7 +796,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1044,
+      "line": 1190,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -828,7 +828,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 268,
+      "line": 273,
       "failure_sites": [
         [
           "i2.tests.replay.test_validity.Validity.test_proved_isolation",
@@ -860,7 +860,7 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:304:5",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:378:5",
       "failure_reason": "assertion `left == right` failed: Join retained J",
       "line": 68,
       "reason": "restamp the join after the latch",
@@ -887,9 +887,9 @@
       "control_keys": "w2_role",
       "occurrence": 0,
       "matches": 1,
-      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:299:5",
+      "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:373:5",
       "failure_reason": "assertion `left == right` failed: J advanced after latch",
-      "line": 303,
+      "line": 305,
       "reason": "drop the latched catalogue decision at J",
       "result": "pending_merge",
       "dependency": {
@@ -914,11 +914,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1039,
+      "line": 1185,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
-          "i2/tests/integration/test_join.py:283",
+          "i2/tests/integration/test_join.py:350",
           "ValueError not raised : sub_join"
         ]
       ],
@@ -946,7 +946,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 191,
+      "line": 245,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -1005,7 +1005,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 60,
+      "line": 93,
       "failure_sites": [
         [
           "i2.tests.replay.test_meter.Meter.test_m6",
@@ -1037,7 +1037,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 196,
+      "line": 250,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -1133,7 +1133,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 380,
+      "line": 386,
       "failure_sites": [
         [
           "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
@@ -1165,7 +1165,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1027,
+      "line": 1173,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1251,7 +1251,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 315,
+      "line": 385,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -1283,7 +1283,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1037,
+      "line": 1183,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1315,7 +1315,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 194,
+      "line": 248,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_queued_withdrawal",
@@ -1406,11 +1406,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 453,
+      "line": 568,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
-          "i2/tests/integration/test_join.py:283",
+          "i2/tests/integration/test_join.py:350",
           "ValueError not raised : sub_install"
         ]
       ],
@@ -1438,7 +1438,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1047,
+      "line": 1193,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1470,7 +1470,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 240,
+      "line": 244,
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Capture.test_quota",
@@ -1502,11 +1502,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 406,
+      "line": 460,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_reentry",
-          "i2/tests/integration/test_join.py:248",
+          "i2/tests/integration/test_join.py:315",
           "False is not true"
         ]
       ],
@@ -1534,7 +1534,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1029,
+      "line": 1175,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -1598,7 +1598,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 250,
+      "line": 254,
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Capture.test_reservations",
@@ -1630,7 +1630,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 233,
+      "line": 287,
       "failure_sites": [
         [
           "i2.tests.replay.test_findings.Findings.test_terminal_stream",
@@ -1726,7 +1726,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 587,
+      "line": 707,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_committed_suffix",
@@ -1822,7 +1822,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 51,
+      "line": 55,
       "failure_sites": [
         [
           "i2.tests.integration.test_link.Bridge.test_virtual_proxy",
@@ -1854,11 +1854,11 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 414,
+      "line": 468,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_wire",
-          "i2/tests/integration/test_join.py:178",
+          "i2/tests/integration/test_join.py:245",
           "ValueError not raised"
         ]
       ],
@@ -1890,7 +1890,7 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_wire",
-          "i2/tests/integration/test_join.py:186",
+          "i2/tests/integration/test_join.py:253",
           "True is not false"
         ]
       ],
@@ -1949,7 +1949,7 @@
       "failure_sites": [
         [
           "i2.tests.capture.test_capture.Withdrawal.test_partial",
-          "i2/tests/capture/test_capture.py:1245",
+          "i2/tests/capture/test_capture.py:1266",
           "'unproved withdrawal' not found in set()"
         ]
       ],

@@ -1193,7 +1193,7 @@
     {
       "id": "w7_relative",
       "path": "i2/analysis/cost.py",
-      "line": 176,
+      "line": 178,
       "matches": 1,
       "occurrence": 0,
       "before": "Fraction(diff, base)",
@@ -1221,7 +1221,7 @@
     {
       "id": "w7_flag",
       "path": "i2/analysis/cost.py",
-      "line": 177,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "abs(diff)*100 > percent*base",
@@ -1249,7 +1249,7 @@
     {
       "id": "w7_blind_denominator",
       "path": "i2/analysis/cost.py",
-      "line": 177,
+      "line": 179,
       "matches": 1,
       "occurrence": 0,
       "before": "percent*base",
@@ -1277,7 +1277,7 @@
     {
       "id": "w7_blind_sign",
       "path": "i2/analysis/cost.py",
-      "line": 174,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "diff = base-other",
@@ -1305,7 +1305,7 @@
     {
       "id": "w7_blind_unknown",
       "path": "i2/analysis/cost.py",
-      "line": 179,
+      "line": 181,
       "matches": 1,
       "occurrence": 0,
       "before": "UNKNOWN if UNKNOWN in flags else False",
@@ -1361,7 +1361,7 @@
     {
       "id": "w7_zero_burst",
       "path": "i2/analysis/cost.py",
-      "line": 162,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "tail(sizes)[4]",
@@ -1389,7 +1389,7 @@
     {
       "id": "w7_turnover",
       "path": "i2/analysis/cost.py",
-      "line": 162,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "len(a ^ b)",
@@ -1417,7 +1417,7 @@
     {
       "id": "w7_tiles",
       "path": "i2/analysis/cost.py",
-      "line": 157,
+      "line": 159,
       "matches": 1,
       "occurrence": 0,
       "before": "(x-1)//2 for x in unique",
@@ -1445,7 +1445,7 @@
     {
       "id": "w7_lost_burst",
       "path": "i2/analysis/cost.py",
-      "line": 154,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "dict.fromkeys(LIMITS, UNKNOWN)",
@@ -1473,7 +1473,7 @@
     {
       "id": "w7_header",
       "path": "i2/analysis/cost.py",
-      "line": 70,
+      "line": 72,
       "matches": 1,
       "occurrence": 0,
       "before": "32-offset",
@@ -1501,7 +1501,7 @@
     {
       "id": "w7_replication",
       "path": "i2/analysis/cost.py",
-      "line": 83,
+      "line": 85,
       "matches": 1,
       "occurrence": 0,
       "before": "if hop.startswith(\"down\")",
@@ -1529,7 +1529,7 @@
     {
       "id": "w7_distinct",
       "path": "i2/analysis/cost.py",
-      "line": 86,
+      "line": 88,
       "matches": 1,
       "occurrence": 0,
       "before": "if (key, ident) not in self.seen",
@@ -1557,7 +1557,7 @@
     {
       "id": "w7_stage_clock",
       "path": "i2/analysis/cost.py",
-      "line": 138,
+      "line": 140,
       "matches": 1,
       "occurrence": 0,
       "before": "stamp > limit",
@@ -1585,7 +1585,7 @@
     {
       "id": "w7_header_partial",
       "path": "i2/analysis/cost.py",
-      "line": 144,
+      "line": 146,
       "matches": 1,
       "occurrence": 0,
       "before": "if 0 < amount < size",
@@ -1613,7 +1613,7 @@
     {
       "id": "w7_framing",
       "path": "i2/analysis/cost.py",
-      "line": 124,
+      "line": 126,
       "matches": 1,
       "occurrence": 0,
       "before": "\"WT\" if p.stage == \"Prefix\"",
@@ -1641,7 +1641,7 @@
     {
       "id": "w7_abandon",
       "path": "i2/analysis/cost.py",
-      "line": 129,
+      "line": 131,
       "matches": 1,
       "occurrence": 0,
       "before": "r.end_B-r.start_B, r.start_B",
@@ -1697,7 +1697,7 @@
     {
       "id": "w7_setup",
       "path": "i2/analysis/cost.py",
-      "line": 74,
+      "line": 76,
       "matches": 1,
       "occurrence": 0,
       "before": "delta < 0 else",
@@ -1725,7 +1725,7 @@
     {
       "id": "w7_udp",
       "path": "i2/analysis/cost.py",
-      "line": 383,
+      "line": 417,
       "matches": 1,
       "occurrence": 0,
       "before": "r.bytes_B, app=False",
@@ -1753,7 +1753,7 @@
     {
       "id": "w7_missing_meter",
       "path": "i2/analysis/cost.py",
-      "line": 338,
+      "line": 354,
       "matches": 1,
       "occurrence": 0,
       "before": "observed != UNKNOWN if stage == \"validated\" else complete",
@@ -1781,7 +1781,7 @@
     {
       "id": "w7_intent",
       "path": "i2/analysis/cost.py",
-      "line": 268,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
       "before": "k.tier in intent.layers if intent",
@@ -1809,7 +1809,7 @@
     {
       "id": "w7_delayed",
       "path": "i2/analysis/cost.py",
-      "line": 316,
+      "line": 332,
       "matches": 1,
       "occurrence": 0,
       "before": "if at > deadline:",
@@ -1837,7 +1837,7 @@
     {
       "id": "w7_useless",
       "path": "i2/analysis/cost.py",
-      "line": 318,
+      "line": 334,
       "matches": 1,
       "occurrence": 0,
       "before": "if observed == 0 and h == \"D\"",
@@ -1865,7 +1865,7 @@
     {
       "id": "w7_balance_panel",
       "path": "i2/analysis/cost.py",
-      "line": 388,
+      "line": 422,
       "matches": 1,
       "occurrence": 0,
       "before": "burst(seq, *WINDOWS[name])",
@@ -1893,7 +1893,7 @@
     {
       "id": "w7_reading",
       "path": "i2/analysis/cost.py",
-      "line": 203,
+      "line": 214,
       "matches": 1,
       "occurrence": 0,
       "before": "r.source in t.by_ref and r.source.role in t.seals",
@@ -1921,7 +1921,7 @@
     {
       "id": "w7_double_read",
       "path": "i2/analysis/cost.py",
-      "line": 208,
+      "line": 219,
       "matches": 1,
       "occurrence": 0,
       "before": "(key, r.source) not in seen",
@@ -1949,7 +1949,7 @@
     {
       "id": "w7_native_units",
       "path": "i2/analysis/cost.py",
-      "line": 237,
+      "line": 253,
       "matches": 1,
       "occurrence": 0,
       "before": "max if gauge else sum",
@@ -1977,7 +1977,7 @@
     {
       "id": "w7_meter_scope",
       "path": "i2/analysis/cost.py",
-      "line": 238,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "key in accounts.complete_series and bool(entries)",
@@ -3556,7 +3556,7 @@
     {
       "id": "w7_startup_counts",
       "path": "i2/analysis/cost.py",
-      "line": 329,
+      "line": 345,
       "matches": 1,
       "occurrence": 0,
       "before": "if (ident, tag) not in startup_seen",
@@ -3905,7 +3905,7 @@
     {
       "id": "w7_control",
       "path": "i2/analysis/cost.py",
-      "line": 356,
+      "line": 373,
       "matches": 1,
       "occurrence": 0,
       "before": "r.wire_B, app=False",
@@ -3933,7 +3933,7 @@
     {
       "id": "w7_generation",
       "path": "i2/analysis/cost.py",
-      "line": 346,
+      "line": 362,
       "matches": 1,
       "occurrence": 0,
       "before": "if r.generated_us is not None and",
@@ -3961,7 +3961,7 @@
     {
       "id": "w7_partial_bin",
       "path": "i2/analysis/cost.py",
-      "line": 289,
+      "line": 305,
       "matches": 1,
       "occurrence": 0,
       "before": "if sum(n for _, n, _ in fragments) < size",
@@ -4279,7 +4279,7 @@
     {
       "id": "w7_review_replicate",
       "path": "i2/analysis/cost.py",
-      "line": 56,
+      "line": 58,
       "matches": 1,
       "occurrence": 0,
       "before": "\"reverse\" if k.media == \"report\"",
@@ -4307,7 +4307,7 @@
     {
       "id": "w7_review_hide_shadow_cost",
       "path": "i2/analysis/cost.py",
-      "line": 301,
+      "line": 317,
       "matches": 1,
       "occurrence": 0,
       "before": "if intent and intent.shadow_only:",
@@ -4335,7 +4335,7 @@
     {
       "id": "w7_review_drop_accepted",
       "path": "i2/analysis/cost.py",
-      "line": 119,
+      "line": 121,
       "matches": 1,
       "occurrence": 0,
       "before": "if p.stage == \"Application\":",
@@ -5935,7 +5935,7 @@
     {
       "id": "w7_native_valid",
       "path": "i2/analysis/cost.py",
-      "line": 214,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "and sample.valid",
@@ -5963,7 +5963,7 @@
     {
       "id": "w7_native_digest",
       "path": "i2/analysis/cost.py",
-      "line": 215,
+      "line": 226,
       "matches": 1,
       "occurrence": 0,
       "before": "sample.inventory_sha256 == sample_digest(readings)",
@@ -5991,7 +5991,7 @@
     {
       "id": "w7_native_connection",
       "path": "i2/analysis/cost.py",
-      "line": 220,
+      "line": 231,
       "matches": 1,
       "occurrence": 0,
       "before": "sample.connection == conn",
@@ -6019,7 +6019,7 @@
     {
       "id": "w7_native_time",
       "path": "i2/analysis/cost.py",
-      "line": 220,
+      "line": 231,
       "matches": 1,
       "occurrence": 0,
       "before": "event.at_us == r.at_us",
@@ -6047,7 +6047,7 @@
     {
       "id": "w7_native_series",
       "path": "i2/analysis/cost.py",
-      "line": 221,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "sample.series == r.series",
@@ -6075,7 +6075,7 @@
     {
       "id": "w7_native_gauge",
       "path": "i2/analysis/cost.py",
-      "line": 184,
+      "line": 186,
       "matches": 1,
       "occurrence": 0,
       "before": "r.unit, r.value, r.gauge",
@@ -6103,7 +6103,7 @@
     {
       "id": "w7_native_scope",
       "path": "i2/analysis/cost.py",
-      "line": 190,
+      "line": 201,
       "matches": 1,
       "occurrence": 0,
       "before": "a <= lo and hi <= b",
@@ -6131,7 +6131,7 @@
     {
       "id": "w7_native_window",
       "path": "i2/analysis/cost.py",
-      "line": 188,
+      "line": 194,
       "matches": 1,
       "occurrence": 0,
       "before": "lo <= r.at_us < hi",
@@ -6159,7 +6159,7 @@
     {
       "id": "w7_native_observed",
       "path": "i2/analysis/cost.py",
-      "line": 189,
+      "line": 200,
       "matches": 1,
       "occurrence": 0,
       "before": "max(values) if series",
@@ -6187,7 +6187,7 @@
     {
       "id": "w7_interval_claim",
       "path": "i2/analysis/cost.py",
-      "line": 228,
+      "line": 243,
       "matches": 1,
       "occurrence": 0,
       "before": "intervals[hop, name, unit].append((lo, hi))",
@@ -6271,7 +6271,7 @@
     {
       "id": "w7_control_target",
       "path": "i2/analysis/cost.py",
-      "line": 357,
+      "line": 387,
       "matches": 1,
       "occurrence": 0,
       "before": "i = r.target",
@@ -6299,10 +6299,10 @@
     {
       "id": "w7_control_cut",
       "path": "i2/analysis/cost.py",
-      "line": 368,
+      "line": 400,
       "matches": 1,
       "occurrence": 0,
-      "before": "if e.at_us > limit:",
+      "before": "if e.at_us > limit and not item[\"accepted_B\"]:",
       "after": "if False:",
       "control_keys": "py",
       "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
@@ -6327,7 +6327,7 @@
     {
       "id": "w7_control_phase",
       "path": "i2/analysis/cost.py",
-      "line": 360,
+      "line": 390,
       "matches": 1,
       "occurrence": 0,
       "before": "ref(e) in accounts.teardown_controls",
@@ -6355,7 +6355,7 @@
     {
       "id": "w7_control_prebind",
       "path": "i2/analysis/cost.py",
-      "line": 359,
+      "line": 389,
       "matches": 1,
       "occurrence": 0,
       "before": "i == 0 and r.action",
@@ -6383,7 +6383,7 @@
     {
       "id": "w7_control_bytes",
       "path": "i2/analysis/cost.py",
-      "line": 363,
+      "line": 393,
       "matches": 1,
       "occurrence": 0,
       "before": "objects=1, B=r.wire_B",
@@ -6411,7 +6411,7 @@
     {
       "id": "w7_control_count",
       "path": "i2/analysis/cost.py",
-      "line": 363,
+      "line": 393,
       "matches": 1,
       "occurrence": 0,
       "before": "objects=1, B=r.wire_B",
@@ -6439,7 +6439,7 @@
     {
       "id": "w7_control_window",
       "path": "i2/analysis/cost.py",
-      "line": 374,
+      "line": 408,
       "matches": 1,
       "occurrence": 0,
       "before": "if lo <= i < hi:",
@@ -6467,7 +6467,7 @@
     {
       "id": "w7_control_table",
       "path": "i2/analysis/cost.py",
-      "line": 391,
+      "line": 425,
       "matches": 1,
       "occurrence": 0,
       "before": "scheduled.rows()+controls",
@@ -6495,7 +6495,7 @@
     {
       "id": "w7_control_startup",
       "path": "i2/analysis/cost.py",
-      "line": 377,
+      "line": 411,
       "matches": 1,
       "occurrence": 0,
       "before": "[\"control_\"+r.action+\"_objects\"] += 1",
@@ -6523,7 +6523,7 @@
     {
       "id": "w7_control_startup_B",
       "path": "i2/analysis/cost.py",
-      "line": 378,
+      "line": 412,
       "matches": 1,
       "occurrence": 0,
       "before": "[\"control_\"+r.action+\"_B\"] += r.wire_B",
@@ -6869,7 +6869,7 @@
     {
       "id": "w7_sample_producer",
       "path": "i2/analysis/cost.py",
-      "line": 214,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "event.producer == \"W4\"",

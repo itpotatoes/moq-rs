@@ -80,7 +80,7 @@
     {
       "id": "w3_largest",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 196,
+      "line": 200,
       "matches": 1,
       "occurrence": 0,
       "before": "let filter=info.delivery_filter(high);",
@@ -105,7 +105,7 @@
     {
       "id": "w3_snapshot",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 198,
+      "line": 202,
       "matches": 1,
       "occurrence": 0,
       "before": "params.set_largest_object(loc)?;",
@@ -130,7 +130,7 @@
     {
       "id": "w3_available",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 211,
+      "line": 215,
       "matches": 1,
       "occurrence": 0,
       "before": "\"available\":available",
@@ -155,7 +155,7 @@
     {
       "id": "w3_install",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 212,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "for i in available {s.admit(self,(i,tier),order.at_us,&mut clock)?;}",
@@ -180,7 +180,7 @@
     {
       "id": "w3_activate",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 288,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "for t in cyclic(i) {s.admit(self,(i,t),order.at_us,&mut clock)?;}",
@@ -205,7 +205,7 @@
     {
       "id": "w3_publication",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 263,
+      "line": 283,
       "matches": 1,
       "occurrence": 0,
       "before": "s.admit(self,key,order.at_us,&mut clock)",
@@ -280,7 +280,7 @@
     {
       "id": "w3_strict_g",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 279,
+      "line": 299,
       "matches": 1,
       "occurrence": 0,
       "before": "if order.at_us>due=>",
@@ -305,7 +305,7 @@
     {
       "id": "w3_join",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 302,
+      "line": 304,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us<=due+150_000",
@@ -357,7 +357,7 @@
     {
       "id": "w3_fence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 162,
+      "line": 166,
       "matches": 1,
       "occurrence": 0,
       "before": "track.active.take()!=Some(id)",
@@ -382,7 +382,7 @@
     {
       "id": "w3_first",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 194,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "if track.active.is_some()",
@@ -432,10 +432,10 @@
     {
       "id": "w3_abandon",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 170,
+      "line": 174,
       "matches": 1,
       "occurrence": 0,
-      "before": "for i in removed {r.release(l,id,i,order)?;}",
+      "before": "for i in removed {r.release(l,id,i,clock.next(order.at_us)?)?;}",
       "after": "for _ in removed {}",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::admission_edges",
@@ -482,7 +482,7 @@
     {
       "id": "w3_wake",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 172,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "w.wake();",
@@ -507,7 +507,7 @@
     {
       "id": "w3_cross",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 327,
+      "line": 348,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us>self.drain",
@@ -732,7 +732,7 @@
     {
       "id": "w3_idcap",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 285,
+      "line": 303,
       "matches": 1,
       "occurrence": 0,
       "before": "history.len()>=16384",
@@ -807,7 +807,7 @@
     {
       "id": "w3_control",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 240,
+      "line": 258,
       "matches": 1,
       "occurrence": 0,
       "before": "let local=self.sub_control(msg)",
@@ -1507,7 +1507,7 @@
     {
       "id": "w3_refresh",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 255,
+      "line": 273,
       "matches": 1,
       "occurrence": 0,
       "before": "\"high\":location(track.high())",
@@ -1532,7 +1532,7 @@
     {
       "id": "w3_body",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 246,
+      "line": 264,
       "matches": 1,
       "occurrence": 0,
       "before": "obj.write(body)?;",
@@ -1653,7 +1653,7 @@
         ],
         "next_action": "hold_readiness"
       },
-      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:863:5",
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:889:5",
       "failure_reason": "assertion failed: l.i2_ordered(Ok).is_err()"
     },
     {
@@ -1759,7 +1759,7 @@
     {
       "id": "w3_wait_fence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 167,
+      "line": 171,
       "matches": 1,
       "occurrence": 0,
       "before": "for key in waiting {r.unwait(l,key,\"fenced\",order);}",
@@ -1784,7 +1784,7 @@
     {
       "id": "w3_wait_join",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 287,
+      "line": 308,
       "matches": 1,
       "occurrence": 0,
       "before": "for t in cyclic(i) {s.relay.unwait(self,(i,t),\"activated\",order);}",
@@ -1909,7 +1909,7 @@
     {
       "id": "w3_task_join",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 587,
+      "line": 627,
       "matches": 1,
       "occurrence": 0,
       "before": "        self.abort_all();\n        self.permits.clear();",
@@ -1934,7 +1934,7 @@
     {
       "id": "w3_incarnation",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 288,
+      "line": 306,
       "matches": 1,
       "occurrence": 0,
       "before": "id as usize+1",
@@ -2009,7 +2009,7 @@
     {
       "id": "w3_dupe",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 143,
+      "line": 151,
       "matches": 1,
       "occurrence": 0,
       "before": "self.dynamic().is_some() && store.0.contains(&key)",
@@ -2159,7 +2159,7 @@
     {
       "id": "w3_latch_clock",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 288,
+      "line": 309,
       "matches": 1,
       "occurrence": 0,
       "before": "s.admit(self,(i,t),order.at_us,&mut clock)?",
@@ -2184,7 +2184,7 @@
     {
       "id": "w3_install_clock",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 212,
+      "line": 225,
       "matches": 1,
       "occurrence": 0,
       "before": "s.admit(self,(i,tier),order.at_us,&mut clock)?",
@@ -2209,7 +2209,7 @@
     {
       "id": "w3_validate_clock",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 263,
+      "line": 283,
       "matches": 1,
       "occurrence": 0,
       "before": "let result=s.admit(self,key,order.at_us,&mut clock);\n        self.event(publication);",
@@ -2234,7 +2234,7 @@
     {
       "id": "w3_revoke_gate",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 170,
+      "line": 178,
       "matches": 1,
       "occurrence": 0,
       "before": "self.revoke_sub(cause);",
@@ -2259,7 +2259,7 @@
     {
       "id": "w3_revoke_bit",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 389,
+      "line": 409,
       "matches": 1,
       "occurrence": 0,
       "before": "if revoke{self.revoke_binding();}",
@@ -2284,7 +2284,7 @@
     {
       "id": "w3_revoke_sequence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 395,
+      "line": 423,
       "matches": 1,
       "occurrence": 0,
       "before": "\"kind\":\"revoke\",\"cause\":cause,\"order\":order",
@@ -2309,7 +2309,7 @@
     {
       "id": "w3_removal_once",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 221,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
       "before": "std::mem::replace(&mut reader.removed,true)",
@@ -2334,7 +2334,7 @@
     {
       "id": "w3_removal_fence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 223,
+      "line": 238,
       "matches": 1,
       "occurrence": 0,
       "before": "if prior.is_some(){reader.opens}",
@@ -2359,7 +2359,7 @@
     {
       "id": "w3_removal_count",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 165,
+      "line": 169,
       "matches": 1,
       "occurrence": 0,
       "before": "reader.opens=count;",
@@ -2384,7 +2384,7 @@
     {
       "id": "w3_removal_evidence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 224,
+      "line": 239,
       "matches": 1,
       "occurrence": 0,
       "before": "\"kind\":\"sub_removal\"",
@@ -2509,7 +2509,7 @@
     {
       "id": "w3_startup",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 564,
+      "line": 604,
       "matches": 1,
       "occurrence": 0,
       "before": "names.into_iter().map(|name|l.task_permit(name))",
@@ -2534,7 +2534,7 @@
     {
       "id": "w3_join_row",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 581,
+      "line": 621,
       "matches": 1,
       "occurrence": 0,
       "before": "\"kind\":\"io_join\",\"work\":work,\"inline\":true",
@@ -2559,7 +2559,7 @@
     {
       "id": "w3_setup_loss",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 230,
+      "line": 238,
       "matches": 1,
       "occurrence": 0,
       "before": "if lost_setup {self.revoke",
@@ -2584,7 +2584,7 @@
     {
       "id": "w3_setup_visual",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 225,
+      "line": 233,
       "matches": 1,
       "occurrence": 0,
       "before": "Message::PublishDone(d)=>self.dynamic().is_none() || d.id<=self.report_alias()",
@@ -2609,7 +2609,7 @@
     {
       "id": "w3_setup_after",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 224,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
       "before": "o.at_us<self.drain-17_000_000",
@@ -2634,7 +2634,7 @@
     {
       "id": "w3_claim",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 341,
+      "line": 362,
       "matches": 1,
       "occurrence": 0,
       "before": "if !s.relay.permitted(id,key){return Err",
@@ -2684,7 +2684,7 @@
     {
       "id": "w3_scope",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 367,
+      "line": 388,
       "matches": 1,
       "occurrence": 0,
       "before": "if stop.is_some(){return Ok(());}",
@@ -2709,7 +2709,7 @@
     {
       "id": "w3_accounting",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 360,
+      "line": 381,
       "matches": 1,
       "occurrence": 0,
       "before": "if withdrawn && matches!(error,SessionError::Serve(serve::ServeError::Cancel))",
@@ -2734,7 +2734,7 @@
     {
       "id": "w3_writer_cause",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 366,
+      "line": 387,
       "matches": 1,
       "occurrence": 0,
       "before": "\"class\":error_class(error),\"error\":error.to_string()",
@@ -2759,7 +2759,7 @@
     {
       "id": "w3_control_stamp",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 237,
+      "line": 246,
       "matches": 1,
       "occurrence": 0,
       "before": "row[\"order\"]=json!(o)",
@@ -3134,7 +3134,7 @@
     {
       "id": "w3_pump",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 411,
+      "line": 439,
       "matches": 1,
       "occurrence": 0,
       "before": "if !writing.is_empty()=>keep_error(&mut first,res)",
@@ -3309,7 +3309,7 @@
     {
       "id": "w3_revoke_wake",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 172,
+      "line": 176,
       "matches": 1,
       "occurrence": 0,
       "before": "if let Some(w)=job.waker.take(){w.wake();}",
@@ -3359,7 +3359,7 @@
     {
       "id": "w3_task_inline",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 570,
+      "line": 610,
       "matches": 1,
       "occurrence": 0,
       "before": "self.children.push(Box::pin(work));",
