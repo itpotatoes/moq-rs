@@ -18,7 +18,9 @@ async fn wait(rows:&Rows,kind:&str,n:usize){
             *counts.entry(row["kind"].as_str().unwrap()).or_insert(0)+=1;
             if row["error"].is_string() || row["kind"]=="revoke" || row["kind"]=="task_end"{eprintln!("{row}");}
         }
-        panic!("missing {kind} {n}: {counts:?}")
+        let message=format!("missing {kind} {n}: {counts:?}");
+        drop(rows);
+        panic!("{message}")
     }
 }
 
@@ -129,6 +131,13 @@ async fn all_arms()->Result<()>{
         }
         assert_eq!(count(&logs[0],"Admission")+count(&logs[0],"sub_admission"),3);
         assert_eq!(count(&logs[0],"Anchor"),3);
+        // A bypass can still deliver the bytes. Require the actual application
+        // poll to have retired W2's job before any shutdown cleanup can run.
+        for v in 0..3{
+            let gate=graph.lock().unwrap().viewer(v).unwrap();
+            let pending=gate.lock().unwrap().jobs();
+            assert_eq!(pending,0,"gate still owns a delivered object");
+        }
         for l in &logs{
             assert!(count(l,"i2_raw")>0 || count(l,"open")>=2);
             assert_eq!(count(l,"i2_monitor_start"),count(l,"sub_readback"));
