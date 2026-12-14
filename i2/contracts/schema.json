@@ -1,0 +1,4876 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mv:i2:1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Event"
+    },
+    {
+      "$ref": "#/$defs/Seal"
+    },
+    {
+      "$ref": "#/$defs/Definitions"
+    },
+    {
+      "$ref": "#/$defs/Slot"
+    },
+    {
+      "$ref": "#/$defs/Attempt"
+    },
+    {
+      "$ref": "#/$defs/Timeline"
+    },
+    {
+      "$ref": "#/$defs/Schedule"
+    },
+    {
+      "$ref": "#/$defs/OpportunityKey"
+    },
+    {
+      "$ref": "#/$defs/PhysicalKey"
+    },
+    {
+      "$ref": "#/$defs/IntentVersion"
+    },
+    {
+      "$ref": "#/$defs/Header"
+    }
+  ],
+  "$defs": {
+    "Fixture": {
+      "enum": [
+        "i1-regression.v1",
+        "lifecycle-A.v1",
+        "lifecycle-B.v1",
+        "pressure.v1",
+        "udp-suite.v1",
+        "concurrent.v1",
+        "comparison.v1"
+      ]
+    },
+    "Header": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "fixture": {
+          "$ref": "#/$defs/Fixture"
+        },
+        "slot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "version": {
+          "const": "mv.i2.1"
+        },
+        "record_version": {
+          "const": "mv.i2.records.1"
+        },
+        "clock": {
+          "const": "CLOCK_MONOTONIC"
+        }
+      },
+      "required": [
+        "run",
+        "role",
+        "fixture",
+        "slot_id",
+        "manifest_sha256",
+        "version",
+        "record_version",
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "OpportunityKey": {
+      "type": "object",
+      "properties": {
+        "slot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "viewer": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media": {
+          "enum": [
+            "picture",
+            "visual",
+            "tick",
+            "report"
+          ]
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1259
+        },
+        "tier": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "slot_id",
+        "viewer",
+        "media",
+        "index",
+        "tier"
+      ],
+      "additionalProperties": false
+    },
+    "Schedule": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OpportunityKey"
+        },
+        "t0_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "pts_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "scheduled_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "event": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "deadline_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "key",
+        "t0_us",
+        "pts_us",
+        "scheduled_us",
+        "event",
+        "deadline_us"
+      ],
+      "additionalProperties": false
+    },
+    "Scheduled": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "app_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "occupied": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Scheduled"
+        }
+      },
+      "required": [
+        "schedule",
+        "app_B",
+        "occupied",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Generation": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "generated_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "kind": {
+          "const": "Generation"
+        }
+      },
+      "required": [
+        "schedule",
+        "generated_us",
+        "reason",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "role",
+        "seq"
+      ],
+      "additionalProperties": false
+    },
+    "Order": {
+      "type": "object",
+      "properties": {
+        "at_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "domain": {
+          "enum": [
+            "viewer",
+            "relay",
+            "transport"
+          ]
+        }
+      },
+      "required": [
+        "at_us",
+        "seq",
+        "domain"
+      ],
+      "additionalProperties": false
+    },
+    "CommitRef": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/Ref"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        }
+      },
+      "required": [
+        "record",
+        "index",
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "ReportCommit": {
+      "type": "object",
+      "properties": {
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "mask": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "generation": {
+          "$ref": "#/$defs/Ref"
+        },
+        "receipt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validation": {
+          "$ref": "#/$defs/Ref"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "first": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommitRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "ReportCommit"
+        }
+      },
+      "required": [
+        "viewer",
+        "index",
+        "mask",
+        "generation",
+        "receipt",
+        "validation",
+        "order",
+        "first",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReportFailure": {
+      "type": "object",
+      "properties": {
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "stage": {
+          "enum": [
+            "generate",
+            "validation",
+            "enqueue",
+            "send",
+            "read",
+            "commit"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "evidence": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "ReportFailure"
+        }
+      },
+      "required": [
+        "viewer",
+        "index",
+        "stage",
+        "reason",
+        "evidence",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Anchor": {
+      "type": "object",
+      "properties": {
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "picture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "read": {
+          "$ref": "#/$defs/Ref"
+        },
+        "validated": {
+          "$ref": "#/$defs/Ref"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "kind": {
+          "const": "Anchor"
+        }
+      },
+      "required": [
+        "viewer",
+        "picture",
+        "read",
+        "validated",
+        "order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "IntentVersion": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "picture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "version_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "basis": {
+          "enum": [
+            "actual",
+            "no_anchor",
+            "local_shadow",
+            "relay_shadow",
+            "R_shadow",
+            "F_shadow"
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "viewer",
+        "picture",
+        "version_seq",
+        "basis"
+      ],
+      "additionalProperties": false
+    },
+    "Use": {
+      "enum": [
+        "ignored",
+        "local_G",
+        "relay_G",
+        "R",
+        "F",
+        "hypothetical"
+      ]
+    },
+    "History": {
+      "type": "object",
+      "properties": {
+        "high_water_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "slice_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "eligible_words": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "required": [
+        "high_water_seq",
+        "slice_sha256",
+        "eligible_words"
+      ],
+      "additionalProperties": false
+    },
+    "DecisionTrigger": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/IntentVersion"
+        },
+        "site": {
+          "enum": [
+            "scheduled",
+            "viewer_fifo",
+            "anchor",
+            "missed_J",
+            "replay"
+          ]
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "scheduled_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "refresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "cutoff": {
+          "$ref": "#/$defs/Use"
+        },
+        "cutoff_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "anchor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "history": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/History"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "DecisionTrigger"
+        }
+      },
+      "required": [
+        "version",
+        "site",
+        "order",
+        "scheduled_us",
+        "refresh",
+        "cutoff",
+        "cutoff_us",
+        "anchor",
+        "history",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Intent": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/IntentVersion"
+        },
+        "trigger": {
+          "$ref": "#/$defs/Ref"
+        },
+        "candidate": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommitRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "winner": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommitRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_mask": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "occupied": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          }
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "decision": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Order"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "executed": {
+          "type": "boolean"
+        },
+        "shadow_only": {
+          "type": "boolean"
+        },
+        "desired_names": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unreachable": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          }
+        },
+        "kind": {
+          "const": "Intent"
+        }
+      },
+      "required": [
+        "version",
+        "trigger",
+        "candidate",
+        "winner",
+        "raw_mask",
+        "occupied",
+        "layers",
+        "reason",
+        "decision",
+        "executed",
+        "shadow_only",
+        "desired_names",
+        "unreachable",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "CatalogueCommit": {
+      "type": "object",
+      "properties": {
+        "picture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "scheduled_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "occupied": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "viewer": {
+          "const": 0
+        },
+        "kind": {
+          "const": "CatalogueCommit"
+        }
+      },
+      "required": [
+        "picture",
+        "scheduled_us",
+        "occupied",
+        "order",
+        "viewer",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Join": {
+      "type": "object",
+      "properties": {
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "picture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "anchor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision_or_catalogue": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "activated",
+            "missed_J",
+            "cancelled"
+          ]
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "bound_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "kind": {
+          "const": "Join"
+        }
+      },
+      "required": [
+        "viewer",
+        "picture",
+        "anchor",
+        "decision_or_catalogue",
+        "state",
+        "order",
+        "bound_us",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Barrier": {
+      "type": "object",
+      "properties": {
+        "opportunity": {
+          "$ref": "#/$defs/OpportunityKey"
+        },
+        "signal": {
+          "enum": [
+            "visible",
+            "partial",
+            "release_chunk",
+            "open_before_prefix",
+            "cancel_v1"
+          ]
+        },
+        "kind": {
+          "const": "Barrier"
+        }
+      },
+      "required": [
+        "opportunity",
+        "signal",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Session": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "connection": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "client_session": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "relay_session": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "run",
+        "connection",
+        "client_session",
+        "relay_session"
+      ],
+      "additionalProperties": false
+    },
+    "Incarnation": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "initiator": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "data_direction": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "request": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "alias": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "incarnation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "track": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        }
+      },
+      "required": [
+        "session",
+        "initiator",
+        "data_direction",
+        "request",
+        "alias",
+        "incarnation",
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "object": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "group",
+        "object"
+      ],
+      "additionalProperties": false
+    },
+    "Control": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "decision": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IntentVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "enum": [
+            "add",
+            "remove",
+            "ok",
+            "error",
+            "done",
+            "cancel",
+            "retire"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "allocate",
+            "enqueue",
+            "sent",
+            "decode",
+            "response",
+            "terminal",
+            "tombstone"
+          ]
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "wire_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "wire": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "oneOf": [
+            {
+              "enum": [
+                "AbsoluteStart",
+                "LargestObject"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requested": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "forward": {
+          "type": "boolean"
+        },
+        "subscriber_priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "group_order": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "kind": {
+          "const": "Control"
+        }
+      },
+      "required": [
+        "binding",
+        "target",
+        "decision",
+        "action",
+        "stage",
+        "order",
+        "wire_B",
+        "wire",
+        "start",
+        "requested",
+        "forward",
+        "subscriber_priority",
+        "group_order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Publication": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "stage": {
+          "enum": [
+            "ingress_registered",
+            "empty_subgroup",
+            "visible",
+            "complete",
+            "validated"
+          ]
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "location": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "high_water": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "track_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "kind": {
+          "const": "Publication"
+        }
+      },
+      "required": [
+        "run",
+        "tier",
+        "stage",
+        "group",
+        "location",
+        "high_water",
+        "track_seq",
+        "order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Install": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "decoded": {
+          "$ref": "#/$defs/Ref"
+        },
+        "start": {
+          "enum": [
+            "AbsoluteStart",
+            "LargestObject"
+          ]
+        },
+        "high_water": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lower": {
+          "$ref": "#/$defs/Location"
+        },
+        "track_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "availability": {
+          "$ref": "#/$defs/Ref"
+        },
+        "kind": {
+          "const": "Install"
+        }
+      },
+      "required": [
+        "binding",
+        "target",
+        "decoded",
+        "start",
+        "high_water",
+        "lower",
+        "track_seq",
+        "order",
+        "availability",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Fence": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "cause": {
+          "enum": [
+            "removal",
+            "cancel",
+            "terminal",
+            "disconnect",
+            "reset"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/Ref"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "track_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "exclusive": {
+          "const": true
+        },
+        "kind": {
+          "const": "Fence"
+        }
+      },
+      "required": [
+        "binding",
+        "cause",
+        "evidence",
+        "order",
+        "track_seq",
+        "exclusive",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "GroupOffer": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "state": {
+          "enum": [
+            "available",
+            "skipped",
+            "eligible",
+            "offered"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "kind": {
+          "const": "GroupOffer"
+        }
+      },
+      "required": [
+        "binding",
+        "group",
+        "state",
+        "reason",
+        "order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "PhysicalKey": {
+      "type": "object",
+      "properties": {
+        "logical": {
+          "$ref": "#/$defs/OpportunityKey"
+        },
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "attempt_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "subgroup": {
+          "const": 0
+        }
+      },
+      "required": [
+        "logical",
+        "binding",
+        "attempt_seq",
+        "location",
+        "subgroup"
+      ],
+      "additionalProperties": false
+    },
+    "Admission": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/PhysicalKey"
+        },
+        "install": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "join": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "kind": {
+          "const": "Admission"
+        }
+      },
+      "required": [
+        "work",
+        "install",
+        "join",
+        "validation",
+        "order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Charge": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/PhysicalKey"
+        },
+        "resource": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "charge_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "action": {
+          "enum": [
+            "acquire",
+            "release"
+          ]
+        },
+        "bytes_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "kind": {
+          "const": "Charge"
+        }
+      },
+      "required": [
+        "work",
+        "resource",
+        "charge_id",
+        "action",
+        "bytes_B",
+        "order",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Poll": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/PhysicalKey"
+        },
+        "stage": {
+          "enum": [
+            "Open",
+            "Prefix",
+            "Framing",
+            "Application",
+            "Finish",
+            "Reset"
+          ]
+        },
+        "stream": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/Order"
+        },
+        "end_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "cursor_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "offered_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "accepted_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "result": {
+          "enum": [
+            "pending",
+            "acquired",
+            "progress",
+            "finished",
+            "cancelled",
+            "reset",
+            "error"
+          ]
+        },
+        "crosses_D": {
+          "type": "boolean"
+        },
+        "racing_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "kind": {
+          "const": "Poll"
+        }
+      },
+      "required": [
+        "work",
+        "stage",
+        "stream",
+        "start",
+        "end_us",
+        "cursor_B",
+        "offered_B",
+        "accepted_B",
+        "result",
+        "crosses_D",
+        "racing_B",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "RawStream": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "direction": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "stream": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "session",
+        "direction",
+        "stream"
+      ],
+      "additionalProperties": false
+    },
+    "RawIO": {
+      "type": "object",
+      "properties": {
+        "raw": {
+          "$ref": "#/$defs/RawStream"
+        },
+        "io_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "action": {
+          "enum": [
+            "accept",
+            "prefix",
+            "header",
+            "payload",
+            "read",
+            "reset",
+            "eof",
+            "abort"
+          ]
+        },
+        "cursor_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "length_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "binding": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Incarnation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "kind": {
+          "const": "RawIO"
+        }
+      },
+      "required": [
+        "raw",
+        "io_seq",
+        "action",
+        "cursor_B",
+        "length_B",
+        "binding",
+        "result",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiveComplete": {
+      "type": "object",
+      "properties": {
+        "raw": {
+          "$ref": "#/$defs/RawStream"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "last_read": {
+          "$ref": "#/$defs/Ref"
+        },
+        "complete_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "length_B": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "kind": {
+          "const": "ReceiveComplete"
+        }
+      },
+      "required": [
+        "raw",
+        "location",
+        "last_read",
+        "complete_us",
+        "length_B",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiptRef": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/PhysicalKey"
+        },
+        "stream": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "complete": {
+          "$ref": "#/$defs/Ref"
+        },
+        "complete_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "work",
+        "stream",
+        "complete",
+        "complete_us"
+      ],
+      "additionalProperties": false
+    },
+    "Validation": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "$ref": "#/$defs/ReceiptRef"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "validated_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "kind": {
+          "const": "Validation"
+        }
+      },
+      "required": [
+        "receipt",
+        "valid",
+        "reason",
+        "validated_us",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRow": {
+      "type": "object",
+      "properties": {
+        "source_version": {
+          "const": "mv.i1.records.1"
+        },
+        "native_kind": {
+          "enum": [
+            "picture_generation",
+            "tick_generation",
+            "control_priority",
+            "priority",
+            "control_offer",
+            "control_progress",
+            "input_span",
+            "control_eof",
+            "io_start",
+            "io_end",
+            "io_stopped",
+            "io_join",
+            "child_terminal",
+            "task_start",
+            "task_end",
+            "owner_join",
+            "observer_join",
+            "skipped_samples",
+            "quinn_branch",
+            "connection_end",
+            "production_end",
+            "quiescent",
+            "usage",
+            "exit",
+            "watchdog",
+            "stop",
+            "bootstrap",
+            "ready",
+            "armed",
+            "setup",
+            "setup_withheld",
+            "interlock_failure",
+            "revoke",
+            "connection",
+            "limits",
+            "allocate",
+            "refused",
+            "control",
+            "bind",
+            "declared",
+            "report_sample",
+            "report",
+            "report_suffix",
+            "snapshot",
+            "gate_input",
+            "gate_failed",
+            "validated",
+            "visible",
+            "join_state",
+            "clone_state",
+            "charge",
+            "balance",
+            "gate_poll",
+            "disconnect",
+            "generator",
+            "offer",
+            "open",
+            "open_cancel",
+            "writer_cancel",
+            "poll",
+            "poll_totals",
+            "handoff",
+            "fin",
+            "reset",
+            "stopped",
+            "partial_reset",
+            "abandon",
+            "raw_accept",
+            "prefix_read",
+            "lookup",
+            "header",
+            "payload",
+            "receipt",
+            "attestation",
+            "rx_terminal",
+            "rx_end",
+            "rx_aborted",
+            "receiver_inventory",
+            "producer_close",
+            "drained",
+            "join",
+            "retire",
+            "fence",
+            "lease",
+            "pending_range",
+            "writer_interval",
+            "stats",
+            "socket_arm",
+            "socket_counts",
+            "socket_fence",
+            "settlement_end",
+            "begin",
+            "spawn",
+            "publish",
+            "sample",
+            "wake",
+            "datagram"
+          ]
+        },
+        "shard_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "row_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kind": {
+          "const": "SourceRow"
+        }
+      },
+      "required": [
+        "source_version",
+        "native_kind",
+        "shard_sha256",
+        "role",
+        "seq",
+        "row_sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Coverage": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "horizon": {
+          "enum": [
+            "deadline",
+            "O",
+            "D",
+            "settlement"
+          ]
+        },
+        "from_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "through_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "attempted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "persisted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "raw_inventory": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "object_inventory": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "validations": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "irreversible_terminal": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settled": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock_verified": {
+          "type": "boolean"
+        },
+        "contiguous": {
+          "type": "boolean"
+        },
+        "no_future_ingress": {
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "Coverage"
+        }
+      },
+      "required": [
+        "session",
+        "endpoint",
+        "horizon",
+        "from_us",
+        "through_us",
+        "attempted",
+        "persisted",
+        "raw_inventory",
+        "object_inventory",
+        "validations",
+        "irreversible_terminal",
+        "settled",
+        "clock_verified",
+        "contiguous",
+        "no_future_ingress",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "RangeDelta": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/PhysicalKey"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "stream": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "end_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "action": {
+          "enum": [
+            "offer",
+            "accept",
+            "abandon",
+            "unsent",
+            "send",
+            "retry",
+            "ack",
+            "reset",
+            "dispose"
+          ]
+        },
+        "poll": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "RangeDelta"
+        }
+      },
+      "required": [
+        "work",
+        "order",
+        "stream",
+        "start_B",
+        "end_B",
+        "action",
+        "poll",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "DCut": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "direction": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "media": {
+          "enum": [
+            "tick",
+            "report",
+            "visual"
+          ]
+        },
+        "drain_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "method": {
+          "enum": [
+            "sequenced_deltas",
+            "synchronized_cut",
+            "unknown"
+          ]
+        },
+        "last_seq": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ranges_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offered_B": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_B": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outstanding_B": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "abandoned_B": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distinct_unsent_retry_B": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "crossing_polls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "kind": {
+          "const": "DCut"
+        }
+      },
+      "required": [
+        "session",
+        "direction",
+        "media",
+        "drain_us",
+        "method",
+        "last_seq",
+        "ranges_sha256",
+        "offered_B",
+        "accepted_B",
+        "outstanding_B",
+        "abandoned_B",
+        "distinct_unsent_retry_B",
+        "crossing_polls",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Settlement": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "direction": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "after_D_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport_disposal": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "terminal_fence": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "socket_fence": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proxy_drain": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "producer_close": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "child_joins": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "releases": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live_tasks": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live_bindings": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live_writers": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live_permits": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live_leases": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Settlement"
+        }
+      },
+      "required": [
+        "session",
+        "direction",
+        "cuts",
+        "after_D_sha256",
+        "transport_disposal",
+        "terminal_fence",
+        "socket_fence",
+        "proxy_drain",
+        "producer_close",
+        "child_joins",
+        "releases",
+        "live_tasks",
+        "live_bindings",
+        "live_writers",
+        "live_permits",
+        "live_leases",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "WriterExposure": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "direction": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "media": {
+          "enum": [
+            "tick",
+            "report",
+            "visual"
+          ]
+        },
+        "start_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "end_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "application_poll": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "continuous": {
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "WriterExposure"
+        }
+      },
+      "required": [
+        "session",
+        "direction",
+        "media",
+        "start_us",
+        "end_us",
+        "live",
+        "blocked",
+        "application_poll",
+        "accepted_B",
+        "continuous",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Sample": {
+      "type": "object",
+      "properties": {
+        "series": {
+          "enum": [
+            "host",
+            "safety",
+            "transport",
+            "writer",
+            "socket",
+            "resource"
+          ]
+        },
+        "scheduled_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "connection": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "inventory_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evidence": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Sample"
+        }
+      },
+      "required": [
+        "series",
+        "scheduled_us",
+        "connection",
+        "valid",
+        "inventory_sha256",
+        "evidence",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Storage": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "launcher",
+            "guard",
+            "proxy",
+            "failed_stage",
+            "private_archive",
+            "export",
+            "common",
+            "journal",
+            "seal",
+            "input",
+            "score",
+            "other"
+          ]
+        },
+        "artifact": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "growth_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "total_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "previous_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Storage"
+        }
+      },
+      "required": [
+        "category",
+        "artifact",
+        "growth_B",
+        "total_B",
+        "sha256",
+        "previous_sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Quota": {
+      "type": "object",
+      "properties": {
+        "inventory_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "attempt_used_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "common_used_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "common_limit_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "remaining_series_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "reserve_B": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "free_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "available_memory_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "rss_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "attempt_limit_B": {
+          "const": 12884901888
+        },
+        "launch_free_min_B": {
+          "const": 13958643712
+        },
+        "memory_min_B": {
+          "const": 4294967296
+        },
+        "rss_limit_B": {
+          "const": 4294967296
+        },
+        "kind": {
+          "const": "Quota"
+        }
+      },
+      "required": [
+        "inventory_sha256",
+        "attempt_used_B",
+        "common_used_B",
+        "common_limit_B",
+        "remaining_series_B",
+        "reserve_B",
+        "free_B",
+        "available_memory_B",
+        "rss_B",
+        "attempt_limit_B",
+        "launch_free_min_B",
+        "memory_min_B",
+        "rss_limit_B",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "CheckClass": {
+      "enum": [
+        "safety_stop",
+        "engineering_acceptance",
+        "treatment_validity",
+        "endpoint_availability"
+      ]
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "oneOf": [
+            {
+              "enum": [
+                "source_to_relay",
+                "relay_to_source",
+                "viewer_to_relay",
+                "relay_to_viewer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "viewer": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "through_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "horizon": {
+          "oneOf": [
+            {
+              "enum": [
+                "deadline",
+                "O",
+                "D",
+                "settlement"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dependents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          }
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "final_boundary": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "direction",
+        "viewer",
+        "start_us",
+        "through_us",
+        "horizon",
+        "dependents",
+        "shared",
+        "final_boundary"
+      ],
+      "additionalProperties": false
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "hook_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "check_class": {
+          "$ref": "#/$defs/CheckClass"
+        },
+        "witness": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "input_or_action": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "fault",
+            "pending",
+            "unknown",
+            "NA"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "next_action": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "kind": {
+          "const": "Check"
+        }
+      },
+      "required": [
+        "hook_id",
+        "check_class",
+        "witness",
+        "input_or_action",
+        "scope",
+        "status",
+        "evidence",
+        "next_action",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Exposure": {
+      "type": "object",
+      "properties": {
+        "input_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "actor": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "i1_live": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "i1_disclosure": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "possible_release": {
+          "type": "boolean"
+        },
+        "production": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "interference": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "kind": {
+          "const": "Exposure"
+        }
+      },
+      "required": [
+        "input_sha256",
+        "actor",
+        "i1_live",
+        "i1_disclosure",
+        "possible_release",
+        "production",
+        "interference",
+        "evidence",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "authorize",
+            "veto",
+            "launch_intent",
+            "spawn",
+            "never_started",
+            "withhold",
+            "revoke",
+            "stage",
+            "publish",
+            "observe",
+            "zero_production",
+            "reap",
+            "terminal"
+          ]
+        },
+        "participant": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "permission_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "kind": {
+          "const": "Entry"
+        }
+      },
+      "required": [
+        "action",
+        "participant",
+        "generation",
+        "permission_sha256",
+        "evidence",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Disposition": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "entry": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "treatment": {
+          "enum": [
+            "verified",
+            "fault",
+            "unknown"
+          ]
+        },
+        "l1": {
+          "enum": [
+            "valid",
+            "absent",
+            "invalid",
+            "unknown",
+            "NA"
+          ]
+        },
+        "diagnostic_gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          }
+        },
+        "required_exercises": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          }
+        },
+        "completed_exercises": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          }
+        },
+        "verdict": {
+          "enum": [
+            "FAULT",
+            "UNKNOWN",
+            "SETUP_RETRY",
+            "SETUP_EXHAUSTED",
+            "OUTCOME",
+            "CLEAN"
+          ]
+        },
+        "worst_attempt": {
+          "enum": [
+            "FAULT",
+            "UNKNOWN",
+            "SETUP_RETRY",
+            "SETUP_EXHAUSTED",
+            "OUTCOME",
+            "CLEAN"
+          ]
+        },
+        "next_action": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "permitted": {
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "Disposition"
+        }
+      },
+      "required": [
+        "scope",
+        "checks",
+        "entry",
+        "treatment",
+        "l1",
+        "diagnostic_gaps",
+        "required_exercises",
+        "completed_exercises",
+        "verdict",
+        "worst_attempt",
+        "next_action",
+        "permitted",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Proof": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OpportunityKey"
+        },
+        "horizon": {
+          "enum": [
+            "deadline",
+            "O",
+            "D",
+            "settlement"
+          ]
+        },
+        "presence": {
+          "enum": [
+            "present",
+            "missing",
+            "unknown"
+          ]
+        },
+        "receipt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReceiptRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "version": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IntentVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shadow_only": {
+          "type": "boolean"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+          }
+        },
+        "first_obstruction": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Proof"
+        }
+      },
+      "required": [
+        "key",
+        "horizon",
+        "presence",
+        "receipt",
+        "validation",
+        "coverage",
+        "scope",
+        "version",
+        "shadow_only",
+        "flags",
+        "first_obstruction",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "AddResult": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "horizon": {
+          "enum": [
+            "deadline",
+            "O",
+            "D",
+            "settlement"
+          ]
+        },
+        "reachable": {
+          "enum": [
+            "present",
+            "missing",
+            "unknown"
+          ]
+        },
+        "offered": {
+          "enum": [
+            "present",
+            "missing",
+            "unknown"
+          ]
+        },
+        "opened": {
+          "enum": [
+            "present",
+            "missing",
+            "unknown"
+          ]
+        },
+        "current": {
+          "enum": [
+            "present",
+            "missing",
+            "unknown"
+          ]
+        },
+        "first_any": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReceiptRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_useful": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReceiptRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "useful_validation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "useful_intent": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IntentVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "other_supplier": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReceiptRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "censor": {
+          "enum": [
+            "none",
+            "no_group_left",
+            "skipped",
+            "rejected",
+            "superseded",
+            "cancelled",
+            "no_receipt",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "kind": {
+          "const": "AddResult"
+        }
+      },
+      "required": [
+        "binding",
+        "target",
+        "horizon",
+        "reachable",
+        "offered",
+        "opened",
+        "current",
+        "first_any",
+        "first_useful",
+        "useful_validation",
+        "useful_intent",
+        "other_supplier",
+        "censor",
+        "reason",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Result": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "enum": [
+            "score",
+            "cost",
+            "pair",
+            "interaction",
+            "balance",
+            "diagnostic"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "inputs_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "result_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scorer_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "prior_result_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correction_review_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Result"
+        }
+      },
+      "required": [
+        "report",
+        "scope",
+        "inputs_sha256",
+        "result_sha256",
+        "scorer_sha256",
+        "prior_result_sha256",
+        "correction_review_sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Profile": {
+      "enum": [
+        "Ample",
+        "Step",
+        "I1-pressure"
+      ]
+    },
+    "Suite": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "suite_try": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "stage": {
+          "oneOf": [
+            {
+              "enum": [
+                "light",
+                "saturated",
+                "preload",
+                "peak",
+                "media"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "preflight",
+            "reserved",
+            "unstarted",
+            "started",
+            "failed",
+            "passed",
+            "handoff"
+          ]
+        },
+        "protocol_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evidence_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Suite"
+        }
+      },
+      "required": [
+        "profile",
+        "suite_try",
+        "stage",
+        "status",
+        "protocol_sha256",
+        "evidence_sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Datagram": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "stage": {
+          "enum": [
+            "light",
+            "saturated",
+            "preload",
+            "peak",
+            "media"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "down",
+            "up"
+          ]
+        },
+        "packet_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "action": {
+          "enum": [
+            "tx",
+            "input",
+            "queued",
+            "drop",
+            "debit",
+            "propagate",
+            "send",
+            "rx",
+            "unread"
+          ]
+        },
+        "bytes_B": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "before_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "after_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "credit_units": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eligible_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "const": "Datagram"
+        }
+      },
+      "required": [
+        "profile",
+        "stage",
+        "direction",
+        "packet_seq",
+        "action",
+        "bytes_B",
+        "before_B",
+        "after_B",
+        "credit_units",
+        "eligible_us",
+        "due_us",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Timer": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "stage": {
+          "enum": [
+            "light",
+            "saturated",
+            "preload",
+            "peak",
+            "media"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "down",
+            "up"
+          ]
+        },
+        "action": {
+          "enum": [
+            "wake",
+            "interruption",
+            "eligibility",
+            "propagation",
+            "edge",
+            "housekeeping"
+          ]
+        },
+        "exercise": {
+          "enum": [
+            "active",
+            "idle",
+            "NA",
+            "missing"
+          ]
+        },
+        "requested_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "actual_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rate_bps": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backlog_B": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "kind": {
+          "const": "Timer"
+        }
+      },
+      "required": [
+        "profile",
+        "stage",
+        "direction",
+        "action",
+        "exercise",
+        "requested_us",
+        "actual_us",
+        "rate_bps",
+        "backlog_B",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Availability": {
+      "type": "object",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Incarnation"
+        },
+        "track_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 419
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 419
+          }
+        },
+        "kind": {
+          "const": "Availability"
+        }
+      },
+      "required": [
+        "binding",
+        "track_seq",
+        "available",
+        "skipped",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "GateInput": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OpportunityKey"
+        },
+        "validation": {
+          "$ref": "#/$defs/Ref"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "GateInput"
+        }
+      },
+      "required": [
+        "key",
+        "validation",
+        "order",
+        "valid",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReportSample": {
+      "type": "object",
+      "properties": {
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 419
+        },
+        "mask": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "generation": {
+          "$ref": "#/$defs/Ref"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "fifo": {
+          "enum": [
+            "committed",
+            "failed",
+            "terminal"
+          ]
+        },
+        "kind": {
+          "const": "ReportSample"
+        }
+      },
+      "required": [
+        "viewer",
+        "index",
+        "mask",
+        "generation",
+        "valid",
+        "fifo",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "SessionReadback": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "side": {
+          "enum": [
+            "client",
+            "relay"
+          ]
+        },
+        "local_max_request_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "peer_max_request_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "local_uni": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "local_bidi": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "peer_uni": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "peer_bidi": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "namespace_oks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "media_oks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "publish_oks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "live_bindings_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kind": {
+          "const": "SessionReadback"
+        }
+      },
+      "required": [
+        "session",
+        "side",
+        "local_max_request_id",
+        "peer_max_request_id",
+        "local_uni",
+        "local_bidi",
+        "peer_uni",
+        "peer_bidi",
+        "namespace_oks",
+        "media_oks",
+        "publish_oks",
+        "live_bindings_sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/Header"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "at_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "producer": {
+          "enum": [
+            "W1",
+            "W2",
+            "W3",
+            "W4",
+            "W5",
+            "W6",
+            "W7",
+            "W8"
+          ]
+        },
+        "record": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Scheduled"
+            },
+            {
+              "$ref": "#/$defs/Generation"
+            },
+            {
+              "$ref": "#/$defs/ReportCommit"
+            },
+            {
+              "$ref": "#/$defs/ReportFailure"
+            },
+            {
+              "$ref": "#/$defs/Anchor"
+            },
+            {
+              "$ref": "#/$defs/DecisionTrigger"
+            },
+            {
+              "$ref": "#/$defs/Intent"
+            },
+            {
+              "$ref": "#/$defs/CatalogueCommit"
+            },
+            {
+              "$ref": "#/$defs/Join"
+            },
+            {
+              "$ref": "#/$defs/Barrier"
+            },
+            {
+              "$ref": "#/$defs/Control"
+            },
+            {
+              "$ref": "#/$defs/Publication"
+            },
+            {
+              "$ref": "#/$defs/Install"
+            },
+            {
+              "$ref": "#/$defs/Fence"
+            },
+            {
+              "$ref": "#/$defs/GroupOffer"
+            },
+            {
+              "$ref": "#/$defs/Admission"
+            },
+            {
+              "$ref": "#/$defs/Charge"
+            },
+            {
+              "$ref": "#/$defs/Poll"
+            },
+            {
+              "$ref": "#/$defs/RawIO"
+            },
+            {
+              "$ref": "#/$defs/ReceiveComplete"
+            },
+            {
+              "$ref": "#/$defs/Validation"
+            },
+            {
+              "$ref": "#/$defs/SourceRow"
+            },
+            {
+              "$ref": "#/$defs/Coverage"
+            },
+            {
+              "$ref": "#/$defs/RangeDelta"
+            },
+            {
+              "$ref": "#/$defs/DCut"
+            },
+            {
+              "$ref": "#/$defs/Settlement"
+            },
+            {
+              "$ref": "#/$defs/WriterExposure"
+            },
+            {
+              "$ref": "#/$defs/Sample"
+            },
+            {
+              "$ref": "#/$defs/Storage"
+            },
+            {
+              "$ref": "#/$defs/Quota"
+            },
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "$ref": "#/$defs/Exposure"
+            },
+            {
+              "$ref": "#/$defs/Entry"
+            },
+            {
+              "$ref": "#/$defs/Disposition"
+            },
+            {
+              "$ref": "#/$defs/Proof"
+            },
+            {
+              "$ref": "#/$defs/AddResult"
+            },
+            {
+              "$ref": "#/$defs/Result"
+            },
+            {
+              "$ref": "#/$defs/Suite"
+            },
+            {
+              "$ref": "#/$defs/Datagram"
+            },
+            {
+              "$ref": "#/$defs/Timer"
+            },
+            {
+              "$ref": "#/$defs/Availability"
+            },
+            {
+              "$ref": "#/$defs/GateInput"
+            },
+            {
+              "$ref": "#/$defs/ReportSample"
+            },
+            {
+              "$ref": "#/$defs/SessionReadback"
+            }
+          ]
+        }
+      },
+      "required": [
+        "header",
+        "seq",
+        "at_us",
+        "producer",
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "KindCount": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        },
+        "attempted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "persisted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "kind",
+        "attempted",
+        "persisted"
+      ],
+      "additionalProperties": false
+    },
+    "LossRange": {
+      "type": "object",
+      "properties": {
+        "first_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "last_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "earliest_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latest_us": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "cause": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.:/+-]{1,96}$"
+        }
+      },
+      "required": [
+        "first_seq",
+        "last_seq",
+        "earliest_us",
+        "latest_us",
+        "scope",
+        "cause"
+      ],
+      "additionalProperties": false
+    },
+    "Seal": {
+      "type": "object",
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/Header"
+        },
+        "attempted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "persisted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindCount"
+          }
+        },
+        "losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LossRange"
+          }
+        },
+        "through_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "journal_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "closed",
+            "reset",
+            "drain_stop",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "header",
+        "attempted",
+        "persisted",
+        "counts",
+        "losses",
+        "through_us",
+        "journal_sha256",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "Arm": {
+      "enum": [
+        "FULL",
+        "ALLBASE",
+        "BLIND",
+        "SUB",
+        "FILTER-L1",
+        "FILTER-L6",
+        "FILTER-L30",
+        "FILTER-RELAY",
+        "FILTER-FRESH"
+      ]
+    },
+    "ViewerRule": {
+      "type": "object",
+      "properties": {
+        "arm": {
+          "$ref": "#/$defs/Arm"
+        },
+        "viewer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "selection": {
+          "enum": [
+            "FULL",
+            "ALLBASE",
+            "BLIND",
+            "P",
+            "H",
+            "U",
+            "W"
+          ]
+        },
+        "startup": {
+          "enum": [
+            "FULL",
+            "ALLBASE",
+            "BLIND",
+            "P",
+            "H",
+            "U",
+            "W"
+          ]
+        },
+        "fallback": {
+          "enum": [
+            "FULL",
+            "ALLBASE",
+            "BLIND",
+            "P",
+            "H",
+            "U",
+            "W"
+          ]
+        },
+        "trigger": {
+          "enum": [
+            "scheduled",
+            "viewer_fifo",
+            "anchor"
+          ]
+        },
+        "cutoff": {
+          "$ref": "#/$defs/Use"
+        },
+        "hold_pictures": {
+          "enum": [
+            1,
+            6,
+            30
+          ]
+        },
+        "persistent": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "arm",
+        "viewer",
+        "selection",
+        "startup",
+        "fallback",
+        "trigger",
+        "cutoff",
+        "hold_pictures",
+        "persistent"
+      ],
+      "additionalProperties": false
+    },
+    "Binding": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "viewer": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initiator": {
+          "enum": [
+            "source_to_relay",
+            "relay_to_source",
+            "viewer_to_relay",
+            "relay_to_viewer"
+          ]
+        },
+        "media_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18446744073709551615
+          }
+        },
+        "namespace_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "report_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "use": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Use"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shadow": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Use"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_dynamic_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_dynamic_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "setup_order": {
+          "enum": [
+            "tier",
+            "cyclic_U",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "connection",
+        "viewer",
+        "initiator",
+        "media_ids",
+        "namespace_id",
+        "report_id",
+        "use",
+        "shadow",
+        "first_dynamic_id",
+        "last_dynamic_id",
+        "setup_order"
+      ],
+      "additionalProperties": false
+    },
+    "Expectations": {
+      "type": "object",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Fixture"
+        },
+        "arm": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Arm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pictures": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                30,
+                120,
+                420
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exclusive_max_request_id": {
+          "oneOf": [
+            {
+              "enum": [
+                100,
+                8192
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grant_uni_bidi": {
+          "oneOf": [
+            {
+              "const": 16384
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Binding"
+          }
+        },
+        "sessions": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                1,
+                4
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endpoint_readbacks": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                2,
+                8
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "setup_requests": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                34,
+                112,
+                136
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media_oks": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                33,
+                108,
+                132
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publish_oks": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                1,
+                3
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "namespace_oks": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                1
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dated_count": {
+          "oneOf": [
+            {
+              "enum": [
+                0,
+                27,
+                117,
+                417
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tail_fresh": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fixture",
+        "arm",
+        "pictures",
+        "exclusive_max_request_id",
+        "grant_uni_bidi",
+        "bindings",
+        "sessions",
+        "endpoint_readbacks",
+        "setup_requests",
+        "media_oks",
+        "publish_oks",
+        "namespace_oks",
+        "dated_count",
+        "tail_fresh"
+      ],
+      "additionalProperties": false
+    },
+    "Speed": {
+      "enum": [
+        "V1",
+        "V2"
+      ]
+    },
+    "Edge": {
+      "type": "object",
+      "properties": {
+        "offset_us": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "rate_bps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "offset_us",
+        "rate_bps"
+      ],
+      "additionalProperties": false
+    },
+    "Service": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "speeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Speed"
+          }
+        },
+        "initial_bps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "queue_B": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "bucket_B": {
+          "const": 4096
+        },
+        "reverse": {
+          "const": "immediate"
+        },
+        "propagation_us": {
+          "const": 10000
+        },
+        "propagation_packets": {
+          "const": 16384
+        },
+        "propagation_B": {
+          "const": 16777216
+        },
+        "byte_units": {
+          "const": 8000000
+        }
+      },
+      "required": [
+        "profile",
+        "speeds",
+        "initial_bps",
+        "edges",
+        "queue_B",
+        "bucket_B",
+        "reverse",
+        "propagation_us",
+        "propagation_packets",
+        "propagation_B",
+        "byte_units"
+      ],
+      "additionalProperties": false
+    },
+    "Walk": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "$ref": "#/$defs/Speed"
+        },
+        "dwell_min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "dwell_max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "steps": {
+          "const": 3
+        },
+        "segment_pictures": {
+          "const": 6
+        },
+        "retention_percent": {
+          "const": 80
+        },
+        "samples": {
+          "const": 432
+        },
+        "retained": {
+          "const": 420
+        }
+      },
+      "required": [
+        "speed",
+        "dwell_min",
+        "dwell_max",
+        "steps",
+        "segment_pictures",
+        "retention_percent",
+        "samples",
+        "retained"
+      ],
+      "additionalProperties": false
+    },
+    "Definitions": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ViewerRule"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Expectations"
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Service"
+          }
+        },
+        "speeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Walk"
+          }
+        },
+        "allbase_enhancement_B": {
+          "const": 8192
+        },
+        "blind_tiles": {
+          "const": 3
+        },
+        "startup_pictures": {
+          "const": 3
+        },
+        "fallback_layers": {
+          "const": 8
+        },
+        "halo": {
+          "const": 1
+        },
+        "max_age_pictures": {
+          "const": 6
+        },
+        "identities_per_role": {
+          "const": 16384
+        },
+        "tasks_per_session": {
+          "const": 256
+        },
+        "version": {
+          "const": "mv.i2.1"
+        }
+      },
+      "required": [
+        "rules",
+        "bindings",
+        "profiles",
+        "speeds",
+        "allbase_enhancement_B",
+        "blind_tiles",
+        "startup_pictures",
+        "fallback_layers",
+        "halo",
+        "max_age_pictures",
+        "identities_per_role",
+        "tasks_per_session",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "Slot": {
+      "type": "object",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Fixture"
+        },
+        "arm": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Arm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speed": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Speed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "block": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inherited_manifest_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "const": "mv.i2.1"
+        }
+      },
+      "required": [
+        "fixture",
+        "arm",
+        "profile",
+        "speed",
+        "block",
+        "inherited_manifest_sha256",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "Attempt": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/Slot"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "run": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "slot",
+        "number",
+        "run",
+        "manifest_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "Timeline": {
+      "type": "object",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Fixture"
+        },
+        "launch_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "t0_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "observation_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "drain_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "fixture",
+        "launch_us",
+        "t0_us",
+        "observation_us",
+        "drain_us"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
