@@ -18,10 +18,10 @@ def window(blocks=50, service=0, end=3000001, invalid=False, duplicate=False, de
     if duplicate:
         bins.append(bins[17])
     f.emit(c.Datagram(c.Profile.PRESSURE, "media", "down", 1, "queued", 1200, 0, 1200,
-                      None, None, None), T+2000000)
+                      None, None, None, 1), T+2000000)
     if service:
         f.emit(c.Datagram(c.Profile.PRESSURE, "media", "down", 2, "debit", service, service, 0,
-                          None, None, None), T+2999999)
+                          None, None, None, 2), T+2999999)
     for kind in ("tick", "report"):
         report = kind == "report"
         key = c.OpportunityKey(f.slot, 0, kind, 59 if report else 180)
@@ -54,14 +54,15 @@ class Meter(unittest.TestCase):
             f = Events()
             def timer(at, action, late, rate=None):
                 f.emit(c.Timer(c.Profile.STEP, "media", "down", action, "active",
-                               at, at+late, rate, 0), at+late)
+                               at, at+late, rate, 0, len(f.rows)+2,
+                               c.PollTiming(1, at-1, at-1, 1, "expired") if action == "wake" else None), at+late)
             timer(T, "wake", slip)
             timer(T+3000000, "edge", -1 if early else 5000, c.LOW_BPS)
             timer(T+9000000, "edge", 0, c.HIGH_BPS)
             for direction in ("down", "up"):
                 for action, dt in (("input", 0), ("debit", 0), ("send", delay)):
                     f.emit(c.Datagram(c.Profile.STEP, "media", direction, 1, action, 500, before,
-                                      0, None, None, None), T+dt)
+                                      0, None, None, None, len(f.rows)+2), T+dt)
             t = f.trace()
             media_link(t)
             return [r.witness for r in t.checks]
@@ -70,6 +71,16 @@ class Meter(unittest.TestCase):
         self.assertIn("packet_balance", verify(0, before=262144-499))
         self.assertIn("early_send", verify(0, delay=9999))
         self.assertIn("applied_edge", verify(0, early=True))
+        f = Events()
+        for seq, cause in ((1, "input_ready"), (3, "interrupted"), (5, "expired")):
+            action = "interruption" if cause == "interrupted" else "wake"
+            at = T + seq*100_000
+            poll = c.PollTiming(seq, at-10, at-10, 10, cause)
+            f.emit(c.Timer(c.Profile.STEP, "media", "down", action, "active",
+                           at, at+30_000, None, 0, seq+1, poll), at+30_000)
+        trace = f.trace()
+        self.assertEqual(media_link(trace)["down", "wake"], [(30_000, c.Ref("fixture", 3))])
+        self.assertEqual([r.witness for r in trace.checks if r.witness == "wake"], ["wake"])
 
     def test_cut(self):
         f = Events(None)

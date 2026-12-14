@@ -177,7 +177,7 @@ def traffic(trace, tx_rows, rx_rows, through, emit=None):
         previous = end
         tx.append((ident, side, size, start, end, due))
         if emit:
-            emit(start, c.Datagram(profile, stage, SIDES[side], ident, "tx", size, 0, 0, None, None, None))
+            emit(start, c.Datagram(profile, stage, SIDES[side], ident, "tx", size, 0, 0, None, None, None, None))
     require(trace.end >= previous+DRAIN and through >= trace.end, "short drain")
     previous = t0
     ends = [row[4] for row in tx]
@@ -190,7 +190,7 @@ def traffic(trace, tx_rows, rx_rows, through, emit=None):
         rx.append((packet, side, n, at))
         previous = at
         if emit:
-            emit(at, c.Datagram(profile, stage, SIDES[side], packet, "rx", n, 0, 0, None, None, None))
+            emit(at, c.Datagram(profile, stage, SIDES[side], packet, "rx", n, 0, 0, None, None, None, None))
     result = {}
     for i, name in enumerate(SIDES):
         source = (x for x in tx if x[1] == i)

@@ -131,6 +131,7 @@ class Findings(unittest.TestCase):
             self.assertIsNone(wire.effective(k, T+g(4)+150000))
             self.assertFalse(bits["switch_remove"])
         self.assertFalse(switch("skipped_only")[2]["switch_add"])
+        self.assertFalse(switch("teardown")[2]["switch_remove"])
 
     def test_versions(self):
         f = Events()
@@ -214,7 +215,7 @@ class Findings(unittest.TestCase):
         f = Events()
         for at, action, slip, rate in ((T+3000000, "edge", 0, c.LOW_BPS),
                 (T+9000000, "edge", 0, c.HIGH_BPS), (T+17800000, "housekeeping", 22000, None)):
-            f.emit(c.Timer(c.Profile.STEP, "media", "down", action, "active", at, at+slip, rate, 0), at+slip)
+            f.emit(c.Timer(c.Profile.STEP, "media", "down", action, "active", at, at+slip, rate, 0, len(f.rows)+1), at+slip)
         t = f.trace()
         media_link(t)
         names = {n: c.Ref("proof", j+1) for j, n in enumerate(sorted(FINAL))}

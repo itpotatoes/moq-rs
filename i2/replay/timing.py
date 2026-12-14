@@ -46,6 +46,8 @@ def check_order(t):
             continue
         if isinstance(r, (c.Intent, c.DecisionTrigger)):
             v = r.version.viewer
+        elif isinstance(r, c.Control):
+            v = r.reference.session.connection-1
         elif isinstance(r, c.GateInput):
             v = r.key.viewer
         elif isinstance(r, c.Publication):

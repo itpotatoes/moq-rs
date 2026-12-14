@@ -36,7 +36,7 @@ def guard(g):
 
 
 def generate(dest):
-    env = dict(os.environ, W6_SYNTHETIC_DIR=str(dest), CARGO_BUILD_JOBS="6")
+    env = dict(os.environ, W6_SYNTHETIC_DIR=str(dest))
     subprocess.run(["cargo", "test", "--offline", "--locked", "--features", "i1",
                     "-p", "skew-moq-spike", "--bin", "i2_proxy"], env=env, check=True)
 

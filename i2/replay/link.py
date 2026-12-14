@@ -8,21 +8,31 @@ def media_link(t):
     profile = t.attempt.slot.profile
     packets, series, edges = defaultdict(dict), defaultdict(list), []
     witnesses = set()
+    positions = set()
     for e in t[c.Datagram] + t[c.Timer]:
         r = e.record
         if not t.check("link", r.profile == profile and r.stage == "media", "profile", ref(e)):
             continue
+        for seq in (r.proxy_seq, r.poll.decision_seq if isinstance(r, c.Timer) and r.poll else None):
+            if seq is not None:
+                t.check("link", seq not in positions, "proxy_packet", ref(e))
+                positions.add(seq)
         if isinstance(r, c.Datagram):
             pair = r.direction, r.packet_seq
             seen = packets[pair]
             t.check("link", r.action not in seen and r.bytes_B <= 4096, "proxy_packet", ref(e))
             seen[r.action] = e
+        elif r.poll and r.poll.cause == "error":
+            t.check("link", False, "timer_clock", ref(e))
         elif r.exercise == "active" and r.action != "interruption":
             if not t.check("link", True if r.actual_us is not None else None, "timer_clock", ref(e)):
                 continue
             if r.action == "edge":
                 edges.append((r.requested_us, r.rate_bps))
                 t.check("link", 0 <= r.actual_us-r.requested_us <= 5000, "applied_edge", ref(e))
+            elif r.poll:
+                if r.slip_us is not None:
+                    series[r.direction, r.action].append((r.slip_us, ref(e)))
             else:
                 series[r.direction, r.action].append((r.actual_us-r.requested_us, ref(e)))
         elif r.exercise == "missing":

@@ -54,5 +54,13 @@ def binding(request=2, name="pc.t6.base", alias=66, session=SESSION):
 
 
 def control(b, i, action, stage, order, start="AbsoluteStart", decision=None):
+    sender = b.initiator
+    if action in ("ok", "error", "done"):
+        sender = "relay_to_viewer" if b.session.connection else "source_to_relay"
+    seq = b.request + 1 + int(action in ("remove", "done"))
+    reference = c.ControlRef(b.session, b.initiator, b.request, sender, seq)
+    if b.track.startswith("view.") or i is None:
+        return c.Control(b, None, decision, action, stage, order, 16, None,
+                         None, None, None, None, None, reference)
     return c.Control(b, i, decision, action, stage, order, 16, None, start,
-                     c.Location(i, 0) if start == "AbsoluteStart" else None, True, 128, "publisher")
+                     c.Location(i, 0) if start == "AbsoluteStart" else None, True, 128, "publisher", reference)

@@ -10,7 +10,7 @@ LABEL = "intent including dated shadows"
 WINDOWS = {"all": (0, 420), "warm": (0, 15), "post_warm": (15, 420),
            "first": (0, 90), "middle": (90, 270), "last": (270, 420),
            "startup": (0, 3), "early": (3, 15), "after_start": (15, 30)}
-STAGES = ("selection", "reachability", "ingress", "join", "admission", "transport", "late_receipt")
+STAGES = ("selection", "wire_reachability", "ingress", "join", "admission", "transport", "late_receipt")
 
 
 def both(*values):
@@ -35,7 +35,7 @@ def member_stages(ledger, pic, member, horizon, skip_selection, dynamic):
     ingress = ledger.ages.get(replace(k, viewer=None))
     states = {}
     if dynamic:
-        states["reachability"] = UNKNOWN if intervals is None else bool(intervals)
+        states["wire_reachability"] = UNKNOWN if intervals is None else bool(intervals)
     elif not skip_selection:
         states["selection"] = UNKNOWN if pic.selected is None else member.token in pic.selected
     states["ingress"] = earliest(ingress, age).test() if ingress else UNKNOWN

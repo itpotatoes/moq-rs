@@ -310,7 +310,7 @@ class Work:
                     if dynamic:
                         witnesses = self.wire.effective(k, until)
                         self.effective[k, h] = witnesses
-                        stages.append(("reachability", None if witnesses is None else bool(witnesses)))
+                        stages.append(("wire_reachability", None if witnesses is None else bool(witnesses)))
                     elif not choice or not choice.shadow_only:
                         stages.append(("selection", k.tier in choice.layers if actual else None))
                     ingress = self.rx.lookup(replace(k, viewer=None), h, until)[0]

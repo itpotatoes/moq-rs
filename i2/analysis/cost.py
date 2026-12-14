@@ -349,17 +349,22 @@ def costs(ledger, accounts=Accounting()):
     controls = []
     for e in t[c.Control]:
         r = e.record
-        if r.stage == "sent":
-            conn = r.binding.session.connection
-            direction = ("reverse" if r.order.domain == "viewer" else "down")+str(conn-1) if conn else (
-                "relay_to_source" if r.order.domain == "relay" else "upload")
+        if r.stage == "encoded":
+            conn = r.reference.session.connection
+            direction = ("reverse" if r.reference.sender == "viewer_to_relay" else "down")+str(conn-1) if conn else (
+                "relay_to_source" if r.reference.sender == "relay_to_source" else "upload")
             actual.add((e.at_us-t0)//BIN_US, direction, "control", r.action, ref(e), r.wire_B, app=False)
             i = r.target
-            phase = ("teardown" if ref(e) in accounts.teardown_controls else
-                     "setup" if i == 0 and r.action in ("add", "ok", "error") else "media")
+            setup = (r.action in ("setup", "namespace") or i is None and r.action == "publish" or
+                     i == 0 and r.action in ("add", "publish", "ok", "error"))
+            phase = ("teardown" if ref(e) in accounts.teardown_controls else "setup" if setup else
+                     "unassigned" if i is None else "media")
             item = dict(path=direction, kind="control", stage=r.action, target=i, phase=phase,
                         source=ref(e), objects=1, B=r.wire_B)
-            for h, limit in (("deadline", t0+g(i)+TIMELY), ("O", t.time.observation_us), ("D", drain)):
+            deadline = t0+g(i)+TIMELY if i is not None else None
+            for h, limit in (("deadline", deadline), ("O", t.time.observation_us), ("D", drain)):
+                if limit is None:
+                    continue
                 if e.at_us > limit:
                     continue
                 if phase != "media":

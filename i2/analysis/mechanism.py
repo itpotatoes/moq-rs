@@ -27,10 +27,11 @@ def lags(rows):
     for lag in range(4):
         series = [r["lags"][lag] for r in rows if r["lags"][lag]["applicable"]]
         answer.append(dict(lag=lag, applicable=len(series),
+                           unknown_eligibility=sum(r["eligible"] in (None, UNKNOWN) for r in series),
                            eligible=sum(r["eligible"] is True for r in series),
                            reasons=dict(Counter(r["reason"] for r in series)),
-                           tied_before=sum(r["tie"] and r.get("ordering", r["reason"]) == "before" for r in series),
-                           tied_after=sum(r["tie"] and r.get("ordering", r["reason"]) == "after" for r in series),
+                           tied_before=sum(1 for r in series if r["tie"] and r.get("ordering", r["reason"]) == "before"),
+                           tied_after=sum(1 for r in series if r["tie"] and r.get("ordering", r["reason"]) == "after"),
                            slack_us=tail([r["slack_us"] for r in series])))
     return answer
 
@@ -97,7 +98,8 @@ def timing(ledger, v):
             j = i-item["lag"]
             if item["applicable"]:
                 report = delays["relay", j]
-                item["ordering"] = item["reason"]
+                before = item["before_anchor"]
+                item["ordering"] = UNKNOWN if before is None else "before" if before else "after"
                 item.update(j=j, commit=report["commit"], send_us=report["send_us"],
                             read_us=report["read_us"], validation_us=report["validation_us"])
                 if (not d.known_history or not anchor and not row["no_anchor"]

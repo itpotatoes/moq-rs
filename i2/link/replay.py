@@ -1,6 +1,7 @@
 """Independent, operation-ordered replay. Use the raw syscall stamps, never a rate summary."""
 from collections import Counter, deque
 from dataclasses import dataclass, field
+from itertools import count
 
 from i1.common import integer, require
 from i2 import schema as c
@@ -116,6 +117,9 @@ def replay(profile, stage, t0, start, rows, emit=None):
     seen = set()
     crossing = None
     waiting_edge = None
+    # A single raw Op may expand into several canonical events, or a
+    # decision and return. Allocate in execution order across both legs.
+    proxy_order = count(1)
 
     def propagate(side, at, packet, size, receipt):
         props[side].append((at+DELAY, packet, size, receipt))
@@ -127,7 +131,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
         out.add(at, side, "service", size)
         if emit:
             emit(at, c.Datagram(profile, stage, SIDES[side], packet, "propagate", size,
-                                b-size, b, None, None, at+DELAY))
+                                b-size, b, None, None, at+DELAY, next(proxy_order)))
 
     for expected, (seq, op) in enumerate(rows, 1):
         require(not out.end and integer(seq, 1) == expected and type(op) is dict and len(op) == 1,
@@ -159,7 +163,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
             edges.popleft()
             out.edges.append((planned, at, queued))
             if emit:
-                emit(at, c.Timer(profile, stage, "down", "edge", "active", planned, at, new, queued))
+                emit(at, c.Timer(profile, stage, "down", "edge", "active", planned, at, new, queued, next(proxy_order)))
             crossing = (*crossing[:2], planned) if crossing else (last, planned, planned)
             last, cursor, rate = at, planned, new
             continue
@@ -197,7 +201,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
             if emit:
                 for action in ("input", "drop" if dropped else "queued" if not side else "debit"):
                     emit(receipt, c.Datagram(profile, stage, SIDES[side], packet, action, size,
-                                             before, after, None, None, None))
+                                             before, after, None, None, None, next(proxy_order)))
             if side:
                 propagate(1, receipt, packet, size, receipt)
         elif kind == "debit":
@@ -219,7 +223,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
             out.services.append((at, packet, size))
             out.queue.append((at, queued))
             if emit:
-                emit(at, c.Datagram(profile, stage, "down", packet, "debit", size, before, after, credit, due, at+DELAY))
+                emit(at, c.Datagram(profile, stage, "down", packet, "debit", size, before, after, credit, due, at+DELAY, next(proxy_order)))
             propagate(0, at, packet, size, receipt)
         elif kind == "send":
             _, sent, side, packet, size, due = data
@@ -235,7 +239,7 @@ def replay(profile, stage, t0, start, rows, emit=None):
             prop_bytes[side] -= size
             if emit:
                 emit(sent, c.Datagram(profile, stage, SIDES[side], packet, "send", size,
-                                      prop_bytes[side]+size, prop_bytes[side], None, None, due))
+                                      prop_bytes[side]+size, prop_bytes[side], None, None, due, next(proxy_order)))
         elif kind == "poll":
             _, decision, request, check, timeout, returned, cause = data
             require(at <= decision <= check <= returned <= t0+WALL, "poll clock")
@@ -249,9 +253,14 @@ def replay(profile, stage, t0, start, rows, emit=None):
                 require(returned >= request, "negative timer slip")
                 out.series[side, "timer" if active else "idle"].append((returned, returned-request))
             if emit:
-                action = "interruption" if cause == "interrupt" else "wake" if active else "housekeeping"
+                # Idle is an exercise class. Every poll needs its actual return cause.
+                action = "interruption" if cause == "interrupt" else "wake"
+                reason = {"timer": "expired", "input": "input_ready",
+                          "interrupt": "interrupted", "recheck": "recheck"}[cause]
+                poll = c.PollTiming(next(proxy_order), decision, check, timeout or None, reason)
                 emit(returned, c.Timer(profile, stage, SIDES[side], action, "active" if active else "idle",
-                                       request, returned, rate if not side else None, queued if not side else 0))
+                                       request, returned, rate if not side else None, queued if not side else 0,
+                                       next(proxy_order), poll))
             last = returned
         else:
             _, last = data

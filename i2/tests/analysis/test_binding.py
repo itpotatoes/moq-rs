@@ -27,7 +27,7 @@ def session(e, n):
         b = binding(2*j,name,100+j,s) if n else c.Incarnation(
             s,"relay_to_source","source_to_relay",2*j+1,j,j+1,name)
         items.append(b)
-        e.emit(control(b,0,"add","allocate",c.Order(T-100,j+1,"viewer")))
+        e.emit(control(b,0,"publish" if name.startswith("view.") else "add","allocate",c.Order(T-100,j+1,"viewer")))
         e.emit(control(b,0,"ok","response",c.Order(T-1,100+j,"viewer")))
     for side in ("client","relay"):
         e.emit(c.SessionReadback(s,side,8192,8192,*([16384]*4),int(n==0),33,
@@ -40,7 +40,15 @@ def receive(e, key, b, stream, size, at):
     raw = c.RawStream(b.session,b.data_direction,stream)
     work = c.PhysicalKey(key,b,1,location)
     e.emit(c.RawIO(raw,1,"accept",0,0,None,"ok"),at-1)
-    read = e.emit(c.RawIO(raw,2,"payload",0,size,b,"ok"),at)
+    # One coalesced FIFO read must account for the entire prefix through 3i.
+    prefix = range(key.index) if key.media == "tick" else ()
+    total = size + sum(tick_size(j) for j in prefix)
+    read = e.emit(c.RawIO(raw,2,"payload",0,total,b,"ok"),at)
+    for j in prefix:
+        loc = c.Location(0,j)
+        earlier = c.PhysicalKey(replace(key,index=j),b,1,loc)
+        obj = e.emit(c.ReceiveComplete(raw,loc,read,at,tick_size(j)),at)
+        e.emit(c.Validation(c.ReceiptRef(earlier,stream,obj,at),True,"ok",at+1),at+1)
     obj = e.emit(c.ReceiveComplete(raw,location,read,at,size),at)
     rr = c.ReceiptRef(work,stream,obj,at)
     validation = e.emit(c.Validation(rr,True,"ok",at+1),at+1)
@@ -61,8 +69,8 @@ def sealed(arm):
             key = c.OpportunityKey(e.slot,v,"report",i)
             s = c.Schedule(key,T,g(i),due,i+1,due+150000)
             gen = e.emit(c.Generation(s,due+1,"generated"),due+1)
-            e.emit(c.ReportSample(v,i,truth[v][i],gen,True,"terminal"),due+2)
-            e.emit(c.ReportFailure(v,i,"enqueue","terminal",gen),due+3)
+            sample = e.emit(c.ReportSample(v,i,truth[v][i],gen,True,"terminal"),due+2)
+            e.emit(c.ReportFailure(v,i,"enqueue","terminal",sample),due+3)
     i = 96 if arm == c.Arm.FRESH else 15
     due = T+g(i)
     bound = due+150000

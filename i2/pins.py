@@ -10,7 +10,7 @@ from i2 import schema as c
 
 FIXED = {
     PLAN/"I2/I2_SPEC_v3.md": "33954a95d2500e51e0ef4b0e95891a9daa7471319d22b7437cbe97f374060560",
-    PLAN/"I2/readiness/DECISIONS.md": "81d05e8cd9ba212dc24f6f80a5f059a44f0c5d539c10cd57c3134c93a7e89940",
+    PLAN/"I2/readiness/DECISIONS.md": "5143298a85e638571fbc6413ee32c9158e8fb6f4bdc9d934274c168b3b4d3a6d",
     PLAN/"I2/readiness/GAP.md": "e5b3b4f9fe82ecb2c9bcb921f678c083feaa5f7bf8ebe7c5be5bdf8abd28b9cb",
     DATA/"objects.csv": "9457dc406af5092a8113a45c346206136711a3c45c101619b2cde6725b7c4a7b",
     DATA/"key_numbers.json": "ddcad044f3b053eb1076a9df58002307276aa8d9cb8978821d7a9941bd83cfdd",

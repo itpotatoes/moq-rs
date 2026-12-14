@@ -80,8 +80,22 @@ class Wire:
                 expected[n][row.report_id] = f"view.v{n-1}"
         allocated = defaultdict(list)
         aliases, incarnations = set(), set()
+        messages = {}
         for e in t[c.Control]:
-            b = e.record.binding
+            r = e.record
+            b, message = r.binding, r.reference
+            key = message.session, message.sender, message.message_seq
+            identity = message, r.action
+            t.check("controls", messages.setdefault(key, identity) == identity, "control_chain", ref(e))
+            # Setup, namespace and blocked candidates have no track allocation.
+            if b is None:
+                t.check("controls", r.action in ("setup", "namespace", "requests_blocked")
+                        or r.stage == "blocked", "orphan_control", ref(e))
+                continue
+            if r.action in ("add", "remove", "publish") and not t.check("controls",
+                    (r.action != "add" or r.target is not None or b.track == "tick")
+                    and message.sender == b.initiator, "control_chain", ref(e)):
+                continue
             self.controls[b].append(e)
             if e.record.stage == "allocate":
                 allocated[b.session.connection].append(e)
@@ -104,9 +118,11 @@ class Wire:
                 request = 2*i + int(n == 0)
                 name = expected.get(n, {}).get(request)
                 dynamic = (self.sub and n == 1 and 20 <= request <= 6722 and b.track in TIERS
-                           and r.target > 0)
-                ok = (self.sessions.get(n) == b.session and r.action == "add" and b.request == request
-                      and (dynamic or name == b.track and r.target == 0)
+                           and r.target is not None and r.target > 0)
+                setup = name == b.track and (r.target == 0 or r.target is None and b.track not in TIERS)
+                ok = (self.sessions.get(n) == b.session and b.request == request
+                      and r.action == ("publish" if b.track.startswith("view.") else "add")
+                      and (dynamic or setup)
                       and (b.data_direction == "viewer_to_relay") == b.track.startswith("view.")
                       and (n, b.data_direction, b.alias) not in aliases
                       and (n, b.data_direction, b.incarnation) not in incarnations)
@@ -134,16 +150,16 @@ class Wire:
                     continue
                 t.check("controls", len(rows) == sum(a == action for a, _ in stages),
                         "duplicate_control", ref(events[0]))
-                stages_in_order = [rows[s] for s in ("allocate", "enqueue", "sent", "decode") if s in rows]
+                order = (("allocate",) if action == "add" else ()) + ("enqueue", "dequeue", "encoded", "decode")
+                stages_in_order = [rows[s] for s in order if s in rows]
                 if not stages_in_order:
                     continue
                 head = stages_in_order[0].record
                 t.check("controls", all(a.at_us <= z.at_us for a, z in zip(stages_in_order, stages_in_order[1:]))
-                        and all(e.record.target == head.target for e in stages_in_order),
+                        and all(e.record.target == head.target and e.record.reference == head.reference
+                                for e in stages_in_order),
                         "control_order", ref(events[0]))
                 if self.sub and b.session.connection == 1 and b.track in TIERS:
-                    order = ("allocate", "enqueue", "sent", "decode") if action == "add" else (
-                            "enqueue", "sent", "decode")
                     chain = [s for s in order if s in rows]
                     local = [rows[s].record.order for s in chain if s != "decode"]
                     decision = versions.get(head.decision)
@@ -162,8 +178,8 @@ class Wire:
                                 and x.record.requested == (c.Location(head.target, 0)
                                 if self.branch == "AbsoluteStart" else None) for x in stages_in_order),
                                 "filter_parameters", ref(events[0]))
-                    if "decode" in rows and "sent" in rows:
-                        t.check("propagation", rows["decode"].at_us >= rows["sent"].at_us + 10_000,
+                    if "decode" in rows and "encoded" in rows:
+                        t.check("propagation", rows["decode"].at_us >= rows["encoded"].at_us + 10_000,
                                 "control_delay", ref(rows["decode"]))
 
     def _intervals(self):
@@ -226,7 +242,7 @@ class Wire:
                         active = None
         for e in t[c.Control]:
             r = e.record
-            if r.stage != "decode" or r.binding.session.connection != 1 or r.binding.track not in TIERS:
+            if r.stage != "decode" or not r.binding or r.binding.session.connection != 1 or r.binding.track not in TIERS:
                 continue
             if r.action == "remove" and r.binding in self.installs:
                 t.check("range", True if r.binding in self.fences else None, "decoded_removal", ref(e))
@@ -254,7 +270,7 @@ class Wire:
         """Local control sequence. A late OK cannot resurrect an old incarnation."""
         t = self.trace
         active, previous, vacant, out = {}, None, set(), []
-        events = sorted((e for e in t[c.Control] if e.record.binding.session.connection == 1
+        events = sorted((e for e in t[c.Control] if e.record.binding and e.record.binding.session.connection == 1
                          and e.record.binding.track in TIERS and e.record.order.domain == "viewer"),
                         key=lambda e: e.record.order.seq)
         by_target = defaultdict(list)
@@ -338,7 +354,7 @@ def transitions(wire, choices, results):
                 change_lag_us=lag(change.at_us if change else None),
                 response_lag_us=lag(response.at_us if response else None),
                 first_eligible=eligible.record.group if eligible else None,
-                wire_B=stages["sent"].record.wire_B if "sent" in stages else None,
+                wire_B=stages["encoded"].record.wire_B if "encoded" in stages else None,
                 horizons=horizons)
 
 

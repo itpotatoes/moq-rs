@@ -90,7 +90,8 @@ def metric_run(report, measure, first_run, dispositions):
             path, stage, field = (parts[0], parts[2], parts[3]) if control else parts
             require(path in ("down", "reverse") and field in ("objects", "B")
                     and measure.unit == ("count" if field == "objects" else "B"), "cost units")
-            require(stage in ("add", "remove", "ok", "error", "done", "cancel", "retire") if control
+            require(stage in ("setup", "namespace", "publish", "requests_blocked",
+                              "add", "remove", "ok", "error", "done", "cancel", "retire") if control
                     else stage in ("planned", "intended", "suppressed", "admitted", "opened", "partial",
                               "accepted", "handed_off", "abandoned", "validated", "WT", "MoQT"),
                     "cost stage")

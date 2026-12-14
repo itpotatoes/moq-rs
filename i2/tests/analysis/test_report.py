@@ -126,8 +126,8 @@ class ReportTest(unittest.TestCase):
         b = a.binding
         x = T+g(15)
         e = Events(c.Arm.SUB)
-        for j, (action, stage, at) in enumerate([("add","allocate",2), ("add","enqueue",3), ("add","sent",100),
-                                                 ("ok","response",24000), ("remove","sent",34000)]):
+        for j, (action, stage, at) in enumerate([("add","allocate",2), ("add","enqueue",3), ("add","encoded",100),
+                                                 ("ok","response",24000), ("remove","encoded",34000)]):
             e.emit(control(b, 15 if action != "remove" else 16, action, stage,
                            c.Order(x+at, j+1, "viewer")))
         w.controls[b] = e.rows
@@ -174,7 +174,7 @@ class ReportTest(unittest.TestCase):
             summary = table["horizons"][h]
             self.assertEqual((summary["no_receipt"], summary["unknown_receipt"], summary["unknown_useful"]),
                              (0,1,1))
-            self.assertEqual(summary["availability"], [dict(censor="superseded", first_any=UNKNOWN,
+            self.assertEqual(summary["availability"], [dict(censor=UNKNOWN, first_any=UNKNOWN,
                                                               first_useful=UNKNOWN, n=1)])
         # An unidentified earlier intent prevents an exact first-useful lag.
         later = replace(k, index=16)
@@ -188,6 +188,15 @@ class ReportTest(unittest.TestCase):
         result = project()["transitions"][0]["horizons"]["D"]
         self.assertEqual(result["first_any"], "present")
         self.assertEqual(result["first_useful"], "present")
+        self.assertFalse(result["first_useful_identified"])
+        self.assertIsNone(result["scheduled_useful_us"])
+        self.assertIsNone(result["validation_us"])
+        # W5 now withholds the candidate itself. Challenge W7 independently
+        # with an otherwise plausible later supplier despite the earlier gap.
+        self.assertTrue(all(a.first_useful is None and a.censor == UNKNOWN for a in r.adds))
+        r.adds = tuple(replace(a, first_useful=rr, useful_validation=c.Ref("fixture",5),
+                               useful_intent=choices[0,16][1].version) for a in r.adds)
+        result = subscription(r)["transitions"][0]["horizons"]["D"]
         self.assertFalse(result["first_useful_identified"])
         self.assertIsNone(result["scheduled_useful_us"])
         self.assertIsNone(result["validation_us"])

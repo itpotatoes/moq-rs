@@ -506,14 +506,30 @@ class Evidence(TestCase):
         self.assertIn("down/eligibility", result.faults)
 
     def test_event_emissions(self):
-        events = []
+        events, order, polls = [], [], []
         def emit(at, row):
+            if isinstance(row, c.Timer):
+                polls.append(row)
+                if row.poll:
+                    order.append(row.poll.decision_seq)
+                self.assertEqual(at, row.actual_us)
+            order.append(row.proxy_seq)
             events.append((at, row.action))
         replay(P, "light", T, T-1, enumerate(SMALL, 1), emit)
         self.assertEqual([action for _, action in events],
                          ["input", "queued", "debit", "propagate", "input", "queued", "wake",
                           "debit", "propagate", "wake", "send", "wake", "send"])
         self.assertEqual(events[10][0], T+10001)
+        self.assertEqual(order, list(range(1, 17)))
+        self.assertEqual([r.slip_us for r in polls], [0, 0, None])
+        self.assertEqual(polls[0].poll, c.PollTiming(7, T, T+1, 705, "expired"))
+        self.assertEqual((polls[-1].poll.cause, polls[-1].poll.timeout_us), ("recheck", None))
+        for cause, expected in (("interrupt", "interrupted"), ("input", "input_ready")):
+            rows = [dict(poll=[T, T, T+10000, T, 10000, T+31000, cause]),
+                    dict(done=[T+31000, T+31000])]
+            replay(P, "light", T, T-1, enumerate(rows, 1), emit)
+            self.assertEqual(polls[-1].poll.cause, expected)
+            self.assertIsNone(polls[-1].slip_us)
 
     def test_media_proof(self):
         g = self.g

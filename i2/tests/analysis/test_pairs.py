@@ -143,17 +143,17 @@ class Pairs(unittest.TestCase):
         key = 2, "C", A.L1
         r = runs[key]
         end = c.Ref("fixture", 1)
-        issue = c.Check("w5_link", c.CheckClass.TREATMENT, "timer_outlier", "timer",
-                        scope(start=200, boundary=end), "fault", (), "stop")
-        proofs = {name: end for name in FINAL}
+        issue = c.Check("w5_link", c.CheckClass.TREATMENT, "wake", "link",
+                        scope(start=200, boundary=end), "fault", (end,), "stop")
+        proofs = {name: c.Ref("proof", n) for n, name in enumerate(sorted(FINAL), 1)}
         def affected(closed):
             result = verdicts(r.attempt, checks={c.Ref("fixture", 2): issue},
                 boundaries={end: Boundary(199, proofs)},
-                certified={(name, end): 190 for name in proofs} if closed else {})
+                certified={(name, address): 190 for name, address in proofs.items()} if closed else {})
             return replace(r, dispositions=result)
         clean = inventory(runs.values(), M, "all")
         runs[key] = affected(True)
-        self.assertIn("timer_outlier", runs[key].dispositions[0].disposition.diagnostic_gaps)
+        self.assertIn("wake", runs[key].dispositions[0].disposition.diagnostic_gaps)
         self.assertEqual(inventory(runs.values(), M, "all")["summaries"], clean["summaries"])
         runs[key] = affected(False)
         self.assertEqual(levels(runs[key], "share")["v0"]["unavailable"], {"0":"treatment fault"})
@@ -214,7 +214,7 @@ class Pairs(unittest.TestCase):
         for state in ("invalid", "unknown", "NA"):
             check(replace(proof, disposition=replace(d, l1=state)), "endpoint "+state)
         check(replace(proof, disposition=replace(d, entry="no")), "unverified first entry")
-        issue = c.Check("w5_coverage", c.CheckClass.ENDPOINT, "isolated_gap", "coverage",
+        issue = c.Check("w5_coverage", c.CheckClass.ENDPOINT, "unknown_endpoint", "coverage",
                         d.scope, "unknown", (), "withhold")
         def with_check(gap, **options):
             return verdicts(r.attempt, checks={c.Ref("fixture", 2): gap}, **options)
@@ -230,7 +230,8 @@ class Pairs(unittest.TestCase):
         check(linked[0], "scoped verdict UNKNOWN")
         self.assertEqual(linked[1].disposition.worst_attempt, "UNKNOWN")
         self.assertEqual(levels(replace(r, dispositions=linked), "share")["fast"]["value"], F(100,3))
-        diag = with_check(replace(issue, input_or_action="diagnostic"))
+        diag = with_check(replace(issue, hook_id="w5_diagnostic", input_or_action="diagnostic",
+                                  witness="missing_shadow", scope=scope()))
         self.assertEqual(levels(replace(r, dispositions=diag), "share")["slow"]["value"], 4)
         absent = reduce_metrics(r.attempt, TIME, M, EntryFacts("yes"), {}, ("absent",)*3)
         check(absent[0], "contradictory absence")

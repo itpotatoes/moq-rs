@@ -148,11 +148,12 @@ class Evidence(unittest.TestCase):
                 b = (binding(2*j, name, 66 if j == 1 else 100+j, s) if n else
                      c.Incarnation(s, "relay_to_source", "source_to_relay", 2*j+1, j, j+1, name))
                 bindings.append(b)
-                f.emit(control(b, 0, "add", "allocate", c.Order(T-30000, j+1, "viewer")))
+                f.emit(control(b, 0, "publish" if j == count else "add", "allocate", c.Order(T-30000, j+1, "viewer")))
                 f.emit(control(b, 0, "ok", "response", c.Order(T-1, 100+j, "viewer")))
                 if n == 1 and 1 <= j < count:
                     f.emit(control(b, 0, "add", "enqueue", c.Order(T-20000, 20+j, "viewer")))
-                    f.emit(control(b, 0, "add", "sent", c.Order(T-15000, 40+j, "viewer")))
+                    f.emit(control(b, 0, "add", "dequeue", c.Order(T-16000, 30+j, "viewer")))
+                    f.emit(control(b, 0, "add", "encoded", c.Order(T-15000, 40+j, "viewer")))
                     decoded = f.emit(control(b, 0, "add", "decode", c.Order(T-5, j, "relay")))
                     avail = f.emit(c.Availability(b, 1, (), ()), T-3)
                     f.emit(c.Install(b, 0, decoded, "AbsoluteStart", None, c.Location(0, 0), 1,
@@ -166,6 +167,33 @@ class Evidence(unittest.TestCase):
         self.assertFalse(t.checks)
         self.assertEqual([wire.setup[n][-1].request for n in (1, 2, 3)], [18, 66, 66])
         self.assertEqual(len(wire.bindings), 111)
+        # Unbound setup carries a real message identity without consuming a
+        # media request. A decode from another message cannot complete the chain.
+        b = wire.setup[1][1]
+        message = c.ControlRef(b.session, b.initiator, None, b.initiator, 100)
+        f.emit(c.Control(None, None, None, "setup", "decode", c.Order(T-40000, 50, "relay"),
+                         8, None, None, None, None, None, None, message))
+        good = f.trace()
+        Wire(good, first, "AbsoluteStart")
+        self.assertFalse(good.checks)
+        f.rows.pop()
+        n = next(n for n, e in enumerate(f.rows) if isinstance(e.record, c.Control)
+                 and e.record.binding == b and e.record.stage == "decode")
+        original = f.rows[n]
+        other = replace(original.record.reference, message_seq=101)
+        f.rows[n] = replace(original, record=replace(original.record, reference=other))
+        bad = f.trace()
+        self.assertFalse(Wire(bad, first, "AbsoluteStart").complete)
+        self.assertIn("control_order", {x.witness for x in bad.checks})
+        f.rows[n] = original
+        n = next(n for n, e in enumerate(f.rows) if isinstance(e.record, c.Control)
+                 and e.record.action == "publish")
+        original = f.rows[n]
+        f.rows[n] = replace(original, record=replace(original.record, action="add", target=0))
+        mislabeled = f.trace()
+        self.assertFalse(Wire(mislabeled, first, "AbsoluteStart").complete)
+        self.assertIn("request_route", {x.witness for x in mislabeled.checks})
+        f.rows[n] = original
         f.rows[-1] = replace(f.rows[-1], record=replace(f.rows[-1].record, peer_max_request_id=100))
         t = f.trace()
         Wire(t, first, "AbsoluteStart")

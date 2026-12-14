@@ -91,7 +91,7 @@ class AccountingTest(unittest.TestCase):
         e = Events()
         b = physical(ledger.keys[p.member("b0")],20).binding
         def send(i, action, at):
-            return e.emit(control(b,i,action,"sent",c.Order(at,len(e.rows)+1,"viewer")))
+            return e.emit(control(b,i,action,"encoded",c.Order(at,len(e.rows)+1,"viewer")))
         send(0,"add",T-1)
         send(2,"remove",T+g(3)+1)
         send(89,"add",T+g(90)+1)
@@ -127,6 +127,15 @@ class AccountingTest(unittest.TestCase):
         self.assertEqual(level("cancel","objects","count"),(0,UNKNOWN,UNKNOWN))
         with self.assertRaisesRegex(ValueError,"cost stage"):
             level("typo","objects","count")
+        message = c.Control(None, None, None, "setup", "encoded", c.Order(T-1, 10, "viewer"),
+                          11, None, None, None, None, None, None,
+                          c.ControlRef(b.session, b.initiator, None, b.initiator, 1))
+        e.emit(message)
+        e.emit(replace(message, stage="dequeue"))
+        ledger.replay.trace = e.trace()
+        table = costs(ledger, accounts)
+        self.assertEqual(rows("setup")[-1], (None,"reverse0","setup",1,11))
+        self.assertEqual([x[0] for x in rows("setup", "deadline")], [0])
 
     def test_startup_native(self):
         ledger, _ = setup()

@@ -72,7 +72,7 @@ class CursorTests(unittest.TestCase):
         first, cursor = self.first, self.cursor
         with self.assertRaises((ValueError, TypeError)):
             cursor.step(first, None)
-        self.assertFalse(cursor.status().attempted)
+        self.assertEqual(len(cursor.status().attempted), 0)
         second = order.comparison()[1].slot.stable_id
         for p in (None,replace(first,number=2),replace(first,slot_id=second),
                   replace(first,series_id="f"*64),replace(first,previous="f"*64)):
@@ -212,7 +212,7 @@ class CursorTests(unittest.TestCase):
 
     def test_crash(self):
         def interrupted(ticket):
-            self.assertIn(ticket.permission.dumps(),self.cursor.journal.read_bytes())
+            self.assertTrue(ticket.permission.dumps() in self.cursor.journal.read_bytes(), "missing reservation")
             raise RuntimeError("lost evidence")
         with self.assertRaises(RuntimeError):
             self.cursor.step(self.first,interrupted)
@@ -226,9 +226,9 @@ class CursorTests(unittest.TestCase):
 
     def test_retained(self):
         state = self.cursor.step(self.first, result)
-        self.assertIn(b"R " + state.results[0].dumps(), self.cursor.journal.read_bytes())
+        self.assertTrue(b"R " + state.results[0].dumps() in self.cursor.journal.read_bytes(), "missing result")
         self.assertEqual(self.cursor.status(state.head), state)
-        self.assertEqual(state.head, state.results[0].stable_id)
+        self.assertTrue(state.head == state.results[0].stable_id, "result head")
 
     def test_journal_sync(self):
         events = []
@@ -269,7 +269,7 @@ class CursorTests(unittest.TestCase):
                 return replace(out, attempt=replace(out.attempt, **{name: value}))
             with self.subTest(field=name), self.assertRaises(ValueError):
                 runner.step(p, wrong)
-            self.assertEqual(runner.status().pending, p)
+            self.assertTrue(runner.status().pending == p)
 
     def test_wrong_result(self):
         def wrong(ticket):

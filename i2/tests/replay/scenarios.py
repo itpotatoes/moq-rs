@@ -123,11 +123,12 @@ def switch(case):
             name = 'tick' if j == 0 else f'view.v{n - 1}' if j == count else track(j)
             b = binding(2 * j, name, 100 + j, s) if n else c.Incarnation(s, 'relay_to_source', 'source_to_relay', 2 * j + 1, j, j + 1, name)
             bindings.append(b)
-            f.emit(control(b, 0, 'add', 'allocate', order(-50000, 1 + j, 'viewer')))
+            f.emit(control(b, 0, 'publish' if j == count else 'add', 'allocate', order(-50000, 1 + j, 'viewer')))
             f.emit(control(b, 0, 'ok', 'response', order(-1000, 100 + j, 'viewer')))
             if n == 1 and 1 <= j < count:
                 f.emit(control(b, 0, 'add', 'enqueue', order(-45000, 35 + j, 'viewer')))
-                f.emit(control(b, 0, 'add', 'sent', order(-42000, 50 + j, 'viewer')))
+                f.emit(control(b, 0, 'add', 'dequeue', order(-44000, 44 + j, 'viewer')))
+                f.emit(control(b, 0, 'add', 'encoded', order(-42000, 55 + j, 'viewer')))
                 dec = f.emit(control(b, 0, 'add', 'decode', order(-30000, j)))
                 avail = f.emit(c.Availability(b, 1, (), ()), T - 20000)
                 f.emit(c.Install(b, 0, dec, 'AbsoluteStart', None, c.Location(0, 0), 1, order(-20000, 30 + j), avail))
@@ -140,18 +141,20 @@ def switch(case):
     ver = c.IntentVersion(RUN, 0, 3, 4, 'actual')
     trigger = f.emit(c.DecisionTrigger(ver, 'viewer_fifo', order(d + 1, 198, 'viewer'), T + d, 3, c.Use.LOCAL, T + d, None, c.History(0, HASH, (0,) * 14)))
     f.emit(c.Intent(ver, trigger, None, None, None, 15, (1, 2), 'missing', order(d + 2, 199, 'viewer'), True, False, (1, 2)), T + d + 2)
-    f.emit(control(old, 3, 'remove', 'enqueue', order(d + 5, 200, 'viewer'), decision=ver))
-    f.emit(control(old, 3, 'remove', 'sent', order(d + 6, 201, 'viewer'), decision=ver))
-    dec = f.emit(control(old, 3, 'remove', 'decode', order(d + 10006, 201), decision=ver))
+    target, decision = (None, None) if case == 'teardown' else (3, ver)
+    f.emit(control(old, target, 'remove', 'enqueue', order(d + 5, 200, 'viewer'), decision=decision))
+    f.emit(control(old, target, 'remove', 'dequeue', order(d + 6, 201, 'viewer'), decision=decision))
+    f.emit(control(old, target, 'remove', 'encoded', order(d + 6, 202, 'viewer'), decision=decision))
+    dec = f.emit(control(old, target, 'remove', 'decode', order(d + 10006, 201), decision=decision))
     if case != 'no_fence':
         if case == 'unrelated_fence':
             f.emit(c.Fence(old, 'reset', c.Ref('fixture', 1), order(d + 10007, 202), 2))
         else:
             f.emit(c.Fence(old, 'removal', dec, order(d + 10007, 202), 2))
-    for n, stage in enumerate(('allocate', 'enqueue', 'sent')):
-        if stage == 'sent' and case == 'no_send':
+    for n, stage in enumerate(('allocate', 'enqueue', 'dequeue', 'encoded')):
+        if stage == 'encoded' and case == 'no_send':
             continue
-        f.emit(control(new, 3, 'add', stage, order(d + 7 + n, 202 + n, 'viewer'), decision=ver))
+        f.emit(control(new, 3, 'add', stage, order(d + 7 + min(n, 2), 203 + n, 'viewer'), decision=ver))
     at = d + 10010
     dec = f.emit(control(new, 3, 'add', 'decode', order(at, 205 if case == 'install_before_decode' else 203), decision=ver))
     avail = f.emit(c.Availability(new, 1, (2, 2) if case == 'fake_range' else (), ()), T + at)
@@ -198,7 +201,7 @@ def scenario(case):
     for i in range(34):
         b = binding(2 * i, 'tick' if i == 0 else 'view.v0' if i == 33 else track(i), i + 1)
         assigned.append(b)
-        f.emit(control(b, 0, 'add', 'allocate', c.Order(T - 50000, 1 + i, 'viewer')))
+        f.emit(control(b, 0, 'publish' if i == 33 else 'add', 'allocate', c.Order(T - 50000, 1 + i, 'viewer')))
         f.emit(control(b, 0, 'ok', 'response', c.Order(T - 10000, 51 + i, 'viewer')))
     for side in ('client', 'relay'):
         f.emit(c.SessionReadback(SESSION, side, 100, 100, *[16384] * 4, 0, 33, 1, binding_digest(assigned)), T - 1)
@@ -249,8 +252,9 @@ def scenario(case):
             f.emit(c.Coverage(SESSION, endpoint, h, T, T + 11 if early else d, 0, 0, inventory([]), inventory([]), inventory([]), term, other if early else None, True, True, early), d + 6)
     for direction in ('up', 'down'):
         for act, dt in (('input', 0), ('debit', 0), ('send', 10000)):
-            f.emit(c.Datagram(c.Profile.PRESSURE, 'media', direction, 1, act, 500, 0, 0, None, None, None), T + dt)
-        f.emit(c.Timer(c.Profile.PRESSURE, 'media', direction, 'wake', 'active', T, T, None, 0), T)
+            f.emit(c.Datagram(c.Profile.PRESSURE, 'media', direction, 1, act, 500, 0, 0, None, None, None, 2*len(f.rows)+2), T + dt)
+        f.emit(c.Timer(c.Profile.PRESSURE, 'media', direction, 'wake', 'active', T, T, None, 0, 2*len(f.rows)+2,
+                       c.PollTiming(2*len(f.rows)+1, T-1, T-1, 1, 'expired')), T)
     bins = []
     for j in range(100):
         at = T + 2000000 + j * 10000

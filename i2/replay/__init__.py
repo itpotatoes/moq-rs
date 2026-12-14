@@ -131,8 +131,8 @@ def exercises(t, frames, wire, work, decisions, delays, settled, certified):
     if wire.sub:
         for action, evidence in (("add", wire.installs), ("remove", wire.fences)):
             bits["switch_"+action] = wire.complete and any(
-                {"enqueue", "sent", "decode"} <= {e.record.stage for e in wire.controls[b]
-                 if e.record.action == action and e.record.target > 0 and e.at_us >= t.time.t0_us}
+                {"enqueue", "dequeue", "encoded", "decode"} <= {e.record.stage for e in wire.controls[b]
+                 if e.record.action == action and (e.record.target or 0) > 0 and e.at_us >= t.time.t0_us}
                 and (event.record.cause == "removal" if action == "remove" else
                      any(row.record.state == "eligible" for row in wire.offers[b])
                      or ref(event) in certified.get("nonuse", ()))

@@ -66,8 +66,8 @@ class Costs(unittest.TestCase):
         reads(ledger, pic, b0=160000)
         w.rx.positive[k].append((c.ReceiptRef(a, 3, c.Ref("fixture", 10), due+160000), c.Ref("fixture", 11)))
         for n, (at, direction) in enumerate(((T-1, "up"), (T+14000000, "down"))):
-            e.emit(c.Datagram(c.Profile.STEP, "media", direction, n+1, "send", 433, 0, 0, None, None, None), at)
-        e.emit(control(a.binding, 15, "add", "sent", c.Order(due, 8, "viewer")))
+            e.emit(c.Datagram(c.Profile.STEP, "media", direction, n+1, "send", 433, 0, 0, None, None, None, len(e.rows)+1), at)
+        e.emit(control(a.binding, 15, "add", "encoded", c.Order(due, 8, "viewer")))
         e.emit(c.Generation(c.Schedule(k, T, g(15), due, 16, due+150000), due, "generated"), due)
         ledger.replay.trace = e.trace()
         out = costs(ledger, Accounting(frozenset({"down0"})))
