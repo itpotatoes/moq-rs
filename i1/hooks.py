@@ -16,8 +16,12 @@ def run(dest, selected):
     assert len(hooks) == len(doc["kept"]) and set(selected) <= hooks.keys()
     dest.mkdir(mode=0o700)
     failed = []
-    for language in ("rs", "py"):
-        batch = [hooks[n] for n in selected or hooks if hooks[n]["path"].endswith("."+language)]
+    def suite(h):
+        ext = h["path"].split(".")[-1]
+        return h["control_keys"] if h["id"].startswith("lite_") else ext
+    for group in ("rs", "py", "lite_control", "lite_role", "lite_py"):
+        language = "py" if group in ("py","lite_py") else "rs"
+        batch = [hooks[n] for n in selected or hooks if suite(hooks[n])==group]
         if not batch:
             continue
         paths = {ROOT/h["path"] for h in batch}
@@ -28,10 +32,10 @@ def run(dest, selected):
                        CARGO_PROFILE_DEV_DEBUG="0", CARGO_BUILD_JOBS="8")
             previous = None
             for h in [None, *batch, None]:
-                cmd = ["bwrap","--unshare-net","--ro-bind","/","/","--dev","/dev","--proc","/proc",
+                cmd = ["bwrap",*([] if group.startswith("lite_") else ["--unshare-net"]),"--ro-bind","/","/","--dev","/dev","--proc","/proc",
                        "--bind",tmp,tmp]
                 edits = {previous: original[previous]} if previous else {}
-                name = ("restore" if previous else "clean")+"-"+language
+                name = ("restore" if previous else "clean")+"-"+group
                 if h:
                     name, path = h["id"], ROOT/h["path"]
                     source = original[path]
@@ -47,14 +51,22 @@ def run(dest, selected):
                     overlay.write_text(s)
                     cmd += ["--ro-bind",str(overlay),str(p)]
                 if language == "rs":
-                    cmd += ["cargo","test","--offline","--locked","--features","i1","--lib"]
-                    for crate in ("moq-native-ietf","moq-transport"):
-                        if not h or (crate=="moq-native-ietf")==h["path"].startswith("moq-native"):
-                            cmd += ["-p",crate]
-                    if h:
+                    cmd += ["cargo","test","--offline","--locked","--features","i1"]
+                    if group=="lite_role":
+                        cmd += ["-p","skew-moq-spike","--bin","i1_role"]
+                    elif group=="lite_control":
+                        cmd += ["-p","moq-transport","--lib","lite_control_boundary"]
+                    else:
+                        cmd += ["--lib"]
+                        for crate in ("moq-native-ietf","moq-transport"):
+                            if not h or (crate=="moq-native-ietf")==h["path"].startswith("moq-native"):
+                                cmd += ["-p",crate]
+                    if h and group!="lite_control":
                         cmd += [h["assertion"]]
                     cmd += ["--","--test-threads=1"]
                 else:
+                    if group=="lite_py":
+                        assert Path(env["I1_LITE_RECORDED"]).is_dir(), "set recorded attempt directory"
                     cmd += [sys.executable,"-I","-B","-c",
                             "import sys,unittest;sys.path.insert(0,'.');unittest.main(module=None,verbosity=2)"]
                     cmd += [h["assertion"]] if h else sorted({x["assertion"] for x in batch})
