@@ -1,0 +1,188 @@
+"""C1 process supervision with inert participants. Real time from B, temporary roots.
+
+Each case runs the production guard, launcher, interlock and audit. The
+participants open no socket and carry no media. Every injection is a
+participant behaviour or a guard input, never a changed deadline.
+"""
+from dataclasses import replace
+import json
+from pathlib import Path
+import shutil
+import signal
+import time
+import unittest
+
+from i1.common import encode
+from i1.launch import load
+from i1.records import replay
+from i2 import schema as c
+from i2.entry import live, progression, supervisor
+from i2.tests.entry import support as s
+from i2.validity import reduce_attempt, scope
+
+
+def journal(directory):
+    rows = []
+    replay(directory/"launcher", directory.name, "launcher", rows.append)
+    return rows
+
+
+def recommend(attempt, facts):
+    return reduce_attempt(attempt, facts, {}, {scope(): "NA" if facts.entry == "no" else "valid"})
+
+
+class Attempts(unittest.TestCase):
+    def run_attempt(self, behavior=None, slot=s.LIFE, delay=0, **kwargs):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        base = s.synthetic(behavior, series)
+
+        def prepare(ctx, number):
+            time.sleep(delay)
+            return base(ctx, number)
+        att, d, audit, end = live.attempt(directory, slot, kwargs.pop("number", 1), s.RUN, prepare=prepare,
+                                          command=s.command, series_root=series, precheck=s.quota,
+                                          ports=(), **kwargs)
+        return directory, att, d, audit, end
+
+    def test_clean_entry(self):
+        directory, att, d, audit, end = self.run_attempt(delay=.6)
+        f = audit.facts
+        self.assertEqual((f.entry, f.withheld, f.zero_production, f.reaped, f.possible_release),
+                         ("yes", False, False, True, False))
+        self.assertTrue(end["clean"])
+        rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
+        grid = [r[0]["scheduled_us"]-d.B for r in rows[:4]]
+        self.assertEqual(grid, [0, 100_000, 200_000, 300_000])
+        self.assertTrue(all(r[0]["valid"] for r in rows))
+        begin = next(r for r in journal(directory) if r[2] == "begin")
+        self.assertGreater(begin[1], d.B+100_000)
+        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), d.duration)
+        overall = progression.overall(att, recommend(att, f), f)
+        self.assertEqual((overall.verdict, overall.next_action, overall.permitted), ("CLEAN", "review", True))
+
+    def test_delayed_last_role(self):
+        directory, att, d, audit, end = self.run_attempt({"v2": {"ready_at_us": 18_300_000}})
+        f = audit.facts
+        self.assertEqual(audit.cause, "readiness")
+        self.assertTrue(f.retry_evidence)
+        self.assertFalse((directory/"release.staged").exists())
+        self.assertEqual(load(directory/"v2.closed")["cause"], "withheld")
+        stop = next(r for r in journal(directory) if r[2] == "stop")
+        self.assertGreater(stop[1], d.ready)
+        self.assertLessEqual(stop[1], d.publish_from)
+
+    def test_crash_setup(self):
+        directory, att, d, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
+        f = audit.facts
+        self.assertEqual(f.entry, "no")
+        self.assertFalse(f.ordinary_cause)
+        self.assertFalse(f.zero_production)
+        self.assertIn(("v1", None, "gap", "unsealed participant"), audit.issues.rows)
+        overall = progression.overall(att, recommend(att, f), f)
+        self.assertEqual((overall.next_action, overall.permitted), ("stop", False))
+
+    def test_setup_cause(self):
+        directory, att, d, audit, end = self.run_attempt({"v1": {"setup_exit": 0, "setup_cause": "bind"}})
+        f = audit.facts
+        self.assertEqual(audit.cause, "setup")
+        self.assertTrue(f.retry_evidence)
+        self.assertEqual(load(directory/"v1.closed")["cause"], "bind")
+
+    def test_revoked_ok(self):
+        directory, att, d, audit, end = self.run_attempt({"v0": {"revoke": "1/ok/0"}})
+        f = audit.facts
+        self.assertEqual(audit.cause, "revoked")
+        self.assertIs(load(directory/"v0.revoked")["post"], False)
+        self.assertTrue(f.retry_evidence)
+        self.assertFalse((directory/"release.json").exists())
+
+    def test_terminal_before_byte(self):
+        everyone = {r: {"terminal": k} for r, k in
+                    (("relay", "0/session"), ("shared", "0/session"), ("v0", "1/session"),
+                     ("v1", "2/session"), ("v2", "3/session"))}
+        directory, att, d, audit, end = self.run_attempt(everyone)
+        f = audit.facts
+        self.assertEqual((f.entry, f.zero_production, f.reaped), ("yes", True, True))
+        self.assertTrue(all(load(directory/(r+".revoked"))["post"] for r in everyone))
+        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), 0)
+        self.assertIn("service", {x[2] for x in audit.issues.rows})
+        self.assertFalse(f.retry_evidence)
+
+    def test_stalled_and_orphan(self):
+        directory, att, d, audit, end = self.run_attempt(
+            {"v1": {"stall": True}, "v2": {"stall": True, "ignore_term": True, "no_watchdog": True},
+             "relay": {"orphan": True}})
+        rows = journal(directory)
+        own = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v1")
+        self.assertEqual(own[4]["status"], -int(signal.SIGALRM))
+        self.assertGreaterEqual(own[1], d.watchdog)
+        signals = [(r[1], r[4]["sig"]) for r in rows if r[2] == "signal" and r[4]["role"] == "v2"]
+        self.assertEqual([sig for _, sig in signals], [int(signal.SIGTERM), int(signal.SIGKILL)])
+        self.assertGreaterEqual(signals[0][0], d.watchdog)
+        self.assertGreaterEqual(signals[1][0], d.stop)
+        self.assertLess(signals[1][0], d.reap)
+        exit_ = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v2")
+        self.assertEqual(exit_[4]["status"], -9)
+        self.assertEqual(audit.facts.entry, "yes")
+        self.assertFalse(end["clean"])
+        self.assertEqual(len(end["reaped"]), 1)
+        self.assertFalse(audit.facts.reaped)
+
+    def test_safety_stop(self):
+        class Lossy(supervisor.Gauge):
+            n = 0
+
+            def read(self):
+                row = super().read()
+                Lossy.n += 1
+                row["loss"] = Lossy.n > 5
+                return row
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
+                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
+                                          gauge=Lossy(directory))
+        self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
+        self.assertEqual(end["stop"]["due"], d.B+500_000)
+        self.assertFalse(end["clean"])
+        self.assertTrue((directory/"withheld").exists())
+        f = audit.facts
+        self.assertEqual(f.entry, "no")
+        self.assertFalse(f.ordinary_cause)
+        self.assertIn(("guard", end["stop"]["at"], "fault", "safety stop"), audit.issues.rows)
+
+    def test_unsealed_exit(self):
+        directory, att, d, audit, end = self.run_attempt(
+            {"v0": {"ready_at_us": 18_300_000, "no_seal": True}})
+        f = audit.facts
+        self.assertEqual(f.entry, "no")
+        self.assertFalse((directory/"v0.closed").exists())
+        self.assertFalse(f.zero_production)
+        self.assertFalse(f.retry_evidence)
+
+
+class Order(unittest.TestCase):
+    def test_dependency_order(self):
+        self.assertEqual(supervisor.order(s.FULL), (("relay", "listen.ready"), ("proxy", "link.ready"),
+                         ("shared", "upload.ready"), ("v0", None), ("v1", None), ("v2", None)))
+        self.assertEqual(supervisor.order(s.PRESSURE), (("relay", "listen.ready"), ("proxy", "link.ready"),
+                                                        ("v0", None)))
+        self.assertEqual([r for r, _ in supervisor.order(s.LIFE)], ["relay", "shared", "v0", "v1", "v2"])
+
+    def test_fresh_directory(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        directory.mkdir()
+        with self.assertRaisesRegex(ValueError, "fresh attempt directory"):
+            live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(), command=s.command,
+                         series_root=series, precheck=s.quota, ports=())
+
+
+if __name__ == "__main__":
+    unittest.main()

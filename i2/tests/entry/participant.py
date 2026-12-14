@@ -1,0 +1,119 @@
+"""Inert test participant. Follows the I2 release protocol and generates nothing.
+
+Spawned by the production launcher with the production descriptor. It opens
+no socket and carries no media. Behaviour comes from its own synthetic
+projection, which tests write; the launcher passes only the sealed fd.
+"""
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from i1.common import decode, digest, now  # noqa: E402
+from i2 import plan, schema as c  # noqa: E402
+from i2.entry.release import GRANT, Interlock, keys, sessions  # noqa: E402
+from i2.entry.timeline import LEAD_US, deadlines  # noqa: E402
+
+
+def main(argv):
+    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog = argv
+    assert flag == "--i2"
+    # Absolute watchdog first, before reading the descriptor.
+    remaining = int(watchdog)-now()
+    assert remaining > 0
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    signal.setitimer(signal.ITIMER_REAL, remaining/1e6)
+    with os.fdopen(int(fd), "rb") as f:
+        raw = f.read(65537)
+    assert digest(raw) == sha
+    doc = decode(raw)
+    b = doc["behavior"]
+    slot = c.Slot.loads(doc["slot"].encode())
+    assert str(slot.fixture) == fixture and doc["role"] == role
+    ctx = plan.Context(slot, run, int(t0)-LEAD_US, Path.cwd())
+    d = deadlines(slot, ctx.launch_us)
+    lock = Interlock(ctx, manifest, d, Path(doc["series_root"]))
+    here = Path.cwd()
+
+    def withheld():
+        if (here/"withheld").exists():
+            if b.get("no_seal"):
+                os._exit(0)
+            lock.close_generator(role, b.get("cause", "withheld"), 0)
+            os._exit(0)
+
+    def wait(name):
+        while not (here/name).exists():
+            withheld()
+            time.sleep(.002)
+
+    if b.get("ignore_term"):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    if b.get("no_watchdog"):
+        signal.setitimer(signal.ITIMER_REAL, 0)     # a wedged child watchdog
+    if b.get("orphan"):
+        subprocess.Popen(["/bin/sleep", "300"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if b.get("setup_exit") is not None:
+        if b.get("setup_cause"):
+            lock.close_generator(role, b["setup_cause"], 0)
+        os._exit(b["setup_exit"])
+    roles = plan.topology(slot)
+    if role == "relay":
+        (here/"listen.ready").touch(exist_ok=False)
+        if "shared" in roles:
+            wait("shared.connected")
+            (here/"upload.ready").touch(exist_ok=False)
+    elif role == "proxy":
+        wait("listen.ready")
+        (here/"link.ready").touch(exist_ok=False)
+    elif role == "shared":
+        wait("listen.ready")
+        (here/"shared.connected").touch(exist_ok=False)
+    delay = b.get("ready_at_us")
+    if delay is not None:
+        while now() < ctx.launch_us+delay:
+            withheld()
+            time.sleep(.002)
+    generations = {k: i+1 for i, k in enumerate(keys(slot, role))}
+    try:
+        lock.ready(role, generations, [GRANT]*sessions(slot, role))
+    except ValueError:
+        pass                      # late: wait for the launcher's withholding
+    if b.get("crash_after_ready"):
+        os._exit(3)
+    if b.get("revoke"):
+        lock.revoke(role, b["revoke"], generations[b["revoke"]])
+    while not (here/"release.json").exists():
+        withheld()
+        time.sleep(.002)
+    lock.observe(role)
+    while not lock.due(role, d.t0):
+        time.sleep(.001)
+    if b.get("terminal"):
+        lock.revoke(role, b["terminal"], generations[b["terminal"]])
+        end(here, lock, role, run, 0, None)
+        return 0
+    if b.get("stall"):
+        while True:
+            time.sleep(1)
+    while now() < d.t0+d.duration:
+        time.sleep(.002)
+    end(here, lock, role, run, b.get("generated", 1), now())
+    return 0
+
+
+def end(here, lock, role, run, generated, through):
+    from i1.launch import immutable
+    doc = dict(run=run, role=role, at=now(), released=True, generated=generated)
+    if through is not None:
+        doc["through_us"] = through
+    immutable(here/(role+".end"), doc)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
