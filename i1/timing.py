@@ -133,7 +133,8 @@ def anchor_row(n,master,v,i,row):
                anchor_us=at,anchor_seq=seq,anchor_ref=n.evidence.input_refs.get((v,(3*i,0))),
                tick_offset_us=difference(tick,scheduled),anchor_offset_us=difference(at,scheduled),
                cutoff_us=scheduled,snapshot_id=[n.ctx.run,v,i] if snap else None,
-               freeze_us=snap.get("freeze"),freeze_seq=snap.get("seq"),winner=snap.get("winner"),
+               freeze_us=snap.get("freeze"),decision_offset_us=difference(snap.get("freeze"),scheduled),
+               freeze_seq=snap.get("seq"),winner=snap.get("winner"),
                snapshot_ref=n.snapshot_refs.get((v,i)),join_ref=n.join_refs.get((v,i)),
                activation_us=join.get("activation"),J_us=due,late=at>due if at is not None else None,
                cancellation_us=n.evidence.disconnect.get(v),closed=join.get("closed"),reason=reason)

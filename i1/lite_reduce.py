@@ -1,5 +1,6 @@
 """Offline-only joins. Preserve original journals and partial results on failure."""
 from collections import Counter
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 from i1.checker import Issues
@@ -23,11 +24,15 @@ def restore(root, run):
     build = (d/"build.json").read_bytes()
     require(digest(build)==manifest["pin"] and manifest["run"]==run, "build or run identity")
     kind, profile = SLOTS[manifest["slot"]]
+    record = load(root/f'{manifest["slot"]}-try-{manifest["attempt"]}.json')
+    require(record=={k:manifest[k] for k in ("slot","run","label","attempt","pin")}
+            and manifest["t0"]==manifest["start"]+20_000_000, "attempt identity")
     ctx = Context(kind,profile,run,manifest["t0"],d)
     files = [r+".json" for r in ports(kind,profile)] + ["master.json","opportunities.json","truth.json"]
     docs = {name:(root/"archive"/run/name).read_bytes() for name in files}
     master = read_master(Prepared(ctx,docs),manifest["master"])
-    require(master["slot"]==manifest["slot"] and master["attempt"]==manifest["attempt"], "slot")
+    require(master["series"]=="I1-LITE" and master["slot"]==manifest["slot"]
+            and master["attempt"]==manifest["attempt"] and master["argv"]==manifest["argv"], "slot")
     phase, masks, _ = truth()
     ledger = opportunities(ctx,read_table(),phase)
     require(encode(ledger)==docs["opportunities.json"], "pre-run ledger")
@@ -73,6 +78,7 @@ class LiteEvidence(Evidence):
         self.master, self.processes = master, processes
         self.arms, self.counts, self.closed, self.quiet, self.inputs_seen = {}, {}, {}, {}, set()
         self.infra, self.deltas = [], []
+        self.ready, self.armed = {}, {}
 
     def take(self,role,row):
         seq,at,kind,scope,x = row
@@ -83,8 +89,16 @@ class LiteEvidence(Evidence):
                     <=x["read"]<=x["parsed"]<=at<self.n.ctx.t0_us and
                     x["hash"]==self.master["hashes"][role+".json"],"clock or role")
             self.inputs_seen.add(role)
+        elif kind=="ready":
+            expected = 4 if role=="relay" and self.n.ctx.kind!="pressure" else 1
+            require(role in self.inputs_seen and self.arms[role]["at"]<=at<=self.n.ctx.t0_us-2000000
+                    and x["sessions"]==expected and role not in self.ready, "setup evidence")
+            self.ready[role] = at
+        elif kind=="armed":
+            require(self.ready[role]<=at<x["t0"]==self.n.ctx.t0_us and role not in self.armed, "arm evidence")
+            self.armed[role] = at
         elif kind=="socket_arm":
-            require(x["buffers"]==[8388608]*2 and x["port"]==self.n.port[role] and role not in self.arms,
+            require(x["requested"]==4194304 and x["buffers"]==[8388608]*2 and x["port"]==self.n.port[role] and role not in self.arms,
                     "socket binding")
             self.arms[role] = dict(x,at=at)
         elif kind=="connection_end":
@@ -109,7 +123,7 @@ class LiteEvidence(Evidence):
             peer = n.role(c) if role=="relay" else "relay"
             port = n.port["proxy" if c==1 and "proxy" in n.port else peer]
             used.add((role,port))
-            if role not in self.inputs_seen or tag not in self.closed or role not in self.quiet:
+            if role not in self.armed or tag not in self.closed or role not in self.quiet or role not in n.seals:
                 n.gaps.append((tag,"role lifetime"))
                 continue
             if not all((role,port,h) in self.counts for h in ("D","final")):
@@ -157,23 +171,30 @@ def reduce_run(root,run):
     ctx,master,ledger,private = restore(root,run)
     d = ctx.directory
     logs = load(d/"processes.json")
-    require(logs["error"] is None and set(logs["exits"])==set(ports(ctx.kind,ctx.profile))
-            and all(x==0 for x in logs["exits"].values()), "process evidence")
+    require(set(logs["exits"])==set(ports(ctx.kind,ctx.profile)), "process inventory")
     supervisor = []
     replay(d/"launcher",run,"launcher",lambda r: supervisor.append(r) if r[2] in ("ready","go") else None)
-    require([r[2] for r in supervisor]==["ready","go"] and supervisor[0][1]<=ctx.t0_us-2000000
+    roles = [r for r in ports(ctx.kind,ctx.profile) if r!="proxy"]
+    require([r[2] for r in supervisor]==["ready","go"] and supervisor[0][4]["roles"]==roles
+            and supervisor[0][1]<=ctx.t0_us-2000000 and supervisor[0][1]<=supervisor[1][1]<ctx.t0_us
             and supervisor[1][4]["run"]==run and (d/"go").read_text()==run, "launcher readiness")
     n = Native(ctx,ledger)
+    if logs["error"] is not None or any(x!=0 for x in logs["exits"].values()):
+        n.gaps.append(("launcher","abnormal exit"))
     e = n.evidence = LiteEvidence(n,master,logs)
     e.proxy = proxy_inventory(ctx)
-    for role in ports(ctx.kind,ctx.profile):
-        if role!="proxy":
-            n.load(d/role,role)
+    for role in roles:
+        n.load(d/role,role)
+        if role not in e.armed or e.ready[role]>supervisor[0][1] or e.armed[role]<supervisor[0][1]:
+            n.gaps.append((role,"setup barrier"))
     n.reconcile()
     issues = Issues()
     e.work(issues)
     rows = list(n.materialize())
     result = dict(run=run,slot=master["slot"],unit="us",opportunities=len(rows),faults=n.faults,
+                  classification=load(d/"classification.json") if (d/"classification.json").exists() else None,
+                  exits=logs["exits"],ready=e.ready,armed=e.armed,unreleased_leases=sorted(e.leases),
+                  remaining_tasks=sorted(e.tasks),
                   gaps=n.gaps,issues=issues.rows,terminal=n.terminal,diagnostics=n.diagnostics,
                   coverage=sorted(n.coverage),seals=n.seals,infra=e.infra,carrier=e.deltas,
                   cuts=[(k,v) for k,v in e.counts.items()],settlement=list(e.settlement.watermarks.items()),
@@ -191,7 +212,8 @@ def reduce_run(root,run):
         result["timing"] = derive(n,master,rows)
         journal = n.score_input(master,private)
         result["scores"] = [reduce_viewer(journal,v) for v in range(3)]
-        result["score_faults"] = journal.faults
+        result["score_faults"] = [[asdict(x) if is_dataclass(x) else x for x in fault]
+                                  for fault in journal.faults]
         result["startup"] = [fallback(v,ledger["pictures"],rows,n.snapshots,
             {x["index"]:x for x in result["scores"][v]["O"]["pictures"]}, startup(n,v,e.proxy)) for v in range(3)]
         result["paths"] = {k:v for k,v in n.paths().items() if not k.endswith("_isolation")}
@@ -208,4 +230,4 @@ def export(root,run,output):
         f.write(encode(result))
     print(run, "faults",len(result["faults"]),"gaps",len(result["gaps"]),"rows",len(rows))
     return int(bool(result["faults"] or result["gaps"] or result.get("score_faults")
-                    or any(x[2] in ("fault","gap") for x in result["issues"])))
+                    or any(x[2] in ("fault","gap","required") for x in result["issues"])))

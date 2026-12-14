@@ -91,7 +91,11 @@ class Settlement:
         seen=set()
         for stamp,(sid,a,b,u,r) in spans:
             stream=tag,sid
-            require(stamp==actual and stream in self.native.writers and stream not in self.retired,"dead range")
+            # The meter samples under the connection lock. Its journal rows
+            # can follow a later ACK on a different task. Equal times give no
+            # proof that the sample preceded an already recorded retirement.
+            require(stamp==actual and stream in self.native.writers and
+                    (stream not in self.retired or actual<self.retired[stream]),"dead range")
             k=self.native.writers[stream]
             key=self.by_start.get((stream,a))
             require(key is not None and key[:3]==k and key not in seen and

@@ -49,12 +49,12 @@ pub(super) fn record(f:&Fence,phase:&str,sink:&Sink){
 }
 // A process advertises quiescence only after dropping the endpoint and
 // joining the runtime. All sockets stay open until every sender has stopped.
-pub fn settle(socket:&Socket,d:Fence,role:&str,sink:&Sink,deadline:u64)->Result<()>{
+pub fn settle(socket:&Socket,d:Fence,role:&str,sink:&Sink,deadline:u64,dir:&Path)->Result<()>{
     record(&d,"D",sink);
     let at=now();
     sink(json!({"kind":"quiescent","at":at}));
-    File::create_new(format!("{role}.quiet"))?;
-    while !Path::new("drain").exists() {
+    File::create_new(dir.join(format!("{role}.quiet")))?;
+    while !dir.join("drain").exists() {
         ensure!(now()+1_000_000<deadline,"drain fence");
         std::thread::sleep(Duration::from_millis(2));
     }

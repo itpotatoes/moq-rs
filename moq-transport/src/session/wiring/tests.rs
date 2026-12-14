@@ -779,3 +779,16 @@ async fn cancelled_owner_cannot_clear(){
     task.abort();
     assert_eq!(owner.shutdown(1000010).await,Err("join budget"));
 }
+
+#[tokio::test]
+async fn lite_control_boundary(){
+    for (drain,partial,ok) in [(100,false,false),(101,false,false),(99,false,true),(99,true,false)] {
+        let l=Observer::new(RUN,||100,Arc::new(|_|{}))
+            .link(true,Some(0),"127.0.0.1:47802".parse().unwrap(),drain).unwrap();
+        let (s,_q)=incoming(&l);
+        let bytes=if partial {BytesMut::from(&[0x80u8][..])}else{BytesMut::new()};
+        let res=Session::run_recv(Reader::fixture(bytes),None,Some(s.clone()),None,
+            s.request_id.clone(),PendingRequests::default(),l.session).await;
+        assert_eq!(res.is_ok(),ok,"{drain} {partial}");
+    }
+}

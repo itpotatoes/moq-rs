@@ -81,3 +81,7 @@ impl Work {
         Ok(())
     }
 }
+
+pub(super) fn audit(core:&Mutex<Relay>)->Result<()> {
+    checked(core.lock().unwrap().audit())
+}

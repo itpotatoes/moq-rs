@@ -960,7 +960,13 @@ impl Session {
         let mut goaway_received = false;
 
         loop {
+            #[cfg(not(feature = "i1"))]
             let msg: message::Message = recver.decode().await?;
+            #[cfg(feature = "i1")]
+            let msg: message::Message = if let Some(link)=request_id.link() {
+                let Some(msg)=recver.control_i1(&link).await? else {return Ok(())};
+                msg
+            } else {recver.decode().await?};
             #[cfg(feature = "i1")]
             if let Some(l)=request_id.link(){l.control("decoded",&msg);l.check(&msg,true).inspect_err(|_| l.revoke("route"))?;}
             crate::object_trace::control(

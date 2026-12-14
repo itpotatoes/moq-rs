@@ -176,9 +176,13 @@ class Children:
         while True:
             self.monitor()
             require(now()<=limit, "barrier timeout "+str(files))
-            for name in self.children:
-                require(self.status(name) is None, "early exit "+name)
-            if all((self.d/name).is_file() for name in files):
+            # Keep the remaining socket owners alive for settlement after a
+            # post-D failure. finish() still fails the attempt on any bad exit.
+            exited = {name+".quiet" for name in self.children if self.status(name) is not None}
+            if exited:
+                require(deadline is not None and now()>self.ends["watchdog_us"]-4000000
+                        and "proxy.quiet" not in exited, "early exit "+str(sorted(exited)))
+            if all(name in exited or (self.d/name).is_file() for name in files):
                 return
             time.sleep(.005)
 
@@ -262,6 +266,7 @@ def launch(root, slot):
         # A6-style positive start marker. Withhold it on any pre-media failure.
         with (d/"go.staged").open("x") as f:
             f.write(run)
+        require(now()<=c.deadline and not log.first_loss, "late or incomplete setup")
         os.link(d/"go.staged",d/"go")
         require(log.put(now(),"go","launcher",run=run), "go log")
         c.wait([r+".quiet" for r in roles], c.ends["watchdog_us"])

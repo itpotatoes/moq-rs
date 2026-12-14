@@ -62,6 +62,23 @@ fn projection(bytes:&[u8],pin:&str,role:&str)->Result<(Plan,Option<Vec<u16>>)>{
     Ok((p,masks))
 }
 
+fn bootstrap(sink:&Sink,pin:&str,start:u64,opened:u64,read:u64,parsed:u64,size:usize) {
+    sink(json!({"kind":"bootstrap","at":now(),"start":start,"opened":opened,"read":read,"parsed":parsed,
+        "count":1,"bytes":size,"hash":pin,"clock":"CLOCK_MONOTONIC","workers":2}));
+}
+
+fn ready(p:&Plan,sink:&Sink,sessions:usize,at:u64)->Result<()> {
+    sink(json!({"kind":"ready","at":at,"sessions":sessions}));
+    ensure!(at<=p.t0_us-2_000_000,"late setup");
+    Ok(())
+}
+
+fn armed(p:&Plan,sink:&Sink,run:&str,at:u64)->Result<()> {
+    ensure!(run==p.run && at<p.t0_us,"wrong or late attempt");
+    sink(json!({"kind":"armed","at":at,"t0":p.t0_us}));
+    Ok(())
+}
+
 struct Session {
     link:Arc<Link>, sub:Subscriber, io:JoinHandle<Result<(),moq_transport::session::SessionError>>,
     leases:Vec<Subscribe>,
@@ -75,6 +92,10 @@ impl Session {
             (false,None)=>vec![],
         }
     }
+}
+// A failed IO branch must still leave a post-D audit and a failed seal.
+fn retain(first:&mut Result<()>, next:Result<()>) {
+    if first.is_ok() { *first=next; }
 }
 struct Process {
     plan:Plan, observer:Arc<Observer>, table:Arc<Table>,
@@ -151,7 +172,7 @@ impl Process {
         self.sessions.push(Session{link,sub,io,leases});
         Ok(work)
     }
-    async fn run(mut self,mut endpoint:quic::Endpoint,masks:Option<Vec<u16>>,socket:&Socket)->Result<Fence>{
+    async fn run(mut self,mut endpoint:quic::Endpoint,masks:Option<Vec<u16>>,socket:&Socket)->Result<(Fence,Result<()>)>{
         let work=if let Some(server)=endpoint.server.as_mut(){
             File::create_new("listen.ready")?;
             let mut work=media::Work::Controller;
@@ -172,32 +193,33 @@ impl Process {
         let p=&self.plan;
         ensure!(self.sessions.iter().all(|s|s.link.live() && !s.io.is_finished()),"early session loss");
         for s in &self.sessions { s.link.sample(now(),true)?; }
-        let ready=now();
-        (self.observer.sink)(json!({"kind":"ready","at":ready,"sessions":self.sessions.len()}));
-        ensure!(ready<=p.t0_us-2_000_000,"late setup");
+        ready(p,&self.observer.sink,self.sessions.len(),now())?;
         File::create_new(format!("{}.ready",p.role))?;
         while !Path::new("go").exists(){
             ensure!(now()<p.t0_us && self.sessions.iter().all(|s|s.link.live() && !s.io.is_finished()),"setup withheld");
             sleep(Duration::from_millis(5)).await;
         }
-        ensure!(fs::read_to_string("go")?==p.run,"wrong attempt");
-        (self.observer.sink)(json!({"kind":"armed","at":now(),"t0":p.t0_us}));
+        armed(p,&self.observer.sink,&fs::read_to_string("go")?,now())?;
         work.produce(p,&self.table,self.core.as_ref(),&self.observer.sink).await?;
         until(p.drain()+1).await;
         let d=socket.snapshot();
-        if let Some(core)=&self.core {checked(core.lock().unwrap().finish())?;}
+        let mut status=Ok(());
+        if let Some(core)=&self.core {retain(&mut status,checked(core.lock().unwrap().finish()));}
         for s in &mut self.sessions{
-            (&mut s.io).await??;
-            s.sub.i1_fence()?;
+            let io=(&mut s.io).await.context("IO task").and_then(|r|r.context("IO branch"));
+            retain(&mut status,io);
+            retain(&mut status,s.sub.i1_fence().map_err(Into::into));
         }
-        checked(self.owner.shutdown(p.drain()+1_700_000).await)?;
+        retain(&mut status,checked(self.owner.shutdown(p.drain()+1_700_000).await));
         for s in &mut self.sessions {
-            for alias in s.aliases(){s.sub.i1_retire(alias)?;}
+            for alias in s.aliases(){
+                retain(&mut status,s.sub.i1_retire(alias).map_err(Into::into));
+            }
             s.leases.clear();
-            s.link.join_observers().await?;
-            s.link.receiver_inventory()?;
+            retain(&mut status,s.link.join_observers().await.map_err(Into::into));
+            retain(&mut status,s.link.receiver_inventory().map_err(Into::into));
         }
-        if let Some(core)=&self.core {checked(core.lock().unwrap().audit())?;}
+        if let Some(core)=&self.core {retain(&mut status,media::audit(core));}
         // Let the peer finish D and its final control reads before closing.
         until(p.drain()+400_000).await;
         if p.role!="relay"{
@@ -207,10 +229,10 @@ impl Process {
         for s in &self.sessions {
             let native=s.link.native()?;
             if native.close_reason().is_none(){raw::Connection::close(native,0u32.into(),b"end");}
-            s.link.sample(now(),true)?;
+            retain(&mut status,s.link.sample(now(),true).map_err(Into::into));
             s.link.event(json!({"kind":"connection_end","closed":native.close_reason().is_some()}));
         }
-        Ok(d)
+        Ok((d,status))
     }
 }
 
@@ -242,8 +264,7 @@ fn main()->Result<()>{
     ensure!(deadline==plan.drain()+4_000_000 && Path::new(&plan.run)==std::env::current_dir()?.file_name().context("run")?,"run binding");
     let journal=checked(Journal::<I1Hash>::start(Path::new(role),plan.number(),role))?;
     let sink=journal.sink();
-    sink(json!({"kind":"bootstrap","at":now(),"start":start,"opened":opened,"read":read,"parsed":parsed,
-        "count":1,"bytes":size,"hash":args[3],"clock":"CLOCK_MONOTONIC","workers":2}));
+    bootstrap(&sink,&args[3],start,opened,read,parsed,size);
     let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
     let result:Result<()>= (||{
         let table=Arc::new(plan.table()?);
@@ -258,8 +279,9 @@ fn main()->Result<()>{
         let process=Process{plan,table,observer,core,owner:Owner::new(sink.clone(),now),sessions:vec![]};
         let d=runtime.block_on(process.run(endpoint,masks,&socket));
         drop(runtime);
-        network::settle(&socket,d?,role,&sink,deadline)?;
-        Ok(())
+        let (cut,mut status)=d?;
+        retain(&mut status,network::settle(&socket,cut,role,&sink,deadline,Path::new(".")));
+        status
     })();
     drop(sink);
     let ok=result.is_ok();

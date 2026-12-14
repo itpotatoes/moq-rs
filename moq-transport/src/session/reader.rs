@@ -120,6 +120,21 @@ impl Reader {
         }
     }
 
+    // Each endpoint cancels its control writer independently after D. Only a
+    // clean FIN *between* messages after D may end the I1 reader successfully.
+    #[cfg(feature = "i1")]
+    pub(super) async fn control_i1(&mut self, link:&super::wiring::Link)
+        -> Result<Option<crate::message::Message>,SessionError> {
+        if self.buffer.is_empty() && self.fill().await?.is_none() {
+            if link.now() > link.drain {
+                link.event(serde_json::json!({"kind":"control_eof","cursor":self.cursor}));
+                return Ok(None);
+            }
+            return Err(DecodeError::More(1).into());
+        }
+        self.decode().await.map(Some)
+    }
+
     pub async fn decode<T: Decode>(&mut self) -> Result<T, SessionError> {
         tracing::trace!(
             "[READER] decode: attempting to decode {} (buffer_len={})",
