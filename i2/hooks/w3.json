@@ -5,7 +5,7 @@
     {
       "id": "w3_water",
       "path": "moq-transport/src/serve/subgroup.rs",
-      "line": 437,
+      "line": 464,
       "matches": 1,
       "occurrence": 0,
       "before": "*high = (*high).max(Some((self.group_id, writer.object_id)));",
@@ -30,7 +30,7 @@
     {
       "id": "w3_empty",
       "path": "moq-transport/src/serve/subgroup.rs",
-      "line": 256,
+      "line": 274,
       "matches": 1,
       "occurrence": 0,
       "before": "let location = *state.visible.lock().unwrap();",
@@ -80,7 +80,7 @@
     {
       "id": "w3_largest",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 187,
+      "line": 196,
       "matches": 1,
       "occurrence": 0,
       "before": "let filter=info.delivery_filter(high);",
@@ -105,7 +105,7 @@
     {
       "id": "w3_snapshot",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 189,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "params.set_largest_object(loc)?;",
@@ -130,7 +130,7 @@
     {
       "id": "w3_available",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 200,
+      "line": 211,
       "matches": 1,
       "occurrence": 0,
       "before": "\"available\":available",
@@ -155,10 +155,10 @@
     {
       "id": "w3_install",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 201,
+      "line": 212,
       "matches": 1,
       "occurrence": 0,
-      "before": "for i in available {s.admit(self,(i,tier))?;}",
+      "before": "for i in available {s.admit(self,(i,tier),order.at_us,&mut clock)?;}",
       "after": "for _ in available {}",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::negative_reentry",
@@ -180,11 +180,11 @@
     {
       "id": "w3_activate",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 264,
+      "line": 288,
       "matches": 1,
       "occurrence": 0,
-      "before": "for t in cyclic(i) {s.admit(self,(i,t))?;}",
-      "after": "for t in (1..=32).rev() {s.admit(self,(i,t))?;}",
+      "before": "for t in cyclic(i) {s.admit(self,(i,t),order.at_us,&mut clock)?;}",
+      "after": "for t in (1..=32).rev() {s.admit(self,(i,t),order.at_us,&mut clock)?;}",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::ordering_and_duplicates",
       "reason": "cyclic activation order",
@@ -205,10 +205,10 @@
     {
       "id": "w3_publication",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 243,
+      "line": 263,
       "matches": 1,
       "occurrence": 0,
-      "before": "s.admit(self,key)",
+      "before": "s.admit(self,key,order.at_us,&mut clock)",
       "after": "Ok(())",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::admission_edges",
@@ -230,7 +230,7 @@
     {
       "id": "w3_range",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 118,
+      "line": 120,
       "matches": 1,
       "occurrence": 0,
       "before": "!reader.filter.allows(i as u64,0) ||",
@@ -255,7 +255,7 @@
     {
       "id": "w3_validation",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 116,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "!matches!(track.groups.get(&i),Some(Publication::Validated))",
@@ -280,7 +280,7 @@
     {
       "id": "w3_strict_g",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 255,
+      "line": 279,
       "matches": 1,
       "occurrence": 0,
       "before": "if order.at_us>due=>",
@@ -305,7 +305,7 @@
     {
       "id": "w3_join",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 260,
+      "line": 284,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us<=due+150_000",
@@ -330,11 +330,11 @@
     {
       "id": "w3_drain",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 128,
+      "line": 130,
       "matches": 1,
       "occurrence": 0,
-      "before": "order.at_us>l.drain",
-      "after": "order.at_us>=l.drain",
+      "before": "order.at_us>l.drain || order.at_us<g",
+      "after": "order.at_us>=l.drain || order.at_us<g",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::admission_edges",
       "reason": "inclusive admission boundary",
@@ -355,7 +355,7 @@
     {
       "id": "w3_fence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 154,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "track.active.take()!=Some(id)",
@@ -380,7 +380,7 @@
     {
       "id": "w3_first",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 185,
+      "line": 194,
       "matches": 1,
       "occurrence": 0,
       "before": "if track.active.is_some()",
@@ -405,7 +405,7 @@
     {
       "id": "w3_release",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 101,
+      "line": 103,
       "matches": 1,
       "occurrence": 0,
       "before": "self.outstanding-=c.bytes;",
@@ -430,7 +430,7 @@
     {
       "id": "w3_abandon",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 161,
+      "line": 170,
       "matches": 1,
       "occurrence": 0,
       "before": "for i in removed {r.release(l,id,i,order)?;}",
@@ -455,7 +455,7 @@
     {
       "id": "w3_permission",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 95,
+      "line": 97,
       "matches": 1,
       "occurrence": 0,
       "before": "r.tier==t && r.fence.is_none() &&",
@@ -480,7 +480,7 @@
     {
       "id": "w3_wake",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 163,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "w.wake();",
@@ -505,7 +505,7 @@
     {
       "id": "w3_cross",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 298,
+      "line": 327,
       "matches": 1,
       "occurrence": 0,
       "before": "order.at_us>self.drain",
@@ -530,7 +530,7 @@
     {
       "id": "w3_poll",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 106,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "\"crosses_D\":end>link.drain",
@@ -555,7 +555,7 @@
     {
       "id": "w3_reset",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 47,
+      "line": 52,
       "matches": 1,
       "occurrence": 0,
       "before": "                sub::SUB_RESET\n",
@@ -605,7 +605,7 @@
     {
       "id": "w3_reset_scope",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 189,
+      "line": 227,
       "matches": 1,
       "occurrence": 0,
       "before": "*c==SUB_RESET as u64",
@@ -630,7 +630,7 @@
     {
       "id": "w3_profile",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 96,
+      "line": 103,
       "matches": 1,
       "occurrence": 0,
       "before": "(Profile::Sub(s),Some(0))",
@@ -655,7 +655,7 @@
     {
       "id": "w3_alias",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 103,
+      "line": 141,
       "matches": 1,
       "occurrence": 0,
       "before": "is_some(){18}else{66}",
@@ -705,7 +705,7 @@
     {
       "id": "w3_growth",
       "path": "moq-transport/src/session/request_id.rs",
-      "line": 217,
+      "line": 231,
       "matches": 1,
       "occurrence": 0,
       "before": "l.request_limit()==8192",
@@ -730,7 +730,7 @@
     {
       "id": "w3_idcap",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 255,
+      "line": 285,
       "matches": 1,
       "occurrence": 0,
       "before": "history.len()>=16384",
@@ -755,7 +755,7 @@
     {
       "id": "w3_tasks",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 161,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "(&mut t.control,256)",
@@ -780,7 +780,7 @@
     {
       "id": "w3_uni",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 161,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "(&mut t.outgoing,16384)",
@@ -805,7 +805,7 @@
     {
       "id": "w3_control",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 210,
+      "line": 240,
       "matches": 1,
       "occurrence": 0,
       "before": "let local=self.sub_control(msg)",
@@ -880,7 +880,7 @@
     {
       "id": "w3_retention",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 33,
+      "line": 36,
       "matches": 1,
       "occurrence": 0,
       "before": "occupied&bit(t)!=0 || self.active.contains_key(&t)",
@@ -905,7 +905,7 @@
     {
       "id": "w3_vacant",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 33,
+      "line": 36,
       "matches": 1,
       "occurrence": 0,
       "before": "(occupied&bit(t)!=0 || self.active.contains_key(&t))",
@@ -930,7 +930,7 @@
     {
       "id": "w3_fallback",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 36,
+      "line": 39,
       "matches": 1,
       "occurrence": 0,
       "before": "take(8).collect()",
@@ -955,7 +955,7 @@
     {
       "id": "w3_turn",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 59,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "!teardown && i!=s.viewer.next",
@@ -980,11 +980,11 @@
     {
       "id": "w3_removal",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 72,
+      "line": 75,
       "matches": 1,
       "occurrence": 0,
-      "before": "self.send_message(message::Unsubscribe{id})?;",
-      "after": "self.send_message(message::Unsubscribe{id:id+2})?;",
+      "before": "self.sub_send(message::Unsubscribe{id})?",
+      "after": "self.sub_send(message::Unsubscribe{id:id+2})?",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::maximum_churn",
       "reason": "removals address old IDs in FIFO",
@@ -1005,7 +1005,7 @@
     {
       "id": "w3_pending",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 82,
+      "line": 85,
       "matches": 1,
       "occurrence": 0,
       "before": "if s.viewer.active.contains_key(&tier){continue;}",
@@ -1030,7 +1030,7 @@
     {
       "id": "w3_terminal",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 148,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "if v.active.get(&entry.tier)==Some(&id)",
@@ -1055,7 +1055,7 @@
     {
       "id": "w3_retry",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 148,
+      "line": 164,
       "matches": 1,
       "occurrence": 0,
       "before": "if v.active.get(&entry.tier)==Some(&id)",
@@ -1080,7 +1080,7 @@
     {
       "id": "w3_cancel",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 75,
+      "line": 78,
       "matches": 1,
       "occurrence": 0,
       "before": "?.life.cancelled=true;",
@@ -1105,7 +1105,7 @@
     {
       "id": "w3_response",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 177,
+      "line": 193,
       "matches": 1,
       "occurrence": 0,
       "before": "if name.response==Some(false) || s.retired",
@@ -1130,7 +1130,7 @@
     {
       "id": "w3_reader",
       "path": "moq-transport/src/session/subscriber.rs",
-      "line": 1199,
+      "line": 1204,
       "matches": 1,
       "occurrence": 0,
       "before": "let track=l.sub_track(track_alias)?;",
@@ -1154,20 +1154,20 @@
     },
     {
       "id": "w3_receipt",
-      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 191,
+      "path": "moq-transport/src/session/wiring/sub/input.rs",
+      "line": 32,
       "matches": 1,
       "occurrence": 0,
-      "before": "\"target\":entry.target,\"response\":entry.response",
-      "after": "\"target\":419,\"response\":entry.response",
+      "before": "Self::Native{last,..}=>*last",
+      "after": "Self::Native{..}=>l.now()",
       "control_keys": "rs",
-      "assertion": "session::wiring::sub::tests::late_binding",
-      "reason": "receipt provenance after reentry",
+      "assertion": "session::wiring::sub::tests::native_receipt_clock",
+      "reason": "replace final native read with later validation-path time",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "session::wiring::sub::tests::late_binding",
-        "input_or_action": "receipt provenance after reentry",
+        "witness": "session::wiring::sub::tests::native_receipt_clock",
+        "input_or_action": "replace final native read with later validation-path time",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1180,7 +1180,7 @@
     {
       "id": "w3_retire",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 107,
+      "line": 109,
       "matches": 1,
       "occurrence": 0,
       "before": "!*l.drained_io.borrow()",
@@ -1205,7 +1205,7 @@
     {
       "id": "w3_join_once",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 120,
+      "line": 123,
       "matches": 1,
       "occurrence": 0,
       "before": "s.retired=true;",
@@ -1230,11 +1230,11 @@
     {
       "id": "w3_fifo",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 214,
+      "line": 232,
       "matches": 1,
       "occurrence": 0,
-      "before": "group.write(Bytes::copy_from_slice(&record))?;",
-      "after": "let _=group.write(Bytes::copy_from_slice(&record));",
+      "before": "        write?;",
+      "after": "        let _=write;",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::fifo_commit_only",
       "reason": "commit only a successful PUBLISH FIFO write",
@@ -1255,7 +1255,7 @@
     {
       "id": "w3_callback",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 217,
+      "line": 235,
       "matches": 1,
       "occurrence": 0,
       "before": "commit(order);",
@@ -1280,7 +1280,7 @@
     {
       "id": "w3_readback",
       "path": "moq-transport/src/session/wiring/sub/setup.rs",
-      "line": 88,
+      "line": 93,
       "matches": 1,
       "occurrence": 0,
       "before": "setup.bindings==expected",
@@ -1305,7 +1305,7 @@
     {
       "id": "w3_namespace",
       "path": "moq-transport/src/session/wiring/sub/setup.rs",
-      "line": 49,
+      "line": 54,
       "matches": 1,
       "occurrence": 0,
       "before": "Message::RequestOk(m)=>setup.namespace.insert(m.id)",
@@ -1330,7 +1330,7 @@
     {
       "id": "w3_physical",
       "path": "moq-transport/src/session/wiring/sub/setup.rs",
-      "line": 48,
+      "line": 53,
       "matches": 1,
       "occurrence": 0,
       "before": "Message::PublishOk(m)=>setup.report.insert(m.id)",
@@ -1355,7 +1355,7 @@
     {
       "id": "w3_visible",
       "path": "moq-transport/src/session/subscriber.rs",
-      "line": 1440,
+      "line": 1445,
       "matches": 1,
       "occurrence": 0,
       "before": "l.barrier_read(subgroup_header.track_alias,subgroup_header.group_id,false);",
@@ -1380,7 +1380,7 @@
     {
       "id": "w3_partial",
       "path": "moq-transport/src/session/subscriber.rs",
-      "line": 1489,
+      "line": 1494,
       "matches": 1,
       "occurrence": 0,
       "before": "else if !chunk.is_empty(){l.barrier_read",
@@ -1405,7 +1405,7 @@
     {
       "id": "w3_prefix",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 259,
+      "line": 282,
       "matches": 1,
       "occurrence": 0,
       "before": "self.before_prefix(out.key).await?;",
@@ -1455,7 +1455,7 @@
     {
       "id": "w3_poll_span",
       "path": "moq-transport/src/session/wiring/output.rs",
-      "line": 108,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "\"accepted\":if stage==Stage::Open{0}else{accepted}",
@@ -1480,7 +1480,7 @@
     {
       "id": "w3_setup_stage",
       "path": "moq-transport/src/session/wiring/sub/setup.rs",
-      "line": 43,
+      "line": 48,
       "matches": 1,
       "occurrence": 0,
       "before": "if !matches!(stage,\"encoded\"|\"decoded\"){return;}",
@@ -1505,7 +1505,7 @@
     {
       "id": "w3_refresh",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 235,
+      "line": 255,
       "matches": 1,
       "occurrence": 0,
       "before": "\"high\":location(track.high())",
@@ -1530,7 +1530,7 @@
     {
       "id": "w3_body",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 226,
+      "line": 246,
       "matches": 1,
       "occurrence": 0,
       "before": "obj.write(body)?;",
@@ -1555,7 +1555,7 @@
     {
       "id": "w3_sequence",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 83,
+      "line": 84,
       "matches": 1,
       "occurrence": 0,
       "before": "self.sequence+=1;",
@@ -1580,7 +1580,7 @@
     {
       "id": "w3_control_id",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 89,
+      "line": 92,
       "matches": 1,
       "occurrence": 0,
       "before": "track_name:track.name.clone(),params",
@@ -1605,7 +1605,7 @@
     {
       "id": "w3_fresh",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 93,
+      "line": 95,
       "matches": 1,
       "occurrence": 0,
       "before": "s.viewer.active.insert(tier,id);",
@@ -1630,7 +1630,7 @@
     {
       "id": "w3_ordered",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 81,
+      "line": 82,
       "matches": 1,
       "occurrence": 0,
       "before": "if at_us<self.last_us",
@@ -1655,7 +1655,7 @@
     {
       "id": "w3_port",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 119,
+      "line": 157,
       "matches": 1,
       "occurrence": 0,
       "before": "apply(s.stamp(self)?)",
@@ -1680,7 +1680,7 @@
     {
       "id": "w3_wait_refs",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 70,
+      "line": 72,
       "matches": 1,
       "occurrence": 0,
       "before": "self.waiting.len()>=160",
@@ -1705,7 +1705,7 @@
     {
       "id": "w3_wait_bytes",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 70,
+      "line": 72,
       "matches": 1,
       "occurrence": 0,
       "before": "self.waiting_bytes+n>2*1024*1024",
@@ -1730,19 +1730,19 @@
     {
       "id": "w3_wait_expiry",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 91,
+      "line": 92,
       "matches": 1,
       "occurrence": 0,
-      "before": "self.unwait(l,key,\"expired\",order);",
-      "after": "self.unwait(l,key,\"activated\",order);",
+      "before": "if order.at_us<=g(l.t0(),key.0)+150_000",
+      "after": "if order.at_us<=g(l.t0(),key.0)+150_001",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::prejoin_capacity",
-      "reason": "late join releases only expired waits",
+      "reason": "defer release at the first microsecond after inclusive J",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "session::wiring::sub::tests::prejoin_capacity",
-        "input_or_action": "late join releases only expired waits",
+        "input_or_action": "defer release at the first microsecond after inclusive J",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1755,7 +1755,7 @@
     {
       "id": "w3_wait_fence",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 158,
+      "line": 167,
       "matches": 1,
       "occurrence": 0,
       "before": "for key in waiting {r.unwait(l,key,\"fenced\",order);}",
@@ -1780,7 +1780,7 @@
     {
       "id": "w3_wait_join",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 263,
+      "line": 287,
       "matches": 1,
       "occurrence": 0,
       "before": "for t in cyclic(i) {s.relay.unwait(self,(i,t),\"activated\",order);}",
@@ -1805,7 +1805,7 @@
     {
       "id": "w3_full_store",
       "path": "moq-transport/src/session/wiring/sub/relay.rs",
-      "line": 130,
+      "line": 132,
       "matches": 1,
       "occurrence": 0,
       "before": "r.jobs.len()>=11816",
@@ -1830,7 +1830,7 @@
     {
       "id": "w3_tick_reset",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 190,
+      "line": 228,
       "matches": 1,
       "occurrence": 0,
       "before": "!self.rx.lock().unwrap().get(&0).is_some_and(|tick|tick.life.ids.contains(&raw))",
@@ -1855,19 +1855,19 @@
     {
       "id": "w3_fifo_owner",
       "path": "moq-transport/src/session/wiring/sub/setup.rs",
-      "line": 40,
+      "line": 45,
       "matches": 1,
       "occurrence": 0,
-      "before": "Arc::ptr_eq(&t,track)",
-      "after": "t.name==track.name",
+      "before": "group.owns_fifo(fifo)",
+      "after": "true",
       "control_keys": "rs",
-      "assertion": "session::wiring::sub::tests::wire_session",
-      "reason": "successful FIFO write belongs to the accepted report track",
+      "assertion": "session::wiring::sub::tests::detached_report",
+      "reason": "reject independent same-metadata queue before reservation",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "session::wiring::sub::tests::wire_session",
-        "input_or_action": "successful FIFO write belongs to the accepted report track",
+        "witness": "session::wiring::sub::tests::detached_report",
+        "input_or_action": "reject independent same-metadata queue before reservation",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1880,7 +1880,7 @@
     {
       "id": "w3_sub_route",
       "path": "moq-transport/src/session/mod.rs",
-      "line": 1023,
+      "line": 1027,
       "matches": 1,
       "occurrence": 0,
       "before": "l.install_sub(m)",
@@ -1904,20 +1904,20 @@
     },
     {
       "id": "w3_task_join",
-      "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 177,
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 587,
       "matches": 1,
       "occurrence": 0,
-      "before": "*live-=1;",
-      "after": "*live-=0;",
+      "before": "        self.abort_all();\n        self.permits.clear();",
+      "after": "        self.permits.clear();\n        self.abort_all();",
       "control_keys": "rs",
-      "assertion": "session::wiring::sub::tests::identity_and_task_limits",
-      "reason": "return the task slot when its owner joins",
+      "assertion": "session::wiring::sub::tests::supervisor_lifetime",
+      "reason": "reuse permits before supervisor cancellation joins",
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
-        "witness": "session::wiring::sub::tests::identity_and_task_limits",
-        "input_or_action": "return the task slot when its owner joins",
+        "witness": "session::wiring::sub::tests::supervisor_lifetime",
+        "input_or_action": "reuse permits before supervisor cancellation joins",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -1930,7 +1930,7 @@
     {
       "id": "w3_incarnation",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 258,
+      "line": 288,
       "matches": 1,
       "occurrence": 0,
       "before": "id as usize+1",
@@ -1955,7 +1955,7 @@
     {
       "id": "w3_prebind",
       "path": "moq-transport/src/session/wiring/sub/viewer.rs",
-      "line": 63,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "if i==0 && desired.len()!=8",
@@ -2005,7 +2005,7 @@
     {
       "id": "w3_dupe",
       "path": "moq-transport/src/session/wiring.rs",
-      "line": 137,
+      "line": 143,
       "matches": 1,
       "occurrence": 0,
       "before": "self.dynamic().is_some() && store.0.contains(&key)",
@@ -2018,6 +2018,1356 @@
         "check_class": "engineering_acceptance",
         "witness": "session::wiring::sub::tests::late_binding",
         "input_or_action": "emit duplicate logical visual independently of authorization",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fifo_provenance",
+      "path": "moq-transport/src/serve/subgroup.rs",
+      "line": 390,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fifo.ptr_eq(&Arc::downgrade(id))",
+      "after": "!fifo.ptr_eq(&Arc::downgrade(id))",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::detached_report",
+      "reason": "check accepted publication capability",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::detached_report",
+        "input_or_action": "check accepted publication capability",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fifo_pass",
+      "path": "moq-transport/src/serve/track.rs",
+      "line": 134,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "writer.with_fifo(state.fifo.clone())",
+      "after": "writer.with_fifo(Arc::new(()))",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::detached_report",
+      "reason": "carry identity from accepted track state",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::detached_report",
+        "input_or_action": "carry identity from accepted track state",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fifo_group",
+      "path": "moq-transport/src/serve/subgroup.rs",
+      "line": 156,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.fifo.clone()",
+      "after": "None",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::detached_report",
+      "reason": "propagate queue to report subgroup",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::detached_report",
+        "input_or_action": "propagate queue to report subgroup",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fifo_bind",
+      "path": "moq-transport/src/session/wiring/sub/setup.rs",
+      "line": 37,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "fifo=Some(reader.fifo())",
+      "after": "fifo=None",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::detached_report",
+      "reason": "store accepted reader identity",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::detached_report",
+        "input_or_action": "store accepted reader identity",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fifo_publication",
+      "path": "moq-transport/src/session/publisher.rs",
+      "line": 464,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "link.bind_report(request_id,&track)?",
+      "after": "link.bind(request_id,&track.info,false,true)?",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "actual PUBLISH binds report queue",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "actual PUBLISH binds report queue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_latch_clock",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 288,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.admit(self,(i,t),order.at_us,&mut clock)?",
+      "after": "s.admit(self,(i,t),self.now(),&mut clock)?",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::last_prerequisite_clock",
+      "reason": "latch order survives wait-release observations",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::last_prerequisite_clock",
+        "input_or_action": "latch order survives wait-release observations",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_install_clock",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 212,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "s.admit(self,(i,tier),order.at_us,&mut clock)?",
+      "after": "s.admit(self,(i,tier),self.now(),&mut clock)?",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::last_prerequisite_clock",
+      "reason": "install at D survives recorder delay",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::last_prerequisite_clock",
+        "input_or_action": "install at D survives recorder delay",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_validate_clock",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 263,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let result=s.admit(self,key,order.at_us,&mut clock);\n        self.event(publication);",
+      "after": "self.event(publication);\n        let result=s.admit(self,key,self.now(),&mut clock);",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::last_prerequisite_clock",
+      "reason": "second clock after validation sinks erases D",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::last_prerequisite_clock",
+        "input_or_action": "second clock after validation sinks erases D",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_revoke_gate",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 170,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.revoke_sub(cause);",
+      "after": "self.revoke_binding();",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::revoke_order",
+      "reason": "first withdrawal fences readers and wakes in-flight jobs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::revoke_order",
+        "input_or_action": "first withdrawal fences readers and wakes in-flight jobs",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_revoke_bit",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 389,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if revoke{self.revoke_binding();}",
+      "after": "if false{self.revoke_binding();}",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::revoke_order",
+      "reason": "readiness bit and gate withdraw together",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::revoke_order",
+        "input_or_action": "readiness bit and gate withdraw together",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_revoke_sequence",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 395,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"revoke\",\"cause\":cause,\"order\":order",
+      "after": "\"kind\":\"revoke\",\"cause\":cause,\"order\":null",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::revoke_order",
+      "reason": "source order for first revocation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::revoke_order",
+        "input_or_action": "source order for first revocation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_removal_once",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 221,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "std::mem::replace(&mut reader.removed,true)",
+      "after": "std::mem::replace(&mut reader.removed,false)",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::delayed_controls",
+      "reason": "separate first control from first fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::delayed_controls",
+        "input_or_action": "separate first control from first fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_removal_fence",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 223,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if prior.is_some(){reader.opens}",
+      "after": "if prior.is_some(){return Err(SessionError::Duplicate);}",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::delayed_controls",
+      "reason": "first delayed removal drains",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::delayed_controls",
+        "input_or_action": "first delayed removal drains",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_removal_count",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 165,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "reader.opens=count;",
+      "after": "reader.opens=0;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::delayed_controls",
+      "reason": "preserve actual open count through fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::delayed_controls",
+        "input_or_action": "preserve actual open count through fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_removal_evidence",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 224,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"sub_removal\"",
+      "after": "\"kind\":\"missing_removal\"",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::delayed_controls",
+      "reason": "record delayed removal and prior fence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::delayed_controls",
+        "input_or_action": "record delayed removal and prior fence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_done_retired",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 138,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let retired=s.retired;",
+      "after": "if s.retired{return Err(SessionError::Duplicate);} let retired=false;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::delayed_controls",
+      "reason": "audit first Done after retirement",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::delayed_controls",
+        "input_or_action": "audit first Done after retirement",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_done_count",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 119,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "entry.observed=r.life.ids.len() as u64;",
+      "after": "entry.observed=0;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::retired_count",
+      "reason": "retain decoded stream count",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::retired_count",
+        "input_or_action": "retain decoded stream count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_done_conflict",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 159,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "|(n,_)|n<observed",
+      "after": "|(n,_)|n<0",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::retired_count",
+      "reason": "reject undersized retired count",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::retired_count",
+        "input_or_action": "reject undersized retired count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_done_first",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 147,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "entry.done=done;",
+      "after": "entry.done=None;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::retired_count",
+      "reason": "retain first declaration on conflict",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::retired_count",
+        "input_or_action": "retain first declaration on conflict",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_startup",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 564,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "names.into_iter().map(|name|l.task_permit(name))",
+      "after": "names.into_iter().take(6).map(|name|l.task_permit(name))",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::supervisor_lifetime",
+      "reason": "reserve complete set before starting children",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::supervisor_lifetime",
+        "input_or_action": "reserve complete set before starting children",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_join_row",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 581,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"kind\":\"io_join\",\"work\":work,\"inline\":true",
+      "after": "\"kind\":\"missed_join\",\"work\":work,\"inline\":true",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::supervisor_lifetime",
+      "reason": "account for every inline child at cancellation",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::supervisor_lifetime",
+        "input_or_action": "account for every inline child at cancellation",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_setup_loss",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 230,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if lost_setup {self.revoke",
+      "after": "if false {self.revoke",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::binding_loss",
+      "reason": "revoke armed setup before terminal reporting",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::binding_loss",
+        "input_or_action": "revoke armed setup before terminal reporting",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_setup_visual",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 225,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "Message::PublishDone(d)=>self.dynamic().is_none() || d.id<=self.report_alias()",
+      "after": "Message::PublishDone(d)=>d.id==self.report_alias()",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::binding_loss",
+      "reason": "include prebound visual terminals",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::binding_loss",
+        "input_or_action": "include prebound visual terminals",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_setup_after",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 224,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "o.at_us<self.drain-17_000_000",
+      "after": "o.at_us<self.drain",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::binding_loss",
+      "reason": "healthy production end remains local",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::binding_loss",
+        "input_or_action": "healthy production end remains local",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_claim",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 341,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if !s.relay.permitted(id,key){return Err",
+      "after": "if false{return Err",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::withdrawal_before_claim",
+      "reason": "ordered meter claim after dequeue",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::withdrawal_before_claim",
+        "input_or_action": "ordered meter claim after dequeue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_stop_code",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 168,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "serve::ServeError::Closed(code.into_inner()).into()",
+      "after": "serve::ServeError::Closed(0).into()",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::stopped_writer_sibling",
+      "reason": "retain peer stop code",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::stopped_writer_sibling",
+        "input_or_action": "retain peer stop code",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_scope",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 367,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if stop.is_some(){return Ok(());}",
+      "after": "if stop.is_some(){return Err(SessionError::Internal);}",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::stopped_writer_sibling",
+      "reason": "peer stop scoped without session error",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::stopped_writer_sibling",
+        "input_or_action": "peer stop scoped without session error",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_accounting",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 360,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if withdrawn && matches!(error,SessionError::Serve(serve::ServeError::Cancel))",
+      "after": "if withdrawn",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::accounting_race",
+      "reason": "do not reclassify meter failure during withdrawal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::accounting_race",
+        "input_or_action": "do not reclassify meter failure during withdrawal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_writer_cause",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 366,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"class\":error_class(error),\"error\":error.to_string()",
+      "after": "\"class\":\"unknown\",\"error\":error.to_string()",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::accounting_race",
+      "reason": "preserve genuine integrity fault",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::accounting_race",
+        "input_or_action": "preserve genuine integrity fault",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_stamp",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 237,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"order\"]=json!(o)",
+      "after": "row[\"order\"]=json!(0)",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "control stages share endpoint clock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "control stages share endpoint clock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_allocate",
+      "path": "moq-transport/src/session/request_id.rs",
+      "line": 153,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "row[\"order\"]=serde_json::json!(o)",
+      "after": "row[\"order\"]=serde_json::json!(0)",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "capture allocation order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "capture allocation order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_enqueued",
+      "path": "moq-transport/src/session/request_id.rs",
+      "line": 142,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "result.map(|_|order).map_err",
+      "after": "result.map(|_|order.map(|o|super::wiring::sub::Order{seq:o.seq+1,..o})).map_err",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "viewer references actual enqueue order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "viewer references actual enqueue order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_dequeue",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "line": 131,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.control_at(\"dequeue\",m,order)",
+      "after": "self.control_at(\"dequeue\",m,None)",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "dequeue captured at successful pop",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "dequeue captured at successful pop",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_decode",
+      "path": "moq-transport/src/session/mod.rs",
+      "line": 975,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "l.control(\"decoded\",&msg);",
+      "after": "l.control_at(\"decoded\",&msg,None);",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "decode order before route",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "decode order before route",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_remove",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 81,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"id\":id,\"order\":enqueue",
+      "after": "\"id\":id,\"order\":order",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "old request points to removal enqueue",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "old request points to removal enqueue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_add",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 99,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"start\":p.start,\"order\":enqueue",
+      "after": "\"start\":p.start,\"order\":order",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "new request points to add enqueue",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "new request points to add enqueue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fin_source",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 310,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.sub_poll(alias,key,None,|order,_|out.finish(Some(order)))?",
+      "after": "self.sub_poll(alias,key,None,|order,_|out.finish(None))?",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "permission order reaches FIN",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "permission order reaches FIN",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_fin_end",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 192,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.terminal_span(\"Finish\",order,end,id",
+      "after": "self.terminal_span(\"Finish\",order,order.unwrap().at_us,id",
+      "control_keys": "rs",
+      "assertion": "session::wiring::output::terminal_source_clock",
+      "reason": "capture FIN return including physical crossing",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::output::terminal_source_clock",
+        "input_or_action": "capture FIN return including physical crossing",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_reset_end",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 56,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.terminal_span(\"Reset\",order,end,s.id()",
+      "after": "self.terminal_span(\"Reset\",order,issued,s.id()",
+      "control_keys": "rs",
+      "assertion": "session::wiring::output::terminal_source_clock",
+      "reason": "capture reset return including physical crossing",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::output::terminal_source_clock",
+        "input_or_action": "capture reset return including physical crossing",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_terminal_cross",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 70,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "order.at_us<=self.link.drain && end>self.link.drain",
+      "after": "end>=self.link.drain",
+      "control_keys": "rs",
+      "assertion": "session::wiring::output::terminal_source_clock",
+      "reason": "inclusive D does not itself cross",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::output::terminal_source_clock",
+        "input_or_action": "inclusive D does not itself cross",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_terminal_span",
+      "path": "moq-transport/src/session/wiring/output.rs",
+      "line": 71,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "\"stream\":stream,\"cursor\":self.offset,\"offered\":0",
+      "after": "\"stream\":stream,\"cursor\":0,\"offered\":0",
+      "control_keys": "rs",
+      "assertion": "session::wiring::output::terminal_source_clock",
+      "reason": "terminal stream cursor evidence",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::output::terminal_source_clock",
+        "input_or_action": "terminal stream cursor evidence",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_refuse_register",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 57,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if self.refused{return Err",
+      "after": "if false{return Err",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::refusal_race",
+      "reason": "reject stale lookup at stream registration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::refusal_race",
+        "input_or_action": "reject stale lookup at stream registration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_refuse_validation",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 200,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if entry.response==Some(false) || s.retired",
+      "after": "if s.retired",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::refusal_race",
+      "reason": "no attestation on conflicting refusal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::refusal_race",
+        "input_or_action": "no attestation on conflicting refusal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_refuse_streams",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 162,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "answer==Some(false) && observed!=0",
+      "after": "false && observed!=0",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::refusal_race",
+      "reason": "reject refusal after stream registration",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::refusal_race",
+        "input_or_action": "reject refusal after stream registration",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_pump",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 411,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if !writing.is_empty()=>keep_error(&mut first,res)",
+      "after": "if !writing.is_empty()=>res?",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::pump_retains_integrity",
+      "reason": "keep faults until drain while unrelated work progresses",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::pump_retains_integrity",
+        "input_or_action": "keep faults until drain while unrelated work progresses",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_rollback",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 142,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.jobs.remove(&(id,i));",
+      "after": "let _=id;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::relay::rejected_offer",
+      "reason": "undo failed meter reservation before dispatch",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::relay::rejected_offer",
+        "input_or_action": "undo failed meter reservation before dispatch",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_attestation_clock",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 205,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let validated=self.now();",
+      "after": "let validated=self.now();let read=validated;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::native_receipt_clock",
+      "reason": "do not replace final read by attestation time",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::native_receipt_clock",
+        "input_or_action": "do not replace final read by attestation time",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_notified",
+      "path": "moq-transport/src/session/publisher.rs",
+      "line": 976,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "&msg,order);}",
+      "after": "&msg,None);}",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "capture notified OK insertion before waiting for dequeue",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "capture notified OK insertion before waiting for dequeue",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_sent",
+      "path": "moq-transport/src/session/mod.rs",
+      "line": 938,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "l.encoded(&msg,encoded.is_ok());",
+      "after": "l.control_at(\"encoded\",&msg,None);",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "capture sent control source order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "capture sent control source order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_fifo",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 233,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let order=order.ok_or(SessionError::Internal)?;",
+      "after": "let order=Order{seq:u64::MAX,at_us:self.now()};",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::wire_session",
+      "reason": "local report commit shares the control order",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::wire_session",
+        "input_or_action": "local report commit shares the control order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_control_admit_time",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 129,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "let order=clock.next(at)?;\n        if order.at_us>l.drain",
+      "after": "let order=clock.next(l.now())?;\n        if order.at_us>l.drain",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::last_prerequisite_clock",
+      "reason": "use prerequisite time for actual admission",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::last_prerequisite_clock",
+        "input_or_action": "use prerequisite time for actual admission",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_revoke_wake",
+      "path": "moq-transport/src/session/wiring/sub/relay.rs",
+      "line": 172,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "if let Some(w)=job.waker.take(){w.wake();}",
+      "after": "if let Some(_w)=job.waker.take(){}",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::revoke_order",
+      "reason": "wake leased pending poll at ordered withdrawal",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::revoke_order",
+        "input_or_action": "wake leased pending poll at ordered withdrawal",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_reader_refusal",
+      "path": "moq-transport/src/session/wiring/sub/viewer.rs",
+      "line": 154,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "r.life.refused=true;",
+      "after": "r.life.refused=false;",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::refusal_race",
+      "reason": "publish rejection under registration lock",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::refusal_race",
+        "input_or_action": "publish rejection under registration lock",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      }
+    },
+    {
+      "id": "w3_task_inline",
+      "path": "moq-transport/src/session/wiring.rs",
+      "line": 570,
+      "matches": 1,
+      "occurrence": 0,
+      "before": "self.children.push(Box::pin(work));",
+      "after": "self.spawned.spawn(work);",
+      "control_keys": "rs",
+      "assertion": "session::wiring::sub::tests::supervisor_lifetime",
+      "reason": "keep supervisor-owned futures until cancellation completes",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::supervisor_lifetime",
+        "input_or_action": "keep supervisor-owned futures until cancellation completes",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
