@@ -198,25 +198,25 @@ class Dispatch(unittest.TestCase):
         phase, masks, _ = truth()
         rows = read_table()
         occ = [sum(1<<t for t,p in enumerate(rows[(phase+i)%15]) if p[0]) for i in range(420)]
-        def exercise(v, raw):
+        def exercise(v, raw, substitutions=0):
             events = [report(v,j,b,T0+g(j)+1,T0+g(j)+2) for j,b in enumerate(raw)]
-            # One late wake after all commits must reconstruct all 420 historical cuts.
             events.append(dict(at=T0+g(419)+150001))
             script = dict(mode="Decisions",run=RUN,viewer=v,t0=T0,rows=occ,events=events,
                           scope=dict(kind="episode", covered=True))
             result = run(script)["snapshots"]
             self.assertEqual(len(result),420)
-            self.assertEqual(audit_snapshots(script,result),[])
+            self.assertEqual(audit_snapshots(script,result), ["report_truth"]*substitutions)
             return result
         slow = exercise(0,masks[0])
-        for v in (1,2):
+        for v in (1, 2):
             exercise(v, masks[v])
-        changed = exercise(0,masks[0][:80]+masks[0][80:][::-1])
+        permuted = masks[0][:80]+masks[0][80:][::-1]
+        changed = exercise(0, permuted, sum(a != b for a,b in zip(masks[0], permuted)))
         self.assertEqual(slow[:83],changed[:83])
         self.assertNotEqual(slow[83:],changed[83:])
         # C03 changes only v0's suffix in a shared three-viewer run.
         original = run(catalogue(rows, phase, masks))["viewers"]
-        alternate = [masks[0][:80]+masks[0][80:][::-1], masks[1], masks[2]]
+        alternate = [permuted, masks[1], masks[2]]
         other = run(catalogue(rows, phase, alternate))["viewers"]
         self.assertEqual(len(original), 3)
         self.assertEqual(sum(len(log["snapshots"]) for log in original[1:]), 840)

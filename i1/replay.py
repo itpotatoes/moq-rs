@@ -3,6 +3,7 @@ from collections import Counter
 
 from i1.gate_replay import Source, ViewerReplay, reconcile, tier
 from i1.common import D, TIMELY, g
+from i1.report_audit import projection_matches, report_faults
 
 
 def ages(t0, count, j, generation, read, commit, i=None, freeze=None, activation=None,
@@ -163,6 +164,8 @@ def decision_versions(script, records):
     first, flags = history(events, run, v, t0, len(rows))
     scope = script.get("scope", {})
     covered = scope.get("covered") is True and scope.get("kind") in ("episode", "fixture")
+    if scope.get("kind") == "episode":
+        flags.extend(report_faults((e["report"] for e in events if "report" in e), run, v))
     count = len(rows)
     if scope.get("kind") == "fixture":
         count = scope.get("count", 0)
@@ -378,6 +381,8 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     flags = []
     if journal is not None and not journal_opportunities(journal, ledger, planned):
         flags.append("journal_opportunities")
+    if journal is not None and not projection_matches(journal, run):
+        flags.append("journal_truth")
     scope = script.get("scope", {})
     covered = scope.get("kind") == "episode" and scope.get("covered") is True
     if (script["run"], script["t0"]) != (run, t0):
@@ -389,6 +394,7 @@ def audit_catalogue(ledger, table, phase, script, observed, *, journal=None):
     if len(logs) != 3 or len(script["reports"]) != 3:
         return flags + ["unknown_coverage"]
     for v, log in enumerate(logs):
+        flags.extend(report_faults(script["reports"][v], run, v))
         events = [dict(report=r, at=t0+g(i)+2) for i,r in enumerate(script["reports"][v])]
         first, errors = history(events, run, v, t0, 420)
         flags.extend(errors)
