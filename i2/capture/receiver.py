@@ -1,0 +1,259 @@
+"""C2 receiver evidence, independent of sending, policy and ACKs.
+
+W3 supplies decoded object boundaries (end-exclusive absolute raw offsets).
+A raw read may contain multiple objects. Completion uses the first read reaching
+the end of the declared body, even when parsing or validation finishes later.
+"""
+from dataclasses import dataclass
+
+from i1.common import digest, encode, integer, require
+from i2 import schema as c
+
+
+@dataclass(frozen=True)
+class Frame:
+    work: c.PhysicalKey
+    stream: int
+    start: int
+    size: int
+
+
+@dataclass(frozen=True)
+class Fence:
+    armed: int
+    through: int
+    attempted_io: int
+    streams: tuple  # (raw id, final cursor) from W3 terminal inventory
+    completed: int
+    validated: int
+    clock_verified: bool
+    # Resolved by W5 against actual endpoint shutdown, join and terminal events.
+    terminal: c.Ref | None = None
+    irreversible_us: int | None = None
+    settled: c.Ref | None = None
+    settled_us: int | None = None
+    ingress_through: int | None = None
+
+
+def _hash(rows):
+    return digest(encode([[ref.as_dict(), at, r.as_dict()] for ref, at, r in rows]))
+
+
+def raw(session, direction, x, binding=None):
+    """Expand the W4 native reader observation with its original return time."""
+    r = c.RawIO(c.RawStream(session, direction, x["stream"]), x["io_seq"], x["action"],
+                x["cursor"], x["length"], binding, x["result"])
+    return integer(x["actual"]), r
+
+
+class Receiver:
+    """One endpoint data direction. Incomplete proof never creates a negative."""
+    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings):
+        self.session, self.direction, self.header = session, direction, expected_header
+        self.fence = f = fence
+        self.errors = set()
+        self.positive = {}
+        self.bindings = set(bindings)
+        require(expected_header.run == session.run and all(
+            b.session == session and b.data_direction == direction for b in self.bindings),
+            "receiver binding scope")
+        require(integer(f.armed) <= integer(f.through), "receiver interval")
+        self.ingress = f.through if f.ingress_through is None else integer(f.ingress_through, f.armed, f.through)
+        rows = tuple(rows)
+        if seal is None or seal.header != expected_header or seal.through_us < f.through:
+            self.errors.add("seal")
+        else:
+            try:
+                if not seal.verify(rows):
+                    self.errors.add("loss")
+            except ValueError:
+                self.errors.add("journal")
+        io, bodies, validations = [], [], []
+        for e in rows:
+            if e.header != expected_header:
+                self.errors.add("foreign")
+                continue
+            r = e.record
+            if isinstance(r, c.RawIO):
+                raw_stream, target = r.raw, io
+            elif isinstance(r, c.ReceiveComplete):
+                raw_stream, target = r.raw, bodies
+            elif isinstance(r, c.Validation):
+                b = r.receipt.work.binding
+                raw_stream = c.RawStream(b.session, b.data_direction, r.receipt.stream)
+                target = validations
+            else:
+                continue
+            if (raw_stream.session, raw_stream.direction) != (session, direction):
+                continue
+            upper = f.through if isinstance(r, c.Validation) else self.ingress
+            if not f.armed <= e.at_us <= upper:
+                self.errors.add("clock")
+            target.append((c.Ref(expected_header.role, e.seq), e.at_us, r))
+
+        self.inventory = (_hash(io), _hash(bodies), _hash(validations))
+        self.persisted = len(io)
+        require(integer(f.attempted_io) >= self.persisted, "inverted IO counts")
+        if (len(io), len(bodies), len(validations)) != (f.attempted_io, f.completed, f.validated):
+            self.errors.add("counts")
+        reads, cursors, ended, last, bindings_by_id = {}, {}, set(), {}, {}
+        ambiguous = set()
+        for i, (ref, at, r) in enumerate(io, 1):
+            sid = r.raw.stream
+            if (i != r.io_seq or at < last.get(sid, 0) or sid in ended or
+                    sid % 4 != (3 if direction == "relay_to_viewer" else 2)):
+                self.errors.add("raw order")
+            last[sid] = at
+            if r.binding is not None:
+                if r.binding not in self.bindings or bindings_by_id.setdefault(sid, r.binding) != r.binding:
+                    self.errors.add("alias")
+                    ambiguous.add(sid)
+            if r.action == "accept":
+                if sid in cursors or r.cursor_B or r.length_B:
+                    self.errors.add("accept")
+                cursors[sid] = 0
+                continue
+            if cursors.get(sid) != r.cursor_B:
+                self.errors.add("cursor")
+            if r.action in ("reset", "abort", "eof"):
+                if r.length_B:
+                    self.errors.add("terminal cursor")
+                ended.add(sid)
+            elif not r.length_B:
+                self.errors.add("empty read")
+            else:
+                reads[ref] = (sid, at, r.cursor_B, r.cursor_B+r.length_B)
+                cursors[sid] = r.cursor_B+r.length_B
+        if (set(cursors) != ended or len(f.streams) != len(cursors) or
+                dict(f.streams) != cursors):
+            self.errors.add("terminal inventory")
+
+        # The independent declared-object inventory includes partial suffixes.
+        declared, ends = {}, {}
+        for x in frames:
+            b, sid = x.work.binding, x.stream
+            key = sid, x.work.location
+            if (b not in self.bindings or x.work.logical.slot_id != expected_header.slot_id or
+                    key in declared or sid not in cursors or x.start < ends.get(sid, 0) or
+                    x.start > cursors.get(sid, -1) or bindings_by_id.setdefault(sid, b) != b):
+                self.errors.add("declaration")
+                ambiguous.add(sid)
+            ends[sid] = integer(x.start)+integer(x.size, 1, 262144)
+            if ends[sid] <= cursors.get(sid, -1):
+                declared[key] = x
+        # A zero-byte pre-alias failure cannot conceal a complete object.
+        # Any unexplained nonempty stream needs independent framing evidence.
+        if any(cursor > ends.get(sid, 0) for sid, cursor in cursors.items()):
+            self.errors.add("unparsed bytes")
+        complete = {}
+        for ref, at, r in bodies:
+            sid = r.raw.stream
+            x = declared.pop((sid, r.location), None)
+            q = reads.get(r.last_read)
+            if (not x or not q or q[:2] != (sid, at) or x.size != r.length_B or
+                    not q[2] < x.start+x.size <= q[3]):
+                self.errors.add("last raw read")
+                continue
+            complete[ref] = c.ReceiptRef(x.work, sid, ref, at)
+        if declared:
+            self.errors.add("missing completion")
+        for ref, at, v in validations:
+            r = v.receipt
+            if complete.get(r.complete) != r:
+                self.errors.add("validation binding")
+                continue
+            complete.pop(r.complete)
+            if v.valid and r.stream not in ambiguous and f.clock_verified:
+                self.positive.setdefault(r.work.logical, []).append(r)
+        if complete:
+            self.errors.add("missing validation")
+        if f.clock_verified is not True:
+            self.errors.add("clock")
+        self.irreversible = (f.terminal is not None and f.settled is not None and
+                             f.terminal != f.settled and f.irreversible_us is not None and
+                             f.settled_us is not None and f.armed <= f.irreversible_us <=
+                             f.settled_us <= f.through and
+                             all(at <= f.irreversible_us for _, at, r in io if r.action == "accept") and
+                             all(at <= f.settled_us for _, at, _ in io+bodies+validations))
+        if any(x is not None for x in (f.terminal, f.irreversible_us, f.settled, f.settled_us)) and not self.irreversible:
+            self.errors.add("terminal proof")
+
+    def horizon(self, schedule, timeline, name):
+        key, f = schedule.key, self.fence
+        cutoff = {"deadline": schedule.deadline_us, "O": timeline.observation_us, "D": timeline.drain_us}[name]
+        require(key.slot_id == self.header.slot_id and timeline.fixture == self.header.fixture
+                and key.media != "picture" and schedule.t0_us == timeline.t0_us and
+                (0 if key.viewer is None else key.viewer+1) == self.session.connection and
+                (key.media == "report") == (self.direction == "viewer_to_relay") and
+                schedule.scheduled_us < timeline.observation_us-700000, "receiver opportunity")
+        ok = (not self.errors and bool(self.bindings) and f.armed <= schedule.scheduled_us and
+              (self.ingress >= cutoff or self.irreversible))
+        coverage = c.Coverage(self.session, self.header.role, name, f.armed, self.ingress,
+                              f.attempted_io, self.persisted,
+                              *self.inventory, f.terminal, f.settled, f.clock_verified,
+                              ok, self.irreversible)
+        hits = sorted(self.positive.get(key, ()), key=lambda r: r.complete_us)
+        return coverage, tuple(hits), ("present" if hits and hits[0].complete_us <= cutoff
+                                      else "missing" if ok else "unknown")
+
+def native_fence(role, rows, seal, disposal=None):
+    """Join W3's IO task and terminal cursors to W4's independent raw hooks.
+
+    rows are (seq, at, kind, fields) for one verified local session. The
+    accepting task's end bounds ingress, even when sealing happens much later.
+    A verified disposal can close an earlier irreversible connection terminal.
+    """
+    one, accepts, cursors, starts, spans = {}, {}, {}, {}, {}
+    submitted, returned = [], []
+    for seq, at, kind, x in rows:
+        if kind in ("io_start", "io_end") and x["work"] != "uni":
+            continue
+        if kind in ("i2_arm", "io_start", "io_end", "i2_ingress_end",
+                    "receiver_inventory", "connection_end"):
+            require(kind not in one, "duplicate endpoint boundary")
+            one[kind] = seq, at, x
+        elif kind == "raw_accept":
+            require(x["stream"] not in accepts, "duplicate raw accept")
+            accepts[x["stream"]] = at
+        elif kind == "input_span" and x["stream"] is not None:
+            submitted.append((x["stream"], x["cursor"], x["read_at"], x["read"] or 0))
+        elif kind == "i2_raw":
+            sid = x["stream"]
+            if x["action"] == "accept":
+                require(sid not in starts, "duplicate reader")
+                starts[sid] = x["actual"]
+            elif x["action"] != "abort" or x["result"] == "read_error":
+                returned.append((sid, x["cursor"], x["actual"], x["length"]))
+            if x["action"] in ("abort", "reset", "eof"):
+                require(sid not in spans, "duplicate read end")
+                spans[sid] = x["cursor"]
+        elif kind == "rx_terminal":
+            require(x["stream"] not in cursors, "duplicate terminal")
+            cursors[x["stream"]] = x["cursor"]
+        elif kind == "rx_aborted":
+            raise ValueError("unsettled raw reader")
+    require({"i2_arm", "io_start", "io_end", "i2_ingress_end", "receiver_inventory"} <= one.keys(),
+            "missing endpoint boundary")
+    _, armed, _ = one["io_start"]
+    _, end, exit_row = one["io_end"]
+    _, at, raw_end = one["i2_ingress_end"]
+    _, last, inventory = one["receiver_inventory"]
+    require(one["i2_arm"][1] <= armed <= end <= at <= seal["through"] and
+            end <= last <= seal["through"] and not exit_row.get("cancelled") and
+            seal["status"] in ("closed", "drain_stop", "reset") and not seal["lost"], "IO coverage")
+    require(accepts.keys() == starts.keys() == cursors.keys() and cursors == spans and
+            all(armed <= t <= end and armed <= starts[i] <= end for i, t in accepts.items()) and
+            sorted(submitted) == sorted(returned), "independent raw inventory")
+    require(raw_end["streams"] == len(cursors) and raw_end["open"] == 0 and
+            inventory["readers"] == inventory["validations"] == inventory["aliases"] == 0,
+            "receiver resources")
+    terminal = (None,)*4
+    if disposal is not None:
+        require("connection_end" in one, "terminal missing")
+        n, terminal_at, terminal_row = one["connection_end"]
+        require(terminal_row["closed"] is True and end <= terminal_at <= disposal.at <= seal["through"]
+                and disposal.ref.role == role and disposal.at >= max(at, last), "terminal order")
+        terminal = (c.Ref(role, n), terminal_at, disposal.ref, disposal.at)
+    return Fence(armed, seal["through"], raw_end["attempted"], tuple(sorted(cursors.items())),
+                 inventory["reads"], inventory["attested"], inventory["clock"] == "CLOCK_MONOTONIC",
+                 *terminal, ingress_through=end)
