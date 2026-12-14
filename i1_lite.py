@@ -1,4 +1,4 @@
-"""I1-LITE v3.2. One explicit command per attempt, classification or offline replay."""
+"""I1-LITE v3.3. One explicit command per attempt, classification or offline replay."""
 import argparse
 import sys
 from pathlib import Path

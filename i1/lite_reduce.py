@@ -26,7 +26,8 @@ def restore(root, run):
     require(digest(build)==manifest["pin"] and manifest["run"]==run, "build or run identity")
     kind, profile = SLOTS[manifest["slot"]]
     record = load(root/f'{manifest["slot"]}-try-{manifest["attempt"]}.json')
-    require(record=={k:manifest[k] for k in ("slot","run","label","attempt","pin")}
+    fields = {k:manifest[k] for k in ("slot","run","label","attempt","pin")}
+    require(record==dict(fields, **entry.retained(root,run))
             and manifest["t0"]==manifest["start"]+20_000_000, "attempt identity")
     ctx = Context(kind,profile,run,manifest["t0"],d)
     files = [r+".json" for r in ports(kind,profile)] + ["master.json","opportunities.json","truth.json"]
@@ -233,6 +234,7 @@ def reduce_run(root,run):
                   suppressed=sum(r.get("selected") is False for r in rows),
                   commits=sum(len(v) for v in n.history.values()),snapshots=len(n.snapshots),
                   replayed=len(n.selection),link=e.proxy)
+    result.update(entry.retained(root,run))
     result["traffic"] = list(n.counts.items())
     if ctx.kind=="pressure":
         result["windows"],result["exercise"] = e.pressure(e.proxy)
@@ -281,5 +283,7 @@ def write_export(root,run,output):
     with (output/"reduction.json").open("xb") as f:
         f.write(summary)
     print(run, "faults",len(result["faults"]),"gaps",len(result["gaps"]),"rows",len(rows))
+    if "qualification" in result:
+        print(result["qualification"])
     return int(bool(result["faults"] or result["gaps"] or result.get("score_faults")
                     or any(x[2] in ("fault","gap","required") for x in result["issues"])))

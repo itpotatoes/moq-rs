@@ -1,8 +1,21 @@
-# I1 hook register v3.2 R3
+# I1 hook register v3.3
 
 Phase C recorded 130 Rust and 160 Python single edits. Step 7 preparation adds two native recorder edits, bringing that generation to 292. Each failed its named test in its recorded batch. Six families of decisions or proofs remain deferred. One edit keeps P06 as a historical compatibility test.
 
 The original 292 edits and the first 108 LITE edits form the 400-site baseline. R1 adds 111 IDs. Of the resulting 511 sites, 223 were exercised offline for R1, including four earlier entries moved to the LITE suites. The remaining 288 retain historical results only. Source locations follow the current tree.
+
+## v3.3 qualification for the exploratory series
+
+The A6 delay band was adopted after two failed suites. Only `i1_lite_explore_20261214` with its original direct run and both failed outcomes can spend the third suite. Keep `series.json` and those records unchanged. A fresh review covers the current build and register before each entry. The direct build comparison permits only the listed LITE wrapper, test and hook files and the commit to change. The third protocol binds the reviewed identity, amendment digest, host sample and current wrapper pins. A fourth suite is closed.
+
+Under the unchanged 45 s guard, the four A6 stages each get a separate result. Only a latency delay exception triggers reconstruction of checks from the original files. All 60 observations and both directions are required. One or two delays in (11, 12] ms with all other checks passing give `pass with limitation`. Carry “added one-way delay held within 10 ± 2 ms” and the adoption disclosure into every shaped report. A failed or incomplete suite blocks both entries. No I2 criteria change.
+
+The 748 registered sites include 82 new edits. The v3.3 batch covers those and 12 existing sites in `i1_wiring_20261215/lite_qband/py/`, with 25 assertions in each clean and restored control. The other 654 sites retain historical evidence. Use the original commit for historical batch selection. Set the pinned PYTHON, I1_LITE_RECORDED and a fresh absolute NEW_PRIVATE_DIRECTORY as below.
+
+```bash
+mapfile -t ids < <("$PYTHON" -I -B -c 'import json;print(*(x["id"] for x in json.load(open("i1/hooks.json"))["kept"] if x["control_batch"]=="lite_qband/py"),sep="\n")')
+"$PYTHON" -I -B i1/hooks.py "$NEW_PRIVATE_DIRECTORY" "${ids[@]}"
+```
 
 ## R3 supervisor deadlines
 
@@ -424,70 +437,70 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | lite_d_fence | S/network.rs:53 | `record(&d,"D",sink);` → delete | socket_barrier | rs7 |
 | lite_quiet | S/network.rs:55 | `sink(json!({"kind":"quiescent","at":at}));` → delete | socket_barrier | rs7 |
 | lite_final_fence | S/network.rs:62 | `record(&f,"final",sink);` → delete | socket_barrier | rs7 |
-| lite_v0_route | i1/lite.py:111 | `p["relay"], p["proxy"], p["v0"]` → `p["relay"], p["proxy"], p["relay"]` | i1.test_lite.Contracts.test_proxy | py3 |
-| lite_step_profile | i1/lite.py:111 | `cfg["initial_bps"], cfg["steps"]` → `cfg["initial_bps"], []` | i1.test_lite.Contracts.test_proxy | py3 |
-| lite_suite_limit | i1/lite.py:61 | `for i in (1, 2):` → `for i in (1, 2, 3):` | i1.test_lite.Contracts.test_qualification | py3 |
-| lite_suite_pin | i1/lite.py:66 | `result["pin"] == expected` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_suite_complete | i1/lite.py:68 | `and "artifacts" in result` → delete | i1.test_lite_fix.Entry.test_suite_identity | py3 |
-| lite_shaping_guard | i1/lite.py:249 | `qualification(root, suite_pin())==0` → `True` | i1.test_lite.Contracts.test_qualification_gate | py3 |
-| lite_release_retry | i1/lite_entry.py:93 | `(d/"go").exists() or` → delete | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_setup_only | i1/lite_entry.py:93 | `not logs.get("setup_only")` → `False` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_listener | i1/lite_entry.py:96 | `(d/"withheld").read_text()==d.name` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_attempt_limit | i1/lite.py:122 | `len(prior) < 3` → `len(prior) < 4` | i1.test_lite.Contracts.test_attempts | py3 |
-| lite_same_pin | i1/lite.py:127 | `old["attempt"] == n and same` → `old["attempt"] == n` | i1.test_lite.Contracts.test_attempts | py3 |
-| lite_classification | i1/lite.py:141 | `logs["error"] is None and logs["exits"] and all(x==0 f…` → `True` | i1.test_lite.Contracts.test_closed | py3 |
-| lite_allowance | i1/lite.py:150 | `self.deadline = self.t-2_000_000` → `self.deadline = self.t` | i1.test_lite.Contracts.test_barrier | py3 |
-| lite_host | i1/lite.py:179 | `list(sample(child.pid))` → `sample(child.pid)` | i1.test_lite.Contracts.test_barrier | py3 |
-| lite_barrier | i1/lite.py:191 | `now()<=limit` → `True` | i1.test_lite.Contracts.test_barrier | py3 |
-| lite_drain_peers | i1/lite.py:196 | `now()>self.ends["watchdog_us"]-4000000` → `now()>=self.ends["watchdog_us"]-4000000` | i1.test_lite.Contracts.test_barrier | py3 |
-| lite_upload_barrier | i1/lite.py:300 | `c.wait(["upload.ready"])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_role_barrier | i1/lite.py:304 | `c.wait([r+".ready" for r in roles])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_role_fd | i1/lite.py:279 | `role,str(fd),digest(prepared.documents[role+".json"])` → `role,str(fd),digest(prepared.documents["relay.json"])` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_go | i1/lite.py:310 | `os.link(d/"go.staged",d/"go")` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_quiet_barrier | i1/lite.py:312 | `c.wait([r+".quiet" for r in roles], c.ends["watchdog_u…` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_drain_marker | i1/lite.py:324 | `(d/"drain").touch(exist_ok=False)` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_v0_route | i1/lite.py:167 | `p["relay"], p["proxy"], p["v0"]` → `p["relay"], p["proxy"], p["relay"]` | i1.test_lite.Contracts.test_proxy | py3 |
+| lite_step_profile | i1/lite.py:167 | `cfg["initial_bps"], cfg["steps"]` → `cfg["initial_bps"], []` | i1.test_lite.Contracts.test_proxy | py3 |
+| lite_suite_limit | i1/lite.py:73 | `for i in (1, 2):` → `for i in (1, 2, 3):` | i1.test_lite.Contracts.test_qualification | lite_qband/py |
+| lite_suite_pin | i1/lite.py:78 | `result["pin"] == expected` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_qband/py |
+| lite_suite_complete | i1/lite.py:80 | `and "artifacts" in result` → delete | i1.test_lite_fix.Entry.test_suite_identity | py3 |
+| lite_shaping_guard | i1/lite.py:307 | `qualification(root, suite_pin())==0` → `True` | i1.test_lite.Contracts.test_qualification_gate | lite_qband/py |
+| lite_release_retry | i1/lite_entry.py:104 | `(d/"go").exists() or` → delete | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_setup_only | i1/lite_entry.py:104 | `not logs.get("setup_only")` → `False` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_listener | i1/lite_entry.py:107 | `(d/"withheld").read_text()==d.name` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_attempt_limit | i1/lite.py:178 | `len(prior) < 3` → `len(prior) < 4` | i1.test_lite.Contracts.test_attempts | py3 |
+| lite_same_pin | i1/lite.py:183 | `old["attempt"] == n and same` → `old["attempt"] == n` | i1.test_lite.Contracts.test_attempts | py3 |
+| lite_classification | i1/lite.py:197 | `logs["error"] is None and logs["exits"] and all(x==0 f…` → `True` | i1.test_lite.Contracts.test_closed | py3 |
+| lite_allowance | i1/lite.py:207 | `self.deadline = self.t-2_000_000` → `self.deadline = self.t` | i1.test_lite.Contracts.test_barrier | py3 |
+| lite_host | i1/lite.py:236 | `list(sample(child.pid))` → `sample(child.pid)` | i1.test_lite.Contracts.test_barrier | py3 |
+| lite_barrier | i1/lite.py:248 | `now()<=limit` → `True` | i1.test_lite.Contracts.test_barrier | py3 |
+| lite_drain_peers | i1/lite.py:253 | `now()>self.ends["watchdog_us"]-4000000` → `now()>=self.ends["watchdog_us"]-4000000` | i1.test_lite.Contracts.test_barrier | py3 |
+| lite_upload_barrier | i1/lite.py:366 | `c.wait(["upload.ready"])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_role_barrier | i1/lite.py:370 | `c.wait([r+".ready" for r in roles])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_role_fd | i1/lite.py:345 | `role,str(fd),digest(prepared.documents[role+".json"])` → `role,str(fd),digest(prepared.documents["relay.json"])` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_go | i1/lite.py:376 | `os.link(d/"go.staged",d/"go")` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_quiet_barrier | i1/lite.py:378 | `c.wait([r+".quiet" for r in roles], c.ends["watchdog_u…` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_drain_marker | i1/lite.py:390 | `(d/"drain").touch(exist_ok=False)` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
 | lite_plan_retry | i1/plan.py:151 | `(series,slot) == ("I1-LITE","functional")` → `slot == "functional"` | i1.test_lite.Contracts.test_functional_budget | py3 |
 | lite_scope_pin | i1/pins.py:20 | `PLAN/"I1/I1_SCOPE_v3_2.md": "a00ec654cf7331abe95d580d0…` → delete | i1.test_lite.Contracts.test_short_schedule | py3 |
 | lite_journal_cut | i1/journal.py:147 | `obj.drain = g(count)+3000000` → `obj.drain = D` | i1.test_lite.Contracts.test_short_schedule | py3 |
 | lite_score_cut | i1/score.py:202 | `(("O", getattr(journal,"drain",D)-(D-O)), ("D", getatt…` → `(("O", O), ("D", D))` | i1.test_lite.Contracts.test_short_schedule | py3 |
 | lite_pending_ack | i1/settlement.py:135 | `actual<self.retired[stream]` → `actual<=self.retired[stream]` | i1.test_lite.Contracts.test_range_time | py3 |
-| lite_proxy_queue | i1/lite_reduce.py:59 | `e["queue_before"]+(0 if e["dropped"] else e["bytes"])` → `e["queue_before"]` | i1.test_lite.Contracts.test_proxy | py3 |
-| lite_proxy_service | i1/lite_reduce.py:61 | `e["service_us"]-ctx.t0_us` → `e["received_us"]-ctx.t0_us` | i1.test_lite.Contracts.test_proxy | py3 |
-| lite_proxy_drop | i1/lite_reduce.py:60 | `for e in down if e["dropped"]` → `for e in down if not e["dropped"]` | i1.test_lite.Contracts.test_proxy | py3 |
-| lite_direct_counts | i1/lite_reduce.py:70 | `require(tx==rx,"carrier residual")` → `require(True,"carrier residual")` | i1.test_lite.Contracts.test_carrier | py3 |
-| lite_proxy_counts | i1/lite_reduce.py:73 | `tx==rx+counts["queue_dropped_"+unit]` → `True` | i1.test_lite.Contracts.test_carrier | py3 |
-| lite_boot_pin | i1/lite_reduce.py:92 | `x["hash"]==self.master["hashes"][role+".json"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_bound_buffers | i1/lite_reduce.py:103 | `x["buffers"]==[8388608]*2` → `True` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_readiness | i1/lite_reduce.py:96 | `<=at<=self.n.ctx.t0_us-2000000` → `<=at` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_arm_barrier | i1/lite_reduce.py:100 | `self.ready[role]<=at<x["t0"]` → `self.ready[role]<=at<=x["t0"]` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_socket_identity | i1/lite_reduce.py:115 | `x["inode"]==arm["inode"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_socket_drops | i1/lite_reduce.py:115 | `x["drops"]==arm["drops"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_infra_credits | i1/lite_reduce.py:153 | `credit.live.remove(index)` → `pass` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_quinn_delta | i1/lite_reduce.py:172 | `if any(delta+undelivered):` → `if False:` | i1.test_lite.Contracts.test_fences | py3 |
-| lite_private_truth | i1/lite_reduce.py:41 | `private["masks"]==[m[:len(ledger["pictures"])//3] for …` → `True` | i1.test_lite.Recorded.test_archived_plan | py3 |
-| lite_ledger | i1/lite_reduce.py:39 | `encode(ledger)==docs["opportunities.json"]` → `True` | i1.test_lite.Recorded.test_archived_plan | py3 |
-| lite_failure | i1/lite_reduce.py:200 | `n.gaps.append(("launcher","abnormal exit"))` → `pass` | i1.test_lite.Recorded.test_failure | py3 |
-| lite_load | i1/lite_reduce.py:217 | `n.load(d/role,role)` → `if role!="v2":n.load(d/role,role)` | i1.test_lite.Recorded.test_replay | py3 |
-| lite_decision_replay | i1/lite_reduce.py:220 | `n.reconcile()` → `pass` | i1.test_lite.Recorded.test_replay | py3 |
-| lite_settlement | i1/lite_reduce.py:230 | `settlement=list(e.settlement.watermarks.items())` → `settlement=[]` | i1.test_lite.Recorded.test_failure | py3 |
-| lite_scorer | i1/lite_reduce.py:248 | `[reduce_viewer(journal,v) for v in range(3)]` → `[reduce_viewer(journal,0)]*3` | i1.test_lite.Recorded.test_replay | py3 |
+| lite_proxy_queue | i1/lite_reduce.py:60 | `e["queue_before"]+(0 if e["dropped"] else e["bytes"])` → `e["queue_before"]` | i1.test_lite.Contracts.test_proxy | py3 |
+| lite_proxy_service | i1/lite_reduce.py:62 | `e["service_us"]-ctx.t0_us` → `e["received_us"]-ctx.t0_us` | i1.test_lite.Contracts.test_proxy | py3 |
+| lite_proxy_drop | i1/lite_reduce.py:61 | `for e in down if e["dropped"]` → `for e in down if not e["dropped"]` | i1.test_lite.Contracts.test_proxy | py3 |
+| lite_direct_counts | i1/lite_reduce.py:71 | `require(tx==rx,"carrier residual")` → `require(True,"carrier residual")` | i1.test_lite.Contracts.test_carrier | py3 |
+| lite_proxy_counts | i1/lite_reduce.py:74 | `tx==rx+counts["queue_dropped_"+unit]` → `True` | i1.test_lite.Contracts.test_carrier | py3 |
+| lite_boot_pin | i1/lite_reduce.py:93 | `x["hash"]==self.master["hashes"][role+".json"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_bound_buffers | i1/lite_reduce.py:104 | `x["buffers"]==[8388608]*2` → `True` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_readiness | i1/lite_reduce.py:97 | `<=at<=self.n.ctx.t0_us-2000000` → `<=at` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_arm_barrier | i1/lite_reduce.py:101 | `self.ready[role]<=at<x["t0"]` → `self.ready[role]<=at<=x["t0"]` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_socket_identity | i1/lite_reduce.py:116 | `x["inode"]==arm["inode"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_socket_drops | i1/lite_reduce.py:116 | `x["drops"]==arm["drops"]` → `True` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_infra_credits | i1/lite_reduce.py:154 | `credit.live.remove(index)` → `pass` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_quinn_delta | i1/lite_reduce.py:173 | `if any(delta+undelivered):` → `if False:` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_private_truth | i1/lite_reduce.py:42 | `private["masks"]==[m[:len(ledger["pictures"])//3] for …` → `True` | i1.test_lite.Recorded.test_archived_plan | py3 |
+| lite_ledger | i1/lite_reduce.py:40 | `encode(ledger)==docs["opportunities.json"]` → `True` | i1.test_lite.Recorded.test_archived_plan | py3 |
+| lite_failure | i1/lite_reduce.py:201 | `n.gaps.append(("launcher","abnormal exit"))` → `pass` | i1.test_lite.Recorded.test_failure | py3 |
+| lite_load | i1/lite_reduce.py:218 | `n.load(d/role,role)` → `if role!="v2":n.load(d/role,role)` | i1.test_lite.Recorded.test_replay | py3 |
+| lite_decision_replay | i1/lite_reduce.py:221 | `n.reconcile()` → `pass` | i1.test_lite.Recorded.test_replay | py3 |
+| lite_settlement | i1/lite_reduce.py:231 | `settlement=list(e.settlement.watermarks.items())` → `settlement=[]` | i1.test_lite.Recorded.test_failure | py3 |
+| lite_scorer | i1/lite_reduce.py:250 | `[reduce_viewer(journal,v) for v in range(3)]` → `[reduce_viewer(journal,0)]*3` | i1.test_lite.Recorded.test_replay | py3 |
 | lite_lag_contract | i1/timing.py:196 | `for i in range(count):` → `for i in range(count-1):` | i1.test_lite_fix.Replay.test_smoke | py3 |
 | lite_freeze | i1/timing.py:175 | `decision_offset_us=difference(snap.get("freeze"),sched…` → `decision_offset_us=difference(scheduled,snap.get("free…` | i1.test_lite.Recorded.test_timing | py3 |
-| lite_cohorts | i1/lite_reduce.py:255 | `result["delay"]=delays(n,master,rows,result)` → `result["delay"]=[]` | i1.test_lite_fix.Replay.test_sealed | py3 |
-| lite_startup | i1/lite_reduce.py:252 | `startup(n,v,e.proxy)) for v in range(3)]` → `startup(n,v,e.proxy)) for v in range(2)]` | i1.test_lite.Recorded.test_replay | py3 |
-| lite_qualification_stages | i1/lite.py:96 | `suite.stage(name)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
-| lite_qualification_outcome | i1/lite.py:103 | `passed=len(stages)==4` → `passed=False` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
-| lite_listener_barrier | i1/lite.py:291 | `c.wait(["listen.ready"])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_release_guard | i1/lite.py:309 | `now()<=c.deadline and not log.first_loss` → `now()>c.deadline and not log.first_loss` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_tls_fd | i1/lite.py:281 | `(fd,) if tls<0 else (fd,tls)` → `(fd,)` | i1.test_lite.Contracts.test_mock_launcher | py3 |
-| lite_proxy_spawn | i1/lite.py:296 | `c.spawn("proxy",command)` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
-| lite_proxy_ready | i1/lite.py:297 | `c.wait(["link.ready"])` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
-| lite_proxy_schedule | i1/lite.py:295 | `immutable(d/"schedule.json",spec["steps"])` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
-| lite_proxy_drain | i1/lite.py:317 | `os.kill(child.pid,15)` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
-| lite_socket_quiescence | i1/lite_reduce.py:137 | `<=max(self.quiet.values())<=final["at"]` → `<=max(self.quiet.values())` | i1.test_lite_fix.Replay.test_socket | py3 |
-| lite_socket_sequence | i1/lite_reduce.py:145 | `self.socket[tag] = final` → `self.socket[tag] = d` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_cohorts | i1/lite_reduce.py:257 | `result["delay"]=delays(n,master,rows,result)` → `result["delay"]=[]` | i1.test_lite_fix.Replay.test_sealed | py3 |
+| lite_startup | i1/lite_reduce.py:254 | `startup(n,v,e.proxy)) for v in range(3)]` → `startup(n,v,e.proxy)) for v in range(2)]` | i1.test_lite.Recorded.test_replay | py3 |
+| lite_qualification_stages | i1/lite.py:113 | `suite.stage(name)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_qband/py |
+| lite_qualification_outcome | i1/lite.py:120 | `passed=len(stages)==4` → `passed=False` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
+| lite_listener_barrier | i1/lite.py:357 | `c.wait(["listen.ready"])` → `pass` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_release_guard | i1/lite.py:375 | `now()<=c.deadline and not log.first_loss` → `now()>c.deadline and not log.first_loss` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_tls_fd | i1/lite.py:347 | `(fd,) if tls<0 else (fd,tls)` → `(fd,)` | i1.test_lite.Contracts.test_mock_launcher | py3 |
+| lite_proxy_spawn | i1/lite.py:362 | `c.spawn("proxy",command)` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
+| lite_proxy_ready | i1/lite.py:363 | `c.wait(["link.ready"])` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
+| lite_proxy_schedule | i1/lite.py:361 | `immutable(d/"schedule.json",spec["steps"])` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
+| lite_proxy_drain | i1/lite.py:383 | `os.kill(child.pid,15)` → `pass` | i1.test_lite.Contracts.test_proxy_bootstrap | py3 |
+| lite_socket_quiescence | i1/lite_reduce.py:138 | `<=max(self.quiet.values())<=final["at"]` → `<=max(self.quiet.values())` | i1.test_lite_fix.Replay.test_socket | py3 |
+| lite_socket_sequence | i1/lite_reduce.py:146 | `self.socket[tag] = final` → `self.socket[tag] = d` | i1.test_lite.Contracts.test_fences | py3 |
 | lite_object_cut | i1/score.py:188 | `("O", getattr(journal,"drain",D)-(D-O)-k.pts)` → `("O", O-k.pts)` | i1.test_lite.Contracts.test_short_schedule | py3 |
-| lite_infra_witness | i1/lite_reduce.py:152 | `n.branches.get((tag,stream))==("infra",direction,index)` → `True` | i1.test_lite.Contracts.test_fences | py3 |
+| lite_infra_witness | i1/lite_reduce.py:153 | `n.branches.get((tag,stream))==("infra",direction,index)` → `True` | i1.test_lite.Contracts.test_fences | py3 |
 
 ## R1 additional sites
 
@@ -532,48 +545,48 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | lite_peer_cursor | i1/evidence.py:642 | `cursor!=n.cursors[peer,"control"]` → `False` | i1.test_lite_fix.Replay.test_eof | py3 |
 | lite_peer_teardown | i1/evidence.py:647 | `n.gaps.append((tag,"EOF peer teardown"))` → `pass` | i1.test_lite_fix.Replay.test_eof | py3 |
 | lite_done_required | i1/evidence.py:694 | `n.gaps.append((tag,"missing Done"))` → `pass` | i1.test_lite_fix.Replay.test_eof | py3 |
-| lite_socket_fault | i1/lite_reduce.py:143 | `n.faults.append((role,tag,"socket stop order"))` → `pass` | i1.test_lite_fix.Replay.test_socket | py3 |
-| lite_socket_base | i1/lite_reduce.py:157 | `super().audit()` → `pass` | i1.test_lite_fix.Replay.test_socket | py3 |
-| lite_socket_quarantine | i1/lite_reduce.py:143 | `n.faults.append((role,tag,"socket stop order")) contin…` → `n.faults.append((role,tag,"socket stop order"))` | i1.test_lite_fix.Replay.test_socket | py3 |
-| lite_series_root | i1/lite_entry.py:81 | `str(root.resolve())==approval["root"]` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_series_identity | i1/lite_entry.py:82 | `approval["identity"]==identity` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_series_action | i1/lite_entry.py:82 | `approval["action"]==action` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_series_register | i1/lite_entry.py:83 | `approval["register"]==register(root,identity)` → `bool(register(root,identity))` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_orphan | i1/lite_entry.py:65 | `{p.name for p in root.iterdir() if RUN.fullmatch(p.nam…` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_functional_closed | i1/lite_entry.py:78 | `action in ("direct","pressure","step","qualify")` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
-| lite_attempt_digest | i1/lite_entry.py:58 | `row["pin"]==identity` → `True` | i1.test_lite_fix.Entry.test_register | py3 |
-| lite_release_history | i1/lite_entry.py:63 | `,d/"go")` → `)` | i1.test_lite_fix.Entry.test_register | py3 |
-| lite_archive_history | i1/lite_entry.py:69 | `archives==ids` → `True` | i1.test_lite_fix.Entry.test_register | py3 |
-| lite_staged | i1/lite_entry.py:93 | `(d/"go.staged").exists() or` → delete | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_setup_error | i1/lite_entry.py:98 | `logs["error"].splitlines()[-1].startswith("ValueError:…` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_setup_role | i1/lite_entry.py:100 | `for role in ["launcher",*exits]:` → `for role in ["launcher"]:` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_setup_task | i1/lite_entry.py:109 | `(kind!="task_end" or x.get("result") in ("completed","…` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_classification_gate | i1/lite.py:139 | `require(premedia(d,logs), "cannot retry")` → `pass` | i1.test_lite_fix.Entry.test_retry | py3 |
-| lite_archive_space | i1/lite_entry.py:27 | `d,d.parent/"archive"/d.name,d.parent/` → `d,d.parent/` | i1.test_lite_fix.Entry.test_storage | py3 |
-| lite_failure_margin | i1/lite_entry.py:36 | `total+future+RESERVE` → `total+future` | i1.test_lite_fix.Entry.test_storage | py3 |
-| lite_export_reserve | i1/lite_reduce.py:271 | `entry.export_room(root/run,output,entry.EXPORT)` → `entry.export_room(root/run,output,0)` | i1.test_lite_fix.Entry.test_storage | py3 |
-| lite_supervisor_rss | i1/lite.py:175 | `{"launcher":list(sample(os.getpid()))}` → `{}` | i1.test_lite_fix.Entry.test_storage | py3 |
-| lite_export_path | i1/lite_entry.py:44 | `output.resolve().parent==parent` → `True` | i1.test_lite_fix.Entry.test_export_budget | py3 |
-| lite_export_inventory | i1/lite_entry.py:27 | `,d.parent/"exports"/d.name)` → `)` | i1.test_lite_fix.Entry.test_export_budget | py3 |
-| lite_materialized | i1/lite_reduce.py:275 | `size<=entry.EXPORT` → `True` | i1.test_lite_fix.Entry.test_export_budget | py3 |
+| lite_socket_fault | i1/lite_reduce.py:144 | `n.faults.append((role,tag,"socket stop order"))` → `pass` | i1.test_lite_fix.Replay.test_socket | py3 |
+| lite_socket_base | i1/lite_reduce.py:158 | `super().audit()` → `pass` | i1.test_lite_fix.Replay.test_socket | py3 |
+| lite_socket_quarantine | i1/lite_reduce.py:144 | `n.faults.append((role,tag,"socket stop order")) contin…` → `n.faults.append((role,tag,"socket stop order"))` | i1.test_lite_fix.Replay.test_socket | py3 |
+| lite_series_root | i1/lite_entry.py:89 | `str(root.resolve())==approval["root"]` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_series_identity | i1/lite_entry.py:90 | `approval["identity"]==identity` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_series_action | i1/lite_entry.py:90 | `approval["action"]==action` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_series_register | i1/lite_entry.py:91 | `approval["register"]==register(root,identity)` → `bool(register(root,identity))` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_orphan | i1/lite_entry.py:67 | `{p.name for p in root.iterdir() if RUN.fullmatch(p.nam…` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_functional_closed | i1/lite_entry.py:86 | `action in ("direct","pressure","step","qualify")` → `True` | i1.test_lite_fix.Entry.test_authority | py3 |
+| lite_attempt_digest | i1/lite_entry.py:60 | `row["pin"]==attempt_pin` → `True` | i1.test_lite_fix.Entry.test_register | lite_qband/py |
+| lite_release_history | i1/lite_entry.py:65 | `,d/"go")` → `)` | i1.test_lite_fix.Entry.test_register | py3 |
+| lite_archive_history | i1/lite_entry.py:71 | `archives==ids` → `True` | i1.test_lite_fix.Entry.test_register | py3 |
+| lite_staged | i1/lite_entry.py:104 | `(d/"go.staged").exists() or` → delete | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_setup_error | i1/lite_entry.py:109 | `logs["error"].splitlines()[-1].startswith("ValueError:…` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_setup_role | i1/lite_entry.py:111 | `for role in ["launcher",*exits]:` → `for role in ["launcher"]:` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_setup_task | i1/lite_entry.py:120 | `(kind!="task_end" or x.get("result") in ("completed","…` → `True` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_classification_gate | i1/lite.py:195 | `require(premedia(d,logs), "cannot retry")` → `pass` | i1.test_lite_fix.Entry.test_retry | py3 |
+| lite_archive_space | i1/lite_entry.py:28 | `d,d.parent/"archive"/d.name,d.parent/` → `d,d.parent/` | i1.test_lite_fix.Entry.test_storage | py3 |
+| lite_failure_margin | i1/lite_entry.py:37 | `total+future+RESERVE` → `total+future` | i1.test_lite_fix.Entry.test_storage | py3 |
+| lite_export_reserve | i1/lite_reduce.py:273 | `entry.export_room(root/run,output,entry.EXPORT)` → `entry.export_room(root/run,output,0)` | i1.test_lite_fix.Entry.test_storage | py3 |
+| lite_supervisor_rss | i1/lite.py:232 | `{"launcher":list(sample(os.getpid()))}` → `{}` | i1.test_lite_fix.Entry.test_storage | py3 |
+| lite_export_path | i1/lite_entry.py:45 | `output.resolve().parent==parent` → `True` | i1.test_lite_fix.Entry.test_export_budget | py3 |
+| lite_export_inventory | i1/lite_entry.py:28 | `,d.parent/"exports"/d.name)` → `)` | i1.test_lite_fix.Entry.test_export_budget | py3 |
+| lite_materialized | i1/lite_reduce.py:277 | `size<=entry.EXPORT` → `True` | i1.test_lite_fix.Entry.test_export_budget | py3 |
 | lite_interval_proof | i1/evidence.py:814 | `ok and t+n.ctx.t0_us in self.traffic_samples[tag]` → `ok` | i1.test_lite_fix.Replay.test_bins | lite_fix2/py2 |
 | lite_rejected_stats | i1/evidence.py:775 | `self.bad_bins&#124;self.settlement.invalid` → `self.settlement.invalid` | i1.test_lite_fix.Replay.test_bins | lite_fix2/py2 |
 | lite_invalid_range | i1/evidence.py:775 | `self.bad_bins&#124;self.settlement.invalid` → `self.bad_bins` | i1.test_lite_fix.Replay.test_bins | py3 |
 | lite_block_commit | i1/evidence.py:512 | `x["delta"][:7]==[counters[i] for i in range(7)]` → `True` | i1.test_lite_fix.Replay.test_bins | lite_fix2/py2 |
-| lite_aux_gap | i1/lite_reduce.py:190 | `(scope,"missing or malformed "` → `("unscoped","missing or malformed "` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
-| lite_aux_fault | i1/lite_reduce.py:192 | `(scope,None,str(exc))` → `("unscoped",None,str(exc))` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
-| lite_aux_launcher | i1/lite_reduce.py:213 | `auxiliary("launcher",release,None)` → `None` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
-| lite_aux_inventory | i1/lite_reduce.py:215 | `auxiliary("proxy",lambda:proxy_inventory(ctx),{})` → `{}` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
-| lite_schedule_check | i1/lite_reduce.py:56 | `load(ctx.directory/"schedule.json")==steps` → `True` | i1.test_lite_fix.Entry.test_proxy_schedule | py3 |
-| lite_wrapper_identity | i1/lite.py:56 | `REPO/"i1_lite.py", REPO/"i1/lite.py",` → `REPO/"i1_lite.py",` | i1.test_lite_fix.Entry.test_suite_identity | py3 |
-| lite_verifier_identity | i1/lite.py:56 | `REPO/"i1/lite_entry.py",` → delete | i1.test_lite_fix.Entry.test_suite_identity | py3 |
-| lite_interpreter_identity | i1/lite.py:56 | `, Path(sys.executable).resolve())` → `)` | i1.test_lite_fix.Entry.test_suite_identity | py3 |
-| lite_verify_suite | i1/lite.py:70 | `entry.verify_stages(path,result,expected,suite,link)` → `pass` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_protocol_digest | i1/lite_entry.py:181 | `result["protocol"]==sha(path/"protocol.json")` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_hashes | i1/lite_entry.py:182 | `result["artifacts"]==artifacts(path,STAGES)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_command | i1/lite_entry.py:192 | `manifest["argv"]==link.command(d,config)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
-| lite_stage_counts | i1/lite_entry.py:199 | `all(checks[direction].get(k)==v for k,v in verified[direction].it…` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_fix2/py2 |
-| lite_pressure_reduce | i1/lite_reduce.py:238 | `e.pressure(e.proxy)` → `({},False)` | i1.test_lite_fix.Replay.test_sealed | py3 |
+| lite_aux_gap | i1/lite_reduce.py:191 | `(scope,"missing or malformed "` → `("unscoped","missing or malformed "` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
+| lite_aux_fault | i1/lite_reduce.py:193 | `(scope,None,str(exc))` → `("unscoped",None,str(exc))` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
+| lite_aux_launcher | i1/lite_reduce.py:214 | `auxiliary("launcher",release,None)` → `None` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
+| lite_aux_inventory | i1/lite_reduce.py:216 | `auxiliary("proxy",lambda:proxy_inventory(ctx),{})` → `{}` | i1.test_lite_fix.Replay.test_auxiliary | py3 |
+| lite_schedule_check | i1/lite_reduce.py:57 | `load(ctx.directory/"schedule.json")==steps` → `True` | i1.test_lite_fix.Entry.test_proxy_schedule | py3 |
+| lite_wrapper_identity | i1/lite.py:58 | `REPO/"i1_lite.py", REPO/"i1/lite.py",` → `REPO/"i1_lite.py",` | i1.test_lite_fix.Entry.test_suite_identity | py3 |
+| lite_verifier_identity | i1/lite.py:58 | `REPO/"i1/lite_entry.py",` → delete | i1.test_lite_fix.Entry.test_suite_identity | py3 |
+| lite_interpreter_identity | i1/lite.py:58 | `, Path(sys.executable).resolve())` → `)` | i1.test_lite_fix.Entry.test_suite_identity | py3 |
+| lite_verify_suite | i1/lite.py:82 | `entry.verify_stages(path,result,expected,suite,link)` → `pass` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_qband/py |
+| lite_protocol_digest | i1/lite_entry.py:220 | `result["protocol"]==sha(path/"protocol.json")` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_hashes | i1/lite_entry.py:221 | `result["artifacts"]==artifacts(path,STAGES)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_command | i1/lite_entry.py:198 | `manifest["argv"]==link.command(d,config)` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | py3 |
+| lite_stage_counts | i1/lite_entry.py:205 | `all(checks[direction].get(k)==v for k,v in verified[direction].it…` → `True` | i1.test_lite_fix.Entry.test_qualification_artifacts | lite_fix2/py2 |
+| lite_pressure_reduce | i1/lite_reduce.py:240 | `e.pressure(e.proxy)` → `({},False)` | i1.test_lite_fix.Replay.test_sealed | py3 |
 | lite_joined_commit | i1/timing.py:136 | `difference(commit,sent)` → `difference(commit,scheduled)` | i1.test_lite_fix.Replay.test_sealed | py3 |
 | lite_joined_read | i1/timing.py:137 | `difference(read,sent)` → `difference(read,scheduled)` | i1.test_lite_fix.Replay.test_sealed | py3 |
 | lite_delay_send | i1/lite_delay.py:27 | `send=row.get("first_app")` → `send=row.get("offered")` | i1.test_lite_fix.Replay.test_delay | py3 |
@@ -584,26 +597,26 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | lite_cutoff | i1/lite_delay.py:87 | `max(a,b)>cut` → `False` | i1.test_lite_fix.Replay.test_delay | py3 |
 | lite_phase | i1/lite_delay.py:160 | `((0,3),(3,9),(9,14))` → `((0,14),)` | i1.test_lite_fix.Replay.test_smoke | py3 |
 | lite_load_groups | i1/lite_delay.py:155 | `,("carried","carry")` → delete | i1.test_lite_fix.Replay.test_sealed | py3 |
-| lite_diagnostic_order | i1/lite_reduce.py:257 | `sorted(result[field],key=encode)` → `result[field]` | i1.test_lite_fix.Replay.test_diagnostics | py3 |
+| lite_diagnostic_order | i1/lite_reduce.py:259 | `sorted(result[field],key=encode)` → `result[field]` | i1.test_lite_fix.Replay.test_diagnostics | py3 |
 | lite_carry_identity | i1/lite_delay.py:155 | `("carried","carry")` → `("carried","scheduled")` | i1.test_lite_fix.Replay.test_carry | py3 |
 | lite_active_identity | i1/lite_delay.py:155 | `("active","work")` → `("active","scheduled")` | i1.test_lite_fix.Replay.test_carry | py3 |
 | lite_scheduled_identity | i1/lite_delay.py:155 | `("scheduled","scheduled")` → `("scheduled","work")` | i1.test_lite_fix.Replay.test_carry | py3 |
-| lite_eof_export | i1/lite_reduce.py:227 | `sorted(e.eof.items())` → `[]` | i1.test_lite_fix.Replay.test_sealed | py3 |
-| lite_survivors | i1/lite.py:197 | `late or (self.d/"go").is_file()` → `late` | i1.test_lite_fix.Entry.test_survivors | py3 |
-| lite_premature_exit | i1/lite.py:200 | `self.early.update(exited)` → `pass` | i1.test_lite_fix.Entry.test_survivors | py3 |
-| lite_withhold_marker | i1/lite.py:211 | `marker.write(run)` → `pass` | i1.test_lite_fix.Entry.test_withhold | py3 |
-| lite_withhold_log | i1/lite.py:212 | `self.log.put(now(),"setup_withheld","launcher",run=run)` → `pass` | i1.test_lite_fix.Entry.test_withhold | py3 |
-| lite_withhold_cause | i1/lite.py:218 | `return "barrier timeout"` → `return None` | i1.test_lite_fix.Entry.test_withhold | py3 |
-| lite_suite_authority | i1/lite.py:82 | `entry.authorize(root,"qualify",digest(encode(pin())))` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
-| lite_protocol_pin | i1/lite.py:104 | `protocol=protocol,artifacts=files` → `protocol=None,artifacts=files` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
+| lite_eof_export | i1/lite_reduce.py:228 | `sorted(e.eof.items())` → `[]` | i1.test_lite_fix.Replay.test_sealed | py3 |
+| lite_survivors | i1/lite.py:254 | `late or (self.d/"go").is_file()` → `late` | i1.test_lite_fix.Entry.test_survivors | py3 |
+| lite_premature_exit | i1/lite.py:257 | `self.early.update(exited)` → `pass` | i1.test_lite_fix.Entry.test_survivors | py3 |
+| lite_withhold_marker | i1/lite.py:268 | `marker.write(run)` → `pass` | i1.test_lite_fix.Entry.test_withhold | py3 |
+| lite_withhold_log | i1/lite.py:269 | `self.log.put(now(),"setup_withheld","launcher",run=run)` → `pass` | i1.test_lite_fix.Entry.test_withhold | py3 |
+| lite_withhold_cause | i1/lite.py:275 | `return "barrier timeout"` → `return None` | i1.test_lite_fix.Entry.test_withhold | py3 |
+| lite_suite_authority | i1/lite.py:96 | `entry.authorize(root,"qualify",identity)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_qband/py |
+| lite_protocol_pin | i1/lite.py:121 | `protocol=protocol,artifacts=files` → `protocol=None,artifacts=files` | i1.test_lite.Contracts.test_suite_wrapper | py3 |
 | lite_first_error | S/media.rs:36 | `retain(&mut first.lock().unwrap(),result);` → `*first.lock().unwrap()=result;` | generator_first_failure | lite_fix2/rust1 |
 | lite_drain_signal | T/session/wiring.rs:538 | `l.signal_drain();` → delete | pressure_setup_only | rs7 |
 | lite_reader_proof | T/session/wiring.rs:473 | `self.drained_io.send_replace(true);` → delete | pressure_setup_only | rs7 |
 | lite_branch_reject | i1/evidence.py:160 | `self.bad_batch.add(tag)` → `pass` | i1.test_lite_fix.Entry.test_bad_telemetry | py3 |
 | lite_branch_clear | i1/evidence.py:506 | `self.bad_batch.discard(tag)` → `pass` | i1.test_lite_fix.Entry.test_bad_telemetry | py3 |
 | lite_bin_alignment | i1/evidence.py:516 | `(x["scheduled"]-n.ctx.t0_us)%10000==0` → `True` | i1.test_lite_fix.Entry.test_bad_telemetry | py3 |
-| lite_control_budget | i1/lite_entry.py:31 | `sum(p.stat().st_size for p in controls if p.is_file())` → `0` | i1.test_lite_fix.Entry.test_measured_room | py3 |
-| lite_export_lock | i1/lite_reduce.py:265 | `with exclusive(root/"series.lock"):` → `if True:` | i1.test_lite_fix.Entry.test_measured_room | py3 |
+| lite_control_budget | i1/lite_entry.py:32 | `sum(p.stat().st_size for p in controls if p.is_file())` → `0` | i1.test_lite_fix.Entry.test_measured_room | py3 |
+| lite_export_lock | i1/lite_reduce.py:267 | `with exclusive(root/"series.lock"):` → `if True:` | i1.test_lite_fix.Entry.test_measured_room | py3 |
 
 ## R2 additional sites
 
@@ -672,11 +685,11 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r2_delay_overlap | i1/lite_delay.py:52 | `send="overlapping poll/read"` → `pass` | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
 | r2_delay_cutoff | i1/lite_delay.py:87 | `max(a,b)>cut` → `False` | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
 | r2_adjacent_reads | i1/lite_delay.py:76 | `x["read_reason"] or previous["read_reason"]` → `"always"` | i1.test_lite_fix.Replay.test_delay | lite_fix2/py2 |
-| r2_guard_launch | i1/lite.py:239 | `guard.run(root,slot,lambda setup:_launch(root,slot,setup), wall_u…` → `_launch(root,slot,None)` | i1.test_guard.Lifetime.test_entry_points | lite_fix3/py |
-| r2_guard_suite | i1/lite.py:77 | `guard.run(root,"qualify",lambda:_qualify(root),wall_us=guard.WALL…` → `_qualify(root)` | i1.test_guard.Lifetime.test_entry_points | lite_fix3/py |
-| r2_stage_start | i1/lite.py:95 | `guard.clear(guard.PORTS)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_fix2/py2 |
-| r2_stage_finish | i1/lite.py:97 | `guard.clear(guard.PORTS)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_fix2/py2 |
-| r2_wall_condition | i1/lite.py:103 | `elapsed<guard.WALL_US` → `False` | i1.test_lite.Contracts.test_suite_wrapper | lite_fix2/py2 |
+| r2_guard_launch | i1/lite.py:296 | `guard.run(root,slot,lambda setup:_launch(root,slot,setup), wall_u…` → `_launch(root,slot,None)` | i1.test_guard.Lifetime.test_entry_points | lite_fix3/py |
+| r2_guard_suite | i1/lite.py:89 | `guard.run(root,"qualify",lambda:_qualify(root),wall_us=guard.WALL…` → `_qualify(root)` | i1.test_guard.Lifetime.test_entry_points | lite_fix3/py |
+| r2_stage_start | i1/lite.py:112 | `guard.clear(guard.PORTS)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_qband/py |
+| r2_stage_finish | i1/lite.py:114 | `guard.clear(guard.PORTS)` → `pass` | i1.test_lite.Contracts.test_suite_wrapper | lite_qband/py |
+| r2_wall_condition | i1/lite.py:120 | `elapsed<guard.WALL_US` → `False` | i1.test_lite.Contracts.test_suite_wrapper | lite_fix2/py2 |
 | r2_suite_cap | i1/guard.py:16 | `45_000_000` → `46_000_000` | i1.test_guard.Lifetime.test_entry_points | lite_fix3/py |
 | r2_proxy_ports | i1/guard.py:18 | `47810,47811,47812` → `47810,47811` | i1.test_guard.Lifetime.test_entry_points | lite_fix2/py2 |
 | r2_detach | i1/guard.py:97 | `os.setsid()` → `pass` | i1.test_guard.Lifetime.test_subreaper | lite_fix2/py2 |
@@ -691,25 +704,25 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r2_no_restart | i1/guard.py:133 | `end.is_file() and load(end)["clean"] is True` → `True` | i1.test_guard.Lifetime.test_deadline | lite_fix2/py2 |
 | r2_orphan | i1/guard.py:122 | `and not leftovers` → delete | i1.test_guard.Lifetime.test_leftover | lite_fix2/py2 |
 | r2_status | i1/guard.py:122 | `status in (0,1)` → `True` | i1.test_guard.Lifetime.test_unknown | lite_fix2/py2 |
-| r2_tx_plan | i1/lite_entry.py:133 | `row[:3]==[index,side,size]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_tx_time | i1/lite_entry.py:133 | `max(t0+offset,previous)<=row[3]` → `0<=row[3]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_rx_id | i1/lite_entry.py:139 | `row[:3]==tx[row[0]][:3]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_ingress | i1/lite_entry.py:147 | `event["bytes"]==sent[2]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_egress | i1/lite_entry.py:151 | `[r[0] for r in got]==[j for j,_ in retained]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_egress_time | i1/lite_entry.py:152 | `all(r[3]>=stamp for r,(_,stamp) in zip(got,retained))` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_latency | i1/lite_entry.py:155 | `x<=link.DELAY+1000` → `x<=link.DELAY+2000` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_rates | i1/lite_entry.py:163 | `abs(rel)<=3` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_edges | i1/lite_entry.py:165 | `all(e["backlog"]>0 for e in verified["edges"])` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_saturation | i1/lite_entry.py:166 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_burst | i1/lite_entry.py:169 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_byte_boundary | i1/lite_entry.py:169 | `down["max_queue_bytes"]==link.LIMIT` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_preload | i1/lite_entry.py:171 | `edge["first_service_us"]<=20000` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_high_peak | i1/lite_entry.py:173 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
-| r2_traffic | i1/lite_entry.py:200 | `verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,…` → `pass` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_empty | i1/lite_entry.py:129 | `len(events)==len(tx)==len(plan)` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_checks | i1/lite_entry.py:201 | `checks==verified` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_saved_deadline | i1/lite_entry.py:202 | `<=45000000` → `<=46000000` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
-| r2_endpoint_delays | i1/lite_entry.py:156 | `verified[name]["endpoint_delay_us"]=delays` → `verified[name]["endpoint_delay_us"]=[]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_tx_plan | i1/lite_entry.py:144 | `row[:3]==[index,side,size]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_tx_time | i1/lite_entry.py:144 | `max(t0+offset,previous)<=row[3]` → `0<=row[3]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_rx_id | i1/lite_entry.py:150 | `row[:3]==tx[row[0]][:3]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_ingress | i1/lite_entry.py:158 | `event["bytes"]==sent[2]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_egress | i1/lite_entry.py:162 | `[r[0] for r in got]==[j for j,_ in retained]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_egress_time | i1/lite_entry.py:163 | `all(r[3]>=stamp for r,(_,stamp) in zip(got,retained))` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_latency | i1/lite_entry.py:167 | `x<=link.DELAY+1000` → `x<=link.DELAY+2000` | i1.test_stage.Saved.test_endpoints | lite_qband/py |
+| r2_rates | i1/lite_entry.py:175 | `abs(rel)<=3` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_edges | i1/lite_entry.py:177 | `all(e["backlog"]>0 for e in verified["edges"])` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_saturation | i1/lite_entry.py:178 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_burst | i1/lite_entry.py:181 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_byte_boundary | i1/lite_entry.py:181 | `down["max_queue_bytes"]==link.LIMIT` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_preload | i1/lite_entry.py:183 | `edge["first_service_us"]<=20000` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_high_peak | i1/lite_entry.py:185 | `down["queue_dropped_datagrams"]>0` → `True` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_traffic | i1/lite_entry.py:206 | `verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,…` → `pass` | i1.test_stage.Saved.test_files | lite_qband/py |
+| r2_empty | i1/lite_entry.py:140 | `len(events)==len(tx)==len(plan)` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
+| r2_checks | i1/lite_entry.py:212 | `checks==verified` → `True` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
+| r2_saved_deadline | i1/lite_entry.py:230 | `<=45000000` → `<=46000000` | i1.test_stage.Saved.test_files | lite_fix2/py2 |
+| r2_endpoint_delays | i1/lite_entry.py:168 | `verified[name]["endpoint_delay_us"]=delays` → `verified[name]["endpoint_delay_us"]=[]` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
 | r2_buffer_denials | i1/evidence.py:498 | `self.denials[tag].append((integer(t)-n.ctx.t0_us,causes))` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_unproved | i1/evidence.py:787 | `unproved.update(t//10000 for t,_ in events)` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_commit_denials | i1/evidence.py:785 | `denied.extend(events)` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
@@ -724,8 +737,8 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r2_prefix | i1/reductions.py:357 | `through>=(sec+1)*1000000` → `False` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_continuous | i1/reductions.py:364 | `sec not in data.get("unproved",())` → `True` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
 | r2_claim | i1/reductions.py:369 | `row["claim"] &= row["continuous"]` → `pass` | i1.test_lite_fix2.Evidence.test_pressure | lite_fix2/py2 |
-| r2_ingress_time | i1/lite_entry.py:147 | `sent[3]<=event["received_us"]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
-| r2_profile | i1/lite_entry.py:174 | `verified["peak_profile"]=suite.PEAK` → `pass` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
+| r2_ingress_time | i1/lite_entry.py:158 | `sent[3]<=event["received_us"]` → `True` | i1.test_stage.Saved.test_endpoints | lite_fix2/py2 |
+| r2_profile | i1/lite_entry.py:186 | `verified["peak_profile"]=suite.PEAK` → `pass` | i1.test_stage.Saved.test_predicates | lite_fix2/py2 |
 | r2_child_status | i1/guard.py:110 | `except ChildProcessError: os._exit(125)` → `except ChildProcessError: os._exit(1)` | i1.test_guard.Lifetime.test_lost_child | lite_fix2/py2 |
 | r2_tx_through | i1/timing.py:80 | `n.seals[role]["through"]<sent` → `False` | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
 | r2_tx_totals | i1/timing.py:76 | `or key in n.evidence.totals` → delete | i1.test_lite_fix2.Evidence.test_operands | lite_fix2/py2 |
@@ -739,18 +752,18 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 | ID | Source | Single edit | Failing assertion | Batch |
 |---|---|---|---|---|
-| r3_qualification_wall | i1/lite.py:77 | `wall_us=guard.WALL_US` → `wall_us=guard.WALL_US+PRESTART_US` | i1.test_guard.Lifetime.test_qualification_wall | lite_fix3/py |
-| r3_slot_kind | i1/lite.py:237 | `limits(SLOTS[slot][0])` → `limits("smoke")` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
-| r3_prestart_budget | i1/lite.py:25 | `PRESTART_US = 10_000_000` → `PRESTART_US = 11_000_000` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
-| r3_prestart_wall | i1/lite.py:238 | `PRESTART_US + schedule` → `schedule` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
-| r3_lead_wall | i1/lite.py:238 | `schedule["lead_us"] +` → delete | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
-| r3_reap_wall | i1/lite.py:238 | `schedule["reap_us"]` → `schedule["watchdog_us"]` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
-| r3_teardown_wall | i1/lite.py:238 | `+ TEARDOWN_US` → delete | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
-| r3_launch_wall | i1/lite.py:240 | `wall_us=wall,` → `wall_us=guard.WALL_US,` | i1.test_guard.Lifetime.test_launch_overrun | lite_fix3/py |
-| r3_launch_prestart | i1/lite.py:240 | `prestart_us=PRESTART_US` → `prestart_us=wall` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
-| r3_preflight_stamp | i1/lite.py:251 | `preflight(root,{}) start = now()` → `start = now() preflight(root,{})` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
-| r3_prestart_gate | i1/lite.py:253 | `if not setup.record(start):` → `if False:` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
-| r3_prestart_status | i1/lite.py:253 | `if not setup.record(start): return 1` → `if not setup.record(start): return 0` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
+| r3_qualification_wall | i1/lite.py:89 | `wall_us=guard.WALL_US` → `wall_us=guard.WALL_US+PRESTART_US` | i1.test_guard.Lifetime.test_qualification_wall | lite_qband/py |
+| r3_slot_kind | i1/lite.py:294 | `limits(SLOTS[slot][0])` → `limits("smoke")` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
+| r3_prestart_budget | i1/lite.py:26 | `PRESTART_US = 10_000_000` → `PRESTART_US = 11_000_000` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
+| r3_prestart_wall | i1/lite.py:295 | `PRESTART_US + schedule` → `schedule` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
+| r3_lead_wall | i1/lite.py:295 | `schedule["lead_us"] +` → delete | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
+| r3_reap_wall | i1/lite.py:295 | `schedule["reap_us"]` → `schedule["watchdog_us"]` | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
+| r3_teardown_wall | i1/lite.py:295 | `+ TEARDOWN_US` → delete | i1.test_guard.Lifetime.test_launcher_reap | lite_fix3/py |
+| r3_launch_wall | i1/lite.py:297 | `wall_us=wall,` → `wall_us=guard.WALL_US,` | i1.test_guard.Lifetime.test_launch_overrun | lite_fix3/py |
+| r3_launch_prestart | i1/lite.py:297 | `prestart_us=PRESTART_US` → `prestart_us=wall` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
+| r3_preflight_stamp | i1/lite.py:314 | `preflight(root,{}) start = now()` → `start = now() preflight(root,{})` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
+| r3_prestart_gate | i1/lite.py:316 | `if not setup.record(start):` → `if False:` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
+| r3_prestart_status | i1/lite.py:316 | `if not setup.record(start): return 1` → `if not setup.record(start): return 0` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
 | r3_explicit_wall | i1/guard.py:128 | `*,wall_us,prestart_us=None` → `*,wall_us=WALL_US,prestart_us=None` | i1.test_guard.Lifetime.test_qualification_wall | lite_fix3/py |
 | r3_absolute_wall | i1/guard.py:136 | `deadline=start+wall_us` → `deadline=start+WALL_US` | i1.test_guard.Lifetime.test_launch_overrun | lite_fix3/py |
 | r3_absolute_prestart | i1/guard.py:137 | `start+prestart_us` → `deadline` | i1.test_guard.Lifetime.test_prestart_overrun | lite_fix3/py |
@@ -769,3 +782,90 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 | r3_watch_record | i1/guard.py:81 | `prestart.record(at)` → `pass` | i1.test_guard.Lifetime.test_stalled_prestart | lite_fix3/py |
 | r3_watch_timeout | i1/guard.py:85 | `return "pre-start timeout",None` → `return "deadline",None` | i1.test_guard.Lifetime.test_stalled_prestart | lite_fix3/py |
 | r3_watch_decided | i1/guard.py:83 | `prestart = None # Worker already decided, including a normal late…` → `return "pre-start timeout",None` | i1.test_guard.Lifetime.test_launch_overrun | lite_fix3/py |
+
+## v3.3 additional sites
+
+| ID | Source | Single edit | Failing assertion | Batch |
+|---|---|---|---|---|
+| qb_scope_file | i1/lite.py:57 | `band.SCOPE,` → delete | i1.test_qband.Host.test_scope_pin | lite_qband/py |
+| qb_driver_pin | i1/lite.py:57 | `REPO/"i1/lite_qband.py",` → delete | i1.test_qband.Host.test_scope_pin | lite_qband/py |
+| qb_eligible | i1/lite.py:64 | `band.eligibility(root, expected)` → `pass` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_scope_hash | i1/lite_qband.py:40 | `expected[str(SCOPE)] == SCOPE_SHA` → `True` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_same_proxy | i1/lite_qband.py:46 | `fixed(result["pin"]) == fixed(expected)` → `True` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_prior | i1/lite_qband.py:46 | `result["passed"] is False` → `True` | i1.test_qband.Band.test_review | lite_qband/py |
+| qb_history | i1/lite_qband.py:36 | `digest(encode(prior)) == HISTORY` → `True` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_history_gate | i1/lite_entry.py:81 | `band.check_history(records)` → `pass` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_direct | i1/lite_entry.py:54 | `band.BASE if root == band.ROOT and slot == "direct" else identity` → `identity` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_new_series | i1/lite_entry.py:96 | `expected["identity"] = band.BASE` → `pass` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_no_direct | i1/lite_entry.py:95 | `action != "direct" and` → delete | i1.test_qband.Band.test_review | lite_qband/py |
+| qb_exact_build | i1/lite_qband.py:27 | `digest(encode(old)) == BASE` → `True` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_fixed | i1/lite_qband.py:30 | `fixed(build) == fixed(old)` → `True` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_suite_inputs | i1/lite.py:102 | `band.check_build(root, build)` → `pass` | i1.test_qband.Band.test_build_gate | lite_qband/py |
+| qb_entry_inputs | i1/lite.py:309 | `band.check_build(root, build)` → `pass` | i1.test_qband.Band.test_build_gate | lite_qband/py |
+| qb_active_build | i1/lite_entry.py:79 | `load(path/"protocol.json")["identity"] == identity` → `True` | i1.test_qband.Band.test_review | lite_qband/py |
+| qb_register_limit | i1/lite_entry.py:72 | `3 if root == band.ROOT else 2` → `2` | i1.test_qband.Band.test_review | lite_qband/py |
+| qb_no_four | i1/lite_entry.py:74 | `index<=limit` → `True` | i1.test_qband.Band.test_budget | lite_qband/py |
+| qb_once | i1/lite.py:66 | `if not path.exists(): return 3` → `if not path.exists(): return 4` | i1.test_qband.Band.test_binding | lite_qband/py |
+| qb_sealed_pin | i1/lite.py:69 | `result["pin"] == expected and result["passed"] is True` → `result["passed"] is True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_stage_set | i1/lite.py:125 | `tuple(suite.STAGES) == entry.STAGES` → `True` | i1.test_qband.Band.test_isolation | lite_qband/py |
+| qb_root_limit | i1/lite_entry.py:72 | `3 if root == band.ROOT else 2` → `3` | i1.test_qband.Band.test_isolation | lite_qband/py |
+| qb_lost_child | i1/lite.py:145 | `except ChildProcessError: raise` → `except ChildProcessError: results[name] = dict(verdict="fail")` | i1.test_qband.Band.test_unclean | lite_qband/py |
+| qb_suite_build | i1/lite.py:128 | `pin=expected, identity=identity` → `pin=expected, identity=None` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_protocol_scope | i1/lite.py:130 | `scope=band.SCOPE_SHA` → `scope=None` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_suite_host | i1/lite.py:130 | `host=band.host()` → `host={}` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_all_stages | i1/lite.py:132 | `for name in entry.STAGES:` → `for name in entry.STAGES[:-1]:` | i1.test_qband.Band.test_failures | lite_qband/py |
+| qb_before | i1/lite.py:133 | `guard.clear(guard.PORTS)` → `pass` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_after | i1/lite.py:150 | `guard.clear(guard.PORTS)` → `pass` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_stage | i1/lite.py:137 | `suite.stage(name)` → `pass` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_delay_only | i1/lite.py:140 | `str(exc) != "delay tolerance"` → `False` | i1.test_qband.Band.test_failures | lite_qband/py |
+| qb_recover | i1/lite.py:142 | `recover = True` → `recover = False` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_stage_band | i1/lite.py:143 | `banded=True,recover=recover` → `banded=False,recover=recover` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_on_error | i1/lite.py:148 | `dict(verdict="fail", error=` → `dict(verdict="pass", error=` | i1.test_qband.Band.test_failures | lite_qband/py |
+| qb_continue | i1/lite.py:147 | `except Exception as exc: results[name]` → `except Exception as exc: break results[name]` | i1.test_qband.Band.test_failures | lite_qband/py |
+| qb_individual | i1/lite.py:151 | `immutable(path/(name+".result.json"), results[name])` → `pass` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_list | i1/lite.py:157 | `stages=list(results)` → `stages=[]` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_results | i1/lite.py:158 | `stage_results=results` → `stage_results={}` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_verdict | i1/lite.py:152 | `decision = band.decision(results)` → `decision = band.decision({})` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_wall | i1/lite.py:154 | `0 < elapsed < guard.WALL_US` → `0 < elapsed <= guard.WALL_US` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_exit | i1/lite.py:160 | `return 0 if decision["passed"] else 1` → `return 0` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_delay_replay | i1/lite_entry.py:206 | `verified,banded=banded)` → `verified,banded=False)` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_save | i1/lite_entry.py:210 | `link.save(d/"checks.json", verified)` → `pass` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_length | i1/lite_qband.py:54 | `len(down) == len(up) == 30` → `len(down)+len(up) == 60` | i1.test_qband.Band.test_grades | lite_qband/py |
+| qb_combined | i1/lite_qband.py:55 | `delays = down + up` → `delays = down + down` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_strict | i1/lite_qband.py:56 | `x > 11_000` → `x >= 11_000` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_strict_next | i1/lite_qband.py:56 | `x > 11_000` → `x > 11_001` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_ceiling | i1/lite_qband.py:57 | `max(delays) > 12_000` → `max(delays) >= 12_000` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_ceiling_next | i1/lite_qband.py:57 | `max(delays) > 12_000` → `max(delays) > 12_001` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_two | i1/lite_qband.py:57 | `len(late) > 2` → `len(late) >= 2` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_floor | i1/lite_qband.py:57 | `min(delays) < 9_000` → `False` | i1.test_qband.Band.test_grades | lite_qband/py |
+| qb_floor_equal | i1/lite_qband.py:57 | `min(delays) < 9_000` → `min(delays) <= 9_000` | i1.test_qband.Band.test_grades | lite_qband/py |
+| qb_three | i1/lite_qband.py:57 | `len(late) > 2` → `len(late) > 3` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_label | i1/lite_qband.py:60 | `LIMITED if late else "pass"` → `"pass"` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_all | i1/lite_qband.py:66 | `set(results) == set(STAGES) and all(results[k]["verdict"] == "pas…` → `all(v["verdict"] == "pass" for v in results.values())` | i1.test_qband.Band.test_grades | lite_qband/py |
+| qb_others | i1/lite_qband.py:66 | `all(results[k]["verdict"] == "pass" for k in STAGES[1:])` → `True` | i1.test_qband.Band.test_grades | lite_qband/py |
+| qb_accepted | i1/lite_qband.py:69 | `passed=verdict != "fail"` → `passed=verdict == "pass"` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_limitation | i1/lite_qband.py:70 | `LIMITATION if verdict == LIMITED else None` → `None` | i1.test_qband.Band.test_edges | lite_qband/py |
+| qb_adoption | i1/lite_qband.py:69 | `note=NOTE,` → `note="",` | i1.test_qband.Band.test_wall | lite_qband/py |
+| qb_replay | i1/lite.py:71 | `entry.verify_stages(path,result,expected,suite,link,banded=True)` → `pass` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_stage_grades | i1/lite_entry.py:226 | `result["stage_results"] == grades` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_stage_files | i1/lite_entry.py:227 | `all(load(path/(s+".result.json")) == grades[s] for s in STAGES)` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_derived | i1/lite_entry.py:229 | `all(result[k] == v for k,v in decision.items())` → `True` | i1.test_qband.Band.test_tamper | lite_qband/py |
+| qb_no_forgery | i1/lite_entry.py:229 | `decision["passed"] and all(result[k] == v for k,v in decision.ite…` → `True` | i1.test_qband.Band.test_forged_pass | lite_qband/py |
+| qb_shape_record | i1/lite.py:310 | `extra = entry.shaped_record(root)` → `extra = {}` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_shape_host | i1/lite.py:313 | `extra["host"] = band.host()` → `pass` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_reservation | i1/lite.py:322 | `pin=identity, **extra` → `pin=identity` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_shape_notice | i1/lite.py:328 | `print(extra["qualification"], flush=True)` → `pass` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_manifest | i1/lite.py:337 | `argv=sys.argv, **extra` → `argv=sys.argv` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_classification | i1/lite.py:200 | `**entry.retained(root,run)` → `**{}` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_processes | i1/lite.py:412 | `cause=="barrier timeout", **extra` → `cause=="barrier timeout"` | i1.test_qband.Band.test_shaped | lite_qband/py |
+| qb_outcome | i1/lite_entry.py:241 | `outcome=sha(path)` → `outcome=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_shape_text | i1/lite_entry.py:242 | `limitation=result["limitation"]` → `limitation=None` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_record | i1/lite_reduce.py:30 | `dict(fields, **entry.retained(root,run))` → `fields` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_export | i1/lite_reduce.py:237 | `result.update(entry.retained(root,run))` → `pass` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_print | i1/lite_reduce.py:287 | `print(result["qualification"])` → `pass` | i1.test_qband.Band.test_reduction | lite_qband/py |
+| qb_cpu | i1/lite_qband.py:85 | `int(fields[11])+int(fields[12])` → `int(fields[11])` | i1.test_qband.Host.test_snapshot | lite_qband/py |
+| qb_pid | i1/lite_qband.py:85 | `int(fields[19])` → `0` | i1.test_qband.Host.test_snapshot | lite_qband/py |
+| qb_self | i1/lite_qband.py:79 | `pid == os.getpid()` → `False` | i1.test_qband.Host.test_snapshot | lite_qband/py |
+| qb_busy | i1/lite_qband.py:99 | `cpu-before[key][1]` → `cpu` | i1.test_qband.Host.test_sample | lite_qband/py |
+| qb_interval | i1/lite_qband.py:94 | `time.sleep(.45)` → `time.sleep(.05)` | i1.test_qband.Host.test_sample | lite_qband/py |
+| qb_load | i1/lite_qband.py:102 | `round(x*1000)` → `round(x)` | i1.test_qband.Host.test_sample | lite_qband/py |

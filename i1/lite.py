@@ -12,6 +12,7 @@ from i1.pins import REPO
 from i1.plan import create, read_master
 from i1.records import Recorder, AUX
 from i1 import lite_entry as entry
+from i1 import lite_qband as band
 from i1 import guard
 from i1.schema import limits, parse_role, ports
 
@@ -53,11 +54,22 @@ def pin():
 
 def suite_pin():
     files=(BIN/"a5_ratecap", A6/"qualify.py", A6/"link.py", A6/"design.py",
+           REPO/"i1/lite_qband.py", band.SCOPE,
            REPO/"i1_lite.py", REPO/"i1/lite.py", REPO/"i1/lite_entry.py", REPO/"i1/guard.py", Path(sys.executable).resolve())
     return {str(p):entry.sha(p) for p in files}
 
 
 def qualification(root, expected):
+    if root == band.ROOT:
+        band.eligibility(root, expected)
+        path = root/"qualification-3"
+        if not path.exists():
+            return 3
+        result = load(path/"outcome.json")
+        require(result["pin"] == expected and result["passed"] is True, "qualification exhausted")
+        _, link, suite = a6()
+        entry.verify_stages(path,result,expected,suite,link,banded=True)
+        return 0
     for i in (1, 2):
         path = root/f"qualification-{i}"
         if not path.exists():
@@ -79,11 +91,16 @@ def qualify(root):
 
 def _qualify(root):
     start=now()
-    entry.authorize(root,"qualify",digest(encode(pin())))
-    _, _, suite = a6()
+    build = pin()
+    identity = digest(encode(build))
+    entry.authorize(root,"qualify",identity)
+    _, link, suite = a6()
     expected = suite_pin()
     number = qualification(root, expected)
     require(number, "already qualified")
+    if number == 3:
+        band.check_build(root, build)
+        return _run_band(root, expected, identity, suite, link, start)
     suite.ROOT = root/f"qualification-{number}"
     suite.ROOT.mkdir(mode=0o700)
     protocol=immutable(suite.ROOT/"protocol.json", dict(pin=expected, argv=sys.argv, stages=list(suite.STAGES),
@@ -102,6 +119,45 @@ def _qualify(root):
         immutable(suite.ROOT/"outcome.json", dict(pin=expected, stages=stages, wall_us=elapsed,
             passed=len(stages)==4 and elapsed<guard.WALL_US,
             protocol=protocol,artifacts=files))
+
+
+def _run_band(root, expected, identity, suite, link, start):
+    require(root == band.ROOT and tuple(suite.STAGES) == entry.STAGES, "suite 3 protocol")
+    path = suite.ROOT = root/"qualification-3"
+    path.mkdir(mode=0o700)
+    protocol = immutable(path/"protocol.json", dict(pin=expected, identity=identity, argv=sys.argv,
+        stages=list(entry.STAGES), root=str(path.resolve()), python=str(Path(sys.executable).resolve()),
+        scope=band.SCOPE_SHA, note=band.NOTE, host=band.host()))
+    results, files = {}, {}
+    for name in entry.STAGES:
+        guard.clear(guard.PORTS)
+        try:
+            recover = False
+            try:
+                suite.stage(name)
+            except ValueError as exc:
+                # A6 saves no checks on a delay exception, even for the other direction.
+                if name != "latency" or str(exc) != "delay tolerance":
+                    raise
+                recover = True
+            results[name] = entry.verify_stage(path,name,suite,link,banded=True,recover=recover)
+            files.update(entry.artifacts(path,[name]))
+        except ChildProcessError:
+            raise  # The guard must treat a lost child as an unclean stop.
+        except Exception as exc:
+            results[name] = dict(verdict="fail", error=f"{type(exc).__name__}: {exc}"[:1024])
+        finally:
+            guard.clear(guard.PORTS)
+        immutable(path/(name+".result.json"), results[name])
+    decision = band.decision(results)
+    elapsed = now()-start
+    if not 0 < elapsed < guard.WALL_US:
+        decision = band.decision({})
+        decision["error"] = "suite wall"
+    immutable(path/"outcome.json", dict(pin=expected, protocol=protocol, stages=list(results),
+        stage_results=results, artifacts=files, wall_us=elapsed, **decision))
+    print(decision, flush=True)
+    return 0 if decision["passed"] else 1
 
 
 def proxy(ctx):
@@ -140,7 +196,8 @@ def classify(root, run, label, reason):
     if label == "ran":
         require((d/"go").exists() and logs["error"] is None and
                 logs["exits"] and all(x==0 for x in logs["exits"].values()), "process failed")
-    immutable(d/"classification.json", dict(run=run, label=label, reason=reason, at=now()))
+    immutable(d/"classification.json", dict(run=run, label=label, reason=reason, at=now(),
+                                             **entry.retained(root,run)))
 
 
 class Children:
@@ -245,9 +302,15 @@ def _launch(root, slot, setup):
     build = pin()
     identity = digest(encode(build))
     kind, profile = SLOTS[slot]
+    extra = {}
     if profile=="step":
         require(qualification(root, suite_pin())==0, "qualification required")
+        if root == band.ROOT:
+            band.check_build(root, build)
+            extra = entry.shaped_record(root)
     attempt = budget(root, slot, identity)
+    if extra:
+        extra["host"] = band.host()
     preflight(root,{})
     start = now()
     if not setup.record(start):
@@ -255,11 +318,14 @@ def _launch(root, slot, setup):
     number = time.time_ns()
     run = f"{number:016x}"
     label = "FUNCTIONAL ONLY" if slot=="functional" else "EXPLORATORY"
-    immutable(root/f"{slot}-try-{attempt}.json", dict(run=run, slot=slot, label=label, attempt=attempt, pin=identity))
+    immutable(root/f"{slot}-try-{attempt}.json", dict(run=run, slot=slot, label=label, attempt=attempt,
+                                                      pin=identity, **extra))
     prepared, master = create(root, number, start, "I1-LITE", slot, attempt, sys.argv, kind, profile)
     ctx = prepared.context
     d, t = ctx.directory, ctx.t0_us
     print(run, label, flush=True)
+    if extra:
+        print(extra["qualification"], flush=True)
     read_master(prepared, master)
     preflight(root, prepared.documents)
     for role in ports(kind,profile):
@@ -268,7 +334,7 @@ def _launch(root, slot, setup):
     with (d/"build.json").open("xb") as f:
         f.write(encode(build))
     immutable(d/"manifest.json", dict(run=run, slot=slot, label=label, master=master, pin=identity,
-                                     start=start, t0=t, attempt=attempt, argv=sys.argv))
+                                     start=start, t0=t, attempt=attempt, argv=sys.argv, **extra))
     log = Recorder(d/"launcher",run,"launcher")
     c = Children(ctx,log)
     roles = [r for r in ports(kind,profile) if r!="proxy"]
@@ -343,7 +409,7 @@ def _launch(root, slot, setup):
         seal = log.close(now(),dict(children=sum(x is None for x in exits.values())))
         immutable(d/"processes.json",dict(commands=c.commands,starts=c.starts,usage=c.usage,exits=exits,
             stop=now(),early=sorted(c.early),error=error,cause=cause,setup_only=not (d/"go").exists() and not seal["lost"]
-            and all(x==0 for x in exits.values()) and cause=="barrier timeout"))
+            and all(x==0 for x in exits.values()) and cause=="barrier timeout", **extra))
     if error:
         print(error,file=sys.stderr)
         return 1

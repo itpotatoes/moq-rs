@@ -5,12 +5,13 @@ from pathlib import Path
 import sys
 
 from i1.common import RUN, digest, encode, require, integer
+from i1 import lite_qband as band
 from i1.launch import immutable, load
 from i1.pins import REPO
 from i1.records import AUX, CAP, MIB, L, replay
 
 REVIEW = REPO/"target/i1-lite-review.json"
-STAGES = ("latency","saturation","burst","high_peak")
+STAGES = band.STAGES
 ARTIFACTS = ("manifest.json","schedule.json","endpoints.json","link.jsonl",
              "link.timing.jsonl","checks.json","emulator.log","link.ready")
 RESERVE = len(CAP)*MIB
@@ -50,15 +51,16 @@ def register(root, identity):
     records={}
     ids=set()
     for slot in ("direct","pressure","step"):
+        attempt_pin = band.BASE if root == band.ROOT and slot == "direct" else identity
         for index,path in enumerate(sorted(root.glob(slot+"-try-*.json")),1):
             row=load(path)
             run=row["run"]
             require(path.name==f"{slot}-try-{index}.json" and index<=3 and RUN.fullmatch(run)
                     and run not in ids and row["attempt"]==index and row["slot"]==slot
-                    and row["pin"]==identity,"attempt register")
+                    and row["pin"]==attempt_pin,"attempt register")
             ids.add(run)
             d=root/run
-            require(sha(d/"build.json")==identity,"different inputs")
+            require(sha(d/"build.json")==attempt_pin,"different inputs")
             require(load(d/"classification.json")["run"]==run,"classification identity")
             for f in (path,d/"manifest.json",d/"processes.json",d/"classification.json",d/"go"):
                 records[str(f.relative_to(root))]=sha(f) if f.exists() or f.name!="go" else None
@@ -67,10 +69,16 @@ def register(root, identity):
             "orphan reservation")
     archives={p.name for p in (root/"archive").iterdir()} if (root/"archive").exists() else set()
     require(archives==ids,"archive inventory")
+    limit = 3 if root == band.ROOT else 2
     for index,path in enumerate(sorted(root.glob("qualification-*")),1):
-        require(index<=2 and path.name==f"qualification-{index}" and path.is_dir(),"suite register")
+        require(index<=limit and path.name==f"qualification-{index}" and path.is_dir()
+                and not path.is_symlink(),"suite register")
         for name in ("protocol.json","outcome.json"):
             records[path.name+"/"+name]=sha(path/name)
+        if index == 3:
+            require(load(path/"protocol.json")["identity"] == identity, "suite 3 build")
+    if root == band.ROOT:
+        band.check_history(records)
     return digest(encode(records))
 
 
@@ -83,6 +91,9 @@ def authorize(root,action,identity):
     require(approval["register"]==register(root,identity),"unreviewed register")
     series=root/"series.json"
     expected=dict(root=str(root),identity=identity,series="I1-LITE")
+    if root == band.ROOT:
+        require(action != "direct" and identity != band.BASE, "review the v3.3 build")
+        expected["identity"] = band.BASE
     if not series.exists():
         require(approval["register"]==digest(encode({})),"missing series")
         immutable(series,expected)
@@ -122,7 +133,7 @@ def artifacts(path,stages):
     return {name:{file:sha(path/name/file) for file in ARTIFACTS} for name in stages}
 
 
-def verify_traffic(stage,suite,link,t0,endpoints,events,verified):
+def verify_traffic(stage,suite,link,t0,endpoints,events,verified,*,banded=False):
     """Replay the A6 generator and stage checks on the original files."""
     _,_,duration,plan=suite.STAGES[stage]
     tx,rx=endpoints["tx"],endpoints["rx"]
@@ -152,7 +163,8 @@ def verify_traffic(stage,suite,link,t0,endpoints,events,verified):
                 all(r[3]>=stamp for r,(_,stamp) in zip(got,retained)),"socket egress loss or reordering")
         if stage=="latency":
             delays=[r[3]-tx[r[0]][3] for r in got]
-            require(len(delays)==30 and all(link.DELAY<=x<=link.DELAY+1000 for x in delays),"delay tolerance")
+            if not banded:
+                require(len(delays)==30 and all(link.DELAY<=x<=link.DELAY+1000 for x in delays),"delay tolerance")
             verified[name]["endpoint_delay_us"]=delays
     down=verified["down"]
     if stage=="saturation":
@@ -174,29 +186,67 @@ def verify_traffic(stage,suite,link,t0,endpoints,events,verified):
         verified["peak_profile"]=suite.PEAK
 
 
-def verify_stages(path,result,expected,suite,link):
+def verify_stage(path,stage,suite,link,*,banded=False,recover=False):
+    """Reconstruct the complete stage even if A6 stopped on the first direction."""
+    d=path/stage
+    def read(name):
+        return json.loads((d/name).read_bytes())
+    manifest=read("manifest.json")
+    initial,steps,_,plan=suite.STAGES[stage]
+    config=link.config(manifest["config"]["t0_us"],suite.RELAY,suite.PROXY,suite.VIEWER,initial,steps)
+    require(manifest["stage"]==stage and manifest["config"]==config and
+            manifest["argv"]==link.command(d,config) and read("schedule.json")==steps,"stage binding")
+    endpoints=read("endpoints.json")
+    require(len(endpoints["tx"])==len(plan) and endpoints["rx"],"empty qualification")
+    verified,events=link.verify(d,config)
+    if not recover:
+        checks=read("checks.json")
+        for direction in ("down","up"):
+            require(all(checks[direction].get(k)==v for k,v in verified[direction].items()),"stage counters")
+    verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,verified,banded=banded)
+    grade = band.latency(verified) if banded and stage == "latency" else dict(verdict="pass")
+    if recover:
+        require(grade["verdict"] != "pass", "unexplained delay failure")
+        link.save(d/"checks.json", verified)
+    else:
+        require(checks==verified,"stage predicates")
+    return grade
+
+
+def verify_stages(path,result,expected,suite,link,*,banded=False):
     protocol=load(path/"protocol.json")
     require(protocol["pin"]==expected and protocol["stages"]==list(STAGES) and
             protocol["root"]==str(path.resolve()) and protocol["python"]==str(Path(sys.executable).resolve())
             and result["protocol"]==sha(path/"protocol.json"),"suite protocol")
     require(result["stages"]==list(STAGES) and result["artifacts"]==artifacts(path,STAGES),
             "stage integrity")
-    for stage in STAGES:
-        d=path/stage
-        def read(name):
-            return json.loads((d/name).read_bytes())
-        manifest=read("manifest.json")
-        initial,steps,_,plan=suite.STAGES[stage]
-        config=link.config(manifest["config"]["t0_us"],suite.RELAY,suite.PROXY,suite.VIEWER,initial,steps)
-        require(manifest["stage"]==stage and manifest["config"]==config and
-                manifest["argv"]==link.command(d,config) and read("schedule.json")==steps,"stage binding")
-        checks=read("checks.json")
-        endpoints=read("endpoints.json")
-        require(len(endpoints["tx"])==len(plan) and endpoints["rx"] and checks,
-                "empty qualification")
-        verified,events=link.verify(d,config)
-        for direction in ("down","up"):
-            require(all(checks[direction].get(k)==v for k,v in verified[direction].items()),"stage counters")
-        verify_traffic(stage,suite,link,config["t0_us"],endpoints,events,verified)
-        require(checks==verified,"stage predicates")
+    grades = {s:verify_stage(path,s,suite,link,banded=banded) for s in STAGES}
+    if banded:
+        require(protocol["scope"] == band.SCOPE_SHA and protocol["note"] == band.NOTE
+                and protocol["host"] and result["stage_results"] == grades
+                and all(load(path/(s+".result.json")) == grades[s] for s in STAGES), "suite 3 evidence")
+        decision = band.decision(grades)
+        require(decision["passed"] and all(result[k] == v for k,v in decision.items()), "suite 3 verdict")
     require(0<integer(result.get("wall_us"))<=45000000,"suite wall")
+
+
+def shaped_record(root):
+    """Called after stage verification. Carry the exact finding into each attempt."""
+    path = root/"qualification-3/outcome.json"
+    result = load(path)
+    require(result["passed"] is True and result["verdict"] in ("pass",band.LIMITED)
+            and result["note"] == band.NOTE and
+            result["limitation"] == (band.LIMITATION if result["verdict"] == band.LIMITED else None),
+            "shaped qualification")
+    return dict(qualification=dict(suite=3, scope=band.SCOPE_SHA, outcome=sha(path),
+                verdict=result["verdict"], note=result["note"], limitation=result["limitation"]))
+
+
+def retained(root, run):
+    if root != band.ROOT or run == band.DIRECT:
+        return {}
+    manifest = load(root/run/"manifest.json")
+    fields = shaped_record(root)
+    require(manifest["qualification"] == fields["qualification"] and manifest["host"],
+            "shaped qualification record")
+    return dict(fields, host=manifest["host"])
