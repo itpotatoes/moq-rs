@@ -79,7 +79,7 @@ impl Viewer {
         Ok(Self(Mutex::new(State {
             run, viewer, t0, history: vec![None;rows.len()], rows,
             duplicates: 0, conflicts: 0, high_water: 0, snapshots: Vec::new(),
-            gate: Gate::new(t0, drain),
+            gate: Gate::for_viewer(run, viewer, t0, drain),
         })))
     }
 

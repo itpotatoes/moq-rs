@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, io::{self,BufRead}};
 enum Script {
     Catalogue {run:u64, t0:u64, rows:Vec<u16>, offers:Vec<Vec<(u8,usize)>>, reports:Vec<Vec<Report>>},
     Decisions {run:u64, viewer:u8, t0:u64, rows:Vec<u16>, events:Vec<Decision>},
-    Gates {t0:u64, drain:u64, catalogue:Vec<(usize,Key,usize)>, events:Vec<Event>},
+    Gates {run:u64,t0:u64, drain:u64, catalogue:Vec<(usize,Key,usize)>, events:Vec<Event>},
 }
 
 #[derive(Deserialize)]
@@ -42,8 +42,8 @@ fn run(script:Script) -> Result<Value> {
             viewer.with(|s| Ok(json!({"snapshots":s.snapshots(),"duplicates":s.duplicates,
                                       "conflicts":s.conflicts,"errors":errors})))
         }
-        Script::Gates {t0,drain,catalogue,events} => {
-            let mut gates:[Gate;3]=std::array::from_fn(|_|Gate::new(t0,drain));
+        Script::Gates {run,t0,drain,catalogue,events} => {
+            let mut gates:[Gate;3]=std::array::from_fn(|v|Gate::for_viewer(run,v as u8,t0,drain));
             let mut stores=BTreeMap::new();
             for &(v,key,size) in &catalogue {
                 gates[v].register(key,size)?;
@@ -92,14 +92,22 @@ fn run(script:Script) -> Result<Value> {
             let mut final_rows=vec![];
             for (v,key,_) in catalogue {
                 let gate=&gates[v];
-                final_rows.push(json!({"v":v,"key":key,"state":gate.get(key)?,"join":gate.join(key.0)?,
-                                       "result":gate.disposition(key,true)?}));
+                final_rows.push(final_row(gate, v, key)?);
             }
-            let logs:Vec<_>=gates.iter().map(|g|json!({"charges":g.charges,"polls":g.polls,
-                "jobs":g.jobs(),"waiting":g.waiting(),"inversions":g.inversions})).collect();
+            let logs:Vec<_>=gates.iter().enumerate().map(|(v,g)|log(run,v,g)).collect();
             Ok(json!({"steps":steps,"final":final_rows,"logs":logs,"stores":stores.len()}))
         }
     }
+}
+
+fn final_row(gate: &Gate, v: usize, key: Key) -> Result<Value> {
+    Ok(json!({"v":v,"key":key,"state":gate.get(key)?,"join":gate.join(key.0)?,
+              "result":gate.disposition(key,true)?}))
+}
+
+fn log(run: u64, v: usize, gate: &Gate) -> Value {
+    json!({"run":run,"v":v,"charges":gate.charges,"polls":gate.polls,
+           "jobs":gate.jobs(),"waiting":gate.waiting(),"inversions":gate.inversions})
 }
 
 // Inject one complete catalogue with ordered validated commits and independent
@@ -154,22 +162,20 @@ fn catalogue(run:u64, t0:u64, rows:Vec<u16>, offers:Vec<Vec<(u8,usize)>>,
         }
     }
     let mut logs = Vec::new();
-    for viewer in viewers {
+    for (v,viewer) in viewers.into_iter().enumerate() {
         logs.push(viewer.with(|state| {
             let gate = state.gate();
             gate.advance(t0+17_000_001)?;
             let mut inventory = Vec::new();
             for (i, picture) in offers.iter().enumerate() {
                 for &(tier, _) in picture {
-                    let c = gate.get((i,tier))?;
-                    inventory.push((i,tier,c.selected,c.valid,gate.join(i)?.activation,
-                                    c.admit,c.open,c.first,c.application,c.job_releases));
+                    inventory.push(final_row(gate, v, (i,tier))?);
                 }
             }
-            let polls:Vec<_> = gate.polls.iter().map(|p|(p.key,p.kind,p.accepted)).collect();
-            let balance = (gate.jobs(),gate.waiting(),gate.inversions);
-            Ok(json!({"inventory":inventory,"polls":polls,"balance":balance,
-                      "snapshots":state.snapshots()}))
+            let mut result = log(run, v, gate);
+            result["inventory"] = Value::Array(inventory);
+            result["snapshots"] = json!(state.snapshots());
+            Ok(result)
         })?);
     }
     Ok(json!({"sources":sources,"viewers":logs}))

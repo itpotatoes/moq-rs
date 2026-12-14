@@ -60,11 +60,22 @@ impl Ingress {
 
 #[derive(Default, Serialize)]
 pub struct Join {
+    pub version: Option<(u64, u8, usize)>,
+    pub version_seq: Option<u64>,
     pub freeze: Option<u64>,
     pub anchor: Option<u64>,
     pub activation: Option<u64>,
     pub closed: bool,
     pub first_byte: Option<u64>,
+}
+
+/// Frozen before post-D callbacks. A crossing poll remains in the physical log.
+#[derive(Serialize)]
+pub struct AtDrain {
+    pub result: &'static str,
+    pub unsealed: &'static str,
+    pub opened: bool,
+    pub cursor: usize,
 }
 
 #[derive(Default, Serialize)]
@@ -73,7 +84,12 @@ pub struct CloneState {
     pub selected: Option<bool>,
     pub complete: Option<u64>,
     pub valid: Option<u64>,
-    pub failed: bool,
+    pub failed_at: Option<u64>,
+    pub at_d: Option<AtDrain>,
+    #[serde(skip)]
+    prefix_len: usize,
+    #[serde(skip)]
+    framing_len: usize,
     pub charge: Option<u64>,
     pub release: Option<u64>,
     pub earliest: Option<u64>,
@@ -120,6 +136,8 @@ pub struct Balance {
 }
 
 pub struct Gate {
+    run: u64,
+    viewer: u8,
     t0: u64,
     drain: u64,
     last: u64,
@@ -140,13 +158,23 @@ pub struct Gate {
 
 impl Gate {
     pub fn new(t0: u64, drain: u64) -> Self {
-        Self {t0,drain,last:t0,seq:0, joins:BTreeMap::new(),clones:BTreeMap::new(),declared_bytes:0,
+        Self::for_viewer(0, 0, t0, drain)
+    }
+
+    pub fn for_viewer(run: u64, viewer: u8, t0: u64, drain: u64) -> Self {
+        Self {run,viewer,t0,drain,last:t0,seq:0, joins:BTreeMap::new(),clones:BTreeMap::new(),declared_bytes:0,
             deadlines:BTreeSet::new(), waiting:BTreeSet::new(),bytes:0,
             ready:BTreeSet::new(),jobs:0,drained:false,charges:vec![],polls:vec![],inversions:0}
     }
 
     pub fn register(&mut self, key: Key, size: usize) -> Result<()> {
-        if key.0 >= 420 || !(1..=32).contains(&key.1) || !(33..=262144).contains(&size)
+        // Synthetic adapter sizes only. A wire writer supplies its encoded lengths.
+        self.register_framed(key, size, 1, 4)
+    }
+
+    pub fn register_framed(&mut self, key: Key, size: usize, prefix_len: usize, framing_len: usize) -> Result<()> {
+        if prefix_len == 0 || framing_len == 0 || prefix_len > 262144 || framing_len > 262144
+            || key.0 >= 420 || !(1..=32).contains(&key.1) || !(33..=262144).contains(&size)
             || self.clones.len() >= 11816 || self.clones.contains_key(&key) || self.seq != 0
             || self.declared_bytes + size > 96*1024*1024 {
             return Err("invalid catalogue");
@@ -154,7 +182,7 @@ impl Gate {
         self.declared_bytes += size;
         self.joins.entry(key.0).or_default();
         self.deadlines.insert((g(self.t0,key.0)+150000,key.0));
-        self.clones.insert(key, CloneState {size,..Default::default()});
+        self.clones.insert(key, CloneState {size,prefix_len,framing_len,..Default::default()});
         Ok(())
     }
 
@@ -204,7 +232,13 @@ impl Gate {
             self.seq += 1;
             for key in self.clones.keys().copied().collect::<Vec<_>>() {
                 let c = self.clones.get_mut(&key).unwrap();
-                if c.handoff.is_none() && c.cancel.is_none() {c.stopped = true;}
+                c.stopped = c.handoff.is_none_or(|t| t > self.drain) && c.cancel.is_none();
+                let opened = c.open.is_some_and(|t| t <= self.drain);
+                let cursor = self.polls.last().filter(|p| p.crossing && p.key == key)
+                    .map_or(c.prefix+c.framing+c.application, |p| p.cursor);
+                let result = self.disposition(key, true)?;
+                let unsealed = self.disposition(key, false)?;
+                self.clones.get_mut(&key).unwrap().at_d = Some(AtDrain {result,unsealed,opened,cursor});
                 self.finish(key);
             }
         }
@@ -221,6 +255,8 @@ impl Gate {
         let seq = self.advance(now)?;
         let join = self.joins.entry(i).or_default();
         if join.freeze.is_some() {return Err("second freeze");}
+        join.version = Some((self.run, self.viewer, i));
+        join.version_seq = Some(seq);
         join.freeze = Some(now);
         join.closed |= now > g(self.t0,i)+150000;
         for key in self.keys(i) {
@@ -252,7 +288,7 @@ impl Gate {
     pub fn ingress(&mut self, key:Key, now:u64, result:Result<Validated>) -> Result<()> {
         self.advance(now)?;
         let c = self.clones.get_mut(&key).ok_or("unknown clone")?;
-        if c.failed || c.valid.is_some() {return Err("duplicate ingress");}
+        if c.failed_at.is_some() || c.valid.is_some() {return Err("duplicate ingress");}
         match result {
             Ok(v) => {
                 if v.key!=key || v.valid>now || v.complete<g(self.t0,key.0) || v.bytes.len()!=c.size {
@@ -262,7 +298,7 @@ impl Gate {
                 c.valid=Some(now);
                 c.data=Some(v);
             },
-            Err(_) => c.failed=true,
+            Err(_) => c.failed_at=Some(now),
         }
         self.resolve(key,now)
     }
@@ -270,7 +306,7 @@ impl Gate {
     fn resolve(&mut self, key:Key, now:u64) -> Result<()> {
         let join = &self.joins[&key.0];
         let c = self.clones.get_mut(&key).unwrap();
-        if join.closed || c.cancel.is_some() || c.failed || c.selected == Some(false) || self.drained {
+        if join.closed || c.cancel.is_some() || c.failed_at.is_some() || c.selected == Some(false) || self.drained {
             self.finish(key);
             return Ok(());
         }
@@ -313,13 +349,22 @@ impl Gate {
         let seq=self.advance(start)?;
         let c=self.get(key)?;
         if self.drained || c.cancel.is_some() || c.admit.is_none() || c.handoff.is_some()
-            || (kind==Poll::Open) != c.open.is_none() {return Ok(false);}
+            {return Ok(false);}
+        let (next, remaining) = if c.open.is_none() {
+            (Poll::Open, 1)
+        } else if c.prefix < c.prefix_len {
+            (Poll::Prefix, c.prefix_len-c.prefix)
+        } else if c.framing < c.framing_len {
+            (Poll::Framing, c.framing_len-c.framing)
+        } else {
+            (Poll::Application, c.size-c.application)
+        };
+        if kind != next {return Ok(false);}
         if kind==Poll::Open && self.next_open()!=Some(key) {self.inversions+=1;}
         let c=self.clones.get_mut(&key).unwrap();
         let cursor=c.prefix+c.framing+c.application;
         let (accepted,end)=op();
-        if end<start || (kind==Poll::Open && accepted>1) ||
-           (kind==Poll::Application && accepted>c.size-c.application) {return Err("poll result");}
+        if end < start || accepted > remaining {return Err("poll result");}
         self.last=end;
         self.polls.push(PollRecord {key,seq,kind,start,end,cursor,accepted,crossing:end>self.drain});
         if accepted==0 {return Ok(true);}
@@ -349,13 +394,16 @@ impl Gate {
     /// Caller supplies independent proof of absence through D.
     pub fn disposition(&self,key:Key,sealed:bool) -> Result<&'static str> {
         let c=self.get(key)?;
+        if let Some(cut) = &c.at_d {
+            return Ok(if sealed { cut.result } else { cut.unsealed });
+        }
         let j=self.join(key.0)?;
         if j.freeze.is_some_and(|f| f>g(self.t0,key.0)+150000) {return Ok("missed_decision");}
         if c.cancel.is_some() {
             return Ok(if c.admit.is_none() {"cancelled"} else if c.open.is_none() {"cancel_open"}
                 else if c.first.is_none() {"cancel_write"} else {"cancel_partial"});
         }
-        if c.failed {return Ok("ingress_incomplete");}
+        if c.failed_at.is_some() {return Ok("ingress_incomplete");}
         if c.selected==Some(false) {return Ok("suppress");}
         if j.activation.is_none() {
             if j.closed && j.freeze.is_some() {

@@ -61,7 +61,7 @@ def add(origin, value):
 
 
 def gates(catalogue, events):
-    return dict(mode="Gates", t0=T0, drain=T0+D, catalogue=catalogue,
+    return dict(mode="Gates", run=RUN, t0=T0, drain=T0+D, catalogue=catalogue,
                 events=sorted(events, key=lambda e:e["at"]))
 
 

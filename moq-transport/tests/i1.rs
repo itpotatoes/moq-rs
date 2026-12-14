@@ -144,3 +144,43 @@ fn suppress_wrong_identity_and_lost_attestation() -> Result<()> {
     assert_eq!(gate.disposition(key, true)?, "drain_stop");
     Ok(())
 }
+
+#[test]
+fn segmented_prefix_and_framing_precede_application() -> Result<()> {
+    let key = (0, 1);
+    let mut gate = Gate::for_viewer(7, 2, 0, D);
+    gate.register_framed(key, SIZE, 3, 6)?;
+    gate.freeze(0, 5, &[1])?;
+    gate.anchor(0, 8)?;
+    gate.ingress(key, 10, intact(key, 10)?.result().unwrap())?;
+    assert_eq!(gate.join(0)?.version, Some((7, 2, 0)));
+    gate.poll(key, Poll::Open, 20, || (1, 20))?;
+    for (kind, n) in [(Poll::Prefix, 1), (Poll::Prefix, 2), (Poll::Framing, 5), (Poll::Framing, 1)] {
+        assert!(!gate.poll(key, Poll::Application, 30, || panic!("early application"))?);
+        assert!(gate.poll(key, kind, 30, || (n, 30))?);
+    }
+    assert!(!gate.poll(key, Poll::Prefix, 30, || panic!("second prefix"))?);
+    assert!(gate.poll(key, Poll::Application, D, || (SIZE, D + 1))?);
+    gate.advance(D + 2)?;
+    let state = gate.get(key)?;
+    assert_eq!(state.handoff, Some(D + 1));
+    let cut = state.at_d.as_ref().unwrap();
+    assert_eq!((cut.opened, cut.cursor, cut.result), (true, 9, "drain_stop"));
+    assert_eq!(state.job_releases, 1);
+    Ok(())
+}
+
+#[test]
+fn failure_after_d_is_only_cleanup() -> Result<()> {
+    let mut gate = Gate::new(0, D);
+    let key = (0, 1);
+    gate.register(key, SIZE)?;
+    gate.freeze(0, 5, &[1])?;
+    gate.anchor(0, 10)?;
+    gate.advance(D + 1)?;
+    gate.ingress(key, D + 2, Err("ingress_incomplete"))?;
+    assert_eq!(gate.get(key)?.failed_at, Some(D + 2));
+    assert_eq!(gate.disposition(key, true)?, "drain_stop");
+    assert_eq!(gate.disposition(key, false)?, "unknown");
+    Ok(())
+}
