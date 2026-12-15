@@ -372,6 +372,26 @@ mod tests {
     }
 
     #[test]
+    fn reject_stale_ready() {
+        let d = dir();
+        let mut v0 = participant(&d, "v0");
+        let relay = participant(&d, "relay");
+        set(T0 - 3_000_000);
+        let g = BTreeMap::from([("clock".to_string(), 1u64)]);
+        v0.ready(&g, &[GRANT]).unwrap();
+        relay.ready(&g, &[GRANT]).unwrap();
+        publish(&d, T0 - 1_200_000, false);
+        // A ready document replaced after publication no longer matches the release.
+        let mut doc: Value = serde_json::from_slice(&std::fs::read(d.join("relay.ready")).unwrap()).unwrap();
+        doc["generations"]["clock"] = json!(2);
+        std::fs::remove_file(d.join("relay.ready")).unwrap();
+        std::fs::write(d.join("relay.ready"), encode(&doc).unwrap()).unwrap();
+        set(T0 - 500_000);
+        assert!(v0.poll().is_err());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn withheld_zero_production() {
         let d = dir();
         let mut v0 = participant(&d, "v0");
