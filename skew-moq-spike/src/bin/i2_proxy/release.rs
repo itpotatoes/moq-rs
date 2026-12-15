@@ -881,6 +881,8 @@ mod tests {
         assert!(d.join("proxy.end").exists() && !d.join("proxy.closed").exists(), "released terminal after the fault");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
+
+    include!("capture_checks.rs");
 }
 
 #[cfg(all(test, feature = "i2-offline"))]

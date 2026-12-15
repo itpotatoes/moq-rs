@@ -343,4 +343,6 @@ mod tests {
         assert!(total == size + 2, "category {total} B");
         std::fs::remove_dir_all(&d).unwrap();
     }
+
+    include!("journal_checks.rs");
 }

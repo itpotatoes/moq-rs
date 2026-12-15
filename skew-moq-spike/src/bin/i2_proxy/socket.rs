@@ -240,3 +240,17 @@ mod tests{
         assert_eq!(s.finish().unwrap().0,id);
     }
 }
+
+#[cfg(test)]
+impl Socket {
+    /// Empty ephemeral fd for the real finish/cutoff. The plan-facing arm
+    /// fields are synthetic. No fixed port or proxy traffic is used.
+    pub(crate) fn empty_fixture(plan: &Plan) -> Result<Self> {
+        let sock = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        sock.set_nonblocking(true)?;
+        let (inode,drops) = kernel(&sock)?;
+        let arm = Arm { port:plan.ports[2], requested:4_194_304, readback:8_388_608,
+            overflow:1, inode, drops, at:now() };
+        Ok(Self { sock, ports:plan.ports, index:2, arm })
+    }
+}
