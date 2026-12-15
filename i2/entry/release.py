@@ -55,6 +55,37 @@ def qualified(raw):
     return (int.from_bytes(sha256(raw).digest()[:8], "big") >> 1) | 1
 
 
+HANDOFF_KEYS = ["binding", "event", "outcome", "review", "service", "version"]
+BINDING_KEYS = ["attempt", "deadline", "permission", "preflight", "previous", "protocol", "root", "start"]
+EVENT_KEYS = ["evidence_sha256", "kind", "profile", "protocol_sha256", "stage", "status", "suite_try"]
+
+
+def handoff_shape(raw, profile):
+    """The complete W6 handoff of `profile`, as `i2_proxy/release.rs::qualified`
+    accepts it (W8-FIXRS item 8): canonical bytes within 64 KiB, exact keys, a
+    signed outcome and review, the eight binding keys, the Suite handoff event
+    of that outcome and protocol, and the profile's exact service settings."""
+    hexes = authority.HEX.fullmatch
+    try:
+        doc = decode(raw)
+        b, e = doc["binding"], doc["event"]
+        ok = (len(raw) <= 65536 and encode(doc) == raw and sorted(doc) == HANDOFF_KEYS
+              and doc["version"] == "mv.i2.handoff.2" and type(doc["outcome"]) is str and hexes(doc["outcome"])
+              and type(doc["review"]) is str and hexes(doc["review"])
+              and type(b) is dict and sorted(b) == BINDING_KEYS and type(b["protocol"]) is str
+              and hexes(b["protocol"]) and type(b["permission"]) is str and hexes(b["permission"])
+              and type(b["attempt"]) is dict
+              and type(e) is dict and sorted(e) == EVENT_KEYS and e["kind"] == "Suite"
+              and e["status"] == "handoff" and e["stage"] is None and e["profile"] == str(profile)
+              and e["evidence_sha256"] == doc["outcome"] and e["protocol_sha256"] == b["protocol"]
+              and type(e["suite_try"]) is int and e["suite_try"] in (1, 2)
+              and doc["service"] == next(x.as_dict() for x in c.SERVICES if x.profile == profile))
+    except (ValueError, KeyError, TypeError, StopIteration):
+        ok = False
+    require(ok, "handoff profile")
+    return doc
+
+
 def sessions(slot, role):
     return sum(k == "upload" or k.endswith("/session") for k in keys(slot, role))
 
@@ -79,11 +110,8 @@ class Interlock:
         # matching profile; the proxy's ready generation must name it.
         self.handoff, self.qualified = handoff, None
         if handoff is not None:
-            doc = decode(handoff)
-            require("proxy" in self.roles and doc["version"] == "mv.i2.handoff.2"
-                    and doc["service"]["profile"] == ctx.slot.profile
-                    and doc["event"]["profile"] == ctx.slot.profile
-                    and doc["event"]["status"] == "handoff", "handoff profile")
+            require("proxy" in self.roles, "handoff profile")
+            handoff_shape(handoff, ctx.slot.profile)
             self.qualified = qualified(handoff)
 
     def _keys(self, role):

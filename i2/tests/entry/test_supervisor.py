@@ -206,10 +206,8 @@ class Attempts(unittest.TestCase):
 
 
 def handoff(profile):
-    """A canonical W6 handoff shape for the proxy topology (synthetic, temp roots only)."""
-    return encode(dict(version="mv.i2.handoff.2", binding={}, outcome="1"*64, review="e"*64,
-                       service=dict(profile=str(profile)), event=dict(kind="Suite", profile=str(profile),
-                                                                       status="handoff")))
+    """A complete synthetic W6 handoff for the proxy topology (temp roots only)."""
+    return s.handoff(profile)
 
 
 class Gauges(unittest.TestCase):
@@ -882,6 +880,112 @@ class Recompute(unittest.TestCase):
         doc = load(directory/"recompute.json")
         self.assertEqual((doc["killed"], doc["status"]), (True, -int(signal.SIGKILL)))
 
+
+
+class Drain(unittest.TestCase):
+    """W8-FIXRS item 6 and 6b: the supervisor creates `drain` once every media
+    role has `.quiet` (or was reaped) and the proxy has exited. Released roles
+    then settle instead of failing W2 settlement at D+3 s, and every exit,
+    the later proxy end included, falls within the join offset."""
+    def check(self, slot, **kw):
+        directory, att, d, audit, end = Attempts.run_attempt(self, slot=slot, **kw)
+        rows = journal(directory)
+        drains = [r for r in rows if r[2] == "drain"]
+        self.assertEqual(len(drains), 1, "no drain after the released roles went quiet")
+        exits = {r[4]["role"]: (r[1], r[4]["status"]) for r in rows if r[2] == "exit"}
+        self.assertEqual({r: x[1] for r, x in exits.items()}, dict.fromkeys(exits, 0),
+                         "a released role failed W2 settlement")
+        media = sorted(r for r in exits if r != "proxy")
+        self.assertEqual(drains[0][4]["quiet"], media)
+        self.assertTrue(all((directory/(r+".quiet")).exists() for r in media))
+        if "proxy" in exits:
+            self.assertLess(exits["proxy"][0], drains[0][1], "drain while the proxy lived")
+        self.assertTrue(all(at <= d.join for at, _ in exits.values()), "an exit after the join offset")
+        self.assertEqual([r for r in rows if r[2] == "late_join"], [])
+        self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", False, True))
+
+    def test_lifecycle(self):
+        self.check(s.LIFE)
+
+    def test_pressure(self):
+        self.check(s.PRESSURE, handoff=handoff(s.PRESSURE.profile))
+
+    def launcher(self):
+        from i2 import plan
+        from i2.entry import timeline
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        directory.mkdir()
+        B = 7_000_000_000
+        ctx = plan.Context(s.PRESSURE, s.RUN, B, directory)
+        obj = supervisor.Launcher(s.synthetic({}, series)(ctx, 1), timeline.deadlines(s.PRESSURE, B), series,
+                                  s.command, precheck=s.quota, clock=s.Clock(B), material=lambda: -1,
+                                  handoff=handoff(s.PRESSURE.profile))
+        self.addCleanup(obj.log.close, B, {})
+        return directory, obj
+
+    def test_quiescent_waits_for_proxy(self):
+        directory, obj = self.launcher()
+        obj.children = {r: supervisor.Child(r, None, 1) for r in ("relay", "proxy", "v0")}
+        (directory/"relay.quiet").touch()
+        (directory/"v0.quiet").touch()
+        self.assertFalse(obj.quiescent(), "drain while the proxy lived")
+        obj.children["proxy"].status = 0
+        self.assertTrue(obj.quiescent())
+        (directory/"v0.quiet").unlink()
+        self.assertFalse(obj.quiescent(), "drain before a live sender went quiet")
+        obj.children["v0"].status = 4                  # a reaped role cannot write its marker
+        self.assertTrue(obj.quiescent())
+
+    def test_hurried_stop_never_drains(self):
+        import subprocess
+        directory, obj = self.launcher()
+        obj.clock = live.now
+        obj.d = replace(obj.d, stop=live.now()+3_000_000, reap=live.now()+5_000_000)
+        child = subprocess.Popen(["/bin/sleep", "30"])
+        self.addCleanup(lambda: child.poll() is None and (child.kill(), child.wait()))
+        obj.children = {"relay": supervisor.Child("relay", child, 1)}
+        (directory/"relay.quiet").touch()
+        obj.finish(None, hurry=True)
+        self.assertFalse((directory/"drain").exists(), "a hurried safety stop created drain")
+
+
+class Teardown(unittest.TestCase):
+    """W8-FIXRS item 5: a withheld role seals zero production only after its
+    teardown (runtime join bounded at 0.5 s). GRACE_US before SIGTERM covers
+    that bound; a role still tearing down at SIGTERM leaves no seal and is
+    never an ordinary setup failure."""
+    def test_grace_covers_teardown(self):
+        self.assertGreater(supervisor.GRACE_US, supervisor.TEARDOWN_US)
+        slow = supervisor.TEARDOWN_US+300_000
+        behavior = {r: {"teardown_us": slow} for r in ("relay", "shared", "v0", "v1")}
+        behavior["v2"] = {"ready_at_us": 18_300_000, "teardown_us": slow}
+        directory, att, d, audit, end = Attempts.run_attempt(self, behavior)
+        self.assertEqual(audit.cause, "readiness")
+        self.assertTrue(audit.facts.retry_evidence, "a teardown within the bound lost the ordinary retry")
+        self.assertEqual([r for r in journal(directory) if r[2] == "signal"], [])
+
+    def test_teardown_past_grace(self):
+        behavior = {"v2": {"ready_at_us": 18_300_000}, "v1": {"teardown_us": supervisor.GRACE_US+1_000_000}}
+        directory, att, d, audit, end = Attempts.run_attempt(self, behavior)
+        self.assertFalse((directory/"v1.closed").exists())
+        self.assertIn(("v1", None, "gap", "signalled participant"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "a role killed during teardown earned a retry")
+
+
+class ProxyBind(unittest.TestCase):
+    """W8-FIXRS item 3: the proxy's ordinary bind refusal (zero-production seal
+    with cause bind, exit 0, before link.ready) reconstructs as `setup`."""
+    def test_proxy_bind_is_setup(self):
+        directory, att, d, audit, end = Attempts.run_attempt(
+            self, {"proxy": {"setup_exit": 0, "setup_cause": "bind"}}, slot=s.PRESSURE,
+            handoff=handoff(s.PRESSURE.profile))
+        self.assertEqual(load(directory/"proxy.closed")["cause"], "bind")
+        self.assertEqual((audit.facts.entry, audit.cause, audit.never_started), ("no", "setup", ("v0",)))
+        self.assertTrue(audit.facts.retry_evidence, "the proxy bind refusal was not an ordinary setup cause")
+        overall = progression.overall(att, recommend(att, audit.facts), audit.facts)
+        self.assertEqual((overall.verdict, overall.next_action), ("SETUP_RETRY", "retry"))
 
 if __name__ == "__main__":
     unittest.main()

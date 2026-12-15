@@ -30,6 +30,12 @@ from .release import Interlock
 ORDINARY = ("readiness", "revoked", "setup")
 ROLE_CAUSES = ("withheld", "bind", "handshake", "setup")
 GRACE_US = 1_500_000       # SIGTERM to SIGKILL after an unpublished stop
+# A withheld Rust role seals zero production only after its teardown: owner
+# disposal, the runtime join bounded at 0.5 s (i1_role/main.rs `shutdown_timeout`),
+# disposal records, gauge stop and journal seal (W8-FIXRS item 5). GRACE_US
+# must leave that bound and the seal margin before SIGTERM.
+TEARDOWN_US = 500_000
+DRAIN = "drain"            # W2 settlement trigger after every `.quiet` and the proxy exit
 POLL_S = .002
 
 
@@ -167,15 +173,45 @@ class Launcher:
     def released(self):
         return self.lock.release.exists() or self.lock.staged.exists()
 
+    def quiescent(self):
+        """W2 settlement trigger (W8-FIXRS item 6): every media role has written
+        `<role>.quiet` (endpoint dropped, runtime joined) or has been reaped,
+        and the proxy, if any, has been reaped."""
+        for role, child in self.children.items():
+            if role == "proxy":
+                if child.status is None:
+                    return False
+            elif child.status is None and not (self.dir/(role+".quiet")).exists():
+                return False
+        return True
+
+    def drain(self):
+        """Create `drain` once, exclusively. W2 `network::settle` waits for it
+        after `.quiet` and fails at D+3 s without it."""
+        quiet = sorted(r for r in self.children if (self.dir/(r+".quiet")).exists())
+        exited = sorted(r for r, c in self.children.items() if c.status is not None)
+        try:
+            with (self.dir/DRAIN).open("xb") as f:
+                os.fsync(f.fileno())
+        except FileExistsError:
+            self.put("drain_conflict")
+            return
+        self.put("drain", quiet=quiet, exited=exited)
+
     def finish(self, release, hurry=False):
         """Normal close never cuts writes before the child watchdog. A safety stop
-        after release stops participants at once, then kills after the grace."""
+        after release stops participants at once, then kills after the grace.
+        On a normal close `drain` follows the last quiescent role and the
+        proxy's exit; a hurried stop never drains."""
         t = self.clock()
         stages = (((t, signal.SIGTERM), (min(t+GRACE_US, self.d.stop), signal.SIGKILL)) if hurry else
                   ((self.d.watchdog, signal.SIGTERM), (self.d.stop, signal.SIGKILL)))
         sent = set()
         while any(c.status is None for c in self.children.values()) and self.clock() < self.d.reap:
             self.poll()
+            if not hurry and DRAIN not in sent and self.quiescent():
+                sent.add(DRAIN)
+                self.drain()
             t = self.clock()
             if t > self.d.join and "join" not in sent:
                 sent.add("join")

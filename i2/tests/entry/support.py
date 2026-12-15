@@ -93,3 +93,19 @@ def command(role):
 
 def quota():
     return dict(checked=True)
+
+
+def handoff(profile, outcome="1", suite_try=1, review="e", **changes):
+    """A complete synthetic W6 `mv.i2.handoff.2` document of `profile`, in the
+    shape `i2.link.suite.handoff` writes and `i2_proxy` accepts (temporary
+    roots only; no suite ran). `changes` replace top-level fields."""
+    profile = c.Profile(str(profile))
+    protocol = "f"*64
+    binding = dict(root="/nonexistent/udp", attempt=dict(run="0"*16), protocol=protocol, permission="a"*64,
+                   previous=None, start=1, deadline=45_000_001, preflight=[])
+    doc = dict(version="mv.i2.handoff.2", binding=binding, outcome=outcome*64, review=review*64,
+               service=next(x.as_dict() for x in c.SERVICES if x.profile == profile),
+               event=c.Suite(profile, suite_try, None, "handoff", protocol, outcome*64).as_dict())
+    doc.update(changes)
+    return encode(doc)
+

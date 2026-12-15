@@ -5,7 +5,7 @@ import shutil
 import unittest
 
 from i1.checker import Issues
-from i1.common import digest, encode
+from i1.common import decode, digest, encode
 from i1.launch import load
 from i1.records import Recorder
 from i2 import plan
@@ -421,9 +421,10 @@ class Qualified(Base):
 
     def test_golden(self):
         from i2.entry.release import qualified
-        # Same canonical document and value as i2_proxy release::tests::forward_after_release.
-        self.assertEqual(qualified(handoff("Step")), 294_332_075_124_466_977)
-        self.assertRaises(ValueError, qualified, handoff("Step")+b" ")
+        # Same canonical minimal document and value as i2_proxy
+        # release::tests::handoff_structure (`generation(&minimal("Step"))`).
+        self.assertEqual(qualified(minimal("Step")), 294_332_075_124_466_977)
+        self.assertRaises(ValueError, qualified, minimal("Step")+b" ")
 
     def test_ready_names_handoff(self):
         from i2.entry.release import qualified
@@ -452,6 +453,31 @@ class Qualified(Base):
         with self.assertRaisesRegex(ValueError, "handoff profile"):
             Interlock(life, MANIFEST, timeline.deadlines(LIFE, B), self.series, self.clock, self.raw)
 
+    def test_full_structure(self):
+        """W8-FIXRS item 8: the interlock accepts exactly the complete W6
+        handoff the Rust proxy accepts, not a profile-labelled fragment."""
+        from i1.common import decode
+        Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, self.raw)
+
+        def changed(edit):
+            doc = decode(self.raw)
+            edit(doc)
+            return encode(doc)
+        cases = dict(
+            minimal=minimal("I1-pressure"),
+            extra_key=changed(lambda d: d.update(note="x")),
+            binding_key=changed(lambda d: d["binding"].pop("permission")),
+            review=changed(lambda d: d.update(review="E"*64)),
+            evidence=changed(lambda d: d["event"].update(evidence_sha256="2"*64)),
+            protocol=changed(lambda d: d["event"].update(protocol_sha256="0"*64)),
+            stage=changed(lambda d: d["event"].update(stage="light")),
+            suite_try=changed(lambda d: d["event"].update(suite_try=3)),
+            service=changed(lambda d: d["service"].update(queue_B=d["service"]["queue_B"]+1)),
+            noncanonical=self.raw+b" ")
+        for name, raw in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "handoff profile"):
+                Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, raw)
+
     def ready_all(self, at=None):
         from i2.entry.release import qualified
         self.clock.t = at or self.d.ready
@@ -463,9 +489,18 @@ class Qualified(Base):
         return self.lock.references()
 
 
-def handoff(profile, outcome="1", status="handoff"):
+def minimal(profile, outcome="1", status="handoff"):
+    """The minimal document of i2_proxy release::tests::minimal (golden only)."""
     return encode(dict(version="mv.i2.handoff.2", binding={}, outcome=outcome*64, review="e"*64,
                        service=dict(profile=profile), event=dict(kind="Suite", profile=profile, status=status)))
+
+
+def handoff(profile, outcome="1", status="handoff"):
+    """A complete W6 handoff (W8-FIXRS item 8), with the event status replaced."""
+    from i2.tests.entry import support
+    doc = decode(support.handoff(profile, outcome))
+    doc["event"]["status"] = status
+    return encode(doc)
 
 class GuardFindings(Base):
     """PY F6 / LD F6: every guard finding blocks an ordinary setup retry."""

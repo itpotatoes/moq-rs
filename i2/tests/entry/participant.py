@@ -53,6 +53,8 @@ def main(argv):
         if (here/"withheld").exists():
             if b.get("no_seal"):
                 os._exit(0)
+            # W8-FIXRS item 5: the Rust role seals only after its teardown.
+            time.sleep(b.get("teardown_us", 0)/1e6)
             lock.close_generator(role, b.get("cause", "withheld"), 0)
             os._exit(0)
 
@@ -116,13 +118,39 @@ def main(argv):
     if b.get("terminal"):
         lock.revoke(role, b["terminal"], generations[b["terminal"]])
         end(here, lock, role, run, 0, None)
-        return 0
+        return settle(here, role, run, d, b)
     if b.get("stall"):
         while True:
             time.sleep(1)
+    if role == "proxy":
+        # W8-FIXRS item 6: the proxy forwards until both senders are done
+        # (a complete released `.end` and the W2 `.quiet` marker).
+        while not all((here/(r+".end")).exists() and (here/(r+".quiet")).exists() for r in ("relay", "v0")):
+            time.sleep(.002)
+        end(here, lock, role, run, b.get("generated", 1), None)
+        return 0
     while now() < d.t0+d.duration:
         time.sleep(.002)
     end(here, lock, role, run, b.get("generated", 1), now())
+    return settle(here, role, run, d, b)
+
+
+def settle(here, role, run, d, b):
+    """W2 `network::settle` as the released Rust role runs it (i1_role/main.rs
+    `finish`, network.rs `settle`): keep the sessions until D, write `.quiet`
+    after the endpoint drop and runtime join, then wait for the supervisor's
+    `drain` with deadline D+4 s, failing once now+1 s reaches it (D+3 s)."""
+    if role == "proxy":
+        return 0
+    while now() <= d.D:
+        time.sleep(.002)
+    (here/(role+".quiet")).touch(exist_ok=False)
+    deadline = d.D+4_000_000
+    while not (here/"drain").exists():
+        if now()+1_000_000 >= deadline:
+            print(f"{role}: drain fence", file=sys.stderr)
+            return 4
+        time.sleep(.002)
     return 0
 
 
