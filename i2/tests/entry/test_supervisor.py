@@ -687,7 +687,7 @@ class Guarded(unittest.TestCase):
         log.put(2, "exit", "launcher", role="relay", pid=12345, start=25, status=0, cpu_us=1, rss_B=4*2**30+1)
         log.close(3, {"children": 0})
         spawned, reaped = supervisor.exits(directory, 999, [], {})
-        self.assertIn("p12345", spawned, "a child born and reaped between samples left the inventory")
+        self.assertTrue(spawned.get("p12345") == (12345, 25), "unsampled child identity missing")
         self.assertRaises(ValueError, safety.exits, {}, reaped, spawned)
 
 
