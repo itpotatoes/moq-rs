@@ -1127,7 +1127,7 @@
    "path": "i2/entry/supervisor.py",
    "before": "while clock() < deadlines.reap and sampler.last == seen",
    "after": "while False and clock() < deadlines.reap and sampler.last == seen",
-   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+   "assertion": "i2.tests.entry.test_supervisor.Launch.test_prepare_failure",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -1136,7 +1136,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+    "witness": "i2.tests.entry.test_supervisor.Launch.test_prepare_failure",
     "input_or_action": "close the safety series before its first bin",
     "direction": "all",
     "viewer": "all",
@@ -1148,8 +1148,8 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
-     "i2/tests/entry/test_supervisor.py:103",
+     "i2.tests.entry.test_supervisor.Launch.test_prepare_failure",
+     "i2/tests/entry/test_supervisor.py:317",
      "False is not true"
     ]
    ]
