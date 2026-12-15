@@ -687,7 +687,8 @@ class Entered(Base):
 
     def test_late_join_fault(self):
         audit = self.entered(late_join=True)
-        self.assertIn(("launcher", self.d.join+1, "fault", "late join"), audit.issues.rows)
+        self.assertTrue(("launcher", self.d.join+1, "fault", "late join") in audit.issues.rows,
+                        "missing launcher late-join fault")
         self.assertTrue(audit.hold, "late join without a disposition")
 
     def test_foreign_end(self):
