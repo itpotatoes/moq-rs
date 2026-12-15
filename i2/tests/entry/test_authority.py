@@ -152,7 +152,7 @@ class Entry(unittest.TestCase):
         args[4] = sha
         out = self.run_entry(*args, cwd=tmp)
         self.assertEqual(out.returncode, 2)
-        self.assertIn("final freeze inventory absent", out.stderr)
+        self.assertFalse((Path(series.root)/"readiness").exists())
         self.assertFalse((Path(series.root)/"authority"/"consumed").exists())
         args[6] = "dd"*32
         out = self.run_entry(*args, cwd=tmp)
@@ -434,7 +434,7 @@ class Dispatch(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(i2_run.main(self.argv(path, sha, action="comparison_step")), 2)
-        self.assertIn("not a ladder action", err.getvalue())
+        self.assertFalse((path/"authority"/"consumed"/sha).exists())
 
 
 def run_entry(argv, **kw):
@@ -549,7 +549,7 @@ class Refusal(unittest.TestCase):
                              "--target", "row-3", "--attempt", "1"])
         self.assertEqual(rc, 2, "the final refusal did not hold for a matching freeze inventory")
         self.assertTrue(self.snapshot(path) == before, "the refused start changed the series root")
-        self.assertIn("pending", err)
+        self.assertFalse((path/"authority"/"consumed"/sha).exists())
         self.assertEqual(ladder.state()["next"], ("start", 3, 1))
 
     def test_scope_refusal_creates_nothing(self):

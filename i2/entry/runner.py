@@ -1,13 +1,10 @@
-"""Ladder runner: one authorized readiness action per call, from i2_run.py.
+"""One authorized readiness or comparison action per call from i2_run.py.
 
 `dispatch` runs exactly one readiness row start, one UDP suite or one review
 against an existing series root and ladder, after i2_run.py verified the
 recorded, action-specific authorization. It never records an authorization,
-initializes a series root or ladder, or retries. Production bindings come only
-from the reviewed final freeze inventory whose digest is the authorization's
-inputs; that inventory is not part of this build, so a real root refuses
-before any authorization is spent. Tests pass inert bindings as a function
-argument.
+initializes a series root or ladder, or retries. Readiness uses the reviewed candidate. Comparison requires an adopted
+matching freeze and one explicit W1 permission.
 
 Everything that can refuse a start does so before its authorization is spent:
 the W4 storage ledger of the start and its remaining-series quota, the native
@@ -47,10 +44,12 @@ class Bindings:
     platform: object = None       # W6 unbound platform preflight; None = i2.link.protocol.preflight
 
 
-def frozen(root, inputs_sha256):
-    """Production bindings from the final freeze inventory only (out of scope here)."""
-    readiness.frozen_inventory(root, inputs_sha256)
-    raise ValueError("binding executables from the final freeze inventory is pending (freeze out of scope)")
+    permission: object = None
+
+
+def frozen(args, series):
+    from .deployment import bind
+    return bind(args, series)
 
 
 def fresh_run():
@@ -316,4 +315,12 @@ def dispatch(args, series, bindings):
         return udp(args, series, bindings)
     if args.action == "readiness_review":
         return review(args, series, bindings)
-    raise ValueError("not a ladder action: "+args.action)
+    if args.action == "comparison_step":
+        verified(args, series)
+        p = bindings.permission
+        require(p and p.slot_id == args.target and p.number == args.attempt, "comparison scope")
+        state = comparison.Runner(series).step(p, args.authorization, args.inputs,
+            comparison.media(bindings, bindings.host), bindings.host, bindings.replay)
+        return dict(next=(state.stopped or ("complete" if state.next_slot is None else "await_permission"),
+                          state.index, state.number))
+    raise Refused("unknown action")

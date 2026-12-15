@@ -24,6 +24,11 @@ class Deployment(TestCase):
         self.recipe.pop("folders")
         for subdir in freeze.SOURCES:
             (repo/subdir).mkdir(exist_ok=True)
+        (repo/"i2/entry").mkdir()
+        (repo/"i2/entry/records.py").write_text("# instrumentation")
+        fixture.git(repo, "add", "i2/entry/records.py")
+        fixture.git(repo, "commit", "-q", "-m", "fixture instrumentation")
+        self.recipe["git_head"] = fixture.git(repo, "rev-parse", "HEAD")
         self.recipe["reviews"]["sub_lock"] = pins.PLAN/"I2/readiness/SUB_START_LOCK.md"
         self.enterContext(patch.object(pins, "REPO", repo))
         self.pin = self.generate("candidate")
@@ -73,9 +78,10 @@ class Deployment(TestCase):
     def test_candidate(self):
         self.call(ok=True)
         b = self.bound
-        for role in ("shared", "relay", "v0", "v1", "v2", "proxy"):
-            name = "i2_proxy" if role == "proxy" else "i1_role"
-            self.assertEqual(list(b.command(role)), [str(self.recipe["executables"][name])])
+        for role in plan.topology(s.LIFE):
+            self.assertEqual(b.command(role), [str(self.recipe["executables"]["i1_role"])])
+        with self.assertRaises(ValueError):
+            b.command("proxy")
         self.assertTrue(callable(b.replay) and callable(b.prepare))
         ctx = plan.Context(s.LIFE, s.RUN, 1000, self.root/s.RUN)
         self.assertEqual(b.prepare(ctx, 1), plan.prepare(ctx, 1, self.series.preflight_sha256,
@@ -131,7 +137,7 @@ class Deployment(TestCase):
         def handoff(row):
             from i2.link import suite
             profile = readiness.ROWS[row-1].slot.profile
-            pin = digest(encode(protocol.protocol(profile, proxy, pins.REPO/"i2/a.py", pins.REPO/"i2_run.py")))
+            pin = digest(encode(protocol.protocol(profile, proxy, pins.REPO/"i2/entry/records.py", pins.REPO/"i2_run.py")))
             with patch.object(s, "PROTOCOL", pin), patch.object(suite, "verify_stage", side_effect=s.stage_verifier(row)):
                 self.builder.suite(row)
                 self.builder.handoff(row)
@@ -162,5 +168,7 @@ class Deployment(TestCase):
         for edit in (dict(veto=True), dict(previous="0"*64), dict(launch_us=1), dict(number=2),
                      dict(review_sha256="b"*64), dict(run="0000000000000001")):
             check(replace(p, **edit))
-        check(p, True)
+        with patch("i2.link.suite.verify_stage", side_effect=s.stage_verifier(7)):
+            check(p, True)
         self.assertEqual(self.bound.permission, p)
+        self.assertEqual(self.bound.command("proxy"), [str(proxy)])
