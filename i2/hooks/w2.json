@@ -1207,11 +1207,11 @@
     {
       "id": "w2_late_decision",
       "path": "moq-transport/src/i1/dispatch/relay.rs",
-      "line": 130,
+      "line": 150,
       "matches": 1,
       "occurrence": 0,
       "before": "intent.decision=Some(self.advance()?);",
-      "after": "intent.decision=Some(self.line.stamp()?);",
+      "after": "intent.decision=Some(self.line.at(self.line.last.at_us)?);",
       "control_keys": "w2_dispatch",
       "assertion": "late_join_shadow_and_unknown",
       "reason": "late decision commit cannot activate",
@@ -1227,7 +1227,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/tests/i2_dispatch.rs:331:17",
+      "failure_reason": "assertion `left == right` failed"
     },
     {
       "id": "w2_fence",

@@ -238,13 +238,6 @@
       "1 != 0"
     ]
   ],
-  "w1b_cursor_clean_zero": [
-    [
-      "i2.tests.plan.test_cursor.CursorTests.test_release_bounds",
-      "i2/tests/plan/test_cursor.py:169",
-      "None != 'inconsistent_release'"
-    ]
-  ],
   "w1b_cursor_cleanup": [
     [
       "i2.tests.plan.test_cursor.CursorTests.test_stops",
@@ -311,7 +304,7 @@
   "w1b_cursor_flush": [
     [
       "i2.tests.plan.test_cursor.CursorTests.test_journal_sync",
-      "i2/tests/plan/test_cursor.py:269",
+      "i2/tests/plan/test_cursor.py:270",
       "Lists differ: ['fsync', 'callback', 'fsync'] != ['flush', 'fsync', 'callback', 'flush', 'fsync']"
     ]
   ],
@@ -3280,13 +3273,6 @@
       "'poll_permission' not found in set() : reset_then_write"
     ]
   ],
-  "w5_closing": [
-    [
-      "i2.tests.replay.test_meter.Meter.test_m6",
-      "i2/tests/replay/test_meter.py:54",
-      "True is not false"
-    ]
-  ],
   "w5_closure_path": [
     [
       "i2.tests.replay.test_findings.Findings.test_crossed",
@@ -6072,20 +6058,6 @@
       "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
       "i2/tests/analysis/test_accounting.py:128",
       "ValueError not raised"
-    ]
-  ],
-  "w7_control_bytes": [
-    [
-      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-      "i2/tests/analysis/test_accounting.py:110",
-      "Lists differ: [(96,[18 chars], 1, 0), (97, 'reverse0', 'remove', 1, 0), (26[23 chars], 0)] != [(96,[18 chars], 1, 16), (97, 'reverse0', 'remove', 1, 16), ([26 chars] 16)]"
-    ]
-  ],
-  "w7_control_count": [
-    [
-      "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-      "i2/tests/analysis/test_accounting.py:110",
-      "Lists differ: [(96,[15 chars]dd', 0, 16), (97, 'reverse0', 'remove', 0, 16)[29 chars] 16)] != [(96,[15 chars]dd', 1, 16), (97, 'reverse0', 'remove', 1, 16)[29 chars] 16)]"
     ]
   ],
   "w7_control_cut": [

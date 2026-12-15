@@ -6381,62 +6381,6 @@
       }
     },
     {
-      "id": "w7_control_bytes",
-      "path": "i2/analysis/cost.py",
-      "line": 393,
-      "matches": 1,
-      "occurrence": 0,
-      "before": "objects=1, B=r.wire_B",
-      "after": "objects=1, B=0",
-      "control_keys": "py",
-      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-      "reason": "control bytes / accounting.control_targets",
-      "result": "pending_merge",
-      "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-        "input_or_action": "control bytes / accounting.control_targets",
-        "direction": "all",
-        "viewer": "all",
-        "interval": "scheduled window and dependent observations through settlement",
-        "dependents": [
-          "cost",
-          "diagnostic",
-          "pair",
-          "interaction"
-        ],
-        "next_action": "withhold"
-      }
-    },
-    {
-      "id": "w7_control_count",
-      "path": "i2/analysis/cost.py",
-      "line": 393,
-      "matches": 1,
-      "occurrence": 0,
-      "before": "objects=1, B=r.wire_B",
-      "after": "objects=0, B=r.wire_B",
-      "control_keys": "py",
-      "assertion": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-      "reason": "control count / accounting.control_targets",
-      "result": "pending_merge",
-      "dependency": {
-        "check_class": "endpoint_availability",
-        "witness": "i2.tests.analysis.test_accounting.AccountingTest.test_control_targets",
-        "input_or_action": "control count / accounting.control_targets",
-        "direction": "all",
-        "viewer": "all",
-        "interval": "scheduled window and dependent observations through settlement",
-        "dependents": [
-          "cost",
-          "diagnostic",
-          "pair",
-          "interaction"
-        ],
-        "next_action": "withhold"
-      }
-    },
-    {
       "id": "w7_control_window",
       "path": "i2/analysis/cost.py",
       "line": 408,
