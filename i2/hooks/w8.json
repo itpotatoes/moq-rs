@@ -2343,7 +2343,7 @@
    "path": "i2/entry/freeze.py",
    "before": "require(not p.is_symlink(), \"linked source \"+rel.as_posix())",
    "after": "require(True, \"linked source \"+rel.as_posix())",
-   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects_links",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -2352,7 +2352,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects_links",
     "input_or_action": "follow a linked source",
     "direction": "all",
     "viewer": "all",
@@ -2362,13 +2362,7 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_rejects",
-     "i2/tests/entry/test_freeze.py:102",
-     "\"linked source\" does not match \"uncommitted or untracked source\""
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_freeze_skip",
@@ -2394,13 +2388,7 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
-     "i2/tests/entry/test_freeze.py:59",
-     "a complete candidate was refused: untracked"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_freeze_exe",
@@ -2426,13 +2414,7 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_drift",
-     "i2/tests/entry/test_freeze.py:87",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_freeze_prep",
@@ -2458,13 +2440,7 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_drift",
-     "i2/tests/entry/test_freeze.py:87",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_freeze_compare",
@@ -2490,25 +2466,14 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_drift",
-     "i2/tests/entry/test_freeze.py:87",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_drift",
-     "i2/tests/entry/test_freeze.py:87",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_freeze_inside",
    "path": "i2/entry/freeze.py",
    "before": "require(not any(f in out.parents or f == out for f in frozen) and out.name not in top",
    "after": "require(True and out.name not in top",
-   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects_inside",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -2517,7 +2482,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects_inside",
     "input_or_action": "write the inventory inside a frozen tree",
     "direction": "all",
     "viewer": "all",
@@ -2527,23 +2492,7 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_rejects",
-     "i2/tests/entry/test_freeze.py:110",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_rejects",
-     "i2/tests/entry/test_freeze.py:110",
-     "\"inventory inside a scanned folder\" does not match \"uncommitted or untracked source\""
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_rejects",
-     "i2/tests/entry/test_freeze.py:113",
-     "\"executable\" does not match \"uncommitted or untracked source\""
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8b_run_ladder_action",
@@ -3726,13 +3675,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_handoff_precheck",
@@ -6030,13 +5973,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:538",
-     "'TypeError' != 2 : the final refusal did not hold for a matching freeze inventory"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_boot_slot",
@@ -9561,13 +9498,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:540",
-     "'pending' not found in 'i2_run.py: refused: pre-spend refusal: ValueError: attempt quota\\n'"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_run_refused",
@@ -10855,38 +10786,6 @@
    ]
   },
   {
-   "id": "w8c_adopted_gate",
-   "path": "i2/entry/readiness.py",
-   "before": "require(state[\"next\"][0] == \"adopted\", \"readiness not adopted\")",
-   "after": "require(True, \"readiness not adopted\")",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_adoption",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "report adoption before the ladder adopted (LD F4)",
-   "line": 609,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_adoption",
-    "input_or_action": "report adoption before the ladder adopted (LD F4)",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_readiness.Ladder.test_adoption",
-     "i2/tests/entry/test_readiness.py:293",
-     "\"readiness not adopted\" does not match \"final freeze inventory absent\""
-    ]
-   ]
-  },
-  {
    "id": "w8c_adopt_order",
    "path": "i2/entry/readiness.py",
    "before": "require(ledger.next(bool(authority.vetoes(self.root)))[0] == \"submit\", \"adoption order\")",
@@ -10987,7 +10886,7 @@
    "path": "i2/entry/freeze.py",
    "before": "frozen = [root/f for f in folders] + [Path(p) for p in preparations.values()]",
    "after": "frozen = [root/f for f in folders]",
-   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects_inside",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -10996,7 +10895,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects_inside",
     "input_or_action": "write the inventory inside a preparation (LD F13)",
     "direction": "all",
     "viewer": "all",
@@ -11006,13 +10905,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_rejects",
-     "i2/tests/entry/test_freeze.py:110",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_no_delete",
@@ -11038,13 +10931,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_verify_keeps_existing_files",
-     "i2/tests/entry/test_freeze.py:77",
-     "False is not true : verification removed a file"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_top",
@@ -11070,13 +10957,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:142",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_executables",
@@ -11102,18 +10983,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:126",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:144",
-     "True is not false"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_preparations",
@@ -11139,18 +11009,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:126",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:144",
-     "True is not false"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_sub_lock",
@@ -11176,18 +11035,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:126",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:144",
-     "True is not false"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_toolchain",
@@ -11213,18 +11061,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:126",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:144",
-     "True is not false"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_git",
@@ -11250,18 +11087,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:126",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:144",
-     "True is not false"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_dirty",
@@ -11287,13 +11113,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:129",
-     "\"uncommitted or untracked source\" does not match \"untracked source\""
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_untracked",
@@ -11319,13 +11139,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
-     "i2/tests/entry/test_freeze.py:133",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_design",
@@ -11351,13 +11165,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
-     "i2/tests/entry/test_freeze.py:65",
-     "Lists differ: [] != ['CONTRACT.md', 'DECISIONS.md', 'GAP.md', [81 chars]son']"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_interpreter",
@@ -11383,13 +11191,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
-     "i2/tests/entry/test_freeze.py:66",
-     "0 != 64 : the interpreter bytes are not bound"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_features",
@@ -11415,13 +11217,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_features_canonical",
-     "i2/tests/entry/test_freeze.py:151",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_freeze_sorted",
@@ -11447,13 +11243,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_freeze.Freeze.test_features_canonical",
-     "i2/tests/entry/test_freeze.py:150",
-     "b'{\"c[1128 chars]\":[\"i1\",\"i2-offline\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n' != b'{\"c[1128 chars]\":[\"i2-offline\",\"i1\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n'"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_drain_call",
@@ -11671,13 +11461,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_binding",
@@ -11703,13 +11487,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_review",
@@ -11735,13 +11513,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_evidence",
@@ -11767,13 +11539,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_protocol",
@@ -11799,13 +11565,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_stage",
@@ -11831,13 +11591,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_shape_try",
@@ -11863,45 +11617,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ]
-   ]
-  },
-  {
-   "id": "w8c_shape_canonical",
-   "path": "i2/entry/release.py",
-   "before": "encode(doc) == raw",
-   "after": "True",
-   "assertion": "i2.tests.entry.test_release.Qualified.test_full_structure",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "accept noncanonical handoff bytes (W8-FIXRS 8)",
-   "line": 72,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_release.Qualified.test_full_structure",
-    "input_or_action": "accept noncanonical handoff bytes (W8-FIXRS 8)",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "\"handoff profile\" does not match \"canonical handoff\""
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_interlock_shape",
@@ -11927,63 +11643,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "ValueError not raised"
-    ],
-    [
-     "i2.tests.entry.test_release.Qualified.test_full_structure",
-     "i2/tests/entry/test_release.py:479",
-     "\"handoff profile\" does not match \"canonical handoff\""
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_boot_directory",
