@@ -97,7 +97,8 @@ def authorize(series, number=1, action=None, target=None, slot=None, run=RUN):
         ledger = series/"readiness"/"ledger"
         ledger.parent.mkdir(mode=0o700, exist_ok=True)
         if not ledger.exists():
-            ledger.write_bytes(encode(dict(version=readiness.VERSION, series="aa"*32)))
+            ledger.write_bytes(encode(dict(version=getattr(readiness, "VERSION", "mv.i2.readiness.1"),
+                                           series="aa"*32)))
         with ledger.open("ab") as f:
             f.write(encode(dict(kind="begin", row=int(target[4:]), start=number, run=run, authorization=sha,
                                 review="bb"*32, inputs="ee"*32, at=0)))

@@ -498,6 +498,17 @@ class Suites(Base):
         self.b.clock = lambda: 1_000_000 + (time.monotonic_ns()-start)//10     # 100x real time
         marker = self.root/"stalled"
 
+        def reap_stall():
+            """A surviving stalled stage (only under a mutant) must not outlive the test."""
+            import signal
+            try:
+                pid = int(marker.read_text())
+                if pid != os.getpid():
+                    os.kill(pid, signal.SIGKILL)
+            except (OSError, ValueError):
+                pass
+        self.addCleanup(reap_stall)
+
         def stall(stage, path, deadline):
             s.capture(stage, path, deadline)
             if stage == "peak":
