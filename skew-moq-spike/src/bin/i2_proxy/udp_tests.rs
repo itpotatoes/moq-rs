@@ -42,7 +42,7 @@ fn invoke_fault(dir: &Path, at: u64, tail: &[&str], failure: &str) -> Output {
         .output().unwrap()
 }
 
-fn fresh() -> PathBuf {
+pub(crate) fn fresh() -> PathBuf {
     let path = env::temp_dir().join(format!("udp-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&path).unwrap();
     path.canonicalize().unwrap()
@@ -50,7 +50,7 @@ fn fresh() -> PathBuf {
 
 // i2/link/suite.py Grant.binding, Grant.event, reserve and conduct.
 // Synthetic identities and times follow i2/tests/link/{fixtures,test_saved}.py.
-fn controls(root: &Path, profile: &str, number: u64) -> PathBuf {
+pub(crate) fn controls(root: &Path, profile: &str, number: u64) -> PathBuf {
     let dir = root.join(profile).join(number.to_string());
     fs::create_dir_all(&dir).unwrap();
     let pin = "f".repeat(64);
@@ -73,7 +73,7 @@ fn controls(root: &Path, profile: &str, number: u64) -> PathBuf {
     dir
 }
 
-fn intent(dir: &Path, idx: usize) -> PathBuf {
+pub(crate) fn intent(dir: &Path, idx: usize) -> PathBuf {
     let stage = STAGES[idx];
     let mut doc: Value = serde_json::from_slice(&fs::read(dir.join("started")).unwrap()).unwrap();
     doc["event"]["stage"] = stage.into();
@@ -83,7 +83,7 @@ fn intent(dir: &Path, idx: usize) -> PathBuf {
     dir.join(stage)
 }
 
-fn read(path: &Path) -> Value {
+pub(crate) fn read(path: &Path) -> Value {
     let raw = fs::read(path).unwrap();
     let v: Value = serde_json::from_slice(&raw).unwrap();
     assert_eq!(encode(&v).unwrap(), raw);
@@ -272,6 +272,8 @@ pub(crate) struct Probes {
     plan: Plan,
     arms: [Arm;2],
     short: bool,
+    excess: usize,
+    panic_on_write: bool,
 }
 
 fn inject(fault: &str) -> bool {
@@ -279,6 +281,10 @@ fn inject(fault: &str) -> bool {
 }
 
 pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
+    ensure!(read(Path::new("settings"))==json!(plan),"settings before arm");
+    for name in ["tx.0000","rx.0000"] {
+        if inject(name){fs::write(name,b"prior")?;}
+    }
     if inject("journal") {
         use std::io::Write;
         fs::File::create_new("proxy.0000")?.write_all(b"prior")?;
@@ -293,6 +299,8 @@ pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
         request:requests, answer, input:Packets::new(), output:Packets::new(),
         ready:false, at:clock(), n:0, plan:plan.clone(), arms:[arms[0].clone(), arms[1].clone()],
         short:inject("short"),
+        excess:if inject("excess"){70_001}else{0},
+        panic_on_write:inject("panic"),
     };
     let proxy = Proxy {
         request, answer:answers, input:Packets::new(), output:Packets::new(), arm:arms[2].clone(),
@@ -335,12 +343,17 @@ impl Proxy {
 impl Endpoints for Probes {
     fn now(&self)->u64 { self.at }
     fn write(&mut self,side:usize,data:&[u8])->Result<usize> {
+        assert!(!self.panic_on_write,"endpoint write");
         if self.short { return Ok(data.len()-1); }
         self.output.push_back((side,data.to_vec(),self.at));
         self.n += 1;
         Ok(data.len())
     }
     fn read(&mut self,index:usize)->Result<Read> {
+        if self.excess>0 && self.n>0 && index==1 {
+            self.excess-=1;
+            return Ok(Read::Packet(0,crate::probes::payload(1,0,96),self.at));
+        }
         if let Some((side,_,_)) = self.input.front() {
             if *side != index {
                 let (s,data,at) = self.input.pop_front().unwrap();
@@ -376,7 +389,11 @@ impl Endpoints for Probes {
 }
 
 pub(crate) fn finishes(endpoints:&Probes)->Result<[(u64,u64,u64);2]> {
+    if inject("late"){NOW.store(64_500_000,Ordering::SeqCst);}
+    if inject("joined"){NOW.fetch_add(5,Ordering::SeqCst);}
     ensure!(!inject("endpoint"), "late endpoint input");
     ensure!(endpoints.input.is_empty() && endpoints.output.is_empty(), "unread endpoint data");
     Ok(endpoints.arms.each_ref().map(|arm| (arm.inode,0,clock())))
 }
+
+include!("udp_output_checks.rs");

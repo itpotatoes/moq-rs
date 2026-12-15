@@ -312,3 +312,9 @@ mod factory_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod request_tests {
+    use super::*;
+    include!("udp_request_checks.rs");
+}
