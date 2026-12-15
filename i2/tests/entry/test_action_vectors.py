@@ -102,7 +102,7 @@ class Actions(TestCase):
             self.assertEqual((permission, slot), (p, state.next_slot))
             self.assertEqual(result["next"], ("await_permission", 0, 1))
             self.assertEqual(step.call_count, 1)
-            self.assertEqual(step.call_args.args[:3], (p, auth, s.INPUTS))
+            self.assertTrue(step.call_args.args[:3] == (p, auth, s.INPUTS), "permission or inputs changed")
         self.assertEqual(cursor.Cursor(self.series).status().head, state.head)
 
     def test_series_transaction(self):
@@ -183,8 +183,9 @@ class Actions(TestCase):
 
     def test_begin_refusal(self):
         args = NS(attempt=1, authorization="a"*64, inputs=s.INPUTS)
-        with patch.object(self.ladder, "begin", side_effect=OSError("storage")), self.assertRaises(runner.Refused):
+        with patch.object(self.ladder, "begin", side_effect=OSError("storage")), self.assertRaises((runner.Refused, OSError)) as raised:
             runner._begin(self.ladder, self.root, readiness.ROWS[2], args, s.RUN, self.clock)
+        self.assertIsInstance(raised.exception, runner.Refused)
         self.assertFalse((self.root/"authority"/"consumed"/args.authorization).exists())
 
     def test_unread_usage(self):
