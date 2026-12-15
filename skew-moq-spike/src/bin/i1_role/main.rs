@@ -520,6 +520,7 @@ mod i2_glue {
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
             let journal=Arc::new(JournalOwner::bound(&dir.join(name),run,name,native.budget,&mut charges,now)?);
             let mut gauge=Gauge::start(journal.clone(),dir.into(),name);
+            #[cfg(test)] tests::late_prepare(dir,&mut config);
             match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,barrier){
                 Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
                     masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into(),native,charges}),
@@ -800,7 +801,6 @@ mod i2_glue {
             std::thread::sleep(Duration::from_millis(150));
             !d.join("relay").exists() && !d.join("relay.gauge").exists() && !d.join("relay.loss").exists()
         }
-
         /// F8: every refusal of the binding precedes the journal, the gauge and any socket.
         #[test]
         fn refusals_precede_side_effects(){
@@ -1259,5 +1259,6 @@ mod i2_glue {
         }
         fn load(p:&Path)->Value{serde_json::from_slice(&fs::read(p).unwrap()).unwrap()}
         include!("glue_checks.rs");
+        include!("late_prepare.rs");
     }
 }
