@@ -212,3 +212,16 @@ class Dependencies(unittest.TestCase):
                 self.fail("auxiliary dispatch witness refused: "+str(exc))
         self.assertEqual(put.call_count, 2)
         self.assertEqual([x.args[-2:] for x in put.call_args_list], [(1,"W4"), (2,"W4")])
+
+    def test_attestation_digest(self):
+        from i2.entry import records
+        f = Events()
+        row = c.Event(f.header, 1, 100, "W4", c.Sample("safety", 100, None, True, "c"*64, None))
+        self.assertTrue(records.stamp("safety", s.RUN, [row]) ==
+                        digest(encode(["safety", s.RUN, [digest(row.compact())]])), "unbound sample digest")
+
+    def test_credit(self):
+        for packets, size, mask in ((1,0,0), (0,32,0), (0,0,1), (0,0,2), (0,0,4)):
+            log = NS(rows=[(0,0,5,0,0,0,mask,0)], readings=[NS(delta=[0]*11+[packets,size])])
+            self.assertEqual(review.transport_outcome(log, {"missing":False}), mask != 4)
+            self.assertFalse(review.transport_outcome(log, {"missing":True}))

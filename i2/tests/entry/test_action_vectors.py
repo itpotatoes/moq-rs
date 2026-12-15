@@ -220,3 +220,18 @@ class Actions(TestCase):
                 self.fail("eligible decision rejected: "+str(exc))
         self.assertTrue((self.root/"authority"/"consumed"/sha).exists())
         self.assertEqual(append.call_args.args[0]["review"], authority.load(self.root, sha).review_sha256)
+
+    def test_handoff(self):
+        self.ladder.initialize()
+        profile = readiness.ROWS[4].slot.profile
+        path = self.ladder.path/f"handoff-{profile}.json"
+        state = NS(handoffs={5:dict(profile=str(profile), document=digest(b"approved"))})
+        with patch.object(self.ladder, "ledger", return_value=state):
+            path.write_bytes(b"approved")
+            try:
+                self.assertEqual(self.ladder.handoff_document(profile), b"approved")
+            except ValueError:
+                self.fail("reviewed handoff refused")
+            path.write_bytes(b"substituted")
+            with self.assertRaises(ValueError):
+                self.ladder.handoff_document(profile)

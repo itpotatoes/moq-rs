@@ -720,7 +720,7 @@ class Durable(Base):
         self.log.close(self.clock(), {})
         issues = Issues()
         self.assertIs(release.publication(self.lock, issues), True)
-        self.assertIn(("launcher", self.d.publish_to, "fault", "publication mismatch"), issues.rows)
+        self.assertTrue(("launcher", self.d.publish_to, "fault", "publication mismatch") in issues.rows)
 
     def test_stop_during_readback(self):
         refs = self.ready_all()
