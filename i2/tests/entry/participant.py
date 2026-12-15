@@ -174,7 +174,10 @@ def main(argv):
         return 0
     while now() < d.t0+d.duration:
         time.sleep(.002)
-    end(here, lock, role, run, b.get("generated", 1), now())
+    from i2.tests.entry.support import generated
+    actual = generated(role, d.duration*30//1_000_000, d.t0)
+    count = b.get("generated", actual["generated"])
+    end(here, lock, role, run, count, actual.get("through_us", now()) if count else None)
     return settle(here, role, run, d, b)
 
 

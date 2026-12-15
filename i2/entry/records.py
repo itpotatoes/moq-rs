@@ -61,6 +61,18 @@ def _authorized(attempt, series_root, sha):
     return spent
 
 
+def read_samples(directory):
+    samples = []
+    with (directory/"guard.samples").open("rb") as source:
+        for line in source:
+            sample, row = decode(line)
+            s = c.Sample.loads(encode(sample))
+            require(encode([sample, row]) == line and s.inventory_sha256 == digest(encode(row)),
+                    "safety sample inventory")
+            samples.append((s, row))
+    return samples
+
+
 def complete(guard, samples, B):
     """The guard's series covers every 100 ms bin from B through its end, and
     each sample's W4 validity recomputes from its own row (LD F14)."""
@@ -144,10 +156,11 @@ def events(attempt, directory, series_root, *, authorization=None):
                 entry("observe", role, doc["at"], 0, doc["release"])
             elif name == "closed":
                 # A zero-production seal counts only for this run and role.
-                if (doc.get("run") == run and doc.get("role") == role and doc.get("released") is False
+                if (release is None and not (directory/f"{role}.observed").exists()
+                        and not (directory/f"{role}.end").exists() and doc.get("run") == run and doc.get("role") == role and doc.get("released") is False
                         and doc.get("generated") == 0):
                     sealed.add(role)
-                    entry("zero_production", role, doc["at"])
+                    entry("zero_production", role, doc["at"], permission=digest(encode(doc)))
                 else:
                     contradicted = True
             else:
@@ -167,13 +180,7 @@ def events(attempt, directory, series_root, *, authorization=None):
 
     entries = [emit(r, at) for at, r in pending]
     # Safety attestation from the guard's own 100 ms series, only when complete.
-    samples = []
-    if guard and (directory/"guard.samples").is_file():
-        for line in (directory/"guard.samples").read_bytes().splitlines(keepends=True):
-            sample, row = decode(line)
-            s = c.Sample.loads(encode(sample))
-            require(s.inventory_sha256 == digest(encode(row)), "safety sample inventory")
-            samples.append((s, row))
+    samples = read_samples(directory) if guard and (directory/"guard.samples").is_file() else []
     ok = (bool(guard) and guard["clean"] is True and guard["sampler"] is True and guard["stop"] is None
           and guard["reaped"] == [] and bool(samples) and complete(guard, samples, B))
     sampled = [emit(s, integer(row["actual_us"])) for s, row in samples]
@@ -196,12 +203,19 @@ def events(attempt, directory, series_root, *, authorization=None):
     if release is None:
         production = ("no" if producers and producers <= sealed and not contradicted and not staged
                       and not ends else "unknown")
-    elif (_release_verified(release, attempt) and producers and producers <= valid.keys()
+    elif (not contradicted and _release_verified(release, attempt) and producers and producers <= valid.keys()
           and valid.keys() == ends.keys()):
         production = "yes" if any(valid[r]["generated"] for r in producers) else "no"
     else:
         production = "unknown"
     possible = release is not None or staged is not None
+    # The digest also includes transport-only proxy ends. Never count proxy sends as Generation.
+    for role in roles:
+        for ext in ("end", "closed", "observed", "revoked"):
+            path = directory/f"{role}.{ext}"
+            if path.is_file():
+                emit(c.Entry("observe", role+"."+ext, 0, digest(path.read_bytes()), ()),
+                     guard["end"] if guard else 0)
     evidence = tuple(c.Ref(ROLE, e.seq) for e in entries
                      if e.record.action in ("publish", "stage", "withhold", "zero_production", "reap"))
     at = guard["end"] if guard else max((e.at_us for e in out), default=0)

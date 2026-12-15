@@ -18,7 +18,7 @@ from i1.launch import load
 from i1.records import replay
 from i2.validity import EntryFacts
 from . import authority
-from .release import EXTEND_KEYS, EXTENDED_KEYS, GRANT, keys, publication, sessions
+from .release import EXTEND_KEYS, EXTENDED_KEYS, EXTEND_RESERVE_US, keys, publication
 from .supervisor import EXTENSION, MEDIA, ORDINARY, ROLE_CAUSES
 
 BAD = (OSError, TypeError, KeyError, IndexError, ValueError, AttributeError)
@@ -48,7 +48,10 @@ class Audit:
 
 def _doc(path):
     try:
-        return load(path) if path.exists() else None
+        if not path.exists():
+            return None
+        doc = load(path)
+        return doc if type(doc) is dict and doc and not path.is_symlink() else False
     except BAD:
         return False
 
@@ -68,7 +71,7 @@ def _canonical(path, fields):
         return False
 
 
-def extensions(lock, entry, issues, complete=False):
+def extensions(lock, entry, issues, complete=False, rows=None):
     """RECORD 6 decision 1 from the attempt files: a published attempt carries,
     for every media role whose `.reserved` media share exceeds its setup
     budget, the launcher's `.extend` and the role's matching `.extended`
@@ -79,23 +82,50 @@ def extensions(lock, entry, issues, complete=False):
         release_at = load(lock.release)["at"] if entry else None
     except BAD:
         release_at = None
+    requests, accepted = {}, {}
+    for seq, stamp, kind, _, fields in rows or ():
+        if kind in ("extend", "acknowledged"):
+            store = requests if kind == "extend" else accepted
+            role = fields.get("role")
+            if role not in lock.roles or role in store:
+                issues.add("launcher", stamp, "fault", "extension order")
+            else:
+                store[role] = (seq, stamp, fields)
+    if list(requests) != sorted(requests):
+        issues.add("launcher", None, "fault", "extension order")
     for role in lock.roles:
         doc = _doc(path/(role+".reserved")) if role in MEDIA else None
         if not doc:
-            if complete and entry and role in MEDIA:
+            if (complete and entry and role in MEDIA) or (role not in MEDIA and
+                    any((path/(role+"."+s)).exists() for s in ("extend", "extended", "reserved"))):
                 issues.add(role, None, "fault", "native extension")
             continue
         try:
             due = doc.get("media_B", doc["budget_B"]) > doc["budget_B"]
             ext = _canonical(path/(role+".extend"), EXTEND_KEYS)
             ack = _canonical(path/(role+".extended"), EXTENDED_KEYS)
+            if not entry and (ext is not None or ack is not None or role in requests or role in accepted):
+                issues.add(role, None, "gap", "extension withheld")
             if entry and due:
                 ok = (ext and ack and ext["role"] == ack["role"] == role and ext["run"] == ack["run"] == lock.ctx.run
                       and ext["from_B"] == doc["budget_B"] and ext["to_B"] == ack["to_B"] == doc["media_B"]
                       and ext["ledger"] == ack["ledger"] and type(ack["at"]) is int
-                      and release_at is not None and ack["at"] <= release_at)
+                      and type(ack["to_B"]) is int and type(ext["from_B"]) is int and type(ext["to_B"]) is int
+                      and authority.HEX.fullmatch(ext["ledger"])
+                      and release_at is not None and lock.deadlines.publish_from <= ack["at"] <= min(
+                          release_at, lock.deadlines.publish_to-EXTEND_RESERVE_US))
+                if rows is not None:
+                    q, sent_at, req = requests[role]
+                    a, noted_at, read = accepted[role]
+                    lo, hi = integer(req["request_lower_us"]), integer(read["accepted_us"])
+                    ok = (ok and q < a and {k: req[k] for k in EXTEND_KEYS} == ext
+                          and req["request_sha256"] == read["request_sha256"] == digest(encode(ext))
+                          and read["ack_sha256"] == digest(encode(ack)) and read["request_lower_us"] == lo
+                          and lock.deadlines.publish_from <= lo <= ack["at"] <= hi
+                          <= lock.deadlines.publish_to-EXTEND_RESERVE_US
+                          and lo <= sent_at <= hi <= noted_at <= release_at)
             elif entry:
-                ok = ext is None and ack is None
+                ok = ext is None and ack is None and role not in requests and role not in accepted
             else:
                 continue
         except BAD:
@@ -139,6 +169,7 @@ def reconstruct(lock, series_root, number=None, complete=False):
     if complete:
         archived(path, issues)
     spawned, failed, exits, stops, never, signals, begins, late = {}, set(), {}, [], set(), {}, [], []
+    drains = []
     for _, at, kind, _, data in rows:
         try:
             if kind == "begin":
@@ -155,7 +186,14 @@ def reconstruct(lock, series_root, number=None, complete=False):
                 # The exit names the spawned generation: PID and start time (PY F7).
                 require(role in spawned and role not in exits and
                         (data["pid"], data["start"]) == spawned[role][:2], "exit")
+                require(type(data["status"]) is int, "exit code")
                 exits[role] = (at, data["status"])
+                if at > d.join:
+                    issues.add(role, at, "fault", "late join")
+            elif kind == "drain_conflict":
+                issues.add("launcher", at, "fault", "drain conflict")
+            elif kind == "drain":
+                drains.append((at, data, set(exits)))
             elif kind == "never_started":
                 never.add(data["role"])
             elif kind == "stop":
@@ -183,7 +221,25 @@ def reconstruct(lock, series_root, number=None, complete=False):
     if EXTENSION in stops:
         # A withheld native extension is recorded, never an ordinary retry (RECORD 6).
         issues.add("launcher", None, "gap", "unacknowledged extension")
-    extensions(lock, entry, issues, complete)
+    extensions(lock, entry, issues, complete, rows)
+    if entry:
+        try:
+            ((when, state, prior),) = drains
+            quiet = set(state["quiet"])
+            require((path/"drain").is_file() and not (path/"drain").is_symlink()
+                    and d.D <= when <= d.join and state["exited"] == sorted(prior)
+                    and state["quiet"] == sorted(quiet) and quiet <= (set(roles)-{"proxy"})
+                    and quiet | prior == set(roles)
+                    and all((path/(r+".quiet")).is_file() for r in quiet)
+                    and all(exits[r][0] <= when for r in prior), "drain")
+        except BAD:
+            issues.add("launcher", None, "fault", "drain order")
+    elif drains or (path/"drain").exists():
+        issues.add("launcher", None, "fault", "unexpected drain")
+    if (path/"guard.failure").exists() and (path/"guard.failure").stat().st_size:
+        issues.add("proxy", None, "fault", "proxy loss")
+    if list(path.glob("*.loss")) or (path/"proxy.fault").exists():
+        issues.add("proxy", None, "fault", "journal loss")
     # A recorded deadline miss is a safety disposition, never an explained exit (PY F10).
     for at, pending in late:
         issues.add("launcher", at, "fault", "late join")
@@ -220,6 +276,11 @@ def reconstruct(lock, series_root, number=None, complete=False):
                 issues.add("guard", None, "fault", "launcher status")
         except BAD:
             issues.add("guard", None, "gap", "guard end")
+    from .records import read_samples, complete as covered
+    try:
+        require(guard and covered(guard, read_samples(path), d.B), "guard coverage")
+    except BAD:
+        issues.add("guard", None, "gap", "guard coverage")
     veto = bool(authority.vetoes(series_root)) or "veto" in stops
     ready, revoked, closed, observed, ends = {}, {}, {}, {}, {}
     for role in roles:
@@ -227,15 +288,10 @@ def reconstruct(lock, series_root, number=None, complete=False):
         if doc is False:
             issues.add(role, None, "gap", "unreadable readiness")
         elif doc:
-            ok = (all(doc.get(k) == v for k, v in lock.meta.items()) and doc.get("role") == role
-                  and set(doc.get("generations", ())) == set(keys(lock.ctx.slot, role))
-                  and doc.get("grants") == [GRANT]*sessions(lock.ctx.slot, role)
-                  and d.B <= doc.get("at", -1) <= d.ready
-                  and (role != "proxy" or (lock.qualified is not None and
-                                           doc["generations"]["qualified"] == lock.qualified)))
-            if ok:
+            try:
+                lock.check_ready(role, doc)
                 ready[role] = doc
-            else:
+            except BAD:
                 issues.add(role, None, "fault", "invalid readiness")
         for name, store in (("revoked", revoked), ("closed", closed), ("observed", observed), ("end", ends)):
             doc = _doc(path/(role+"."+name))
@@ -247,21 +303,35 @@ def reconstruct(lock, series_root, number=None, complete=False):
     valid_revocations = set()
     for role, x in revoked.items():
         try:
-            if (x["binding"] in keys(lock.ctx.slot, role) and role in ready and type(x["post"]) is bool
-                    and ready[role]["generations"][x["binding"]] == x["generation"]
-                    and ready[role]["at"] <= x["at"]):
-                valid_revocations.add(role)
+            binding = x["binding"]
+            require(set(x) == {"binding", "at", "generation", "post"} and role in spawned
+                    and binding in keys(lock.ctx.slot, role) and x["post"] is entry
+                    and type(x["post"]) is bool and integer(x["generation"], 1, 2**63-1)
+                    and spawned[role][2] <= integer(x["at"]) <= exits[role][0], "revocation")
+            if role in ready:
+                require(ready[role]["generations"][binding] == x["generation"]
+                        and ready[role]["at"] <= x["at"], "ready generation")
             else:
-                issues.add(role, None, "fault", "stale revocation")
+                require(binding in ("upload", "0/session", "1/session", "2/session") and entry is False, "arm")
+                arm = load(path/(role+".arm."+binding.split("/")[0]))
+                require(arm == dict(version="mv.i2.arm.1", run=run, role=role, binding=binding,
+                                    generation=x["generation"], at=integer(arm["at"], spawned[role][2], x["at"]))
+                        and type(arm["generation"]) is int, "arm generation")
+            valid_revocations.add(role)
         except BAD:
             issues.add(role, None, "fault", "stale revocation")
+    for role in set(closed) | set(observed) | set(ends) | set(ready):
+        if role not in spawned or (role in closed and (role in observed or role in ends or entry)):
+            issues.add(role, None, "fault", "contradictory participant")
     crash = False
     for role, (pid, start, at) in spawned.items():
         exit_at, status = exits.get(role, (None, None))
         sealed = closed.get(role)
         if sealed is not None:
             # The zero-production seal names this run and role and precedes the exit.
-            good = (sealed.get("run") == run and sealed.get("role") == role
+            good = (set(sealed) == {"run", "role", "at", "released", "generated", "cause"}
+                    and type(sealed["at"]) is int and type(sealed["generated"]) is int
+                    and sealed.get("run") == run and sealed.get("role") == role
                     and sealed.get("released") is False and sealed.get("generated") == 0
                     and sealed.get("cause") in ROLE_CAUSES and at <= sealed.get("at", -1)
                     and (exit_at is None or sealed["at"] <= exit_at))
@@ -271,14 +341,19 @@ def reconstruct(lock, series_root, number=None, complete=False):
             # No seal: neither an ordinary cause nor zero production is proved.
             crash = True
             issues.add(role, None, "gap", "unsealed participant")
-        if status not in (None, 0) and not (status < 0 and -status in signals.get(role, ())):
-            if sealed is None or status > 0:
-                crash = True
-                issues.add(role, None, "fault" if entry else "gap", "unexplained exit")
+        if status not in (None, 0):
+            crash = True
+            issues.add(role, None, "fault" if entry else "gap", "unexplained exit")
     valid_ends = {}
     for role, e in ends.items():
         if (e.get("run") == run and e.get("role") == role and e.get("released") is True
-                and type(e.get("generated")) is int and e["generated"] >= 0):
+                and type(e.get("generated")) is int and e["generated"] >= 0
+                and type(e.get("at")) is int and d.t0 <= e["at"] <= exits.get(role, (-1,))[0]
+                and set(e) == {"run", "role", "at", "released", "generated"} |
+                    ({"through_us"} if role != "proxy" and e["generated"] else set())
+                and ("through_us" not in e or type(e["through_us"]) is int
+                     and d.t0 <= e["through_us"] <= e["at"])
+                and (role != "relay" or len(roles) == 3 or e["generated"] == 0)):
             valid_ends[role] = e
         else:
             issues.add(role, None, "fault", "end record")
@@ -298,10 +373,11 @@ def reconstruct(lock, series_root, number=None, complete=False):
         early = [r for r in spawned if r in closed and closed[r].get("cause") in ("bind", "handshake", "setup")]
         found = set()
         if failed or early:
-            found.add("setup")
-        if missing and not early:
+            if not (pre and set(early) <= set(pre) and stops in (["readiness"], ["revoked"])):
+                found.add("setup")
+        if missing and (not early or set(missing) <= set(pre)):
             found.add("readiness")
-        if pre:
+        if pre and stops != ["readiness"] and (not early or stops == ["revoked"]):
             found.add("revoked")
         cause = stops[0] if len(stops) == 1 else None
         concordant = cause in ORDINARY and cause in found and not (found - {cause, "readiness"})
@@ -313,7 +389,7 @@ def reconstruct(lock, series_root, number=None, complete=False):
         zero = all(r in closed for r in spawned) and not observed and not ends
     else:
         zero = (bool(entry) and bool(valid_ends) and set(valid_ends) == set(ends)
-                and all(valid_ends.get(r, {}).get("generated") == 0 for r in roles))
+                and not closed and all(valid_ends.get(r, {}).get("generated") == 0 for r in roles if r != "proxy"))
     possible = entry is None or lock.staged.exists() and not lock.release.exists()
     label = {True: "yes", False: "no", None: "unknown"}[entry]
     facts = EntryFacts(label, entry is False and (path/"withheld").exists(), zero, ordinary, reaped,

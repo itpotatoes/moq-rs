@@ -30,6 +30,27 @@ def root():
     return path
 
 
+def safety_bins(path, start, end):
+    """Complete synthetic W4 grid for primary-audit unit fixtures."""
+    with (path/"guard.samples").open("xb") as f:
+        for t in range(start, end+1, 100_000):
+            row = dict(actual_us=t, end_us=t, skipped=0, free_B=10**15, available_B=8 << 30,
+                       load_milli=0, tasks=0, task_peak=0, queue_peak_B=0, output_B=0, loss=False,
+                       roster={"guard": [10, 1]}, processes={"guard": dict(pid=10, start=1, threads=1,
+                                                                          peak_B=1, rss_B=1, cpu_us=0)})
+            sample = c.Sample("safety", t, None, True, digest(encode(row)), None)
+            f.write(encode([sample.as_dict(), row]))
+
+
+def generated(role, n, t0):
+    # V/integrated::Generation counts source pictures + ticks or viewer reports.
+    if role == "shared" or role == "relay" and n == 120:
+        return dict(generated=4*n, through_us=t0+(3*n-1)*1_000_000//90)
+    if role.startswith("v"):
+        return dict(generated=n, through_us=t0+(n-1)*1_000_000//30)
+    return dict(generated=0)
+
+
 def synthetic(behavior=None, series_root="/nonexistent"):
     """prepare(ctx, number) with per-role inert behaviour embedded in each projection."""
     behavior = behavior or {}
