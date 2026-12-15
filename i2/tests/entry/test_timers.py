@@ -15,12 +15,11 @@ def examples(root):
     sample = proxy_examples()
     result = {k: sample[k] for k in ("proxy.arm", "settings", "withheld.facts", "proxy.closed")}
     ready = decode(sample["proxy.ready"])
-    ready["generations"].update(recorder=34876669, qualified=5398285901563010023)
     result["proxy.ready"] = encode(ready)
     who = dict(run=ready["run"], role="proxy")
     for name, reason in (("proxy.fault", "I2_LOSS_FD"), ("process.fault", "I2_PROXY_PROCESS")):
         result[name] = encode(dict(**who, version="mv.i2.proxy.fault.1", at=2017000000, reason=reason))
-    facts = decode(sample["proxy.facts"])
+    facts = sample["base"]
     for status, counts, size, stop, discarded, sends, name in (
         ("done", [152, 1972], 180766, 2037010001, [0]*4, 51, "proxy.facts"),
         ("revoked", [5, 252], 22035, 2020020000, [3, 300, 0, 0], 0, "revoked.facts")

@@ -83,7 +83,8 @@ class Shares(unittest.TestCase):
         self.assertEqual(so["private_archive"], live.archive_bound(s.LIFE), "S is not charged the bounded archive")
         self.assertEqual({k: so[k] for k in ("launcher", "guard", "proxy", "seal", "export")},
                          {k: b["other"][k] for k in ("launcher", "guard", "proxy", "seal", "export")})
-        self.assertEqual(so["ledger"], live.BLOCK_B*(3*len(b["native"])+2*(len(plan.topology(s.LIFE))+4)))
+        self.assertEqual(so["ledger"], live.ledger.LIMIT + live.BLOCK_B*(
+            3*len(b["native"])+2*(len(plan.topology(s.LIFE))+4)))
         avail = Caps().setup-sum(so.values())
         self.assertEqual(b["setup_avail_B"], avail)
         n = sum(x["setup_rows"] for x in b["native"].values())
