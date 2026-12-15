@@ -636,10 +636,19 @@ class Fds(unittest.TestCase):
 
 class Freshness(unittest.TestCase):
     """PY F4 and F5: absent or stale gauges and the Q13 caps fail the safety row."""
+    def live_relay(self):
+        """A live process carrying the relay's descriptor flag, as the guard scans it."""
+        import subprocess
+        import sys
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "--i2", "relay"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+
     def test_absent_and_stale_gauge(self):
         from i1.common import now
         tmp = s.root()
         self.addCleanup(shutil.rmtree, tmp)
+        self.live_relay()
         (tmp/"relay.ready").write_bytes(encode(dict(role="relay", at=now())))
         self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "a ready relay without a gauge looked healthy")
         (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False,
@@ -652,6 +661,8 @@ class Freshness(unittest.TestCase):
                                                        at=now()-20_000_000)))
         (tmp/"relay.end").write_bytes(b"{}")      # a finished role need not keep its gauge fresh
         self.assertFalse(supervisor.Gauge(tmp).read()["loss"])
+        (tmp/"relay.end").unlink()
+        self.assertEqual(supervisor.journals(tmp, now, alive=set())[3], [], "a dead role must keep no gauge fresh")
 
     def test_storage_caps(self):
         from i2.capture.storage import Caps
@@ -816,7 +827,7 @@ class Recompute(unittest.TestCase):
                 f.write(f"{os.getpid()}\n")
             if os.getpid() == me:
                 raise Sentinel("preparation in the caller")
-            time.sleep(30)
+            time.sleep(5)
             return base(ctx, number)
 
         def deadline(directory, d, work, **kw):

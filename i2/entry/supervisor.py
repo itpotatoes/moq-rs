@@ -291,13 +291,15 @@ GAUGE_PERIOD_US = 100_000   # i1_role/main.rs i2_glue::Gauge rewrites `<role>.ga
 GAUGE_STALE_US = 10*GAUGE_PERIOD_US    # ten missed rewrites: provisional engineering bound
 
 
-def journals(directory, clock):
+def journals(directory, clock, alive=None):
     """Role journal loss and W4 native queue peaks from the roles' file channel:
     sticky `<role>.loss` markers and `<role>.gauge` watermarks (peak_B, high,
     lost, at). A peak over the W4 queue bound or an unreadable gauge is unsafe.
-    A media role that has announced readiness and has neither ended nor sealed
-    zero production must have a gauge no older than GAUGE_STALE_US: an absent or
-    stale gauge cannot prove an idle queue (PY F4). The reference time is read
+    A media role that has announced readiness, has neither ended nor sealed
+    zero production and still has a live process (`alive`, from the guard's own
+    process scan; None = assume every role lives) must have a gauge no older
+    than GAUGE_STALE_US: an absent or stale gauge cannot prove an idle queue
+    (PY F4). A dead role has no queue left; its exit is audited separately. The reference time is read
     after every gauge, so a rewrite during the scan is never in the future.
     Returns (lost, peak, over, stale)."""
     lost = any(p.is_file() for p in directory.glob("*.loss") if not p.name.startswith("."))
@@ -318,9 +320,18 @@ def journals(directory, clock):
             over = True
     at = clock()
     fresh = {role for role, stamp in stamps.items() if at-GAUGE_STALE_US <= stamp <= at}
-    live = [r for r in MEDIA if (directory/(r+".ready")).exists()
+    live = [r for r in MEDIA if (directory/(r+".ready")).exists() and (alive is None or r in alive)
             and not (directory/(r+".end")).exists() and not (directory/(r+".closed")).exists()]
     return lost, peak, over, sorted(set(live)-fresh)
+
+
+def role_of(pid):
+    """The participant role named by a live process's descriptor (`--i2 <role>`), if any."""
+    try:
+        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        return args[args.index(b"--i2")+1].decode()
+    except (OSError, ValueError, IndexError, UnicodeDecodeError):
+        return None
 
 
 def allocated(path):
@@ -342,7 +353,7 @@ class Gauge:
 
     def read(self):
         me = os.getpid()
-        roster, processes = {}, {}
+        roster, processes, alive = {}, {}, set()
         for pid in [me, *descendants(me)]:
             try:
                 r = safety.process(pid)
@@ -351,6 +362,8 @@ class Gauge:
             name = "guard" if pid == me else f"p{pid}"
             roster[name] = (pid, r["start"])
             processes[name] = r
+            if pid != me:
+                alive.add(role_of(pid))
         live = len(roster)-1
         self.peak = max(self.peak, live)
         fs = os.statvfs(self.dir)
@@ -359,7 +372,7 @@ class Gauge:
         released = (self.dir/"release.staged").exists() or (self.dir/"release.json").exists()
         size = sum(allocated(p) for p in self.dir.rglob("*") if p.is_file() and not p.is_symlink())
         cap = self.caps.media if released else self.caps.setup
-        lost, queue, over, stale = journals(self.dir, self.clock)
+        lost, queue, over, stale = journals(self.dir, self.clock, alive)
         self.queue = max(self.queue, queue)
         storage = size > cap
         return dict(processes=processes, roster=roster, free_B=fs.f_bavail*fs.f_frsize,
