@@ -654,14 +654,14 @@ class Capture(unittest.TestCase):
             store.append("export", "large", bytes(7*M))
         self.assertTrue(store.failed)
         store = st.Storage(caps)
-        store.quota(remaining, *host); store.quota(remaining, *host, release=True)
-        with self.assertRaisesRegex(ValueError, "first score"): store.append("score", "s", b"score")  # no raw, none pending
+        store.quota(remaining, *host); store.quota(remaining, *host, release=True); kept = scoring_state(store); self.assertEqual((kept["raw"], kept["pending"]), ({}, {}))
+        with self.assertRaises(ValueError): store.append("score", "s", b"score")  # no raw, none pending
         with self.assertRaisesRegex(ValueError, "release reservation"):
             store.quota(remaining, *host, release=True)
-        store.reserve_native("v0", 2*M); self.assertRaisesRegex(ValueError, "first score", store.append, "score", "s", b"score"); store.append("private_archive", "a", b"zip")
-        with self.assertRaisesRegex(ValueError, "first score"):
+        self.assertEqual(scoring_state(store), kept); store.reserve_native("v0", 2*M); kept = scoring_state(store); self.assertRaises(ValueError, store.append, "score", "s", b"score"); self.assertEqual((scoring_state(store), kept["raw"], kept["pending"]), (kept, {}, {"v0": 2*M})); store.append("private_archive", "a", b"zip"); kept = scoring_state(store)
+        with self.assertRaises(ValueError):  # raw "a" retained, "v0" still pending
             store.append("score", "s", b"score")
-        store.finish_native("v0", M, SHA)
+        self.assertEqual((scoring_state(store), sorted(kept["raw"]), kept["pending"]), (kept, ["a"], {"v0": 2*M})); store.finish_native("v0", M, SHA)
         self.assertEqual(store.raw_inventory()["v0"], SHA)
         store.reserve_native("v1", M)
         with self.assertRaisesRegex(ValueError, "native growth"):
@@ -1265,3 +1265,16 @@ class Withdrawal(unittest.TestCase):
                                    proof, proof.digest(), withdrawals=withdrawals)
             self.assertIn("unproved withdrawal", replay(()).errors)
             self.assertFalse(replay(((3, n, events[-1].at_us),)).errors)
+
+
+def scoring_state(store):
+    """The first score's inputs and the evidence a refused score must leave
+    unchanged (Q13, spec 445-447): retained raw digests, pending native
+    reservations, the score inventory, every file, frozen names, charges, the
+    ledger digest, the failure latch and the stage. The guards are told apart
+    by this state, not by their error wording.
+    """
+    files = {k: (h if isinstance(h, str) else h.hexdigest(), n, kind) for k, (h, n, kind) in store.files.items()}
+    return dict(raw=store.raw_inventory(), pending=dict(store.pending), score=store.raw, files=files,
+                frozen=frozenset(store.frozen), charged=store.charged, totals=dict(store.totals),
+                ledger=store.inventory.hexdigest(), failed=store.failed, stage=store.stage)

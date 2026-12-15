@@ -160,15 +160,23 @@ class Recorder(TestCase):
             self.assertEqual(packed, raw)
 
 
+# The registered recorder-loss predicate: W5 integration family, recorder_loss
+# witness (i2/replay/loss.py, i2/validity WITNESSES["integration"]).
+RECORDER_LOSS = ("w5_integration", "integration", "recorder_loss")
+
+
 def engineering_hold(replay, rows, role):
     """Q14 (iii) and spec §7.1: a recorder loss holds adoption as its own check.
 
     True if one unresolved engineering-acceptance check with a slot-wide scope
-    carries the evidence of every loss and every disposition cites it. How a
+    is the recorder-loss predicate itself, carries the evidence of every loss,
+    and every disposition cites it. An unrelated engineering hold (pressure,
+    exercise, another integration witness) does not stand in for it. How a
     disposition spells its diagnostic gaps is not part of the requirement.
     """
     lost = {loss.evidence for loss in replay.losses}
     return any(x.check_class == c.CheckClass.ENGINEERING and x.status not in ("verified", "NA")
+               and (x.hook_id, x.input_or_action, x.witness) == RECORDER_LOSS
                and x.scope.shared and lost <= set(x.evidence)
                and all(c.Ref(role, n) in row.checks for row in rows.values())
                for n, x in enumerate(replay.checks, 1))

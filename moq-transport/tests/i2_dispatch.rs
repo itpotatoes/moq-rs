@@ -351,7 +351,7 @@ fn late_join_shadow_and_unknown(){
             assert_eq!(rig.clock.rows("Intent").len(),3);
             for v in 0..3{
                 let (joins,intents)=settled(&rig,v,i);
-                assert_eq!(joins,[json!([if timely{"activated"}else{"missed_J"},j,due(i)+a+delay])]);
+                assert_eq!(joins,[json!([if timely{"activated"}else{"missed_J"},j,due(i)+a+delay,if timely{json!([true,true,true])}else{Value::Null}])]);
                 assert_eq!(intents,[json!([a>150000,timely,commit])]);}
         }
         let rig=Rig::new(arm);
@@ -1319,13 +1319,44 @@ fn fifo_one_microsecond_late_is_excluded(){
     }
 }
 
-/// One viewer's final joins of picture i as [state, bound, join time] and its
-/// Intent rows as [shadow_only, executed, decision commit]. Pending joins are
-/// not final. Values stay JSON so a missing field fails the caller's assertion.
+/// One viewer's final joins of picture i as [state, bound, join time, inputs]
+/// and its Intent rows as [shadow_only, executed, decision]. Pending joins are
+/// not final. Values stay JSON so a missing field fails the caller's assertion;
+/// this helper computes and never asserts.
+///
+/// inputs: on an activation only (Spec 88, 90, 430; contracts/dispatch.py
+/// Join.check; replay/work.py join replay), whether the join cites this
+/// viewer's own unique Anchor row and its unique actual (non-shadow) Intent
+/// row, and whether both prerequisite orders lie within the bound and precede
+/// the join. Null on a miss: either citation is legal there.
+/// decision: a shadow must carry the field as an explicit null (Spec 94); a
+/// non-shadow gives its commit time.
 fn settled(rig:&Rig,v:u8,i:usize)->(Vec<Value>,Vec<Value>){
-    let joins=rig.clock.rows("Join").into_iter().filter(|x|x["viewer"]==v && x["picture"]==i && x["state"]!="pending")
-        .map(|x|json!([x["state"],x["bound_us"],x["order"]["at_us"]])).collect();
-    let intents=rig.clock.rows("Intent").into_iter().filter(|x|x["version"]["viewer"]==v && x["version"]["picture"]==i)
-        .map(|x|json!([x["shadow_only"],x["executed"],x["decision"]["at_us"]])).collect();
+    let rows:Vec<(Value,Value)>=rig.clock.rows.lock().unwrap().iter().enumerate()
+        .map(|(n,(_,x))|(json!({"role":"relay","seq":n+1}),x.clone())).collect();
+    let anchors:Vec<&(Value,Value)>=rows.iter().filter(|(_,x)|x["kind"]=="Anchor" && x["viewer"]==v && x["picture"]==i).collect();
+    let intents:Vec<&(Value,Value)>=rows.iter()
+        .filter(|(_,x)|x["kind"]=="Intent" && x["version"]["viewer"]==v && x["version"]["picture"]==i).collect();
+    let actual:Vec<&(Value,Value)>=intents.iter().copied().filter(|(_,x)|x["shadow_only"]==false).collect();
+    let stamp=|o:&Value|Some((o["at_us"].as_u64()?,o["seq"].as_u64()?));
+    let joins=rows.iter().filter(|(_,x)|x["kind"]=="Join" && x["viewer"]==v && x["picture"]==i && x["state"]!="pending")
+        .map(|(_,x)|{
+            let inputs=match (x["state"]=="activated",anchors.as_slice(),actual.as_slice()){
+                (false,_,_)=>Value::Null,
+                (true,[(anchor,a)],[(decision,d)])=>{
+                    let ordered=match (stamp(&a["order"]),stamp(&d["decision"]),stamp(&x["order"]),x["bound_us"].as_u64()){
+                        (Some(p),Some(q),Some(t),Some(b))=>p<t && q<t && p.0<=b && q.0<=b,
+                        _=>false,
+                    };
+                    json!([x["anchor"]==*anchor,x["decision_or_catalogue"]==*decision,ordered])
+                }
+                (true,_,_)=>json!("no unique anchor and actual intent"),
+            };
+            json!([x["state"],x["bound_us"],x["order"]["at_us"],inputs])
+        }).collect();
+    let intents=intents.iter().map(|(_,x)|{
+        let d=x.get("decision").cloned().unwrap_or(json!("absent"));
+        json!([x["shadow_only"],x["executed"],if x["shadow_only"]==true{d}else{d["at_us"].clone()}])
+    }).collect();
     (joins,intents)
 }
