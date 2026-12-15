@@ -363,9 +363,9 @@ impl Participant {
     /// The release lock for `poll`. A participant with a native reservation
     /// polls without blocking: a busy lock reads as `Pending`, so the role keeps
     /// looking for its extension while the launcher holds the lock and waits for
-    /// the acknowledgements. Every other participant blocks, as before.
+    /// the acknowledgements. The proxy observer also polls without blocking.
     fn polling(&self, look: impl FnOnce() -> Result<Poll>) -> Result<Poll> {
-        if self.native.is_none() { return self.locked(look); }
+        if self.native.is_none() && self.role!="proxy" { return self.locked(look); }
         let lock = OpenOptions::new().create(true).append(true).open(self.dir.join("release.lock"))?;
         match lock.try_lock() {
             Ok(()) => look(),

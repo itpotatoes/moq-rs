@@ -168,10 +168,16 @@ fn live(t:u64,watchdog:u64)->Result<u64>{
 /// W8 supplies a nonblocking generation/stop callback. True means both
 /// senders have been fenced. Drain queued, propagated and unread input first.
 pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
-    mut fenced:impl FnMut(u64)->Result<bool>,mut emit:impl FnMut(usize,Op)->Result<()>)->Result<()> {
+    fenced:impl FnMut(u64)->Result<bool>,emit:impl FnMut(usize,Op)->Result<()>)->Result<()> {
+    drive_measured(io,plan,watchdog,journal,&mut 0,fenced,emit)
+}
+
+pub fn drive_measured(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
+    origin:&mut u64,mut fenced:impl FnMut(u64)->Result<bool>,mut emit:impl FnMut(usize,Op)->Result<()>)->Result<()> {
     plan.check()?;
     ensure!(journal.attempted==journal.persisted,"unsealed prior error");
     let start=io.now();
+    *origin=start;
     ensure!(start<plan.t0 && plan.t0<watchdog && watchdog<=plan.t0+45_000_000,"epoch");
     let mut bucket=Bucket{last:start,credit:FULL,rate:plan.rate,steps:plan.edges.clone()};
     let mut fifo:VecDeque<Packet>=VecDeque::new();
@@ -210,7 +216,8 @@ pub fn drive(io:&mut impl Port, plan:&Plan, watchdog:u64, journal:&mut Journal,
         if let Some((due,side))=next.filter(|(due,_)|*due<=t) {
             let path=&mut flight[side];
             let (_,packet)=path.pending.pop_front().unwrap();
-            live(io.now(),watchdog)?;
+            let check=live(io.now(),watchdog)?;
+            if plan.stage==Stage::Media {closing|=fenced(check)?;}
             let n=io.send(side,&packet.data)?;
             let sent=live(io.now(),watchdog)?;
             ensure!(n==packet.data.len(),"short send");

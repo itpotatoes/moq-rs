@@ -61,6 +61,10 @@ impl Decision {
         f(&mut file,state)
     }
 
+    pub fn running(&self)->Result<()>{
+        self.read(|_,s|{ensure!(!s.inhibited,"inhibited");Ok(())})
+    }
+
     pub fn healthy(&self, published:bool)->Result<()> {
         self.read(|_,s|{ensure!(!s.inhibited && s.published.is_some()==published,"inactive release");Ok(())})
     }

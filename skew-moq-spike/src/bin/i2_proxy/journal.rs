@@ -11,8 +11,8 @@ use std::{fs::{File, OpenOptions}, io::{BufWriter, Write}, os::unix::fs::OpenOpt
 
 /// W4 `storage.LIMITS["proxy"]` (64 MiB), the proxy's whole retained category.
 pub const BUDGET: u64 = 64 << 20;
-/// Kept back from the rows for the final socket record (`proxy/finish`).
-pub const RESERVE: u64 = 65_536;
+/// Space for capture, facts, markers and allocation rounding on up to 32 shards.
+pub const RESERVE: u64 = 256 << 10;
 const SHARD: u64 = 65_536;
 
 pub struct Writer {
@@ -45,15 +45,6 @@ impl Writer {
         f.write_all(data)?;
         f.sync_all()?;
         self.bytes += data.len() as u64;
-        Ok(())
-    }
-
-    /// The final socket record, within the reserve kept at open.
-    pub fn finish_record(dir: &Path, raw: &[u8]) -> Result<()> {
-        ensure!(raw.len() as u64 <= RESERVE, "proxy finish record");
-        let mut f = OpenOptions::new().write(true).create_new(true).mode(0o600).open(dir.join("finish"))?;
-        f.write_all(raw)?;
-        f.sync_all()?;
         Ok(())
     }
 
@@ -141,7 +132,7 @@ impl Ordered {
     pub fn start(writer:Writer,trip:Arc<Trip>,fallback:Option<File>)->Result<Self>{
         Self::spawn(writer,trip,fallback,32768,||{})
     }
-    fn spawn(mut writer:Writer,trip:Arc<Trip>,fallback:Option<File>,slots:usize,
+    pub(crate) fn spawn(mut writer:Writer,trip:Arc<Trip>,fallback:Option<File>,slots:usize,
         before:impl FnOnce()+Send+'static)->Result<Self>{
         let (tx,rx)=mpsc::sync_channel(slots);
         writer.trip=Some(trip.clone());
@@ -305,10 +296,10 @@ mod tests {
         w.emit(1, row).unwrap();
         let (rows, bytes, shards) = w.seal(&Journal { attempted: [0, 1], persisted: [0, 1] }, 4, 11).unwrap();
         assert_eq!((rows, bytes, shards), (1, size + 2, 1));
-        assert!(Writer::finish_record(&d.join("proxy"), &vec![b'x'; RESERVE as usize + 1]).is_err(), "final record over the reserve");
-        Writer::finish_record(&d.join("proxy"), &vec![b'x'; RESERVE as usize]).unwrap();
+        assert!(!d.join("proxy/finish").exists());
+        assert!(RESERVE >= (32 + 1) * 4096 + 65536, "rounding and metadata allowance");
         let total = std::fs::read_dir(d.join("proxy")).unwrap().map(|f| f.unwrap().metadata().unwrap().len()).sum::<u64>();
-        assert!(total <= RESERVE + size + 2, "category {total} B");
+        assert!(total == size + 2, "category {total} B");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }
