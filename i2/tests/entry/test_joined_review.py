@@ -227,7 +227,7 @@ class Joined(TestCase):
             boundaries, certified = final(trace, a.checks, True)
         except ValueError as exc:
             self.fail("complete terminal fences were refused: "+str(exc))
-        self.assertIn(timer, boundaries)
+        self.assertTrue(timer in boundaries, "missing verified time boundary")
         self.assertTrue(boundaries[timer].closed(d+10, certified))
         self.assertFalse(boundaries[timer].closed(d+9, certified))
         self.assertEqual(boundaries[timer].proofs["terminal"], fences[1])

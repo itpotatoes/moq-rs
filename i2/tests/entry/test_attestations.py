@@ -175,6 +175,8 @@ class Attestations(unittest.TestCase):
         self.assertEqual([row[0] for row in samples], [4, 5, 3, 3, 2])
         self.assertEqual(cap.cert["normal_close"], {c.Ref("relay", 1)})
         self.assertTrue(result[key]["proxied"])
+        self.assertIn("proxy_drain", result[key]["witnesses"])
+        self.assertEqual(cap.cert["proxy_drain"], {c.Ref("link.media", 1)})
         self.assertEqual(result[key]["witnesses"]["proxy_drain"], c.Ref("link.media", 1))
         self.assertEqual(cap.witness_times[c.Ref("link.media", 1)], 6)
         self.assertFalse(any(result[key]["balances"].values()))

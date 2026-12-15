@@ -636,7 +636,7 @@ class Transitions(Base):
             return s.capture(stage, path, deadline)
         self.b.suite(5, capture=capture)
         self.assertTrue(marker.is_file())
-        self.assertNotEqual(int(marker.read_text()), os.getpid(), "suite capture ran in the owner")
+        self.assertFalse(int(marker.read_text()) == os.getpid(), "suite capture ran in the owner")
         self.assertEqual(self.result(5)["status"], "pass")
 
 

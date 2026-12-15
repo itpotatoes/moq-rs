@@ -280,7 +280,7 @@ class Deployment(TestCase):
             valid = action == "readiness_row"
             self.assertEqual((dispatch.call_count, rc), (int(valid), 0 if valid else i2_run.REFUSED))
             if valid:
-                self.assertIs(dispatch.call_args.args[2], bound)
+                self.assertTrue(dispatch.call_args.args[2] is bound, "injected adapter changed")
             self.assertFalse((self.root/"authority"/"consumed"/auth).exists())
         args = SimpleNamespace(action=action, target=target, inputs=self.pin, attempt=1, authorization="e"*64)
         with self.assertRaises(runner.Refused):
