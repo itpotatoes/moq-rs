@@ -72,6 +72,8 @@ class Boundaries(tr.Base):
     def test_decision_timeout(self):
         def busy(fd, flags):
             if flags != fcntl.LOCK_UN:
+                if not (self.dir/decision.BASENAME).stat().st_mode & 0o777:
+                    self.fail("retried after the deadline")
                 raise BlockingIOError()
         with patch.object(decision, "now", side_effect=[0, 25000, 25001]), patch.object(fcntl, "flock", busy):
             with self.assertRaises(BlockingIOError):
@@ -114,7 +116,7 @@ class Boundaries(tr.Base):
         self.assertIs(setup._doc(self.dir/"empty"), False)
         att = c.Attempt(s.LIFE, 1, s.RUN, s.INPUTS)
         (self.dir/"relay.loss").touch()
-        self.assertIn("relay.loss", review.inventory(self.dir, att))
+        self.assertTrue("relay.loss" in review.inventory(self.dir, att))
         try:
             frames = review.frames(att, [{"kind":"tick"}, dict(kind="visual", index=0, tier=1,
                                                                   app_B=32, tile=0, points=7),
@@ -186,7 +188,7 @@ class Boundaries(tr.Base):
         root = self.series/"pressure"
         root.mkdir()
         def supervise(directory, d, work, **kw):
-            self.assertIs(kw.get("failure"), pipe.return_value)
+            self.assertTrue(kw.get("failure") is pipe.return_value)
             raise Finished()
         slot = s.PRESSURE
         with patch.object(supervisor.channels, "FailurePipe") as pipe, patch.object(supervisor, "run", supervise):
@@ -374,3 +376,66 @@ class Shaped(tr.Base):
             audit = tr.Entered.entered(self)
             assembled.assert_called_once()
             self.assertEqual(audit.proxy_sha,s.EVIDENCE)
+
+    def test_review_endpoint(self):
+        from i2.tests.entry.test_joined_review import Joined
+        from i2.validity import scope
+        item = Joined()
+        item.path, item.att = self.dir, c.Attempt(self.slot,1,s.RUN,s.INPUTS)
+        from i2.entry.coverage import Span
+        from i2.validity import EntryFacts
+        item.span, item.facts = Span((), 1, False), EntryFacts("yes", reaped=True)
+        verified = NS(checks=(), additions=(), exercises={"action":True}, outcomes=(), span=item.span,
+                      terminal=None, sources={}, registry={}, deviations=(), edges={}, boundaries={},
+                      certified={}, endpoints={scope():"valid"})
+        with patch.object(review, "reduce_attempt", wraps=review.reduce_attempt) as reduce, \
+                patch.object(review, "verify", return_value=verified):
+            try:
+                review.assess(item.path, self.series, item.att, item.facts, s.INPUTS, s.EVIDENCE, None, None)
+            except (ValueError, TypeError, KeyError, AttributeError):
+                self.fail("sealed review endpoint unavailable")
+            self.assertEqual(reduce.call_args.args[3], {scope():"valid"})
+            self.assertEqual(reduce.call_args.kwargs["completed"], ("action",))
+
+    def test_interval(self):
+        from i2.validity import Audit, Boundary, FINAL, scope
+        from i2.tests.entry.test_joined_review import Joined
+        item = Joined()
+        item.setUp()
+        self.addCleanup(item.doCleanups)
+        audit = Audit()
+        timer = c.Ref("link.media", 1)
+        audit.check("link", False, "housekeeping", timer, affected=scope(start=101, through=200, boundary=timer))
+        named = {n:c.Ref("w8.final",i) for i,n in enumerate(sorted(FINAL),1)}
+        _, verdict, _, _, _ = item.assess(tuple(audit.checks), {scope():"valid"},
+            boundaries={timer: Boundary(100,named)}, certified={(n,r):100 for n,r in named.items()})
+        self.assertEqual((verdict.verdict,verdict.next_action), ("CLEAN","advance"))
+
+    def test_pinned_ceiling(self):
+        from i2 import order
+        from i2.capture.storage import LIMITS
+        from i2.entry import timeline
+        from i2.link import capture
+        from i2.tests.entry.test_timers import examples
+        from i1.common import decode
+        files = examples(self.series)
+        slot = next(x for x in order.MEDIA_READINESS if x.profile == c.Profile.AMPLE and x.arm == c.Arm.FULL)
+        attempt = c.Attempt(slot, 1, "00000000000000b2", "cd"*32)
+        path = self.series/attempt.run
+        (path/"proxy").mkdir(parents=True)
+        held = 0
+        for name in ("proxy.arm","proxy.facts","proxy.end","settings","proxy.0000"):
+            parent = path/"proxy" if name in ("settings","proxy.0000") else path
+            source = parent/name
+            source.write_bytes(files[name])
+            held += max(len(files[name]), source.stat().st_blocks*512)
+        d = timeline.deadlines(slot,2000000000)
+        args = path,attempt,d,"0011223344556677",d.join,0,decode(files["proxy.end"]),"a"*64
+        with patch.dict(LIMITS, proxy=held+8191), self.assertRaises(ValueError):
+            capture.assemble(*args)
+        self.assertFalse((path/"proxy"/"capture").exists())
+        with patch.dict(LIMITS, proxy=held+8192):
+            try:
+                capture.assemble(*args)
+            except ValueError:
+                self.fail("proxy refused at exact allocation limit")

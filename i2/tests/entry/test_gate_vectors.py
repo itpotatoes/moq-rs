@@ -164,7 +164,10 @@ class Gates(TestCase):
                 patch.object(readiness.inherited, "children", side_effect=[[7,8],[7], [7]]) as children, \
                 patch.object(supervisor, "descendants", return_value=[]), patch.object(os, "kill") as killed, \
                 patch.object(os, "waitpid"):
-            readiness.leftovers({7})
+            try:
+                readiness.leftovers({7})
+            except (ValueError, StopIteration):
+                self.fail("initial suite child did not reach reap")
             killed.assert_called_once()
             self.assertEqual(children.call_count, 2)
         with patch.object(readiness, "now", side_effect=[0,1000001]), \

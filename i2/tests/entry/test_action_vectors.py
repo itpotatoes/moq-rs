@@ -336,7 +336,7 @@ class Actions(TestCase):
                     self.assertEqual(bound.replay(NS(context=NS(directory=self.root)),
                                                  c.Attempt(slot, 1, s.RUN, s.INPUTS), None,
                                                  NS(seal_sha256=s.INPUTS)), "evidence")
-            except (ValueError, OSError, KeyError, TypeError, AttributeError):
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, UnboundLocalError):
                 self.fail("eligible action refused")
             self.assertIs(bound.permission, permission if not n else None)
             self.assertEqual(callable(bound.capture), action == "udp_suite")
