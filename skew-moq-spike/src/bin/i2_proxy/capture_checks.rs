@@ -335,3 +335,45 @@ fn post_grant_inhibit() {
         if kind!="missing_lock" { assert!(matches!(f.stop,Some(Stop::Fault(_)))); }
     }
 }
+
+#[test]
+fn media_descriptor_child() {
+    if std::env::var_os("W8_MEDIA_DESCRIPTOR_UNIT").is_none() { return; }
+    use std::{io::{Write,Seek},os::fd::{IntoRawFd,FromRawFd}};
+    let path = std::env::current_dir().unwrap();
+    let mut d = json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","role":"proxy","run":RUN,
+        "kind":"concurrent.v1","t0_us":T0,"limits":{"watchdog_us":21_000_000},
+        "profile":"Ample","ports":{"relay":47800,"v0":47802,"proxy":47805},
+        "server":47800,"client":47802,"release_path":path.join("release.json")});
+    d["config_id"]=sha256(&encode(&d).unwrap()).into();
+    let raw=encode(&d).unwrap();
+    // SAFETY: the owned test-only memfd contains this synthetic projection.
+    let fd=unsafe{libc::memfd_create(c"projection".as_ptr(),libc::MFD_ALLOW_SEALING)};
+    assert!(fd>=3);
+    let mut file=unsafe{std::fs::File::from_raw_fd(fd)};
+    file.write_all(&raw).unwrap();
+    file.rewind().unwrap();
+    let flags=libc::F_SEAL_WRITE|libc::F_SEAL_GROW|libc::F_SEAL_SHRINK|libc::F_SEAL_SEAL;
+    assert_eq!(unsafe{libc::fcntl(fd,libc::F_ADD_SEALS,flags)},0);
+    let argv=["i2_proxy","--i2","proxy",RUN,"concurrent.v1",&T0.to_string(),&file.into_raw_fd().to_string(),
+        &sha256(&raw),&"cd".repeat(32),"-1",&(T0+21_000_000).to_string(),&"ef".repeat(32)].map(String::from);
+    assert!(entry(&argv,||T0-3_000_000).is_err());
+}
+
+#[test]
+fn media_entry_environment() {
+    for (handoff_ok, process, expected) in [(false,"bad",None),(true,"bad",Some("I2_PROXY_PROCESS")),
+        (true,"0011223344556677",Some("I2_LOSS_FD"))] {
+        let d=fresh();
+        let bytes=if handoff_ok {handoff("Ample")} else {minimal("Ample")};
+        std::fs::write(d.join("handoff.json"),bytes).unwrap();
+        let status=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","release::tests::media_descriptor_child"])
+            .env("W8_MEDIA_DESCRIPTOR_UNIT","1").env("I2_PROXY_PROCESS",process)
+            .env("I2_LOSS_FD","invalid").current_dir(&d).output().unwrap();
+        assert!(status.status.success());
+        assert_eq!(d.join("proxy.fault").exists(),expected.is_some());
+        if let Some(reason)=expected { assert_eq!(document(&d.join("proxy.fault"))["reason"],reason); }
+        assert!(!d.join("proxy.arm").exists() && !d.join("proxy").exists());
+    }
+}
