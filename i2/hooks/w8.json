@@ -9527,8 +9527,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_authority.Dispatch.test_dispatch",
-     "i2/tests/entry/test_authority.py:213",
-     "Tuples differ: (3, 'hold', 'no') != (3, 'pending', 'yes')"
+     "i2/tests/entry/test_authority.py:236",
+     "2 != 0 : the review action was not dispatched"
     ]
    ]
   },
