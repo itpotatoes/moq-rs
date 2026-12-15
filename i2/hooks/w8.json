@@ -780,7 +780,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start beside a conflicting proxy or role",
-   "line": 216,
+   "line": 232,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3094,7 +3094,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn the relay without A6 session material",
-   "line": 226,
+   "line": 242,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3126,7 +3126,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leak the disposable key descriptor on a failed material",
-   "line": 53,
+   "line": 56,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3158,7 +3158,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "supervise a topology without its matching qualified handoff",
-   "line": 215,
+   "line": 231,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3177,11 +3177,6 @@
      "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
      "i2/tests/entry/test_supervisor.py:355",
      "False is not true : supervised without the matching handoff"
-    ],
-    [
-     "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
-     "i2/tests/entry/test_supervisor.py:355",
-     "False is not true : supervised without the matching handoff"
     ]
    ]
   },
@@ -3195,7 +3190,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the publication entry",
-   "line": 136,
+   "line": 130,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3227,7 +3222,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attest safety without a clean guard",
-   "line": 183,
+   "line": 177,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3291,7 +3286,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report zero production for a producing attempt",
-   "line": 207,
+   "line": 201,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5726,7 +5721,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a non-empty reserved directory",
-   "line": 211,
+   "line": 227,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5743,7 +5738,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_cursor_reserved_directory",
-     "i2/tests/entry/test_supervisor.py:831",
+     "i2/tests/entry/test_supervisor.py:850",
      "Tuples differ: (1, None) != (0, 'reserved attempt directory')"
     ]
    ]
@@ -5758,7 +5753,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse the directory the W1 cursor reserved",
-   "line": 222,
+   "line": 238,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -5775,7 +5770,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_cursor_reserved_directory",
-     "i2/tests/entry/test_supervisor.py:826",
+     "i2/tests/entry/test_supervisor.py:845",
      "Tuples differ: ('FileExistsError', 0) != (None, 1)"
     ]
    ]
@@ -5790,7 +5785,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit an attempt over the media cap",
-   "line": 140,
+   "line": 156,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5807,7 +5802,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
-     "i2/tests/entry/test_supervisor.py:770",
+     "i2/tests/entry/test_supervisor.py:779",
      "ValueError not raised by admit"
     ]
    ]
@@ -5822,7 +5817,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bootstrap without a W4 reservation ledger",
-   "line": 218,
+   "line": 234,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5839,7 +5834,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_unbound_ledger_refuses",
-     "i2/tests/entry/test_supervisor.py:780",
+     "i2/tests/entry/test_supervisor.py:789",
      "Tuples differ: (0, 'AttributeError', False) != (0, 'native reservation ledger not bound', False)"
     ]
    ]
@@ -5847,14 +5842,14 @@
   {
    "id": "w8_bootstrap_call",
    "path": "i2/entry/live.py",
-   "before": "    authority.bootstrap(series_root, number, run, authorization, clock)",
+   "before": "    authority.bootstrap(series_root, number, run, slot, authorization, clock)",
    "after": "    None",
    "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_unauthorized_bootstrap_refuses",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "bootstrap without proof of an authorized spend",
-   "line": 220,
+   "line": 236,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5886,7 +5881,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "write reservations not charged in W4",
-   "line": 149,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5904,7 +5899,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_reservation_before_spawn",
      "i2/tests/entry/test_supervisor.py:752",
-     "Lists differ: [] != [('relay', 320864256), ('shared', 78643200[52 chars]472)]"
+     "Lists differ: [] != [('relay', 464519168), ('shared', 11429478[55 chars]056)]"
     ]
    ]
   },
@@ -5918,7 +5913,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn roles without reservation documents",
-   "line": 225,
+   "line": 241,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5950,7 +5945,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reserve without the margin",
-   "line": 124,
+   "line": 140,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5967,8 +5962,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
-     "i2/tests/entry/test_supervisor.py:766",
-     "256901120 != 320864256"
+     "i2/tests/entry/test_supervisor.py:775",
+     "371195904 != 464519168"
     ]
    ]
   },
@@ -5982,7 +5977,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bound a journal without its shard framing",
-   "line": 122,
+   "line": 138,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5999,8 +5994,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
-     "i2/tests/entry/test_supervisor.py:765",
-     "256051968 not greater than or equal to 256062720"
+     "i2/tests/entry/test_supervisor.py:774",
+     "370790144 not greater than or equal to 370804480"
     ]
    ]
   },
@@ -6014,7 +6009,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "plan rows without the gate charge rows",
-   "line": 99,
+   "line": 101,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6046,7 +6041,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the proxy journal out of the Q13 total",
-   "line": 129,
+   "line": 145,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6063,7 +6058,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
-     "i2/tests/entry/test_supervisor.py:767",
+     "i2/tests/entry/test_supervisor.py:776",
      "0 != 67108864"
     ]
    ]
@@ -6078,7 +6073,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "let a stalled recomputation outlive its deadline",
-   "line": 180,
+   "line": 196,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6095,7 +6090,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Recompute.test_guard_timeout_no_inline_prepare",
-     "i2/tests/entry/test_supervisor.py:864",
+     "i2/tests/entry/test_supervisor.py:883",
      "Tuples differ: (True, 125) != (True, -9)"
     ]
    ]
@@ -6110,7 +6105,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "repeat preparation in the caller without a deadline",
-   "line": 240,
+   "line": 256,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6127,8 +6122,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Recompute.test_guard_timeout_no_inline_prepare",
-     "i2/tests/entry/test_supervisor.py:861",
-     "688716 unexpectedly found in [688716] : preparation repeated in the caller without a deadline"
+     "i2/tests/entry/test_supervisor.py:880",
+     "True is not false : preparation repeated in the caller without a deadline"
     ]
    ]
   },
@@ -6142,7 +6137,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start a guard that does not watch the series veto",
-   "line": 238,
+   "line": 254,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6159,7 +6154,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_guard_watches_veto",
-     "i2/tests/entry/test_supervisor.py:806",
+     "i2/tests/entry/test_supervisor.py:825",
      "False is not true : the guard does not watch the series veto"
     ]
    ]
@@ -6270,7 +6265,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bootstrap twice from one spend",
-   "line": 161,
+   "line": 171,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6302,7 +6297,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave a bootstrap unrecorded",
-   "line": 169,
+   "line": 180,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6334,7 +6329,7 @@
    "occurrence": 1,
    "matches": 2,
    "reason": "bootstrap under a recorded veto",
-   "line": 155,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6351,7 +6346,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_vetoed_bootstrap_refuses",
-     "i2/tests/entry/test_supervisor.py:788",
+     "i2/tests/entry/test_supervisor.py:797",
      "Tuples differ: (1, None, True) != (0, 'vetoed', False)"
     ]
    ]
@@ -6366,7 +6361,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bootstrap a try from another try's spend",
-   "line": 165,
+   "line": 175,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6383,7 +6378,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_bootstrap_matches_try",
-     "i2/tests/entry/test_supervisor.py:800",
+     "i2/tests/entry/test_supervisor.py:809",
      "Tuples differ: ('', True) != ('no authorized reservation for this bootstrap', False)"
     ]
    ]
@@ -6398,7 +6393,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "certify another start's launch intent",
-   "line": 112,
+   "line": 106,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6430,7 +6425,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "certify another try's authorization",
-   "line": 64,
+   "line": 58,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6455,14 +6450,14 @@
   {
    "id": "w8_records_auth_slot",
    "path": "i2/entry/records.py",
-   "before": "and slot == attempt.slot,",
-   "after": "and True,",
+   "before": "and authority.names_slot(a, attempt.slot), \"consumed authorization\")",
+   "after": "and True, \"consumed authorization\")",
    "assertion": "i2.tests.entry.test_records.Synthetic.test_foreign_row_authorization",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "certify another slot's authorization",
-   "line": 65,
+   "line": 60,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6494,7 +6489,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attest a truncated safety series",
-   "line": 77,
+   "line": 71,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6526,7 +6521,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attest a sample whose W4 validity does not recompute",
-   "line": 87,
+   "line": 81,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6558,7 +6553,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a foreign seal as zero production",
-   "line": 153,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6590,7 +6585,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "certify production over an unverified release",
-   "line": 205,
+   "line": 199,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6622,7 +6617,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a foreign end record as production",
-   "line": 198,
+   "line": 192,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6654,7 +6649,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the entry fact with a failed export",
-   "line": 235,
+   "line": 229,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6686,7 +6681,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report a failed export as an unknown entry",
-   "line": 244,
+   "line": 238,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6718,7 +6713,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reload a derivative seal other than the retained one",
-   "line": 252,
+   "line": 246,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6769,6 +6764,70 @@
      "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
      "i2/tests/entry/test_authority.py:337",
      "0 != 2 : the final refusal did not hold for a matching freeze inventory"
+    ]
+   ]
+  },
+  {
+   "id": "w8_boot_slot",
+   "path": "i2/entry/authority.py",
+   "before": "and names_slot(a, slot)",
+   "after": "and True",
+   "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_bootstrap_matches_slot",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "bootstrap a slot from another slot's spend",
+   "line": 175,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Bootstrap.test_bootstrap_matches_slot",
+    "input_or_action": "bootstrap a slot from another slot's spend",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_bootstrap_matches_slot",
+     "i2/tests/entry/test_supervisor.py:818",
+     "1 != 0 : a lifecycle authorization bootstrapped the pressure slot"
+    ]
+   ]
+  },
+  {
+   "id": "w8_planned_monitor",
+   "path": "i2/entry/live.py",
+   "before": "return census_rows(slot, role) + sessions(slot, role)*(5*grid+2)",
+   "after": "return census_rows(slot, role)",
+   "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "plan a journal without the monitor's per-sample rows over the outer time",
+   "line": 118,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+    "input_or_action": "plan a journal without the monitor's per-sample rows over the outer time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+     "i2/tests/entry/test_supervisor.py:768",
+     "142301 not greater than or equal to 180713 : the monitor's per-sample rows are not planned over the outer time"
     ]
    ]
   }
