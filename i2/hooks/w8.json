@@ -803,6 +803,102 @@
    ]
   },
   {
+   "id": "w8_spawn_wait_b",
+   "path": "i2/entry/supervisor.py",
+   "before": "self.until(self.d.B)            # B is fixed",
+   "after": "self.until(0)            # B is fixed",
+   "assertion": "i2.tests.entry.test_supervisor.Launch.test_spawn_after_b",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "spawn participants before B",
+   "line": 214,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Launch.test_spawn_after_b",
+    "input_or_action": "spawn participants before B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Launch.test_spawn_after_b",
+     "i2/tests/entry/test_supervisor.py:281",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_spawn_guard_b",
+   "path": "i2/entry/supervisor.py",
+   "before": "self.d.B <= self.clock() < self.d.ready, \"setup\")",
+   "after": "self.clock() < self.d.ready, \"setup\")",
+   "assertion": "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a spawn before B",
+   "line": 89,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
+    "input_or_action": "allow a spawn before B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
+     "i2/tests/entry/test_supervisor.py:297",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_early_spawn",
+   "path": "i2/entry/setup.py",
+   "before": "or not d.B <= at <= d.ready:",
+   "after": "or at > d.ready:",
+   "assertion": "i2.tests.entry.test_release.EarlySpawn.test_spawn_before_b",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a participant spawned before B",
+   "line": 58,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.EarlySpawn.test_spawn_before_b",
+    "input_or_action": "accept a participant spawned before B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.EarlySpawn.test_spawn_before_b",
+     "i2/tests/entry/test_release.py:377",
+     "('launcher', 999999999, 'fault', 'child identity') not found in []"
+    ]
+   ]
+  },
+  {
    "id": "w8_listen_marker",
    "path": "i2/entry/supervisor.py",
    "before": "steps = [(\"relay\", \"listen.ready\")]",
@@ -972,7 +1068,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "wait for readiness past B+18 s",
-   "line": 218,
+   "line": 219,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1004,7 +1100,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "miss the first safety interval from B",
-   "line": 352,
+   "line": 353,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1036,7 +1132,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "close the safety series before its first bin",
-   "line": 376,
+   "line": 377,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1068,7 +1164,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a reap of orphan descendants clean",
-   "line": 388,
+   "line": 389,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1100,7 +1196,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the launcher running after a safety stop",
-   "line": 347,
+   "line": 348,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1132,7 +1228,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep released participants running after a safety stop",
-   "line": 238,
+   "line": 239,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1164,7 +1260,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the safety stop record that blocks publication",
-   "line": 343,
+   "line": 344,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1228,7 +1324,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the never-started participant record",
-   "line": 242,
+   "line": 243,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
