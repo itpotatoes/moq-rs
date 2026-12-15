@@ -103,7 +103,7 @@ class Ladder(unittest.TestCase):
         for bad in (dict(suite(), banded=True), dict(suite(), stages=["light", "latency"]),
                     dict(suite(), elapsed_us=45_000_001)):
             with self.subTest(bad), self.assertRaisesRegex(ValueError, "suite record"):
-                self.ladder.settle(5, 1, bad)
+                readiness.validate(readiness.ROWS[4], bad)
         self.ladder.settle(5, 1, suite())
 
     def test_pressure_carry(self):
