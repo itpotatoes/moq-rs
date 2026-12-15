@@ -223,7 +223,7 @@ fn control_sync_outcomes() {
         if case=="inhibit"{decision.inhibit("guard",virtual_now).unwrap();}
         if case=="overdue"{STEP.store(T0-249_999,SeqCst);}
         let early=matches!(case,"inhibit"|"overdue");
-        let stopped=early && reached(||c.stopped());
+        let stopped=early && reached(||c.stopped() && signal.facts().2);
         let before_join=signal.facts();
         let _=resume.send(());
         let ended=reached(||signal.facts().0==1 || c.stopped());
@@ -245,5 +245,124 @@ fn control_sync_outcomes() {
             _=>assert!(matches!(f.stop,Some(Stop::Fault(_)))),
         }
         assert!(matches!(rx.try_recv(),Err(mpsc::TryRecvError::Disconnected)));
+    }
+}
+
+#[test]
+fn pending_before_deadline() {
+    static POLLS: AtomicU64=AtomicU64::new(0);
+    static ENTERED: AtomicU64=AtomicU64::new(0);
+    fn controlled()->u64 {
+        match thread::current().name() {
+            Some("proxy-release") if ENTERED.load(SeqCst)!=2=>{
+                ENTERED.store(1,SeqCst);
+                reached(||ENTERED.load(SeqCst)==2);
+            }
+            Some("proxy-observe")=>{POLLS.fetch_add(1,SeqCst);}
+            _=>{}
+        }
+        virtual_now()
+    }
+    let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let at=T0-250_001;
+    let (dir,mut fence)=virtual_fence(at);
+    fence.p.clock=controlled;
+    publish(&dir);
+    let lock=File::open(dir.join("release.lock")).unwrap();
+    lock.lock().unwrap();
+    let mut c=Control::start(fence).unwrap();
+    let waiting=reached(||ENTERED.load(SeqCst)==1 || c.stopped());
+    let stamp=c.heartbeat();
+    ENTERED.store(2,SeqCst);
+    let polled=reached(||POLLS.load(SeqCst)>=2 || c.stopped());
+    STEP.store(at+1,SeqCst);
+    let limit=reached(||c.heartbeat()==at+1 || c.stopped());
+    let state=c.sample(at+1).ok();
+    drop(lock);
+    let resumed=reached(||c.sample(at+1).ok()!=Some(0));
+    let f=c.finish().unwrap();
+    assert!(waiting);
+    assert_eq!(stamp,at);
+    assert!(polled && limit);
+    assert_eq!(state,Some(0));
+    assert!(resumed && f.grant.is_some() && f.stop.is_none());
+}
+
+#[test]
+fn overdue_candidate() {
+    let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let at=T0-500_000;
+    let (dir,mut fence)=virtual_fence(at);
+    publish(&dir);
+    fence.next=T0;
+    let mut c=Control::start(fence).unwrap();
+    let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
+    assert!(reached(||dir.join("proxy.observed").exists() || c.stopped()));
+    STEP.store(T0-250_000,SeqCst);
+    assert!(reached(||signal.facts().1==T0-250_000 || c.stopped()));
+    assert_eq!(c.sample(T0-250_000).ok(),Some(0));
+    STEP.store(T0-249_999,SeqCst);
+    assert!(reached(||signal.facts().1==T0-249_999 || c.stopped()));
+    assert!(c.sample(T0-249_999).is_err());
+    let f=c.finish().unwrap();
+    assert!(f.grant.is_none() && matches!(f.stop,Some(Stop::Fault(_))));
+}
+
+#[test]
+fn revoke_before_quit() {
+    let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let at=T0-900_000;
+    let (dir,fence)=virtual_fence(at);
+    publish(&dir);
+    let c=Control::start(fence).unwrap();
+    let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
+    assert!(reached(||signal.facts().0==1 || c.stopped()));
+    let lock=File::open(dir.join("release.lock")).unwrap();
+    lock.lock().unwrap();
+    std::fs::write(dir.join("proxy.revoked"),encode(&json!({
+        "binding":"clock","generation":1,"post":true,"at":at
+    })).unwrap()).unwrap();
+    STEP.store(at+1000,SeqCst);
+    assert!(reached(||signal.facts().1==at+1000));
+    assert_eq!(signal.facts().0,4);
+    let join=thread::spawn(move||c.finish());
+    assert!(reached(||signal.facts().2));
+    // Let the owner do another full busy check after observing quit.
+    STEP.store(at+2000,SeqCst);
+    assert!(reached(||signal.facts().1==at+2000 || join.is_finished()));
+    let busy=signal.facts().1;
+    drop(lock);
+    STEP.store(at+3000,SeqCst);
+    let f=join.join().unwrap().unwrap();
+    assert!(busy==at+2000 && f.grant.is_some() && matches!(f.stop,Some(Stop::Revoked)));
+}
+
+#[test]
+fn manual_stop_causes() {
+    for case in ["pending","inhibit","bad","withheld","grant","drain","stopped"] {
+        let (dir,p)=setup();
+        let mut c=Control::Manual(Fence::new(p,T0+21_000_000));
+        set(T0-900_000);
+        match case {
+            "pending"=>{}
+            "inhibit"=>{let Control::Manual(f)=&c else{unreachable!()};
+                f.p.decision.inhibit("guard",clock).unwrap();}
+            "bad"=>std::fs::write(dir.join("withheld"),b"bad").unwrap(),
+            "withheld"=>withhold(&dir,clock()),
+            _=>{
+                publish(&dir);
+                assert_eq!(c.sample(clock()).ok(),Some(1));
+                set(T0);
+                if case=="stopped"{withhold(&dir,clock());}
+                if case=="drain"{ended(&dir,"relay",true);ended(&dir,"v0",true);}
+            }
+        }
+        let state=c.sample(clock()).ok();
+        let f=c.finish().unwrap();
+        let expected=match case {"pending"=>Some(0),"grant"=>Some(1),"drain"=>Some(3),_=>None};
+        assert_eq!(state,expected);
+        assert_eq!(matches!(f.stop,Some(Stop::Withheld)),case=="withheld");
+        assert_eq!(matches!(f.stop,Some(Stop::Fault(_))),matches!(case,"bad"|"inhibit"|"stopped"));
+        assert_eq!(f.grant.is_some(),matches!(case,"grant"|"drain"|"stopped"));
     }
 }
