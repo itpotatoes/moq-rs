@@ -27,11 +27,16 @@ fn stage_child() -> anyhow::Result<()> {
 }
 
 fn invoke(dir: &Path, at: u64, tail: &[&str]) -> Output {
+    invoke_fault(dir, at, tail, "")
+}
+
+fn invoke_fault(dir: &Path, at: u64, tail: &[&str], failure: &str) -> Output {
     let mut args = vec!["i2_proxy", "--i2-udp"];
     args.extend_from_slice(tail);
     Command::new(env::current_exe().unwrap())
         .args(["--exact", "tests::udp_tests::stage_child", "--nocapture"])
         .current_dir(dir)
+        .env("W8_UDP_UNIT_FAILURE", failure)
         .env("W8_UDP_UNIT_CLOCK", at.to_string())
         .env("W8_UDP_UNIT_ARGS", serde_json::to_string(&args).unwrap())
         .output().unwrap()
@@ -143,6 +148,50 @@ fn w8_b10_udp_binding() {
 }
 
 #[test]
+fn w8_b10_udp_retry_and_expiry() {
+    let suite = controls(&fresh(), "I1-pressure", 2);
+    let dir = intent(&suite, 0);
+    for (at, reason) in [(64_500_000, "UDP work deadline"), (64_250_000, "UDP epoch")] {
+        let output = invoke(&dir, at, &["light", WORK]);
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains(reason));
+        assert!(dir.read_dir().unwrap().next().is_none());
+    }
+    let result = invoke(&dir, TIMES[0], &["light", WORK]);
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("0123456789abcdef"));
+    rejected_replay(&dir);
+}
+
+fn rejected_replay(dir: &Path) {
+    let saved = fs::read(dir.join("proxy.0000")).unwrap();
+    let replay = invoke(dir, TIMES[0], &["light", WORK]);
+    assert!(!replay.status.success());
+    assert_eq!(fs::read(dir.join("proxy.0000")).unwrap(), saved);
+}
+
+#[test]
+fn w8_b10_udp_io_failures() {
+    for (fault, reason) in [("journal","proxy journal loss"), ("cut","late proxy input"),
+                            ("endpoint","late endpoint input"), ("short","probe short send")] {
+        let dir = intent(&controls(&fresh(), "Step", 1), 0);
+        let result = invoke_fault(&dir, TIMES[0], &["light", WORK], fault);
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert!(!result.status.success() && error.contains(reason), "{fault}: {error}");
+        assert!(!String::from_utf8_lossy(&result.stdout).contains("\"header\""));
+        assert!(!dir.join("capture").exists());
+        if fault == "journal" {
+            let loss = read(&dir.join("proxy.loss"));
+            assert_eq!(loss[0], "mv.i2.loss.1");
+            assert_eq!(loss[1], "12345678abcdef00");
+            assert_eq!(loss[6], 1);
+            assert!(loss[7].as_u64().unwrap() > 0);
+            assert_eq!(fs::read(dir.join("proxy.0000")).unwrap(), b"prior");
+        }
+    }
+}
+
+#[test]
 fn w8_b10_udp_stages() {
     let root = fresh();
     for profile in ["Step","Ample","I1-pressure"] {
@@ -222,9 +271,18 @@ pub(crate) struct Probes {
     n: usize,
     plan: Plan,
     arms: [Arm;2],
+    short: bool,
+}
+
+fn inject(fault: &str) -> bool {
+    env::var("W8_UDP_UNIT_FAILURE").as_deref() == Ok(fault)
 }
 
 pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
+    if inject("journal") {
+        use std::io::Write;
+        fs::File::create_new("proxy.0000")?.write_all(b"prior")?;
+    }
     let arms = plan.ports.map(|port| Arm {
         port, requested:4_194_304, readback:8_388_608, overflow:1,
         inode:clock()+u64::from(port), drops:0, at:clock(),
@@ -234,6 +292,7 @@ pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
     let endpoints = Probes {
         request:requests, answer, input:Packets::new(), output:Packets::new(),
         ready:false, at:clock(), n:0, plan:plan.clone(), arms:[arms[0].clone(), arms[1].clone()],
+        short:inject("short"),
     };
     let proxy = Proxy {
         request, answer:answers, input:Packets::new(), output:Packets::new(), arm:arms[2].clone(),
@@ -267,6 +326,7 @@ impl Port for Proxy {
 
 impl Proxy {
     pub(crate) fn finish(&self)->Result<(u64,u64,u64)> {
+        ensure!(!inject("cut"), "late proxy input");
         ensure!(self.input.is_empty() && self.output.is_empty(), "unread proxy data");
         Ok((self.arm.inode,0,clock()))
     }
@@ -275,6 +335,7 @@ impl Proxy {
 impl Endpoints for Probes {
     fn now(&self)->u64 { self.at }
     fn write(&mut self,side:usize,data:&[u8])->Result<usize> {
+        if self.short { return Ok(data.len()-1); }
         self.output.push_back((side,data.to_vec(),self.at));
         self.n += 1;
         Ok(data.len())
@@ -302,7 +363,11 @@ impl Endpoints for Probes {
                     };
                     self.at = if next > self.at { request.min(next) } else { request };
                 }
-                Err(mpsc::RecvTimeoutError::Disconnected) => (),
+                // A failed proxy cannot advance a virtual clock to the next
+                // TX. Bound the test even when cancellation is broken.
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    ensure!(offer(&self.plan,self.n).is_none(), "proxy gone before TX fence");
+                }
                 Err(e) => return Err(e.into()),
             }
         }
@@ -311,6 +376,7 @@ impl Endpoints for Probes {
 }
 
 pub(crate) fn finishes(endpoints:&Probes)->Result<[(u64,u64,u64);2]> {
+    ensure!(!inject("endpoint"), "late endpoint input");
     ensure!(endpoints.input.is_empty() && endpoints.output.is_empty(), "unread endpoint data");
     Ok(endpoints.arms.each_ref().map(|arm| (arm.inode,0,clock())))
 }
