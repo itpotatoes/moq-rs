@@ -63,12 +63,13 @@ def prior(grant):
     binding = reserved["binding"]
     require(outcome["reservation"] == digest(encode(reserved)) and binding["root"] == str(grant.root)
             and binding["protocol"] == grant.protocol and binding["attempt"]["slot"] == grant.attempt.slot.as_dict()
+            and binding["attempt"]["manifest_sha256"] == grant.attempt.manifest_sha256
             and binding["attempt"]["number"] == 1 and binding["permission"] != grant.permission
             and binding["attempt"]["run"] != grant.attempt.run, "retry identity")
     require(outcome["artifacts"] == artifacts(first), "first suite changed")
 
 
-def reserve(grant, *, clock=now, platform=preflight):
+def reserve(grant, *, clock=now, platform=preflight, entered=None):
     """Call once under the action's W8 guard, before any stage spawn."""
     binding = grant.binding()
     with exclusive(grant.root/"udp.lock"):
@@ -90,6 +91,8 @@ def reserve(grant, *, clock=now, platform=preflight):
         # mkdir is the exclusive spend. A crash before 'reserved' still leaves
         # a counted, unresolved directory. Never launch into an existing one.
         grant.path.mkdir()
+        if entered is not None:
+            entered()
         sync(parent)
         immutable(grant.path/"reserved", dict(binding=binding, at=at,
                   event=grant.event(None, "reserved"), stages=[grant.event(s, "unstarted") for s in STAGES]))

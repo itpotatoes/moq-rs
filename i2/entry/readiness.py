@@ -25,7 +25,7 @@ from i1.launch import exclusive, immutable, load
 from i2 import cursor, order, schema as c
 from i2.link import protocol as w6_protocol, suite as w6
 from i2.validity import EntryFacts
-from . import authority
+from . import authority, freeze, history, retention
 
 S = c.Slot
 VERSION = "mv.i2.readiness.3"
@@ -112,7 +112,7 @@ class Ledger:
         self.carried, self.failures, self.deviations, self.refusals = [], [], [], []
         self.open = None
         self.runs = set()
-        self.adopted = None
+        self.inputs = self.adopted = None
         self.storage = []          # later student storage decisions (RECORD 6 decision 3)
 
     def begin_of(self, row, start):
@@ -120,6 +120,12 @@ class Ledger:
 
     def apply(self, r, vetoed=False):
         kind = r.get("kind")
+        if kind in ("review", "begin", "handoff", STORAGE):
+            if self.inputs is None:
+                require(kind == "review" and _hex(r.get("inputs")), "candidate inventory")
+                self.inputs = r["inputs"]
+            if kind != "begin":
+                require(r["inputs"] == (self.adopted or self.inputs), "series inputs")
         if kind == "begin":
             require(self.next() == ("start", r["row"], r["start"]), "out of order")
             check_begin(self, r)
@@ -160,14 +166,18 @@ class Ledger:
             self.adopted = r["inputs"]
         elif kind == STORAGE:
             # Only after a storage check of every row 9-12 was recorded.
-            require(all(self.results.get(n) for n in STORAGE_ROWS) and _hex(r["decision"]) and _hex(r["review"])
-                    and _hex(r["authorization"]), "storage decision order")
+            require(r["snapshot"] == storage_snapshot(self) and _hex(r["decision"]) and _hex(r["review"])
+                    and _hex(r["authorization"]) and _hex(r["inputs"])
+                    and all(r["at"] >= self.results[n][-1]["at"] for n in STORAGE_ROWS), "storage decision order")
             self.storage.append(r)
         else:
             raise ValueError("ledger record kind")
 
     def state(self, vetoed=False):
-        return dict(starts={n: [b["start"] for b in bs] for n, bs in self.begins.items()},
+        # UDP begin is an intent. Only a successful exclusive mkdir counts.
+        return dict(starts={n: [b["start"] for b in bs if ROWS[n-1].kind != "udp" or
+                               any(x["start"] == b["start"] and x["reserved"] for x in self.results.get(n, ()))]
+                            for n, bs in self.begins.items()},
                     carried=list(self.carried), failures=list(self.failures), open=self.open,
                     deviations=list(self.deviations), refusals=list(self.refusals),
                     connections=SLOT_CONNECTIONS*sum(len(self.begins.get(n, ())) for n in (3, 4)),
@@ -182,7 +192,10 @@ class Ledger:
 
     def media_us(self):
         """Observed media time of the readiness media starts; None when any entered start is unknown."""
-        times = [r.get("media_us") for n, rs in self.results.items() if ROWS[n-1].kind == "media" for r in rs]
+        reviewed = {(n, r["start"]): r["media_us"] for n, rs in self.reviews.items()
+                    for r in rs if "media_us" in r}
+        times = [reviewed.get((n, r["start"]), r.get("media_us")) for n, rs in self.results.items()
+                 if ROWS[n-1].kind == "media" for r in rs]
         return None if None in times else sum(times)
 
     def next(self, vetoed=False):
@@ -262,6 +275,7 @@ def check_begin(ledger, r):
             and _hex(r["inputs"]) and type(r["at"]) is int and r["at"] >= 0, "begin record")
     if r["start"] > 1:
         require(r["inputs"] == ledger.begin_of(r["row"], 1)["inputs"], "retry inputs")
+    require(r["inputs"] == ledger.inputs, "series inputs")
     if r["row"] == 4:
         lifecycle = ledger.begins.get(3)
         require(bool(lifecycle), "lifecycle order")
@@ -314,10 +328,10 @@ def native_usage(directory):
     roles = {}
     for path in sorted(Path(directory).glob("*.reserved")):
         doc = load(path)
-        native = Path(directory)/doc["role"]
-        held = sum(max(p.lstat().st_size, p.lstat().st_blocks*512) for p in native.rglob("*")
-                   if p.is_file() and not p.is_symlink()) if native.is_dir() else 0
-        media = integer(doc.get("media_B", doc["budget_B"]), 1)
+        from .ledger import native_inventory
+        require(path.name == doc["role"]+".reserved", "native role")
+        held = native_inventory(Path(directory), doc["role"])["held"]
+        media = integer(doc["media_B"], 1)
         roles[doc["role"]] = dict(media_B=media, native_B=held, over=2*held > media)
     return dict(roles=roles, over=any(x["over"] for x in roles.values()))
 
@@ -358,13 +372,30 @@ def check_storage(row, doc):
             and record["over"] is any(x["over"] for x in record["roles"].values()), "storage record")
 
 
+def storage_snapshot(ledger):
+    final = []
+    for n in STORAGE_ROWS:
+        records = ledger.results.get(n)
+        require(records and records[-1]["entry"] == "yes" and records[-1].get("storage")
+                and records[-1]["status"] == "pending", "storage decision order")
+        row = records[-1]
+        final.append(dict(row=n, run=row["run"], start=row["start"], evidence=row["evidence_sha256"],
+                          usage=digest(encode(row["storage"])),
+                          affected=sorted(k for k, v in row["storage"]["roles"].items() if v["over"])))
+    return final
+
+
 def storage_open(ledger):
     """What keeps the comparison from starting under RECORD 6 decision 3: a row
     9-12 without an entered start, an entered start without its storage
     record, or a role above half of its media share, unless a later student
     storage decision is recorded."""
     if ledger.storage:
-        return []
+        try:
+            if ledger.storage[-1]["snapshot"] == storage_snapshot(ledger):
+                return []
+        except (KeyError, ValueError):
+            return ["stale storage decision"]
     reasons = []
     for n in STORAGE_ROWS:
         entered = [r for r in ledger.results.get(n, ()) if r["entry"] == "yes"]
@@ -444,7 +475,9 @@ class Ladder:
         self.path.mkdir(mode=0o700)
         with (self.path/"ledger").open("xb") as f:
             f.write(encode(dict(version=VERSION, series=self.series_id)))
+            f.flush()
             os.fsync(f.fileno())
+        cursor.initialize_heads(self.path/"ledger")
 
     def records(self):
         with (self.path/"ledger").open("rb") as f:
@@ -453,13 +486,23 @@ class Ladder:
             return [decode(line) for line in f]
 
     def _append(self, doc):
-        with (self.path/"ledger").open("ab") as f:
-            f.write(encode(doc))
-            f.flush()
-            os.fsync(f.fileno())
+        from . import series
+        raw = encode(doc)
+        require(series.common_used(self.root)+len(raw)+8192 <= series.CAPS.common, "common ledger cap")
+        cursor.append_pair(self.path/"ledger", raw)
+        require(series.common_used(self.root) <= series.CAPS.common, "common retained cap")
 
     def ledger(self, rows=None):
-        return replay(self.records() if rows is None else rows, False)
+        path = self.path/"ledger"
+        rows = self.records() if rows is None else rows
+        lines = [encode(dict(version=VERSION, series=self.series_id)), *map(encode, rows)]
+        require(not path.is_symlink() and path.read_bytes() == b"".join(lines), "history divergence")
+        cursor.check_heads(path, lines)
+        state = replay(rows, False)
+        from . import series
+        require(series.common_used(self.root) <= series.CAPS.common, "common retained cap")
+        history.ladder(self, rows, state)
+        return state
 
     def state(self, rows=None):
         vetoed = bool(authority.vetoes(self.root))
@@ -480,10 +523,16 @@ class Ladder:
             doc = dict(kind="begin", row=row, start=start, run=run, authorization=authorization_sha256,
                        review="0"*64, inputs=inputs_sha256, at=clock())
             check_begin(ledger, doc)                    # refuses before the spend
-            a = authority.consume(self.root, authorization_sha256, action=action, target=f"row-{row}",
-                                  attempt=start, series_id=self.series_id, inputs_sha256=inputs_sha256)
-            doc["review"] = a.review_sha256
-            self._add(ledger, doc)
+            freeze.candidate(self.root, inputs_sha256)
+            from . import series
+            require(series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common, "common reservation")
+
+            def record(grant, at):
+                doc.update(review=grant.review_sha256, at=at)
+                self._add(ledger, doc)
+
+            authority.consume(self.root, authorization_sha256, action=action, target=f"row-{row}", clock=clock,
+                              attempt=start, series_id=self.series_id, inputs_sha256=inputs_sha256, intent=record)
             return doc
 
     def refused(self, row, start, reason, clock=now):
@@ -500,10 +549,25 @@ class Ladder:
         with exclusive(self.path/"ledger.lock", True):
             ledger = self.ledger()
             require(ledger.open == (row, start), "no open start")
-            self._add(ledger, dict(kind="result", row=row, start=start, **outcome, at=clock()))
+            retained = {}
+            if ROWS[row-1].kind == "media":
+                path = self.path/f"row-{row}"/outcome["run"]
+                for name in ("w8.entry.seal", "w4.settled", "guard.end", "archive.json"):
+                    if (path/name).is_file():
+                        retained[name] = digest((path/name).read_bytes())
+            self._add(ledger, dict(kind="result", row=row, start=start, retained=retained, **outcome, at=clock()))
             return ledger.state(bool(authority.vetoes(self.root)))
 
     def _review_spend(self, row, attempt, authorization_sha256, inputs_sha256, target=None):
+        ledger = self.ledger()
+        if target == ADOPTION or ledger.adopted:
+            require(ledger.adopted in (None, inputs_sha256), "adopted inputs")
+            freeze.same_execution(self.root, ledger.inputs, inputs_sha256)
+        else:
+            require(ledger.inputs in (None, inputs_sha256), "series inputs")
+            freeze.candidate(self.root, inputs_sha256)
+        from . import series
+        require(series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common, "common reservation")
         return authority.consume(self.root, authorization_sha256, action="readiness_review",
                                  target=target or f"row-{row}", attempt=attempt, series_id=self.series_id,
                                  inputs_sha256=inputs_sha256)
@@ -515,7 +579,7 @@ class Ladder:
             ledger = self.ledger()
             require(ROWS[row-1].kind == "offline" and ledger.next(bool(authority.vetoes(self.root)))
                     in (("review", row), ("wait", row)), "offline order")
-            doc = dict(kind="review", row=row, start=0, status=status, evidence_sha256=evidence_sha256,
+            doc = dict(kind="review", inputs=inputs_sha256, row=row, start=0, status=status, evidence_sha256=evidence_sha256,
                        pending=sorted(pending), carried=[], review="0"*64, authorization=authorization_sha256,
                        at=clock())
             check_review(ledger, dict(doc, review="0"*64))
@@ -539,10 +603,14 @@ class Ladder:
             begun = ledger.begin_of(row, last["start"])
             require(inputs_sha256 == begun["inputs"], "review inputs")
             facts = EntryFacts(**last["facts"])
-            attempt = replayed.trace.attempt
+            from . import review
+            attempt = replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt
             require(attempt.slot == spec.slot and attempt.number == last["start"] and attempt.run == last["run"],
                     "replayed attempt")
-            recommendations, d = progression.comparison(attempt, replayed, facts, endpoints, **options)
+            require(not options, "review options must be evidenced")
+            path = self.path/f"row-{row}"/last["run"]
+            recommendations, d, span, terminal, report = review.assess(path, self.root, attempt, facts,
+                last["evidence_sha256"], begun["authorization"], replayed, endpoints)
             w5 = {x.next_action for x in recommendations.values()}
             missing = sorted(set(d.required_exercises)-set(d.completed_exercises))
             if d.permitted and d.next_action == "review":
@@ -554,9 +622,10 @@ class Ladder:
                 status, pending, carried = "pending", missing, []
             else:
                 status, pending, carried = "fail", [], []
-            doc = dict(kind="review", row=row, start=last["start"], run=last["run"], status=status,
+            doc = dict(kind="review", inputs=inputs_sha256, row=row, start=last["start"], run=last["run"], status=status,
                        evidence_sha256=last["evidence_sha256"], pending=pending, carried=carried,
                        review="0"*64, authorization=authorization_sha256, disposition=digest(d.dumps()),
+                       report=report, media_us=span.elapsed_us, manifest=attempt.manifest_sha256,
                        verdict=d.verdict, next_action=d.next_action, permitted=d.permitted, at=clock())
             check_review(ledger, doc)
             a = self._review_spend(row, last["start"], authorization_sha256, inputs_sha256)
@@ -574,6 +643,7 @@ class Ladder:
         with what was reserved and which stages started, never left open."""
         spec = ROWS[row-1]
         require(spec.kind == "udp" and callable(capture) and callable(safe), "suite row")
+        began = clock()
         actual = platform()
         require(encode(actual) == encode([w6_protocol.REQUEST, w6_protocol.READBACK]), "unbound buffer")
         previous = None
@@ -582,20 +652,29 @@ class Ladder:
             require(len(first) == 1 and first[0]["status"] == "fail" and first[0].get("signed"), "retry history")
             previous = first[0]["signed"]
         self.begin(row, start, authorization_sha256, inputs_sha256, run, clock)
-        began = clock()
         udp = self.root/"udp"
         udp.mkdir(mode=0o700, exist_ok=True)
         g = w6.Grant(udp, c.Attempt(spec.slot, start, run, inputs_sha256), protocol, authorization_sha256,
                      previous, began)
+        supplied_safe = safe
+
+        def safe():
+            try:
+                retention.check(g.path, suite=True)
+                return supplied_safe() and not authority.vetoes(self.root)
+            except (ValueError, OSError):
+                return False
+
+        reservations = []
         signed = failure = None
         status, pending, safe_flag = "fail", [], False
         before = set(inherited.children())
         subreaper(True)
         try:
-            w6.reserve(g, clock=clock, platform=platform)
+            w6.reserve(g, clock=clock, platform=lambda: actual, entered=lambda: reservations.append(g.path))
             exit_ = 0
             try:
-                w6.conduct(g, bounded(capture, clock), safe, clock=clock)
+                w6.conduct(g, bounded(capture, clock, safe), safe, clock=clock)
             except Exception as exc:          # recorded, never retried in place
                 exit_, failure = 1, f"{type(exc).__name__}: {exc}"[:256]
             try:
@@ -617,7 +696,9 @@ class Ladder:
         finally:
             leftovers(before)
             subreaper(False)
-        reserved = (g.path/"reserved").is_file()
+        reserved = bool(reservations)
+        if not safe():
+            status, pending, safe_flag = "fail", [], False
         stages = [s for s in STAGES if (g.path/(s+".intent")).is_file()] if reserved else []
         elapsed = max(0, clock()-began)
         overrun = elapsed > spec.wall_us
@@ -648,13 +729,13 @@ class Ladder:
             a = self._review_spend(row, last["start"], authorization_sha256, inputs_sha256)
             doc = w6.handoff(g, last["signed"], a.review_sha256)
             sha = immutable(self.path/f"handoff-{spec.slot.profile}.json", doc)
-            self._add(ledger, dict(kind="handoff", row=row, profile=str(spec.slot.profile), review=a.review_sha256,
+            self._add(ledger, dict(kind="handoff", inputs=inputs_sha256, row=row, profile=str(spec.slot.profile), review=a.review_sha256,
                                    authorization=authorization_sha256, document=sha, at=clock()))
             return encode(doc)
 
     def handoff_document(self, profile):
         """The journaled handoff bytes for a media row of this profile, or refuse."""
-        rows = [r for r in self.records() if r["kind"] == "handoff" and r["profile"] == str(profile)]
+        rows = [r for r in self.ledger().handoffs.values() if r["profile"] == str(profile)]
         require(len(rows) == 1, "qualified handoff for "+str(profile))
         raw = (self.path/f"handoff-{profile}.json").read_bytes()
         require(digest(raw) == rows[0]["document"], "handoff document")
@@ -683,6 +764,7 @@ class Ladder:
             ledger = self.ledger()
             n = len(ledger.storage)+1
             doc = dict(kind=STORAGE, decision=decision_sha256, review="0"*64, authorization=authorization_sha256,
+                       snapshot=storage_snapshot(ledger), inputs=inputs_sha256,
                        at=clock())
             ledger.apply(dict(doc))
             a = self._review_spend(0, n, authorization_sha256, inputs_sha256, target=STORAGE)
@@ -701,6 +783,7 @@ def frozen_inventory(root, inputs_sha256):
     require(path.is_file() and not path.is_symlink(), "final freeze inventory absent")
     raw = path.read_bytes()
     require(digest(raw) == inputs_sha256, "freeze inventory does not match the inputs")
+    freeze.revalidate(path, inputs_sha256)
     return raw
 
 
@@ -718,6 +801,7 @@ def adopted(root, series_id):
     state = ladder.state()
     require(state["next"][0] == "adopted", "readiness not adopted")
     frozen_inventory(root, state["adopted"])
+    freeze.same_execution(root, ladder.ledger().inputs, state["adopted"])
     return state["adopted"]
 
 
@@ -730,19 +814,33 @@ def subreaper(on):
 
 def leftovers(before):
     """Kill and reap children adopted during the suite after the settle guard saw them."""
-    for pid in set(inherited.children())-before:
-        try:
-            os.kill(pid, signal.SIGKILL)
-            os.waitpid(pid, 0)
-        except (ProcessLookupError, ChildProcessError):
-            pass
+    from .supervisor import descendants
+    end = now()+1_000_000
+    while now() < end:
+        children = set(inherited.children())-before
+        if not children:
+            return
+        for pid in children:
+            try:
+                for child in descendants(pid):
+                    try:
+                        os.kill(child, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, os.WNOHANG)
+            except (ProcessLookupError, ChildProcessError):
+                pass
+        select.poll().poll(1)
+    require(not set(inherited.children())-before, "unreaped suite")
 
 
-def bounded(capture, clock):
+def bounded(capture, clock, safe=lambda: True):
     """Each W6 stage capture runs in a forked child in its own process group,
     killed with its group at the stage's work deadline on the suite clock and
     reaped (LD F22). A stalled stage cannot hold the suite past its wall."""
     def run(stage, path, deadline):
+        before = set(inherited.children())
         r, w = os.pipe()
         sys.stdout.flush()
         sys.stderr.flush()
@@ -770,7 +868,11 @@ def bounded(capture, clock):
             poll = select.poll()
             poll.register(r, select.POLLIN | select.POLLHUP)
             while True:
-                if clock() >= deadline:
+                try:
+                    allowed = safe() and clock() < deadline
+                except Exception:
+                    allowed = False
+                if not allowed:
                     killed = True
                     break
                 if poll.poll(2):
@@ -786,6 +888,9 @@ def bounded(capture, clock):
                 except ProcessLookupError:
                     pass
             _, raw, _ = os.wait4(pid, 0)
+            # Include workers reparented away from their original process group.
+            if killed:
+                leftovers(before)
         if killed:
             raise ValueError("stage deadline")
         if os.waitstatus_to_exitcode(raw) != 0:

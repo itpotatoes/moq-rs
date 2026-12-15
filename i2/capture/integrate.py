@@ -813,6 +813,12 @@ class Capture:
         for role, seq, at, k, fields in self.dispatch:
             x = dict(fields)
             i = x.pop("dispatch_seq")
+            if k in ("ScheduleClose", "AnchorCoverage"):
+                # Auxiliary dispatch witnesses retain their ordinals. Coverage
+                # is evaluated from the sealed raw rows, never from this digest.
+                self.put(role, seq, at, c.Sample("resource", at, None, True, digest(encode(fields)),
+                         c.Ref(role, seq)), i, "W4")
+                continue
             if k in ("Ingress", "IngressReset"):
                 continue
             if k == "ReportValidation":

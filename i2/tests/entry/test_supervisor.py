@@ -49,8 +49,7 @@ class Attempts(unittest.TestCase):
             return base(ctx, number)
         number = kwargs.pop("number", 1)
         att, d, audit, end = live.attempt(directory, slot, number, s.RUN, prepare=prepare,
-                                          command=s.command, series_root=series, precheck=s.quota,
-                                          ports=(), **s.bound(series, number, slot=slot, **kwargs))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, number, slot=slot, **kwargs))
         return directory, att, d, audit, end
 
     def test_clean_entry(self):
@@ -67,7 +66,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "shared", "v0", "v1", "v2"])
         begin = next(r for r in rows if r[2] == "begin")
         self.assertTrue(begin[1] > d.B+100_000)
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), d.duration)
+        self.assertIsNone(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)))
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.verdict, overall.next_action, overall.permitted), ("CLEAN", "review", True))
 
@@ -120,7 +119,7 @@ class Attempts(unittest.TestCase):
         f = audit.facts
         self.assertEqual((f.entry, f.zero_production, f.reaped), ("yes", True, True))
         self.assertTrue(all(load(directory/(r+".revoked"))["post"] for r in everyone))
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), 0)
+        self.assertIsNone(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)))
         self.assertIn("service", {x[2] for x in audit.issues.rows})
         self.assertFalse(f.retry_evidence)
 
@@ -159,8 +158,7 @@ class Attempts(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series, gauge=Lossy(directory)))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, gauge=Lossy(directory)))
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(end["stop"]["due"] == d.B+500_000)
         self.assertTrue((directory/"safety-stop.json").exists())
@@ -185,8 +183,7 @@ class Attempts(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series, gauge=Late(directory)))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, gauge=Late(directory)))
         rows = journal(directory)
         terms = [r[1] for r in rows if r[2] == "signal" and r[4]["sig"] == int(signal.SIGTERM)]
         self.assertTrue(terms and all(t < d.t0 for t in terms))
@@ -245,8 +242,7 @@ class Gauges(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(behavior, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series))
         rows = journal(directory)
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(d.B <= end["stop"]["due"] < d.publish_from)
@@ -493,7 +489,7 @@ class Launch(unittest.TestCase):
                 raise ValueError("preparation")
             return base(ctx, number)
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command,
-                                          series_root=series, precheck=s.quota, ports=(), **s.bound(series))
+                                          series_root=series, ports=(), **s.measured(series))
         rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
         self.assertTrue(end["sampler"] is True and end["stop"] is None)
         self.assertEqual([r[0]["scheduled_us"]-d.B for r in rows], [0])
@@ -931,7 +927,7 @@ class Recompute(unittest.TestCase):
         with mock.patch.object(supervisor, "run", deadline), mock.patch.object(live, "RECOMPUTE_US", 300_000, create=True):
             try:
                 live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command, series_root=series,
-                             precheck=s.quota, ports=(), **s.bound(series))
+                             ports=(), **s.measured(series))
             except (Sentinel, ValueError):
                 pass
         pids = [int(x) for x in calls.read_text().split()] if calls.exists() else []
@@ -963,7 +959,9 @@ class Drain(unittest.TestCase):
             self.assertLess(exits["proxy"][0], drains[0][1], "drain while the proxy lived")
         self.assertTrue(all(at <= d.join for at, _ in exits.values()), "an exit after the join offset")
         self.assertEqual([r for r in rows if r[2] == "late_join"], [])
-        self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", False, True))
+        self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", "proxy" in exits, True))
+        if "proxy" in exits:
+            self.assertEqual([x[3] for x in audit.blocking], ["proxy capture"])
 
     def test_lifecycle(self):
         seen = self.observe(s.LIFE)

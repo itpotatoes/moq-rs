@@ -22,7 +22,13 @@ from i2.entry.timeline import LEAD_US, deadlines  # noqa: E402
 
 
 def main(argv):
-    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog, slot_id = argv
+    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog, slot_id, *tail = argv
+    assert bool(tail) == (fixture == "lifecycle-B.v1" and role in ("shared", "relay"))
+    if tail:
+        os.close(int(tail[0]))
+    if role == "proxy":
+        assert len(os.environ["I2_PROXY_PROCESS"]) == 16
+        assert not os.get_blocking(int(os.environ["I2_LOSS_FD"]))
     assert flag == "--i2"
     # Absolute watchdog first, before reading the descriptor.
     remaining = int(watchdog)-now()
@@ -87,6 +93,11 @@ def main(argv):
         tmp.unlink()
         native["acknowledged"] = mode != "mismatch"
 
+    def finish():
+        if native:
+            from i2.tests.entry.support import empty_journal
+            empty_journal(here, role, run, native["media"] if native["applied"] else native["budget"], now())
+
     def withheld():
         extension()
         if (here/"withheld").exists():
@@ -94,6 +105,7 @@ def main(argv):
                 os._exit(0)
             # W8-FIXRS item 5: the Rust role seals only after its teardown.
             time.sleep(b.get("teardown_us", 0)/1e6)
+            finish()
             lock.close_generator(role, b.get("cause", "withheld"), 0)
             os._exit(0)
 
@@ -111,6 +123,7 @@ def main(argv):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if b.get("setup_exit") is not None:
         if b.get("setup_cause"):
+            finish()
             lock.close_generator(role, b["setup_cause"], 0)
         os._exit(b["setup_exit"])
     roles = plan.topology(slot)
@@ -130,7 +143,7 @@ def main(argv):
         while now() < ctx.launch_us+delay:
             withheld()
             time.sleep(.002)
-    generations = {k: i+1 for i, k in enumerate(keys(slot, role))}
+    generations = dict.fromkeys(keys(slot, role), 1)
     if role == "proxy":
         generations["qualified"] = qualified(handoff)
     if role != "proxy" and not b.get("no_gauge"):
@@ -161,7 +174,7 @@ def main(argv):
     if b.get("terminal"):
         lock.revoke(role, b["terminal"], generations[b["terminal"]])
         end(here, lock, role, run, 0, None)
-        return settle(here, role, run, d, b)
+        return settle(here, role, run, d, b, finish)
     if b.get("stall"):
         while True:
             time.sleep(1)
@@ -174,8 +187,11 @@ def main(argv):
         return 0
     while now() < d.t0+d.duration:
         time.sleep(.002)
-    end(here, lock, role, run, b.get("generated", 1), now())
-    return settle(here, role, run, d, b)
+    from i2.tests.entry.support import generated
+    actual = generated(role, d.duration*30//1_000_000, d.t0)
+    count = b.get("generated", actual["generated"])
+    end(here, lock, role, run, count, actual.get("through_us", now()) if count else None)
+    return settle(here, role, run, d, b, finish)
 
 
 def reserved(here, role, run):
@@ -190,7 +206,7 @@ def reserved(here, role, run):
     return dict(budget=doc["budget_B"], media=media, applied=False)
 
 
-def settle(here, role, run, d, b):
+def settle(here, role, run, d, b, finish):
     """W2 `network::settle` as the released Rust role runs it (i1_role/main.rs
     `finish`, network.rs `settle`): keep the sessions until D, write `.quiet`
     after the endpoint drop and runtime join, then wait for the supervisor's
@@ -206,6 +222,7 @@ def settle(here, role, run, d, b):
             print(f"{role}: drain fence", file=sys.stderr)
             return 4
         time.sleep(.002)
+    finish()
     return 0
 
 

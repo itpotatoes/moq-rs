@@ -43,6 +43,12 @@ def rows(directory):
     return out
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Shares(unittest.TestCase):
     """RECORD 6 decision 2 (media share) and decision 1 (setup share)."""
     def test_no_margin(self):
@@ -77,7 +83,8 @@ class Shares(unittest.TestCase):
         self.assertEqual(so["private_archive"], live.archive_bound(s.LIFE), "S is not charged the bounded archive")
         self.assertEqual({k: so[k] for k in ("launcher", "guard", "proxy", "seal", "export")},
                          {k: b["other"][k] for k in ("launcher", "guard", "proxy", "seal", "export")})
-        self.assertEqual(so["ledger"], live.BLOCK_B*(3*len(b["native"])+2*(len(plan.topology(s.LIFE))+4)))
+        self.assertEqual(so["ledger"], live.ledger.LIMIT + live.BLOCK_B*(
+            3*len(b["native"])+2*(len(plan.topology(s.LIFE))+4)))
         avail = Caps().setup-sum(so.values())
         self.assertEqual(b["setup_avail_B"], avail)
         n = sum(x["setup_rows"] for x in b["native"].values())
@@ -251,8 +258,7 @@ class Retained(unittest.TestCase):
 
     def attempt(self, prepare=None, **kw):
         return live.attempt(self.dir, s.LIFE, 1, s.RUN, prepare=prepare or s.synthetic({}, self.series),
-                            command=s.command, series_root=self.series, precheck=s.quota, ports=(),
-                            **s.bound(self.series, **kw))
+                            command=s.command, series_root=self.series, ports=(), **s.measured(self.series, **kw))
 
     def test_recompute_documents(self):
         prepare = s.synthetic({}, self.series)
@@ -272,8 +278,8 @@ class Retained(unittest.TestCase):
                 mock.patch.object(live, "recompute", recompute):
             self.attempt()
         record = load(self.dir/"archive.json") if (self.dir/"archive.json").exists() else None
-        self.assertEqual((record or {}).get("status"), "retained", "no private input archive after exit")
-        self.assertEqual(sorted(f.name for f in (self.dir/"archive").iterdir()), sorted(p["x"].documents))
+        self.assertEqual((record or {}).get("status"), "unprepared", "post-exit reconstruction became evidence")
+        self.assertFalse((self.dir/"archive").exists())
 
     def test_unprepared_recorded(self):
         def fail(*a, **k):
@@ -295,7 +301,7 @@ class Retained(unittest.TestCase):
         att, d, audit, end = self.attempt(prepare)
         names = [r[2] for r in rows(self.dir)]
         self.assertEqual(("spawn" in names, load(self.dir/"archive.json")["status"],
-                          "private archive" in [r[3] for r in audit.blocking]), (False, "refused", True))
+                          "private archive" in [r[3] for r in audit.blocking]), (False, "unprepared", True))
 
 
 class Extension(unittest.TestCase):
@@ -310,6 +316,7 @@ class Extension(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.t = B
         self.d = timeline.deadlines(self.slot, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(self.slot, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         self.storage = ledger()
         self.reserved = live.reserve(self.storage, self.slot, s.RUN, live.admit(self.slot))
@@ -356,7 +363,7 @@ class Extension(unittest.TestCase):
             self.assertEqual(acks[role], digest((self.dir/(role+".extended")).read_bytes()))
         self.assertEqual(self.storage.pending, {r: x["media_B"] for r, x in self.reserved.items()},
                          "the extension was not charged through W4")
-        self.assertEqual([k for k, _ in self.notes], ["extend"]*len(due)+["extended"])
+        self.assertEqual([k for k, _ in self.notes], ["extend"]*len(due)+["acknowledged"]*len(due)+["extended"])
         self.assertEqual(list(self.dir.glob(".*")), [], "a temporary file was left behind")
         self.assertTrue(self.lock.acknowledged(acks))
 
@@ -442,13 +449,14 @@ class Commit(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.clock = s.Clock(B)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         from i1.records import Recorder
         self.log = Recorder(self.dir/"launcher", s.RUN, "launcher")
         self.addCleanup(lambda: self.log.closing or self.log.close(self.clock(), {}))
         self.clock.t = self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(release.keys(s.LIFE, role))}
+            g = dict.fromkeys(release.keys(s.LIFE, role), 1)
             self.lock.ready(role, g, [release.GRANT]*release.sessions(s.LIFE, role))
         self.refs = self.lock.references()
         self.clock.t = self.d.publish_from
@@ -493,6 +501,7 @@ class Audit(unittest.TestCase):
         self.dir = self.series/"attempts"/s.RUN
         self.dir.mkdir(parents=True)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, s.Clock(B))
         self.docs = live.reserve(s.Ledger(), s.LIFE, s.RUN, live.admit(s.LIFE))
         for role, doc in self.docs.items():
@@ -515,7 +524,7 @@ class Audit(unittest.TestCase):
     def test_missing_acknowledgement(self):
         (self.dir/"v1.extended").unlink()
         self.assertEqual(self.issues(), [("v1", "fault", "native extension")])
-        self.assertEqual(self.issues(entry=False), [], "a withheld attempt needs no acknowledgement")
+        self.assertIn(("v1", "gap", "extension withheld"), self.issues(entry=False))
 
     def test_acknowledged_after_release(self):
         ack = decode((self.dir/"v2.extended").read_bytes())
@@ -552,6 +561,7 @@ class Reconstructed(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.clock = s.Clock(B)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         self.log = Recorder(self.dir/"launcher", s.RUN, "launcher")
         self.addCleanup(lambda: self.log.closing or self.log.close(self.clock(), {}))
@@ -565,10 +575,11 @@ class Reconstructed(unittest.TestCase):
             self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
         self.clock.t = self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(release.keys(s.LIFE, role))}
+            g = dict.fromkeys(release.keys(s.LIFE, role), 1)
             self.lock.ready(role, g, [release.GRANT]*release.sessions(s.LIFE, role))
 
     def note(self, kind, **fields):
+        self.log.put(self.clock(), kind, "launcher", **fields)
         if kind == "extend":
             ack = dict(at=self.clock(), ledger=fields["ledger"], role=fields["role"], run=s.RUN, to_B=fields["to_B"])
             (self.dir/(fields["role"]+".extended")).write_bytes(encode(ack))
@@ -646,18 +657,12 @@ class Usage(unittest.TestCase):
         for role, media in (("relay", 4*MIB), ("v0", 2*MIB)):
             immutable(tmp/(role+".reserved"), dict(role=role, run=s.RUN, budget_B=MIB, media_B=media, bound_B=1,
                                                    rows=1))
-        (tmp/"relay").mkdir()
-        (tmp/"relay"/"00000.i1").write_bytes(b"x"*(MIB+1))
-        (tmp/"v0").mkdir()
-        (tmp/"v0"/"seal").write_bytes(b"x"*(MIB+1))
-        u = readiness.native_usage(tmp)
-        self.assertEqual(u["roles"]["relay"], dict(media_B=4*MIB, native_B=MIB+4096, over=False))
-        self.assertEqual(u["roles"]["v0"]["over"], True, "a role above half its share was not flagged")
-        self.assertIs(u["over"], True)
-        (tmp/"v0"/"seal").write_bytes(b"x"*MIB)
-        u = readiness.native_usage(tmp)
-        self.assertEqual((u["roles"]["v0"], u["over"]), (dict(media_B=2*MIB, native_B=MIB, over=False), False),
-                         "exactly half is at or below 50 %")
+        with self.assertRaises((ValueError, OSError)):
+            readiness.native_usage(tmp)
+        usage = s.usage(native_B=MIB, media_B=2*MIB)
+        readiness.check_storage(readiness.ROWS[8], dict(entry="yes", status="pending", storage=usage))
+        self.assertFalse(usage["over"])
+        self.assertTrue(s.usage(native_B=MIB+1, media_B=2*MIB)["over"])
 
     def test_ledger_requires_record(self):
         tmp, path, series = s.series()
@@ -682,7 +687,7 @@ class Usage(unittest.TestCase):
         for role in ("relay", "shared", "v1", "v2"):
             immutable(tmp/(role+".reserved"), dict(role=role, run=s.RUN, budget_B=MIB, media_B=2*MIB, bound_B=1,
                                                    rows=1))
-        self.assertEqual(runner.storage_usage(readiness.ROWS[8], tmp, "yes"), (readiness.native_usage(tmp), False))
+        self.assertEqual(runner.storage_usage(readiness.ROWS[8], tmp, "yes"), (None, True))
         self.assertEqual(runner.storage_usage(readiness.ROWS[2], tmp, "yes"), (None, False))
 
     def test_record_shape(self):
@@ -818,8 +823,9 @@ class Sequence(unittest.TestCase):
                 acknowledged &= (ext["ledger"] == ack["ledger"] and ext["to_B"] == ack["to_B"] == budgets[role]["media_B"]
                                  and d.publish_from <= ack["at"] <= doc["at"] <= first.get("publish", 0) <= d.publish_to)
         ends = [load(directory/(r+".end")) if (directory/(r+".end")).exists() else {} for r in budgets]
-        produced = all(e.get("generated", 0) > 0 and e.get("through_us", -1) >= d.t0 for e in ends)
-        return dict(reserved=storage.pending == {r: x["budget_B"] for r, x in budgets.items()},
+        produced = all(e.get("generated") == s.generated(r, d.duration*30//1_000_000, d.t0)["generated"]
+                       for e, r in zip(ends, budgets))
+        return dict(reserved=not storage.pending and set(budgets) <= storage.files.keys(),
                     media_B=all(load(directory/(r+".reserved"))["media_B"] == x["media_B"] for r, x in budgets.items()),
                     sequence=sequence, extended=sorted(f["role"] for _, _, k, _, f in found if k == "extend"),
                     acknowledged=acknowledged, produced=produced,
@@ -835,19 +841,36 @@ class Sequence(unittest.TestCase):
 
     def test_lifecycle(self):
         budgets = live.admit(s.LIFE)["native"]
-        self.assertEqual(self.observe(*self.run_attempt(s.LIFE), budgets), self.expected(budgets))
+        from i2.entry import ledger as owner
+        directory, storage, d, audit, end = self.run_attempt(s.LIFE)
+        self.assertEqual(self.observe(directory, storage, d, audit, end, budgets), self.expected(budgets))
+        ctx = plan.Context(s.LIFE, s.RUN, d.B, directory)
+        sha = load(directory/"w4.settled")["head"]
+        recovered = owner.recover(ctx, 1, sha)
+        self.assertFalse(recovered.pending)
+        self.assertEqual(storage.raw_inventory(), recovered.raw_inventory())
+        for role in budgets:
+            self.assertEqual(recovered.settlement[role], owner.native_inventory(directory, role))
+        recovered.append("score", "first", b"verified storage only")
+        self.assertEqual(recovered.raw, storage.raw_inventory())
+        with self.assertRaises(ValueError):
+            owner.recover(ctx, 1, "0"*64)
 
     def test_pressure(self):
         budgets = live.admit(s.PRESSURE)["native"]
         directory, *rest = self.run_attempt(s.PRESSURE, handoff=s.handoff(s.PRESSURE.profile))
-        self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
+        expected = self.expected(budgets)
+        expected["audit"] = ("yes", [("proxy", "gap", "proxy capture")], True)
+        self.assertEqual(self.observe(directory, *rest, budgets), expected)
         self.assertFalse((directory/"proxy.extend").exists() or (directory/"proxy.reserved").exists())
 
     def test_comparison(self):
         budgets = live.admit(COMPARISON)["native"]
         directory, *rest = self.run_attempt(COMPARISON, reserved=True,
                                             handoff=s.handoff(COMPARISON.profile))
-        self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
+        expected = self.expected(budgets)
+        expected["audit"] = ("yes", [("proxy", "gap", "proxy capture")], True)
+        self.assertEqual(self.observe(directory, *rest, budgets), expected)
 
     def test_missing_acknowledgement_withholds(self):
         directory, storage, d, audit, end = self.run_attempt(s.LIFE, {"v1": {"extension": "none"}})
@@ -898,10 +921,10 @@ class RowStorage(unittest.TestCase):
                 "--target", "row-9", "--attempt", "1"]
         self.assertEqual(i2_run.main(argv, bindings=bindings), 0)
         result = [r for r in b.ladder.records() if r["kind"] == "result"][-1]
-        self.assertEqual((result["row"], result["entry"], result["status"]), (9, "yes", "pending"))
+        self.assertEqual((result["row"], result["entry"], result["status"]), (9, "yes", "hold"))
         native = live.admit(s.FULL)["native"]
         self.assertEqual(result["storage"]["roles"], {
-            r: dict(media_B=x["media_B"], native_B=0, over=False) for r, x in native.items()})
+            r: dict(media_B=x["media_B"], native_B=4096, over=False) for r, x in native.items()})
         self.assertFalse(result["storage"]["over"])
         setup = result["storage"].get("setup", {})
         self.assertEqual(setup.get("roles"), {

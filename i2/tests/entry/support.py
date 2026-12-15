@@ -30,6 +30,42 @@ def root():
     return path
 
 
+def safety_bins(path, start, end):
+    """Complete synthetic W4 grid for primary-audit unit fixtures."""
+    with (path/"guard.samples").open("xb") as f:
+        for t in range(start, end+1, 100_000):
+            row = dict(actual_us=t, end_us=t, skipped=0, free_B=10**15, available_B=8 << 30,
+                       load_milli=0, tasks=0, task_peak=0, queue_peak_B=0, output_B=0, loss=False,
+                       roster={"guard": [10, 1]}, processes={"guard": dict(pid=10, start=1, threads=1,
+                                                                          peak_B=1, rss_B=1, cpu_us=0)})
+            sample = c.Sample("safety", t, None, True, digest(encode(row)), None)
+            f.write(encode([sample.as_dict(), row]))
+
+
+def empty_journal(directory, role, run, reserved, at):
+    """Storage-only fixture from moq-transport/src/i1/record.rs. No schedule proof."""
+    from i1.launch import immutable
+    from i1.records import CAP
+    ident = ["mv.i2.native.1", run, role]
+    seal = dict(id=ident, balances={}, chain=digest(encode(ident)), cap=CAP[role], shards=0, shard=65536, queue=32768,
+                slot_B=1792, last=0, lost=0, first_loss=None, earliest_loss_us=None, status="closed",
+                attempted={}, persisted={}, high=0, through=at, error=None, bytes_high=0, queued_B=0,
+                drained_B=0, encoded_B=0, reserved_B=reserved)
+    (directory/role).mkdir(exist_ok=True)
+    sha = immutable(directory/role/"seal", [seal, digest(encode(seal))])
+    immutable(directory/(role+".completion"), dict(version="mv.i2.completion.1", run=run, role=role,
+              at=at, seal_sha256=sha, reserved_B=reserved, encoded_B=0))
+
+
+def generated(role, n, t0):
+    # V/integrated::Generation counts source pictures + ticks or viewer reports.
+    if role == "shared" or role == "relay" and n == 120:
+        return dict(generated=4*n, through_us=t0+(3*n-1)*1_000_000//90)
+    if role.startswith("v"):
+        return dict(generated=n, through_us=t0+(n-1)*1_000_000//30)
+    return dict(generated=0)
+
+
 def synthetic(behavior=None, series_root="/nonexistent"):
     """prepare(ctx, number) with per-role inert behaviour embedded in each projection."""
     behavior = behavior or {}
@@ -39,8 +75,10 @@ def synthetic(behavior=None, series_root="/nonexistent"):
         for role in plan.topology(ctx.slot):
             docs[role+".json"] = encode(dict(role=role, run=ctx.run, slot=ctx.slot.dumps().decode(),
                                              behavior=behavior.get(role, {}), series_root=str(series_root)))
-        docs["master.json"] = encode(dict(run=ctx.run, slot=ctx.slot.stable_id, number=number,
-                                          launch_us=ctx.launch_us))
+        docs.update({"opportunities.json": encode({"run": ctx.run}), "truth.json": encode({"run": ctx.run})})
+        docs["master.json"] = encode(dict(run=ctx.run, slot_id=ctx.slot.stable_id, number=number,
+                                          timeline=ctx.timeline.as_dict(),
+                                          hashes={name: digest(raw) for name, raw in docs.items()}))
         attempt = c.Attempt(ctx.slot, number, ctx.run, digest(docs["master.json"]))
         return plan.Prepared(ctx, attempt, MappingProxyType(docs))
     return prepare
@@ -62,9 +100,14 @@ class Ledger(_storage()):
 
     def reserve_native(self, artifact, n):
         self.reserved.append((artifact, n))
+        if self.remaining is not None:
+            super().reserve_native(artifact, n)
 
     def extend_native(self, artifact, n):
         self.extended.append((artifact, n))
+        if self.stage == "setup":
+            self.quota(self.remaining, *host(), release=True)
+        super().extend_native(artifact, n)
 
     def quota(self, remaining, free, available, rss, *, release=False, allocated_B=0):
         self.quotas.append((remaining, release))
@@ -154,6 +197,14 @@ def bound(series, number=1, slot=None, **kw):
     out = dict(storage=ledger, authorization=authorize(series, number, slot=slot))
     out.update(kw)
     return {k: v for k, v in out.items() if k in accepted}
+
+
+def measured(*args, **kw):
+    """Use this same storage instance for the release readback and native charges."""
+    from i2.entry.series import release_check
+    out = bound(*args, **kw)
+    store = out["storage"]
+    return dict(out, precheck=release_check(store, store.remaining, host))
 
 
 def command(role):
@@ -317,9 +368,13 @@ class Builder:
         from i2.validity import scope
         last = self.ladder.ledger().results[row][-1]
         att = c.Attempt(readiness.ROWS[row-1].slot, last["start"], last["run"], "cd"*32)
-        return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
-                                  Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},
-                                  self.clock)
+        from unittest.mock import patch
+        directory = self.ladder.path/f"row-{row}"/last["run"]
+        directory.mkdir(parents=True, exist_ok=True)
+        with patch("i2.entry.review.verify", synthetic_review):
+            return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
+                                      Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},
+                                      self.clock)
 
     def suite(self, row, start=1, fault=None, pending=False, safe=lambda: True, capture=capture, **kw):
         from unittest.mock import patch
@@ -357,6 +412,33 @@ class Builder:
         """Record the adoption of a frozen inventory on a submitted ladder."""
         freeze = self.path/"freeze"
         freeze.mkdir(exist_ok=True)
-        (freeze/"inventory.json").write_bytes(b"{}\n")
-        inputs = inputs or digest(b"{}\n")
+        data = encode(dict(fixture="ladder-transitions", reviewed=INPUTS))
+        (freeze/"inventory.json").write_bytes(data)
+        inputs = inputs or digest(data)
         return self.ladder.adopt(self.grant("readiness_review", "adoption", 1, inputs), inputs, self.clock), inputs
+
+
+def synthetic_review(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, **kw):
+    """Stand-in for the W4 join only. Exercise actual sealed W5 persistence and reducer."""
+    from i2.entry import review, coverage, timeline
+    slot = attempt.slot
+    d = timeline.deadlines(slot, kw.get("epoch") or 1)
+    elapsed = getattr(evidence, "elapsed", d.duration)
+    terminal = getattr(evidence, "terminal", None)
+    span = coverage.Span((), elapsed, bool(terminal))
+    outcomes = getattr(evidence, "outcomes", ())
+    required = {k: k in evidence.completed for k in evidence.required}
+    return review.Verified(tuple(evidence.checks.values()), (), required, outcomes, span, terminal, {}, {})
+
+
+def synthetic_inventory():
+    """Replace only the external freeze producer in ladder transition tests."""
+    import unittest
+    from unittest.mock import patch
+    from i2.entry import freeze
+
+    def regenerate(path, expected):
+        binary = Path(command("relay")[0]).resolve()
+        return dict(executables={"i1_role": dict(path=str(binary), sha256=freeze._file(binary))}, reviews={})
+
+    unittest.enterModuleContext(patch.object(freeze, "revalidate", regenerate))

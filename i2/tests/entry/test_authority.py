@@ -24,6 +24,12 @@ def grant(action="readiness_row", target="row-3", attempt=1, **kw):
     return Authorization(**fields)
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Authority(unittest.TestCase):
     def setUp(self):
         self.root = root()
@@ -184,6 +190,8 @@ class Dispatch(unittest.TestCase):
         def storage(*args, **kwargs):
             self.ledgers.append(s.Ledger())
             return self.ledgers[-1]
+        from i2.entry.freeze import _file
+        kw.setdefault("barrier_sha256", _file(Path(s.command("relay")[0]).resolve()))
         kw.setdefault("storage", storage)
         kw.setdefault("host", s.host)
         return runner.Bindings(command=s.command, prepare=s.synthetic({}, path), ports=(), **kw)
@@ -193,7 +201,7 @@ class Dispatch(unittest.TestCase):
     def grant(self, series, target="row-3", attempt=1, action="readiness_row"):
         return authority.record(Path(series.root), grant(action=action, target=target, attempt=attempt,
                                                          series_id=series.stable_id, not_after_us=2**63,
-                                                         review_sha256=f"{len(self.b.ladder.records()):064x}"))
+                                                         review_sha256=f"{len(self.b.ladder.records())+9000:064x}"))
 
     def test_dispatch(self):
         import i2_run
@@ -207,7 +215,7 @@ class Dispatch(unittest.TestCase):
         expected = live.admit(readiness.ROWS[2].slot)["native"]
         self.assertEqual(ledger_used.reserved, [(r, x["budget_B"]) for r, x in expected.items()],
                          "the pre-spend native reservations were not charged exactly once")
-        self.assertEqual([release for _, release in ledger_used.quotas], [False],
+        self.assertEqual([release for _, release in ledger_used.quotas], [False, True],
                          "no pre-spend quota on the start's ledger")
         result = [r for r in ladder.records() if r["kind"] == "result"][-1]
         self.assertEqual((result["row"], result["status"], result["entry"]), (3, "pending", "yes"))
@@ -223,7 +231,7 @@ class Dispatch(unittest.TestCase):
         before = sorted(path.rglob("*"))
         self.assertEqual(i2_run.main(self.argv(path, sha), bindings=self.inert(path)), 2)
         self.assertEqual(sorted(path.rglob("*")), before)
-        # LD F1: the review action replays the start through W5 and permits B.
+        # A synthetic summary cannot replace sealed native witnesses for promotion to B.
         from i2 import schema as c
         from i2.tests.entry import support as s
         from i2.validity import scope
@@ -233,8 +241,9 @@ class Dispatch(unittest.TestCase):
             return s.Replayed(c.Attempt(slot, number, run, "cd"*32)), {scope(): "valid"}
         review = self.grant(series, action="readiness_review")
         rc, _ = self.call(self.argv(path, review, action="readiness_review"), bindings=self.inert(path, replay=replay))
-        self.assertEqual(rc, 0, "the review action was not dispatched")
-        self.assertEqual(ladder.state()["next"], ("start", 4, 1), "the runner could not apply a media review")
+        self.assertEqual(rc, 2)
+        self.assertEqual(ladder.state()["next"], ("review", 3))
+        self.assertFalse((path/"authority"/"consumed"/review).exists())
 
     def test_proxy_row_needs_handoff(self):
         from i2.entry import runner
@@ -274,7 +283,9 @@ class Dispatch(unittest.TestCase):
         from i2.tests.entry import support as s
         path, series, ladder = self.series()
         sha = self.grant(series)
-        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        from i2.entry.freeze import _file
+        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=(),
+                               barrier_sha256=_file(Path(s.command("relay")[0]).resolve()))
         self.assertEqual(i2_run.main(self.argv(path, sha), bindings=real), 0)
         self.assertEqual([(r["row"], r["entry"], r["status"]) for r in ladder.records() if r["kind"] == "result"], [(3, "yes", "pending")])
         attempt = path/"readiness"/"row-3"/ladder.ledger().results[3][-1]["run"]
@@ -314,8 +325,8 @@ class Dispatch(unittest.TestCase):
         sha = self.grant(series, target="row-6")
         self.assertEqual(i2_run.main(self.argv(path, sha, target="row-6"), bindings=self.inert(path)), 0)
         result = [r for r in ladder.records() if r["kind"] == "result"][-1]
-        self.assertEqual((result["row"], result["status"], result["entry"]), (6, "pending", "yes"),
-                         "the pressure row did not run with its qualified handoff")
+        self.assertEqual((result["row"], result["status"], result["entry"]), (6, "hold", "yes"),
+                         "a handoff without the inert proxy capture must hold")
         attempt = path/"readiness"/"row-6"/result["run"]
         self.assertEqual((attempt/"handoff.json").read_bytes(), ladder.handoff_document("I1-pressure"))
 

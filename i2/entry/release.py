@@ -11,7 +11,7 @@ import time
 from i1.common import decode, digest, encode, integer, now, require
 from i1.launch import exclusive, immutable, load, sync
 from i2 import plan, schema as c
-from . import authority
+from . import authority, decision
 
 VERSION = "mv.i2.release.1"
 GRANT = [16384]*4
@@ -26,7 +26,7 @@ EXTEND_KEYS = ["from_B", "ledger", "role", "run", "to_B"]
 EXTENDED_KEYS = ["at", "ledger", "role", "run", "to_B"]
 
 
-def atomic(path, raw):
+def atomic(path, raw, before_link=None):
     """A complete file under its final name, never replaced: a temporary file
     in the same directory, written and fsynced, hard-linked to `path` (no
     replacement), unlinked, then the directory fsynced."""
@@ -37,6 +37,8 @@ def atomic(path, raw):
         os.fchmod(f.fileno(), 0o400)
         os.fsync(f.fileno())
     try:
+        if before_link:
+            before_link()
         os.link(tmp, path)
     finally:
         tmp.unlink()
@@ -56,7 +58,7 @@ def acknowledgement(path, sent):
         doc = decode(raw)
         ok = (encode(doc) == raw and type(doc) is dict and sorted(doc) == EXTENDED_KEYS
               and all(doc[k] == sent[k] for k in ("ledger", "role", "run", "to_B"))
-              and type(doc["at"]) is int and doc["at"] >= 0)
+              and type(doc["to_B"]) is int and type(doc["at"]) is int and doc["at"] >= 0)
     except (ValueError, TypeError):
         ok = False
     require(ok, "extension acknowledgement")
@@ -182,8 +184,11 @@ class Interlock:
             require(grants == [GRANT for _ in range(sessions(self.ctx.slot, role))], "grants")
             stamp = self.clock()
             require(self.deadlines.B <= stamp <= self.deadlines.ready, "late ready")
-            return immutable(self.path/(role+".ready"), dict(**self.meta, role=role, at=stamp,
-                             generations=generations, grants=grants))
+            doc = dict(**self.meta, role=role, at=stamp, generations=generations, grants=grants)
+            self.check_ready(role, doc, check_proxy=False)
+            raw = encode(doc)
+            atomic(self.path/(role+".ready"), raw)
+            return digest(raw)
 
     def revoke(self, role, binding, generation):
         """Same file as wiring::interlock::Binding::revoke. Idempotent per role."""
@@ -199,17 +204,27 @@ class Interlock:
             immutable(path, dict(at=self.clock(), binding=binding, generation=generation, post=published))
             return published
 
+    def check_ready(self, role, doc, *, check_proxy=True):
+        """V/integrated::readback uses one armed generation for all legs."""
+        require(type(doc) is dict and set(doc) == {*self.meta, "role", "at", "generations", "grants"}
+                and all(doc[k] == v for k, v in self.meta.items()) and doc["role"] == role
+                and type(doc["at"]) is int and self.deadlines.B <= doc["at"] <= self.deadlines.ready,
+                "stale ready")
+        gens = doc["generations"]
+        require(type(gens) is dict and set(gens) == set(self._keys(role))
+                and all(type(v) is int and 1 <= v < 2**63 for v in gens.values())
+                and encode(doc["grants"]) == encode([GRANT]*sessions(self.ctx.slot, role)), "stale ready")
+        if role != "proxy":
+            require(all(v == gens["writer"] for k, v in gens.items()
+                        if k not in ("clock", "recorder", "resource")), "mixed armed generations")
+        elif check_proxy:
+            require(self.qualified is not None and gens["qualified"] == self.qualified, "qualified handoff")
+
     def references(self):
         refs = {}
         for role in self.roles:
             doc = load(self.path/(role+".ready"))
-            require(all(doc[k] == v for k, v in self.meta.items()) and doc["role"] == role
-                    and set(doc["generations"]) == set(self._keys(role))
-                    and all(type(v) is int and v >= 1 for v in doc["generations"].values())
-                    and doc["grants"] == [GRANT for _ in range(sessions(self.ctx.slot, role))]
-                    and self.deadlines.B <= doc["at"] <= self.deadlines.ready, "stale ready")
-            require(role != "proxy" or (self.qualified is not None and
-                                        doc["generations"]["qualified"] == self.qualified), "qualified handoff")
+            self.check_ready(role, doc)
             refs[role] = digest(encode(doc))
         return refs
 
@@ -239,14 +254,24 @@ class Interlock:
                 doc = dict(**self.meta, ready=expected, at=t, quota=quota)
                 doc["id"] = digest(encode(doc))
                 require(self.acknowledged(acks), "extension")
+                require(journal.first_loss is None and journal.error is None, "recorder loss")
+                with decision.turn(self.path, self.ctx.run) as (rows, _):
+                    require(not rows, "inhibited")
                 immutable(self.staged, doc)
                 # A staged document may already be a publication. Never retry from here.
                 require(all(alive(r) for r in self.roles) and expected == self.references()
                         and not any((self.path/(r+".revoked")).exists() for r in self.roles)
                         and not (self.path/"safety-stop.json").exists() and self.handoff_intact()
                         and self.clock() <= self.deadlines.publish_to, "late commit")
-                os.link(self.staged, self.release)   # exclusive exposure, no overwrite
-                published = self.clock()
+                require(not (self.path/"safety-stop.json").exists(), "safety stop")
+                # No queue lock, IO readback, sync or veto acquisition in this turn.
+                with decision.turn(self.path, self.ctx.run) as (rows, append):
+                    require(not rows and journal.first_loss is None and journal.error is None
+                            and self.clock() <= self.deadlines.publish_to, "inhibited")
+                    os.link(self.staged, self.release)
+                    published = self.clock()
+                    append("PUBLISHED", "launcher", published)
+                decision.flush(self.path)
                 sync(self.path)
                 synced = self.clock()
             require(journal.put(published, "publish", "launcher", release=doc["id"], synced=synced),
@@ -266,22 +291,32 @@ class Interlock:
         caller withholds."""
         due = {r: x for r, x in sorted(reserved.items()) if x["media_B"] > x["budget_B"]}
         deadline = self.deadlines.publish_to-EXTEND_RESERVE_US
-        sent, acks, cause = {}, {}, None
+        sent, acks, lower, cause = {}, {}, {}, None
+
+        def before_link():
+            lower[role] = self.clock()
+            require(self.deadlines.publish_from <= lower[role] <= deadline, "late extension")
+
         try:
             for role, x in due.items():
                 require(self.clock() < deadline, "late extension")
                 storage.extend_native(role, x["media_B"])
                 doc = dict(from_B=x["budget_B"], ledger=storage.inventory.hexdigest(), role=role,
                            run=self.ctx.run, to_B=x["media_B"])
-                atomic(self.path/(role+".extend"), encode(doc))
+                atomic(self.path/(role+".extend"), encode(doc), before_link)
                 sent[role] = doc
-                note("extend", **doc)
+                note("extend", **doc, request_lower_us=lower[role], request_sha256=digest(encode(doc)))
             while len(acks) < len(sent):
                 for role, doc in sent.items():
                     if role not in acks:
                         raw = acknowledgement(self.path, doc)
                         if raw is not None:
+                            accepted = self.clock()
+                            require(lower[role] <= decode(raw)["at"] <= accepted, "acknowledgement time")
+                            require(accepted <= deadline, "late acknowledgement")
                             acks[role] = digest(raw)
+                            note("acknowledged", role=role, accepted_us=accepted, ack_sha256=acks[role],
+                                 request_sha256=digest(encode(doc)), request_lower_us=lower[role])
                 if len(acks) < len(sent):
                     require(self.clock() < deadline, "late acknowledgement")
                     time.sleep(EXTEND_POLL_S)
@@ -292,11 +327,20 @@ class Interlock:
             raise ValueError("extension")
         if acks:
             note("extended", roles=sorted(acks))
+        self.request_sha = {r: digest(encode(doc)) for r, doc in sent.items()}
         return acks
 
     def acknowledged(self, acks):
         """Recheck right before staging: every acknowledgement is still the
         one accepted, and no role without a required extension has one."""
+        if {p.stem for p in self.path.glob("*.extended")} != set(acks):
+            return False
+        if hasattr(self, "request_sha"):
+            if {p.stem for p in self.path.glob("*.extend")} != set(acks):
+                return False
+            for role, sha in self.request_sha.items():
+                if digest((self.path/(role+".extend")).read_bytes()) != sha:
+                    return False
         for role in self.roles:
             try:
                 raw = (self.path/(role+".extended")).read_bytes()
@@ -356,6 +400,13 @@ def publication(lock, issues):
         seal = None
         issues.add("launcher", None, "gap", "launcher journal")
     commits = [row for row in events if row[2] == "publish"]
+    try:
+        with decision.turn(lock.path, lock.ctx.run) as (rows, _):
+            require(not rows or rows[-1]["state"] != "INHIBITED", "inhibited")
+            require(bool(rows) == lock.release.exists() and
+                    (not rows or len(commits) == 1 and commits[0][1] == rows[0]["at"]), "decision mismatch")
+    except (OSError, ValueError, TypeError, KeyError):
+        issues.add("launcher", None, "fault", "decision history")
     if not lock.release.exists():
         if commits or lock.staged.exists() or not seal:
             issues.add("launcher", None, "gap", "uncertain publication")

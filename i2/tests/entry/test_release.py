@@ -14,7 +14,7 @@ from unittest import mock
 from i1.launch import immutable
 from i2.entry import authority, release, setup, timeline
 from i2.entry.release import GRANT, Interlock, keys, sessions
-from i2.tests.entry.support import Clock, FULL, LIFE, PRESSURE, RUN, SUB, root
+from i2.tests.entry.support import safety_bins, generated, Clock, FULL, LIFE, PRESSURE, RUN, SUB, root
 
 B = 1_000_000_000
 MANIFEST = "ab"*32
@@ -40,6 +40,7 @@ class Base(unittest.TestCase):
         self.clock = Clock(B)
         ctx = plan.Context(self.slot, RUN, B, self.dir)
         self.d = timeline.deadlines(self.slot, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(ctx, MANIFEST, self.d, self.series, self.clock)
         self.log = Recorder(self.dir/"launcher", RUN, "launcher")
         self.addCleanup(self.close)
@@ -51,7 +52,7 @@ class Base(unittest.TestCase):
     def ready_all(self, at=None):
         self.clock.t = at or self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+            g = dict.fromkeys(keys(self.slot, role), 1)
             self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
         return self.lock.references()
 
@@ -300,13 +301,14 @@ class Audit(Base):
         doc = dict(reason="exit", status=1, reaped=[], clean=True, sampler=True, stop=None, B=B,
                    end=self.d.reap, reap=self.d.reap)
         doc.update(kw)
+        safety_bins(self.dir, B, self.d.reap)
         immutable(self.dir/"guard.end", doc)
 
     def withheld(self, missing=()):
         self.clock.t = self.d.ready
         for role in self.lock.roles:
             if role not in missing:
-                g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+                g = dict.fromkeys(keys(self.slot, role), 1)
                 self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
         self.clock.t = self.d.ready+10
         self.lock.withhold()
@@ -415,6 +417,7 @@ class Qualified(Base):
         self.ctx = plan.Context(self.slot, RUN, B, self.dir)
         self.d = timeline.deadlines(self.slot, B)
         self.raw = handoff("I1-pressure")
+        release.decision.create(self.dir)
         self.lock = Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, self.raw)
         self.log = Recorder(self.dir/"launcher", RUN, "launcher")
         self.addCleanup(self.close)
@@ -483,7 +486,7 @@ class Qualified(Base):
         from i2.entry.release import qualified
         self.clock.t = at or self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+            g = dict.fromkeys(keys(self.slot, role), 1)
             if role == "proxy":
                 g["qualified"] = qualified(self.raw)
             self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
@@ -647,15 +650,21 @@ class Entered(Base):
         t = self.d.t0+self.d.duration
         for role in self.lock.roles:
             if role not in skip_end:
-                immutable(self.dir/(role+".end"), dict(run=RUN, role=role, at=t, released=True, generated=1,
-                                                       through_us=t))
+                immutable(self.dir/(role+".end"), dict(run=RUN, role=role, at=t, released=True,
+                                                       **generated(role, plan.setup(self.slot).pictures, self.d.t0)))
+        for role in self.lock.roles:
+            if role != "proxy":
+                (self.dir/(role+".quiet")).touch()
+        (self.dir/"drain").touch()
+        self.log.put(self.d.D+1, "drain", "launcher", quiet=sorted(set(self.lock.roles)-{"proxy"}), exited=[])
+        safety_bins(self.dir, B, self.d.reap)
         if late_join:
             self.log.put(self.d.join+1, "late_join", "launcher", pending=["v2"])
         if signal_role:
             self.log.put(self.d.watchdog, "signal", "launcher", role=signal_role, sig=15)
         for i, role in enumerate(self.lock.roles, 1):
             code = (status or {}).get(role, -15 if role == signal_role else 0)
-            self.log.put(self.d.watchdog+10+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i,
+            self.log.put((self.d.watchdog if signal_role or late_join else self.d.D)+10+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i,
                          status=code, cpu_us=1, rss_B=1)
         self.log.close(self.d.watchdog+100, {"children": 0})
         immutable(self.dir/"guard.end", dict(reason="exit", status=launcher, reaped=[], clean=True, sampler=True,

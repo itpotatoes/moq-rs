@@ -28,6 +28,9 @@ class Inputs:
     external: dict[str, Predicate] = field(default_factory=dict)
     diagnostic_roles: tuple[str, ...] = ()
     closings: tuple[Closing, ...] = ()
+    # Independently joined W8 protocol boundaries by schedule owner.
+    # No bound changes the planned opportunity inventory.
+    terminal_us: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -145,6 +148,15 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
     """No input winner lists. Even an empty journal map yields every scheduled proof row."""
     t = Trace(inputs.attempt, inputs.timeline, inputs.roles, journals, inputs.diagnostic_roles)
     t.external = dict(inputs.external)
+    t.terminal_us = {}
+    if inputs.terminal_us:
+        refs = inputs.certified.get("terminal", ())
+        require(refs and all(r.role == "w8.entry" and r.role in t.seals and t.resolve(r, c.Entry)
+                            and t.by_ref[r].record.participant == "terminal" for r in refs), "terminal evidence")
+        for role, at in inputs.terminal_us.items():
+            require(role in t.seals and type(at) is int and t.time.t0_us <= at < t.time.drain_us-3000000,
+                    "terminal scope")
+            t.terminal_us[role] = at
     require(len(set(inputs.roles)) == len(inputs.roles) and inputs.roles, "role manifest")
     require(set(inputs.truth) == set(range(1 if t.spec.fixture == c.Fixture.PRESSURE else 3))
             and all(len(values) == t.spec.pictures and all(type(m) is int and 0 < m < 65536
@@ -214,6 +226,11 @@ def replay(inputs: Inputs, journals: dict[str, Journal]) -> Replay:
                 (k.viewer is None or t.spec.fixture == c.Fixture.PRESSURE)}
     expected.update(c.OpportunityKey(t.attempt.slot.stable_id, v, "picture", i)
                     for v in inputs.truth for i in range(t.spec.pictures))
+    source = "relay" if t.spec.fixture == c.Fixture.PRESSURE else "shared"
+    if source in t.terminal_us:
+        cut = t.terminal_us[source]
+        expected = {k for k in expected if t.time.t0_us + k.index*1000000//(
+                    90 if k.media == "tick" else 30) < cut}
     t.check("shared", True if len(produced) == len(expected) and set(produced) == expected else None, "generation")
     # Mandatory independent production attestations outside this package.
     for name in ("pins", "safety", "tasks", "clock", "priority", "socket", "resource",

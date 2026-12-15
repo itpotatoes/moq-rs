@@ -5,8 +5,8 @@ holding the spent authorization, and the attempt's W4 storage ledger. Before
 any directory or process exists the bootstrap proves the authorized
 reservation, admits the attempt's native budget under the Q13 media cap and
 reserves every media role's native journal through W4. B is fixed here, before
-any spawn, and t0 = B + 20 s. Preparation runs after B inside the sampled
-worker. The audit recomputes the deterministic manifest in a bounded child and
+any spawn, and t0 = B + 20 s. Preparation runs inside the sampled worker before
+participant spawn. The audit recomputes the deterministic manifest in a bounded child and
 reads only primary evidence. No retry is scheduled here.
 """
 from fractions import Fraction
@@ -23,7 +23,7 @@ from i1.launch import immutable
 from i2 import plan, schema as c
 from i1.schema import LIMITS as LIMITS_I1
 from i2.capture.storage import LIMITS, MIB, RESERVE, SHARD, WIDTH, Caps
-from . import authority, setup, supervisor
+from . import authority, ledger, setup, supervisor
 from .release import Interlock, sessions
 from .timeline import LEAD_US, READY_US, SAMPLE_US, deadlines
 
@@ -181,9 +181,9 @@ def budget(slot):
     export = EXPORT_ROW_B*(samples+ceil(samples/32)+16+6*len(roles))
     files = len(plan.topology(slot))+4     # projections, opportunities, truth, master and the record
     # Per role the reservation row and an allowance for a later settlement
-    # (W4 finish_native, not called by W8: an empty payload block and its row);
+    # (W4 finish_native charges the ledger only), plus the durable WAL;
     # per archive file its payload rounding and its row.
-    blocks = BLOCK_B*(3*len(roles)+2*files)
+    blocks = ledger.LIMIT+BLOCK_B*(3*len(roles)+2*files)
     common = dict(launcher=LIMITS["launcher"], guard=LIMITS["guard"],
                   proxy=LIMITS["proxy"] if "proxy" in plan.topology(slot) else 0,
                   seal=RESERVE, export=export)
@@ -294,8 +294,7 @@ def _create(path):
 
 
 def retain(directory, storage, documents, bound):
-    """The private input archive (Q13, RECORD 6), written once every participant
-    has exited, for every outcome: each prepared document under `archive/`,
+    """The private input archive (Q13, RECORD 6), written before the first connection, for every outcome: each prepared document under `archive/`,
     charged at its actual bytes as W4 `private_archive` within the bound the
     setup share reserved, and `archive.json` recording the retained subset.
     `documents` is None when the preparation could not be recomputed.
@@ -368,34 +367,62 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     docs = reserve(storage, slot, run, admitted) if docs is None else docs
     if not reserved:
         directory.mkdir(mode=0o700)
-    for role, doc in docs.items():
-        immutable(directory/(role+".reserved"), doc)
-    material = tls_material(directory) if material is None else material
     B = clock()+MARGIN_US if B is None else integer(B, clock()+1)
     ctx = plan.Context(slot, run, B, directory)
     d = deadlines(slot, B)
+    owner = ledger.Owner(ctx, number, storage, precheck, docs, bound)
+    for role, doc in docs.items():
+        immutable(directory/(role+".reserved"), doc)
+    material = tls_material(directory) if material is None else material
+
+    failure = supervisor.channels.FailurePipe(directory) if handoff else None
 
     def work():
         prepared = prepare(ctx, number)
         require(prepared.context == ctx and prepared.attempt.number == number, "prepared identity")
         # The retained private inputs stay inside the bound the setup share reserved.
         require(sum(map(len, prepared.documents.values()))+RECORD_B <= bound, "private archive bound")
-        return supervisor.Launcher(prepared, d, series_root, command, precheck=precheck,
+        owner.client.call("archive", manifest=prepared.attempt.manifest_sha256,
+                          documents={k: v.hex() for k, v in prepared.documents.items()})
+        return supervisor.Launcher(prepared, d, series_root, command, precheck=owner.client.quota,
                                    material=material, clock=clock, handoff=handoff,
-                                   storage=storage, reserved=docs).run()
+                                   storage=owner.client, reserved=docs, failure=failure).run()
 
     if gauge is None and slot.fixture == c.Fixture.CONCURRENT:
         # RECORD 8, rows 9-12 only. No extension can start before publish_from.
         gauge = supervisor.Gauge(directory, clock=clock, setup_until=d.publish_from)
-    code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge,
-                               vetoed=lambda: bool(authority.vetoes(series_root)))
+    try:
+        code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge, owner=owner, failure=failure,
+                                   vetoed=lambda: bool(authority.vetoes(series_root)))
+    finally:
+        if failure:
+            failure.close()
+        owner.server.close()
+        owner.client.sock.close()
     # Deterministic recomputation, independent of the worker's own summary.
     try:
         att, documents = recompute(directory, prepare, ctx, number, clock)
     except BaseException:
-        retain(directory, storage, None, bound)
+        if not (directory/"archive.json").exists():
+            retain(directory, storage, None, bound)
         raise
-    retain(directory, storage, documents, bound)
+    if not (directory/"archive.json").exists():
+        retain(directory, storage, None, bound)
     lock = Interlock(ctx, att.manifest_sha256, d, series_root, clock, handoff)
     audit = setup.reconstruct(lock, series_root, number, complete=True)
+    try:
+        require(owner.archived and all((directory/ARCHIVE/name).read_bytes() == data
+                                       for name, data in documents.items()), "private archive")
+        ledger.settle(owner, audit)
+    except setup.BAD:
+        audit.issues.add("launcher", None, "gap", "W4 settlement")
+        storage.failed = True
+    from . import retention
+    try:
+        retention.check(directory, caps=storage.caps)
+    except (ValueError, OSError):
+        audit.issues.add("guard", None, "fault", "retained cap")
+    if audit.hold:
+        from dataclasses import replace
+        audit.facts = replace(audit.facts, ordinary_cause=False)
     return att, d, audit, end

@@ -21,11 +21,11 @@ import traceback
 from i1.common import digest, encode, integer, now, require
 from i1 import guard as inherited
 from i1.launch import immutable, load
-from i1.records import Recorder
-from i2 import plan
+from . import channels, decision
+from i2 import plan, schema as c
 from i2.capture import safety
 from i2.capture.storage import SLOTS, WIDTH, Caps
-from .release import Interlock
+from .release import Interlock, atomic
 
 ORDINARY = ("readiness", "revoked", "setup")
 # Recorded stop causes: the ordinary setup causes and a withheld native
@@ -60,12 +60,16 @@ def order(slot):
     return tuple(steps)
 
 
-def descriptor(prefix, role, ctx, deadlines, fd, projection_sha256, manifest_sha256, tls):
+def descriptor(prefix, role, ctx, deadlines, fd, projection_sha256, manifest_sha256, tls, barrier_fd=None):
     """The exact argv tail parsed by i1_role/release.rs and i2_proxy/release.rs.
     The slot identity is the W2 plan's slot; the release binds the manifest."""
+    paired = ctx.slot.fixture == c.Fixture.LIFE_B and role in ("shared", "relay")
+    require(paired == (barrier_fd is not None), "barrier ownership")
+    if paired:
+        require(integer(barrier_fd, 3) not in (fd, tls), "barrier alias")
     return [*map(str, prefix), "--i2", role, ctx.run, str(ctx.slot.fixture), str(deadlines.t0),
             str(integer(fd, 3)), projection_sha256, manifest_sha256, str(integer(tls, -1, 2**31-1)),
-            str(deadlines.watchdog), ctx.slot.stable_id]
+            str(deadlines.watchdog), ctx.slot.stable_id] + ([str(barrier_fd)] if paired else [])
 
 
 def identity(pid):
@@ -84,8 +88,9 @@ class Child:
 class Launcher:
     """Runs in the guard's forked worker. All waits are absolute deadlines."""
     def __init__(self, prepared, deadlines, series_root, command, *, precheck, material=lambda: -1,
-                 clock=now, sleep=time.sleep, handoff=None, storage=None, reserved=None):
+                 clock=now, sleep=time.sleep, handoff=None, storage=None, reserved=None, failure=None):
         self.prepared, self.d = prepared, deadlines
+        self.failure, self.barriers = failure, {}
         # The worker's copy of the attempt's W4 ledger and the `<role>.reserved`
         # documents: the release barrier extends each setup budget to its media share.
         self.storage, self.reserved = storage, reserved
@@ -95,7 +100,7 @@ class Launcher:
         self.clock, self.sleep = clock, sleep
         self.handoff = handoff
         self.lock = Interlock(self.ctx, prepared.attempt.manifest_sha256, deadlines, series_root, clock, handoff)
-        self.log = Recorder(self.dir/"launcher", self.ctx.run, "launcher")
+        self.log = decision.LauncherLog(self.dir/"launcher", self.ctx.run, clock)
         self.children = {}
         self.spawned = []
         self.failed = set()       # roles whose spawn raised: recorded once, never as never_started
@@ -108,17 +113,28 @@ class Launcher:
         require(role not in self.children and self.d.B <= self.clock() < self.d.ready, "setup")
         fd = self.prepared.role_fd(role)
         tls = -1
+        barrier = self.barriers.pop(role, None)
         try:
             # Session material inside the block that closes the projection fd.
             tls = self.material() if role == "relay" else -1
             argv = descriptor(self.command(role), role, self.ctx, self.d, fd,
                               digest(self.prepared.documents[role+".json"]),
-                              self.prepared.attempt.manifest_sha256, tls)
+                              self.prepared.attempt.manifest_sha256, tls, barrier.fileno() if barrier else None)
             fds = (fd,) if tls < 0 else (fd, tls)
+            env = {"PATH": "/usr/bin:/bin", "TOKIO_WORKER_THREADS": "2"}
+            extra = {}
+            if barrier:
+                fds += (barrier.fileno(),)
+                extra["barrier_inode"] = os.fstat(barrier.fileno()).st_ino
+            if role == "proxy":
+                require(self.failure and self.failure.w >= 3 and self.failure.w not in fds, "proxy failure pipe")
+                fds += (self.failure.w,)
+                env.update(I2_PROXY_PROCESS=self.failure.process, I2_LOSS_FD=str(self.failure.w))
+                extra["process"] = self.failure.process
             try:
                 p = subprocess.Popen(argv, cwd=self.dir, pass_fds=fds, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     env={"PATH": "/usr/bin:/bin", "TOKIO_WORKER_THREADS": "2"})
+                                     env=env)
             except OSError as exc:
                 self.failed.add(role)
                 self.put("spawn_failed", role=role, errno=exc.errno or 0)
@@ -130,8 +146,12 @@ class Launcher:
                 pid = p.pid
             self.children[role] = Child(role, p, start)
             self.spawned.append(role)
-            self.put("spawn", role=role, pid=pid, start=start, argv=digest(encode(argv[len(self.command(role)):])))
+            self.put("spawn", role=role, pid=pid, start=start, argv=digest(encode(argv[len(self.command(role)):])), **extra)
         finally:
+            if barrier:
+                barrier.close()
+            if role == "proxy" and self.failure:
+                self.failure.close()
             os.close(fd)
             if tls >= 0:
                 os.close(tls)
@@ -237,6 +257,9 @@ class Launcher:
         """Pre-release stop: withhold, let participants seal zero production, then stop."""
         if not self.released():
             try:
+                if "proxy" in self.spawned and "v0" not in self.spawned:
+                    atomic(self.dir/"proxy.unstarted", encode(dict(version="mv.i2.unstarted.1",
+                           run=self.ctx.run, role="v0", at=self.clock())))
                 self.lock.withhold()
                 self.put("withhold")
             except (OSError, ValueError):
@@ -274,10 +297,11 @@ class Launcher:
                     f.write(self.handoff)
                     os.fsync(f.fileno())
             self.until(self.d.B)            # B is fixed before spawn; no participant starts earlier
-            for role, marker in order(self.ctx.slot):
-                self.spawn(role)
-                if marker:
-                    self.wait_for([marker], self.d.ready)
+            with channels.barrier(self.ctx) as self.barriers:
+                for role, marker in order(self.ctx.slot):
+                    self.spawn(role)
+                    if marker:
+                        self.wait_for([marker], self.d.ready)
             self.wait_for([r+".ready" for r in roles], self.d.ready)
             refs = self.lock.references()
             self.put("ready", roles=list(roles))
@@ -492,7 +516,7 @@ def reap_all():
             time.sleep(.002)
 
 
-def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None):
+def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None, failure=None):
     """Run in a fresh forked process. Never restarts the worker.
 
     Everything that can fail before supervision exists (the sample log and the
@@ -515,10 +539,16 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     if not worker:
         try:
             log.close()
+            if failure:
+                os.close(failure.r)
+                failure.r = -1
             os._exit(integer(work(), 0, 1))
         except BaseException:
             traceback.print_exc()
             os._exit(125)
+    if failure:
+        os.close(failure.w)
+        failure.w = -1
     stopped, once = {}, threading.Lock()
     sampler = fault = status = usage = start = None
     reason = "deadline"
@@ -535,6 +565,10 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         with once:
             if stopped:
                 return
+            try:
+                decision.inhibit(directory, directory.name, "guard", clock)
+            except (OSError, ValueError):
+                why = "decision failure"
             stopped.update(due=due, reason=why, at=clock())
         try:
             immutable(directory/"safety-stop.json", dict(stopped))
@@ -553,6 +587,8 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
             # Armed after B: no unsampled first interval is allowed. Stop at once.
             stop(deadlines.B, "sampler armed late")
         while clock() < deadlines.reap-inherited.REAP_US:
+            if failure:
+                failure.read(stop, clock)
             pid, raw, ru = os.wait4(worker, os.WNOHANG)
             if pid:
                 status, reason, usage = os.waitstatus_to_exitcode(raw), "exit", resources(ru)
@@ -564,6 +600,11 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         fault = type(exc).__name__
     finally:
         leftovers = reap_all()
+        if failure:
+            try:
+                failure.read(stop, clock)
+            finally:
+                failure.close()
     for pid, code, used in leftovers:
         if pid == worker and status is None:
             status, usage = code, used
@@ -651,18 +692,27 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
     return spawned, reaped
 
 
-def run(directory, deadlines, work, **kwargs):
+def run(directory, deadlines, work, *, owner=None, **kwargs):
     """Fork the guard from the caller and wait. Returns the guard's sealed end record."""
     sys.stdout.flush()
     sys.stderr.flush()
+    decision.create(directory)
     pid = os.fork()
     if not pid:
         try:
+            if owner is not None:
+                owner.server.close()
             result = guard(directory, deadlines, work, **kwargs)
             os._exit(0 if result.clean else 3)
         except BaseException:
             traceback.print_exc()
             os._exit(125)
+    if owner is not None:
+        try:
+            owner.serve()
+        except (ValueError, OSError):
+            owner.storage.failed = True
+            owner.server.close()
     _, raw = os.waitpid(pid, 0)
     code = os.waitstatus_to_exitcode(raw)
     end = load(directory/"guard.end") if (directory/"guard.end").exists() else None

@@ -105,22 +105,17 @@ class Progression(unittest.TestCase):
 
     def test_media_us(self):
         t0, dur = 1_000_000, 14_000_000
-        ends = {"relay": dict(generated=5, through_us=t0+dur), "v0": dict(generated=2, through_us=t0+dur+9)}
-        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "v0"]), dur)
+        ends = {"relay": dict(generated=0), "v0": dict(generated=420, through_us=t0+13_966_666)}
+        self.assertIsNone(progression.media_us("yes", ends, t0, dur, ["relay", "v0"]))
         self.assertIsNone(progression.media_us("yes", ends, t0, dur, ["relay", "v0", "v1"]))
-        ends["v1"] = dict(generated=1, through_us=t0+dur-1)
-        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "v0", "v1"]), dur-1)
-        self.assertEqual(progression.media_us("no", ends, t0, dur, ["relay"]), 0)
-        self.assertEqual(progression.media_us("yes", {"v0": dict(generated=0)}, t0, dur, ["v0"]), 0)
+        self.assertEqual(progression.media_us("no", {}, t0, dur, ["relay"]), 0)
+        self.assertIsNone(progression.media_us("yes", {"v0": dict(generated=0)}, t0, dur, ["v0"]))
 
     def test_media_us_unknown(self):
-        """LD F12, W8-FIXRS item 1: the proxy's media count without a through
-        time never enters the minimum, and unknown time is never a number."""
         t0, dur = 1_000_000, 14_000_000
-        ends = {"relay": dict(generated=5, through_us=t0+dur), "v0": dict(generated=2, through_us=t0+dur),
+        ends = {"relay": dict(generated=0), "v0": dict(generated=420, through_us=t0+13_966_666),
                 "proxy": dict(generated=7)}
-        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "proxy", "v0"]), dur,
-                         "the proxy end entered the media time")
+        self.assertIsNone(progression.media_us("yes", ends, t0, dur, ["relay", "proxy", "v0"]))
         self.assertIsNone(progression.media_us("unknown", ends, t0, dur, ["relay", "v0"]),
                           "an uncertain entry became a numeric media time")
         missing = dict(ends, v0=dict(generated=2))

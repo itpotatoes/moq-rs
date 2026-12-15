@@ -1,6 +1,6 @@
 """Capacity proof and append-only retention accounting. No launcher."""
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from threading import RLock
 from hashlib import sha256
 from math import ceil
@@ -225,6 +225,17 @@ class Storage:
         self.remaining = self.raw = None
         self.failed = False
         self.pending = {}
+        self.operations = []
+        self.sink = None
+        self.initial = dict(caps=asdict(caps), suite=suite, common_used=common_used, block=self.block)
+
+    def record(self, op, **fields):
+        row = dict(op=op, inventory=self.inventory.hexdigest(), stage=self.stage,
+                   charged=self.charged, common=self.used, **fields)
+        if self.sink:
+            self.sink(row)
+        else:
+            self.operations.append(row)
 
     def quota(self, remaining_including_current, free, available, rss, *, release=False, allocated_B=0):
         """Invoke before first write and again immediately BEFORE any possible
@@ -247,6 +258,8 @@ class Storage:
                 require(self.remaining is not None and self.stage == "setup", "release reservation")
                 self.stage = "media"
             self.remaining = r
+            self.record("quota", remaining=asdict(r), host=[free, available, rss], release=release,
+                        allocated_B=allocated_B, result=q.as_dict())
             return q
 
     def _limit(self, ok, reason):
@@ -271,6 +284,7 @@ class Storage:
             self.seals = seal
             self.charged += cost
         self.inventory.update(ledger)
+        self.record("charge", category=category, amount=n, ledger=ledger.hex())
 
     def reserve_native(self, artifact, n):
         """Reserve one complete native role file set including its seal before
@@ -308,6 +322,15 @@ class Storage:
             self.frozen.add(artifact)
             del self.pending[artifact]
             return row
+
+    def cancel_native(self, artifact, proof):
+        """Proved non-creation only. Preserve the full charge."""
+        with self.lock:
+            require(artifact in self.pending and not self.failed and self.raw is None
+                    and len(proof) == 64 and bytes.fromhex(proof).hex() == proof, "cancellation")
+            self._charge("journal", 0, encode(["cancel", artifact, self.pending[artifact], proof]))
+            self.frozen.add(artifact)
+            del self.pending[artifact]
 
     def raw_inventory(self):
         return {name: h if isinstance(h, str) else h.hexdigest()
