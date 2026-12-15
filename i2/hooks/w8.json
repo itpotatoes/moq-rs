@@ -12649,7 +12649,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.GaugeRace.test_vanished_file",
+     "i2/tests/entry/test_budget.py:980",
+     "None != (8192, False) : a vanished temporary file faulted the guard's sample"
+    ]
+   ]
   },
   {
    "id": "w8_rs_ready_deadline",
