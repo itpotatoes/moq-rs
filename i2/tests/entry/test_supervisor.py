@@ -281,6 +281,23 @@ class Launch(unittest.TestCase):
         self.assertTrue(len(spawns) == 5 and all(d.B <= t for t in spawns))
         self.assertEqual(audit.facts.entry, "yes")
 
+    def test_spawn_guard(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        from i2 import plan
+        from i2.entry import timeline
+        B = 7_000_000_000
+        directory = series/s.RUN
+        directory.mkdir()
+        ctx = plan.Context(s.LIFE, s.RUN, B, directory)
+        clock = s.Clock(B-1)
+        launcher = supervisor.Launcher(s.synthetic({}, series)(ctx, 1), timeline.deadlines(s.LIFE, B), series,
+                                       s.command, precheck=s.quota, clock=clock)
+        self.addCleanup(launcher.log.close, B, {})
+        with self.assertRaisesRegex(ValueError, "setup"):
+            launcher.spawn("relay")
+        self.assertEqual(launcher.children, {})
+
 
 if __name__ == "__main__":
     unittest.main()
