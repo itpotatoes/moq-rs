@@ -182,13 +182,37 @@ class Boundaries(tr.Base):
                 self.fail("entered reviewed comparison refused")
             read.assert_called_once()
 
+    def test_lifecycle_order(self):
+        from i2.entry import deployment, freeze, readiness
+        class Candidate(Exception):
+            pass
+        args = NS(action="readiness_row", target="row-4", attempt=1, authorization="a"*64, inputs=s.INPUTS,
+                  permission=None)
+        identity = NS(root=str(self.series), stable_id="a"*64)
+        state = NS(inputs=s.INPUTS, next=lambda:("start",4,1), begin_of=lambda *_:dict(at=1))
+        wall = 1+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us()
+        with patch.object(authority,"verify",return_value=NS(review_sha256=s.EVIDENCE)), \
+                patch.object(readiness,"Ladder") as ladder, patch.object(deployment,"now",side_effect=[wall,wall+1]), \
+                patch.object(freeze,"candidate",side_effect=Candidate) as candidate:
+            ladder.return_value.ledger.return_value = state
+            ladder.return_value.records.return_value = []
+            try:
+                with self.assertRaises(Candidate):
+                    deployment.bind(args, identity)
+                with self.assertRaises(ValueError):
+                    deployment.bind(args, identity)
+            except (Candidate, KeyError, ValueError):
+                self.fail("lifecycle cutoff did not separate adjacent start times")
+            candidate.assert_called_once()
+
     def test_proxy_pipe(self):
         class Finished(Exception):
             pass
         root = self.series/"pressure"
         root.mkdir()
+        passed = []
         def supervise(directory, d, work, **kw):
-            self.assertTrue(kw.get("failure") is pipe.return_value)
+            passed.append(kw.get("failure"))
             raise Finished()
         slot = s.PRESSURE
         with patch.object(supervisor.channels, "FailurePipe") as pipe, patch.object(supervisor, "run", supervise):
@@ -196,6 +220,7 @@ class Boundaries(tr.Base):
                 live.attempt(root/s.RUN, slot, 1, s.RUN, prepare=None, command=s.command,
                              series_root=root, precheck=s.quota, material=lambda:None,
                              ports=(), handoff=s.handoff(slot.profile), **s.bound(root, slot=slot))
+            self.assertTrue(passed == [pipe.return_value])
             pipe.return_value.close.assert_called_once()
 
     def test_dispatch_status(self):
@@ -312,7 +337,7 @@ class Boundaries(tr.Base):
         from i2.entry import readiness
         state = readiness.Ledger()
         state.inputs = s.INPUTS
-        row = dict(kind="review", inputs="a"*64, row=3, status="pass", start=1)
+        row = dict(kind="review", inputs="a"*64, row=3, status="pass", start=1, carried=[])
         with patch.object(state, "next", return_value=("review",3)), patch.object(readiness,"check_review"):
             with self.assertRaises(ValueError):
                 state.apply(row)
