@@ -64,6 +64,15 @@ pub(super) enum Control {
     Manual(Fence),
 }
 impl Control {
+    #[cfg(test)]
+    pub(super) fn stopped(&self) -> bool {
+        matches!(self, Self::Worker(s, h) if s.state.load(Acquire) == STOP || h.is_finished())
+    }
+    #[cfg(test)]
+    pub(super) fn heartbeat(&self) -> u64 {
+        let Self::Worker(s, _) = self else { unreachable!() };
+        s.heartbeat.load(Acquire)
+    }
     pub(super) fn start(mut fence:Fence)->Result<Self>{
         let signal=Arc::new(Signal::default());
         let shared=signal.clone();

@@ -238,6 +238,7 @@ mod tests {
     fn set(t: u64) { NOW.with(|n| n.set(t)) }
     const T0: u64 = 2_020_000_000;
     const RUN: &str = "00000000000000b2";
+    mod progress;
 
     fn forward(p:Participant,plan:&Plan,watchdog:u64,io:Memory,handoff:&[u8],
         (armed,inode):(u64,u64),run:u64)->Result<Memory>{
