@@ -1,5 +1,6 @@
 """One W4 owner in the original parent, with a durable charge chain and bounded fork RPC."""
 from hashlib import file_digest
+from contextlib import contextmanager
 import os
 import select
 import socket
@@ -29,6 +30,7 @@ class History:
             os.posix_fallocate(f.fileno(), 0, LIMIT)
         sync(ctx.directory)
         self.offset = 0
+        self._batch = None
         # These precomputed charges have no intervening dependent writes.
         # Sync the entire prefix before exposing any reservation or starting
         # supervision, without spending a separate flush per role before B.
@@ -36,8 +38,24 @@ class History:
         owner.sink = self.add
 
     def add(self, operation):
-        # Subsequent RPCs still require durability at each operation.
-        self._append((operation,))
+        if self._batch is None:
+            self._append((operation,))
+        else:
+            self._batch.append(operation)
+
+    @contextmanager
+    def extension(self):
+        # Intent is already durable. This sole-owner RPC mutates only the
+        # in-memory charge. Flush it and its result before the caller can
+        # publish the request, retaining any partial charge on error.
+        require(self._batch is None, "nested extension")
+        self._batch = []
+        try:
+            yield
+        finally:
+            rows, self._batch = self._batch, None
+            if rows:
+                self._append(rows)
 
     def _append(self, operations):
         offset, seq, prev, before = self.offset, self.seq, self.prev, self.before
@@ -193,8 +211,10 @@ class Owner:
         else:
             require(op == "extend" and self.promoted and self.due and self.due[0] == doc["role"]
                     and self.docs[doc["role"]]["media_B"] == doc["amount"], "extension order")
-            self.storage.extend_native(self.due.pop(0), doc["amount"])
-            result = None
+            with self.history.extension():
+                self.storage.extend_native(self.due.pop(0), doc["amount"])
+                self.storage.record("complete", action=action, result=None)
+            return None
         self.storage.record("complete", action=action, result=result)
         return result
 
