@@ -203,7 +203,7 @@ class Series(unittest.TestCase):
         """LD F10: common bytes over the common cap refuse; they are never
         clamped so that W4 cannot see the overrun."""
         self.adopt()
-        runner = series.Runner(self.series, Caps(RESERVE, RESERVE, RESERVE, 0))
+        runner = series.Runner(self.series, Caps(series.CAPS.setup, series.CAPS.media, series.CAPS.suite, 4096))
         p, sha = self.permission(runner)
         with self.assertRaises(ValueError):
             self.step(runner, p, sha)
@@ -281,6 +281,14 @@ class Series(unittest.TestCase):
         used = __import__("i1.launch", fromlist=["load"]).load(self.root/"authority"/"bootstrap"/sha)
         self.assertEqual(used["run"], p.run)
         self.assertEqual(sorted(r for r, _ in stub.reserved), sorted(small(slot)["native"]))
+        # W8-FIXRS item 6b on the concurrent offsets: drain, then every exit by the join offset.
+        from i1.records import replay as journal
+        rows = []
+        journal(directory/"launcher", p.run, "launcher", rows.append)
+        d = timeline.deadlines(slot, next(r[4]["B"] for r in rows if r[2] == "begin"))
+        exits = [r[1] for r in rows if r[2] == "exit"]
+        self.assertEqual(len([r for r in rows if r[2] == "drain"]), 1)
+        self.assertTrue(exits and max(exits) <= d.join, "an exit after the join offset")
 
 
 class Release(unittest.TestCase):

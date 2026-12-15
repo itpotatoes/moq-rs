@@ -53,8 +53,14 @@ def tries_left(state):
     return 3*(left-1) + 4-integer(state.number, 1, 3)
 
 
+def charged(p):
+    """Bytes a file holds against Q13: the larger of its logical and allocated size (LD F10)."""
+    st = p.lstat()
+    return max(st.st_size, st.st_blocks*512)
+
+
 def size(path):
-    return sum(p.lstat().st_size for p in Path(path).rglob("*") if not p.is_symlink() and p.is_file())
+    return sum(charged(p) for p in Path(path).rglob("*") if not p.is_symlink() and p.is_file())
 
 
 def common_used(root):
@@ -68,7 +74,7 @@ def common_used(root):
         scoped = (rel[0] == "attempts" or (rel[0] == "readiness" and len(rel) >= 3 and rel[1].startswith("row-"))
                   or (rel[0] == "udp" and len(rel) >= 3 and rel[2].isdigit()))
         if not scoped and not p.is_symlink() and p.is_file():
-            total += p.lstat().st_size
+            total += charged(p)
     return total
 
 

@@ -96,6 +96,11 @@ class Ladder(Base):
             self.b.offline(1, pending=["pins"])
         self.b.offline(1, 2)
         run = self.b.start(3)
+
+        def check(row, start, doc):
+            begun = self.ladder.ledger().begin_of(row, start)
+            readiness.validate(readiness.ROWS[row-1], dict(doc, kind="result", row=row, start=start,
+                                                           at=begun["at"]+1), begun)
         bad = dict(
             entry_no=dict(entered(run), entry="no", facts=asdict(EntryFacts("no", True, True, True, True))),
             pass_=dict(entered(run), status="pass", pending=[]),
@@ -105,7 +110,7 @@ class Ladder(Base):
             pending_items=dict(entered(run), pending=["review"]))
         for name, doc in bad.items():
             with self.subTest(name), self.assertRaises(ValueError):
-                self.ladder.settle(3, 1, doc, self.b.clock)
+                check(3, 1, doc)
         self.assertEqual(self.next(), ("wait", (3, 1)))
         self.ladder.settle(3, 1, entered(run), self.b.clock)
         self.b.assess(3)
@@ -117,7 +122,7 @@ class Ladder(Base):
                               unproved=dict(withheld(run), facts=asdict(EntryFacts("no", True, True, False, True))),
                               entered=dict(withheld(run), entry="yes")).items():
             with self.subTest(name), self.assertRaisesRegex(ValueError, "setup retry scope|entry facts"):
-                self.ladder.settle(6, 1, doc, self.b.clock)
+                check(6, 1, doc)
         self.ladder.settle(6, 1, withheld(run), self.b.clock)
         self.assertEqual(self.next(), ("start", 6, 2))
 
@@ -167,8 +172,8 @@ class Ladder(Base):
         a = [i for i, r in enumerate(rows) if r.get("row") == 3]
         doubled = rows + [rows[i] for i in b]
         swapped = rows[:a[0]] + [rows[i] for i in b] + [rows[i] for i in a]
-        again = [dict(r, run="00000000000000a9", authorization="a9"*32) if r["kind"] in ("begin", "result", "review")
-                 else r for r in (rows[i] for i in a)]
+        again = [dict(r, run="00000000000000a9", authorization="a9"*32) for r in (rows[i] for i in a)
+                 if r["kind"] in ("begin", "result")]
         for name, ledger in (("repeated B", doubled), ("B before A", swapped), ("second A", rows+again),
                              ("unknown kind", rows+[dict(kind="note")])):
             with self.subTest(name), self.assertRaises(ValueError):

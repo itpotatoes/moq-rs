@@ -74,7 +74,8 @@ class Freeze(unittest.TestCase):
             p.write_bytes(b"preexisting")
         before = sorted(self.root.rglob("*"))
         freeze.verify(self.out, sha, root=self.root, **self.args)
-        self.assertTrue(all(p.read_bytes() == b"preexisting" for p in sentinels), "verification removed a file")
+        self.assertTrue(all(p.exists() and p.read_bytes() == b"preexisting" for p in sentinels),
+                        "verification removed a file")
         self.assertEqual(sorted(self.root.rglob("*")), before)
 
     def test_drift(self):
