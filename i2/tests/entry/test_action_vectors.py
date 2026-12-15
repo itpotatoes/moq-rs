@@ -328,9 +328,10 @@ class Actions(TestCase):
             state.next = lambda: (("handoff" if n == 5 else "review", n) if reviewing else ("start", n, 1))
             try:
                 bound = runner.frozen(self.root, s.INPUTS, args=args, series=self.series)
-                self.assertEqual(bound.command("proxy" if slot.profile else "relay"),
-                                 [str(self.root/("i2_proxy" if slot.profile else "i1_role"))])
-                self.assertEqual(bound.prepare(NS(slot=slot), 1), "archive")
+                if n != 5:
+                    self.assertEqual(bound.command("proxy" if slot.profile else "relay"),
+                                     [str(self.root/("i2_proxy" if slot.profile else "i1_role"))])
+                    self.assertEqual(bound.prepare(NS(slot=slot), 1), "archive")
                 if not n:
                     self.assertEqual(bound.replay(NS(context=NS(directory=self.root)),
                                                  c.Attempt(slot, 1, s.RUN, s.INPUTS), None,
@@ -345,6 +346,9 @@ class Actions(TestCase):
             self.assertEqual(bound.protocol, fixtures.PIN if slot.profile else None)
             verified.assert_called_once_with(args, self.series)
             authorized.assert_called_once()
+            if n == 5:
+                prepare.assert_not_called()
+                continue
             prepare.assert_called_once()
             with self.assertRaises(ValueError):
                 bound.command("unknown")
