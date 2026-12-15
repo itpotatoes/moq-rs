@@ -5,9 +5,9 @@ Every row is read from primary evidence only: the launcher journal, the
 participant control documents, the publication files, the guard end record and
 samples, the series veto folder and the consumed authorization. The launcher's
 attempt.json summary is never read. An unproved Exposure field stays "unknown".
-The only attestation emitted is "safety", and only when the guard's own series
-is complete from B through its end and every sample's W4 validity recomputes;
-every other W5 certification name stays pending.
+Safety is verified against the guard's 100 ms series.
+Other observations commit to the primary inputs. W5 may use them only after
+review.verify independently reconciles the corresponding native records.
 
 The records certify only the start they describe: the launch intent and any
 consumed authorization must name this attempt (LD F15). A failed derivative
@@ -16,10 +16,11 @@ and carried by `ExportGap` (LD F16).
 """
 from collections import Counter
 from dataclasses import asdict
+import os
 from pathlib import Path
 
 from i1.common import decode, digest, encode, integer, require
-from i1.launch import immutable, load
+from i1.launch import immutable, load, sync
 from i1.records import replay as launcher_rows
 from i2 import plan, schema as c
 from i2.capture import safety
@@ -44,6 +45,16 @@ class ExportGap(ValueError):
 
 def _doc(path):
     return load(path) if path.is_file() else None
+
+
+OBSERVATIONS = {
+    "pins": ("archive.json", "release.json"), "tasks": ("guard.end",),
+    "clock": ("guard.end", "release.json"), "priority": ("archive.json",),
+    "socket": ("guard.end",), "resource": ("guard.end", "w4.settled"),
+    "capture": ("w4.settled",), "generation": ("archive.json", "release.json"),
+    "terminal": ("guard.end", "w4.settled"), "isolation": ("archive.json", "guard.end"),
+    "control": ("release.json",), "transport": ("w4.settled",), "link": ("proxy.inventory",),
+}
 
 
 def stamp(name, run, events):
@@ -216,6 +227,25 @@ def events(attempt, directory, series_root, *, authorization=None):
             if path.is_file():
                 emit(c.Entry("observe", role+"."+ext, 0, digest(path.read_bytes()), ()),
                      guard["end"] if guard else 0)
+    # These commit to the raw input sets for independent W5 verification.
+    # A digest observation alone is never a certification.
+    if ok and release and (directory/"w4.settled").is_file():
+        at = guard["end"]
+        origins = {}
+        for name in ["archive.json", "w4.settled", "guard.end", "release.json", "proxy.inventory",
+                     *(r+"/seal" for r in media)]:
+            path = directory/name
+            if path.is_file():
+                origins[name] = emit(c.Entry("observe", name.replace("/", "."), 0,
+                                             digest(path.read_bytes()), ()), at)
+        files = [r+"/seal" for r in media]
+        for name, extra in OBSERVATIONS.items():
+            if name == "link" and "proxy" not in roles:
+                continue
+            sources = [origins.get(n) for n in (*files, *extra)]
+            if all(sources):
+                emit(c.Entry("observe", name, 0, stamp(name, run, sources),
+                             tuple(c.Ref(ROLE, e.seq) for e in sources)), at)
     evidence = tuple(c.Ref(ROLE, e.seq) for e in entries
                      if e.record.action in ("publish", "stage", "withhold", "zero_production", "reap"))
     at = guard["end"] if guard else max((e.at_us for e in out), default=0)
@@ -243,22 +273,34 @@ def write(attempt, directory, series_root, *, authorization=None, facts=None):
             immutable(directory/FACTS, asdict(facts))
         header, rows = events(attempt, directory, series_root, authorization=authorization)
         journal = seal(header, rows)
-        with (directory/ROWS).open("xb") as f:
-            f.write(b"".join(e.journal_row() for e in rows))
-        with (directory/SEAL).open("xb") as f:
-            f.write(journal.seal.dumps())
+        persist(directory, ROLE, journal)
         return journal
     except Exception as exc:
         raise ExportGap(None if facts is None else facts.entry, f"{type(exc).__name__}: {exc}") from exc
 
 
-def read(attempt, directory, seal_sha256=None):
+def persist(directory, role, journal):
+    require(journal.seal.verify(journal.rows), "derivative sequence")
+    with (directory/(role+".rows")).open("xb") as f:
+        for event in journal.rows:
+            f.write(event.journal_row())
+        f.flush()
+        os.fsync(f.fileno())
+    with (directory/(role+".seal")).open("xb") as f:
+        f.write(journal.seal.dumps())
+        f.flush()
+        os.fsync(f.fileno())
+    sync(directory)
+
+
+def read(attempt, directory, seal_sha256=None, *, role=ROLE):
     """Reload the derivative journal for W5/W7 with its header and seal digest.
     `seal_sha256`, when given, is the externally retained digest it must match."""
-    header = c.Header.for_attempt(attempt, ROLE)
-    raw = (directory/SEAL).read_bytes()
+    header = c.Header.for_attempt(attempt, role)
+    raw = (directory/(role+".seal")).read_bytes()
     require(seal_sha256 is None or digest(raw) == seal_sha256, "derivative seal digest")
     s = c.Seal.loads(raw)
     require(s.header == header, "derivative header")
-    rows = tuple(c.Event.expand(header, line) for line in (directory/ROWS).read_bytes().splitlines(keepends=True))
+    rows = tuple(c.Event.expand(header, line) for line in (directory/(role+".rows")).read_bytes().splitlines(keepends=True))
+    require(s.verify(rows) and s.dumps() == raw, "derivative coverage")
     return Journal(rows, s, digest(raw))

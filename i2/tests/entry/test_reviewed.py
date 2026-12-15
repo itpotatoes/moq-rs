@@ -228,8 +228,13 @@ class History(unittest.TestCase):
     def test_no_witnesses(self):
         self.b.offline(1, 2)
         self.b.media(3, review=False)
-        state = self.b.assess(3)
-        self.assertNotEqual(state["next"], ("start", 4, 1))
+        run = self.b.ladder.ledger().results[3][-1]["run"]
+        att = c.Attempt(readiness.ROWS[2].slot, 1, run, "cd"*32)
+        grant = self.b.grant("readiness_review", "row-3", 1)
+        with self.assertRaisesRegex(ValueError, "W4 witnesses"):
+            self.b.ladder.assess(3, grant, s.INPUTS, s.Replayed(att), {scope(): "valid"}, self.b.clock)
+        self.assertFalse(self.spent(grant))
+        self.assertEqual(self.b.ladder.state()["next"], ("review", 3))
 
     def test_unbound_b(self):
         self.b.through(3)
@@ -252,7 +257,6 @@ class History(unittest.TestCase):
 
         def interrupted(*args):
             a, d, audit, end, journal = run(*args)
-            audit.protocol_terminal = terminal
             for name, e in audit.ends.items():
                 e.clear()
                 e.update(generated=0 if name == "relay" else 600 if name == "shared" else 150)
@@ -260,12 +264,19 @@ class History(unittest.TestCase):
                     e["through_us"] = d.t0 + (449 if name == "shared" else 447)*10**6//90
             return a, d, audit, end, journal
 
-        class Reviewed(s.Replayed):
-            def recommend(self, facts, endpoints, **options):
-                return {k: replace(v, checks=(terminal,)) for k, v in super().recommend(facts, endpoints).items()}
+        def verified(_, a, *args):
+            from i2.entry import review
+            checked = review.check("terminal", "verified", (c.Ref("w8.entry", 1),))
+            data = s.Replayed(a, {terminal: checked})
+            data.elapsed, data.terminal, data.outcomes = 5000000, terminal, ("slot",)
+            return data, {scope(): "absent"}
 
-        state = self.step(r, p, sha, interrupted, lambda _, a, *_args: (Reviewed(a), {scope(): "absent"}))
-        self.assertEqual(state.results[-1].protocol_terminal, terminal)
+        state = self.step(r, p, sha, interrupted, verified)
+        self.assertEqual((state.index, state.results[-1].protocol_terminal), (1, terminal))
+        self.assertIn(terminal, state.results[-1].disposition.checks)
+        doc = load(self.root/"attempts"/p.run/"w8.review.json")
+        journal = records.read(state.results[-1].attempt, self.root/"attempts"/p.run, doc["seal"], role="w8.review")
+        self.assertEqual(journal.rows[terminal.seq-1].record.hook_id, "w8_terminal")
 
     def test_outcome(self):
         self.adopt()
@@ -275,7 +286,7 @@ class History(unittest.TestCase):
 
         def reviewed(_, a, *args):
             verified = s.Replayed(a)
-            verified.outcomes = (scope(),)
+            verified.outcomes = ("slot",)
             return verified, {scope(): "valid"}
 
         state = self.step(r, p, sha, run, reviewed)

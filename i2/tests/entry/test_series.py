@@ -38,7 +38,7 @@ def fake(facts=ENTERED, checks=None, through=True, guard=GUARD):
         att = c.Attempt(ctx.slot, p.number, p.run, "cd"*32)
         d = timeline.deadlines(ctx.slot, p.launch_us)
         roles = ("relay", "shared", "v0", "v1", "v2")
-        ends = ({r: dict(generated=1, through_us=d.t0+d.duration) for r in roles} if facts.entry == "yes"
+        ends = ({r: s.generated(r, 420, d.t0) for r in roles} if facts.entry == "yes"
                 else {})
         audit = Audit(facts, None if facts.entry == "yes" else "readiness", Issues(),
                       spawned={r: (1, 1, 1) for r in roles}, ends=ends)
@@ -91,8 +91,10 @@ class Series(unittest.TestCase):
             clock.t = p.launch_us+40_000_000
             return value
 
-        return runner.step(p, sha, inputs or self.inputs, measured, host, rep, clock=clock,
-                           admission=kw.pop("admission", small), **kw)
+        from unittest.mock import patch
+        with patch("i2.entry.review.verify", s.synthetic_review):
+            return runner.step(p, sha, inputs or self.inputs, measured, host, rep, clock=clock,
+                               admission=kw.pop("admission", small), **kw)
 
     def spent(self, sha):
         return (self.root/"authority"/"consumed"/sha).exists()

@@ -360,9 +360,13 @@ class Builder:
         from i2.validity import scope
         last = self.ladder.ledger().results[row][-1]
         att = c.Attempt(readiness.ROWS[row-1].slot, last["start"], last["run"], "cd"*32)
-        return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
-                                  Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},
-                                  self.clock)
+        from unittest.mock import patch
+        directory = self.ladder.path/f"row-{row}"/last["run"]
+        directory.mkdir(parents=True, exist_ok=True)
+        with patch("i2.entry.review.verify", synthetic_review):
+            return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
+                                      Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},
+                                      self.clock)
 
     def suite(self, row, start=1, fault=None, pending=False, safe=lambda: True, capture=capture, **kw):
         from unittest.mock import patch
@@ -403,6 +407,19 @@ class Builder:
         (freeze/"inventory.json").write_bytes(b"{}\n")
         inputs = inputs or digest(b"{}\n")
         return self.ladder.adopt(self.grant("readiness_review", "adoption", 1, inputs), inputs, self.clock), inputs
+
+
+def synthetic_review(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, **kw):
+    """Stand-in for the W4 join only. Exercise actual sealed W5 persistence and reducer."""
+    from i2.entry import review, coverage, timeline
+    slot = attempt.slot
+    d = timeline.deadlines(slot, kw.get("epoch") or 1)
+    elapsed = getattr(evidence, "elapsed", d.duration)
+    terminal = getattr(evidence, "terminal", None)
+    span = coverage.Span((), elapsed, bool(terminal))
+    outcomes = getattr(evidence, "outcomes", ())
+    required = {k: k in evidence.completed for k in evidence.required}
+    return review.Verified(tuple(evidence.checks.values()), (), required, outcomes, span, terminal, {}, {})
 
 
 def synthetic_inventory():

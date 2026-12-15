@@ -192,7 +192,10 @@ class Ledger:
 
     def media_us(self):
         """Observed media time of the readiness media starts; None when any entered start is unknown."""
-        times = [r.get("media_us") for n, rs in self.results.items() if ROWS[n-1].kind == "media" for r in rs]
+        reviewed = {(n, r["start"]): r["media_us"] for n, rs in self.reviews.items()
+                    for r in rs if "media_us" in r}
+        times = [reviewed.get((n, r["start"]), r.get("media_us")) for n, rs in self.results.items()
+                 if ROWS[n-1].kind == "media" for r in rs]
         return None if None in times else sum(times)
 
     def next(self, vetoed=False):
@@ -590,10 +593,14 @@ class Ladder:
             begun = ledger.begin_of(row, last["start"])
             require(inputs_sha256 == begun["inputs"], "review inputs")
             facts = EntryFacts(**last["facts"])
-            attempt = replayed.trace.attempt
+            from . import review
+            attempt = replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt
             require(attempt.slot == spec.slot and attempt.number == last["start"] and attempt.run == last["run"],
                     "replayed attempt")
-            recommendations, d = progression.comparison(attempt, replayed, facts, endpoints, **options)
+            require(not options, "review options must be evidenced")
+            path = self.path/f"row-{row}"/last["run"]
+            recommendations, d, span, terminal, report = review.assess(path, self.root, attempt, facts,
+                last["evidence_sha256"], begun["authorization"], replayed, endpoints)
             w5 = {x.next_action for x in recommendations.values()}
             missing = sorted(set(d.required_exercises)-set(d.completed_exercises))
             if d.permitted and d.next_action == "review":
@@ -608,6 +615,7 @@ class Ladder:
             doc = dict(kind="review", inputs=inputs_sha256, row=row, start=last["start"], run=last["run"], status=status,
                        evidence_sha256=last["evidence_sha256"], pending=pending, carried=carried,
                        review="0"*64, authorization=authorization_sha256, disposition=digest(d.dumps()),
+                       report=report, media_us=span.elapsed_us,
                        verdict=d.verdict, next_action=d.next_action, permitted=d.permitted, at=clock())
             check_review(ledger, doc)
             a = self._review_spend(row, last["start"], authorization_sha256, inputs_sha256)

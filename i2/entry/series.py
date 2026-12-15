@@ -205,17 +205,28 @@ class Runner:
                 evidence = digest(encode(dict(run=att.run, export=journal.cause)))
             else:
                 evidence = journal.seal_sha256
+            span = terminal = None
             if facts.entry == "no" or gap:
                 # Setup-only reduction; without the derivative evidence nothing is verified.
                 recs = reduce_attempt(att, facts, {}, {scope(): "NA" if facts.entry == "no" and not gap
                                                        else "unknown"})
                 disposition = progression.overall(att, recs, facts)
             else:
-                replayed, endpoints = replay(reservation, att, audit, journal)
-                _, disposition = progression.comparison(att, replayed, facts, endpoints)
+                from . import review
+                try:
+                    replayed, endpoints = replay(reservation, att, audit, journal)
+                    _, disposition, span, terminal, evidence = review.assess(
+                        reservation.context.directory, self.root, att, facts, evidence, authorization_sha256,
+                        replayed, endpoints, epoch=d.B)
+                except records.BAD as exc:
+                    gap = True
+                    deviations.append("review_gap")
+                    evidence = digest(encode([evidence, type(exc).__name__, str(exc)[:256]]))
+                    disposition = progression.overall(att, reduce_attempt(att, facts, {}, {scope(): "unknown"}), facts)
+                    disposition = replace(disposition, permitted=False, next_action="hold")
             out = progression.result(reservation.permission, att, disposition, audit, end, evidence,
                                      t0=d.t0, duration=d.duration, finished_us=clock(),
-                                     deviations=tuple(deviations))
+                                     deviations=tuple(deviations), protocol_terminal=terminal, span=span)
             cap = self.caps.media if out.disposition.entry != "no" else self.caps.setup
             used = size(reservation.context.directory)
             if self.common_used()+COMMON_TAIL > self.caps.common:
