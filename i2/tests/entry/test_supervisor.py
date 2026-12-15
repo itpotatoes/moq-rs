@@ -219,5 +219,21 @@ class Order(unittest.TestCase):
                          series_root=series, precheck=s.quota, ports=())
 
 
+
+class Conflict(unittest.TestCase):
+    def test_conflicting_port(self):
+        import socket
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as held:
+            held.bind(("127.0.0.1", 0))
+            port = held.getsockname()[1]
+            with self.assertRaises(OSError):
+                live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(), command=s.command,
+                             series_root=series, precheck=s.quota, ports=(port,))
+        self.assertFalse(directory.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

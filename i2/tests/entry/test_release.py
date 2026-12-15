@@ -226,9 +226,9 @@ class Release(Base):
     def test_lost_publication_row(self):
         refs = self.ready_all()
         self.clock.t = self.d.publish_from
-        self.log.first_loss = [1, 0, "launcher", "forced"]
+        lossy = type("Lossy", (), dict(first_loss=None, error=None, put=lambda s, at, kind, scope, **f: kind != "publish"))()
         with self.assertRaisesRegex(ValueError, "publication gap"):
-            self.lock.commit(refs, lambda r: True, self.log, lambda: {})
+            self.lock.commit(refs, lambda r: True, lossy, lambda: {})
         self.assertTrue(self.lock.release.exists())
 
     def test_observation(self):
@@ -348,6 +348,18 @@ class Veto(unittest.TestCase):
         self.assertEqual(len(authority.vetoes(r)), 1)
         with authority.veto_window(r) as vetoed:
             self.assertTrue(vetoed)
+
+
+
+class Loss(Base):
+    def test_loss_before_commit(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        self.log.first_loss = [3, B, "launcher", "forced"]
+        with self.assertRaisesRegex(ValueError, "recorder loss"):
+            self.lock.commit(refs, lambda r: True, self.log, lambda: {})
+        self.assertFalse(self.lock.staged.exists())
+        self.lock.withhold()
 
 
 if __name__ == "__main__":

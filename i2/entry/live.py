@@ -20,6 +20,7 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     """Run one attempt in a fresh directory. Returns (attempt, deadlines, audit, guard_end)."""
     require(not directory.exists(), "fresh attempt directory")
     integer(number, 1, 3)
+    inherited.ports_free(ports)     # a conflicting proxy or role blocks before any record
     B = clock()+MARGIN_US if B is None else integer(B, clock()+1)
     ctx = plan.Context(slot, run, B, directory)
     d = deadlines(slot, B)

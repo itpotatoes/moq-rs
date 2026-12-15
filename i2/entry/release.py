@@ -114,6 +114,8 @@ class Interlock:
         with exclusive(self.lock, True):
             require(not self.release.exists() and not self.staged.exists()
                     and not (self.path/"withheld").exists(), "settled")
+            # A lost launcher row before commit would leave the publication unprovable.
+            require(journal.first_loss is None and journal.error is None, "recorder loss")
             require(expected == self.references(), "ready comparison")
             for role in self.roles:
                 require(not (self.path/(role+".revoked")).exists(), "revoked")
