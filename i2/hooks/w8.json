@@ -826,7 +826,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Launch.test_spawn_after_b",
+     "i2/tests/entry/test_supervisor.py:460",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_spawn_guard_b",
@@ -852,7 +858,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
+     "i2/tests/entry/test_supervisor.py:476",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_audit_early_spawn",
@@ -974,7 +986,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:138",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_child_kill",
@@ -1000,7 +1018,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:131",
+     "'deadline' != 'exit'"
+    ]
+   ]
   },
   {
    "id": "w8_abort_withhold",
@@ -1026,7 +1050,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+     "i2/tests/entry/test_supervisor.py:77",
+     "None != 'readiness'"
+    ]
+   ]
   },
   {
    "id": "w8_ready_wait",
@@ -1052,7 +1082,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+     "i2/tests/entry/test_supervisor.py:82",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_sampler_from_b",
@@ -1078,7 +1114,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:64",
+     "Lists differ: [100000, 200000, 300000, 400000] != [0, 100000, 200000, 300000]"
+    ]
+   ]
   },
   {
    "id": "w8_first_bin",
@@ -1104,7 +1146,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Launch.test_prepare_failure",
+     "i2/tests/entry/test_supervisor.py:498",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_guard_orphans",
@@ -1130,7 +1178,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:143",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8_guard_stop_worker",
@@ -1156,7 +1210,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+     "i2/tests/entry/test_supervisor.py:192",
+     "[] is not true"
+    ]
+   ]
   },
   {
    "id": "w8_hurry",
@@ -1182,7 +1242,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+     "i2/tests/entry/test_supervisor.py:192",
+     "[] is not true"
+    ]
+   ]
   },
   {
    "id": "w8_stop_record",
@@ -1208,7 +1274,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_stop",
+     "i2/tests/entry/test_supervisor.py:166",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_spawn_record",
@@ -1234,7 +1306,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:67",
+     "Lists differ: [] != ['relay', 'shared', 'v0', 'v1', 'v2']"
+    ]
+   ]
   },
   {
    "id": "w8_never_started",
@@ -1260,7 +1338,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+     "i2/tests/entry/test_supervisor.py:103",
+     "Tuples differ: () != ('shared', 'v0', 'v1', 'v2')"
+    ]
+   ]
   },
   {
    "id": "w8_audit_concordance",
@@ -1318,7 +1402,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_unsealed_exit",
+     "i2/tests/entry/test_supervisor.py:204",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8_audit_reaped",
@@ -1440,7 +1530,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_crash_setup",
+     "i2/tests/entry/test_supervisor.py:90",
+     "('v1', None, 'gap', 'unsealed participant') not found in [('v1', None, 'service', 'unsealed participant'), ('v1', None, 'gap', 'unexplained exit'), ('launcher', None, 'gap', 'unproved setup cause')]"
+    ]
+   ]
   },
   {
    "id": "w8_retry_ceiling",
@@ -1626,7 +1722,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_steps",
+     "i2/tests/entry/test_series.py:122",
+     "False is not true : a step ran without a durable spend"
+    ]
+   ]
   },
   {
    "id": "w8_series_review",
@@ -1652,7 +1754,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_review_binding",
+     "i2/tests/entry/test_series.py:177",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_series_quota",
@@ -1678,7 +1786,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_capacity",
+     "i2/tests/entry/test_series.py:186",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_series_cap",
@@ -1704,7 +1818,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_storage_cap",
+     "i2/tests/entry/test_series.py:237",
+     "None != 'veto_or_safety'"
+    ]
+   ]
   },
   {
    "id": "w8_series_remaining",
@@ -1730,7 +1850,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_remaining",
+     "i2/tests/entry/test_series.py:98",
+     "Remaining(eligible=(156, 0, 0), lifecycle=0, suites=0) != Remaining(eligible=(155, 1, 0), lifecycle=0, suites=0)"
+    ]
+   ]
   },
   {
    "id": "w8_release_check",
@@ -1756,7 +1882,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Release.test_release_check",
+     "i2/tests/entry/test_series.py:301",
+     "'setup' != 'media'"
+    ]
+   ]
   },
   {
    "id": "w8_auth_spend",
@@ -1942,7 +2074,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_no_third_and_no_band",
+     "i2/tests/entry/test_readiness.py:534",
+     "Tuples differ: ('start', 5, 3) != ('hold', 5)"
+    ]
+   ]
   },
   {
    "id": "w8_lifecycle_once",
@@ -1968,7 +2106,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_once",
+     "i2/tests/entry/test_readiness.py:132",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_carried_wait",
@@ -1994,7 +2138,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_pressure_carry",
+     "i2/tests/entry/test_readiness.py:207",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_no_band",
@@ -2020,7 +2170,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_no_third_and_no_band",
+     "i2/tests/entry/test_readiness.py:541",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_suite_wall",
@@ -2046,7 +2202,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_forged_failures_hold",
+     "i2/tests/entry/test_readiness.py:403",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_lifecycle_wall",
@@ -2072,7 +2234,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:142",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
   },
   {
    "id": "w8_ladder_action",
@@ -2098,7 +2266,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_action_scope",
+     "i2/tests/entry/test_readiness.py:256",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_ladder_veto",
@@ -2124,7 +2298,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_veto",
+     "i2/tests/entry/test_readiness.py:245",
+     "Tuples differ: ('start', 3, 1) != ('halt', 'veto')"
+    ]
+   ]
   },
   {
    "id": "w8_setup_tries",
@@ -2150,7 +2330,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_setup_tries",
+     "i2/tests/entry/test_readiness.py:238",
+     "Tuples differ: ('hold', 9) != ('start', 9, 3)"
+    ]
+   ]
   },
   {
    "id": "w8_freeze_links",
@@ -2176,7 +2362,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:102",
+     "\"linked source\" does not match \"uncommitted or untracked source\""
+    ]
+   ]
   },
   {
    "id": "w8_freeze_skip",
@@ -2202,7 +2394,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+     "i2/tests/entry/test_freeze.py:59",
+     "a complete candidate was refused: untracked"
+    ]
+   ]
   },
   {
    "id": "w8_freeze_exe",
@@ -2228,7 +2426,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:87",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_freeze_prep",
@@ -2254,7 +2458,13 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:87",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_freeze_compare",
@@ -2280,7 +2490,18 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:87",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:87",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_freeze_inside",
@@ -2306,7 +2527,23 @@
     ],
     "next_action": "hold_readiness"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:110",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:110",
+     "\"inventory inside a scanned folder\" does not match \"uncommitted or untracked source\""
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:113",
+     "\"executable\" does not match \"uncommitted or untracked source\""
+    ]
+   ]
   },
   {
    "id": "w8b_run_ladder_action",
@@ -2364,7 +2601,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_frozen_inventory",
+     "i2/tests/entry/test_readiness.py:319",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8b_run_frozen_inputs",
@@ -2390,7 +2633,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_frozen_inventory",
+     "i2/tests/entry/test_readiness.py:323",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8b_runner_handoff_first",
@@ -2416,7 +2665,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_proxy_row_with_handoff",
+     "i2/tests/entry/test_authority.py:316",
+     "Tuples differ: (6, 'hold', 'unknown') != (6, 'pending', 'yes')"
+    ]
+   ]
   },
   {
    "id": "w8b_runner_pending",
@@ -2442,7 +2697,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:213",
+     "Tuples differ: (3, 'hold', 'yes') != (3, 'pending', 'yes')"
+    ]
+   ]
   },
   {
    "id": "w8b_runner_evidence",
@@ -2468,7 +2729,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:220",
+     "False is not true : evidence names the W8 seal"
+    ]
+   ]
   },
   {
    "id": "w8b_descriptor_slot",
@@ -2526,7 +2793,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Gauges.test_journals",
+     "i2/tests/entry/test_supervisor.py:237",
+     "Tuples differ: (False, 58720256, False, []) != (True, 58720256, False, [])"
+    ]
+   ]
   },
   {
    "id": "w8b_gauge_over",
@@ -2552,7 +2825,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Gauges.test_journals",
+     "i2/tests/entry/test_supervisor.py:226",
+     "False != True"
+    ]
+   ]
   },
   {
    "id": "w8b_gauge_malformed",
@@ -2578,7 +2857,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Gauges.test_journals",
+     "i2/tests/entry/test_supervisor.py:230",
+     "False != True"
+    ]
+   ]
   },
   {
    "id": "w8b_gauge_loss",
@@ -2604,7 +2889,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Gauges.test_journals",
+     "i2/tests/entry/test_supervisor.py:239",
+     "Tuples differ: (False, True, False, 58720256) != (True, True, False, 58720256)"
+    ]
+   ]
   },
   {
    "id": "w8b_handoff_written",
@@ -2630,7 +2921,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Paths.test_proxy_process",
+     "i2/tests/entry/test_supervisor.py:336",
+     "Lists differ: ['relay'] != ['relay', 'proxy', 'v0']"
+    ]
+   ]
   },
   {
    "id": "w8b_qualified_value",
@@ -2784,7 +3081,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:59",
+     "Tuples differ: ('no', True, False, True, False) != ('yes', False, False, True, False)"
+    ]
+   ]
   },
   {
    "id": "w8b_tls_close",
@@ -2842,7 +3145,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
+     "i2/tests/entry/test_supervisor.py:353",
+     "False is not true : supervised without the matching handoff"
+    ]
+   ]
   },
   {
    "id": "w8b_records_publish",
@@ -2868,7 +3177,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_records.Attempted.test_entry_events",
+     "i2/tests/entry/test_records.py:57",
+     "0 != 1"
+    ]
+   ]
   },
   {
    "id": "w8b_records_safety_gate",
@@ -2894,7 +3209,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_records.Attempted.test_no_attestation_without_guard_proof",
+     "i2/tests/entry/test_records.py:87",
+     "True is not false : attested"
+    ]
+   ]
   },
   {
    "id": "w8b_records_stamp",
@@ -2920,7 +3241,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_records.Attempted.test_w5_and_w7_accept",
+     "i2/tests/entry/test_records.py:106",
+     "('w5_safety', 'safety') unexpectedly found in set"
+    ]
+   ]
   },
   {
    "id": "w8b_records_production",
@@ -2946,7 +3273,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_records.Attempted.test_entry_events",
+     "i2/tests/entry/test_records.py:64",
+     "Tuples differ: ('no', True, 'unknown', 'unknown') != ('yes', True, 'unknown', 'unknown')"
+    ]
+   ]
   },
   {
    "id": "w8b_comparison_facts",
@@ -3041,7 +3374,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_overrun_recorded",
+     "i2/tests/entry/test_readiness.py:470",
+     "Lists differ: [] != ['light']"
+    ]
+   ]
   },
   {
    "id": "w8b_suite_reaped",
@@ -3067,7 +3406,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
+     "i2/tests/entry/test_readiness.py:555",
+     "Tuples differ: (True, True, 'pass') != (False, False, 'fail')"
+    ]
+   ]
   },
   {
    "id": "w8b_suite_veto",
@@ -3093,7 +3438,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_veto_during_suite",
+     "i2/tests/entry/test_readiness.py:567",
+     "Tuples differ: (True, 'pass') != (False, 'fail')"
+    ]
+   ]
   },
   {
    "id": "w8b_suite_previous",
@@ -3119,7 +3470,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
+     "i2/tests/entry/test_readiness.py:415",
+     "'fail' != 'pass'"
+    ]
+   ]
   },
   {
    "id": "w8b_suite_pending",
@@ -3145,7 +3502,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pending_grants_no_retry",
+     "i2/tests/entry/test_readiness.py:574",
+     "Tuples differ: ('hold', 5) != ('pending', 5)"
+    ]
+   ]
   },
   {
    "id": "w8b_handoff_digest",
@@ -3171,7 +3534,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pass_and_handoff",
+     "i2/tests/entry/test_readiness.py:367",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8_late_ready",
@@ -3581,7 +3950,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_log_open_failure_leaves_no_worker",
+     "i2/tests/entry/test_supervisor.py:537",
+     "True is not false : a worker ran without its guard"
+    ]
+   ]
   },
   {
    "id": "w8_guard_fault_record",
@@ -3607,7 +3982,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_guard_fault_reaps_worker",
+     "i2/tests/entry/test_supervisor.py:556",
+     "unexpectedly None : a guard fault left no sealed end record"
+    ]
+   ]
   },
   {
    "id": "w8_guard_fault_reap",
@@ -3633,7 +4014,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_guard_fault_reaps_worker",
+     "i2/tests/entry/test_supervisor.py:555",
+     "True is not false : the worker outlived a guard fault"
+    ]
+   ]
   },
   {
    "id": "w8_exits_spawn_rows",
@@ -3659,7 +4046,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_unsampled_child_in_inventory",
+     "i2/tests/entry/test_supervisor.py:603",
+     "'p12345' not found in set"
+    ]
+   ]
   },
   {
    "id": "w8_exits_subtree",
@@ -3685,7 +4078,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_worker_reaped_helper",
+     "i2/tests/entry/test_supervisor.py:592",
+     "Tuples differ: (False, False) != (True, True)"
+    ]
+   ]
   },
   {
    "id": "w8_exits_worker",
@@ -3711,7 +4110,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:61",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8_tls_in_try",
@@ -3801,7 +4206,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_absent_and_stale_gauge",
+     "i2/tests/entry/test_supervisor.py:673",
+     "False is not true : a 20 s old gauge looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_gauge_live_roles",
@@ -3827,7 +4238,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_absent_and_stale_gauge",
+     "i2/tests/entry/test_supervisor.py:670",
+     "False is not true : a ready relay without a gauge looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_gauge_stale_loss",
@@ -3853,7 +4270,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_absent_and_stale_gauge",
+     "i2/tests/entry/test_supervisor.py:670",
+     "False is not true : a ready relay without a gauge looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_storage_loss",
@@ -3879,7 +4302,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_storage_caps",
+     "i2/tests/entry/test_supervisor.py:690",
+     "False is not true : setup attempt over its Q13 cap looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_storage_stage_cap",
@@ -3905,7 +4334,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_storage_caps",
+     "i2/tests/entry/test_supervisor.py:690",
+     "False is not true : setup attempt over its Q13 cap looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_storage_allocated",
@@ -3931,7 +4366,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Freshness.test_storage_caps",
+     "i2/tests/entry/test_supervisor.py:690",
+     "False is not true : setup attempt over its Q13 cap looked healthy"
+    ]
+   ]
   },
   {
    "id": "w8_veto_watch",
@@ -3957,7 +4398,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Guarded.test_veto_stops_attempt",
+     "i2/tests/entry/test_supervisor.py:571",
+     "None != 'veto' : a recorded veto did not stop the attempt"
+    ]
+   ]
   },
   {
    "id": "w8_audit_sampler",
@@ -4911,7 +5358,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Recompute.test_guard_timeout_no_inline_prepare",
+     "i2/tests/entry/test_supervisor.py:938",
+     "Tuples differ: (True, 125) != (True, -9)"
+    ]
+   ]
   },
   {
    "id": "w8_recompute_bounded",
@@ -4937,7 +5390,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Recompute.test_guard_timeout_no_inline_prepare",
+     "i2/tests/entry/test_supervisor.py:935",
+     "True is not false : preparation repeated in the caller without a deadline"
+    ]
+   ]
   },
   {
    "id": "w8_veto_to_guard",
@@ -8117,7 +8576,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_common_not_clamped",
+     "i2/tests/entry/test_series.py:208",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_common_readiness",
@@ -8143,7 +8608,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_attempt_scoped_not_common",
+     "i2/tests/entry/test_series.py:222",
+     "237568 != 233472"
+    ]
+   ]
   },
   {
    "id": "w8c_common_udp",
@@ -8169,7 +8640,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_attempt_scoped_not_common",
+     "i2/tests/entry/test_series.py:222",
+     "458752 != 454656"
+    ]
+   ]
   },
   {
    "id": "w8c_tries_left",
@@ -8195,7 +8672,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_tries_left",
+     "i2/tests/entry/test_series.py:111",
+     "465 != 463"
+    ]
+   ]
   },
   {
    "id": "w8c_tries_stopped",
@@ -8221,7 +8704,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_tries_left",
+     "i2/tests/entry/test_series.py:115",
+     "466 != 0 : a stopped series still reports tries"
+    ]
+   ]
   },
   {
    "id": "w8c_series_adopted",
@@ -8247,7 +8736,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_comparison_needs_adoption",
+     "i2/tests/entry/test_series.py:141",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_series_inputs",
@@ -8273,7 +8768,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_inputs_are_adopted",
+     "i2/tests/entry/test_series.py:167",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_series_admit",
@@ -8299,7 +8800,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_budget_refused_before_spend",
+     "i2/tests/entry/test_series.py:197",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_series_w5",
@@ -8325,7 +8832,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_runner_binds_w5",
+     "i2/tests/entry/test_series.py:159",
+     "Tuples differ: (1, None) != (0, 'fault')"
+    ]
+   ]
   },
   {
    "id": "w8c_series_reserved",
@@ -8351,7 +8864,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_live_comparison_step",
+     "i2/tests/entry/test_series.py:278",
+     "Tuples differ: (0, 'fresh attempt directory') != (1, None)"
+    ]
+   ]
   },
   {
    "id": "w8c_classify_guard",
@@ -8658,7 +9177,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_budget_refused_before_spend",
+     "i2/tests/entry/test_authority.py:260",
+     "True is not false : an over-budget start spent its authorization"
+    ]
+   ]
   },
   {
    "id": "w8c_prespend_quota",
@@ -8684,7 +9209,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_capacity_refused_before_spend",
+     "i2/tests/entry/test_authority.py:287",
+     "True is not false : a start without capacity spent its authorization"
+    ]
+   ]
   },
   {
    "id": "w8c_refusal_record",
@@ -8710,7 +9241,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_budget_refused_before_spend",
+     "i2/tests/entry/test_authority.py:263",
+     "0 != 1 : the pre-spend refusal was not recorded"
+    ]
+   ]
   },
   {
    "id": "w8c_begin_refused",
@@ -8768,7 +9305,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:217",
+     "False is not true : the audited entry facts were not made durable"
+    ]
+   ]
   },
   {
    "id": "w8c_export_recorded",
@@ -8794,7 +9337,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_export_gap_keeps_entry",
+     "i2/tests/entry/test_authority.py:402",
+     "Tuples differ: ('yes', 'hold', False) != ('yes', 'hold', True)"
+    ]
+   ]
   },
   {
    "id": "w8c_runner_reservations",
@@ -8820,7 +9369,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:208",
+     "Lists differ: [('re[91 chars]9056), ('relay', 464519168), ('shared', 114294[57 chars]056)] != [('re[91 chars]9056)]"
+    ]
+   ]
   },
   {
    "id": "w8c_runner_precheck",
@@ -8846,7 +9401,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:219",
+     "None != 12884901888 : the release readback is not the W4 release quota"
+    ]
+   ]
   },
   {
    "id": "w8c_udp_quota",
@@ -8936,7 +9497,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:236",
+     "'ValueError' != 0 : the review action was not dispatched"
+    ]
+   ]
   },
   {
    "id": "w8c_review_seal",
@@ -8962,7 +9529,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+     "i2/tests/entry/test_authority.py:213",
+     "Tuples differ: (3, 'hold', 'no') != (3, 'pending', 'yes')"
+    ]
+   ]
   },
   {
    "id": "w8c_run_frozen_final",
@@ -9020,7 +9593,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Dispatch.test_budget_refused_before_spend",
+     "i2/tests/entry/test_authority.py:261",
+     "'Refused' != 2"
+    ]
+   ]
   },
   {
    "id": "w8c_suite_retry_signed",
@@ -9046,7 +9625,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_forged_failures_hold",
+     "i2/tests/entry/test_readiness.py:401",
+     "Tuples differ: ('start', 5, 2) != ('hold', 5)"
+    ]
+   ]
   },
   {
    "id": "w8c_suite_retry_safe",
@@ -9072,7 +9657,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_forged_failures_hold",
+     "i2/tests/entry/test_readiness.py:401",
+     "Tuples differ: ('start', 5, 2) != ('hold', 5)"
+    ]
+   ]
   },
   {
    "id": "w8c_suite_retry_overrun",
@@ -9098,7 +9689,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_forged_failures_hold",
+     "i2/tests/entry/test_readiness.py:401",
+     "Tuples differ: ('start', 5, 2) != ('hold', 5)"
+    ]
+   ]
   },
   {
    "id": "w8c_retry_proved",
@@ -9124,7 +9721,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:124",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:124",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_stage_prefix",
@@ -9150,7 +9758,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_no_third_and_no_band",
+     "i2/tests/entry/test_readiness.py:541",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_lifecycle_interval",
@@ -9176,7 +9790,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:163",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
   },
   {
    "id": "w8c_lifecycle_remaining",
@@ -9202,7 +9822,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:155",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_handoff_gate",
@@ -9228,7 +9854,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pass_needs_handoff",
+     "i2/tests/entry/test_readiness.py:374",
+     "Tuples differ: ('start', 6, 1) != ('handoff', 5)"
+    ]
+   ]
   },
   {
    "id": "w8c_pass_stages",
@@ -9254,7 +9886,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pass_needs_handoff",
+     "i2/tests/entry/test_readiness.py:384",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_pass_signed",
@@ -9280,7 +9918,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pass_needs_handoff",
+     "i2/tests/entry/test_readiness.py:384",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_pass_safe",
@@ -9306,7 +9950,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_pass_needs_handoff",
+     "i2/tests/entry/test_readiness.py:384",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_preflight",
@@ -9332,7 +9982,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_preflight_before_spend",
+     "i2/tests/entry/test_readiness.py:426",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_bounded_use",
@@ -9358,7 +10014,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+     "i2/tests/entry/test_readiness.py:523",
+     "True is not false : a stalled stage held the suite past its wall"
+    ]
+   ]
   },
   {
    "id": "w8c_bounded_kill",
@@ -9384,7 +10046,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+     "i2/tests/entry/test_readiness.py:523",
+     "True is not false : a stalled stage held the suite past its wall"
+    ]
+   ]
   },
   {
    "id": "w8c_subreaper",
@@ -9410,7 +10078,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
+     "i2/tests/entry/test_readiness.py:555",
+     "Tuples differ: (True, True, 'pass') != (False, False, 'fail')"
+    ]
+   ]
   },
   {
    "id": "w8c_leftovers",
@@ -9436,7 +10110,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
+     "i2/tests/entry/test_readiness.py:556",
+     "True is not false : the adopted orphan was left running"
+    ]
+   ]
   },
   {
    "id": "w8c_unreserved",
@@ -9462,7 +10142,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_unreserved_failure_holds",
+     "i2/tests/entry/test_readiness.py:438",
+     "Tuples differ: ('fail', 'yes', True, None, []) != ('fail', 'no', False, None, [])"
+    ]
+   ]
   },
   {
    "id": "w8c_overrun_fail",
@@ -9488,7 +10174,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Suites.test_overrun_after_signed_pass",
+     "i2/tests/entry/test_readiness.py:489",
+     "(5, 1) != None : an overrun left the start open"
+    ]
+   ]
   },
   {
    "id": "w8c_retry_inputs",
@@ -9514,7 +10206,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_retry_keeps_inputs",
+     "i2/tests/entry/test_readiness.py:188",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_fresh_run",
@@ -9540,7 +10238,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_retry_keeps_inputs",
+     "i2/tests/entry/test_readiness.py:191",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_result_run",
@@ -9566,7 +10270,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_evidence_hex",
@@ -9592,7 +10302,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_settle_carry",
@@ -9618,7 +10334,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_pending_entry",
@@ -9644,7 +10366,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_pending_items",
@@ -9670,7 +10398,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_media_status",
@@ -9696,7 +10430,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:112",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_offline_pending",
@@ -9722,7 +10462,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_unearned_records",
+     "i2/tests/entry/test_readiness.py:95",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_review_next",
@@ -9748,7 +10494,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_media_review_moves_on",
+     "i2/tests/entry/test_readiness.py:59",
+     "Tuples differ: ('pending', 3) != ('review', 3)"
+    ]
+   ]
   },
   {
    "id": "w8c_review_pass_next",
@@ -9774,7 +10526,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_media_review_moves_on",
+     "i2/tests/entry/test_readiness.py:61",
+     "Tuples differ: ('hold', 3) != ('start', 4, 1)"
+    ]
+   ]
   },
   {
    "id": "w8c_review_fault",
@@ -9800,7 +10558,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_media_review_fault_holds",
+     "i2/tests/entry/test_readiness.py:73",
+     "Tuples differ: ('review', 3) != ('hold', 3)"
+    ]
+   ]
   },
   {
    "id": "w8c_review_row12",
@@ -9826,7 +10590,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_concurrent_pending_finishes_collection",
+     "i2/tests/entry/test_readiness.py:224",
+     "Tuples differ: ('hold', 12) != ('review', 13)"
+    ]
+   ]
   },
   {
    "id": "w8c_review_attempt",
@@ -9852,7 +10622,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+     "i2/tests/entry/test_readiness.py:82",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_review_inputs",
@@ -9878,7 +10654,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+     "i2/tests/entry/test_readiness.py:86",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_review_action",
@@ -9904,7 +10686,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_action_scope",
+     "i2/tests/entry/test_readiness.py:251",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_series_identity",
@@ -9930,7 +10718,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_ladder_needs_series",
+     "i2/tests/entry/test_readiness.py:274",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_series_root",
@@ -9956,7 +10750,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_ladder_needs_series",
+     "i2/tests/entry/test_readiness.py:279",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_replay_order",
@@ -9982,7 +10782,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_replay_rejects_illegal_history",
+     "i2/tests/entry/test_readiness.py:179",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_replay_kind",
@@ -10008,7 +10814,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_replay_rejects_illegal_history",
+     "i2/tests/entry/test_readiness.py:179",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_connections",
@@ -10034,7 +10846,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_full_order",
+     "i2/tests/entry/test_readiness.py:49",
+     "Tuples differ: (0, [], []) != (8, [], [])"
+    ]
+   ]
   },
   {
    "id": "w8c_adopted_gate",
@@ -10060,7 +10878,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_adoption",
+     "i2/tests/entry/test_readiness.py:293",
+     "\"readiness not adopted\" does not match \"final freeze inventory absent\""
+    ]
+   ]
   },
   {
    "id": "w8c_adopt_order",
@@ -10086,7 +10910,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_adoption",
+     "i2/tests/entry/test_readiness.py:300",
+     "True is not false : adoption before submission spent its authorization"
+    ]
+   ]
   },
   {
    "id": "w8c_adopt_frozen",
@@ -10112,7 +10942,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_adoption",
+     "i2/tests/entry/test_readiness.py:303",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_adopted_frozen",
@@ -10138,7 +10974,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_adoption",
+     "i2/tests/entry/test_readiness.py:311",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_inside_prep",
@@ -10164,7 +11006,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:110",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_no_delete",
@@ -10190,7 +11038,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_verify_keeps_existing_files",
+     "i2/tests/entry/test_freeze.py:77",
+     "False is not true : verification removed a file"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_top",
@@ -10216,7 +11070,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:142",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_executables",
@@ -10242,7 +11102,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:126",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:144",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_preparations",
@@ -10268,7 +11139,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:126",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:144",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_sub_lock",
@@ -10294,7 +11176,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:126",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:144",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_toolchain",
@@ -10320,7 +11213,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:126",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:144",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_git",
@@ -10346,7 +11250,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:126",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:144",
+     "True is not false"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_dirty",
@@ -10372,7 +11287,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:129",
+     "\"uncommitted or untracked source\" does not match \"untracked source\""
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_untracked",
@@ -10398,7 +11319,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_incomplete",
+     "i2/tests/entry/test_freeze.py:133",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_design",
@@ -10424,7 +11351,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+     "i2/tests/entry/test_freeze.py:65",
+     "Lists differ: [] != ['CONTRACT.md', 'DECISIONS.md', 'GAP.md', [81 chars]son']"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_interpreter",
@@ -10450,7 +11383,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+     "i2/tests/entry/test_freeze.py:66",
+     "0 != 64 : the interpreter bytes are not bound"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_features",
@@ -10476,7 +11415,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_features_canonical",
+     "i2/tests/entry/test_freeze.py:151",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_freeze_sorted",
@@ -10502,7 +11447,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_features_canonical",
+     "i2/tests/entry/test_freeze.py:150",
+     "b'{\"c[1128 chars]\":[\"i1\",\"i2-offline\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n' != b'{\"c[1128 chars]\":[\"i2-offline\",\"i1\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n'"
+    ]
+   ]
   },
   {
    "id": "w8c_drain_call",
@@ -10554,13 +11505,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_supervisor.Drain.test_hurried_stop_never_drains",
-     "i2/tests/entry/test_supervisor.py:1008",
-     "True is not false : a hurried safety stop created drain"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_drain_proxy",
@@ -10586,13 +11531,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_supervisor.Drain.test_quiescent_waits_for_proxy",
-     "i2/tests/entry/test_supervisor.py:990",
-     "True is not false : drain while the proxy lived"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_drain_quiet",
@@ -10618,13 +11557,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_supervisor.Drain.test_quiescent_waits_for_proxy",
-     "i2/tests/entry/test_supervisor.py:994",
-     "True is not false : drain before a live sender went quiet"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_drain_row",
