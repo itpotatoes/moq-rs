@@ -177,3 +177,86 @@ fn descriptor_identity_and_collisions() {
     args[12] = format!("0{}",fd.as_raw_fd());
     assert!(parse(&args).is_err());
 }
+
+#[test]
+fn publication_bytes_and_order() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let d = dir();
+    let path = d.join("v0.ready");
+    let staged = d.join(".v0.ready.tmp");
+    let exact = json!("a".repeat(65533));
+    let raw = encode(&exact).unwrap();
+    assert_eq!(raw.len(),65536);
+    assert!(atomic(&d,"v0.ready",&json!("a".repeat(65534))).is_err());
+    assert!(!path.exists() && !staged.exists());
+    let sha = atomic(&d,"v0.ready",&exact).unwrap();
+    assert_eq!(sha,sha256(&raw));
+    assert_eq!(std::fs::read(&path).unwrap(),raw);
+    assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777,0o400);
+    assert_eq!(path.metadata().unwrap().nlink(),1);
+    assert!(!staged.exists());
+    assert!(atomic(&d,"v0.ready",&json!({})).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(),raw);
+    assert!(!staged.exists());
+    let blocked = d.join(".v0.observed.tmp");
+    File::create_new(&blocked).unwrap();
+    assert!(atomic(&d,"v0.observed",&json!({})).is_err());
+    assert!(!d.join("v0.observed").exists());
+}
+
+#[test]
+fn extension_before_application() {
+    thread_local! { static MARK: Cell<Option<PathBuf>> = const { Cell::new(None) }; }
+    fn stamp() -> u64 {
+        if let Some(path) = MARK.take() { File::create_new(path).unwrap(); }
+        T0-1_200_000
+    }
+    for name in ["release.staged","release.json","withheld"] {
+        for phase in ["existing","during"] {
+            let d = dir();
+            let mut p = participant(&d,"v0");
+            p.native = Some(Native{budget:SETUP,media:MEDIA});
+            p.clock = stamp;
+            if phase == "existing" {
+                File::create_new(d.join(name)).unwrap();
+                put(&d,"v0.extend",b"{}\n");
+            } else {
+                put(&d,"v0.extend",&encode(&extend_body()).unwrap());
+                MARK.set(Some(d.join(name)));
+            }
+            let mut applied = false;
+            let result = p.extension(|_| { applied=true; Ok(()) });
+            assert!(matches!(result,Ok(false)));
+            assert!(!applied && !d.join("v0.extended").exists());
+        }
+    }
+}
+
+#[test]
+fn published_decision_required() {
+    for which in ["absent","too early","too late","equal"] {
+        let d = dir();
+        let mut p = participant(&d,"v0");
+        let g = BTreeMap::from([("clock".into(),1)]);
+        set(T0-3_000_000);
+        p.ready(&g,&[GRANT]).unwrap();
+        participant(&d,"relay").ready(&g,&[GRANT]).unwrap();
+        set(T0-1_000_000);
+        let id = publish(&d,clock(),false);
+        let path = d.join("decision.lock");
+        if which=="absent" { std::fs::write(&path,b"").unwrap(); }
+        if which.starts_with("too") {
+            let mut doc = load(&path);
+            doc["at"] = if which=="too early" { clock()-1 } else { clock()+1 }.into();
+            std::fs::write(&path,encode(&doc).unwrap()).unwrap();
+        }
+        let r = p.poll();
+        assert_eq!(matches!(r,Ok(Poll::Released(_))),which=="equal");
+        assert_eq!(d.join("v0.observed").exists(),which=="equal");
+        if which=="equal" {
+            assert_eq!(load(&d.join("v0.observed")),json!({"at":clock(),"release":id}));
+            assert_eq!(p.observed,Some(id));
+            assert_eq!(p.observed_sha,Some(sha256(&std::fs::read(d.join("v0.observed")).unwrap())));
+        }
+    }
+}
