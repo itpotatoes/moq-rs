@@ -60,7 +60,7 @@ pub(super) struct Signal {
 
 impl Signal {
     fn beat(&self, now: u64) {
-        #[cfg(all(test, feature = "i2-offline"))]
+        #[cfg(test)]
         super::joined::interval(self.heartbeat.load(Acquire), now);
         self.heartbeat.store(now, Release);
     }

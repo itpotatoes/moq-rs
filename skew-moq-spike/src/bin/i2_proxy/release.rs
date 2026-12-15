@@ -885,5 +885,5 @@ mod tests {
     include!("capture_checks.rs");
 }
 
-#[cfg(all(test, feature = "i2-offline"))]
+#[cfg(test)]
 mod joined;
