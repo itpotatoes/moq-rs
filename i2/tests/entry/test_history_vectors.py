@@ -7,16 +7,16 @@ import shutil
 
 from i1.common import digest, encode
 from i1.launch import immutable
-from i2.entry import decision, history, ledger, readiness, review, setup
+from i2.entry import decision, history, ledger, readiness, records, review, setup
 from i2.link import capture, suite
-from i2.tests.entry import support as s, test_release as tr, test_round
+from i2.tests.entry import support as s, test_release as tr, test_round, test_records
 
 
 class Receipt(TestCase):
     def setUp(self):
-        self.root = s.root()
-        self.addCleanup(shutil.rmtree, self.root)
-        self.ladder = readiness.Ladder(self.root, s.INPUTS)
+        tmp, self.root, series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.ladder = readiness.Ladder(self.root, series.stable_id)
 
     def test_receipts(self):
         folder = self.ladder.path/"row-3"/s.RUN
@@ -108,6 +108,42 @@ class Receipt(TestCase):
 class Revocation(tr.Base):
     guard, withheld, journal = tr.Audit.guard, tr.Audit.withheld, tr.Audit.journal
     extension_owner = test_round.Publication.extension_owner
+
+    def test_unsealed(self):
+        self.clock.t = self.d.ready+10
+        self.lock.withhold()
+        for role in self.lock.roles:
+            if role != "v1":
+                self.lock.close_generator(role, "withheld", 0)
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertTrue(("v1", None, "gap", "unsealed participant") in audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence)
+
+    def test_origins(self):
+        self.B = tr.B
+        att, root, path = test_records.Synthetic.make(self)
+        for name in ("archive.json", "w4.settled", "proxy.inventory"):
+            immutable(path/name, dict(source=name))
+        body = dict(run=s.RUN, manifest=att.manifest_sha256, version=records.RELEASE_VERSION)
+        immutable(path/"release.json", dict(body, id=digest(encode(body))))
+        for role in self.lock.roles:
+            (path/role).mkdir()
+            immutable(path/role/"seal", dict(role=role))
+            immutable(path/(role+".end"), dict(run=s.RUN, role=role, released=True, generated=0))
+        try:
+            journal = records.write(att, path, root)
+            reopened = records.read(att, path, journal.seal_sha256)
+            verified = review.observations(reopened, False)
+        except (ValueError, OSError, TypeError, KeyError, records.ExportGap) as exc:
+            self.fail("complete primary inputs refused "+str(exc))
+        self.assertEqual(set(verified), {"safety", *records.OBSERVATIONS} - {"link"})
+        observed = {e.record.participant:e.at_us for e in journal.rows
+                    if getattr(e.record, "action", None) == "observe"}
+        self.assertEqual(observed.get("v0.end"), self.B+250000)
+        self.assertNotIn("link", observed)
 
     def test_revoke_ready(self):
         self.withheld()
