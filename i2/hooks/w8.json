@@ -13680,20 +13680,20 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:747:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:834:13",
    "failure_reason": "--i2 not routed to the release driver"
   },
   {
    "id": "w8rs_glue_dry_prepare",
    "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-   "before": "            Role::prepare(&config,d.slot.clone(),name,start,detached,now,None)?;",
-   "after": "            let _=&detached;",
+   "before": "Role::prepare(&config,d.slot.clone(),name,start,detached,now,\n                barrier.as_ref().map(|s|s.try_clone()).transpose()?)?;",
+   "after": "let _=&detached;\n",
    "assertion": "i2_glue::tests::refusals_precede_side_effects",
    "control_keys": "i2_role",
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse a projection only after the journal and gauge start (F8)",
-   "line": 508,
+   "line": 518,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -13707,7 +13707,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:732:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:819:13",
    "failure_reason": "journal or gauge before a refusal"
   },
   {
@@ -13734,25 +13734,25 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:729:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:816:13",
    "failure_reason": "empty roster"
   },
   {
    "id": "w8rs_glue_lifecycle_b",
    "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-   "before": "ensure!(d.fixture!=\"lifecycle-B.v1\",\"lifecycle B barrier channel not bound\");",
-   "after": "ensure!(true,\"lifecycle B barrier channel not bound\");",
-   "assertion": "i2_glue::tests::refusals_precede_side_effects",
+   "before": "d.validate_barrier()?;",
+   "after": "",
+   "assertion": "i2_glue::tests::barrier_wrong_scope",
    "control_keys": "i2_role",
    "occurrence": 0,
    "matches": 1,
-   "reason": "bind lifecycle B without its barrier channel",
-   "line": 493,
+   "reason": "accept a barrier descriptor outside lifecycle B before owner transfer",
+   "line": 500,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2_glue::tests::refusals_precede_side_effects",
-    "input_or_action": "bind lifecycle B without its barrier channel",
+    "witness": "i2_glue::tests::barrier_wrong_scope",
+    "input_or_action": "accept a barrier descriptor outside lifecycle B before owner transfer",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -13761,8 +13761,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:725:13",
-   "failure_reason": "lifecycle B"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:174:5",
+   "failure_reason": "assertion `left == right` failed"
   },
   {
    "id": "w8rs_glue_bind_cause",
@@ -13774,7 +13774,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call any opening I/O error an ordinary bind (F7)",
-   "line": 553,
+   "line": 554,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13788,7 +13788,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:757:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:844:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -13801,7 +13801,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a session contract violation an ordinary handshake (F7)",
-   "line": 559,
+   "line": 560,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13815,7 +13815,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:763:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:850:17",
    "failure_reason": "assertion `left == right` failed: role violation"
   },
   {
@@ -13828,7 +13828,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call any arming failure an ordinary setup loss (F7)",
-   "line": 663,
+   "line": 664,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13842,7 +13842,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:881:28",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:971:28",
    "failure_reason": "defect sealed as ordinary"
   },
   {
@@ -13855,7 +13855,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "finish a released role before D (F9)",
-   "line": 689,
+   "line": 690,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -13869,20 +13869,20 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:845:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:935:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
    "id": "w8rs_glue_refusal_teardown",
    "path": "skew-moq-spike/src/bin/i1_role/main.rs",
-   "before": "                    drop(owner);",
-   "after": "                    std::mem::forget(owner);",
+   "before": "retain(&mut status,owner.cancel(runtime));",
+   "after": "std::mem::forget(owner);",
    "assertion": "i2_glue::tests::refusal_cleanup",
    "control_keys": "i2_role",
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the refused role owner undisposed (F9)",
-   "line": 643,
+   "line": 694,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -13896,7 +13896,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:873:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:963:17",
    "failure_reason": "refused owner not disposed without the released teardown: [\"connect\"]"
   },
   {
@@ -13909,7 +13909,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "end a released role without the production count readback",
-   "line": 675,
+   "line": 676,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13923,7 +13923,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:853:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:943:13",
    "failure_reason": "assertion `left == right` failed: production count accessor"
   },
   {
@@ -13936,7 +13936,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready a role with a recorder generation that is not its journal",
-   "line": 545,
+   "line": 546,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13950,7 +13950,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:849:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:939:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -13963,7 +13963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready a role with a clock generation not read at arming",
-   "line": 657,
+   "line": 658,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -13977,7 +13977,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:849:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:939:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -14004,7 +14004,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:490:5",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:725:5",
    "failure_reason": "revoked session read back"
   },
   {
@@ -14112,7 +14112,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:202:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:437:9",
    "failure_reason": "assertion `left == right` failed: generated count and last generation time"
   },
   {
@@ -14139,7 +14139,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:202:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:437:9",
    "failure_reason": "assertion `left == right` failed: generated count and last generation time"
   },
   {
@@ -15516,7 +15516,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1015:17",
    "failure_reason": "assertion `left == right` failed: another run"
   },
   {
@@ -15543,7 +15543,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1015:17",
    "failure_reason": "assertion `left == right` failed: absent media_B"
   },
   {
@@ -15570,7 +15570,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1015:17",
    "failure_reason": "assertion `left == right` failed: media_B not an integer"
   },
   {
@@ -15597,7 +15597,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1015:17",
    "failure_reason": "assertion `left == right` failed: media_B below budget_B"
   },
   {
@@ -15624,7 +15624,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:987:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1077:13",
    "failure_reason": "extension the launcher did not charge"
   },
   {
@@ -15637,7 +15637,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bind a role without its media share",
-   "line": 525,
+   "line": 526,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -15651,7 +15651,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:935:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1025:13",
    "failure_reason": "assertion `left == right` failed: bound reservation"
   },
   {
@@ -15664,7 +15664,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hide the role's media share from the release driver",
-   "line": 677,
+   "line": 678,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -15678,7 +15678,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1061:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1152:17",
    "failure_reason": "assertion `left == right` failed: extended: Err(defect"
   },
   {
@@ -15691,7 +15691,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "acknowledge an extension the journal writer never applied",
-   "line": 680,
+   "line": 681,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -15705,7 +15705,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1064:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1155:17",
    "failure_reason": "assertion `left == right` failed: extended: production count and journal reservation"
   },
   {
@@ -29411,6 +29411,2544 @@
    "line": 411,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
    "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_barrier_transfer",
+   "result": "pending_merge",
+   "reason": "barrier transfer",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_b01_real_owners",
+    "input_or_action": "barrier transfer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_b01_real_owners",
+   "before": "d.barrier_fd.map",
+   "after": "d.barrier_fd.filter(|_|false).map",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 503,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:792:57",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: B channel"
+  },
+  {
+   "id": "w8m_rs_barrier_clone",
+   "result": "pending_merge",
+   "reason": "barrier clone",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_b01_real_owners",
+    "input_or_action": "barrier clone",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_b01_real_owners",
+   "before": "barrier.as_ref().map(|s|s.try_clone()).transpose()?",
+   "after": "None",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 519,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:792:57",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: B channel"
+  },
+  {
+   "id": "w8m_rs_barrier_owner",
+   "result": "pending_merge",
+   "reason": "barrier owner",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_b01_real_owners",
+    "input_or_action": "barrier owner",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_b01_real_owners",
+   "before": "journal.sink(),now,barrier",
+   "after": "journal.sink(),now,None",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 524,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:792:57",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: role preparation after the journal opened, gauge None, seal Some(failed I2 seal)"
+  },
+  {
+   "id": "w8m_rs_cancel_setup",
+   "result": "pending_merge",
+   "reason": "cancel setup",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_b01_real_owners",
+    "input_or_action": "cancel setup",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_b01_real_owners",
+   "before": "rt.block_on(self.cancel_setup())",
+   "after": "Err(anyhow!(\"cancel\"))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 651,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:793:33",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: cancel"
+  },
+  {
+   "id": "w8m_rs_gauge_stop",
+   "result": "pending_merge",
+   "reason": "gauge stop",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_stop_and_panic",
+    "input_or_action": "gauge stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_stop_and_panic",
+   "before": "self.stop.store(true",
+   "after": "self.stop.store(false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 440,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:44:9",
+   "failure_reason": "assertion failed: gauge.stop.load(SeqCst) && gauge.thread.is_none()"
+  },
+  {
+   "id": "w8m_rs_gauge_join",
+   "result": "pending_merge",
+   "reason": "gauge join",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_stop_and_panic",
+    "input_or_action": "gauge join",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_stop_and_panic",
+   "before": "self.thread.take().context(\"gauge already joined\")?.join().map_err(|_|anyhow!(\"gauge panic\"))",
+   "after": "{self.thread.take();Ok(())}",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 441,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:45:9",
+   "failure_reason": "assertion failed: gauge.end().is_err()"
+  },
+  {
+   "id": "w8m_rs_gauge_panic",
+   "result": "pending_merge",
+   "reason": "gauge panic",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_stop_and_panic",
+    "input_or_action": "gauge panic",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_stop_and_panic",
+   "before": ".join().map_err(|_|anyhow!(\"gauge panic\"))",
+   "after": ".join().or(Ok(()))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 441,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:43:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_role",
+   "result": "pending_merge",
+   "reason": "gauge role",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge role",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "\"role\":role",
+   "after": "\"role\":\"relay\"",
+   "control_keys": "i2_role",
+   "matches": 4,
+   "occurrence": 0,
+   "line": 429,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:27:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_peak",
+   "result": "pending_merge",
+   "reason": "gauge peak",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge peak",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "\"peak_B\":peak",
+   "after": "\"peak_B\":peak+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 429,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:29:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_high",
+   "result": "pending_merge",
+   "reason": "gauge high",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge high",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "\"high\":high",
+   "after": "\"high\":high+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 429,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:30:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_lost",
+   "result": "pending_merge",
+   "reason": "gauge lost",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge lost",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "\"lost\":lost",
+   "after": "\"lost\":!lost",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 429,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:28:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_at",
+   "result": "pending_merge",
+   "reason": "gauge at",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge at",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "\"at\":now()",
+   "after": "\"at\":0",
+   "control_keys": "i2_role",
+   "matches": 5,
+   "occurrence": 4,
+   "line": 429,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:31:13",
+   "failure_reason": "assertion failed: doc[\"at\"].as_u64().unwrap() > 0"
+  },
+  {
+   "id": "w8m_rs_gauge_replace",
+   "result": "pending_merge",
+   "reason": "gauge replace",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge replace",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "fs::rename(&tmp,dir.join(format!(\"{role}.gauge\")))",
+   "after": "Ok(())",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 430,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:17:9",
+   "failure_reason": "assertion failed: path.exists()"
+  },
+  {
+   "id": "w8m_rs_gauge_trip",
+   "result": "pending_merge",
+   "reason": "gauge trip",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge trip",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "journal.trip();",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 431,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:18:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_gauge_readback",
+   "result": "pending_merge",
+   "reason": "gauge readback",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge readback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "!self.journal.as_ref().context(\"journal\")?.lost()",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 544,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:18:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_trip_retained",
+   "result": "pending_merge",
+   "reason": "writer trip retained",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "writer trip retained",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "journal,role,lost,trip",
+   "after": "journal,role,lost,trip:None",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 48,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:18:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_trigger",
+   "result": "pending_merge",
+   "reason": "writer trigger",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "writer trigger",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "t.trigger();",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 55,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:18:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_trip_state",
+   "result": "pending_merge",
+   "reason": "writer trip state",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "writer trip state",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "self.trip.as_ref().is_some_and(|t|t.failed())",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:18:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_gauge_status",
+   "result": "pending_merge",
+   "reason": "writer gauge status",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "writer gauge status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "&& !self.lost()",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 63,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:19:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_retained_status",
+   "result": "pending_merge",
+   "reason": "writer retained status",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "writer retained status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "if ok{status}else{\"failed\"}",
+   "after": "status",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 64,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:24:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_writer_trip_copy",
+   "result": "pending_merge",
+   "reason": "writer trip copy",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_a01_sticky_before_gauge",
+    "input_or_action": "writer trip copy",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::w8_a01_sticky_before_gauge",
+   "before": "trip.clone()",
+   "after": "None::<Arc<crate::release::decision::Trip>>",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 41,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1170:13",
+   "failure_reason": "local journal lost, publication still OPEN"
+  },
+  {
+   "id": "w8m_rs_writer_sync_loss",
+   "result": "pending_merge",
+   "reason": "writer sync loss",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_a01_sticky_before_gauge",
+    "input_or_action": "writer sync loss",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::w8_a01_sticky_before_gauge",
+   "before": "t.trigger();",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 45,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1170:13",
+   "failure_reason": "local journal lost, publication still OPEN"
+  },
+  {
+   "id": "w8m_rs_seal_retained",
+   "result": "pending_merge",
+   "reason": "seal retained",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal retained",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "retained=Some(seal.clone())",
+   "after": "retained=Some(Value::Null)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 581,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_path",
+   "result": "pending_merge",
+   "reason": "seal path",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal path",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "join(\"seal\")",
+   "after": "join(\"other\")",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 586,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_read",
+   "result": "pending_merge",
+   "reason": "seal read",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal read",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "serde_json::from_slice(&raw)?",
+   "after": "Value::Null",
+   "control_keys": "i2_role",
+   "matches": 3,
+   "occurrence": 2,
+   "line": 587,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_stored",
+   "result": "pending_merge",
+   "reason": "seal stored",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal stored",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "stored==",
+   "after": "stored!=",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 588,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_self_digest",
+   "result": "pending_merge",
+   "reason": "seal self digest",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal self digest",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "release::sha256(&release::encode(&seal)?)",
+   "after": "release::sha256(&raw)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 588,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_canonical",
+   "result": "pending_merge",
+   "reason": "seal canonical",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal canonical",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "release::encode(&stored)?==raw",
+   "after": "release::encode(&stored)?!=raw",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 589,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_role",
+   "result": "pending_merge",
+   "reason": "seal role",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal role",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"id\"][2]==role",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 589,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: wrong_role"
+  },
+  {
+   "id": "w8m_rs_completion_path",
+   "result": "pending_merge",
+   "reason": "completion path",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion path",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "\"{role}.completion\"",
+   "after": "\"{role}.finished\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 590,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:45",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }"
+  },
+  {
+   "id": "w8m_rs_completion_version",
+   "result": "pending_merge",
+   "reason": "completion version",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion version",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "\"mv.i2.completion.1\"",
+   "after": "\"mv.i2.completion.0\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 591,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_run",
+   "result": "pending_merge",
+   "reason": "completion run",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion run",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"id\"][1]",
+   "after": "seal[\"id\"][2]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 591,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_role",
+   "result": "pending_merge",
+   "reason": "completion role",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion role",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "\"role\":role",
+   "after": "\"role\":\"relay\"",
+   "control_keys": "i2_role",
+   "matches": 4,
+   "occurrence": 1,
+   "line": 591,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_time",
+   "result": "pending_merge",
+   "reason": "completion time",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "\"at\":clock()",
+   "after": "\"at\":0",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 591,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_digest",
+   "result": "pending_merge",
+   "reason": "completion digest",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion digest",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "release::sha256(&raw)",
+   "after": "release::sha256(&release::encode(&seal)?)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 592,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_reserved",
+   "result": "pending_merge",
+   "reason": "completion reserved",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion reserved",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"reserved_B\"]",
+   "after": "0",
+   "control_keys": "i2_role",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 592,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_encoded",
+   "result": "pending_merge",
+   "reason": "completion encoded",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion encoded",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"encoded_B\"]",
+   "after": "1",
+   "control_keys": "i2_role",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 592,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:81:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_completion_error",
+   "result": "pending_merge",
+   "reason": "completion error",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "completion error",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "}))?;",
+   "after": "})).ok();",
+   "control_keys": "i2_role",
+   "matches": 3,
+   "occurrence": 2,
+   "line": 593,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: completion"
+  },
+  {
+   "id": "w8m_rs_gauge_propagate",
+   "result": "pending_merge",
+   "reason": "gauge propagate",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "gauge propagate",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "retain(&mut status,self.gauge.end());",
+   "after": "let _=self.gauge.end();",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 722,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: panic"
+  },
+  {
+   "id": "w8m_rs_journal_take",
+   "result": "pending_merge",
+   "reason": "journal take",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "journal take",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "self.journal.take()",
+   "after": "self.journal.as_ref().cloned()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 723,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_ok",
+   "result": "pending_merge",
+   "reason": "seal ok",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal ok",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "status.is_ok()",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 4,
+   "occurrence": 3,
+   "line": 724,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:78:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_seal_propagate",
+   "result": "pending_merge",
+   "reason": "seal propagate",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal propagate",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "retain(&mut status,seal_native",
+   "after": "drop(seal_native",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 726,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: completion"
+  },
+  {
+   "id": "w8m_rs_seal_shared",
+   "result": "pending_merge",
+   "reason": "seal shared",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "seal shared",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "retain(&mut status,Err(anyhow!(\"journal still shared\")))",
+   "after": "()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 727,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: shared"
+  },
+  {
+   "id": "w8m_rs_writer_watermark",
+   "result": "pending_merge",
+   "reason": "writer watermark",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer watermark",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "!watermark.3",
+   "after": "watermark.3",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 63,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_ok",
+   "result": "pending_merge",
+   "reason": "writer ok",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer ok",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "ok &&",
+   "after": "!ok &&",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 65,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_lost",
+   "result": "pending_merge",
+   "reason": "writer lost",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer lost",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"lost\"]==0",
+   "after": "seal[\"lost\"]!=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 65,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_status",
+   "result": "pending_merge",
+   "reason": "writer status",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"status\"]==status",
+   "after": "seal[\"status\"]!=status",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 65,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_peak",
+   "result": "pending_merge",
+   "reason": "writer peak",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer peak",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"bytes_high\"]==watermark.0",
+   "after": "seal[\"bytes_high\"]!=watermark.0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 66,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_slots",
+   "result": "pending_merge",
+   "reason": "writer slots",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer slots",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"high\"]==watermark.1",
+   "after": "seal[\"high\"]!=watermark.1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 66,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_writer_encoded",
+   "result": "pending_merge",
+   "reason": "writer encoded",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::seal_readback_tamper",
+    "input_or_action": "writer encoded",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "i2_glue::tests::seal_readback_tamper",
+   "before": "seal[\"encoded_B\"]==watermark.2",
+   "after": "seal[\"encoded_B\"]!=watermark.2",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 67,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:72:9",
+   "failure_reason": "assertion `left == right` failed: good"
+  },
+  {
+   "id": "w8m_rs_seal_failure",
+   "result": "pending_merge",
+   "reason": "seal failure",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_b02_failed_completion",
+    "input_or_action": "seal failure",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_b02_failed_completion",
+   "before": "result.map(drop)",
+   "after": "Ok(())",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 594,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1231:13",
+   "failure_reason": "assertion failed: w.finish(false).is_err()"
+  },
+  {
+   "id": "w8m_rs_setup_before_poll",
+   "result": "pending_merge",
+   "reason": "setup before poll",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::cancelled_handshake_inventory",
+    "input_or_action": "setup before poll",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::cancelled_handshake_inventory",
+   "before": "p.setup_stop().map_err(|e|(None,e))?",
+   "after": "None::<&'static str>",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 568,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:96:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_stop_error",
+   "result": "pending_merge",
+   "reason": "setup stop error",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::cancelled_handshake_inventory",
+    "input_or_action": "setup stop error",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::cancelled_handshake_inventory",
+   "before": "p.setup_stop().map_err(|e|(None,e))?",
+   "after": "p.setup_stop().unwrap_or(Some(\"setup\"))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 568,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:108:5",
+   "failure_reason": "assertion failed: matches!(setup_wait(&rt,&p,async{}),Err((None,_)))"
+  },
+  {
+   "id": "w8m_rs_setup_cause",
+   "result": "pending_merge",
+   "reason": "setup cause",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::cancelled_handshake_inventory",
+    "input_or_action": "setup cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::cancelled_handshake_inventory",
+   "before": "Some(cause)",
+   "after": "None",
+   "control_keys": "i2_role",
+   "matches": 3,
+   "occurrence": 1,
+   "line": 569,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:98:14",
+   "failure_reason": "assertion failed: matches!(result,Err((Some(\"setup\"),_)))"
+  },
+  {
+   "id": "w8m_rs_setup_poll",
+   "result": "pending_merge",
+   "reason": "setup poll",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::cancelled_handshake_inventory",
+    "input_or_action": "setup poll",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::cancelled_handshake_inventory",
+   "before": "return Ok(value)",
+   "after": "return Err((None,anyhow!(\"ignored\")))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 573,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:97:22",
+   "failure_reason": "assertion failed: matches!(result,Ok(17))"
+  },
+  {
+   "id": "w8m_rs_setup_retry",
+   "result": "pending_merge",
+   "reason": "setup retry",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::cancelled_handshake_inventory",
+    "input_or_action": "setup retry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::cancelled_handshake_inventory",
+   "before": "from_millis(2)",
+   "after": "from_millis(250)",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 574,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:105:5",
+   "failure_reason": "assertion failed: matches!(result,Err((Some(\"setup\"),_)))"
+  },
+  {
+   "id": "w8m_rs_owner_inventory",
+   "result": "pending_merge",
+   "reason": "owner inventory",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.owner.as_ref().map(Owner::ownership).unwrap_or_default()",
+   "after": "Vec::<std::sync::Weak<Link>>::new()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 686,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: true true 0"
+  },
+  {
+   "id": "w8m_rs_owner_take",
+   "result": "pending_merge",
+   "reason": "owner take",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner take",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.owner.take()",
+   "after": "None::<O>",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 687,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: false false 0"
+  },
+  {
+   "id": "w8m_rs_owner_finish_branch",
+   "result": "pending_merge",
+   "reason": "owner finish branch",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner finish branch",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "if released",
+   "after": "if false",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 688,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:143:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_cut",
+   "result": "pending_merge",
+   "reason": "owner cut",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner cut",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.endpoint.as_ref().map(|(owned,_)|owned.cut())",
+   "after": "None",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 691,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:143:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_finish",
+   "result": "pending_merge",
+   "reason": "owner finish",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner finish",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "retain(&mut status,owner.finish(runtime));",
+   "after": "drop(owner);",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 692,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:155:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_cancel",
+   "result": "pending_merge",
+   "reason": "owner cancel",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner cancel",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "retain(&mut status,owner.cancel(runtime));",
+   "after": "retain(&mut status,owner.finish(runtime));",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 694,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:155:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_endpoint",
+   "result": "pending_merge",
+   "reason": "owner endpoint",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner endpoint",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.endpoint.take().unzip()",
+   "after": "(None::<Owned>,None::<quic::Endpoint>)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 697,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:145:9",
+   "failure_reason": "assertion failed: w.endpoint.is_none() && w.runtime.is_none() && w.owner.is_none() &&"
+  },
+  {
+   "id": "w8m_rs_owner_drop",
+   "result": "pending_merge",
+   "reason": "owner drop",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner drop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "drop(endpoint)",
+   "after": "std::mem::forget(endpoint)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 699,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: false false 0"
+  },
+  {
+   "id": "w8m_rs_owner_remaining",
+   "result": "pending_merge",
+   "reason": "owner remaining",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner remaining",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "!links.iter().all(|l|l.strong_count()==0)",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 706,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: true true 0"
+  },
+  {
+   "id": "w8m_rs_owner_retained",
+   "result": "pending_merge",
+   "reason": "owner retained",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner retained",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "retain(&mut status,Err(anyhow!(\"live session ownership\")));",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 707,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: true true 0"
+  },
+  {
+   "id": "w8m_rs_owner_dispose",
+   "result": "pending_merge",
+   "reason": "owner dispose",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner dispose",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "if let Some(owned)=owned",
+   "after": "if let Some(owned)=owned.filter(|_|false)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 710,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:153:41",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }"
+  },
+  {
+   "id": "w8m_rs_owner_sink",
+   "result": "pending_merge",
+   "reason": "owner sink",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner sink",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.journal.as_ref().map(|j|j.sink())",
+   "after": "None::<Sink>",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 711,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: false false 0"
+  },
+  {
+   "id": "w8m_rs_owner_clean",
+   "result": "pending_merge",
+   "reason": "owner clean",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner clean",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "if status.is_ok()",
+   "after": "if true",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 713,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:143:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_settle",
+   "result": "pending_merge",
+   "reason": "owner settle",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner settle",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,&self.dir))",
+   "after": "drop(owned.after_runtime(cut,self.drain+4_000_000,&self.dir))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 713,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: true false 1"
+  },
+  {
+   "id": "w8m_rs_owner_sessions",
+   "result": "pending_merge",
+   "reason": "owner sessions",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner sessions",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "self.sessions",
+   "after": "0",
+   "control_keys": "i2_role",
+   "matches": 14,
+   "occurrence": 13,
+   "line": 714,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: false false 1"
+  },
+  {
+   "id": "w8m_rs_owner_cancelled",
+   "result": "pending_merge",
+   "reason": "owner cancelled",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::endpoint_shutdown_and_disposal",
+    "input_or_action": "owner cancelled",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::endpoint_shutdown_and_disposal",
+   "before": "retain(&mut status,owned.cancelled(self.sessions,&sink))",
+   "after": "drop(owned.cancelled(self.sessions,&sink))",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 714,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:142:9",
+   "failure_reason": "assertion `left == right` failed: false false 1"
+  },
+  {
+   "id": "w8m_rs_runtime_join",
+   "result": "pending_merge",
+   "reason": "runtime join",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_a16_runtime_stall",
+    "input_or_action": "runtime join",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_a16_runtime_stall",
+   "before": "drop(runtime);",
+   "after": "runtime.shutdown_timeout(Duration::from_millis(10));",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 702,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1222:13",
+   "failure_reason": "require actual join and failure on timeout"
+  },
+  {
+   "id": "w8m_rs_runtime_elapsed",
+   "result": "pending_merge",
+   "reason": "runtime elapsed",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_a16_runtime_stall",
+    "input_or_action": "runtime elapsed",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_a16_runtime_stall",
+   "before": "started.elapsed()>Duration::from_millis(500)",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 703,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1222:13",
+   "failure_reason": "require actual join and failure on timeout"
+  },
+  {
+   "id": "w8m_rs_runtime_stall",
+   "result": "pending_merge",
+   "reason": "runtime stall",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::w8_a16_runtime_stall",
+    "input_or_action": "runtime stall",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::w8_a16_runtime_stall",
+   "before": "retain(&mut status,Err(anyhow!(\"runtime join timeout\")));",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 704,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1222:13",
+   "failure_reason": "require actual join and failure on timeout"
+  },
+  {
+   "id": "w8m_rs_cancel_disposals",
+   "result": "pending_merge",
+   "reason": "cancel disposals",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel disposals",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::after_runtime(sessions,sink)?;",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 549,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:142:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_cancel_disposal_count",
+   "result": "pending_merge",
+   "reason": "cancel disposal count",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel disposal count",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::after_runtime(sessions,sink)?;",
+   "after": "let _=network::after_runtime(sessions,sink);",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 549,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: count false"
+  },
+  {
+   "id": "w8m_rs_cancel_reference",
+   "result": "pending_merge",
+   "reason": "cancel reference",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel reference",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "Arc::strong_count(&self.socket)==1",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 550,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: reference false"
+  },
+  {
+   "id": "w8m_rs_cancel_cut",
+   "result": "pending_merge",
+   "reason": "cancel cut",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel cut",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "self.socket.cutoff()?",
+   "after": "self.socket.snapshot()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 551,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_cancel_record",
+   "result": "pending_merge",
+   "reason": "cancel record",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel record",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::record(&f,\"final\",sink);",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 552,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:150:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_cancel_stopped",
+   "result": "pending_merge",
+   "reason": "cancel stopped",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel stopped",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "f.stopped",
+   "after": "!f.stopped",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 553,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_cancel_overflow",
+   "result": "pending_merge",
+   "reason": "cancel overflow",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel overflow",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "!f.overflow",
+   "after": "f.overflow",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 553,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_cancel_errors",
+   "result": "pending_merge",
+   "reason": "cancel errors",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel errors",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "f.errors==0",
+   "after": "f.errors!=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 553,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_cancel_short",
+   "result": "pending_merge",
+   "reason": "cancel short",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel short",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "f.truncated==0",
+   "after": "f.truncated!=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 553,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_cancel_drops",
+   "result": "pending_merge",
+   "reason": "cancel drops",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "cancel drops",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "f.drops==self.socket.start().drops",
+   "after": "f.drops!=self.socket.start().drops",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 554,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: none false"
+  },
+  {
+   "id": "w8m_rs_final_disposals",
+   "result": "pending_merge",
+   "reason": "final disposals",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "final disposals",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::after_runtime(self.expected,&self.sink)?;",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 559,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:142:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_final_disposal_count",
+   "result": "pending_merge",
+   "reason": "final disposal count",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "final disposal count",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::after_runtime(self.expected,&self.sink)?;",
+   "after": "let _=network::after_runtime(self.expected,&self.sink);",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 559,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: count true"
+  },
+  {
+   "id": "w8m_rs_final_reference",
+   "result": "pending_merge",
+   "reason": "final reference",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "final reference",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "Arc::strong_count(&self.socket)==1",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 560,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: reference true"
+  },
+  {
+   "id": "w8m_rs_final_settle",
+   "result": "pending_merge",
+   "reason": "final settle",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "final settle",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "settle_attempt(&mut status,&self.socket,cut,&self.role,&self.sink,deadline,dir);",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 562,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:147:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_final_prior",
+   "result": "pending_merge",
+   "reason": "final prior",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "final prior",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "status",
+   "after": "Ok(())",
+   "control_keys": "i2_role",
+   "matches": 28,
+   "occurrence": 27,
+   "line": 563,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: stopped true"
+  },
+  {
+   "id": "w8m_rs_settle_call",
+   "result": "pending_merge",
+   "reason": "settle call",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "settle call",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "network::settle(socket,cut,role,sink,deadline,dir)",
+   "after": "Ok::<(),anyhow::Error>(())",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 289,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:147:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_settle_emit",
+   "result": "pending_merge",
+   "reason": "settle emit",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "settle emit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "\"settlement_end\"",
+   "after": "\"settled\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 290,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:158:21",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_settle_status",
+   "result": "pending_merge",
+   "reason": "settle status",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "settle status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "result.is_err()",
+   "after": "result.is_ok()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 290,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:159:21",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_settle_prior",
+   "result": "pending_merge",
+   "reason": "settle prior",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::endpoint_disposal_before_quiet",
+    "input_or_action": "settle prior",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "integrated::tests::endpoint_disposal_before_quiet",
+   "before": "retain(status,result);",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 291,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
+   "failure_reason": "assertion `left == right` failed: stopped true"
   }
  ]
 }
