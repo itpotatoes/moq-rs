@@ -41,6 +41,43 @@ async fn w8_d2_schedule_close()->Result<()> {
     Ok(())
 }
 #[test]
+fn w8_d2_viewer_stamps()->Result<()>{
+    let mut frames=[[[0usize;2];16];15];
+    for row in &mut frames{row[..4].fill([8,2]);}
+    // Public viewer fields after i2.plan projection and the W8 mask split.
+    let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"v0","report_id":66,
+        "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+        "phase":0,"dynamic":false,"rows":frames,"transport":{"max_request_id":8192}});
+    for outcome in ["returned","error","unclosed"]{
+        let dir=std::env::temp_dir().join(format!("w8-viewer-{}",uuid::Uuid::new_v4()));
+        fs::create_dir(&dir)?;
+        let j=JournalOwner::open(&dir.join("v0"),RUN,"v0",4<<20,&mut Budget(0))?;
+        let role=Role::prepare(&config,"d".repeat(64),"v0",None,j.sink(),clock,None)?;
+        for i in 0..420{
+            let at=if i==419 && outcome=="unclosed"{T+14_000_001}else{T+i as u64*1_000_000/30};
+            TIME.set(at);
+            role.plan.generation(&role.sink,Some(0),"report",i,at);
+        }
+        assert_eq!(role.generated(),(420,Some(if outcome=="unclosed"{T+14_000_001}else{T+13_966_666})));
+        TIME.set(T+14_450_000);
+        if outcome!="unclosed"{role.schedule_close(outcome=="returned");}
+        drop(role);
+        j.seal(clock(),json!({}),"closed")?;
+        let raw=fs::read_to_string(dir.join("v0/00000.i1"))?;
+        let close=raw.lines().find(|s|s.contains("ScheduleClose"));
+        if outcome=="unclosed"{assert!(close.is_none());continue;}
+        let row=close.context("viewer fence")?;
+        let doc:Value=serde_json::from_str(row)?;
+        assert_eq!(doc[4]["indices"],json!({"report":420}));
+        assert_eq!(doc[4]["reason"],outcome);
+        crate::release::golden(&format!("viewer-{outcome}.row"),format!("{row}\n").as_bytes());
+        if outcome=="returned"{
+            crate::release::golden("report.row",format!("{}\n",raw.lines().nth(420).unwrap()).as_bytes());
+        }
+    }
+    Ok(())
+}
+#[test]
 fn w8_d2_real_stamps()->Result<()>{
     let dir=std::env::temp_dir().join(format!("w8-schedule-{}",uuid::Uuid::new_v4()));
     fs::create_dir(&dir)?;

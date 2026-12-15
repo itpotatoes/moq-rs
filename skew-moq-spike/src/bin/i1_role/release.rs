@@ -1249,15 +1249,19 @@ mod tests {
         set(T0-3_000_000);
         let mut p=participant(&d,"v0");
         p.ready(&g,&[GRANT]).unwrap();
-        participant(&d,"relay").ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]).unwrap();
+        let mut relay=participant(&d,"relay");
+        relay.ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]).unwrap();
         publish(&d,T0-1_000_000,false);
         set(T0-900_000);
         let Poll::Released(grant)=p.poll().unwrap() else {panic!("grant")};
+        let Poll::Released(relay_grant)=relay.poll().unwrap() else {panic!("relay grant")};
         set(T0+1_450_000);
         assert!(p.end(&grant,30,None).is_err());
         assert!(p.end(&grant,30,Some(clock()+1)).is_err());
         p.end(&grant,30,Some(T0+966_666)).unwrap();
-        for name in ["v0.observed","v0.end"] {golden(name,&std::fs::read(d.join(name)).unwrap());}
+        set(T0+17_000_001);
+        relay.end(&relay_grant,0,None).unwrap();
+        for name in ["v0.observed","v0.end","relay.end"] {golden(name,&std::fs::read(d.join(name)).unwrap());}
     }
     fn load(p: &Path) -> Value { serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap() }
 
