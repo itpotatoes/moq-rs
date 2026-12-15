@@ -314,7 +314,7 @@ async fn all_arms()->Result<()>{
         }
         assert_eq!(head.legs[0].leases.len(),33);
         assert_eq!(count(&logs[0],"sub_readback"),4);
-        readback_golden(arm,head,clients)?;
+        let readback=readback_golden(arm,head,clients); assert!(readback.is_ok(),"{readback:?}");
         if reentry && std::env::var_os("I2_TEST_PRODUCTION").is_some(){
             // Poll all five production entries with a common synthetic
             // clock. Advance only after each FIFO and writer cohort drains.
@@ -663,22 +663,22 @@ fn readback_golden(arm:d::Arm,head:&Role,clients:&[Role])->Result<()>{
     let dir=std::env::temp_dir().join(format!("w8-readback-{}",uuid::Uuid::new_v4()));
     fs::create_dir(&dir)?;
     for (i,owner) in std::iter::once(head).chain(clients).enumerate(){
-        assert!(matches!(owner.readback(&external()),Err(Unready::Defect(_))),"unarmed readback");
+        ensure!(matches!(owner.readback(&external()),Err(Unready::Defect(_))),"unarmed readback");
         let generation=0x5eed_0000+i as u64;
         owner.arm_interlock(&dir,generation)?;
-        let Ok((keys,grants))=owner.readback(&external()) else{panic!("live readback {}",owner.role)};
+        let Ok((keys,grants))=owner.readback(&external()) else{anyhow::bail!("live readback {}",owner.role)};
         let names:Vec<&String>=keys.keys().collect();
         let digest=format!("{:x}",Sha256::digest(serde_json::to_vec(&names)?));
         let (n,sessions,sha)=golden(arm,owner.role);
-        assert_eq!((keys.len(),grants.len(),&digest[..16]),(n,sessions,sha),"{arm:?} {} keys",owner.role);
-        assert!(grants.iter().all(|g|*g==[16384;4]),"read-back grants");
+        ensure!((keys.len(),grants.len(),&digest[..16])==(n,sessions,sha),"{arm:?} {} keys",owner.role);
+        ensure!(grants.iter().all(|g|*g==[16384;4]),"read-back grants");
         for (k,v) in &keys{
             let want=match k.as_str(){"clock"=>11,"recorder"=>12,"resource"=>13,_=>generation};
-            assert_eq!(*v,want,"{k}");
+            ensure!(*v==want,"{k}");
         }
         let mut short=external();
         short.remove("recorder");
-        assert!(matches!(owner.readback(&short),Err(Unready::Defect(_))),"binding generations");
+        ensure!(matches!(owner.readback(&short),Err(Unready::Defect(_))),"binding generations");
     }
     // The directory stays: a later revocation of an armed leg records there.
     Ok(())
