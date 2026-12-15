@@ -4,7 +4,7 @@ from i1.launch import load
 from i1.records import replay
 from i2 import integration, plan, schema as c
 from i2.capture.integrate import Native
-from i2.entry import coverage, decision, ledger, records
+from i2.entry import coverage, decision, ledger, records, release as interlock
 from i2.link import media
 from .driver import GOLD, PRESSURE
 
@@ -61,7 +61,8 @@ def publication(r):
                 and ready["manifest"] == release["manifest"] and ready["t0"] == d.t0
                 and d.B <= ready["at"] <= d.ready, "ready pin")
         gens = ready["generations"]
-        require(gens["armed" if proxy else "writer"] == r.generation, "generation")
+        require(set(gens) == set(interlock.keys(r.attempt.slot, role))
+                and gens["armed" if proxy else "writer"] == r.generation, "generation")
         seen = document(r, role+".observed", "v0.observed")
         require(seen["release"] == release["id"] and at <= seen["at"] <= d.observe, "observation")
         end = r.audit.ends[role]
@@ -82,7 +83,7 @@ def publication(r):
                 and ack == dict(at=ack["at"], **{k: v for k, v in req.items() if k != "from_B"})
                 and digest(encode(req)) == request["request_sha256"] == accept["request_sha256"]
                 and digest(encode(ack)) == accept["ack_sha256"] and lower == accept["request_lower_us"]
-                and lower <= sent <= logged <= at and lower <= ack["at"] <= accept["accepted_us"]
+                and d.publish_from <= lower <= sent <= logged <= at and lower <= ack["at"] <= accept["accepted_us"]
                 <= min(logged, d.t0-1_150_000), "extension chain")
     require(records.complete(r.end, records.read_samples(path), d.B) and r.end["clean"], "guard coverage")
     return release["id"]
@@ -156,6 +157,26 @@ def link(r):
     handoff = document(r, "handoff.json", "handoff.json")
     inventory = document(r, "proxy.inventory")
     require(digest(encode(inventory)) == r.audit.proxy_sha and r.document == encode(handoff), "W6 inventory")
+    stage = r.path/"proxy"
+    settings = golden(load(stage/"settings"), "settings")
+    require(settings["t0"] == r.d.t0 and settings["ports"] == load(GOLD/"settings")["ports"]
+            and settings["stage"] == "media", "proxy settings")
+    actual = load(stage/"capture")
+    require(actual["header"] == c.Header.for_attempt(r.attempt, "proxy.media").as_dict()
+            and actual["process"] == facts["process"] and actual["rows"]["proxy"] == facts["rows"]
+            and actual["exit"] == r.audit.exits["proxy"][1] == 0, "proxy assembly")
+    def formats(shard):
+        result = set()
+        with shard.open("rb") as stream:
+            for i, raw in enumerate(stream, 1):
+                seq, op = decode(raw)
+                [(kind, fields)] = op.items()
+                require(i == seq and raw == encode([seq, op]), "numbered proxy operations")
+                result.add((kind, tuple(map(type, fields))))
+        return result
+
+    require(facts["shards"] == 1 and formats(stage/"proxy.0000") == formats(GOLD/"proxy.0000"),
+            "proxy operation format")
     # Independent scripted counters, in the format of i2.integration.carrier_legs.
     legs, zero = {}, (0, 0)
     for src, dst in media.peers(r.attempt.slot == PRESSURE):
