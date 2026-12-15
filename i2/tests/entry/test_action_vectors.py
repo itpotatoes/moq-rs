@@ -167,13 +167,54 @@ class Actions(TestCase):
         spec = readiness.ROWS[8]
         directory = self.root/s.RUN
         directory.mkdir()
-        doc = live.reserved_doc("v0", s.RUN, s.shares(spec.slot)["native"]["v0"])
-        immutable(directory/"v0.reserved", doc)
+        roles = readiness.media_roles(spec.slot)
+        for role in roles:
+            doc = live.reserved_doc(role, s.RUN, s.shares(spec.slot)["native"][role])
+            immutable(directory/(role+".reserved"), doc)
         sample = {"held":4096}
-        immutable(directory/"w4.settled", dict(attempt=dict(run=s.RUN, slot=spec.slot.stable_id), roles={"v0":sample}))
+        immutable(directory/"w4.settled", dict(attempt=dict(run=s.RUN, slot=spec.slot.stable_id),
+                                              roles=dict.fromkeys(roles, sample)))
         with patch.object(ledger, "native_inventory", return_value=sample), patch.object(live, "admit", s.shares):
             usage, error = runner.storage_usage(spec, directory, "yes")
             self.assertFalse(error)
             self.assertEqual(usage["roles"]["v0"]["native_B"], 4096)
             with patch.object(ledger, "native_inventory", return_value={"held":8192}):
                 self.assertTrue(runner.storage_usage(spec, directory, "yes")[1])
+
+    def test_begin_refusal(self):
+        args = NS(attempt=1, authorization="a"*64, inputs=s.INPUTS)
+        with patch.object(self.ladder, "begin", side_effect=OSError("storage")), self.assertRaises(runner.Refused):
+            runner._begin(self.ladder, self.root, readiness.ROWS[2], args, s.RUN, self.clock)
+        self.assertFalse((self.root/"authority"/"consumed"/args.authorization).exists())
+
+    def test_unread_usage(self):
+        args = NS(target="row-9", action="readiness_row", attempt=1, authorization="a"*64, inputs=s.INPUTS)
+        binding = runner.Bindings(s.command, s.synthetic(), ports=())
+        audit = NS(facts=ts.ENTERED, ends={}, spawned={})
+        attempt = NS(), NS(t0=100, duration=1000), audit, ts.GUARD
+        with patch.object(runner, "verified"), patch.object(runner, "admitted", return_value=(None,)*4), \
+                patch.object(runner, "_begin"), patch.object(readiness.Ladder, "handoff_document", return_value=b""), \
+                patch.object(live, "attempt", return_value=attempt), patch.object(runner, "classify", return_value=("pending", [])), \
+                patch.object(runner.records, "write", return_value=NS(seal_sha256=s.EVIDENCE)), \
+                patch.object(readiness.Ladder, "settle") as settle:
+            runner.media(args, self.series, binding)
+        self.assertEqual(settle.call_args.args[2]["status"], "hold")
+
+    def test_storage_decision(self):
+        self.enterContext(patch.object(freeze, "candidate", return_value={}))
+        self.ladder.initialize()
+        self.builder.offline(1, 2)
+        state = readiness.Ledger()
+        state.inputs = s.INPUTS
+        for row in readiness.STORAGE_ROWS:
+            state.results[row] = [dict(entry="yes", storage=s.usage(3, 4), status="pending", at=1,
+                                       run=s.RUN, start=1, evidence_sha256=s.EVIDENCE)]
+        sha = self.builder.grant("readiness_review", readiness.STORAGE)
+        with patch.object(self.ladder, "ledger", return_value=state), patch.object(self.ladder, "_append") as append, \
+                patch.object(state, "state", return_value={}):
+            try:
+                self.ladder.storage_decision(sha, s.INPUTS, "c"*64, self.builder.clock)
+            except (ValueError, KeyError, OSError) as exc:
+                self.fail("eligible decision rejected: "+str(exc))
+        self.assertTrue((self.root/"authority"/"consumed"/sha).exists())
+        self.assertEqual(append.call_args.args[0]["review"], authority.load(self.root, sha).review_sha256)
