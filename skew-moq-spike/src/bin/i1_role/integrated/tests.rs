@@ -728,3 +728,5 @@ async fn readback_unlive()->Result<()>{
     assert!(relay.readback(&external()).is_ok(),"the relay's own session stays live");
     Ok(())
 }
+
+include!("owner_checks.rs");

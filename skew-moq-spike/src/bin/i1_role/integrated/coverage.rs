@@ -94,3 +94,9 @@ impl Role{
         }
     }
 }
+
+#[cfg(test)]
+mod checks {
+    use super::*;
+    include!("coverage_checks.rs");
+}
