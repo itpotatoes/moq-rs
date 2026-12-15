@@ -174,7 +174,11 @@ def run(folder, case, slot):
     def precheck():
         if case == "role_first":
             (path/"joined.quota").touch(exist_ok=False)
-            wait_for(lambda: (path/decision.BASENAME).stat().st_size, now()+250_000)
+            # Both native outputs are under test. The synchronous decision
+            # precedes i1_role/main.rs's gauge poll. An extension after the
+            # decision can end that gauge before it publishes the marker.
+            wait_for(lambda: (path/decision.BASENAME).stat().st_size and (path/"v0.loss").is_file(),
+                     now()+250_000)
         return quota()
 
     def prepare(ctx, number):

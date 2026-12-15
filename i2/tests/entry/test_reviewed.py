@@ -43,6 +43,31 @@ class Withheld(tr.Base):
         self.withheld(missing=("v2",))
         self.assertFalse(self.evidence(-9).facts.retry_evidence)
 
+    def test_native_loss_before_marker(self):
+        # i1_role/decision.rs Trip::trigger latches the source synchronously.
+        # i1_role/main.rs can stop the gauge before its next marker poll.
+        from i2.entry import decision
+        self.withheld(missing=("v2",))
+        decision.inhibit(self.dir, s.RUN, "v0", lambda: self.d.ready)
+        audit = self.evidence()
+        self.assertFalse((self.dir/"v0.loss").exists())
+        self.assertEqual(audit.facts.entry, "no")
+        self.assertTrue(audit.hold)
+        self.assertFalse(audit.facts.retry_evidence)
+        self.assertEqual([r for r, _, level, why in audit.blocking
+                          if (level, why) == ("fault", "journal loss")], ["v0"])
+        (self.dir/"v0.loss").touch(exist_ok=False)
+        both = setup.reconstruct(self.lock, self.series)
+        self.assertEqual(both.blocking, audit.blocking)
+
+    def test_guard_inhibition_is_not_native_loss(self):
+        from i2.entry import decision
+        self.withheld(missing=("v2",))
+        decision.inhibit(self.dir, s.RUN, "guard", lambda: self.d.ready)
+        audit = self.evidence()
+        self.assertTrue(audit.hold)
+        self.assertNotIn("journal loss", [why for _, _, _, why in audit.blocking])
+
     def test_post(self):
         self.withheld(missing=("v2",))
         g = load(self.dir/"v1.ready")["generations"]["1/session"]

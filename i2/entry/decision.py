@@ -98,7 +98,26 @@ class LauncherLog(Recorder):
         self._run = run
         self._directory = path.parent
         self._tripped = False
+        self._recording = False
+        self._interrupt = None
         super().__init__(path, run, "launcher", **options)
+
+    def interrupt(self, stop):
+        # Guard inhibition already precedes its signal. Do not unwind between
+        # Recorder's sequence allocation and queue admission (or sticky loss).
+        if not self._recording:
+            raise stop
+        self._interrupt = stop
+
+    def put(self, *args, **kwargs):
+        self._recording = True
+        try:
+            return super().put(*args, **kwargs)
+        finally:
+            self._recording = False
+            if self._interrupt is not None:
+                stop, self._interrupt = self._interrupt, None
+                raise stop
 
     def __setattr__(self, name, value):
         if name in ("first_loss", "error") and value is not None and not self._tripped:

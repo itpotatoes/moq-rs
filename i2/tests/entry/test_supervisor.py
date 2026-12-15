@@ -83,12 +83,72 @@ class Attempts(unittest.TestCase):
     def test_crash_setup(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
         f = audit.facts
-        self.assertEqual(f.entry, "no")
+        self.assertEqual(f.entry, "no", (end, audit.blocking))
+        self.assertTrue(f.withheld and audit.journal_intact)
+        self.assertEqual(audit.exits["v1"][1], 3)
+        self.assertTrue((directory/"v1.ready").is_file())
+        self.assertFalse((directory/"release.staged").exists())
         self.assertFalse(f.ordinary_cause)
         self.assertFalse(f.zero_production)
         self.assertIn(("v1", None, "gap", "unsealed participant"), audit.issues.rows)
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.next_action, overall.permitted), ("stop", False))
+
+    def test_crash_exit_interrupted(self):
+        """A guard stop during the v1 exit row must not tear the launcher log."""
+        from unittest.mock import patch
+        from i1 import records
+        from i2.entry import decision
+        run, shape = supervisor.Launcher.run, records.shape
+
+        def interrupt(launcher):
+            def during_put(seq, at, kind, scope, fields):
+                if kind == "exit" and fields["role"] == "v1":
+                    # Same order as guard.stop, at a precise recorder boundary
+                    # after allocating the sequence but before queue admission.
+                    decision.inhibit(launcher.dir, s.RUN, "guard")
+                    signal.raise_signal(signal.SIGTERM)
+                return shape(seq, at, kind, scope, fields)
+
+            with patch.object(records, "shape", during_put):
+                return run(launcher)
+
+        with patch.object(supervisor.Launcher, "run", interrupt):
+            directory, _, _, audit, _ = self.run_attempt({"v1": {"crash_after_ready": True}})
+        self.assertEqual(audit.facts.entry, "no", audit.blocking)
+        self.assertEqual(audit.exits["v1"][1], 3)
+        self.assertTrue(audit.journal_intact and audit.hold and audit.facts.withheld)
+        self.assertFalse(audit.facts.retry_evidence)
+        self.assertEqual(audit.cause, "Stop")
+        self.assertFalse((directory/"release.staged").exists())
+
+    def test_stop_in_recorder_lock_entry(self):
+        """A signal after acquire must not strand the writer on its condition."""
+        import threading
+        from unittest.mock import patch
+        from i2.entry import decision
+        put, enter = supervisor.Launcher.put, threading.Condition.__enter__
+
+        def notify(launcher, kind, **fields):
+            if kind != "exit" or fields["role"] != "v1":
+                return put(launcher, kind, **fields)
+
+            def acquired(cv):
+                result = enter(cv)
+                if cv is launcher.log.cv and threading.current_thread() is threading.main_thread():
+                    # The writer needs this same lock to flush and seal.
+                    decision.inhibit(launcher.dir, s.RUN, "guard")
+                    signal.raise_signal(signal.SIGTERM)
+                return result
+
+            with patch.object(threading.Condition, "__enter__", acquired):
+                return put(launcher, kind, **fields)
+
+        with patch.object(supervisor.Launcher, "put", notify):
+            directory, _, _, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
+        self.assertEqual((end["status"], audit.facts.entry, audit.cause), (1, "no", "Stop"))
+        self.assertTrue(audit.facts.withheld and audit.journal_intact and audit.hold)
+        self.assertFalse((directory/"release.staged").exists())
 
     def test_setup_cause(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"setup_exit": 0, "setup_cause": "bind"}})
@@ -449,19 +509,30 @@ class Launch(unittest.TestCase):
 
     def test_spawn_after_b(self):
         from i1.common import now
-        # Exercise the early launcher even when the durable archive RPC takes
-        # longer than the default lead. All intervals relative to B are real.
+        # Preparation and archive RPC can finish on either side of B. Check
+        # the fixed epoch, the first safety bin and all real process starts.
+        # Use equal shares so the separate extension deadline cannot decide
+        # the spawn test. test_clean_entry still uses full admission.
         epoch = now() + 2_000_000
-        directory, att, d, audit, end = self.run_attempt(B=epoch)
+        directory, att, d, audit, end = self.run_attempt(B=epoch, admission=small)
         self.assertEqual(d.B, epoch)
+        with (directory/"guard.samples").open("rb") as f:
+            sample, _ = json.loads(f.readline())
+        self.assertEqual((sample["scheduled_us"], sample["valid"]), (epoch, True))
         rows = journal(directory)
-        begin = next(r for r in rows if r[2] == "begin")
-        spawns = [r[1] for r in rows if r[2] == "spawn"]
-        self.assertLess(begin[1], d.B, (audit.blocking, audit.cause, end.get("stop")))
-        self.assertTrue(len(spawns) == 5 and all(d.B <= t for t in spawns))
-        self.assertEqual(audit.facts.entry, "yes")
+        begin, = [r for r in rows if r[2] == "begin"]
+        self.assertEqual((begin[4]["B"], begin[4]["t0"]), (epoch, d.t0))
+        spawns = [r for r in rows if r[2] == "spawn"]
+        self.assertEqual([r[4]["role"] for r in spawns], ["relay", "shared", "v0", "v1", "v2"])
+        for seq, at, *_ in spawns:
+            self.assertGreater(seq, begin[0])
+            self.assertGreaterEqual(at, max(epoch, begin[1]))
+        self.assertFalse(any(r[2] == "extend" for r in rows))
+        self.assertEqual(audit.facts.entry, "yes", (audit.blocking, audit.cause, end))
 
     def test_spawn_guard(self):
+        """Drive the early launcher through the last microsecond before B."""
+        from unittest.mock import patch
         series = s.root()
         self.addCleanup(shutil.rmtree, series)
         from i2 import plan
@@ -471,12 +542,27 @@ class Launch(unittest.TestCase):
         directory.mkdir()
         ctx = plan.Context(s.LIFE, s.RUN, B, directory)
         clock = s.Clock(B-1)
+
+        def advance(seconds):
+            clock.t += round(seconds*1_000_000)
+
         launcher = supervisor.Launcher(s.synthetic({}, series)(ctx, 1), timeline.deadlines(s.LIFE, B), series,
-                                       s.command, precheck=s.quota, clock=clock)
-        self.addCleanup(launcher.log.close, B, {})
+                                       s.command, precheck=s.quota, clock=clock, sleep=advance)
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
         with self.assertRaisesRegex(ValueError, "setup"):
             launcher.spawn("relay")
         self.assertEqual(launcher.children, {})
+        starts = []
+
+        def stop_at_spawn(*args, **kwargs):
+            starts.append(clock())
+            raise OSError("intercepted first spawn")
+
+        with patch.object(supervisor.subprocess, "Popen", stop_at_spawn):
+            self.assertEqual(launcher.run(), 1)
+        self.assertEqual(starts, [B])
+        begin, = [r for r in journal(directory) if r[2] == "begin"]
+        self.assertEqual(begin[1], B-1)
 
     def test_prepare_failure(self):
         """A worker that fails synchronous preparation before B still gets the bin at B."""
@@ -760,6 +846,50 @@ class Bootstrap(unittest.TestCase):
             doc = __import__("i1.launch", fromlist=["load"]).load(directory/(role+".reserved"))
             self.assertEqual((doc["role"], doc["budget_B"]), (role, x["budget_B"]))
         self.assertEqual(kw["storage"].reserved, [(r, x["budget_B"]) for r, x in expected.items()])
+
+    def test_bootstrap_sync_lead(self):
+        """Charge 40 ms per WAL flush on a deterministic bootstrap clock."""
+        from unittest.mock import patch
+        from i2 import plan
+        from i2.entry import ledger
+        series, directory = self.series()
+        start = 1_000_000_000
+        clock = s.Clock(start)
+        ctx = plan.Context(s.LIFE, s.RUN, start+live.MARGIN_US, directory)
+        kw = s.bound(series, clock=clock)
+        fsync, pending = os.fsync, []
+
+        def sync(fd):
+            fsync(fd)
+            path = directory/ledger.WAL
+            if path.exists() and os.path.samefile(path, fd):
+                clock.t += 40_000
+                pending.append(ledger.recover(ctx, 1).pending)
+                self.assertFalse(list(directory.glob("*.reserved")))
+
+        with patch.object(os, "fsync", sync):
+            seen, error = self.call(directory, series, **kw)
+        self.assertEqual((len(seen), error), (1, None))
+        self.assertLess(clock(), ctx.launch_us)
+        self.assertEqual(pending, [kw["storage"].pending])
+
+    def test_bootstrap_sync_failure(self):
+        from unittest.mock import patch
+        from i2.entry import ledger
+        series, directory = self.series()
+        kw = s.bound(series)
+        fsync = os.fsync
+
+        def fail(fd):
+            path = directory/ledger.WAL
+            if path.exists() and os.path.samefile(path, fd):
+                raise OSError("initial sync")
+            fsync(fd)
+
+        with patch.object(os, "fsync", fail):
+            self.assertEqual(self.call(directory, series, **kw), ([], "OSError"))
+        self.assertFalse(list(directory.glob("*.reserved")))
+        self.assertIsNone(kw["storage"].sink)
 
     def test_budget_refusal(self):
         from fractions import Fraction

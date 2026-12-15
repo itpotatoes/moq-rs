@@ -98,6 +98,93 @@ class Publication(tr.Base):
             self.assertEqual(notes[-1][1]["missing"], [last])
             self.lock.withhold()
 
+    def extension_owner(self):
+        from i2.entry import ledger, series
+        ctx = self.lock.ctx
+        st = Storage()
+        st.quota(Remaining(), *s.host())
+        docs = live.reserve(st, self.slot, s.RUN, live.admit(self.slot))
+        owner = ledger.Owner(ctx, 1, st, series.release_check(st, st.remaining, s.host),
+                             docs, live.archive_bound(self.slot))
+        self.addCleanup(owner.server.close)
+        self.addCleanup(owner.client.sock.close)
+        prepared = s.synthetic({}, self.series)(ctx, 1)
+        owner.request(dict(op="archive", manifest=prepared.attempt.manifest_sha256,
+                           documents={k: v.hex() for k, v in prepared.documents.items()}))
+        return owner, prepared
+
+    def test_extension_sync_cost(self):
+        """Five real W4 charges plus request writes in the fixed 350 ms."""
+        from i1.common import digest
+        from i2.entry import ledger
+        owner, prepared = self.extension_owner()
+        ctx, st, docs = owner.ctx, owner.storage, owner.docs
+        self.lock = release.Interlock(ctx, prepared.attempt.manifest_sha256, self.d, self.series, self.clock)
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        fsync, synced, accepted = os.fsync, [], []
+
+        def sync(fd):
+            fsync(fd)
+            # Model the serial Python path, not other processes' concurrent IO.
+            self.clock.t += 13_000
+            if os.path.samefile(fd, owner.history.path):
+                lines = owner.history.path.read_bytes().rstrip(b"\0").splitlines(keepends=True)
+                synced.append(digest(lines[-1]))
+
+        def call(op, **fields):
+            result = owner.request(dict(op=op, **fields))
+            self.assertEqual(synced[-1], owner.history.prev)
+            owner.client.sha = st.inventory.hexdigest()
+            return result
+
+        def note(kind, **fields):
+            if kind == "extend":
+                # i1_role/release.rs Participant::extension. The real synced
+                # charge must already replay by the time this role can apply.
+                role = fields["role"]
+                recovered = ledger.recover(ctx, 1, synced[-1])
+                self.assertEqual(recovered.pending[role], docs[role]["media_B"])
+                ack = {k: fields[k] for k in ("ledger", "role", "run", "to_B")}
+                with patch.object(os, "fsync", fsync):
+                    release.atomic(self.dir/(role+".extended"), encode(dict(ack, at=self.clock())))
+            if kind == "acknowledged":
+                accepted.append((fields["role"], fields["accepted_us"]))
+
+        with patch.object(owner.client, "call", call), patch.object(os, "fsync", sync):
+            error = self.refused(lambda: self.lock.commit(
+                refs, lambda _: True, self.log, owner.client.quota,
+                extend=lambda: self.lock.extend(owner.client, docs, note)))
+        self.assertIsNone(error, (self.clock()-self.d.publish_from, accepted))
+        self.assertEqual([role for role, _ in accepted], sorted(docs))
+        self.assertTrue(all(self.d.publish_from <= at <= self.d.publish_to-release.EXTEND_RESERVE_US
+                            for _, at in accepted))
+        self.assertTrue(self.lock.release.is_file())
+
+    def test_partial_extension_stays_unresolved(self):
+        from i2.entry import ledger
+        owner, _ = self.extension_owner()
+        ctx, st, docs = owner.ctx, owner.storage, owner.docs
+        owner.request(dict(op="quota"))
+        extend = st.extend_native
+        role = sorted(docs)[0]
+        amount = docs[role]["media_B"]
+        seq = owner.history.seq
+
+        def interrupted(name, n):
+            with self.assertRaisesRegex(ValueError, "W4 partial"):
+                ledger.recover(ctx, 1)
+            extend(name, n)
+            raise OSError("after charge")
+
+        with patch.object(st, "extend_native", interrupted), self.assertRaisesRegex(OSError, "after charge"):
+            owner.request(dict(op="extend", role=role, amount=amount))
+        self.assertEqual(owner.history.seq, seq+2)  # intent and charge, no completion
+        self.assertEqual(st.pending[role], amount)
+        self.assertFalse((self.dir/(role+".extend")).exists())
+        with self.assertRaisesRegex(ValueError, "W4 partial"):
+            ledger.recover(ctx, 1, owner.history.prev)
+
     def test_last_read_late(self):
         self.timing(0, 1)
 

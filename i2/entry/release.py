@@ -385,7 +385,7 @@ class Interlock:
         return role in self.observed and self.clock() >= integer(when, self.deadlines.t0)
 
 
-def publication(lock, issues):
+def publication(lock, issues, *, native_losses=None):
     """Cross-check inode, directory sync row, observation and every generation.
 
     True proves a publication (even with later revocations). False proves the
@@ -402,7 +402,13 @@ def publication(lock, issues):
     commits = [row for row in events if row[2] == "publish"]
     try:
         with decision.turn(lock.path, lock.ctx.run) as (rows, _):
-            require(not rows or rows[-1]["state"] != "INHIBITED", "inhibited")
+            if rows and rows[-1]["state"] == "INHIBITED":
+                # i1_role/decision.rs trips synchronously. Its gauge can end
+                # before the next poll creates the sticky <role>.loss file.
+                source = rows[-1]["source"]
+                if native_losses is not None and source in lock.roles and source != "proxy":
+                    native_losses.add(source)
+                raise ValueError("inhibited")
             require(bool(rows) == lock.release.exists() and
                     (not rows or len(commits) == 1 and commits[0][1] == rows[0]["at"]), "decision mismatch")
     except (OSError, ValueError, TypeError, KeyError):

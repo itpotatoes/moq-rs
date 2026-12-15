@@ -168,7 +168,8 @@ def reconstruct(lock, series_root, number=None, complete=False):
     d, path, roles = lock.deadlines, lock.path, lock.roles
     run = lock.ctx.run
     issues = Issues()
-    entry = publication(lock, issues)
+    lost = set()
+    entry = publication(lock, issues, native_losses=lost)
     rows = []
     try:
         seal = replay(path/"launcher", run, "launcher", rows.append)
@@ -256,7 +257,7 @@ def reconstruct(lock, series_root, number=None, complete=False):
                 issues.add("proxy", None, "fault", "proxy loss")
             except BAD:
                 issues.add("proxy", None, "gap", "unresolved proxy loss")
-    lost = {p.stem for p in path.glob("*.loss")}
+    lost.update(p.stem for p in path.glob("*.loss"))
     if (path/"proxy.fault").exists():
         lost.add("proxy")
     for role in sorted(lost):
