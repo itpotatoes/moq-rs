@@ -141,6 +141,7 @@ class Durability(tr.Base):
         with patch.object(Path, "read_bytes", vanish):
             self.assertFalse(self.lock.acknowledged(acks))
         first = next(iter(acks))
+        (self.dir/(first+".extend")).chmod(0o600)
         (self.dir/(first+".extend")).write_bytes(b"drift")
         self.assertFalse(self.lock.acknowledged(acks))
         self.clock.t = deadline
@@ -167,6 +168,9 @@ class Durability(tr.Base):
 
     def test_review_dispatch(self):
         from i2.entry import readiness
+        import shutil
+        tmp, _, series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
         args = NS(action="readiness_review", target="row-3", authorization="a"*64, inputs=s.INPUTS)
         bound = runner.Bindings(None, None, replay=lambda *args:(args, {}))
         last = dict(start=1, run=s.RUN, evidence_sha256=s.EVIDENCE)
@@ -174,8 +178,41 @@ class Durability(tr.Base):
         with patch.object(runner, "verified"), patch.object(readiness.Ladder, "ledger", return_value=state), \
                 patch.object(readiness.Ladder, "assess") as assess:
             try:
-                runner.dispatch(args, NS(root=str(self.series), stable_id="1"*64), bound)
+                runner.dispatch(args, series, bound)
             except ValueError:
                 self.fail("review dispatch refused")
         self.assertEqual(assess.call_count, 1)
         self.assertEqual(assess.call_args.args[3][-1], s.EVIDENCE)
+
+    def test_allocation_drift(self):
+        from i2.entry import readiness, series as comparison
+        import shutil
+        from i2.tests.entry import test_series as ts
+        tmp, self.root, self.identity = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        action = comparison.Runner(self.identity)
+        fixture = NS(series=self.identity, root=self.root, inputs=s.INPUTS, n=0)
+        permission, auth = ts.Series.permission(fixture, action)
+        with patch.object(readiness, "adopted", return_value="f"*64), \
+                patch.object(readiness, "storage_check", side_effect=ValueError("open")) as gate, \
+                self.assertRaises(ValueError):
+            ts.Series.step(fixture, action, permission, auth)
+        self.assertEqual(gate.call_count, 0)
+
+    def test_output_overrun(self):
+        from i2.entry import live, supervisor
+        from dataclasses import replace
+        def prepare(ctx, number):
+            item = s.synthetic(series_root=self.series)(ctx, number)
+            return replace(item, documents={"oversize": b"x"*4096})
+        def supervise(directory, deadlines, work, **kw):
+            work()
+        run = "00000000000000a2"
+        with patch.object(supervisor, "run", supervise), patch.object(live, "archive_bound", return_value=4096), \
+                patch.object(ledger.Client, "call", side_effect=ValueError("RPC")) as send, self.assertRaises(ValueError):
+            storage = s.Ledger()
+            storage.quota(Remaining(), *s.host())
+            bound = dict(storage=storage, authorization=s.authorize(self.series, run=run))
+            live.attempt(self.dir.parent/run, s.LIFE, 1, run, prepare=prepare, command=s.command,
+                         series_root=self.series, precheck=s.quota, ports=(), material=lambda: None, **bound)
+        self.assertEqual(send.call_count, 0, "oversized archive entered the storage RPC")

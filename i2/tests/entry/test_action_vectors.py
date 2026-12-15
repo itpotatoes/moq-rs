@@ -189,6 +189,7 @@ class Actions(TestCase):
         self.assertFalse((self.root/"authority"/"consumed"/args.authorization).exists())
 
     def test_unread_usage(self):
+        self.ladder.initialize()
         args = NS(target="row-9", action="readiness_row", attempt=1, authorization="a"*64, inputs=s.INPUTS)
         binding = runner.Bindings(s.command, s.synthetic(), ports=())
         audit = NS(facts=ts.ENTERED, ends={}, spawned={})
