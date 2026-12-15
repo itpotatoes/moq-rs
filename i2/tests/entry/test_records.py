@@ -140,7 +140,7 @@ class Comparison(unittest.TestCase):
         self.assertEqual(overall.entry, "yes")
 
     def test_entered_only(self):
-        for facts in (EntryFacts("no", withheld=True), "yes"):
+        for facts in (EntryFacts("no", withheld=True), EntryFacts("no")):
             with self.subTest(facts), self.assertRaises(ValueError):
                 progression.comparison(self.att, self.out, facts, {scope(): "unknown"})
         other = replace(self.att, run="0"*15+"1")

@@ -230,7 +230,12 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(list(tmp.iterdir()), [])
         path, series, ladder = self.series()
         sha = authority.record(path, grant(action="comparison_step", series_id=series.stable_id, not_after_us=2**63))
-        self.assertEqual(i2_run.main(self.argv(path, sha, action="comparison_step")), 2)
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(i2_run.main(self.argv(path, sha, action="comparison_step")), 2)
+        self.assertIn("not a ladder action", err.getvalue())
 
 
 def digest_of(path):

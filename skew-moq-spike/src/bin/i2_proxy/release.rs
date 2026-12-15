@@ -256,6 +256,8 @@ mod tests {
             &handoff("Ample"), (5, 7), 0xb2).is_err());
         assert!(!d.join("proxy.ready").exists());
         assert!(qualified(&[handoff("Step").as_slice(), b" "].concat(), &plan).is_err());
+        // Golden value shared with i2.entry.release.qualified (test_release.Qualified).
+        assert_eq!(qualified(&handoff("Step"), &plan).unwrap(), 294_332_075_124_466_977);
         let raw = handoff("Step");
         set(T0 - 2_500_000);
         let io = PublishFirst { io: Inert { dir: d.clone(), ends: T0 + 1_000_000 }, dir: d.clone(), done: false };

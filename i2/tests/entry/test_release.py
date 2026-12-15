@@ -378,5 +378,68 @@ class EarlySpawn(Base):
         self.assertFalse(audit.facts.retry_evidence)
 
 
+
+class Qualified(Base):
+    """The proxy's qualified generation names the matching W6 handoff (blocker 2)."""
+    slot = PRESSURE
+
+    def setUp(self):
+        self.series = root()
+        self.addCleanup(shutil.rmtree, self.series)
+        self.dir = self.series/"attempts"/RUN
+        self.dir.mkdir(parents=True)
+        self.clock = Clock(B)
+        self.ctx = plan.Context(self.slot, RUN, B, self.dir)
+        self.d = timeline.deadlines(self.slot, B)
+        self.raw = handoff("I1-pressure")
+        self.lock = Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, self.raw)
+        self.log = Recorder(self.dir/"launcher", RUN, "launcher")
+        self.addCleanup(self.close)
+
+    def test_golden(self):
+        from i2.entry.release import qualified
+        # Same canonical document and value as i2_proxy release::tests::forward_after_release.
+        self.assertEqual(qualified(handoff("Step")), 294_332_075_124_466_977)
+        self.assertRaises(ValueError, qualified, handoff("Step")+b" ")
+
+    def test_ready_names_handoff(self):
+        from i2.entry.release import qualified
+        refs = self.ready_all()
+        self.assertEqual(refs.keys(), set(self.lock.roles))
+        good = qualified(self.raw)
+        self.assertEqual(self.lock.qualified, good)
+        self.assertEqual(load(self.dir/"proxy.ready")["generations"]["qualified"], good)
+        # A proxy whose generation names another document cannot be published.
+        lock = Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, handoff("I1-pressure", "2"))
+        self.assertRaisesRegex(ValueError, "qualified handoff", lock.references)
+        unbound = Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock)
+        self.assertRaisesRegex(ValueError, "qualified handoff", unbound.references)
+        from i2.entry import setup
+        audit = setup.reconstruct(lock, self.series)
+        self.assertIn(("proxy", None, "fault", "invalid readiness"), audit.issues.rows)
+
+    def test_profile(self):
+        for raw in (handoff("Ample"), handoff("I1-pressure", status="failed")):
+            with self.subTest(raw), self.assertRaisesRegex(ValueError, "handoff profile"):
+                Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, raw)
+        life = plan.Context(LIFE, RUN, B, self.dir)
+        with self.assertRaisesRegex(ValueError, "handoff profile"):
+            Interlock(life, MANIFEST, timeline.deadlines(LIFE, B), self.series, self.clock, self.raw)
+
+    def ready_all(self, at=None):
+        from i2.entry.release import qualified
+        self.clock.t = at or self.d.ready
+        for role in self.lock.roles:
+            g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+            if role == "proxy":
+                g["qualified"] = qualified(self.raw)
+            self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
+        return self.lock.references()
+
+
+def handoff(profile, outcome="1", status="handoff"):
+    return encode(dict(version="mv.i2.handoff.2", binding={}, outcome=outcome*64, review="e"*64,
+                       service=dict(profile=profile), event=dict(kind="Suite", profile=profile, status=status)))
+
 if __name__ == "__main__":
     unittest.main()

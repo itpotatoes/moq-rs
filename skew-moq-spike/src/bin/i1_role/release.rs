@@ -615,7 +615,7 @@ mod tests {
     /// The Grant definition, exactly as in this file.
     fn grant_source() -> &'static str {
         let src = include_str!("release.rs");
-        let a = src.find("#[derive(Debug, PartialEq, Eq)]\npub struct Grant").expect("grant definition");
+        let a = src[..src.find("pub struct Grant").expect("grant definition")].rfind("#[derive").expect("derive");
         let b = src.find("pub struct Participant").expect("participant");
         &src[a..b]
     }

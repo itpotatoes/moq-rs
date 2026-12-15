@@ -252,6 +252,12 @@ class Suites(unittest.TestCase):
         self.assertGreater(qualified(raw), 0)
         with patch.object(w6, "verify_stage", side_effect=self.fake(5)):
             self.assertRaises(FileExistsError, self.ladder.handoff, 5, "e"*64, protocol=PROTOCOL)
+        # A changed stored handoff no longer names the journaled document.
+        stored = self.ladder.path/"handoff-I1-pressure.json"
+        stored.chmod(0o600)
+        stored.write_bytes(raw.replace(b"handoff", b"hand0ff"))
+        with self.assertRaisesRegex(ValueError, "handoff document"):
+            self.ladder.handoff_document(c.Profile.PRESSURE)
         # Without the (faked) independent stage replay the handoff refuses.
         self.assertRaisesRegex(ValueError, "independent stage", self.ladder.handoff, 5, "e"*64, protocol=PROTOCOL)
 
@@ -287,6 +293,38 @@ class Suites(unittest.TestCase):
         for r in self.ladder.records():
             if r["kind"] == "result" and r["row"] == 5:
                 self.assertIs(r["banded"], False)
+
+    def test_unreaped_child(self):
+        import subprocess
+        children = []
+
+        def capture(stage, path, deadline):
+            self.capture(stage, path, deadline)
+            if stage == "peak":                      # left running past the suite
+                children.append(subprocess.Popen(["/bin/sleep", "30"]))
+        self.addCleanup(lambda: [(p.kill(), p.wait()) for p in children])
+        self.capture_with = capture
+        sha = self.auth(5)
+        with patch.object(w6, "verify_stage", side_effect=self.fake(5)):
+            self.ladder.suite(5, 1, sha, INPUTS, "00000000000000bb", protocol=PROTOCOL, capture=capture,
+                              safe=lambda: True, ports=(), platform=mock_platform, clock=lambda: next(self.clock))
+        r = self.result(5)
+        outcome_doc, _ = w6.sealed(self.root/"udp"/"I1-pressure"/"1", r["signed"])
+        self.assertEqual((outcome_doc["guard"]["reaped"], outcome_doc["safe"], r["status"]), (False, False, "fail"))
+
+    def test_veto_during_suite(self):
+        def capture(stage, path, deadline):
+            self.capture(stage, path, deadline)
+            if stage == "peak":
+                authority.veto(self.root, "stop the suite", "student")
+        sha = self.auth(5)
+        with patch.object(w6, "verify_stage", side_effect=self.fake(5)):
+            self.ladder.suite(5, 1, sha, INPUTS, "00000000000000cc", protocol=PROTOCOL, capture=capture,
+                              safe=lambda: True, ports=(), platform=mock_platform, clock=lambda: next(self.clock))
+        r = self.result(5)
+        outcome_doc, _ = w6.sealed(self.root/"udp"/"I1-pressure"/"1", r["signed"])
+        self.assertEqual((outcome_doc["guard"]["no_veto"], r["status"]), (False, "fail"))
+        self.assertEqual(self.ladder.state()["next"], ("halt", "veto"))
 
     def test_pending_grants_no_retry(self):
         state, _ = self.run_suite(5, pending=True)
