@@ -80,3 +80,48 @@ class Evidence(TestCase):
                 patch.object(os, "read", side_effect=[b"42 ", b"43 ", b"", b"44 ", b""]), \
                 patch.object(Path, "read_text", return_value="42 (task) S 0 0"):
             self.assertEqual(set(supervisor.descendants(8)), {42, 43, 44})
+
+    def test_guard_log(self):
+        from types import SimpleNamespace
+        (self.path/"guard.samples").touch()
+        with patch.object(os, "setsid"), patch.object(supervisor.ctypes, "CDLL") as libc, \
+                patch.object(supervisor.signal, "signal"), patch.object(supervisor.inherited, "clear"), \
+                patch.object(os, "fork", side_effect=OSError("unexpected worker")) as fork:
+            libc.return_value.prctl.return_value = 0
+            with self.assertRaises(OSError):
+                supervisor.guard(self.path, SimpleNamespace(B=5), None, clock=lambda: 1, ports=())
+        self.assertEqual(fork.call_count, 0)
+
+    def test_snapshot(self):
+        state = readiness.Ledger()
+        with self.assertRaises(ValueError):
+            readiness.storage_snapshot(state)
+        for row in readiness.STORAGE_ROWS:
+            state.results[row] = [dict(entry="yes", storage=s.usage(3, 4), status="pending",
+                                       run=s.RUN, start=1, evidence_sha256=s.EVIDENCE)]
+        try:
+            snapshot = readiness.storage_snapshot(state)
+        except ValueError as exc:
+            self.fail("complete storage evidence rejected: "+str(exc))
+        self.assertEqual([r["row"] for r in snapshot], [9, 10, 11, 12])
+        self.assertTrue(all(r["affected"] == sorted(s.usage()["roles"]) for r in snapshot))
+
+    def test_reserved_work(self):
+        root = self.path.parent
+        self.path.rmdir()
+        class EndOfWork(Exception):
+            pass
+        def supervise(directory, deadlines, work, **kw):
+            work()
+            raise EndOfWork
+        with patch.object(supervisor, "run", supervise), patch.object(ledger.Client, "call") as rpc, \
+                patch.object(supervisor, "Launcher") as launcher, self.assertRaises(EndOfWork):
+            live.attempt(self.path, s.LIFE, 1, s.RUN, prepare=s.synthetic(series_root=root),
+                         command=s.command, series_root=root, precheck=s.quota, ports=(),
+                         material=lambda: None, **s.bound(root))
+        self.assertEqual(rpc.call_args.args, ("archive",))
+        from i1.launch import load
+        reserved = {p.stem: load(p) for p in self.path.glob("*.reserved")}
+        self.assertTrue(reserved)
+        self.assertEqual(launcher.call_args.kwargs["reserved"], reserved)
+        self.assertIsInstance(launcher.call_args.kwargs["storage"], ledger.Client)

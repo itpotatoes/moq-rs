@@ -443,7 +443,7 @@ class Qualified(Base):
         self.assertRaisesRegex(ValueError, "qualified handoff", unbound.references)
         from i2.entry import setup
         audit = setup.reconstruct(lock, self.series)
-        self.assertIn(("proxy", None, "fault", "invalid readiness"), audit.issues.rows)
+        self.assertTrue(("proxy", None, "fault", "invalid readiness") in audit.issues.rows, "foreign handoff")
 
     def test_profile(self):
         from i1.common import decode
