@@ -213,3 +213,164 @@ class Boundaries(tr.Base):
             spent.touch()
             self.assertEqual(i2_run.main(args), 1)
             self.assertEqual(dispatch.call_count, 2)
+
+    def test_invalid_history(self):
+        from i2.entry import freeze
+        path = self.dir/"inventory"
+        pin = immutable(path, dict(version=freeze.VERSION))
+        with self.assertRaises(ValueError):
+            freeze.revalidate(path, pin)
+        st = Storage()
+        ledger.History(self.lock.ctx, 1, st)
+        st.record("intent", action=dict(op="other"))
+        st.record("complete", action=dict(op="other"), result=None)
+        with self.assertRaises(ValueError):
+            ledger.recover(self.lock.ctx, 1)
+
+    def test_release_recovery(self):
+        owner, _ = self.extension_owner()
+        owner.request(dict(op="quota"))
+        for role, doc in sorted(owner.docs.items()):
+            amount = doc["media_B"]
+            if amount > doc["budget_B"]:
+                owner.request(dict(op="extend", role=role, amount=amount))
+        owner.storage.record("settled", roles={})
+        immutable(self.dir/"release.json", dict(quota={"drift":True}))
+        with self.assertRaises(ValueError):
+            ledger.recover(owner.ctx, 1)
+
+    def test_after_exit(self):
+        entered = tr.Entered.entered
+        audit = entered(self, status={"v0":3})
+        self.assertTrue(("v0", None, "fault", "unexplained exit") in audit.blocking)
+        self.assertFalse(audit.facts.zero_production)
+
+    def test_zero_entry(self):
+        with patch.object(tr, "generated", return_value=dict(generated=0)):
+            audit = tr.Entered.entered(self)
+        self.assertTrue(audit.facts.zero_production)
+        self.assertFalse(audit.hold)
+        self.assertEqual(audit.facts.entry, "yes")
+
+    def test_failure_before_ready(self):
+        self.clock.t = self.d.ready-1
+        immutable(self.dir/"v2.arm.2", dict(version="mv.i2.arm.1", role="v2", binding="2/session",
+                                             generation=7, at=self.clock(), run=s.RUN))
+        self.lock.revoke("v2", "2/session", 7)
+        self.clock.t = self.d.ready
+        for role in self.lock.roles:
+            if role != "v2":
+                self.lock.ready(role, dict.fromkeys(tr.keys(self.slot,role),1), [tr.GRANT]*tr.sessions(self.slot, role))
+        self.clock.t += 10
+        self.lock.withhold()
+        for role in self.lock.roles:
+            self.lock.close_generator(role, "setup" if role == "v2" else "withheld", 0)
+        tr.Audit.journal(self,"revoked")
+        self.log.close(self.d.ready+100, {"children":0})
+        tr.Audit.guard(self)
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertTrue(audit.facts.retry_evidence)
+        self.assertNotIn("unproved setup cause", [why for *_, why in audit.blocking])
+
+    def test_withheld_extension(self):
+        immutable(self.dir/"relay.reserved", dict(budget_B=1, media_B=2))
+        rows = [(1,self.clock(),"extend","launcher",dict(role="relay"))]
+        issues = Issues()
+        setup.extensions(self.lock, False, issues, False, rows)
+        self.assertTrue(("relay", None, "gap", "extension withheld") in issues.rows)
+
+    def test_recomputed_failure(self):
+        root = self.series/"failed"
+        root.mkdir()
+        with patch.object(supervisor, "run", return_value=(1,{})), \
+                patch.object(live, "recompute", side_effect=ValueError("missing")), patch.object(live, "retain") as save:
+            with self.assertRaises(ValueError):
+                live.attempt(root/s.RUN, self.slot, 1, s.RUN, prepare=None, command=s.command, series_root=root,
+                             precheck=s.quota, material=lambda:None, ports=(), **s.bound(root))
+            save.assert_called_once()
+            self.assertIsNone(save.call_args.args[2])
+
+    def test_zero_seal(self):
+        from i2.entry import records
+        from i2.tests.entry import test_records
+        self.B = tr.B
+        att, root, path = test_records.Synthetic.make(self)
+        immutable(path/"v0.closed", dict(run=s.RUN, role="v0", at=self.B, released=False, generated=0))
+        def read():
+            return [row.record for row in records.events(att,path,root)[1]
+                    if getattr(row.record, "action", None) == "zero_production"]
+        try:
+            self.assertEqual(len(read()), 1)
+            immutable(path/"v0.end", dict(generated=1))
+            self.assertEqual(len(read()), 0)
+        except (OSError, KeyError, ValueError):
+            self.fail("closed participant could not be reconciled")
+
+    def test_unequal_inputs(self):
+        from i2.entry import readiness
+        state = readiness.Ledger()
+        state.inputs = s.INPUTS
+        row = dict(kind="review", inputs="a"*64, row=3, status="pass", start=1)
+        with patch.object(state, "next", return_value=("review",3)), patch.object(readiness,"check_review"):
+            with self.assertRaises(ValueError):
+                state.apply(row)
+
+    def test_foreign_readback(self):
+        from i2.entry import readiness
+        from i2.tests.entry.test_replay_vectors import Reconstruction
+        from i2.validity import EntryFacts
+        self.path, self.root = self.dir, self.series
+        self.ctx = plan.Context(s.PRESSURE, s.RUN, tr.B, self.path)
+        from i2.entry import timeline
+        self.d = timeline.deadlines(s.PRESSURE, tr.B)
+        self.seal, self.auth = s.INPUTS, s.EVIDENCE
+        self.facts = EntryFacts("yes", reaped=True, possible_release=True)
+        expected = s.handoff(s.PRESSURE.profile)
+        (self.path/"handoff.json").write_bytes(expected)
+        with patch.object(readiness, "series_of", return_value=NS(stable_id=s.INPUTS)), \
+                patch.object(readiness, "Ladder") as ladder:
+            ladder.return_value.handoff_document.return_value = expected
+            Reconstruction.test_primary(self)
+            ladder.return_value.handoff_document.assert_called_once_with(s.PRESSURE.profile)
+
+
+class Shaped(tr.Base):
+    slot = s.PRESSURE
+    setUp, ready_all = tr.Qualified.setUp, tr.Qualified.ready_all
+
+    def test_unstarted_sender(self):
+        from i2.link import capture
+        self.clock.t = self.d.ready+10
+        self.lock.withhold()
+        for role in ("relay","proxy"):
+            self.lock.close_generator(role,"withheld",0)
+        self.log.put(tr.B-1,"begin","launcher",B=tr.B,t0=self.d.t0,manifest=tr.MANIFEST,
+                     slot=self.slot.stable_id,number=1)
+        for i, role in enumerate(("relay","proxy"),1):
+            self.log.put(tr.B+i,"spawn","launcher", role=role, pid=100+i, start=200+i, process=s.RUN)
+        self.log.put(self.d.ready,"never_started","launcher",role="v0")
+        self.log.put(self.d.ready+5,"stop","launcher",error="readiness")
+        for i, role in enumerate(("relay","proxy"),1):
+            self.log.put(self.d.ready+20+i,"exit","launcher",role=role,pid=100+i,start=200+i,
+                         status=0,cpu_us=1,rss_B=1)
+        self.log.close(self.d.ready+100, {"children":0})
+        tr.Audit.guard(self)
+        immutable(self.dir/"proxy.unstarted",dict(version="mv.i2.unstarted.1", run=s.RUN,role="v0",at=self.clock()))
+        doc = dict(granted_sends_after_t0=0,finish=[8,0,self.clock()],arm=dict(inode=8),stop=self.clock())
+        with patch.object(capture,"facts",return_value=doc) as facts:
+            audit = setup.reconstruct(self.lock,self.series)
+            facts.assert_called_once()
+            self.assertFalse(any(why == "proxy capture" for *_,why in audit.blocking))
+
+    def test_entered_proxy(self):
+        from i2.link import capture
+        (self.dir/"handoff.json").write_bytes(self.raw)
+        put = self.log.put
+        def record(at, kind, who, **fields):
+            if kind == "spawn" and fields["role"] == "proxy":
+                fields["process"] = s.RUN
+            return put(at,kind,who,**fields)
+        with patch.object(self.log, "put", record), patch.object(capture,"assemble",return_value=s.EVIDENCE) as assembled:
+            audit = tr.Entered.entered(self)
+            assembled.assert_called_once()
+            self.assertEqual(audit.proxy_sha,s.EVIDENCE)
