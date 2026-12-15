@@ -298,7 +298,8 @@ class Series(unittest.TestCase):
         d = timeline.deadlines(slot, next(r[4]["B"] for r in rows if r[2] == "begin"))
         self.assertEqual(d.B, p.launch_us)
         exits = [r[1] for r in rows if r[2] == "exit"]
-        self.assertEqual(len([r for r in rows if r[2] == "drain"]), 1)
+        self.assertEqual(len([r for r in rows if r[2] == "drain"]), 1,
+                         [(r[2], r[4].get("cause"), r[4].get("reason")) for r in rows])
         self.assertTrue(exits and max(exits) <= d.join, "an exit after the join offset")
 
 

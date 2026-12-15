@@ -25,7 +25,7 @@ from i1.launch import exclusive, immutable, load
 from i2 import cursor, order, schema as c
 from i2.link import protocol as w6_protocol, suite as w6
 from i2.validity import EntryFacts
-from . import authority, freeze, history
+from . import authority, freeze, history, retention
 
 S = c.Slot
 VERSION = "mv.i2.readiness.3"
@@ -486,7 +486,11 @@ class Ladder:
             return [decode(line) for line in f]
 
     def _append(self, doc):
-        cursor.append_pair(self.path/"ledger", encode(doc))
+        from . import series
+        raw = encode(doc)
+        require(series.common_used(self.root)+len(raw)+8192 <= series.CAPS.common, "common ledger cap")
+        cursor.append_pair(self.path/"ledger", raw)
+        require(series.common_used(self.root) <= series.CAPS.common, "common retained cap")
 
     def ledger(self, rows=None):
         path = self.path/"ledger"
@@ -495,6 +499,8 @@ class Ladder:
         require(not path.is_symlink() and path.read_bytes() == b"".join(lines), "history divergence")
         cursor.check_heads(path, lines)
         state = replay(rows, False)
+        from . import series
+        require(series.common_used(self.root) <= series.CAPS.common, "common retained cap")
         history.ladder(self, rows, state)
         return state
 
@@ -518,6 +524,8 @@ class Ladder:
                        review="0"*64, inputs=inputs_sha256, at=clock())
             check_begin(ledger, doc)                    # refuses before the spend
             freeze.candidate(self.root, inputs_sha256)
+            from . import series
+            require(series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common, "common reservation")
 
             def record(grant, at):
                 doc.update(review=grant.review_sha256, at=at)
@@ -558,6 +566,8 @@ class Ladder:
         else:
             require(ledger.inputs in (None, inputs_sha256), "series inputs")
             freeze.candidate(self.root, inputs_sha256)
+        from . import series
+        require(series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common, "common reservation")
         return authority.consume(self.root, authorization_sha256, action="readiness_review",
                                  target=target or f"row-{row}", attempt=attempt, series_id=self.series_id,
                                  inputs_sha256=inputs_sha256)
@@ -646,6 +656,15 @@ class Ladder:
         udp.mkdir(mode=0o700, exist_ok=True)
         g = w6.Grant(udp, c.Attempt(spec.slot, start, run, inputs_sha256), protocol, authorization_sha256,
                      previous, began)
+        supplied_safe = safe
+
+        def safe():
+            try:
+                retention.check(g.path, suite=True)
+                return supplied_safe() and not authority.vetoes(self.root)
+            except (ValueError, OSError):
+                return False
+
         reservations = []
         signed = failure = None
         status, pending, safe_flag = "fail", [], False

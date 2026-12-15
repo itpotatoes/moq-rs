@@ -25,7 +25,7 @@ from i1.records import replay as launcher_rows
 from i2 import plan, schema as c
 from i2.capture import safety
 from i2.replay.evidence import Journal
-from . import authority
+from . import authority, retention
 from .release import VERSION as RELEASE_VERSION
 
 ROLE = "w8.entry"
@@ -281,6 +281,8 @@ def write(attempt, directory, series_root, *, authorization=None, facts=None):
 
 def persist(directory, role, journal):
     require(journal.seal.verify(journal.rows), "derivative sequence")
+    retention.check(directory, reserve=((role+".rows", sum(len(e.journal_row()) for e in journal.rows)),
+                                        (role+".seal", len(journal.seal.dumps()))))
     with (directory/(role+".rows")).open("xb") as f:
         for event in journal.rows:
             f.write(event.journal_row())
@@ -291,6 +293,7 @@ def persist(directory, role, journal):
         f.flush()
         os.fsync(f.fileno())
     sync(directory)
+    retention.check(directory)
 
 
 def read(attempt, directory, seal_sha256=None, *, role=ROLE):

@@ -963,7 +963,9 @@ class Drain(unittest.TestCase):
             self.assertLess(exits["proxy"][0], drains[0][1], "drain while the proxy lived")
         self.assertTrue(all(at <= d.join for at, _ in exits.values()), "an exit after the join offset")
         self.assertEqual([r for r in rows if r[2] == "late_join"], [])
-        self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", False, True))
+        self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", "proxy" in exits, True))
+        if "proxy" in exits:
+            self.assertEqual([x[3] for x in audit.blocking], ["proxy capture"])
 
     def test_lifecycle(self):
         seen = self.observe(s.LIFE)

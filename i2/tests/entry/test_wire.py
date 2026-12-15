@@ -3,7 +3,7 @@ import os
 import shutil
 import unittest
 
-from i1.common import encode
+from i1.common import decode, digest, encode
 from i2 import order, plan
 from i2.entry import channels, decision, release, supervisor, timeline
 from i2.tests.entry import support as s
@@ -35,6 +35,14 @@ def examples(root):
     s.empty_journal(root, "v0", "00000000000000c1", 4 << 20, B+18_850_000)
     files["v0.seal"] = (root/"v0"/"seal").read_bytes()
     files["v0.completion"] = (root/"v0.completion").read_bytes()
+    # i2_glue::tests::w8_b02_failed_completion, durable failure, not success.
+    seal = decode(files["v0.seal"])[0]
+    seal.update(through=B+18000000, reserved_B=2 << 20, attempted={"bad": 1}, lost=1,
+                first_loss=[1, None, "v0", "quota or schema"], earliest_loss_us=0, status="failed")
+    files["failed.seal"] = encode([seal, digest(encode(seal))])
+    files["failed.completion"] = encode(dict(decode(files["v0.completion"]), at=seal["through"],
+        reserved_B=seal["reserved_B"], seal_sha256=digest(files["failed.seal"])))
+    files["relay.end"] = encode(dict(at=B+37000001, generated=0, released=True, role="relay", run=run))
     for name in ("pre", "post"):
         directory = root/name
         directory.mkdir()
@@ -74,6 +82,15 @@ def generation_examples():
         indices=dict(picture=420, tick=1260))])
     rows["terminal.row"] = encode([2, 25000000, "i2_accept_stop", "relay", dict(actual=25000000,
         cause="closed", closed_observed=True, connection=0, peer=47801, session=1)])
+    report = decode(rows["picture.row"])
+    report[0], report[3], report[4]["dispatch_seq"] = 420, "v0", 420
+    report[4]["schedule"]["key"].update(viewer=0, media="report")
+    rows["report.row"] = encode(report)
+    for reason in ("returned", "error"):
+        close = decode(rows["schedule.row"])
+        close[0], close[3] = 421, "v0"
+        close[4].update(dispatch_seq=421, indices={"report": 420}, reason=reason)
+        rows["viewer-"+reason+".row"] = encode(close)
     return rows
 
 

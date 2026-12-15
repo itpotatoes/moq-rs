@@ -16,6 +16,7 @@ import os
 import select
 import signal
 import sys
+import time
 
 from i1.common import decode, digest, encode, integer, now, require
 from i1 import guard as inherited
@@ -181,9 +182,9 @@ def budget(slot):
     export = EXPORT_ROW_B*(samples+ceil(samples/32)+16+6*len(roles))
     files = len(plan.topology(slot))+4     # projections, opportunities, truth, master and the record
     # Per role the reservation row and an allowance for a later settlement
-    # (W4 finish_native, not called by W8: an empty payload block and its row);
+    # (W4 finish_native charges the ledger only), plus the durable WAL;
     # per archive file its payload rounding and its row.
-    blocks = BLOCK_B*(3*len(roles)+2*files)
+    blocks = ledger.LIMIT+BLOCK_B*(3*len(roles)+2*files)
     common = dict(launcher=LIMITS["launcher"], guard=LIMITS["guard"],
                   proxy=LIMITS["proxy"] if "proxy" in plan.topology(slot) else 0,
                   seal=RESERVE, export=export)
@@ -378,6 +379,8 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     failure = supervisor.channels.FailurePipe(directory) if handoff else None
 
     def work():
+        while (left := d.B-clock()) > 0:
+            time.sleep(min(.05, left/1_000_000))
         prepared = prepare(ctx, number)
         require(prepared.context == ctx and prepared.attempt.number == number, "prepared identity")
         # The retained private inputs stay inside the bound the setup share reserved.
@@ -417,6 +420,11 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     except setup.BAD:
         audit.issues.add("launcher", None, "gap", "W4 settlement")
         storage.failed = True
+    from . import retention
+    try:
+        retention.check(directory, caps=storage.caps)
+    except (ValueError, OSError):
+        audit.issues.add("guard", None, "fault", "retained cap")
     if audit.hold:
         from dataclasses import replace
         audit.facts = replace(audit.facts, ordinary_cause=False)

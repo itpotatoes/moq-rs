@@ -2,14 +2,15 @@
 from collections import defaultdict
 from dataclasses import asdict, dataclass, replace
 
-from i1.common import digest, encode, require
-from i1.launch import immutable, load
+from i1.common import digest, encode, now, require
+import os
+from i1.launch import load, sync
 from i2 import integration, plan, schema as c
 from i2.analysis.adapter import Projection
 from i2.capture.integrate import Capture, Native
 from i2.replay import Inputs
 from i2.validity import FAMILIES, Predicate, reduce_attempt, scope
-from . import coverage, ledger, progression, records, release, setup, timeline
+from . import coverage, ledger, progression, records, release, retention, setup, timeline
 
 ROLE = progression.REVIEW
 FILE = ROLE+".json"
@@ -207,7 +208,7 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
         recommendations = {k: replace(x, checks=(*x.checks, v.terminal)) for k, x in recommendations.items()}
     d = progression.overall(attempt, recommendations, facts)
     header = c.Header.for_attempt(attempt, ROLE)
-    at = v.span.records[0]["horizon_us"] if v.span.records else 0
+    at = now()
     events = [c.Event(header, i, at, "W5", x) for i, x in enumerate((*v.checks, *v.additions), 1)]
     journal = records.seal(header, events)
     records.persist(path, ROLE, journal)
@@ -218,5 +219,13 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
                   seal=journal.seal_sha256, exercises=v.exercises, outcomes=v.outcomes, coverage=v.span.records,
                   actual_media_us=v.span.elapsed_us, deviations=v.deviations, scoped=scoped, aggregate=d.as_dict(),
                   aggregate_sha256=digest(d.dumps()), terminal=v.terminal.as_dict() if v.terminal else None)
-    sha = immutable(path/FILE, report)
+    raw = encode(report)
+    retention.check(path, reserve=((FILE, len(raw)),))
+    with (path/FILE).open("xb") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+    sync(path)
+    retention.check(path)
+    sha = digest(raw)
     return recommendations, d, v.span, v.terminal, sha

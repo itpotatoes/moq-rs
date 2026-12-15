@@ -4,7 +4,7 @@ import os
 import select
 import socket
 
-from i1.common import decode, digest, encode, integer, require
+from i1.common import decode, digest, encode, integer, now, require
 from i1.launch import immutable, load, sync
 from i2 import plan, schema as c
 from i2.capture.storage import Caps, Remaining, Storage, native
@@ -168,7 +168,10 @@ class Owner:
             sock.settimeout(2)
             with sock.makefile("rb") as reader:
                 for _ in range(len(self.docs)+2):
-                    if not select.select([sock], [], [], 21)[0]:
+                    # A reviewed comparison B may be well ahead of the guard.
+                    # Idle waiting before B does not consume the setup RPC window.
+                    wait = 21+max(0, self.ctx.launch_us-now())/1_000_000
+                    if not select.select([sock], [], [], wait)[0]:
                         return
                     line = reader.readline(self.bound*2+4096)
                     if not line:
