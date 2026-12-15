@@ -237,5 +237,36 @@ class Conflict(unittest.TestCase):
         self.assertFalse(directory.exists())
 
 
+
+class Projection(unittest.TestCase):
+    """Real W1 projections against the fields V/release.rs and X/release.rs check."""
+    def test_rust_descriptor_fields(self):
+        from i1.common import decode, digest
+        from i2 import plan
+        from i2.entry import timeline
+        B = 5_000_000_000
+        for slot in (s.LIFE, s.PRESSURE, s.FULL, s.SUB):
+            ctx = plan.Context(slot, s.RUN, B, Path("/nonexistent")/s.RUN)
+            prepared = plan.prepare(ctx, 1, "11"*32, "22"*32, ["i2_run.py"])
+            d = timeline.deadlines(slot, B)
+            for role in plan.topology(slot):
+                raw = prepared.documents[role+".json"]
+                doc = decode(raw)
+                cid = doc.pop("config_id")
+                self.assertEqual(cid, digest(encode(doc)))
+                self.assertEqual((doc["schema"], doc["clock"], doc["role"], doc["run"], doc["kind"], doc["t0_us"]),
+                                 ("mv.i2.1", "CLOCK_MONOTONIC", role, s.RUN, str(slot.fixture), d.t0))
+                self.assertEqual(doc["limits"]["watchdog_us"], d.watchdog-d.t0)
+                self.assertEqual(doc["release_path"], str(ctx.directory/"release.json"))
+                if role == "proxy":
+                    self.assertEqual((doc["profile"], doc["server"], doc["client"], doc["ports"]["proxy"]),
+                                     (str(slot.profile), 47800, 47802, 47805))
+                argv = supervisor.descriptor(["bin"], role, ctx, d, 5, digest(raw),
+                                             prepared.attempt.manifest_sha256, 6 if role == "relay" else -1)
+                self.assertEqual(argv[1:], ["--i2", role, s.RUN, str(slot.fixture), str(d.t0), "5", digest(raw),
+                                            prepared.attempt.manifest_sha256, "6" if role == "relay" else "-1",
+                                            str(d.watchdog)])
+
+
 if __name__ == "__main__":
     unittest.main()
