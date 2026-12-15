@@ -28,7 +28,7 @@ class Attempted(unittest.TestCase):
         directory.parent.mkdir()
         cls.att, cls.d, cls.audit, cls.end = live.attempt(
             directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, cls.series), command=s.command,
-            series_root=cls.series, precheck=s.quota, ports=())
+            series_root=cls.series, precheck=s.quota, ports=(), **s.bound(cls.series))
         cls.dir = directory
         cls.time = plan.Context(s.LIFE, s.RUN, cls.d.B, directory).timeline
 
@@ -47,7 +47,7 @@ class Attempted(unittest.TestCase):
         self.assertTrue(self.end["clean"])
         journal, copy = self.journal()
         self.assertEqual(records.read(self.att, copy), journal)
-        self.assertRaises(FileExistsError, records.write, self.att, copy, self.series)
+        self.assertRaises(records.ExportGap, records.write, self.att, copy, self.series)
         rows = [e.record for e in journal.rows]
         actions = [r.action for r in rows if isinstance(r, c.Entry)]
         roles = {"relay", "shared", "v0", "v1", "v2"}
@@ -146,6 +146,120 @@ class Comparison(unittest.TestCase):
         other = replace(self.att, run="0"*15+"1")
         with self.assertRaisesRegex(ValueError, "replayed attempt"):
             progression.comparison(other, self.out, EntryFacts("yes"), {scope(): "unknown"})
+
+
+class Synthetic(unittest.TestCase):
+    """LD F14-F16 on synthetic primary evidence: in-memory clock, no participant."""
+    B = 10**9
+
+    def make(self, manifest=None, bins=(0, 1, 2), unsafe=None):
+        from i1.records import Recorder
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        att = c.Attempt(s.LIFE, 1, s.RUN, "a"*64)
+        path = tmp/s.RUN
+        path.mkdir()
+        log = Recorder(path/"launcher", s.RUN, "launcher")
+        log.put(self.B, "begin", "launcher", B=self.B, t0=self.B+20_000_000, manifest=manifest or att.manifest_sha256,
+                slot=s.LIFE.stable_id, number=1)
+        log.put(self.B+1, "spawn", "launcher", role="v0", pid=11, start=1, argv="0"*64)
+        log.close(self.B+250_000, {})
+        (path/"guard.end").write_bytes(encode(dict(B=self.B, end=self.B+250_000, reaped=[], clean=True, sampler=True,
+                                                   stop=None, reason="exit", status=0)))
+        lines = []
+        for n in bins:
+            due = self.B+n*100_000
+            row = dict(actual_us=due, skipped=0, slip_us=0, end_us=due+7, first_missing_us=None, loss=n == unsafe,
+                       processes={"guard": dict(pid=1, start=1, threads=1, cpu_us=1, peak_B=16, rss_B=16)},
+                       roster={"guard": [1, 1]}, output_B=0, free_B=10**12, available_B=10**10, load_milli=0,
+                       tasks=1, task_peak=1, queue_peak_B=0)
+            lines.append(encode([c.Sample("safety", due, None, True, digest(encode(row)), None).as_dict(), row]))
+        (path/"guard.samples").write_bytes(b"".join(lines))
+        return att, tmp, path
+
+    def attested(self, journal):
+        return [e for e in journal.rows if isinstance(e.record, c.Entry) and e.record.participant == "safety"]
+
+    def exposure(self, journal):
+        (x,) = [e.record for e in journal.rows if isinstance(e.record, c.Exposure)]
+        return x
+
+    def test_truncated_series_not_attested(self):
+        att, tmp, path = self.make()
+        self.assertEqual(len(self.attested(records.write(att, path, tmp))), 1)
+        att, tmp, path = self.make(bins=(0,))
+        self.assertEqual(self.attested(records.write(att, path, tmp)), [], "a truncated safety series was attested")
+
+    def test_recomputed_validity(self):
+        att, tmp, path = self.make(unsafe=1)
+        self.assertEqual(self.attested(records.write(att, path, tmp)), [], "an unsafe row claiming validity was attested")
+
+    def test_foreign_launch_intent(self):
+        att, tmp, path = self.make(manifest="b"*64)
+        with self.assertRaises(ValueError, msg="records certified another start"):
+            records.write(att, path, tmp)
+
+    def test_foreign_authorization(self):
+        """Lifecycle A try 1 with row 3's try-2 authorization (another try)."""
+        from i2.entry import authority
+        att, tmp, path = self.make()
+        a = authority.Authorization("readiness_row", "aa"*32, "row-3", 2, "ee"*32, "bb"*32, "student", 0, 2**63)
+        sha = authority.record(tmp, a)
+        authority.consume(tmp, sha, action=a.action, target=a.target, attempt=2, series_id="aa"*32,
+                          inputs_sha256="ee"*32)
+        with self.assertRaises(ValueError, msg="records certified another try's authorization"):
+            records.write(att, path, tmp, authorization=sha)
+
+    def test_foreign_row_authorization(self):
+        """Lifecycle A try 1 with row 4's try-1 authorization (another slot)."""
+        from i2.entry import authority
+        att, tmp, path = self.make()
+        a = authority.Authorization("readiness_row", "aa"*32, "row-4", 1, "ee"*32, "bb"*32, "student", 0, 2**63)
+        sha = authority.record(tmp, a)
+        authority.consume(tmp, sha, action=a.action, target=a.target, attempt=1, series_id="aa"*32,
+                          inputs_sha256="ee"*32)
+        with self.assertRaises(ValueError, msg="records certified another slot's authorization"):
+            records.write(att, path, tmp, authorization=sha)
+
+    def test_wrong_close(self):
+        att, tmp, path = self.make()
+        (path/"v0.closed").write_bytes(encode(dict(at=self.B+2, run="9"*16, role="v1", generated=4, released=True)))
+        journal = records.write(att, path, tmp)
+        self.assertNotEqual(self.exposure(journal).production, "no", "a foreign seal proved zero production")
+        self.assertFalse([e for e in journal.rows if isinstance(e.record, c.Entry)
+                          and e.record.action == "zero_production"])
+
+    def test_prior_end(self):
+        att, tmp, path = self.make()
+        (path/"release.json").write_bytes(encode(dict(id="7"*64)))
+        (path/"v0.end").write_bytes(encode(dict(run=s.RUN, role="v0", released=True, generated=10)))
+        journal = records.write(att, path, tmp)
+        self.assertNotEqual(self.exposure(journal).production, "yes", "unproved production certified")
+
+    def test_foreign_end(self):
+        from i2.entry.release import VERSION
+        att, tmp, path = self.make()
+        body = dict(run=s.RUN, t0=self.B+20_000_000, manifest=att.manifest_sha256, version=VERSION, ready={},
+                    at=self.B+18_500_000, quota={})
+        (path/"release.json").write_bytes(encode(dict(body, id=digest(encode(body)))))
+        (path/"v0.end").write_bytes(encode(dict(run="9"*16, role="v1", released=True, generated=10)))
+        journal = records.write(att, path, tmp)
+        self.assertNotEqual(self.exposure(journal).production, "yes", "a foreign end record certified production")
+
+    def test_failed_export_keeps_entry(self):
+        att, tmp, path = self.make(manifest="b"*64)
+        facts = EntryFacts("yes", reaped=True)
+        with self.assertRaises(Exception) as caught:
+            records.write(att, path, tmp, facts=facts)
+        self.assertEqual(getattr(caught.exception, "entry", None), "yes", "a failed export erased the entry fact")
+        self.assertTrue((path/records.FACTS).is_file(), "the entry fact was not made durable before the export")
+        self.assertEqual(records.load(path/records.FACTS)["entry"], "yes")
+
+    def test_seal_digest(self):
+        att, tmp, path = self.make()
+        journal = records.write(att, path, tmp)
+        self.assertEqual(records.read(att, path, journal.seal_sha256), journal)
+        self.assertRaisesRegex(ValueError, "derivative seal digest", records.read, att, path, "0"*64)
 
 
 if __name__ == "__main__":

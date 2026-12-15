@@ -47,9 +47,10 @@ class Attempts(unittest.TestCase):
         def prepare(ctx, number):
             time.sleep(delay)
             return base(ctx, number)
-        att, d, audit, end = live.attempt(directory, slot, kwargs.pop("number", 1), s.RUN, prepare=prepare,
+        number = kwargs.pop("number", 1)
+        att, d, audit, end = live.attempt(directory, slot, number, s.RUN, prepare=prepare,
                                           command=s.command, series_root=series, precheck=s.quota,
-                                          ports=(), **kwargs)
+                                          ports=(), **s.bound(series, number, **kwargs))
         return directory, att, d, audit, end
 
     def test_clean_entry(self):
@@ -159,7 +160,7 @@ class Attempts(unittest.TestCase):
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
                                           command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          gauge=Lossy(directory))
+                                          **s.bound(series, gauge=Lossy(directory)))
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(end["stop"]["due"] == d.B+500_000)
         self.assertTrue((directory/"safety-stop.json").exists())
@@ -185,7 +186,7 @@ class Attempts(unittest.TestCase):
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
                                           command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          gauge=Late(directory))
+                                          **s.bound(series, gauge=Late(directory)))
         rows = journal(directory)
         terms = [r[1] for r in rows if r[2] == "signal" and r[4]["sig"] == int(signal.SIGTERM)]
         self.assertTrue(terms and all(t < d.t0 for t in terms))
@@ -216,24 +217,26 @@ class Gauges(unittest.TestCase):
     def test_journals(self):
         tmp = s.root()
         self.addCleanup(shutil.rmtree, tmp)
-        self.assertEqual(supervisor.journals(tmp), (False, 0, False))
-        (tmp/"v0.gauge").write_text(json.dumps(dict(role="v0", peak_B=supervisor.QUEUE_B, high=32768, lost=False)))
-        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=5, high=1, lost=False)))
+        from i1.common import now
+        at = now()
+        self.assertEqual(supervisor.journals(tmp, lambda: at), (False, 0, False, []))
+        (tmp/"v0.gauge").write_text(json.dumps(dict(role="v0", peak_B=supervisor.QUEUE_B, high=32768, lost=False, at=at)))
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=5, high=1, lost=False, at=at)))
         (tmp/".v2.gauge").write_text("partial")          # a writer's temporary file is not read
-        self.assertEqual(supervisor.journals(tmp), (False, supervisor.QUEUE_B+5, False))
-        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=supervisor.QUEUE_B+1, high=1, lost=False)))
-        self.assertEqual(supervisor.journals(tmp)[2], True)
-        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=32769, lost=False)))
-        self.assertEqual(supervisor.journals(tmp)[2], True)
-        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v2", peak_B=1, high=1, lost=False)))
-        self.assertEqual(supervisor.journals(tmp)[2], True)        # misnamed: unsafe
+        self.assertEqual(supervisor.journals(tmp, lambda: at), (False, supervisor.QUEUE_B+5, False, []))
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=supervisor.QUEUE_B+1, high=1, lost=False, at=at)))
+        self.assertEqual(supervisor.journals(tmp, lambda: at)[2], True)
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=32769, lost=False, at=at)))
+        self.assertEqual(supervisor.journals(tmp, lambda: at)[2], True)
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v2", peak_B=1, high=1, lost=False, at=at)))
+        self.assertEqual(supervisor.journals(tmp, lambda: at)[2], True)        # misnamed: unsafe
         (tmp/"v1.gauge").write_text("{")
-        self.assertEqual(supervisor.journals(tmp)[2], True)        # malformed: unsafe
-        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=1, lost=True)))
-        self.assertEqual(supervisor.journals(tmp)[:1], (True,))
+        self.assertEqual(supervisor.journals(tmp, lambda: at)[2], True)        # malformed: unsafe
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=1, lost=True, at=at)))
+        self.assertEqual(supervisor.journals(tmp, lambda: at)[:1], (True,))
         (tmp/"v1.gauge").unlink()
         (tmp/"proxy.loss").touch()
-        self.assertEqual(supervisor.journals(tmp), (True, supervisor.QUEUE_B, False))
+        self.assertEqual(supervisor.journals(tmp, lambda: at), (True, supervisor.QUEUE_B, False, []))
         g = supervisor.Gauge(tmp).read()
         self.assertEqual((g["loss"], g["journal_loss"], g["queue_over"], g["queue_peak_B"]),
                          (True, True, False, supervisor.QUEUE_B))
@@ -244,7 +247,8 @@ class Gauges(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(behavior, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=())
+                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
+                                          **s.bound(series))
         rows = journal(directory)
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(d.B <= end["stop"]["due"] < d.publish_from)
@@ -342,15 +346,13 @@ class Paths(unittest.TestCase):
         self.assertTrue(end["clean"])
 
     def test_proxy_handoff_required(self):
-        series = s.root()
-        self.addCleanup(shutil.rmtree, series)
-        directory = series/"attempts"/s.RUN
-        directory.parent.mkdir()
+        """A proxy topology without its qualified handoff, or a direct one with a
+        handoff, never reaches supervision even with a spent authorization."""
         for slot, given in ((s.PRESSURE, None), (s.LIFE, handoff("Ample"))):
-            with self.subTest(slot.fixture), self.assertRaisesRegex(ValueError, "qualified handoff"):
-                live.attempt(directory, slot, 1, s.RUN, prepare=s.synthetic({}, series), command=s.command,
-                             series_root=series, precheck=s.quota, ports=(), handoff=given)
-            self.assertFalse(directory.exists())
+            series, directory = Bootstrap.series(self)
+            seen, error = Bootstrap.call(self, directory, series, slot=slot, handoff=given, **s.bound(series))
+            with self.subTest(slot.fixture):
+                self.assertEqual((seen, directory.exists()), ([], False), "supervised without the matching handoff")
 
 
 class Tls(unittest.TestCase):
@@ -487,16 +489,349 @@ class Launch(unittest.TestCase):
         base, me = s.synthetic({}, series), os.getpid()
 
         def prepare(ctx, number):
-            if os.getpid() != me:
+            # The sampled worker fails; the audit's bounded recomputation succeeds.
+            if os.getpid() != me and not (series/"failed-once").exists():
+                (series/"failed-once").touch()
                 raise ValueError("preparation")
             return base(ctx, number)
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command,
-                                          series_root=series, precheck=s.quota, ports=())
+                                          series_root=series, precheck=s.quota, ports=(), **s.bound(series))
         rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
         self.assertTrue(end["sampler"] is True and end["stop"] is None)
         self.assertEqual([r[0]["scheduled_us"]-d.B for r in rows], [0])
         self.assertEqual((end["reason"], end["status"]), ("exit", 125))
         self.assertFalse(audit.spawned)
+
+
+class Sentinel(Exception):
+    """Raised by an intercepted guard: nothing past this point runs."""
+
+
+def intercepted(seen):
+    def run(directory, d, work, **kw):
+        seen.append(dict(directory=directory, reserved=sorted(p.name for p in directory.glob("*.reserved")),
+                         vetoed=kw.get("vetoed")))
+        raise Sentinel()
+    return run
+
+
+class Guarded(unittest.TestCase):
+    """PY F1, F3 and the guard's veto stop: no child unsupervised, every child reaped and recorded."""
+    def directory(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        directory.mkdir()
+        return directory
+
+    def test_log_open_failure_leaves_no_worker(self):
+        from i1.common import now
+        from i2.entry import timeline
+        directory = self.directory()
+        (directory/"guard.samples").touch()          # exclusive creation of the sample log fails
+
+        def inert():
+            time.sleep(.2)
+            (directory/"worker-finished").touch()
+            return 0
+        code, end = supervisor.run(directory, timeline.deadlines(s.LIFE, now()+live.MARGIN_US), inert, ports=())
+        time.sleep(.6)
+        self.assertFalse((directory/"worker-finished").exists(), "a worker ran without its guard")
+        self.assertEqual((code, end), (125, None))
+
+    def test_guard_fault_reaps_worker(self):
+        from i1.common import now
+        from i2.entry import timeline
+        directory = self.directory()
+
+        def inert():
+            time.sleep(.5)
+            (directory/"worker-finished").touch()
+            return 0
+
+        def broken():
+            raise RuntimeError("veto folder")
+        code, end = supervisor.run(directory, timeline.deadlines(s.LIFE, now()+live.MARGIN_US), inert, ports=(),
+                                   vetoed=broken)
+        time.sleep(1)
+        self.assertFalse((directory/"worker-finished").exists(), "the worker outlived a guard fault")
+        self.assertIsNotNone(end, "a guard fault left no sealed end record")
+        self.assertEqual((end["fault"], end["clean"], end["status"]), ("RuntimeError", False, -int(signal.SIGKILL)))
+
+    def test_veto_stops_attempt(self):
+        from i1.common import now
+        from i2.entry import timeline
+        directory = self.directory()
+        armed = now()+live.MARGIN_US+300_000
+
+        def inert():
+            time.sleep(3)
+            (directory/"worker-finished").touch()
+            return 0
+        code, end = supervisor.run(directory, timeline.deadlines(s.LIFE, now()+live.MARGIN_US), inert, ports=(),
+                                   vetoed=lambda: now() >= armed)
+        self.assertEqual((end["stop"] or {}).get("reason"), "veto", "a recorded veto did not stop the attempt")
+        self.assertEqual(end["status"], -int(signal.SIGTERM))
+        self.assertFalse((directory/"worker-finished").exists())
+
+    def test_unsampled_child_in_inventory(self):
+        from i1.records import Recorder
+        from i2.capture import safety
+        directory = self.directory()
+        log = Recorder(directory/"launcher", s.RUN, "launcher")
+        log.put(1, "spawn", "launcher", role="relay", pid=12345, start=25, argv="0"*64)
+        log.put(2, "exit", "launcher", role="relay", pid=12345, start=25, status=0, cpu_us=1, rss_B=4*2**30+1)
+        log.close(3, {"children": 0})
+        spawned, reaped = supervisor.exits(directory, 999, [], {})
+        self.assertIn("p12345", spawned, "a child born and reaped between samples left the inventory")
+        self.assertRaises(ValueError, safety.exits, {}, reaped, spawned)
+
+
+class Fds(unittest.TestCase):
+    """PY F2 and F18: a failed TLS helper or spawn leaves no descriptor and one inventory record."""
+    def launcher(self):
+        from i2 import plan
+        from i2.entry import timeline
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        B = 7_000_000_000
+        directory = series/s.RUN
+        directory.mkdir()
+        ctx = plan.Context(s.LIFE, s.RUN, B, directory)
+        return directory, B, ctx
+
+    def test_tls_failure_closes_projection(self):
+        from i2.entry import timeline
+        directory, B, ctx = self.launcher()
+
+        def broken(cert, key, timeout):
+            raise OSError("openssl")
+        obj = supervisor.Launcher(s.synthetic({}, directory.parent)(ctx, 1), timeline.deadlines(s.LIFE, B),
+                                  directory.parent, s.command, precheck=s.quota, clock=s.Clock(B),
+                                  material=live.tls_material(directory, broken))
+        self.addCleanup(obj.log.close, B, {})
+        before = set(os.listdir("/proc/self/fd"))
+        self.assertRaises(OSError, obj.spawn, "relay")
+        self.assertEqual(set(os.listdir("/proc/self/fd"))-before, set(), "a projection descriptor leaked")
+
+    def test_spawn_failure_inventory(self):
+        from unittest import mock
+        from i2.entry import timeline
+        directory, B, ctx = self.launcher()
+        obj = supervisor.Launcher(s.synthetic({}, directory.parent)(ctx, 1), timeline.deadlines(s.LIFE, B),
+                                  directory.parent, s.command, precheck=s.quota, clock=s.Clock(B),
+                                  material=lambda: -1)
+        old = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, old)
+
+        def refused(*args, **kw):
+            raise OSError(11, "injected resource failure")
+        with mock.patch.object(supervisor.subprocess, "Popen", refused):
+            self.assertEqual(obj.run(), 1)
+        rows = journal(directory)
+        self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn_failed"], ["relay"])
+        self.assertEqual([r[4]["role"] for r in rows if r[2] == "never_started"], ["shared", "v0", "v1", "v2"],
+                         "a failed spawn also recorded as never started")
+
+
+class Freshness(unittest.TestCase):
+    """PY F4 and F5: absent or stale gauges and the Q13 caps fail the safety row."""
+    def test_absent_and_stale_gauge(self):
+        from i1.common import now
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp/"relay.ready").write_bytes(encode(dict(role="relay", at=now())))
+        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "a ready relay without a gauge looked healthy")
+        (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False,
+                                                       at=now()-20_000_000)))
+        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "a 20 s old gauge looked healthy")
+        (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False, at=now())))
+        row = supervisor.Gauge(tmp).read()
+        self.assertEqual((row["loss"], row["gauge_stale"]), (False, []))
+        (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False,
+                                                       at=now()-20_000_000)))
+        (tmp/"relay.end").write_bytes(b"{}")      # a finished role need not keep its gauge fresh
+        self.assertFalse(supervisor.Gauge(tmp).read()["loss"])
+
+    def test_storage_caps(self):
+        from i2.capture.storage import Caps
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        with (tmp/"sparse").open("wb") as f:
+            f.truncate(Caps().setup+1)
+        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "setup attempt over its Q13 cap looked healthy")
+        (tmp/"release.staged").write_bytes(b"{}")
+        self.assertFalse(supervisor.Gauge(tmp).read()["loss"])
+        with (tmp/"sparse").open("r+b") as f:
+            f.truncate(Caps().media+1)
+        row = supervisor.Gauge(tmp).read()
+        self.assertTrue(row["loss"], "media attempt over its Q13 cap looked healthy")
+        self.assertEqual((row["storage_over"], row["storage_cap_B"]), (True, Caps().media))
+
+
+class Bootstrap(unittest.TestCase):
+    """PY F13, F14 and LD F11: proof, reservation and directory before anything runs."""
+    def series(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        (series/"attempts").mkdir()
+        return series, series/"attempts"/s.RUN
+
+    def call(self, directory, series, slot=s.LIFE, **kw):
+        from unittest import mock
+        seen = []
+        with mock.patch.object(supervisor, "run", intercepted(seen)):
+            try:
+                live.attempt(directory, slot, 1, s.RUN, prepare=s.synthetic({}, series), command=s.command,
+                             series_root=series, precheck=s.quota, ports=(), **kw)
+            except Sentinel:
+                return seen, None
+            except ValueError as exc:
+                return seen, str(exc)
+            except Exception as exc:
+                return seen, type(exc).__name__
+        return seen, "returned"
+
+    def test_unauthorized_bootstrap_refuses(self):
+        import inspect
+        series, directory = self.series()
+        kw = {k: v for k, v in dict(storage=s.Ledger()).items() if k in inspect.signature(live.attempt).parameters}
+        seen, error = self.call(directory, series, **kw)
+        self.assertEqual(seen, [], "bootstrap reached supervision without an authorized spend")
+        self.assertEqual(error, "no authorized reservation for this bootstrap")
+        self.assertFalse(directory.exists())
+
+    def test_one_bootstrap_per_spend(self):
+        series, directory = self.series()
+        sha = s.authorize(series)
+        self.assertEqual(len(self.call(directory, series, storage=s.Ledger(), authorization=sha)[0]), 1)
+        other = series/"again"/s.RUN
+        seen, error = self.call(other, series, storage=s.Ledger(), authorization=sha)
+        self.assertEqual((seen, error, other.exists()), ([], "no authorized reservation for this bootstrap", False))
+
+    def test_reservation_before_spawn(self):
+        series, directory = self.series()
+        kw = s.bound(series)
+        seen, error = self.call(directory, series, **kw)
+        self.assertTrue(seen and seen[0]["reserved"], "no native reservation before spawn")
+        expected = live.budget(s.LIFE)["native"]
+        self.assertEqual(seen[0]["reserved"], sorted(r+".reserved" for r in expected))
+        for role, x in expected.items():
+            doc = __import__("i1.launch", fromlist=["load"]).load(directory/(role+".reserved"))
+            self.assertEqual((doc["role"], doc["budget_B"]), (role, x["reserved_B"]))
+        self.assertEqual(kw["storage"].reserved, [(r, x["reserved_B"]) for r, x in expected.items()])
+
+    def test_budget_refusal(self):
+        from fractions import Fraction
+        from math import ceil
+        from i2.capture import burst
+        from i2.capture.storage import LIMITS, MIB, SHARD, WIDTH
+        envelope = burst.bounded()
+        for role in ("relay", "shared", "v0", "v1", "v2"):
+            self.assertEqual(live.planned_rows(s.FULL, role), envelope[role]["rows"])
+        for slot in (s.LIFE, s.PRESSURE, s.FULL):
+            for role, x in live.budget(slot)["native"].items():
+                # B_r covers W4 `native` (reserve + rows x WIDTH + both shard ends); R_r = ceil_MiB(B_r x 1.25).
+                self.assertGreaterEqual(x["bound_B"], MIB+x["rows"]*WIDTH+2*WIDTH*ceil(x["rows"]/SHARD))
+                self.assertEqual(x["reserved_B"], ceil(Fraction(x["bound_B"])*Fraction(5, 4)/MIB)*MIB)
+        self.assertEqual(live.budget(s.PRESSURE)["other"]["proxy"], LIMITS["proxy"])
+        b = live.budget(s.FULL)
+        self.assertGreater(b["total_B"], b["cap_B"])
+        self.assertRaisesRegex(ValueError, "native budget exceeds the media attempt cap", live.admit, s.FULL)
+        series, directory = self.series()
+        seen, error = self.call(directory, series, slot=s.FULL, handoff=handoff(s.FULL.profile), **s.bound(series))
+        self.assertEqual((seen, error, directory.exists()), ([], "native budget exceeds the media attempt cap", False))
+        self.assertLessEqual(live.budget(s.LIFE)["total_B"], live.budget(s.LIFE)["cap_B"])
+        self.assertLessEqual(live.budget(s.PRESSURE)["total_B"], live.budget(s.PRESSURE)["cap_B"])
+
+    def test_unbound_ledger_refuses(self):
+        series, directory = self.series()
+        seen, error = self.call(directory, series, authorization=s.authorize(series))
+        self.assertEqual((seen, error, directory.exists()), ([], "native reservation ledger not bound", False))
+
+    def test_vetoed_bootstrap_refuses(self):
+        from i2.entry import authority
+        series, directory = self.series()
+        kw = s.bound(series)
+        authority.veto(series, "halt", "student")
+        seen, error = self.call(directory, series, **kw)
+        self.assertEqual((seen, error, directory.exists()), ([], "vetoed", False))
+
+    def test_bootstrap_matches_try(self):
+        series, directory = self.series()
+        sha = s.authorize(series, 1)
+        from unittest import mock
+        with mock.patch.object(supervisor, "run", intercepted([])):
+            try:
+                live.attempt(directory, s.LIFE, 2, s.RUN, prepare=s.synthetic({}, series), command=s.command,
+                             series_root=series, precheck=s.quota, ports=(), storage=s.Ledger(), authorization=sha)
+            except (Sentinel, ValueError) as exc:
+                error = str(exc)
+        self.assertEqual((error, directory.exists()), ("no authorized reservation for this bootstrap", False))
+
+    def test_guard_watches_veto(self):
+        from i2.entry import authority
+        series, directory = self.series()
+        seen, error = self.call(directory, series, **s.bound(series))
+        self.assertTrue(seen and callable(seen[0]["vetoed"]), "the guard does not watch the series veto")
+        self.assertFalse(seen[0]["vetoed"]())
+        authority.veto(series, "halt", "student")
+        self.assertTrue(seen[0]["vetoed"]())
+
+    def test_w4_storage_refuses_before_spawn(self):
+        from i2.capture.storage import GIB, Remaining, Storage
+        series, directory = self.series()
+        storage = Storage()
+        storage.quota(Remaining(), 400*GIB, 16*GIB, 0)
+        seen, error = self.call(directory, series, **s.bound(series, storage=storage))
+        self.assertEqual((seen, error, directory.exists()), ([], "attempt quota", False))
+
+    def test_cursor_reserved_directory(self):
+        import inspect
+        series, directory = self.series()
+        directory.mkdir(mode=0o700)               # as i2/cursor.py `step` creates it
+        kw = {k: v for k, v in dict(**s.bound(series), reserved=True).items()
+              if k in inspect.signature(live.attempt).parameters}
+        seen, error = self.call(directory, series, **kw)
+        self.assertEqual((error, len(seen)), (None, 1), "the cursor's reserved directory was refused")
+        other = series/"again"/s.RUN
+        other.mkdir(mode=0o700, parents=True)
+        (other/"stray").touch()
+        seen, error = self.call(other, series, **s.bound(series, reserved=True))
+        self.assertEqual((seen, error), ([], "reserved attempt directory"))
+
+
+class Recompute(unittest.TestCase):
+    """PY F16: after a guard timeout the manifest is recomputed only in a bounded, reaped child."""
+    def test_guard_timeout_no_inline_prepare(self):
+        from unittest import mock
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        calls, me = series/"calls", os.getpid()
+        base = s.synthetic({}, series)
+
+        def prepare(ctx, number):
+            with calls.open("a") as f:
+                f.write(f"{os.getpid()}\n")
+            if os.getpid() == me:
+                raise Sentinel("preparation in the caller")
+            time.sleep(30)
+            return base(ctx, number)
+
+        def deadline(directory, d, work, **kw):
+            return 3, dict(reason="deadline", status=-9, clean=False)
+        with mock.patch.object(supervisor, "run", deadline), mock.patch.object(live, "RECOMPUTE_US", 300_000, create=True):
+            try:
+                live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command, series_root=series,
+                             precheck=s.quota, ports=(), **s.bound(series))
+            except (Sentinel, ValueError):
+                pass
+        pids = [int(x) for x in calls.read_text().split()] if calls.exists() else []
+        self.assertNotIn(me, pids, "preparation repeated in the caller without a deadline")
+        from i1.launch import load
+        doc = load(directory/"recompute.json")
+        self.assertEqual((doc["killed"], doc["status"]), (True, -int(signal.SIGKILL)))
 
 
 if __name__ == "__main__":

@@ -82,11 +82,21 @@ class Interlock:
             doc = decode(handoff)
             require("proxy" in self.roles and doc["version"] == "mv.i2.handoff.2"
                     and doc["service"]["profile"] == ctx.slot.profile
+                    and doc["event"]["profile"] == ctx.slot.profile
                     and doc["event"]["status"] == "handoff", "handoff profile")
             self.qualified = qualified(handoff)
 
     def _keys(self, role):
         return keys(self.ctx.slot, role)
+
+    def handoff_intact(self):
+        """The attempt copy the proxy reads is still the bound handoff (PY F11)."""
+        if self.handoff is None:
+            return not (self.path/"handoff.json").exists()
+        try:
+            return (self.path/"handoff.json").read_bytes() == self.handoff
+        except OSError:
+            return False
 
     def ready(self, role, generations, grants):
         with exclusive(self.lock, True):
@@ -137,13 +147,15 @@ class Interlock:
             # A lost launcher row before commit would leave the publication unprovable.
             require(journal.first_loss is None and journal.error is None, "recorder loss")
             require(expected == self.references(), "ready comparison")
+            require(self.handoff_intact(), "handoff document")
             for role in self.roles:
                 require(not (self.path/(role+".revoked")).exists(), "revoked")
                 require(alive(role), "participant exit")
             with authority.veto_window(self.series_root) as vetoed:
                 require(not vetoed, "veto")
-                require(not (self.path/"safety-stop.json").exists(), "safety stop")
                 quota = precheck()
+                # A stop recorded during the final readback still precedes staging (PY F17).
+                require(not (self.path/"safety-stop.json").exists(), "safety stop")
                 t = self.clock()
                 require(self.deadlines.publish_from <= t <= self.deadlines.publish_to, "release window")
                 doc = dict(**self.meta, ready=expected, at=t, quota=quota)
@@ -152,13 +164,16 @@ class Interlock:
                 # A staged document may already be a publication. Never retry from here.
                 require(all(alive(r) for r in self.roles) and expected == self.references()
                         and not any((self.path/(r+".revoked")).exists() for r in self.roles)
+                        and not (self.path/"safety-stop.json").exists() and self.handoff_intact()
                         and self.clock() <= self.deadlines.publish_to, "late commit")
                 os.link(self.staged, self.release)   # exclusive exposure, no overwrite
                 published = self.clock()
                 sync(self.path)
-            require(journal.put(published, "publish", "launcher", release=doc["id"], synced=self.clock()),
+                synced = self.clock()
+            require(journal.put(published, "publish", "launcher", release=doc["id"], synced=synced),
                     "publication gap")
-            require(t <= published <= self.deadlines.publish_to, "post-entry deadline breach")
+            # The publication is durable only after the directory sync (PY F9).
+            require(t <= published <= synced <= self.deadlines.publish_to, "post-entry deadline breach")
             return doc["id"]
 
     def withhold(self):
@@ -232,16 +247,19 @@ def publication(lock, issues):
         require(lock.release.samefile(lock.staged), "publication inode")
         lock.verify_release(dict(doc))
     except (OSError, TypeError, ValueError, KeyError, IndexError):
+        # An exposed but unverifiable release: entry stays uncertain (PY F8).
         issues.add("launcher", None, "fault", "release document")
-        return True
+        return None
     if not commits or seal is None:
         issues.add("launcher", doc["at"], "gap", "publication sync")
     elif (len(commits) != 1 or commits[0][4]["release"] != rid or
           not doc["at"] <= commits[0][1] <= d.publish_to or
-          not commits[0][1] <= commits[0][4]["synced"] <= seal["through"]):
+          not commits[0][1] <= commits[0][4]["synced"] <= min(seal["through"], d.publish_to)):
         issues.add("launcher", doc["at"], "fault", "publication mismatch")
     if (lock.path/"withheld").exists():
         issues.add("launcher", None, "fault", "release and withholding")
+    if not lock.handoff_intact():
+        issues.add("proxy", None, "fault", "handoff document")
     fence = commits[0][4].get("synced", doc["at"]) if commits else doc["at"]
     for role in lock.roles:
         try:

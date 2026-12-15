@@ -10,6 +10,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -91,8 +92,9 @@ def main(argv):
     generations = {k: i+1 for i, k in enumerate(keys(slot, role))}
     if role == "proxy":
         generations["qualified"] = qualified(handoff)
-    if b.get("gauge"):
-        (here/(role+".gauge")).write_text(json.dumps(dict(role=role, **b["gauge"])))
+    if role != "proxy" and not b.get("no_gauge"):
+        # The Rust role's file channel: `<role>.gauge` rewritten while it lives.
+        gauge(here, role, b.get("gauge") or dict(peak_B=0, high=0, lost=False))
     if b.get("loss"):
         (here/(role+".loss")).touch()
     try:
@@ -122,6 +124,20 @@ def main(argv):
         time.sleep(.002)
     end(here, lock, role, run, b.get("generated", 1), now())
     return 0
+
+
+def gauge(here, role, fields):
+    def write():
+        tmp = here/f".{role}.gauge"
+        tmp.write_text(json.dumps(dict(role=role, **fields, at=now())))
+        tmp.rename(here/f"{role}.gauge")
+    write()
+
+    def loop():
+        while True:
+            time.sleep(.05)
+            write()
+    threading.Thread(target=loop, daemon=True).start()
 
 
 def end(here, lock, role, run, generated, through):

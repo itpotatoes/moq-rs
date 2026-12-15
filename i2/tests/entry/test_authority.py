@@ -39,9 +39,9 @@ class Authority(unittest.TestCase):
         sha = authority.record(self.root, grant())
         a = authority.consume(self.root, sha, clock=self.clock, **self.scope())
         self.assertEqual(a.target, "row-3")
-        self.assertTrue((self.root/"authority"/"consumed"/sha).exists())
         with self.assertRaisesRegex(ValueError, "already used"):
             authority.consume(self.root, sha, clock=self.clock, **self.scope())
+        self.assertTrue((self.root/"authority"/"consumed"/sha).exists())
 
     def test_scope(self):
         sha = authority.record(self.root, grant())
@@ -62,7 +62,7 @@ class Authority(unittest.TestCase):
         sha = authority.record(self.root, grant())
         path = self.root/"authority"/(sha+".json")
         os.chmod(path, 0o600)
-        path.write_bytes(grant(attempt=2).dumps())
+        path.write_bytes(grant(issuer="forger").dumps())
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             authority.verify(self.root, sha, clock=self.clock, **self.scope())
         with self.assertRaises(OSError):
@@ -241,6 +241,124 @@ class Dispatch(unittest.TestCase):
 def digest_of(path):
     from i1.common import digest
     return digest(path.read_bytes())
+
+
+class Spend(unittest.TestCase):
+    """PY F12: expiry and veto are checked against the recorded spend time."""
+    def setUp(self):
+        self.root = root()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.scope = dict(action="readiness_row", target="row-3", attempt=1, series_id=SERIES, inputs_sha256=INPUTS)
+
+    def test_spend_time_is_verified_time(self):
+        from i1.launch import load
+        sha = authority.record(self.root, grant())
+        times = iter((10_000, 10_001))
+        authority.consume(self.root, sha, clock=lambda: next(times), **self.scope)
+        spent = load(self.root/"authority"/"consumed"/sha)
+        self.assertLessEqual(spent["at"], 10_000, "spend recorded outside the authorization window")
+
+    def test_veto_cannot_precede_spend(self):
+        from i1.launch import load
+        sha = authority.record(self.root, grant())
+        calls = []
+
+        def clock():
+            calls.append(1)
+            if len(calls) == 2:
+                authority.veto(self.root, "halt", "student", Clock(102))
+                return 103
+            return 101
+        try:
+            authority.consume(self.root, sha, clock=clock, **self.scope)
+        except ValueError:
+            pass
+        spent = self.root/"authority"/"consumed"/sha
+        vetoes = [load(self.root/"veto"/n)["at"] for n in authority.vetoes(self.root)]
+        if spent.exists():
+            self.assertTrue(all(v > load(spent)["at"] for v in vetoes), "a recorded veto precedes the spend")
+
+    def test_veto_lock_spans_spend(self):
+        """A veto writer blocks for the whole verification-to-spend interval."""
+        import threading
+        from unittest import mock
+        sha = authority.record(self.root, grant())
+        real, seen, threads = authority.immutable, [], []
+
+        def write(path, doc):
+            if path.parent.name == "consumed":
+                t = threading.Thread(target=authority.veto, args=(self.root, "halt", "student", Clock(101)))
+                t.start()
+                threads.append(t)
+                t.join(.3)
+                seen.append(bool(authority.vetoes(self.root)))
+            return real(path, doc)
+        with mock.patch.object(authority, "immutable", write):
+            authority.consume(self.root, sha, clock=Clock(101), **self.scope)
+        for t in threads:
+            t.join(5)
+        self.assertEqual(seen, [False], "a veto landed between verification and spend")
+
+    def test_missing_record_creates_nothing(self):
+        with self.assertRaises(OSError):
+            authority.consume(self.root, "f"*64, clock=Clock(5), **self.scope)
+        self.assertEqual(list(self.root.iterdir()), [], "a refused spend created lock files")
+
+
+class Refusal(unittest.TestCase):
+    """PY F15 and the entry's refusal properties: rc 2, nothing created, nothing spent."""
+    series = Dispatch.series
+
+    def snapshot(self, path):
+        return sorted(str(p.relative_to(path)) for p in path.rglob("*"))
+
+    def call(self, argv, **kw):
+        import contextlib
+        import io
+        import i2_run
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                rc = i2_run.main(argv, **kw)
+        except Exception as exc:
+            rc = type(exc).__name__
+        return rc, err.getvalue()
+
+    def test_matching_inventory_refuses(self):
+        from i1.common import digest
+        path, series, ladder = self.series()
+        (path/"freeze").mkdir()
+        (path/"freeze"/"inventory.json").write_bytes(b"{}\n")
+        inputs = digest(b"{}\n")
+        sha = authority.record(path, grant(series_id=series.stable_id, inputs_sha256=inputs, not_after_us=2**63))
+        before = self.snapshot(path)
+        rc, err = self.call(["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", inputs,
+                             "--target", "row-3", "--attempt", "1"])
+        self.assertEqual(rc, 2, "the final refusal did not hold for a matching freeze inventory")
+        self.assertEqual(self.snapshot(path), before)
+        self.assertIn("pending", err)
+        self.assertEqual(ladder.state()["next"], ("start", 3, 1))
+
+    def test_scope_refusal_creates_nothing(self):
+        from i2.entry import runner
+        from i2.tests.entry import support as s
+        path, series, ladder = self.series()
+        sha = authority.record(path, grant(series_id=series.stable_id, not_after_us=2**63))
+        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
+        before = self.snapshot(path)
+        rc, err = self.call(Dispatch.argv(self, path, sha, attempt=2), bindings=inert)
+        self.assertEqual((rc, self.snapshot(path)), (2, before), "an out-of-scope authorization reached the ladder")
+
+    def test_non_ladder_action_refuses(self):
+        from i2.entry import runner
+        from i2.tests.entry import support as s
+        path, series, ladder = self.series()
+        sha = authority.record(path, grant(action="comparison_step", series_id=series.stable_id, not_after_us=2**63))
+        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
+        before = self.snapshot(path)
+        rc, err = self.call(Dispatch.argv(self, path, sha, action="comparison_step"), bindings=inert)
+        self.assertEqual((rc, self.snapshot(path)), (2, before), "a comparison step dispatched from the entry")
+
 
 if __name__ == "__main__":
     unittest.main()

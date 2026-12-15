@@ -14,6 +14,7 @@ import select
 import signal
 import subprocess
 import sys
+import threading
 import time
 import traceback
 
@@ -23,7 +24,7 @@ from i1.launch import immutable, load
 from i1.records import Recorder
 from i2 import plan
 from i2.capture import safety
-from i2.capture.storage import SLOTS, WIDTH
+from i2.capture.storage import SLOTS, WIDTH, Caps
 from .release import Interlock
 
 ORDINARY = ("readiness", "revoked", "setup")
@@ -84,6 +85,7 @@ class Launcher:
         self.log = Recorder(self.dir/"launcher", self.ctx.run, "launcher")
         self.children = {}
         self.spawned = []
+        self.failed = set()       # roles whose spawn raised: recorded once, never as never_started
         self.stopping = False
 
     def put(self, kind, **fields):
@@ -92,8 +94,10 @@ class Launcher:
     def spawn(self, role):
         require(role not in self.children and self.d.B <= self.clock() < self.d.ready, "setup")
         fd = self.prepared.role_fd(role)
-        tls = self.material() if role == "relay" else -1
+        tls = -1
         try:
+            # Session material inside the block that closes the projection fd.
+            tls = self.material() if role == "relay" else -1
             argv = descriptor(self.command(role), role, self.ctx, self.d, fd,
                               digest(self.prepared.documents[role+".json"]),
                               self.prepared.attempt.manifest_sha256, tls)
@@ -103,6 +107,7 @@ class Launcher:
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      env={"PATH": "/usr/bin:/bin", "TOKIO_WORKER_THREADS": "2"})
             except OSError as exc:
+                self.failed.add(role)
                 self.put("spawn_failed", role=role, errno=exc.errno or 0)
                 raise ValueError("setup") from exc
             try:
@@ -249,7 +254,7 @@ class Launcher:
                 self.finish(release, hurry=isinstance(exc, Stop))
         finally:
             for role in roles:
-                if role not in self.spawned:
+                if role not in self.spawned and role not in self.failed:
                     self.log.put(self.clock(), "never_started", "launcher", role=role)
             pending = sum(c.status is None for c in self.children.values())
             seal = self.log.close(self.clock(), {"children": pending}, "reset" if failure else "closed")
@@ -281,14 +286,22 @@ def descendants(root):
 
 
 QUEUE_B = SLOTS*WIDTH       # W4 native queue bound per role journal
+MEDIA = ("relay", "shared", "v0", "v1", "v2")     # roles with a native journal and a gauge
+GAUGE_PERIOD_US = 100_000   # i1_role/main.rs i2_glue::Gauge rewrites `<role>.gauge` every 100 ms
+GAUGE_STALE_US = 10*GAUGE_PERIOD_US    # ten missed rewrites: provisional engineering bound
 
 
-def journals(directory):
+def journals(directory, clock):
     """Role journal loss and W4 native queue peaks from the roles' file channel:
     sticky `<role>.loss` markers and `<role>.gauge` watermarks (peak_B, high,
-    lost). A peak over the W4 queue bound or an unreadable gauge is unsafe."""
+    lost, at). A peak over the W4 queue bound or an unreadable gauge is unsafe.
+    A media role that has announced readiness and has neither ended nor sealed
+    zero production must have a gauge no older than GAUGE_STALE_US: an absent or
+    stale gauge cannot prove an idle queue (PY F4). The reference time is read
+    after every gauge, so a rewrite during the scan is never in the future.
+    Returns (lost, peak, over, stale)."""
     lost = any(p.is_file() for p in directory.glob("*.loss") if not p.name.startswith("."))
-    peak, over = 0, False
+    peak, over, stamps = 0, False, {}
     for path in sorted(directory.glob("*.gauge")):
         if path.name.startswith("."):
             continue
@@ -296,19 +309,33 @@ def journals(directory):
             doc = json.loads(path.read_bytes())
             require(type(doc) is dict and doc["role"]+".gauge" == path.name and type(doc["lost"]) is bool,
                     "gauge")
-            role_peak, high = integer(doc["peak_B"]), integer(doc["high"])
+            role_peak, high, stamp = integer(doc["peak_B"]), integer(doc["high"]), integer(doc["at"])
             lost |= doc["lost"]
             over |= role_peak > QUEUE_B or high > SLOTS
             peak += role_peak
+            stamps[doc["role"]] = stamp
         except (OSError, ValueError, KeyError, TypeError):
             over = True
-    return lost, peak, over
+    at = clock()
+    fresh = {role for role, stamp in stamps.items() if at-GAUGE_STALE_US <= stamp <= at}
+    live = [r for r in MEDIA if (directory/(r+".ready")).exists()
+            and not (directory/(r+".end")).exists() and not (directory/(r+".closed")).exists()]
+    return lost, peak, over, sorted(set(live)-fresh)
+
+
+def allocated(path):
+    """Charged bytes of one file: the larger of its logical and allocated size."""
+    st = path.lstat()
+    return max(st.st_size, st.st_blocks*512)
 
 
 class Gauge:
-    """W4 sampler inputs. Exited or zombie processes leave the live roster."""
-    def __init__(self, directory):
+    """W4 sampler inputs. Exited or zombie processes leave the live roster.
+    The attempt directory is charged against the adopted Q13 caps (PY F5):
+    the setup cap S until a release is staged or published, the media cap M after."""
+    def __init__(self, directory, caps=Caps(), clock=now):
         self.dir = directory
+        self.caps, self.clock = caps, clock
         self.peak = 0
         self.queue = 0
         self.names = {}
@@ -329,13 +356,17 @@ class Gauge:
         fs = os.statvfs(self.dir)
         available = next(int(s.split()[1])*1024 for s in Path("/proc/meminfo").read_text().splitlines()
                          if s.startswith("MemAvailable:"))
-        size = sum(p.stat().st_size for p in self.dir.rglob("*") if p.is_file() and not p.is_symlink())
-        lost, queue, over = journals(self.dir)
+        released = (self.dir/"release.staged").exists() or (self.dir/"release.json").exists()
+        size = sum(allocated(p) for p in self.dir.rglob("*") if p.is_file() and not p.is_symlink())
+        cap = self.caps.media if released else self.caps.setup
+        lost, queue, over, stale = journals(self.dir, self.clock)
         self.queue = max(self.queue, queue)
+        storage = size > cap
         return dict(processes=processes, roster=roster, free_B=fs.f_bavail*fs.f_frsize,
                     available_B=available, load_milli=round(os.getloadavg()[0]*1000), tasks=live,
-                    task_peak=self.peak, queue_peak_B=self.queue, output_B=size, loss=lost or over,
-                    journal_loss=lost, queue_over=over)
+                    task_peak=self.peak, queue_peak_B=self.queue, output_B=size,
+                    loss=lost or over or storage or bool(stale), journal_loss=lost, queue_over=over,
+                    storage_cap_B=cap, storage_over=storage, gauge_stale=stale)
 
 
 @dataclass(frozen=True)
@@ -348,25 +379,59 @@ class GuardResult:
     stop: dict | None
 
 
-def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None):
-    """Run in a fresh forked process. Never restarts the worker."""
+def resources(ru):
+    return dict(cpu_us=int(1e6*(ru.ru_utime+ru.ru_stime)), peak_B=ru.ru_maxrss*1024)
+
+
+def reap_all():
+    """SIGKILL and wait4 every child, adopted descendants included: [(pid, status, usage)]."""
+    out = []
+    while True:
+        for pid in inherited.children():
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        try:
+            pid, raw, ru = os.wait4(-1, os.WNOHANG)
+        except ChildProcessError:
+            return out
+        if pid:
+            out.append((pid, os.waitstatus_to_exitcode(raw), resources(ru)))
+        else:
+            time.sleep(.002)
+
+
+def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None):
+    """Run in a fresh forked process. Never restarts the worker.
+
+    Everything that can fail before supervision exists (the sample log and the
+    gauge) is prepared before the worker is forked, so such a failure leaves no
+    worker at all. After the fork every path ends in a wait4 reap of the worker
+    and every descendant and in a sealed guard.end, even when the guard itself
+    faults (PY F1). `vetoed()` is polled with the worker: a recorded veto stops
+    the attempt safely like any other safety stop (§7.1).
+    """
     require(clock() < deadlines.B, "guard after B")
     os.setsid()
     require(ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0, "subreaper")
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     inherited.clear(ports)
+    gauge = gauge or Gauge(directory)
+    log = (directory/"guard.samples").open("xb")
     sys.stdout.flush()
     sys.stderr.flush()
     worker = os.fork()
     if not worker:
         try:
+            log.close()
             os._exit(integer(work(), 0, 1))
         except BaseException:
             traceback.print_exc()
             os._exit(125)
-    gauge = gauge or Gauge(directory)
-    log = (directory/"guard.samples").open("xb")
-    stopped = {}
+    stopped, once = {}, threading.Lock()
+    sampler = fault = status = usage = start = None
+    reason = "deadline"
 
     def emit(sample, row):
         try:
@@ -376,39 +441,42 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         except (OSError, ValueError):
             return False
 
-    def stop(due, reason):
-        if not stopped:
-            stopped.update(due=due, reason=reason, at=clock())
-            try:
-                immutable(directory/"safety-stop.json", dict(stopped))
-            except OSError:
-                pass
-            try:
-                os.kill(worker, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+    def stop(due, why):
+        with once:
+            if stopped:
+                return
+            stopped.update(due=due, reason=why, at=clock())
+        try:
+            immutable(directory/"safety-stop.json", dict(stopped))
+        except OSError:
+            pass
+        try:
+            os.kill(worker, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
 
     try:
-        sampler = safety.Sampler(deadlines.B, gauge.read, emit, stop, clock=clock)
-    except ValueError:
-        # Armed after B: no unsampled first interval is allowed. Stop at once.
-        stop(deadlines.B, "sampler armed late")
-        sampler = None
-    status = None
-    reason = "deadline"
-    try:
+        start = identity(worker)[1]
+        try:
+            sampler = safety.Sampler(deadlines.B, gauge.read, emit, stop, clock=clock)
+        except ValueError:
+            # Armed after B: no unsampled first interval is allowed. Stop at once.
+            stop(deadlines.B, "sampler armed late")
         while clock() < deadlines.reap-inherited.REAP_US:
-            pid, raw = os.waitpid(worker, os.WNOHANG)
+            pid, raw, ru = os.wait4(worker, os.WNOHANG)
             if pid:
-                status, reason = os.waitstatus_to_exitcode(raw), "exit"
+                status, reason, usage = os.waitstatus_to_exitcode(raw), "exit", resources(ru)
                 break
+            if vetoed is not None and vetoed():
+                stop(clock(), "veto")
             select.poll().poll(5)
+    except BaseException as exc:
+        fault = type(exc).__name__
     finally:
-        leftovers = inherited.reap()
-        if status is None:
-            for pid, code in leftovers:
-                if pid == worker:
-                    status = code
+        leftovers = reap_all()
+    for pid, code, used in leftovers:
+        if pid == worker and status is None:
+            status, usage = code, used
     # Close the safety series just after a completed bin, never before its
     # first bin at B: a sample in flight past `end` would be invalid.
     if sampler is not None:
@@ -416,51 +484,72 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         while clock() < deadlines.reap and sampler.last == seen and not sampler.failed.is_set():
             time.sleep(.0005)
     end = clock()
-    try:
-        require(sampler is not None, "no sampler")
-        spawned, reaped = exits(directory, worker, leftovers, sampler.observed)
-        sampler.reap(end, 2, spawned=spawned, reaped=reaped)
-        sampled = True
-    except (OSError, ValueError, KeyError, TypeError):
-        sampled = False
+    sampled = False
+    if sampler is not None:
+        try:
+            spawned, reaped = exits(directory, worker, leftovers, sampler.observed, start=start, usage=usage)
+        except (OSError, ValueError, KeyError, TypeError):
+            sampler.end = end           # stop the series; the exit inventory stays unproved
+            sampler.thread.join(2)
+        else:
+            try:
+                sampler.reap(end, 2, spawned=spawned, reaped=reaped)
+                sampled = fault is None
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
     log.close()
-    orphans = tuple(tuple(x) for x in leftovers if x[0] != worker)
-    clean = (reason == "exit" and status in (0, 1) and not orphans and sampled and not stopped)
+    orphans = tuple((pid, code) for pid, code, _ in leftovers if pid != worker)
+    clean = (fault is None and reason == "exit" and status in (0, 1) and not orphans and sampled
+             and not stopped)
     try:
         inherited.clear(ports)
     except (OSError, ValueError):
         clean = False
     immutable(directory/"guard.end", dict(reason=reason, status=status, reaped=[list(x) for x in orphans],
               clean=clean, sampler=sampled, stop=stopped or None, B=deadlines.B, end=end,
-              reap=deadlines.reap))
+              reap=deadlines.reap, fault=fault, worker=[worker, start]))
     return GuardResult(reason, status, orphans, clean, sampled, stopped or None)
 
 
-def exits(directory, worker, leftovers, observed):
-    """Join sampled identities to independent exits: launcher wait4 rows and guard reaps."""
+def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
+    """Exit inventory for W4 `safety.exits`: every sampled identity, every
+    launcher spawn row (even a child born and reaped between samples, PY F3) and
+    the worker itself, each joined to an independent wait4 record: the
+    launcher's exit row or the guard's own reap."""
     from i1.records import replay
     rows = []
     try:
         replay(directory/"launcher", directory.name, "launcher", rows.append)
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         pass
-    usage = {}
+    spawned, journaled = {}, {}
     for _, _, kind, _, data in rows:
-        if kind == "exit":
-            usage[f"p{data['pid']}"] = dict(pid=data["pid"], start=data["start"], cpu_us=data["cpu_us"],
-                                            peak_B=data["rss_B"])
-    spawned, reaped = {}, {}
+        if kind == "spawn":
+            spawned.setdefault(f"p{data['pid']}", (data["pid"], data["start"]))
+        elif kind == "exit":
+            journaled[f"p{data['pid']}"] = dict(pid=data["pid"], start=data["start"], cpu_us=data["cpu_us"],
+                                                peak_B=data["rss_B"])
     for name, r in observed.items():
-        if name == "guard":
-            continue
-        spawned[name] = (r["pid"], r["start"])
-        if name in usage:
-            reaped[name] = usage[name]
+        if name != "guard":
+            spawned.setdefault(name, (r["pid"], r["start"]))
+    if start is not None:
+        spawned.setdefault(f"p{worker}", (worker, start))
+    waited = {f"p{pid}": used for pid, _, used in leftovers}
+    if usage is not None:
+        waited[f"p{worker}"] = usage
+    reaped = {}
+    for name, (pid, born) in spawned.items():
+        if name in journaled:
+            reaped[name] = journaled[name]
+        elif name in waited:
+            # The guard's own wait4 and its own samples bound the same process:
+            # wait4 maxrss can read below a sampled VmHWM, so keep the larger.
+            prior = observed.get(name, {})
+            reaped[name] = dict(pid=pid, start=born,
+                                cpu_us=max(waited[name]["cpu_us"], prior.get("cpu_us", 0)),
+                                peak_B=max(waited[name]["peak_B"], prior.get("peak_B", 0)))
         else:
-            # Reaped by the guard (launcher or adopted orphan): bounded by last sample.
-            reaped[name] = dict(pid=r["pid"], start=r["start"], cpu_us=r["cpu_us"], peak_B=r["peak_B"])
-            if not any(pid == r["pid"] for pid, _ in leftovers) and r["pid"] != worker:
-                raise ValueError("unreaped "+name)
+            raise ValueError("unreaped "+name)
     return spawned, reaped
 
 

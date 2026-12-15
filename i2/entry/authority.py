@@ -13,8 +13,8 @@ from pathlib import Path
 import re
 from typing import Literal
 
-from i1.common import digest, encode, integer, now, require
-from i1.launch import immutable
+from i1.common import RUN, digest, encode, integer, now, require
+from i1.launch import immutable, load as document
 from i2 import schema as c
 
 VERSION = "mv.i2.authority.1"
@@ -121,11 +121,50 @@ def verify(root, sha, *, action, target, attempt, series_id, inputs_sha256, cloc
 
 
 def consume(root, sha, clock=now, **scope):
-    """Verify, then spend exactly once. A crash after this call still spends it."""
-    with _locked(root, "authority.lock"):
-        a = verify(root, sha, clock=clock, **scope)
+    """Verify, then spend exactly once. A crash after this call still spends it.
+
+    One timestamp, read under both the authority and the veto lock, is the
+    verification time and the recorded spend time: expiry and veto are checked
+    against the spend itself, and a veto lands entirely before or after it
+    (PY F12). An absent record refuses before any lock file is created."""
+    load(root, sha)
+    with _locked(root, "authority.lock"), _locked(root, "veto.lock"):
+        t = clock()
+        a = verify(root, sha, clock=lambda: t, **scope)
         spent = folder(root)/"consumed"
         spent.mkdir(mode=0o700, exist_ok=True)
-        immutable(spent/sha, dict(version=VERSION, authorization=sha, at=clock(),
+        immutable(spent/sha, dict(version=VERSION, authorization=sha, at=t,
                                   action=a.action, target=a.target, attempt=a.attempt))
         return a
+
+
+BOOT = ("readiness_row", "comparison_step")
+
+
+def bootstrap(root, number, run, sha=None, clock=now):
+    """Proof for one media bootstrap (PY F13): a spent action-specific
+    authorization for this try, whose spend lies inside its window, never used
+    by another bootstrap, under no recorded veto. Marks it used, once, before
+    any attempt directory or process exists. `sha` names the spend; without it
+    the unique unused matching spend in the series is taken, and none or
+    several refuse."""
+    integer(number, 1, 3)
+    require(type(run) is str and RUN.fullmatch(run), "run identity")
+    require(sha is None or (type(sha) is str and HEX.fullmatch(sha)), "authorization digest")
+    with _locked(root, "authority.lock"), _locked(root, "veto.lock"):
+        require(not vetoes(root), "vetoed")
+        spent, used = folder(root)/"consumed", folder(root)/"bootstrap"
+        names = [sha] if sha is not None else sorted(p.name for p in spent.iterdir()) if spent.is_dir() else []
+        found = []
+        for name in names:
+            path = spent/name
+            if not HEX.fullmatch(name) or path.is_symlink() or not path.is_file() or (used/name).exists():
+                continue
+            doc, a = document(path), load(root, name)
+            if (doc["authorization"] == name and doc["action"] == a.action in BOOT
+                    and doc["attempt"] == a.attempt == number and a.issued_us <= doc["at"] <= a.not_after_us):
+                found.append(name)
+        require(len(found) == 1, "no authorized reservation for this bootstrap")
+        used.mkdir(mode=0o700, exist_ok=True)
+        immutable(used/found[0], dict(version=VERSION, authorization=found[0], run=run, at=clock()))
+        return found[0]

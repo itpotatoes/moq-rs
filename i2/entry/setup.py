@@ -3,6 +3,12 @@
 Never reads the launcher's attempt.json summary. Sources are the launcher
 journal, participant ready/closed/revoked/observed/end documents, the
 publication audit, the guard's end record and the series veto folder.
+
+An ordinary setup retry needs every one of: a clean guard end with a working
+sampler and the launcher's failure status, consistent launch intent, production,
+identity and revocation evidence, and complete participant records. Any
+contradiction is a fault or gap, never a retry. Faults found after entry are
+kept as issues and surface through `Audit.hold`.
 """
 from dataclasses import dataclass, field
 
@@ -15,7 +21,7 @@ from . import authority
 from .release import GRANT, keys, publication, sessions
 from .supervisor import ORDINARY, ROLE_CAUSES
 
-BAD = (OSError, TypeError, KeyError, IndexError, ValueError)
+BAD = (OSError, TypeError, KeyError, IndexError, ValueError, AttributeError)
 
 
 @dataclass
@@ -28,6 +34,16 @@ class Audit:
     exits: dict = field(default_factory=dict)
     ends: dict = field(default_factory=dict)
     journal_intact: bool = False
+    begin: dict | None = None
+
+    @property
+    def blocking(self):
+        """Every fault or gap. Nonempty means no ordinary progression from this start."""
+        return tuple(x for x in self.issues.rows if x[2] in ("fault", "gap"))
+
+    @property
+    def hold(self):
+        return bool(self.blocking)
 
 
 def _doc(path):
@@ -37,23 +53,27 @@ def _doc(path):
         return False
 
 
-def reconstruct(lock, series_root):
-    """Return the Audit. Every unproved element stays unproved."""
+def reconstruct(lock, series_root, number=None):
+    """Return the Audit. Every unproved element stays unproved. `number` is
+    the authorized try the launch intent must name."""
     d, path, roles = lock.deadlines, lock.path, lock.roles
+    run = lock.ctx.run
     issues = Issues()
     entry = publication(lock, issues)
     rows = []
     try:
-        seal = replay(path/"launcher", lock.ctx.run, "launcher", rows.append)
+        seal = replay(path/"launcher", run, "launcher", rows.append)
         intact = seal["lost"] == 0 and seal["first_loss"] is None and seal["error"] is None
     except BAD:
         seal, intact = None, False
     if not intact:
         issues.add("launcher", None, "gap", "launcher continuity")
-    spawned, failed, exits, stops, never, signals = {}, set(), {}, [], set(), {}
+    spawned, failed, exits, stops, never, signals, begins, late = {}, set(), {}, [], set(), {}, [], []
     for _, at, kind, _, data in rows:
         try:
-            if kind == "spawn":
+            if kind == "begin":
+                begins.append((at, data))
+            elif kind == "spawn":
                 role = data["role"]
                 if role not in roles or role in spawned or role in failed or not d.B <= at <= d.ready:
                     issues.add("launcher", at, "fault", "child identity")
@@ -62,7 +82,9 @@ def reconstruct(lock, series_root):
                 failed.add(data["role"])
             elif kind == "exit":
                 role = data["role"]
-                require(role in spawned and role not in exits and data["pid"] == spawned[role][0], "exit")
+                # The exit names the spawned generation: PID and start time (PY F7).
+                require(role in spawned and role not in exits and
+                        (data["pid"], data["start"]) == spawned[role][:2], "exit")
                 exits[role] = (at, data["status"])
             elif kind == "never_started":
                 never.add(data["role"])
@@ -70,26 +92,68 @@ def reconstruct(lock, series_root):
                 stops.append(data["error"])
             elif kind == "signal":
                 signals.setdefault(data["role"], []).append(data["sig"])
+            elif kind == "late_join":
+                late.append((at, data["pending"]))
         except BAD:
             issues.add("launcher", at, "gap", "incomplete "+kind)
+    # Launch intent: one begin row naming this manifest, slot, epoch and try,
+    # before any spawn (Q10).
+    begin = begins[0][1] if len(begins) == 1 else None
+    if begin is None:
+        issues.add("launcher", None, "gap", "launch intent")
+    elif not (begin.get("manifest") == lock.meta["manifest"] and begin.get("slot") == lock.ctx.slot.stable_id
+              and begin.get("B") == d.B and begin.get("t0") == d.t0
+              and (number is None or begin.get("number") == number)
+              and all(begins[0][0] <= x[2] for x in spawned.values())):
+        issues.add("launcher", begins[0][0], "fault", "launch intent")
     if set(spawned) | failed | never != set(roles) or (set(spawned) & never) or (failed & never):
         issues.add("launcher", None, "gap", "participant inventory")
     if set(exits) != set(spawned):
         issues.add("launcher", None, "fault", "unjoined participant")
+    # A recorded deadline miss is a safety disposition, never an explained exit (PY F10).
+    for at, pending in late:
+        issues.add("launcher", at, "fault", "late join")
+    for role in signals:
+        issues.add(role, None, "gap" if entry is False else "fault", "signalled participant")
     guard = _doc(path/"guard.end")
-    reaped = bool(guard) and guard["reaped"] == [] and guard["reason"] == "exit" and set(exits) == set(spawned)
+    try:
+        reaped = bool(guard) and guard["reaped"] == [] and guard["reason"] == "exit" and set(exits) == set(spawned)
+    except BAD:
+        reaped = False
     if not guard:
         issues.add("guard", None, "gap", "guard end")
-    elif guard["stop"]:
-        issues.add("guard", guard["stop"]["at"], "fault", "safety stop")
-    elif guard["reaped"]:
-        issues.add("guard", None, "fault", "orphan descendants")
+    else:
+        # Every guard finding counts, not only an explicit stop (PY F6).
+        try:
+            if guard["stop"]:
+                issues.add("guard", guard["stop"]["at"], "fault", "safety stop")
+            if guard["reaped"]:
+                issues.add("guard", None, "fault", "orphan descendants")
+            if guard["reason"] != "exit":
+                issues.add("guard", None, "fault", "guard deadline")
+            if guard["sampler"] is not True:
+                issues.add("guard", None, "fault", "safety sampler")
+            if guard["clean"] is not True:
+                issues.add("guard", None, "fault", "unclean guard end")
+            if guard.get("fault") is not None:
+                issues.add("guard", None, "fault", "guard fault")
+            if (guard["B"], guard["reap"]) != (d.B, d.reap) or not d.B <= guard["end"] <= d.reap:
+                issues.add("guard", None, "fault", "guard epoch")
+            # The launcher exits 0 only after its release protocol completed and
+            # 1 after a recorded stop; anything else contradicts the entry (PY F8).
+            expected = {True: 0, False: 1}.get(entry)
+            if guard["status"] != expected:
+                issues.add("guard", None, "fault", "launcher status")
+        except BAD:
+            issues.add("guard", None, "gap", "guard end")
     veto = bool(authority.vetoes(series_root)) or "veto" in stops
     ready, revoked, closed, observed, ends = {}, {}, {}, {}, {}
     for role in roles:
         doc = _doc(path/(role+".ready"))
-        if doc:
-            ok = (doc.get("role") == role and doc.get("run") == lock.ctx.run and doc.get("t0") == d.t0
+        if doc is False:
+            issues.add(role, None, "gap", "unreadable readiness")
+        elif doc:
+            ok = (all(doc.get(k) == v for k, v in lock.meta.items()) and doc.get("role") == role
                   and set(doc.get("generations", ())) == set(keys(lock.ctx.slot, role))
                   and doc.get("grants") == [GRANT]*sessions(lock.ctx.slot, role)
                   and d.B <= doc.get("at", -1) <= d.ready
@@ -105,14 +169,28 @@ def reconstruct(lock, series_root):
                 issues.add(role, None, "gap", "unreadable "+name)
             elif doc:
                 store[role] = doc
+    # A revocation names the generation the role announced ready (PY F7).
+    valid_revocations = set()
+    for role, x in revoked.items():
+        try:
+            if (x["binding"] in keys(lock.ctx.slot, role) and role in ready and type(x["post"]) is bool
+                    and ready[role]["generations"][x["binding"]] == x["generation"]
+                    and ready[role]["at"] <= x["at"]):
+                valid_revocations.add(role)
+            else:
+                issues.add(role, None, "fault", "stale revocation")
+        except BAD:
+            issues.add(role, None, "fault", "stale revocation")
     crash = False
     for role, (pid, start, at) in spawned.items():
-        status = exits.get(role, (None, None))[1]
+        exit_at, status = exits.get(role, (None, None))
         sealed = closed.get(role)
         if sealed is not None:
-            good = (sealed.get("run") == lock.ctx.run and sealed.get("role") == role
+            # The zero-production seal names this run and role and precedes the exit.
+            good = (sealed.get("run") == run and sealed.get("role") == role
                     and sealed.get("released") is False and sealed.get("generated") == 0
-                    and sealed.get("cause") in ROLE_CAUSES and at <= sealed.get("at", -1))
+                    and sealed.get("cause") in ROLE_CAUSES and at <= sealed.get("at", -1)
+                    and (exit_at is None or sealed["at"] <= exit_at))
             if not good:
                 issues.add(role, None, "fault", "closed generator")
         elif entry is False and role not in ends:
@@ -123,10 +201,26 @@ def reconstruct(lock, series_root):
             if sealed is None or status > 0:
                 crash = True
                 issues.add(role, None, "fault" if entry else "gap", "unexplained exit")
+    valid_ends = {}
+    for role, e in ends.items():
+        if (e.get("run") == run and e.get("role") == role and e.get("released") is True
+                and type(e.get("generated")) is int and e["generated"] >= 0):
+            valid_ends[role] = e
+        else:
+            issues.add(role, None, "fault", "end record")
+    if entry is False:
+        # Production evidence contradicts a withheld release (PY F7).
+        for role in ends:
+            issues.add(role, None, "fault", "production without release")
+    elif entry is True:
+        # Every participant that entered must account for its production (PY F8).
+        for role in spawned:
+            if role not in ends:
+                issues.add(role, None, "gap", "missing end")
     cause = None
     if entry is False:
         missing = [r for r in spawned if r not in ready]
-        pre = [r for r, x in revoked.items() if x.get("post") is False]
+        pre = [r for r, x in revoked.items() if x.get("post") is False and r in valid_revocations]
         early = [r for r in spawned if r in closed and closed[r].get("cause") in ("bind", "handshake", "setup")]
         found = set()
         if failed or early:
@@ -142,11 +236,12 @@ def reconstruct(lock, series_root):
     ordinary = (entry is False and intact and cause in ORDINARY and not crash and not veto and
                 not any(x[2] in ("fault", "gap") for x in issues.rows))
     if entry is False:
-        zero = all(r in closed for r in spawned) and not observed
+        zero = all(r in closed for r in spawned) and not observed and not ends
     else:
-        zero = bool(entry) and all(ends.get(r, {}).get("generated") == 0 for r in roles) and bool(ends)
+        zero = (bool(entry) and bool(valid_ends) and set(valid_ends) == set(ends)
+                and all(valid_ends.get(r, {}).get("generated") == 0 for r in roles))
     possible = entry is None or lock.staged.exists() and not lock.release.exists()
     label = {True: "yes", False: "no", None: "unknown"}[entry]
     facts = EntryFacts(label, entry is False and (path/"withheld").exists(), zero, ordinary, reaped,
                        possible, veto, False)
-    return Audit(facts, cause, issues, spawned, tuple(sorted(never)), exits, ends, intact)
+    return Audit(facts, cause, issues, spawned, tuple(sorted(never)), exits, ends, intact, begin)

@@ -46,6 +46,41 @@ def synthetic(behavior=None, series_root="/nonexistent"):
     return prepare
 
 
+class Ledger:
+    """Stand-in for a W4 Storage that admits every native reservation and
+    records it. The real W4 Storage refuses these budgets before release
+    (setup cap S); see test_supervisor.Budget."""
+    def __init__(self):
+        self.reserved = []
+
+    def reserve_native(self, artifact, n):
+        self.reserved.append((artifact, n))
+
+
+def authorize(series, number=1, action="readiness_row", target="row-3"):
+    """Record and spend one synthetic action-specific authorization in a
+    temporary series root. Returns its digest."""
+    from i2.entry import authority
+    issued = len(list((series/"authority").glob("*.json"))) if (series/"authority").is_dir() else 0
+    a = authority.Authorization(action, "aa"*32, target, number, "ee"*32, "bb"*32, "student", issued, 2**63)
+    sha = authority.record(series, a)
+    authority.consume(series, sha, action=action, target=target, attempt=number, series_id="aa"*32,
+                      inputs_sha256="ee"*32)
+    return sha
+
+
+def bound(series, number=1, **kw):
+    """Keyword arguments binding a fresh test attempt to a spent authorization
+    and a reservation ledger. Arguments a revision of live.attempt does not
+    accept are left out, so the same test runs against the pre-fix revision."""
+    import inspect
+    from i2.entry import live
+    accepted = inspect.signature(live.attempt).parameters
+    out = dict(storage=Ledger(), authorization=authorize(series, number))
+    out.update(kw)
+    return {k: v for k, v in out.items() if k in accepted}
+
+
 def command(role):
     return [sys.executable, "-I", "-B", str(PARTICIPANT)]
 

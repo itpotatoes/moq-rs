@@ -23,6 +23,15 @@ MANIFEST = "ab"*32
 class Base(unittest.TestCase):
     slot = LIFE
 
+    @staticmethod
+    def refused(call):
+        """The refusal reason, or None when the call went through."""
+        try:
+            call()
+        except ValueError as exc:
+            return str(exc)
+        return None
+
     def setUp(self):
         self.series = root()
         self.addCleanup(shutil.rmtree, self.series)
@@ -54,13 +63,22 @@ class Base(unittest.TestCase):
 
 class Offsets(unittest.TestCase):
     def test_offset_cross_check(self):
+        """A drifted constant never yields offsets other than the inherited I1 limits."""
+        from i1.schema import limits
+        inherited = limits("lifecycle")
+
+        def made(**patch):
+            try:
+                return timeline.deadlines(LIFE, B)
+            except ValueError:
+                return None
         with mock.patch.dict(timeline.TABLE, lifecycle=(1_450_000, 1_700_000, 4_000_000, 6_000_000,
                                                         8_000_000, 10_000_000, 12_000_001)):
-            with self.assertRaisesRegex(ValueError, "offset table"):
-                timeline.deadlines(LIFE, B)
+            d = made()
+        self.assertTrue(d is None or d.reap-d.t0 == inherited["reap_us"], "hard reap diverged from the I1 limit")
         with mock.patch.object(timeline, "OBSERVE_US", 19_750_001):
-            with self.assertRaisesRegex(ValueError, "release offsets"):
-                timeline.deadlines(LIFE, B)
+            d = made()
+        self.assertTrue(d is None or d.observe-d.B == inherited["observe_us"], "observation diverged from the I1 limit")
 
     def test_offsets(self):
         for slot, rel in ((LIFE, timeline.TABLE["lifecycle"]), (PRESSURE, timeline.TABLE["pressure"]),
@@ -122,12 +140,14 @@ class Release(Base):
         self.assertTrue(self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
 
     def test_window_end(self):
-        with self.assertRaisesRegex(ValueError, "release window"):
-            self.commit(self.d.publish_to+1)
-        self.assertFalse(self.lock.staged.exists())
+        error = self.refused(lambda: self.commit(self.d.publish_to+1))
+        self.assertFalse(self.lock.staged.exists(), "staged one µs after the release window")
+        self.assertEqual(error, "release window")
 
     def test_window_last(self):
         rid = self.commit(self.d.publish_to)
+        self.log.close(self.clock(), {})
+        self.assertIs(release.publication(self.lock, Issues()), True, "the publication is not provable")
         doc = load(self.lock.release)
         self.assertEqual((doc["id"], doc["at"]), (rid, self.d.publish_to))
         self.assertTrue(self.lock.release.samefile(self.lock.staged))
@@ -137,9 +157,9 @@ class Release(Base):
         g = load(self.dir/"v1.ready")["generations"]
         self.assertFalse(self.lock.revoke("v1", "1/session", g["1/session"]))
         self.clock.t = self.d.publish_from
-        with self.assertRaisesRegex(ValueError, "revoked"):
-            self.lock.commit(refs, lambda r: True, self.log, lambda: {})
-        self.assertFalse(self.lock.staged.exists() or self.lock.release.exists())
+        error = self.refused(lambda: self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
+        self.assertFalse(self.lock.staged.exists() or self.lock.release.exists(), "a revoked OK reached staging")
+        self.assertEqual(error, "revoked")
         self.assertIs(load(self.dir/"v1.revoked")["post"], False)
 
     def test_commit_first(self):
@@ -178,14 +198,14 @@ class Release(Base):
         refs = self.ready_all()
         (self.dir/"safety-stop.json").write_bytes(encode(dict(due=B)))
         self.clock.t = self.d.publish_from
-        with self.assertRaisesRegex(ValueError, "safety stop"):
-            self.lock.commit(refs, lambda r: True, self.log, lambda: {})
-        self.assertFalse(self.lock.staged.exists())
+        error = self.refused(lambda: self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
+        self.assertFalse(self.lock.staged.exists(), "staged under a recorded safety stop")
+        self.assertEqual(error, "safety stop")
 
     def test_participant_exit(self):
-        with self.assertRaisesRegex(ValueError, "participant exit"):
-            self.commit(alive=lambda role: role != "v2")
-        self.assertFalse(self.lock.staged.exists())
+        error = self.refused(lambda: self.commit(alive=lambda role: role != "v2"))
+        self.assertFalse(self.lock.staged.exists(), "staged after a participant exit")
+        self.assertEqual(error, "participant exit")
 
     def test_resource_readback(self):
         refs = self.ready_all()
@@ -264,14 +284,17 @@ class Release(Base):
 
 class Audit(Base):
     """Setup-cause reconstruction from primary evidence only (no attempt.json)."""
-    def journal(self, stop, roles=None):
+    def journal(self, stop, roles=None, starts=None, exit_at=20):
+        """Launch intent, spawns, the launcher's stop, then exits after the zero seals."""
+        self.log.put(B-1000, "begin", "launcher", B=B, t0=self.d.t0, manifest=MANIFEST,
+                     slot=self.slot.stable_id, number=1)
         for i, role in enumerate(roles or self.lock.roles, 1):
             self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
-        for i, role in enumerate(roles or self.lock.roles, 1):
-            self.log.put(self.d.ready+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i, status=0,
-                         cpu_us=1, rss_B=1)
         if stop:
-            self.log.put(self.d.ready+50, "stop", "launcher", error=stop)
+            self.log.put(self.d.ready+5, "stop", "launcher", error=stop)
+        for i, role in enumerate(roles or self.lock.roles, 1):
+            self.log.put(self.d.ready+exit_at+i, "exit", "launcher", role=role, pid=1000+i,
+                         start=(starts or {}).get(role, 5000+i), status=0, cpu_us=1, rss_B=1)
 
     def guard(self, **kw):
         doc = dict(reason="exit", status=1, reaped=[], clean=True, sampler=True, stop=None, B=B,
@@ -356,9 +379,9 @@ class Loss(Base):
         refs = self.ready_all()
         self.clock.t = self.d.publish_from
         self.log.first_loss = [3, B, "launcher", "forced"]
-        with self.assertRaisesRegex(ValueError, "recorder loss"):
-            self.lock.commit(refs, lambda r: True, self.log, lambda: {})
-        self.assertFalse(self.lock.staged.exists())
+        error = self.refused(lambda: self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
+        self.assertFalse(self.lock.staged.exists() or self.lock.release.exists(), "published after a lost row")
+        self.assertEqual(error, "recorder loss")
         self.lock.withhold()
 
 
@@ -440,6 +463,336 @@ class Qualified(Base):
 def handoff(profile, outcome="1", status="handoff"):
     return encode(dict(version="mv.i2.handoff.2", binding={}, outcome=outcome*64, review="e"*64,
                        service=dict(profile=profile), event=dict(kind="Suite", profile=profile, status=status)))
+
+class GuardFindings(Base):
+    """PY F6 / LD F6: every guard finding blocks an ordinary setup retry."""
+    journal, guard, withheld = Audit.journal, Audit.guard, Audit.withheld
+
+    def history(self, **guard):
+        self.withheld(missing=("v2",))
+        self.journal("readiness")
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard(**guard)
+        return setup.reconstruct(self.lock, self.series)
+
+    def test_failed_sampler_holds(self):
+        audit = self.history(sampler=False, clean=False)
+        self.assertIn(("guard", None, "fault", "safety sampler"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry after failed sampling")
+
+    def test_unclean_guard_holds(self):
+        audit = self.history(clean=False)
+        self.assertIn(("guard", None, "fault", "unclean guard end"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry after a failed guard check")
+
+    def test_worker_fault_holds(self):
+        audit = self.history(status=125, clean=False)
+        self.assertIn(("guard", None, "fault", "launcher status"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry after a worker fault")
+
+    def test_guard_fault_holds(self):
+        audit = self.history(fault="RuntimeError")
+        self.assertIn(("guard", None, "fault", "guard fault"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry after a guard fault")
+
+    def test_foreign_guard_epoch(self):
+        audit = self.history(B=B+1)
+        self.assertIn(("guard", None, "fault", "guard epoch"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry on another attempt's guard record")
+
+    def test_guard_deadline_holds(self):
+        audit = self.history(reason="deadline", status=-9, clean=False)
+        self.assertIn(("guard", None, "fault", "guard deadline"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry after the guard deadline")
+
+
+class Conflicts(Base):
+    """PY F7: contradictory production, identity or revocation evidence never proves a retry."""
+    journal, guard, withheld = Audit.journal, Audit.guard, Audit.withheld
+
+    def close(self):
+        if not self.log.closing:
+            self.log.close(self.d.ready+100, {"children": 0})
+
+    def test_positive_end_conflict(self):
+        self.withheld(missing=("v2",))
+        immutable(self.dir/"v0.end", dict(run=RUN, role="v0", at=self.d.ready+11, released=True, generated=1))
+        self.journal("readiness")
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("v0", None, "fault", "production without release"), audit.issues.rows)
+        self.assertFalse(audit.facts.zero_production or audit.facts.retry_evidence, "zero production proved")
+
+    def test_exit_identity_conflict(self):
+        self.withheld(missing=("v2",))
+        self.journal("readiness", starts={"v0": 999})
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("launcher", self.d.ready+23, "gap", "incomplete exit"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry with a foreign exit generation")
+
+    def test_unreadable_ready(self):
+        self.withheld(missing=("v2",))
+        (self.dir/"v2.ready").write_bytes(b"{")
+        self.journal("readiness")
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("v2", None, "gap", "unreadable readiness"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry over an unreadable readiness record")
+
+    def test_stale_revocation(self):
+        self.withheld()
+        immutable(self.dir/"v0.revoked", dict(at=self.d.ready+1, binding="0/session", generation=7_777_777,
+                                              post=False))
+        self.journal("revoked")
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("v0", None, "fault", "stale revocation"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry from a revocation of another generation")
+
+    def test_seal_after_exit(self):
+        self.withheld(missing=("v2",))
+        self.journal("readiness", exit_at=0)       # every exit before the zero seals at ready+10
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("v0", None, "fault", "closed generator"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry with a seal written after the exit")
+
+    def test_foreign_launch_intent(self):
+        self.withheld(missing=("v2",))
+        self.log.put(B-1000, "begin", "launcher", B=B, t0=self.d.t0, manifest="cd"*32, slot=self.slot.stable_id,
+                     number=1)
+        for i, role in enumerate(self.lock.roles, 1):
+            self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
+        self.log.put(self.d.ready+5, "stop", "launcher", error="readiness")
+        for i, role in enumerate(self.lock.roles, 1):
+            self.log.put(self.d.ready+20+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i, status=0,
+                         cpu_us=1, rss_B=1)
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("launcher", B-1000, "fault", "launch intent"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry for another start's launch intent")
+
+    def test_launch_intent(self):
+        self.withheld(missing=("v2",))
+        for i, role in enumerate(self.lock.roles, 1):
+            self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
+        self.log.put(self.d.ready+5, "stop", "launcher", error="readiness")
+        for i, role in enumerate(self.lock.roles, 1):
+            self.log.put(self.d.ready+20+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i, status=0,
+                         cpu_us=1, rss_B=1)
+        self.close()
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("launcher", None, "gap", "launch intent"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence, "retry without a launch intent")
+
+
+class Entered(Base):
+    """PY F8, F10: faults after entry stay visible as issues and hold progression."""
+    def entered(self, skip_end=(), status=None, late_join=False, signal_role=None, launcher=0):
+        self.log.put(B-1000, "begin", "launcher", B=B, t0=self.d.t0, manifest=MANIFEST,
+                     slot=self.slot.stable_id, number=1)
+        for i, role in enumerate(self.lock.roles, 1):
+            self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
+        self.commit()
+        self.clock.t = self.d.observe
+        for role in self.lock.roles:
+            self.lock.observe(role)
+        t = self.d.t0+self.d.duration
+        for role in self.lock.roles:
+            if role not in skip_end:
+                immutable(self.dir/(role+".end"), dict(run=RUN, role=role, at=t, released=True, generated=1,
+                                                       through_us=t))
+        if late_join:
+            self.log.put(self.d.join+1, "late_join", "launcher", pending=["v2"])
+        if signal_role:
+            self.log.put(self.d.watchdog, "signal", "launcher", role=signal_role, sig=15)
+        for i, role in enumerate(self.lock.roles, 1):
+            code = (status or {}).get(role, -15 if role == signal_role else 0)
+            self.log.put(self.d.watchdog+10+i, "exit", "launcher", role=role, pid=1000+i, start=5000+i,
+                         status=code, cpu_us=1, rss_B=1)
+        self.log.close(self.d.watchdog+100, {"children": 0})
+        immutable(self.dir/"guard.end", dict(reason="exit", status=launcher, reaped=[], clean=True, sampler=True,
+                                             stop=None, B=B, end=self.d.reap, reap=self.d.reap))
+        return setup.reconstruct(self.lock, self.series)
+
+    def test_intact_entry(self):
+        audit = self.entered()
+        self.assertEqual((audit.facts.entry, audit.issues.rows, audit.hold), ("yes", [], False))
+
+    def test_missing_end_holds(self):
+        audit = self.entered(skip_end=("v2",))
+        self.assertIn(("v2", None, "gap", "missing end"), audit.issues.rows)
+        self.assertTrue(audit.hold, "entered start without a role end")
+
+    def test_launcher_failure_holds(self):
+        audit = self.entered(launcher=1)
+        self.assertIn(("guard", None, "fault", "launcher status"), audit.issues.rows)
+        self.assertTrue(audit.hold, "entered start after a launcher failure")
+
+    def test_late_join_fault(self):
+        audit = self.entered(late_join=True)
+        self.assertIn(("launcher", self.d.join+1, "fault", "late join"), audit.issues.rows)
+        self.assertTrue(audit.hold, "late join without a disposition")
+
+    def test_foreign_end(self):
+        audit = self.entered(skip_end=("v2",), status=None)
+        immutable(self.dir/"v2.end", dict(run="9"*16, role="v1", at=self.d.t0, released=True, generated=1))
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("v2", None, "fault", "end record"), audit.issues.rows)
+        self.assertTrue(audit.hold, "a foreign end record accounted for production")
+
+    def test_watchdog_termination_fault(self):
+        audit = self.entered(skip_end=("v2",), signal_role="v2")
+        self.assertIn(("v2", None, "fault", "signalled participant"), audit.issues.rows)
+        self.assertTrue(audit.hold, "watchdog termination without a disposition")
+
+
+class Durable(Base):
+    """PY F9, F17 and the release document (PY F8)."""
+    def test_durable_window(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_to
+        real = release.sync
+
+        def late(path):
+            real(path)
+            self.clock.t += 1
+        with mock.patch.object(release, "sync", late):
+            with self.assertRaisesRegex(ValueError, "post-entry deadline breach"):
+                self.lock.commit(refs, lambda r: True, self.log, lambda: {})
+        self.assertTrue(self.lock.release.exists())
+        self.log.close(self.clock(), {})
+        issues = Issues()
+        self.assertIs(release.publication(self.lock, issues), True)
+        self.assertIn(("launcher", self.d.publish_to, "fault", "publication mismatch"), issues.rows)
+
+    def test_stop_during_readback(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+
+        def readback():
+            immutable(self.dir/"safety-stop.json", dict(at=self.clock(), reason="loss"))
+            return {}
+        with self.assertRaisesRegex(ValueError, "safety stop"):
+            self.lock.commit(refs, lambda r: True, self.log, readback)
+        self.assertFalse(self.lock.staged.exists() or self.lock.release.exists())
+
+    def test_unverifiable_release(self):
+        self.commit()
+        os.chmod(self.lock.release, 0o600)
+        doc = load(self.lock.release)
+        self.lock.release.write_bytes(encode(dict(doc, quota=dict(forged=1))))     # same inode, id no longer verifies
+        self.log.close(self.clock(), {})
+        issues = Issues()
+        self.assertIsNone(release.publication(self.lock, issues), "unverifiable release counted as entry")
+        self.assertIn(("launcher", None, "fault", "release document"), issues.rows)
+
+
+class Bound(Base):
+    """PY F11: the attempt copy of the qualified handoff stays the bound document."""
+    slot = PRESSURE
+    setUp, ready_all = Qualified.setUp, Qualified.ready_all
+
+    def test_attempt_copy_bound(self):
+        (self.dir/"handoff.json").write_bytes(self.raw)
+        refs = self.ready_all()
+        from i1.common import decode
+        changed = decode(self.raw)
+        changed["review"] = "d"*64
+        (self.dir/"handoff.json").write_bytes(encode(changed))
+        self.clock.t = self.d.publish_from
+        error = self.refused(lambda: self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
+        self.assertFalse(self.lock.staged.exists(), "staged with a changed attempt copy of the handoff")
+        self.assertEqual(error, "handoff document")
+
+    def test_attempt_copy_audit(self):
+        (self.dir/"handoff.json").write_bytes(self.raw)
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        self.lock.commit(refs, lambda r: True, self.log, lambda: {})
+        (self.dir/"handoff.json").write_bytes(self.raw+b" ")
+        self.log.close(self.clock(), {})
+        issues = Issues()
+        release.publication(self.lock, issues)
+        self.assertIn(("proxy", None, "fault", "handoff document"), issues.rows, "a changed attempt copy passed the audit")
+
+    def test_event_profile(self):
+        from i1.common import decode
+        doc = decode(self.raw)
+        doc["event"]["profile"] = "Ample"
+        with self.assertRaisesRegex(ValueError, "handoff profile"):
+            Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, encode(doc))
+
+
+class Staging(Base):
+    """LD F18: each check between staging and exposure, one at a time."""
+    def staged(self, change):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        real = release.immutable
+
+        def write(path, doc):
+            out = real(path, doc)
+            change()
+            return out
+        with mock.patch.object(release, "immutable", write):
+            error = self.refused(lambda: self.lock.commit(refs, lambda r: True, self.log, lambda: {}))
+        return error
+
+    def test_ready_changed_while_staging(self):
+        def change():
+            path = self.dir/"v0.ready"
+            os.chmod(path, 0o600)
+            path.write_bytes(encode(dict(load(path), at=self.d.ready-1)))
+        error = self.staged(change)
+        self.assertFalse(self.lock.release.exists(), "published over a changed readiness record")
+        self.assertEqual(error, "late commit")
+
+    def test_revoked_while_staging(self):
+        error = self.staged(lambda: immutable(self.dir/"v1.revoked", dict(at=self.clock(), binding="1/session",
+                                                                          generation=1, post=False)))
+        self.assertFalse(self.lock.release.exists(), "published over a revocation")
+        self.assertEqual(error, "late commit")
+
+    def test_stop_while_staging(self):
+        error = self.staged(lambda: immutable(self.dir/"safety-stop.json", dict(at=self.clock(), reason="loss")))
+        self.assertFalse(self.lock.release.exists(), "published over a safety stop")
+        self.assertEqual(error, "late commit")
+
+    def test_deadline_while_staging(self):
+        def change():
+            self.clock.t = self.d.publish_to+1
+        error = self.staged(change)
+        self.assertFalse(self.lock.release.exists(), "published after the release window")
+        self.assertEqual(error, "late commit")
+
+    def test_staged_never_withheld(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        live = iter([True]*len(self.lock.roles)+[False]*len(self.lock.roles))
+        self.refused(lambda: self.lock.commit(refs, lambda r: next(live), self.log, lambda: {}))
+        immutable(self.dir/"withheld", dict(**self.lock.meta, at=self.clock()))
+        self.log.close(self.clock(), {})
+        self.assertIsNone(release.publication(self.lock, Issues()), "a staged document was read as a withholding")
+
+
+class HandoffStaging(Bound):
+    def test_handoff_changed_while_staging(self):
+        (self.dir/"handoff.json").write_bytes(self.raw)
+        error = Staging.staged(self, lambda: (self.dir/"handoff.json").write_bytes(self.raw+b" "))
+        self.assertFalse(self.lock.release.exists(), "published over a changed handoff copy")
+        self.assertEqual(error, "late commit")
+
+    test_attempt_copy_bound = test_attempt_copy_audit = test_event_profile = None
+
 
 if __name__ == "__main__":
     unittest.main()

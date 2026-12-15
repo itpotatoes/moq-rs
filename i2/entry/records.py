@@ -6,21 +6,40 @@ participant control documents, the publication files, the guard end record and
 samples, the series veto folder and the consumed authorization. The launcher's
 attempt.json summary is never read. An unproved Exposure field stays "unknown".
 The only attestation emitted is "safety", and only when the guard's own series
-proves it; every other W5 certification name stays pending.
+is complete from B through its end and every sample's W4 validity recomputes;
+every other W5 certification name stays pending.
+
+The records certify only the start they describe: the launch intent and any
+consumed authorization must name this attempt (LD F15). A failed derivative
+export never erases the independently proved entry fact: it is written first
+and carried by `ExportGap` (LD F16).
 """
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 
 from i1.common import decode, digest, encode, integer, require
-from i1.launch import load
+from i1.launch import immutable, load
 from i1.records import replay as launcher_rows
-from i2 import schema as c
+from i2 import plan, schema as c
+from i2.capture import safety
 from i2.replay.evidence import Journal
 from . import authority
+from .release import VERSION as RELEASE_VERSION
 
 ROLE = "w8.entry"
-ROWS, SEAL = "w8.entry.rows", "w8.entry.seal"
+ROWS, SEAL, FACTS = "w8.entry.rows", "w8.entry.seal", "w8.entry.facts"
 ATTEST = 32                # sample references per attestation row (row <= 2,048 B)
+PERIOD = safety.PERIOD     # the guard's 100 ms grid from B
+BAD = (OSError, TypeError, KeyError, IndexError, ValueError, AttributeError)
+
+
+class ExportGap(ValueError):
+    """The derivative export failed. Carries the entry fact the caller proved
+    independently, so an export gap is never read as an unknown entry."""
+    def __init__(self, entry, cause):
+        super().__init__("derivative export: "+cause)
+        self.entry, self.cause = entry, cause
 
 
 def _doc(path):
@@ -32,26 +51,83 @@ def stamp(name, run, events):
     return digest(encode([name, run, [digest(e.compact()) for e in events]]))
 
 
+def _authorized(attempt, series_root, sha):
+    """The consumed authorization names this attempt's try and slot."""
+    spent = load(authority.folder(series_root)/"consumed"/sha)
+    a = authority.load(series_root, sha)
+    if a.target.startswith("row-"):
+        from .readiness import ROWS as LADDER
+        row = int(a.target[4:])
+        slot = LADDER[row-1].slot if 1 <= row <= len(LADDER) and a.target == f"row-{row}" else None
+    else:
+        slot = attempt.slot if a.target == attempt.slot.stable_id else None
+    require(spent["authorization"] == sha and spent["attempt"] == a.attempt == attempt.number
+            and spent["action"] == a.action and spent["target"] == a.target and slot == attempt.slot,
+            "consumed authorization")
+    return spent
+
+
+def complete(guard, samples, B):
+    """The guard's series covers every 100 ms bin from B through its end, and
+    each sample's W4 validity recomputes from its own row (LD F14)."""
+    try:
+        end = integer(guard["end"])
+        require(guard["B"] == B and end >= B, "series epoch")
+        n = (end-B)//PERIOD+1
+        require([s.scheduled_us for s, _ in samples] == [B+k*PERIOD for k in range(n)], "series grid")
+        seen = {}
+        for s, row in samples:
+            due, at, done = s.scheduled_us, integer(row["actual_us"]), integer(row["end_us"])
+            ok = (row["skipped"] == 0 and due <= at <= done < due+PERIOD and done <= end
+                  and safety.safe(row))
+            if ok:
+                for name, r in row["processes"].items():
+                    identity = r["pid"], r["start"]
+                    ok &= seen.setdefault(name, identity) == identity
+            require(s.valid is True and ok is True, "sample validity")
+        return True
+    except BAD:
+        return False
+
+
+def _release_verified(release, attempt):
+    try:
+        body = {k: v for k, v in release.items() if k != "id"}
+        return (digest(encode(body)) == release["id"] and body["run"] == attempt.run
+                and body["manifest"] == attempt.manifest_sha256 and body["version"] == RELEASE_VERSION)
+    except BAD:
+        return False
+
+
 def events(attempt, directory, series_root, *, authorization=None):
-    """(header, events) for one attempt directory. Raises on unreadable primary evidence."""
+    """(header, events) for one attempt directory. Raises on unreadable primary
+    evidence and on evidence of a different start."""
     header = c.Header.for_attempt(attempt, ROLE)
     run = attempt.run
+    roles = tuple(plan.topology(attempt.slot))
+    media = [r for r in roles if r != "proxy"]
     rows = []
     launcher_rows(directory/"launcher", run, "launcher", rows.append)
+    begins = [data for _, _, kind, _, data in rows if kind == "begin"]
+    require(len(begins) == 1 and begins[0]["manifest"] == attempt.manifest_sha256
+            and begins[0]["slot"] == attempt.slot.stable_id and begins[0]["number"] == attempt.number,
+            "launch intent")
+    B = integer(begins[0]["B"])
     pending = []           # (at_us, record)
 
     def entry(action, participant, at, generation=0, permission=None):
         pending.append((integer(at), c.Entry(action, participant, integer(generation), permission, ())))
 
     if authorization is not None:
-        spent = load(authority.folder(series_root)/"consumed"/authorization)
-        require(spent["authorization"] == authorization, "consumed authorization")
+        spent = _authorized(attempt, series_root, authorization)
         entry("authorize", "launcher", spent["at"], spent["attempt"], authorization)
     release = _doc(directory/"release.json")
+    spawned = set()
     for _, at, kind, _, data in rows:
         if kind == "begin":
             entry("launch_intent", "launcher", at, data["number"], data["manifest"])
         elif kind == "spawn":
+            spawned.add(data["role"])
             entry("spawn", data["role"], at, data["start"])
         elif kind == "never_started":
             entry("never_started", data["role"], at)
@@ -64,8 +140,8 @@ def events(attempt, directory, series_root, *, authorization=None):
     staged = _doc(directory/"release.staged")
     if staged:
         entry("stage", "launcher", staged["at"], 0, staged["id"])
-    for path in sorted(directory.glob("*.ready")):
-        role = path.name[:-len(".ready")]
+    sealed, contradicted = set(), False
+    for role in roles:
         for name in ("observed", "closed", "revoked"):
             doc = _doc(directory/f"{role}.{name}")
             if doc is None:
@@ -73,13 +149,15 @@ def events(attempt, directory, series_root, *, authorization=None):
             if name == "observed":
                 entry("observe", role, doc["at"], 0, doc["release"])
             elif name == "closed":
-                entry("zero_production", role, doc["at"])
+                # A zero-production seal counts only for this run and role.
+                if (doc.get("run") == run and doc.get("role") == role and doc.get("released") is False
+                        and doc.get("generated") == 0):
+                    sealed.add(role)
+                    entry("zero_production", role, doc["at"])
+                else:
+                    contradicted = True
             else:
                 entry("terminal" if doc["post"] else "revoke", role, doc["at"], doc["generation"])
-    for path in sorted(directory.glob("*.closed")):
-        role = path.name[:-len(".closed")]
-        if not (directory/f"{role}.ready").exists():
-            entry("zero_production", role, load(path)["at"])
     for name in authority.vetoes(series_root):
         raw = (Path(series_root)/"veto"/name).read_bytes()
         entry("veto", "series", decode(raw)["at"], 0, digest(raw))
@@ -101,11 +179,10 @@ def events(attempt, directory, series_root, *, authorization=None):
             sample, row = decode(line)
             s = c.Sample.loads(encode(sample))
             require(s.inventory_sha256 == digest(encode(row)), "safety sample inventory")
-            samples.append((s, integer(row["actual_us"])))
+            samples.append((s, row))
     ok = (bool(guard) and guard["clean"] is True and guard["sampler"] is True and guard["stop"] is None
-          and samples and all(s.valid for s, _ in samples)
-          and samples[0][0].scheduled_us == guard["B"] and guard["reaped"] == [])
-    sampled = [emit(s, at) for s, at in samples]
+          and guard["reaped"] == [] and bool(samples) and complete(guard, samples, B))
+    sampled = [emit(s, integer(row["actual_us"])) for s, row in samples]
     if ok:
         # One attestation per block of samples keeps each row inside the 2,048 B
         # native slot; W5 requires every certified reference to verify.
@@ -113,13 +190,21 @@ def events(attempt, directory, series_root, *, authorization=None):
             block = sampled[i:i+ATTEST]
             emit(c.Entry("observe", "safety", 0, stamp("safety", run, block),
                          tuple(c.Ref(ROLE, e.seq) for e in block)), guard["end"])
-    ends = {p.name[:-len(".end")]: load(p) for p in sorted(directory.glob("*.end"))}
-    closed = {p.name[:-len(".closed")] for p in directory.glob("*.closed")}
-    spawned = {e.record.participant for e in entries if e.record.action == "spawn"}
+    ends, valid = {}, {}
+    for role in media:
+        doc = _doc(directory/f"{role}.end")
+        if doc is not None:
+            ends[role] = doc
+            if (doc.get("run") == run and doc.get("role") == role and doc.get("released") is True
+                    and type(doc.get("generated")) is int and doc["generated"] >= 0):
+                valid[role] = doc
+    producers = spawned & set(media)
     if release is None:
-        production = "no" if spawned and spawned <= closed and not staged else "unknown"
-    elif ends.keys() >= spawned and spawned:
-        production = "yes" if any(d.get("generated") for d in ends.values()) else "no"
+        production = ("no" if producers and producers <= sealed and not contradicted and not staged
+                      and not ends else "unknown")
+    elif (_release_verified(release, attempt) and producers and producers <= valid.keys()
+          and valid.keys() == ends.keys()):
+        production = "yes" if any(valid[r]["generated"] for r in producers) else "no"
     else:
         production = "unknown"
     possible = release is not None or staged is not None
@@ -140,21 +225,31 @@ def seal(header, rows):
     return Journal(tuple(rows), s, digest(s.dumps()))
 
 
-def write(attempt, directory, series_root, *, authorization=None):
-    """Emit the sealed derivative journal into the attempt directory, once."""
-    header, rows = events(attempt, directory, series_root, authorization=authorization)
-    journal = seal(header, rows)
-    with (directory/ROWS).open("xb") as f:
-        f.write(b"".join(e.journal_row() for e in rows))
-    with (directory/SEAL).open("xb") as f:
-        f.write(journal.seal.dumps())
-    return journal
+def write(attempt, directory, series_root, *, authorization=None, facts=None):
+    """Emit the sealed derivative journal into the attempt directory, once.
+
+    `facts` are the independently audited EntryFacts. They are made durable
+    first; any later failure raises ExportGap carrying `facts.entry`."""
+    try:
+        if facts is not None:
+            immutable(directory/FACTS, asdict(facts))
+        header, rows = events(attempt, directory, series_root, authorization=authorization)
+        journal = seal(header, rows)
+        with (directory/ROWS).open("xb") as f:
+            f.write(b"".join(e.journal_row() for e in rows))
+        with (directory/SEAL).open("xb") as f:
+            f.write(journal.seal.dumps())
+        return journal
+    except Exception as exc:
+        raise ExportGap(None if facts is None else facts.entry, f"{type(exc).__name__}: {exc}") from exc
 
 
-def read(attempt, directory):
-    """Reload the derivative journal for W5/W7 with its header and seal digest."""
+def read(attempt, directory, seal_sha256=None):
+    """Reload the derivative journal for W5/W7 with its header and seal digest.
+    `seal_sha256`, when given, is the externally retained digest it must match."""
     header = c.Header.for_attempt(attempt, ROLE)
     raw = (directory/SEAL).read_bytes()
+    require(seal_sha256 is None or digest(raw) == seal_sha256, "derivative seal digest")
     s = c.Seal.loads(raw)
     require(s.header == header, "derivative header")
     rows = tuple(c.Event.expand(header, line) for line in (directory/ROWS).read_bytes().splitlines(keepends=True))
