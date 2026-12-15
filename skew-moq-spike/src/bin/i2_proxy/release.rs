@@ -333,6 +333,7 @@ mod tests {
     fn fresh() -> PathBuf {
         let d = std::env::temp_dir().join(format!("w8-px-{}", uuid::Uuid::new_v4())).join(RUN);
         std::fs::create_dir_all(&d).unwrap();
+        crate::participant::decision::init(&d);
         d
     }
 
@@ -362,7 +363,7 @@ mod tests {
             "ready": refs, "at": T0 - 1_000_000, "quota": {}});
         doc["id"] = json!(sha256(&encode(&doc).unwrap()));
         std::fs::write(d.join("release.staged"), encode(&doc).unwrap()).unwrap();
-        std::fs::hard_link(d.join("release.staged"), d.join("release.json")).unwrap();
+        crate::participant::decision::publish(d,T0-1_000_000);
     }
     fn withhold(d: &Path, at: u64) {
         let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": at});

@@ -175,22 +175,31 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         let stop=tx.clone();
         let state=Arc::new(Mutex::new(State::<W>{budget,slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
+        let writer_loss=on_loss.clone();
         let sink:Sink=Arc::new(move|mut row|{
             let mut state=s.lock().unwrap();
             if W!=WIDTH {stamp_order(&mut row,web_transport::quinn::quinn::ConnectionStats::i2_order());}
             let at=row["at"].as_u64().unwrap_or(0);
             let clean=state.loss.is_none();
             state.put(&tx,role,cap,row);
+            // Inhibit in the failed admission critical section, before
+            // exposing local loss to an extender, observer or caller.
+            if W!=WIDTH && clean && state.loss.is_some(){on_loss();}
             if state.loss.is_some(){
                 // Producer timestamps can regress across unrelated workers.
                 state.loss_start=Some(state.loss_start.unwrap_or(at).min(at));
             }
             let failed=clean && state.loss.is_some();
             drop(state);
-            if failed{on_loss();}
+            if W==WIDTH && failed{on_loss();}
         });
         let s=state.clone();
         let writer=thread::spawn(move||{
+            // A failed writer cannot wait for another producer to notice
+            // channel disconnection. Also cover unwinding before join.
+            struct Guard(Option<Arc<dyn Fn()+Send+Sync>>);
+            impl Drop for Guard{fn drop(&mut self){if let Some(f)=self.0.take(){f();}}}
+            let mut guard=Guard((W!=WIDTH).then_some(writer_loss));
             before_drain();
             let mut line=Vec::with_capacity(2*W);
             for more in rx{
@@ -208,6 +217,7 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             }
             if !line.is_empty(){return Err("partial record");}
             consumer.finish()?;
+            guard.0=None;
             Ok(consumer)
         });
         Ok(Self{stop,sink,state,writer,reserve,cap})

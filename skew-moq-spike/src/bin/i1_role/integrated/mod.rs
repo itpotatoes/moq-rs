@@ -21,24 +21,38 @@ pub trait Reservations {
     fn extend_native(&mut self,role:&str,bytes:u64)->Result<()>;
 }
 pub struct JournalOwner {
+    trip:Option<Arc<crate::release::decision::Trip>>,
     journal:I2Journal<I1Hash>,role:&'static str,lost:Arc<AtomicBool>,
 }
 impl JournalOwner {
     pub fn open(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations)->Result<Self>{
+        Self::create(root,run,role,budget,charges,None)
+    }
+    pub fn bound(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations,clock:fn()->u64)->Result<Self>{
+        use crate::release::decision::{Decision,Trip};
+        let gate=Decision::open(root.parent().context("attempt")?,&format!("{run:016x}"))?;
+        gate.healthy(false)?;
+        Self::create(root,run,role,budget,charges,Some(Arc::new(Trip::new(gate,role,clock))))
+    }
+    fn create(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations,
+        trip:Option<Arc<crate::release::decision::Trip>>)->Result<Self>{
         charges.reserve_native(role,budget)?;
+        let decision=trip.clone();
         let lost=Arc::new(AtomicBool::new(false));
         let stop=lost.clone();
         let journal=checked(I2Journal::<I1Hash>::start_i2(root,run,role,budget,Arc::new(move||{
+            if let Some(t)=&decision{t.trigger();}
             stop.store(true,Ordering::Release);
         })))?;
-        Ok(Self{journal,role,lost})
+        Ok(Self{journal,role,lost,trip})
     }
     pub fn extend(&self,new_budget:u64,charges:&mut impl Reservations)->Result<()>{
         charges.extend_native(self.role,new_budget)?;
         checked(self.journal.extend_i2(new_budget))
     }
     pub fn sink(&self)->Sink{self.journal.sink()}
-    pub fn lost(&self)->bool{self.lost.load(Ordering::Acquire)}
+    pub fn trip(&self){if let Some(t)=&self.trip{t.trigger();}}
+    pub fn lost(&self)->bool{self.lost.load(Ordering::Acquire)||self.trip.as_ref().is_some_and(|t|t.failed())}
     pub fn watermark(&self)->(usize,usize,u64,bool){self.journal.watermark()}
     pub fn seal(self,through:u64,balances:Value,status:&str)->Result<Value>{
         let watermark=self.journal.watermark();

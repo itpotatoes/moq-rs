@@ -428,6 +428,7 @@ mod i2_glue {
                     let tmp=dir.join(format!(".{role}.gauge"));
                     let doc=json!({"role":role,"peak_B":peak,"high":high,"lost":lost,"at":now()});
                     if fs::write(&tmp,serde_json::to_vec(&doc).unwrap_or_default()).and_then(|_|fs::rename(&tmp,dir.join(format!("{role}.gauge")))).is_err(){
+                        journal.trip();
                         let _=File::create_new(dir.join(format!("{role}.loss")));
                     }
                     std::thread::sleep(Duration::from_millis(100));
@@ -507,7 +508,7 @@ mod i2_glue {
             let detached:Sink=Arc::new(|_|{});
             Role::prepare(&config,d.slot.clone(),name,start,detached,now,None)?;
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,native.budget,&mut charges)?);
+            let journal=Arc::new(JournalOwner::bound(&dir.join(name),run,name,native.budget,&mut charges,now)?);
             let mut gauge=Gauge::start(journal.clone(),dir.into(),name);
             match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None){
                 Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
@@ -529,6 +530,7 @@ mod i2_glue {
         /// Binding-owned generations: the arm instant, the journal and the socket.
         fn external(&self)->Result<BTreeMap<String,u64>>{
             use std::os::unix::fs::MetadataExt;
+            ensure!(!self.journal.as_ref().context("journal")?.lost(),"sticky native loss");
             let recorder=fs::metadata(self.dir.join(self.name))?.ino();
             Ok(BTreeMap::from([("clock".into(),self.stamp),("recorder".into(),recorder),
                 ("resource".into(),self.resource.context("no endpoint")?)]))
@@ -680,7 +682,7 @@ mod i2_glue {
         pub(crate) fn reserved(owner:O,dir:&Path,name:&'static str,clock:fn()->u64,drain:u64)->Result<Self>{
             let mut charges=Recorded{dir:dir.into(),run:"00000000000000c1".into()};
             let native=charges.native(name)?;
-            let journal=Arc::new(JournalOwner::open(&dir.join(name),0xc1,name,native.budget,&mut charges)?);
+            let journal=Arc::new(JournalOwner::bound(&dir.join(name),0xc1,name,native.budget,&mut charges,clock)?);
             let gauge=Gauge::start(journal.clone(),dir.into(),name);
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build()?;
             Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(owner),endpoint:None,config:json!({}),
@@ -822,7 +824,7 @@ mod i2_glue {
                 let mut doc=json!({"run":RUN,"t0":T0,"manifest":"b".repeat(64),"version":VERSION,"ready":refs,"at":T0-1_000_000,"quota":{}});
                 doc["id"]=json!(sha256(&encode(&doc).unwrap()));
                 fs::write(d.join("release.staged"),encode(&doc).unwrap()).unwrap();
-                fs::hard_link(d.join("release.staged"),d.join("release.json")).unwrap();
+                release::decision::publish(&d,T0-1_000_000);
                 wait("v0.observed");
                 set(T0);
                 wait("v0.end");
@@ -1034,7 +1036,7 @@ mod i2_glue {
                 doc["quota"]=json!({});
                 doc["id"]=json!(sha256(&encode(&doc).unwrap()));
                 fs::write(d.join("release.staged"),encode(&doc).unwrap()).unwrap();
-                fs::hard_link(d.join("release.staged"),d.join("release.json")).unwrap();
+                release::decision::publish(&d,T0-1_000_000);
                 drop(lock);
                 if !wait("v0.observed",until){return;}
                 set(T0);

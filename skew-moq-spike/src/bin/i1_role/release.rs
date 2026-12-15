@@ -8,6 +8,10 @@ use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs::{File, OpenOptions}, io::{Read, Write},
     os::{fd::FromRawFd, unix::fs::OpenOptionsExt}, path::{Path, PathBuf}, time::Duration};
 
+#[path="decision.rs"]
+pub mod decision;
+use decision::Decision;
+
 pub const VERSION: &str = "mv.i2.release.1";
 pub const GRANT: [u64; 4] = [16384; 4];
 const LEAD: u64 = 20_000_000;
@@ -271,6 +275,7 @@ impl Grant {
 }
 
 pub struct Participant {
+    pub decision:Decision,
     pub dir: PathBuf, pub role: String, pub roles: Vec<String>, pub run: String, pub t0: u64,
     pub manifest: String, pub clock: fn() -> u64, ready: Option<Ready>, observed: Option<String>, withheld: bool,
     native: Option<Native>, extended: Option<String>,
@@ -280,7 +285,7 @@ impl Participant {
     pub fn new(d: &Descriptor, roles: Vec<String>, dir: &Path, clock: fn() -> u64) -> Result<Self> {
         ensure!(dir.is_absolute() && dir.file_name().and_then(|n| n.to_str()) == Some(d.run.as_str()), "run directory");
         ensure!(roles.contains(&d.role), "roster");
-        Ok(Self { dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
+        Ok(Self { decision: Decision::open(dir,&d.run)?, dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
             manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false, native: None, extended: None })
     }
     pub fn b(&self) -> u64 { self.t0 - LEAD }
@@ -361,6 +366,7 @@ impl Participant {
         let window = self.t0 - 1_500_000 ..= self.t0 - 1_150_000;
         if !window.contains(&requested) || self.exists("withheld")? ||
             self.exists("release.staged")? || self.exists("release.json")? { return Ok(false); }
+        self.decision.healthy(false)?;
         apply(native.media)?;
         let at = (self.clock)();
         ensure!(at >= requested && window.contains(&at), "late extension application");
@@ -386,6 +392,7 @@ impl Participant {
             ensure!(self.b() <= at, "ready before B");
             if self.exists("withheld")? || self.exists(&format!("{}.revoked", self.role))? { return Ok(None); }
             if at > self.t0 - 2_000_000 { return Ok(None); }
+            self.decision.healthy(false)?;
             let mut doc = self.meta();
             doc.insert("role".into(), json!(self.role));
             doc.insert("at".into(), json!(at));
@@ -450,6 +457,7 @@ impl Participant {
                 let (id, at) = self.verify_release(&std::fs::read(self.dir.join("release.json"))?)?;
                 let stamp = (self.clock)();
                 ensure!(at <= stamp && stamp <= self.t0 - 250_000, "release observation");
+                self.decision.observed(at,stamp,self.t0-1_000_000)?;
                 self.atomic(&format!("{}.observed", self.role), &json!({"at": stamp, "release": id}))?;
                 return Ok(Poll::Released(Grant { release: id, t0: self.t0 }));
             }
@@ -502,6 +510,7 @@ impl Participant {
             match readback() {
                 Ok((generations, grants)) => {
                     ensure!(generations == ready.generations && grants == ready.grants, "generation change");
+                    self.decision.healthy(true)?;
                     Ok(Start::Go)
                 }
                 Err(Unready::Unlive(e) | Unready::Defect(e)) => Err(e.context("binding not live at production start")),
@@ -561,6 +570,7 @@ mod tests {
     fn dir() -> PathBuf {
         let d = std::env::temp_dir().join(format!("w8-rs-{}", uuid::Uuid::new_v4())).join(RUN);
         std::fs::create_dir_all(&d).unwrap();
+        decision::init(&d);
         d
     }
     fn participant(d: &Path, role: &str) -> Participant {
@@ -626,7 +636,7 @@ mod tests {
         let id = sha256(&encode(&doc).unwrap());
         doc["id"] = json!(if tamper { "00".repeat(32) } else { id.clone() });
         std::fs::write(d.join("release.staged"), encode(&doc).unwrap()).unwrap();
-        std::fs::hard_link(d.join("release.staged"), d.join("release.json")).unwrap();
+        decision::publish(d,at);
         id
     }
     fn withhold(d: &Path, at: u64) {
