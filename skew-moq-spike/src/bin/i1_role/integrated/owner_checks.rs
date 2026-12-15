@@ -336,3 +336,47 @@ async fn cancelled_monitor_panic() {
         let _=relay.cancel_setup().await;
     }
 }
+
+#[test]
+fn settlement_after_disposal() {
+    for case in ["complete","collision","no_drain"] {
+        let dir=std::env::temp_dir().join(format!("settlement-{}",uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let quiet=dir.join("v0.quiet");
+        if case=="collision" { fs::write(&quiet,b"old").unwrap(); }
+        if case!="no_drain" { File::create_new(dir.join("drain")).unwrap(); }
+        let udp=UdpSocket::bind("127.0.0.1:0").unwrap();
+        let t0=now();
+        let socket=Socket::arm_i2(&udp,t0,t0+3_000_000).unwrap();
+        let addr=udp.local_addr().unwrap();
+        socket.fence_destination(addr).unwrap();
+        let rows=Rows::default();
+        let out=rows.clone();
+        let path=quiet.clone();
+        let sink:Sink=Arc::new(move|mut r|{
+            r["quiet"]=json!(path.exists());
+            out.lock().unwrap().push(r)
+        });
+        let before=socket.snapshot();
+        let result=network::settle(&socket,before,"v0",&sink,now(),&dir);
+        assert_eq!(result.is_ok(),case=="complete");
+        assert_eq!(fs::read(quiet).ok().as_deref(),Some(if case=="collision"{&b"old"[..]}else{&b""[..]}));
+        let rows=rows.lock().unwrap();
+        let kinds=rows.iter().map(|v|v["kind"].as_str().unwrap_or("")).collect::<Vec<_>>();
+        if case=="complete" {
+            assert_eq!(kinds,["socket_counts","quiescent","socket_counts","i2_socket_D","i2_socket_end"]);
+            assert_eq!(rows[2]["phase"],"final");
+            assert_eq!(rows[2]["stopped"],true);
+            assert!(rows[2..].iter().all(|r|r["quiet"]==true));
+            assert_eq!(rows[3]["D"],t0+3_000_000);
+            assert_eq!(rows[3]["t0"],t0);
+            assert_eq!(rows[3]["peer"],addr.to_string());
+            assert_eq!(rows[4]["stopped"],true);
+            assert_eq!(rows[4]["peers"],1);
+        } else { assert_eq!(kinds,["socket_counts","quiescent"]); }
+        assert_eq!(rows[0]["phase"],"snapshot");
+        assert_eq!(rows[1]["quiet"],case=="collision");
+        assert!(rows[1]["at"].as_u64().unwrap()>=t0);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
