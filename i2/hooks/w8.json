@@ -7014,7 +7014,7 @@
     [
      "i2.tests.entry.test_authority.Dispatch.test_dispatch",
      "i2/tests/entry/test_authority.py:208",
-     "Lists differ: [('re[91 chars]9056), ('relay', 464519168), ('shared', 114294[57 chars]056)] != [('re[91 chars]9056)]"
+     "Lists differ: [('re[82 chars]1456), ('relay', 26214400), ('shared', 6291456[48 chars]456)] != [('re[82 chars]1456)]"
     ]
    ]
   },
