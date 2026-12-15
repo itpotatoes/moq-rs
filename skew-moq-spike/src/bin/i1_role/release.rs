@@ -26,22 +26,22 @@ pub fn watchdog_offset(fixture: &str) -> Result<u64> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Descriptor {
     pub role: String, pub run: String, pub fixture: String, pub t0: u64, pub fd: i32,
-    pub projection: String, pub manifest: String, pub tls: i32, pub watchdog: u64,
+    pub projection: String, pub manifest: String, pub tls: i32, pub watchdog: u64, pub slot: String,
 }
 
 fn hex64(s: &str) -> bool { s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) }
 
 impl Descriptor {
     pub fn parse(args: &[String], start: u64, roles: &[&str]) -> Result<Self> {
-        ensure!(args.len() == 11 && args[1] == "--i2", "usage: --i2 ROLE RUN FIXTURE T0 FD SHA256 MANIFEST TLS WATCHDOG");
+        ensure!(args.len() == 12 && args[1] == "--i2", "usage: --i2 ROLE RUN FIXTURE T0 FD SHA256 MANIFEST TLS WATCHDOG SLOT");
         let d = Descriptor {
             role: args[2].clone(), run: args[3].clone(), fixture: args[4].clone(), t0: args[5].parse()?,
             fd: args[6].parse()?, projection: args[7].clone(), manifest: args[8].clone(),
-            tls: args[9].parse()?, watchdog: args[10].parse()?,
+            tls: args[9].parse()?, watchdog: args[10].parse()?, slot: args[11].clone(),
         };
         ensure!(roles.contains(&d.role.as_str()), "role");
         ensure!(d.run.len() == 16 && u64::from_str_radix(&d.run, 16).is_ok() && d.run == d.run.to_lowercase(), "run");
-        ensure!(hex64(&d.projection) && hex64(&d.manifest), "digests");
+        ensure!(hex64(&d.projection) && hex64(&d.manifest) && hex64(&d.slot), "digests");
         ensure!(d.fd >= 3 && (d.tls == -1 || (d.tls >= 3 && d.tls != d.fd)), "descriptors");
         ensure!((d.role == "relay") == (d.tls >= 0), "session material");
         // Absolute: the watchdog is t0 plus the table offset, never relative to start.
@@ -79,16 +79,85 @@ fn canonical(raw: &[u8]) -> Result<Value> {
     Ok(v)
 }
 
-/// `i1_role --i2` entry. Verifies the descriptor and the sealed projection,
-/// then refuses before any socket: role production needs the W2
-/// `integrated::Release` grant, which has no constructor in this build.
-pub fn role_entry(args: &[String], start: u64, now: fn() -> u64) -> Result<()> {
+/// A stage refusal. `Some(cause)` is an ordinary setup cause ("bind",
+/// "handshake" or "setup") sealed as zero production; `None` is a defect,
+/// left unsealed so the audit cannot call it ordinary.
+pub type Refusal = (Option<&'static str>, anyhow::Error);
+
+/// One role's live stages. `run` alone orders them and alone holds the
+/// release protocol; a binding cannot reach `produce` without a `Grant`.
+pub trait Stages {
+    /// Prepare, open and connect, writing the ordering markers.
+    fn setup(&mut self, p: &Participant) -> std::result::Result<(), Refusal>;
+    /// Arm the interlock, then read back every live generation and the grants.
+    fn arm(&mut self, dir: &Path) -> std::result::Result<(BTreeMap<String, u64>, Vec<[u64; 4]>), Refusal>;
+    /// Production after an observed release at its due time: (generated, through_us).
+    fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)>;
+    /// Finish the role, then the endpoint (`after_runtime`). Called once after setup began.
+    fn finish(&mut self, released: bool) -> Result<()>;
+}
+
+const POLL: Duration = Duration::from_millis(2);
+
+fn refused(p: &Participant, s: &mut impl Stages, (cause, e): Refusal) -> Result<()> {
+    let _ = s.finish(false);
+    match cause {
+        Some(cause) => {
+            p.close_generator(cause)?;
+            eprintln!("{}: {cause}: {e:#}", p.role);
+            Ok(())
+        }
+        None => Err(e.context("defect")),
+    }
+}
+
+/// The participant sequence: setup and markers, armed live generations, ready,
+/// one observed release or withholding, generation only when due, end, finish.
+/// No release means no production: a withholding seals zero production.
+pub fn run(p: &mut Participant, s: &mut impl Stages) -> Result<()> {
+    if let Err(r) = s.setup(p) { return refused(p, s, r); }
+    let (generations, grants) = match s.arm(&p.dir) { Ok(x) => x, Err(r) => return refused(p, s, r) };
+    let late = p.ready(&generations, &grants).err();
+    let grant = loop {
+        match p.poll() {
+            Ok(Poll::Released(g)) if late.is_none() => break g,
+            Ok(Poll::Withheld) => {
+                p.close_generator("withheld")?;
+                return s.finish(false);
+            }
+            Ok(Poll::Pending) if (p.clock)() <= p.t0 - 250_000 => std::thread::sleep(POLL),
+            other => {
+                // A publication without this role's ready, a missed observation or an
+                // invalid document: unsealed, never an ordinary cause.
+                let _ = s.finish(false);
+                let seen = other.err().map(|e| format!("{e:#}")).unwrap_or_else(|| "no release observed".into());
+                bail!("{seen}; ready: {late:?}")
+            }
+        }
+    };
+    while !grant.due((p.clock)()) { std::thread::sleep(Duration::from_micros(500)); }
+    let produced = s.produce(&grant);
+    // A failed production leaves no end record: the generated count is unproved.
+    let (generated, through) = match produced { Ok(x) => x, Err(e) => { let _ = s.finish(true); return Err(e) } };
+    p.end(&grant, generated, through)?;
+    s.finish(true)
+}
+
+/// `i1_role --i2` entry: descriptor, absolute watchdog, sealed projection,
+/// then `run` over the stages that `bind` constructs for this role.
+pub fn role_entry<S: Stages>(args: &[String], start: u64, now: fn() -> u64,
+    bind: impl FnOnce(&Descriptor, Value, &Path) -> Result<S>) -> Result<()> {
     let d = Descriptor::parse(args, start, &["relay", "shared", "v0", "v1", "v2"])?;
     arm_watchdog(d.watchdog, now)?;
     let (config, _) = read_projection(&d)?;
     let dir = std::env::current_dir()?;
     ensure!(config["release_path"] == dir.join("release.json").to_str().context("path")?, "run directory");
-    bail!("I2 role production is not bound in this build (integrated::Release has no constructor)")
+    let roles = config["ports"].as_object().context("roster")?.keys().cloned().collect();
+    let mut p = Participant::new(&d, roles, &dir, now)?;
+    // A binding that cannot be constructed from the sealed projection is a
+    // defect: no seal, so it is never classified as an ordinary setup cause.
+    let mut stages = bind(&d, config, &dir).context("binding")?;
+    run(&mut p, &mut stages)
 }
 
 /// Read the sealed projection once and check it against the descriptor.
@@ -160,7 +229,8 @@ impl Participant {
             ensure!(!self.exists("release.json")? && !self.exists("release.staged")? && !self.exists("withheld")?
                 && !self.exists(&format!("{}.revoked", self.role))?, "closed");
             ensure!(!generations.is_empty() && generations.values().all(|&g| (1..1 << 63).contains(&g)), "bindings");
-            ensure!(!grants.is_empty() && grants.iter().all(|g| *g == GRANT), "grants");
+            // One grant per session; the proxy holds no session and carries none.
+            ensure!(grants.is_empty() == (self.role == "proxy") && grants.iter().all(|g| *g == GRANT), "grants");
             let at = (self.clock)();
             ensure!(self.b() <= at && at <= self.t0 - 2_000_000, "late ready");
             let mut doc = self.meta();
@@ -262,7 +332,7 @@ mod tests {
     fn args(v: &[&str]) -> Vec<String> { v.iter().map(|s| s.to_string()).collect() }
     fn base() -> Vec<String> {
         args(&["i1_role", "--i2", "v0", RUN, "lifecycle-A.v1", "1020000000", "5", &"ab".repeat(32),
-            &"cd".repeat(32), "-1", "1028000000"])
+            &"cd".repeat(32), "-1", "1028000000", &"ef".repeat(32)])
     }
     fn dir() -> PathBuf {
         let d = std::env::temp_dir().join(format!("w8-rs-{}", uuid::Uuid::new_v4())).join(RUN);
@@ -287,7 +357,10 @@ mod tests {
         tls[9] = "7".into();
         assert!(Descriptor::parse(&tls, T0 - LEAD, &["v0"]).is_err());
         assert!(Descriptor::parse(&base(), T0, &["v0"]).is_err());
-        assert!(Descriptor::parse(&base()[..10], T0 - LEAD, &["v0"]).is_err());
+        assert!(Descriptor::parse(&base()[..11], T0 - LEAD, &["v0"]).is_err());
+        let mut slot = base();
+        slot[11] = "EF".repeat(32);
+        assert!(Descriptor::parse(&slot, T0 - LEAD, &["v0"]).is_err());
         assert_eq!(watchdog_offset("comparison.v1").unwrap(), 21_000_000);
         assert_eq!(watchdog_offset("pressure.v1").unwrap(), 11_000_000);
     }
@@ -410,5 +483,180 @@ mod tests {
         std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
         assert!(v0.poll().is_err());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+    }
+
+    // ---- stage driver (`run`) over fake stages, with a shared clock the
+    // launcher thread advances. One test: the clock is process-global.
+    static CLK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    fn aclock() -> u64 { CLK.load(std::sync::atomic::Ordering::SeqCst) }
+    fn aset(t: u64) { CLK.store(t, std::sync::atomic::Ordering::SeqCst) }
+
+    #[derive(Default)]
+    struct Fake { calls: Vec<String>, setup: Option<Option<&'static str>>, arm: Option<Option<&'static str>> }
+    impl Stages for Fake {
+        fn setup(&mut self, _: &Participant) -> std::result::Result<(), Refusal> {
+            self.calls.push("setup".into());
+            match self.setup { Some(cause) => Err((cause, anyhow::anyhow!("refused"))), None => Ok(()) }
+        }
+        fn arm(&mut self, dir: &Path) -> std::result::Result<(BTreeMap<String, u64>, Vec<[u64; 4]>), Refusal> {
+            self.calls.push("arm".into());
+            assert!(!dir.join("v0.ready").exists());
+            match self.arm {
+                Some(cause) => Err((cause, anyhow::anyhow!("no readback"))),
+                None => Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT])),
+            }
+        }
+        fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)> {
+            assert!(grant.due(aclock()) && aclock() >= T0, "produce before t0");
+            self.calls.push(format!("produce {}", &grant.release()[..8]));
+            Ok((5, Some(T0 + 1)))
+        }
+        fn finish(&mut self, released: bool) -> Result<()> {
+            self.calls.push(format!("finish {released}"));
+            Ok(())
+        }
+    }
+
+    /// The launcher side: wait for v0.ready, then publish or withhold.
+    fn launcher(d: PathBuf, publish_it: bool) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let until = std::time::Instant::now() + Duration::from_secs(10);
+            while !d.join("v0.ready").exists() && !d.join("v0.closed").exists() && std::time::Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            if !d.join("v0.ready").exists() && !publish_it {
+                aset(T0 - 1_900_000);
+                let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_900_000});
+                std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+                return;
+            }
+            if !d.join("v0.ready").exists() { return; }
+            aset(T0 - 1_000_000);
+            if publish_it {
+                publish(&d, T0 - 1_000_000, false);
+                while !d.join("v0.observed").exists() && std::time::Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                aset(T0);
+            } else {
+                let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_000_000});
+                std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+            }
+        })
+    }
+
+    fn driven(fake: Fake, publish_it: bool, ready_at: u64) -> (Result<()>, Vec<String>, PathBuf) {
+        let d = dir();
+        let mut a = base();
+        a[2] = "relay".into();
+        a[9] = "6".into();
+        let relay = Participant::new(&Descriptor::parse(&a, T0 - LEAD, &["relay", "v0"]).unwrap(),
+            vec!["relay".into(), "v0".into()], &d, aclock).unwrap();
+        aset(T0 - 3_000_000);
+        relay.ready(&BTreeMap::from([("clock".to_string(), 1u64)]), &[GRANT]).unwrap();
+        let desc = Descriptor::parse(&base(), T0 - LEAD, &["relay", "v0"]).unwrap();
+        let mut v0 = Participant::new(&desc, vec!["relay".into(), "v0".into()], &d, aclock).unwrap();
+        aset(ready_at);
+        let l = launcher(d.clone(), publish_it);
+        let mut fake = fake;
+        let r = run(&mut v0, &mut fake);
+        l.join().unwrap();
+        (r, fake.calls, d)
+    }
+
+    #[test]
+    fn stage_driver() {
+        // Released: setup, arm, ready, observe, generation only when due, end, finish.
+        let (r, calls, d) = driven(Fake::default(), true, T0 - 3_000_000);
+        r.unwrap();
+        let id = load(&d.join("release.json"))["id"].as_str().unwrap().to_string();
+        assert_eq!(calls, vec!["setup".to_string(), "arm".into(), format!("produce {}", &id[..8]), "finish true".into()]);
+        let end = load(&d.join("v0.end"));
+        assert_eq!((end["generated"].as_u64(), end["through_us"].as_u64(), end["released"].as_bool()),
+            (Some(5), Some(T0 + 1), Some(true)));
+        assert!(!d.join("v0.closed").exists());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // Withheld after ready: no grant, no production, zero-production seal.
+        let (r, calls, d) = driven(Fake::default(), false, T0 - 3_000_000);
+        r.unwrap();
+        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        let closed = load(&d.join("v0.closed"));
+        assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")));
+        assert!(!d.join("v0.observed").exists() && !d.join("v0.end").exists());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // Ordinary setup refusal: sealed with its cause, never ready.
+        let (r, calls, d) = driven(Fake { setup: Some(Some("handshake")), ..Fake::default() }, false, T0 - 3_000_000);
+        r.unwrap();
+        assert_eq!(calls, ["setup", "finish false"]);
+        assert_eq!(load(&d.join("v0.closed"))["cause"], "handshake");
+        assert!(!d.join("v0.ready").exists());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // A defect (missing readback) is unsealed and never ready.
+        let (r, calls, d) = driven(Fake { arm: Some(None), ..Fake::default() }, false, T0 - 3_000_000);
+        assert!(r.is_err());
+        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        assert!(!d.join("v0.ready").exists() && !d.join("v0.closed").exists());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // Late ready: refused by the protocol, closed only by the withholding.
+        let (r, calls, d) = driven(Fake::default(), false, T0 - 1_999_999);
+        r.unwrap();
+        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        assert!(!d.join("v0.ready").exists());
+        assert_eq!(load(&d.join("v0.closed"))["cause"], "withheld");
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+    }
+
+    fn load(p: &Path) -> Value { serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap() }
+
+    /// The Grant definition, exactly as in this file.
+    fn grant_source() -> &'static str {
+        let src = include_str!("release.rs");
+        let a = src.find("#[derive(Debug, PartialEq, Eq)]\npub struct Grant").expect("grant definition");
+        let b = src.find("pub struct Participant").expect("participant");
+        &src[a..b]
+    }
+
+    fn rustc(code: &str, name: &str) -> (bool, String) {
+        let tmp = std::env::temp_dir().join(format!("w8-grant-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&tmp).unwrap();
+        std::fs::write(tmp.join(format!("{name}.rs")), code).unwrap();
+        let cargo = Path::new(env!("CARGO"));
+        let rustc = cargo.with_file_name("rustc");
+        let out = std::process::Command::new(if rustc.exists() { rustc.as_os_str() } else { "rustc".as_ref() })
+            .args(["--edition", "2021", "--crate-type", "lib", "--emit=metadata", "--crate-name", name, "-o"])
+            .arg(tmp.join("out")).arg(tmp.join(format!("{name}.rs"))).current_dir(&tmp).output().unwrap();
+        std::fs::remove_dir_all(&tmp).unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+    }
+
+    /// Compile-fail proof on the actual definition: outside its module a Grant
+    /// cannot be built, cloned or defaulted. The clean control compiles.
+    #[test]
+    fn grant_unforgeable() {
+        let def = grant_source();
+        let module = format!("#![allow(dead_code)]\nmod release {{\n{def}\n    pub fn issue() -> Grant {{ Grant {{ release: String::new(), t0: 0 }} }}\n}}\n");
+        let (ok, err) = rustc(&format!("{module}pub fn lawful() -> release::Grant {{ release::issue() }}\n"), "lawful");
+        assert!(ok, "control: {err}");
+        for (name, forged, code) in [
+            ("literal", "pub fn forge() -> release::Grant { release::Grant { release: String::new(), t0: 0 } }", "E0451"),
+            ("cloned", "pub fn forge(g: &release::Grant) -> release::Grant { <release::Grant as Clone>::clone(g) }", "E0277"),
+            ("defaulted", "pub fn forge() -> release::Grant { Default::default() }", "E0277"),
+        ] {
+            let (ok, err) = rustc(&format!("{module}{forged}\n"), name);
+            assert!(!ok && err.contains(code), "{name} forged a Grant: {err}");
+        }
+        // Production: the only construction is `Participant::poll`, and the
+        // W2 release type is this Grant, not a second definition.
+        let src = include_str!("release.rs");
+        let prod = &src[..src.find("#[cfg(test)]").unwrap()];
+        assert_eq!(prod.matches("Grant {").count(), 3, "definition, impl and one constructor");
+        assert_eq!(prod.matches("Poll::Released(Grant { release: id, t0: self.t0 })").count(), 1);
+        let w2 = include_str!("integrated/mod.rs");
+        assert!(w2.contains("pub use crate::release::Grant as Release;") && !w2.contains("enum Release")
+            && !w2.contains("struct Release"), "W2 release grant");
     }
 }

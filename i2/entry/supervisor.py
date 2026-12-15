@@ -7,6 +7,7 @@ viewer order, publishes at most once and never restarts anything.
 """
 import ctypes
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import select
@@ -22,6 +23,7 @@ from i1.launch import immutable, load
 from i1.records import Recorder
 from i2 import plan
 from i2.capture import safety
+from i2.capture.storage import SLOTS, WIDTH
 from .release import Interlock
 
 ORDINARY = ("readiness", "revoked", "setup")
@@ -48,10 +50,11 @@ def order(slot):
 
 
 def descriptor(prefix, role, ctx, deadlines, fd, projection_sha256, manifest_sha256, tls):
-    """The exact argv tail parsed by i1_role/release.rs and i2_proxy/release.rs."""
+    """The exact argv tail parsed by i1_role/release.rs and i2_proxy/release.rs.
+    The slot identity is the W2 plan's slot; the release binds the manifest."""
     return [*map(str, prefix), "--i2", role, ctx.run, str(ctx.slot.fixture), str(deadlines.t0),
             str(integer(fd, 3)), projection_sha256, manifest_sha256, str(integer(tls, -1, 2**31-1)),
-            str(deadlines.watchdog)]
+            str(deadlines.watchdog), ctx.slot.stable_id]
 
 
 def identity(pid):
@@ -70,13 +73,14 @@ class Child:
 class Launcher:
     """Runs in the guard's forked worker. All waits are absolute deadlines."""
     def __init__(self, prepared, deadlines, series_root, command, *, precheck, material=lambda: -1,
-                 clock=now, sleep=time.sleep):
+                 clock=now, sleep=time.sleep, handoff=None):
         self.prepared, self.d = prepared, deadlines
         self.ctx = prepared.context
         self.dir = self.ctx.directory
         self.command, self.precheck, self.material = command, precheck, material
         self.clock, self.sleep = clock, sleep
-        self.lock = Interlock(self.ctx, prepared.attempt.manifest_sha256, deadlines, series_root, clock)
+        self.handoff = handoff
+        self.lock = Interlock(self.ctx, prepared.attempt.manifest_sha256, deadlines, series_root, clock, handoff)
         self.log = Recorder(self.dir/"launcher", self.ctx.run, "launcher")
         self.children = {}
         self.spawned = []
@@ -211,6 +215,12 @@ class Launcher:
         self.put("begin", B=self.d.B, t0=self.d.t0, manifest=self.prepared.attempt.manifest_sha256,
                  slot=self.ctx.slot.stable_id, number=self.prepared.attempt.number)
         try:
+            if self.handoff is not None:
+                # The matching profile's qualified W6 handoff, read by the proxy
+                # (and by every participant's interlock) before any spawn.
+                with (self.dir/"handoff.json").open("xb") as f:
+                    f.write(self.handoff)
+                    os.fsync(f.fileno())
             self.until(self.d.B)            # B is fixed before spawn; no participant starts earlier
             for role, marker in order(self.ctx.slot):
                 self.spawn(role)
@@ -270,11 +280,37 @@ def descendants(root):
     return out
 
 
+QUEUE_B = SLOTS*WIDTH       # W4 native queue bound per role journal
+
+
+def journals(directory):
+    """Role journal loss and W4 native queue peaks from the roles' file channel:
+    sticky `<role>.loss` markers and `<role>.gauge` watermarks (peak_B, high,
+    lost). A peak over the W4 queue bound or an unreadable gauge is unsafe."""
+    lost = any(p.is_file() for p in directory.glob("*.loss") if not p.name.startswith("."))
+    peak, over = 0, False
+    for path in sorted(directory.glob("*.gauge")):
+        if path.name.startswith("."):
+            continue
+        try:
+            doc = json.loads(path.read_bytes())
+            require(type(doc) is dict and doc["role"]+".gauge" == path.name and type(doc["lost"]) is bool,
+                    "gauge")
+            role_peak, high = integer(doc["peak_B"]), integer(doc["high"])
+            lost |= doc["lost"]
+            over |= role_peak > QUEUE_B or high > SLOTS
+            peak += role_peak
+        except (OSError, ValueError, KeyError, TypeError):
+            over = True
+    return lost, peak, over
+
+
 class Gauge:
     """W4 sampler inputs. Exited or zombie processes leave the live roster."""
     def __init__(self, directory):
         self.dir = directory
         self.peak = 0
+        self.queue = 0
         self.names = {}
 
     def read(self):
@@ -294,9 +330,12 @@ class Gauge:
         available = next(int(s.split()[1])*1024 for s in Path("/proc/meminfo").read_text().splitlines()
                          if s.startswith("MemAvailable:"))
         size = sum(p.stat().st_size for p in self.dir.rglob("*") if p.is_file() and not p.is_symlink())
+        lost, queue, over = journals(self.dir)
+        self.queue = max(self.queue, queue)
         return dict(processes=processes, roster=roster, free_B=fs.f_bavail*fs.f_frsize,
                     available_B=available, load_milli=round(os.getloadavg()[0]*1000), tasks=live,
-                    task_peak=self.peak, queue_peak_B=0, output_B=size, loss=False)
+                    task_peak=self.peak, queue_peak_B=self.queue, output_B=size, loss=lost or over,
+                    journal_loss=lost, queue_over=over)
 
 
 @dataclass(frozen=True)

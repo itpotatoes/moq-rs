@@ -2,9 +2,11 @@
 
 Every action needs a separately recorded, action-specific authorization whose
 digest is given here, the canonical series root and the reviewed freeze
-inventory digest it binds. This build verifies those gates and still refuses
-live dispatch: the final freeze inventory and the W2 role release grant are
-separate integration steps (W8 report, open questions).
+inventory digest it binds. After those read-only gates it dispatches exactly one
+action to the ladder runner. Production bindings come only from the final
+freeze inventory matching --inputs, which this build does not contain, so a
+real root still refuses before anything is spent. This entry never records an
+authorization and never creates a series root or ladder.
 """
 import argparse
 from pathlib import Path
@@ -35,27 +37,33 @@ def gates(args):
     with (root/"history").open("rb") as f:
         series = cursor.Series.loads(f.readline())
     require(series.root == str(root), "series identity")
-    return authority.verify(root, args.authorization, action=args.action, target=args.target,
-                            attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
+    require(args.action in ("readiness_row", "udp_suite"), "not a ladder action")
+    authority.verify(root, args.authorization, action=args.action, target=args.target,
+                     attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
+    return series
 
 
-def main(argv=None):
+def main(argv=None, *, bindings=None):
+    """`bindings` is for tests only (inert participants in a temporary root)."""
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         print("i2_run.py: refused: no separately recorded action-specific authorization", file=sys.stderr)
         return REFUSED
     try:
         args = parse(argv)
-        gates(args)
+        series = gates(args)
+        from i2.entry import runner
+        bound = runner.frozen(args.root, args.inputs) if bindings is None else bindings
     except SystemExit:
         print("i2_run.py: refused: incomplete authorization arguments", file=sys.stderr)
         return REFUSED
     except Exception as exc:
         print(f"i2_run.py: refused: {type(exc).__name__}: {exc}", file=sys.stderr)
         return REFUSED
-    print("i2_run.py: refused: live dispatch is not bound in this build "
-          "(final freeze inventory and role release grant pending)", file=sys.stderr)
-    return REFUSED
+    state = runner.dispatch(args, series, bound)
+    print(f"i2_run.py: dispatched {args.action} {args.target} try {args.attempt}: next {state['next']}",
+          file=sys.stderr)
+    return 0
 
 
 if __name__ == "__main__":

@@ -92,7 +92,9 @@ def reconstruct(lock, series_root):
             ok = (doc.get("role") == role and doc.get("run") == lock.ctx.run and doc.get("t0") == d.t0
                   and set(doc.get("generations", ())) == set(keys(lock.ctx.slot, role))
                   and doc.get("grants") == [GRANT]*sessions(lock.ctx.slot, role)
-                  and d.B <= doc.get("at", -1) <= d.ready)
+                  and d.B <= doc.get("at", -1) <= d.ready
+                  and (role != "proxy" or (lock.qualified is not None and
+                                           doc["generations"]["qualified"] == lock.qualified)))
             if ok:
                 ready[role] = doc
             else:

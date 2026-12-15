@@ -15,7 +15,7 @@ mod data;
 #[cfg(test)] mod tests;
 
 /// There is deliberately no constructor or grant in the common packages.
-pub enum Release {}
+pub use crate::release::Grant as Release;
 pub trait Reservations {
     fn reserve_native(&mut self,role:&str,bytes:u64)->Result<()>;
     fn extend_native(&mut self,role:&str,bytes:u64)->Result<()>;

@@ -7,7 +7,7 @@ observation by B+19.75 s and generation only after release and due time.
 """
 import os
 
-from i1.common import digest, encode, integer, now, require
+from i1.common import decode, digest, encode, integer, now, require
 from i1.launch import exclusive, immutable, load, sync
 from i2 import plan, schema as c
 from . import authority
@@ -46,13 +46,22 @@ def keys(slot, role):
     return tuple(sorted(out))
 
 
+def qualified(raw):
+    """The proxy's `qualified` generation for a W6 `mv.i2.handoff.2` document:
+    its canonical SHA-256, first 8 bytes big-endian, as a nonzero 63-bit value.
+    Same derivation as `i2_proxy/release.rs::qualified`."""
+    from hashlib import sha256
+    require(type(raw) is bytes and encode(decode(raw)) == raw, "canonical handoff")
+    return (int.from_bytes(sha256(raw).digest()[:8], "big") >> 1) | 1
+
+
 def sessions(slot, role):
     return sum(k == "upload" or k.endswith("/session") for k in keys(slot, role))
 
 
 class Interlock:
     """Launcher side. A participant may use ready/revoke/observe/close_generator."""
-    def __init__(self, ctx, manifest, deadlines, series_root, clock=now):
+    def __init__(self, ctx, manifest, deadlines, series_root, clock=now, handoff=None):
         require(type(ctx) is plan.Context and deadlines.t0 == ctx.timeline.t0_us
                 and deadlines.B == ctx.launch_us, "release epoch")
         self.ctx, self.deadlines, self.clock = ctx, deadlines, clock
@@ -66,6 +75,15 @@ class Interlock:
         # The manifest digest binds the slot. Participants verify every field.
         self.meta = dict(run=ctx.run, t0=deadlines.t0, manifest=manifest, version=VERSION)
         self.observed = {}
+        # A proxy topology publishes only with the qualified W6 handoff of the
+        # matching profile; the proxy's ready generation must name it.
+        self.handoff, self.qualified = handoff, None
+        if handoff is not None:
+            doc = decode(handoff)
+            require("proxy" in self.roles and doc["version"] == "mv.i2.handoff.2"
+                    and doc["service"]["profile"] == ctx.slot.profile
+                    and doc["event"]["status"] == "handoff", "handoff profile")
+            self.qualified = qualified(handoff)
 
     def _keys(self, role):
         return keys(self.ctx.slot, role)
@@ -106,6 +124,8 @@ class Interlock:
                     and all(type(v) is int and v >= 1 for v in doc["generations"].values())
                     and doc["grants"] == [GRANT for _ in range(sessions(self.ctx.slot, role))]
                     and self.deadlines.B <= doc["at"] <= self.deadlines.ready, "stale ready")
+            require(role != "proxy" or (self.qualified is not None and
+                                        doc["generations"]["qualified"] == self.qualified), "qualified handoff")
             refs[role] = digest(encode(doc))
         return refs
 

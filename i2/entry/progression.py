@@ -52,6 +52,20 @@ def overall(attempt, recommendations, facts):
                          completed, worst, worst, nxt, permitted)
 
 
+REVIEW = "w8.review"       # derivative role of W5's check journal for one attempt
+
+
+def comparison(attempt, replay, facts, endpoints, *, role=REVIEW, **options):
+    """Comparison callback for an entered (or possibly entered) attempt: W5
+    recommends from its own replay with W8's independently proved EntryFacts;
+    W8 then binds the single WHOLE_SLOT disposition. A not-entered attempt
+    never reaches W5 replay here (setup-only reduction)."""
+    require(type(facts) is EntryFacts and facts.entry in ("yes", "unknown"), "entered attempt")
+    require(replay.trace.attempt == attempt, "replayed attempt")
+    recommendations = replay.recommend(facts, endpoints, role=role, **options)
+    return recommendations, overall(attempt, recommendations, facts)
+
+
 def media_us(entry, ends, t0, duration, roles):
     """Elapsed scheduled media proven by participant end records, from t0.
     None when a released media participant left no end record."""

@@ -2,11 +2,15 @@
 from pathlib import Path
 import shutil
 import unittest
+from unittest.mock import patch
 
 from i2 import order, schema as c
 from i2.entry import authority, readiness
 from i2.entry.authority import Authorization
 from i2.tests.entry.support import root
+from i2.link import protocol, suite as w6, verify
+from i2.link.replay import Trace
+from i2.tests.link.fixtures import mock_platform
 
 SERIES = "aa"*32
 INPUTS = "ee"*32
@@ -165,6 +169,130 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.ladder.state()["next"], ("wait", (3, 1)))
         with self.assertRaisesRegex(ValueError, "out of order"):
             self.start(4)
+
+
+PROTOCOL = "f"*64
+
+
+class Suites(unittest.TestCase):
+    """Rows 5, 7 and 8 call W6 reserve, conduct, settle and handoff (blocker 6).
+    W6's stage verifier is replaced by a fake; the capture writes a file only."""
+    def setUp(self):
+        self.root = root()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.ladder = readiness.Ladder(self.root, SERIES)
+        self.ladder.initialize()
+        self.n = 0
+        for row in (1, 2):
+            self.ladder.review(row, EVIDENCE, "pass")
+        for row in (3, 4):
+            self.ladder.begin(row, 1, self.auth(row), INPUTS, f"{row:016x}")
+            self.ladder.settle(row, 1, outcome())
+        self.clock = iter(range(20_000_000, 60_000_000, 1000))
+        self.captured = []
+
+    def auth(self, row, start=1):
+        self.n += 1
+        action = "udp_suite" if readiness.ROWS[row-1].kind == "udp" else "readiness_row"
+        return authority.record(self.root, Authorization(action, SERIES, f"row-{row}", start, INPUTS,
+                                                         f"{self.n:064x}", "student", 0, 2**63))
+
+    def capture(self, stage, path, deadline):
+        self.captured.append(stage)
+        (path/"data").write_bytes(stage.encode())
+
+    def fake(self, row, fault=None, pending=False):
+        """W6 stage verifier stand-in: a stage armed just after its own intent."""
+        profile = readiness.ROWS[row-1].slot.profile
+
+        def verify_one(path, attempt, stage, pin, hashes):
+            i = protocol.STAGES.index(stage)
+            at = verify.read(path.parent/(stage+".intent"))["at"]+1
+            trace = Trace(protocol.settings(profile, stage, 1), at)
+            trace.end = trace.start
+            if fault == stage:
+                trace.faults.append("synthetic fault")
+            if pending:
+                trace.pending.append("timer exercise")
+            return verify.Stage(trace, {}, (i+1,), f"{row}{stage}{path.parent.name}", at, at)
+        return verify_one
+
+    def run_suite(self, row, start=1, verdict=None, safe=lambda: True, run=None, pending=False):
+        sha = self.auth(row, start)
+        with patch.object(w6, "verify_stage", side_effect=self.fake(row, verdict, pending)):
+            state = self.ladder.suite(row, start, sha, INPUTS, run or f"{self.n:016x}", protocol=PROTOCOL,
+                                      capture=self.capture, safe=safe, ports=(), platform=mock_platform,
+                                      clock=lambda: next(self.clock))
+        return state, sha
+
+    def result(self, row):
+        return [r for r in self.ladder.records() if r["kind"] == "result" and r["row"] == row][-1]
+
+    def test_pass_and_handoff(self):
+        state, sha = self.run_suite(5)
+        self.assertEqual(self.captured, list(readiness.STAGES))
+        r = self.result(5)
+        self.assertEqual((r["status"], r["banded"], r["stages"], r["entry"]), ("pass", False, list(readiness.STAGES), "yes"))
+        self.assertEqual(state["next"], ("start", 6, 1))
+        self.assertTrue((self.root/"authority"/"consumed"/sha).exists())
+        outcome_doc, _ = w6.sealed(self.root/"udp"/"I1-pressure"/"1", r["signed"])
+        guard = outcome_doc["guard"]
+        self.assertEqual((guard["action"], guard["exit"], guard["reaped"], guard["no_veto"], guard["safe"]),
+                         (sha, 0, True, True, True))
+        with self.assertRaisesRegex(ValueError, "qualified handoff"):
+            self.ladder.handoff_document(c.Profile.PRESSURE)
+        with patch.object(w6, "verify_stage", side_effect=self.fake(5)):
+            raw = self.ladder.handoff(5, "e"*64, protocol=PROTOCOL)
+        self.assertEqual(self.ladder.handoff_document(c.Profile.PRESSURE), raw)
+        from i1.common import decode
+        doc = decode(raw)
+        self.assertEqual((doc["version"], doc["service"]["profile"], doc["event"]["status"]),
+                         ("mv.i2.handoff.2", "I1-pressure", "handoff"))
+        from i2.entry.release import qualified
+        self.assertGreater(qualified(raw), 0)
+        with patch.object(w6, "verify_stage", side_effect=self.fake(5)):
+            self.assertRaises(FileExistsError, self.ladder.handoff, 5, "e"*64, protocol=PROTOCOL)
+        # Without the (faked) independent stage replay the handoff refuses.
+        self.assertRaisesRegex(ValueError, "independent stage", self.ladder.handoff, 5, "e"*64, protocol=PROTOCOL)
+
+    def test_failed_first_then_retry(self):
+        self.run_suite(5, verdict="saturated")
+        first = self.result(5)
+        self.assertEqual(first["status"], "fail")
+        self.assertEqual(self.ladder.state()["next"], ("start", 5, 2))
+        with self.assertRaisesRegex(ValueError, "handoff|passed suite"):
+            self.ladder.handoff(5, "e"*64, protocol=PROTOCOL)
+        self.captured.clear()
+        state, _ = self.run_suite(5, start=2)
+        second = self.result(5)
+        self.assertEqual(second["status"], "pass")
+        self.assertEqual(self.captured, list(readiness.STAGES))
+        reserved = verify.read(self.root/"udp"/"I1-pressure"/"2"/"reserved")
+        self.assertEqual(reserved["binding"]["previous"], first["signed"])
+        self.assertEqual(state["next"], ("start", 6, 1))
+
+    def test_unsafe_suite(self):
+        state, _ = self.run_suite(5, safe=lambda: False)
+        r = self.result(5)
+        self.assertEqual((r["status"], r["stages"]), ("fail", []))
+        self.assertFalse(self.captured)
+        self.assertEqual(state["next"], ("start", 5, 2))
+
+    def test_no_third_and_no_band(self):
+        self.run_suite(5, verdict="light")
+        self.run_suite(5, start=2, verdict="light")
+        self.assertEqual(self.ladder.state()["next"], ("hold", 5))
+        with self.assertRaisesRegex(ValueError, "suite ceiling|out of order|retry history"):
+            self.run_suite(5, start=3)
+        for r in self.ladder.records():
+            if r["kind"] == "result" and r["row"] == 5:
+                self.assertIs(r["banded"], False)
+
+    def test_pending_grants_no_retry(self):
+        state, _ = self.run_suite(5, pending=True)
+        r = self.result(5)
+        self.assertEqual((r["status"], r["pending"]), ("pending", list(readiness.STAGES)))
+        self.assertEqual(state["next"], ("pending", 5))
 
 
 if __name__ == "__main__":

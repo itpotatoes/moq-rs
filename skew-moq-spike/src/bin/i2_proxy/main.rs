@@ -12,6 +12,8 @@ mod tests;
 mod participant;
 #[cfg(feature="i1")]
 mod release;
+#[cfg(feature="i1")]
+mod journal;
 
 fn main() -> anyhow::Result<()> {
     #[cfg(feature="i1")]

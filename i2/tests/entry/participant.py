@@ -4,6 +4,7 @@ Spawned by the production launcher with the production descriptor. It opens
 no socket and carries no media. Behaviour comes from its own synthetic
 projection, which tests write; the launcher passes only the sealed fd.
 """
+import json
 import os
 from pathlib import Path
 import signal
@@ -15,29 +16,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from i1.common import decode, digest, now  # noqa: E402
 from i2 import plan, schema as c  # noqa: E402
-from i2.entry.release import GRANT, Interlock, keys, sessions  # noqa: E402
+from i2.entry.release import GRANT, Interlock, keys, qualified, sessions  # noqa: E402
 from i2.entry.timeline import LEAD_US, deadlines  # noqa: E402
 
 
 def main(argv):
-    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog = argv
+    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog, slot_id = argv
     assert flag == "--i2"
     # Absolute watchdog first, before reading the descriptor.
     remaining = int(watchdog)-now()
     assert remaining > 0
     signal.signal(signal.SIGALRM, signal.SIG_DFL)
     signal.setitimer(signal.ITIMER_REAL, remaining/1e6)
+    # Session material exactly as the Rust descriptor check: the relay alone
+    # receives the A6 disposable key, with loopback.pem in the attempt directory.
+    assert (role == "relay") == (int(tls) >= 3)
+    if role == "relay":
+        with os.fdopen(int(tls), "rb") as f:
+            assert b"PRIVATE KEY" in f.read(65536)
+        assert b"BEGIN CERTIFICATE" in (Path.cwd()/"loopback.pem").read_bytes()
     with os.fdopen(int(fd), "rb") as f:
         raw = f.read(65537)
     assert digest(raw) == sha
     doc = decode(raw)
     b = doc["behavior"]
     slot = c.Slot.loads(doc["slot"].encode())
-    assert str(slot.fixture) == fixture and doc["role"] == role
+    assert str(slot.fixture) == fixture and doc["role"] == role and slot.stable_id == slot_id
     ctx = plan.Context(slot, run, int(t0)-LEAD_US, Path.cwd())
     d = deadlines(slot, ctx.launch_us)
-    lock = Interlock(ctx, manifest, d, Path(doc["series_root"]))
     here = Path.cwd()
+    handoff = (here/"handoff.json").read_bytes() if "proxy" in plan.topology(slot) else None
+    lock = Interlock(ctx, manifest, d, Path(doc["series_root"]), handoff=handoff)
 
     def withheld():
         if (here/"withheld").exists():
@@ -80,12 +89,20 @@ def main(argv):
             withheld()
             time.sleep(.002)
     generations = {k: i+1 for i, k in enumerate(keys(slot, role))}
+    if role == "proxy":
+        generations["qualified"] = qualified(handoff)
+    if b.get("gauge"):
+        (here/(role+".gauge")).write_text(json.dumps(dict(role=role, **b["gauge"])))
+    if b.get("loss"):
+        (here/(role+".loss")).touch()
     try:
         lock.ready(role, generations, [GRANT]*sessions(slot, role))
     except ValueError:
         pass                      # late: wait for the launcher's withholding
     if b.get("crash_after_ready"):
         os._exit(3)
+    if b.get("kill_launcher"):
+        os.kill(os.getppid(), signal.SIGKILL)        # the launcher dies after spawning everyone
     if b.get("revoke"):
         lock.revoke(role, b["revoke"], generations[b["revoke"]])
     while not (here/"release.json").exists():

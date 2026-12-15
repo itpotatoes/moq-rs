@@ -305,7 +305,7 @@ async fn withheld(dir:&Path,run:&str,sink:&Sink){
 fn main()->Result<()>{
     let start=now();
     let args:Vec<_>=std::env::args().collect();
-    if args.get(1).is_some_and(|a|a=="--i2"){return release::role_entry(&args,start,now);}
+    if args.get(1).is_some_and(|a|a=="--i2"){return release::role_entry(&args,start,now,i2_glue::Wired::bind);}
     ensure!(args.len()==6,"usage: i1_role ROLE PROJECTION_FD SHA256 TLS_FD WATCHDOG_US");
     let role= ["shared","relay","v0","v1","v2"].into_iter().find(|s|*s==args[1]).context("role")?;
     let deadline=args[5].parse::<u64>()?;
@@ -369,3 +369,168 @@ fn main()->Result<()>{
 }
 // W8 I2 participant protocol. Appended so registered sites keep their lines.
 mod release;
+// W8 binding of the participant stages to the W2 role owner. Appended so
+// registered sites keep their lines. `release::run` orders the stages.
+mod i2_glue {
+    use super::*;
+    use super::integrated::{Endpoint as Owned,JournalOwner,Reservations,Role};
+    use super::release::{Descriptor,Grant,Participant,Refusal,Stages};
+    use moq_transport::session::wiring::sub::Start;
+    use std::path::PathBuf;
+
+    /// The native role budget is the launcher's W4 ledger charge, recorded
+    /// before spawn as `<role>.reserved`. Nothing is charged here.
+    struct Recorded{dir:PathBuf}
+    impl Recorded{
+        fn budget(&self,role:&str)->Result<u64>{
+            let raw=fs::read(self.dir.join(format!("{role}.reserved"))).context("native reservation not bound to the W4 ledger")?;
+            let doc:Value=serde_json::from_slice(&raw)?;
+            ensure!(doc["role"]==role,"reservation role");
+            doc["budget_B"].as_u64().context("reservation budget")
+        }
+    }
+    impl Reservations for Recorded{
+        fn reserve_native(&mut self,role:&str,bytes:u64)->Result<()>{
+            ensure!(self.budget(role)?==bytes,"native reservation");
+            Ok(())
+        }
+        fn extend_native(&mut self,_:&str,_:u64)->Result<()>{anyhow::bail!("no extension without a launcher charge")}
+    }
+
+    /// The guard's file channel: `<role>.gauge` (queue peak bytes and slots,
+    /// sticky loss) replaced every 100 ms, and a sticky `<role>.loss` marker.
+    struct Gauge{stop:Arc<std::sync::atomic::AtomicBool>,thread:Option<std::thread::JoinHandle<()>>}
+    impl Gauge{
+        fn start(journal:Arc<JournalOwner>,dir:PathBuf,role:&'static str)->Self{
+            use std::sync::atomic::{AtomicBool,Ordering};
+            let stop=Arc::new(AtomicBool::new(false));
+            let flag=stop.clone();
+            let thread=std::thread::spawn(move||{
+                let mut marked=false;
+                while !flag.load(Ordering::Acquire){
+                    let (peak,high,_,lost)=journal.watermark();
+                    let lost=lost||journal.lost();
+                    if lost && !marked{marked=File::create_new(dir.join(format!("{role}.loss"))).is_ok();}
+                    let tmp=dir.join(format!(".{role}.gauge"));
+                    let doc=json!({"role":role,"peak_B":peak,"high":high,"lost":lost,"at":now()});
+                    if fs::write(&tmp,serde_json::to_vec(&doc).unwrap_or_default()).and_then(|_|fs::rename(&tmp,dir.join(format!("{role}.gauge")))).is_err(){
+                        let _=File::create_new(dir.join(format!("{role}.loss")));
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            });
+            Self{stop,thread:Some(thread)}
+        }
+        fn end(&mut self){
+            self.stop.store(true,std::sync::atomic::Ordering::Release);
+            if let Some(t)=self.thread.take(){let _=t.join();}
+        }
+    }
+
+    pub struct Wired{
+        runtime:tokio::runtime::Runtime,journal:Option<Arc<JournalOwner>>,gauge:Gauge,role:Option<Role>,
+        endpoint:Option<(Owned,quic::Endpoint)>,config:Value,masks:Option<Vec<u16>>,
+        name:&'static str,tls:String,cut:Option<Fence>,drain:u64,
+    }
+    impl Wired{
+        /// Journal and role owner from the sealed projection. No socket yet.
+        pub fn bind(d:&Descriptor,mut config:Value,dir:&Path)->Result<Self>{
+            let name=["shared","relay","v0","v1","v2"].into_iter().find(|r|*r==d.role).context("role")?;
+            // Lifecycle B needs the pinned barrier channel, which the descriptor does not carry.
+            ensure!(d.fixture!="lifecycle-B.v1","lifecycle B barrier channel not bound");
+            let masks=config.as_object_mut().context("projection")?.remove("report_masks")
+                .map(serde_json::from_value::<Vec<u16>>).transpose()?;
+            ensure!(name.starts_with('v')==masks.is_some(),"private reports");
+            // SUB start branch locked to LargestObject (SUB_START_LOCK, 2026-12-15).
+            let sub=config["dynamic"]==true || (name=="relay" && config["policy"]=="SUB");
+            let start=sub.then_some(Start::LargestObject);
+            let mut charges=Recorded{dir:dir.into()};
+            let budget=charges.budget(name)?;
+            let run=u64::from_str_radix(&d.run,16)?;
+            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,budget,&mut charges)?);
+            let gauge=Gauge::start(journal.clone(),dir.into(),name);
+            let role=Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None)?;
+            let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+            let drain=config["t0_us"].as_u64().context("t0")?+config["pictures"].as_u64().context("pictures")?*1_000_000/30+3_000_000;
+            Ok(Self{runtime,journal:Some(journal),gauge,role:Some(role),endpoint:None,config,masks,name,
+                tls:d.tls.to_string(),cut:None,drain})
+        }
+        fn port(&self,name:&str)->Result<u16>{
+            Ok(u16::try_from(self.config["ports"][name].as_u64().context("port")?)?)
+        }
+    }
+    fn ordinary(cause:&'static str)->impl FnOnce(anyhow::Error)->Refusal{move|e|(Some(cause),e)}
+    impl Stages for Wired{
+        fn setup(&mut self,p:&Participant)->std::result::Result<(),Refusal>{
+            let sink=self.journal.as_ref().unwrap().sink();
+            let opened={
+                let _guard=self.runtime.enter();
+                Owned::open(&self.config,&self.tls,Path::new("loopback.pem"),sink)
+            };
+            let (owned,mut endpoint)=opened.map_err(ordinary("bind"))?;
+            let via=if self.name=="v0" && self.config["ports"].get("proxy").is_some(){"proxy"}else{"relay"};
+            let port=self.port(via).map_err(|e|(None,e))?;
+            let role=self.role.as_mut().unwrap();
+            if self.name=="relay"{
+                p.mark("listen.ready").map_err(|e|(None,e))?;
+                let peers:BTreeMap<String,String>=serde_json::from_value(self.config["peers"].clone()).map_err(|e|(None,e.into()))?;
+                for _ in 0..peers.len(){
+                    let native=self.runtime.block_on(async{
+                        let server=endpoint.server.as_mut().context("listener")?;
+                        anyhow::Ok(server.accept_native().await.context("accept")?.0)
+                    }).map_err(ordinary("handshake"))?;
+                    let peer=peers.get(&native.remote_address().to_string()).cloned().context("unplanned peer").map_err(|e|(None,e))?;
+                    let v=viewer(&peer).map_err(|e|(None,e))?;
+                    self.runtime.block_on(role.connect(native,v)).map_err(ordinary("handshake"))?;
+                    if v.is_none(){p.mark("upload.ready").map_err(|e|(None,e))?;}
+                }
+            }else{
+                let addr:SocketAddr=(Ipv4Addr::LOCALHOST,port).into();
+                let url=format!("https://{addr}/").parse().map_err(|e:url::ParseError|(None,e.into()))?;
+                let native=self.runtime.block_on(endpoint.client.connect_native(&url,Some(addr)))
+                    .map_err(|e|(Some("handshake"),anyhow!(e)))?.0;
+                self.runtime.block_on(role.connect(native,viewer(self.name).map_err(|e|(None,e))?)).map_err(ordinary("handshake"))?;
+            }
+            self.endpoint=Some((owned,endpoint));
+            Ok(())
+        }
+        fn arm(&mut self,dir:&Path)->std::result::Result<(BTreeMap<String,u64>,Vec<[u64;4]>),Refusal>{
+            let generation=(uuid::Uuid::new_v4().as_u64_pair().0>>1)|1;
+            self.role.as_ref().unwrap().arm_interlock(dir,generation).map_err(ordinary("setup"))?;
+            // Every ready key needs a live readback: each leg's Link::release_readback
+            // and the per-OK, namespace, writer and sink generations. integrated::Role
+            // exposes none of them, and W8 may not widen it (W2 owner change).
+            Err((None,anyhow!("integrated::Role has no live generation readback")))
+        }
+        fn produce(&mut self,grant:&Grant)->Result<(u64,Option<u64>)>{
+            let role=self.role.as_mut().context("role")?;
+            self.runtime.block_on(role.produce(grant,self.masks.take(),|_,_|None))?;
+            // The generated count and through-time come from the role's own
+            // records, not from this binding; unproved here.
+            anyhow::bail!("production count readback not bound")
+        }
+        fn finish(&mut self,_released:bool)->Result<()>{
+            let mut status=Ok(());
+            if let Some(role)=self.role.take(){
+                if self.endpoint.is_some(){
+                    let (owned,_)=self.endpoint.as_ref().unwrap();
+                    self.cut=Some(owned.cut());
+                    retain(&mut status,self.runtime.block_on(role.finish(async{})));
+                }
+            }
+            if let (Some((owned,endpoint)),Some(cut))=(self.endpoint.take(),self.cut.take()){
+                drop(endpoint);
+                retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,Path::new(".")));
+            }
+            self.gauge.end();
+            if let Some(j)=self.journal.take(){
+                let ok=status.is_ok();
+                match Arc::try_unwrap(j){
+                    Ok(j)=>retain(&mut status,j.seal(now(),json!({}),if ok{"closed"}else{"failed"}).map(drop)),
+                    Err(_)=>retain(&mut status,Err(anyhow!("journal still shared"))),
+                }
+            }
+            status
+        }
+    }
+}

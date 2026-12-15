@@ -6,6 +6,7 @@ participant behaviour or a guard input, never a changed deadline.
 """
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import shutil
 import signal
@@ -203,6 +204,180 @@ class Attempts(unittest.TestCase):
         self.assertFalse(f.retry_evidence)
 
 
+def handoff(profile):
+    """A canonical W6 handoff shape for the proxy topology (synthetic, temp roots only)."""
+    return encode(dict(version="mv.i2.handoff.2", binding={}, outcome="1"*64, review="e"*64,
+                       service=dict(profile=str(profile)), event=dict(kind="Suite", profile=str(profile),
+                                                                       status="handoff")))
+
+
+class Gauges(unittest.TestCase):
+    """Role journal loss and W4 queue peaks reach the guard (blocker 7)."""
+    def test_journals(self):
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.assertEqual(supervisor.journals(tmp), (False, 0, False))
+        (tmp/"v0.gauge").write_text(json.dumps(dict(role="v0", peak_B=supervisor.QUEUE_B, high=32768, lost=False)))
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=5, high=1, lost=False)))
+        (tmp/".v2.gauge").write_text("partial")          # a writer's temporary file is not read
+        self.assertEqual(supervisor.journals(tmp), (False, supervisor.QUEUE_B+5, False))
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=supervisor.QUEUE_B+1, high=1, lost=False)))
+        self.assertEqual(supervisor.journals(tmp)[2], True)
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=32769, lost=False)))
+        self.assertEqual(supervisor.journals(tmp)[2], True)
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v2", peak_B=1, high=1, lost=False)))
+        self.assertEqual(supervisor.journals(tmp)[2], True)        # misnamed: unsafe
+        (tmp/"v1.gauge").write_text("{")
+        self.assertEqual(supervisor.journals(tmp)[2], True)        # malformed: unsafe
+        (tmp/"v1.gauge").write_text(json.dumps(dict(role="v1", peak_B=1, high=1, lost=True)))
+        self.assertEqual(supervisor.journals(tmp)[:1], (True,))
+        (tmp/"v1.gauge").unlink()
+        (tmp/"proxy.loss").touch()
+        self.assertEqual(supervisor.journals(tmp), (True, supervisor.QUEUE_B, False))
+        g = supervisor.Gauge(tmp).read()
+        self.assertEqual((g["loss"], g["journal_loss"], g["queue_over"], g["queue_peak_B"]),
+                         (True, True, False, supervisor.QUEUE_B))
+
+    def stopped(self, behavior):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(behavior, series),
+                                          command=s.command, series_root=series, precheck=s.quota, ports=())
+        rows = journal(directory)
+        self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
+        self.assertTrue(d.B <= end["stop"]["due"] < d.publish_from)
+        self.assertTrue((directory/"safety-stop.json").exists() and (directory/"withheld").exists())
+        self.assertFalse(end["clean"] or (directory/"release.json").exists())
+        # Stop safely, no restart: each role spawned once and nothing after the stop.
+        spawns = [r for r in rows if r[2] == "spawn"]
+        self.assertEqual(sorted(r[4]["role"] for r in spawns), sorted(set(r[4]["role"] for r in spawns)))
+        self.assertTrue(all(r[1] < end["stop"]["at"]+supervisor.GRACE_US for r in spawns))
+        f = audit.facts
+        self.assertEqual(f.entry, "no")
+        self.assertFalse(f.ordinary_cause or f.retry_evidence)
+        overall = progression.overall(att, recommend(att, f), f)
+        self.assertEqual((overall.next_action, overall.permitted), ("stop", False))
+        samples = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
+        bad = [r for r in samples if not r[0]["valid"]]
+        return bad[0][1]
+
+    def test_loss_stops(self):
+        row = self.stopped({"v1": {"loss": True}})
+        self.assertEqual((row["loss"], row["journal_loss"], row["queue_over"]), (True, True, False))
+
+    def test_peak_stops(self):
+        row = self.stopped({"v1": {"gauge": dict(peak_B=supervisor.QUEUE_B+1, high=1, lost=False)}})
+        self.assertEqual((row["loss"], row["journal_loss"], row["queue_over"]), (True, False, True))
+        self.assertEqual(row["queue_peak_B"], supervisor.QUEUE_B+1)
+
+
+class Paths(unittest.TestCase):
+    """GAP 185 and 276: the guard's own deadline, a dead launcher, a proxy process."""
+    def test_guard_deadline(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/s.RUN
+        directory.mkdir()
+        from i2.entry import timeline
+        from i1.common import now
+        d = timeline.deadlines(s.LIFE, now()+live.MARGIN_US)
+        calls = directory/"calls"
+
+        def work():
+            with calls.open("a") as f:
+                f.write("x")
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            while True:
+                time.sleep(1)
+        code, end = supervisor.run(directory, d, work, ports=())
+        self.assertEqual(end["reason"], "deadline")
+        self.assertEqual(end["status"], -int(signal.SIGKILL))
+        self.assertFalse(end["clean"])
+        self.assertEqual(code, 3)
+        self.assertTrue(d.reap-500_000 <= end["end"] <= d.reap)
+        self.assertEqual(calls.read_text(), "x")         # never restarted
+        self.assertIsNone(end["stop"])
+
+    def test_dead_launcher(self):
+        directory, att, d, audit, end = Attempts.run_attempt(self, {"v2": {"kill_launcher": True}})
+        # The launcher's unsealed journal may lose its rows; the guard's own
+        # samples name every live participant generation independently.
+        samples = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
+        seen = {r["pid"] for _, row in samples for name, r in row["processes"].items() if name != "guard"}
+        self.assertTrue((directory/"v2.ready").exists())        # v2, spawned last, killed the launcher
+        self.assertEqual(end["reason"], "exit")
+        self.assertEqual(end["status"], -int(signal.SIGKILL))
+        self.assertFalse(end["clean"])
+        # The guard (subreaper) reaped every orphaned participant; nothing restarted.
+        reaped = {pid for pid, _ in end["reaped"]}
+        self.assertEqual(len(reaped), 5)
+        self.assertTrue(reaped < seen)
+        for pid in seen:
+            self.assertFalse(Path(f"/proc/{pid}").exists() and
+                             Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z")
+        f = audit.facts
+        # No release file, but the lost launcher journal cannot prove its absence.
+        self.assertFalse((directory/"release.json").exists() or (directory/"release.staged").exists())
+        self.assertEqual(f.entry, "unknown")
+        self.assertFalse(f.reaped or f.retry_evidence)
+        self.assertIn(("launcher", None, "gap", "launcher continuity"), audit.issues.rows)
+        overall = progression.overall(att, recommend(att, f), f)
+        self.assertEqual((overall.next_action, overall.permitted), ("stop", False))
+        self.assertFalse((directory/"release.json").exists())
+
+    def test_proxy_process(self):
+        raw = handoff(s.PRESSURE.profile)
+        directory, att, d, audit, end = Attempts.run_attempt(self, slot=s.PRESSURE, handoff=raw)
+        rows = journal(directory)
+        self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "proxy", "v0"])
+        from i2.entry.release import qualified
+        ready = json.loads((directory/"proxy.ready").read_text())
+        self.assertEqual(ready["generations"]["qualified"], qualified(raw))
+        self.assertEqual(ready["grants"], [])
+        self.assertEqual((directory/"handoff.json").read_bytes(), raw)
+        self.assertTrue((directory/"proxy.observed").exists() and (directory/"proxy.end").exists())
+        self.assertEqual((audit.facts.entry, audit.facts.reaped), ("yes", True))
+        self.assertTrue(end["clean"])
+
+    def test_proxy_handoff_required(self):
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        for slot, given in ((s.PRESSURE, None), (s.LIFE, handoff("Ample"))):
+            with self.subTest(slot.fixture), self.assertRaisesRegex(ValueError, "qualified handoff"):
+                live.attempt(directory, slot, 1, s.RUN, prepare=s.synthetic({}, series), command=s.command,
+                             series_root=series, precheck=s.quota, ports=(), handoff=given)
+            self.assertFalse(directory.exists())
+
+
+class Tls(unittest.TestCase):
+    """A6 ephemeral TLS through the injected material callable (blocker 4)."""
+    def test_material(self):
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        fd = live.tls_material(tmp)()
+        try:
+            self.assertGreaterEqual(fd, 3)
+            self.assertIn(b"PRIVATE KEY", os.pread(fd, 65536, 0))
+            self.assertIn(b"BEGIN CERTIFICATE", (tmp/"loopback.pem").read_bytes())
+            self.assertTrue(os.readlink(f"/proc/self/fd/{fd}").startswith("/memfd:disposable-loopback"))
+        finally:
+            os.close(fd)
+        seen = []
+        fd = live.tls_material(tmp/"x", helper=lambda cert, key, timeout: seen.append((cert, timeout)))()
+        os.close(fd)
+        self.assertEqual(seen, [(tmp/"x"/"loopback.pem", live.TLS_TIMEOUT_S)])
+
+        def broken(cert, key, timeout):
+            raise OSError("openssl")
+        before = set(os.listdir("/proc/self/fd"))
+        self.assertRaises(OSError, live.tls_material(tmp, helper=broken))
+        self.assertEqual(set(os.listdir("/proc/self/fd")), before)
+
+
 class Order(unittest.TestCase):
     def test_dependency_order(self):
         self.assertEqual(supervisor.order(s.FULL), (("relay", "listen.ready"), ("proxy", "link.ready"),
@@ -265,7 +440,11 @@ class Projection(unittest.TestCase):
                                              prepared.attempt.manifest_sha256, 6 if role == "relay" else -1)
                 self.assertEqual(argv[1:], ["--i2", role, s.RUN, str(slot.fixture), str(d.t0), "5", digest(raw),
                                             prepared.attempt.manifest_sha256, "6" if role == "relay" else "-1",
-                                            str(d.watchdog)])
+                                            str(d.watchdog), slot.stable_id])
+                # The Rust role binding needs these W1 fields and the descriptor slot.
+                if role != "proxy":
+                    self.assertTrue({"ports", "t0_us", "pictures"} <= doc.keys())
+                    self.assertEqual("report_masks" in doc, role.startswith("v"))
 
 
 
