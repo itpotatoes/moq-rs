@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from i1.common import decode, digest, encode, now, require
-from i1.launch import load as control, sync
+from i1.launch import immutable, load as control, sync
 from i2 import integration, plan, schema as c
 from i2.analysis.adapter import Projection
 from i2.capture.integrate import Native
@@ -69,6 +69,8 @@ class Verified:
     certified: dict = field(default_factory=dict)
     endpoints: dict | None = None
     suppressed: frozenset = frozenset()
+    observations: dict = field(default_factory=dict)
+    trace: object = None
 
 
 def frames(attempt, catalogue):
@@ -164,6 +166,7 @@ def service_references(trace):
     for ref, event in trace.by_ref.items():
         value = event.record
         if (isinstance(value, c.ReportFailure)
+                or isinstance(value, c.Control) and value.action == "error" and value.stage == "decode"
                 or isinstance(value, c.Intent) and value.version.basis == "actual"
                 and value.reason in ("missing", "stale", "first_base")
                 or isinstance(value, c.Join) and value.state == "missed_J"
@@ -267,13 +270,69 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     outcomes = ("slot",) if service or service_refs or terminal else ()
     boundaries, certified = dependencies.final(trace, checks, ready and span.elapsed_us is not None
                                                and facts.reaped and not facts.veto)
+    origins = {name: [r.as_dict() for r in sorted(refs, key=lambda r: (r.role, r.seq))]
+               for name, refs in cert.items()}
+    require(all(r in trace.by_ref and r.role in trace.seals for refs in cert.values() for r in refs),
+            "unresolved attestation")
     return Verified(tuple(checks), (*replay.proofs, *replay.adds), replay.exercises, outcomes, span, terminal,
                     {k: digest(s.dumps()) for k, s in trace.seals.items()}, trace.external, tuple(deviations),
-                    graph.edges, boundaries, certified, targets, frozenset(suppressed))
+                    graph.edges, boundaries, certified, targets, frozenset(suppressed), origins, trace)
+
+
+def validate_proofs(v):
+    """A persisted W5 proof must resolve to the sealed W3/W4 events it cites."""
+    if not v.additions:
+        return
+    trace = getattr(v, "trace", None)
+    require(trace is not None, "unsealed proof inputs")
+
+    def resolve(address, kind):
+        event = trace.resolve(address, kind)
+        require(event and address.role in trace.seals and address.role in v.sources, "unresolved proof")
+        return event.record
+
+    for item in v.additions:
+        if isinstance(item, c.Proof):
+            receipts = (item.receipt,)
+            validation, positive = item.validation, item.receipt
+            if item.coverage:
+                coverage_row = resolve(item.coverage, c.Coverage)
+                require(coverage_row.horizon == item.horizon and coverage_row.contiguous,
+                        "coverage reference")
+        else:
+            require(isinstance(item, c.AddResult), "unregistered derivative")
+            receipts = item.first_any, item.first_useful, item.other_supplier
+            validation, positive = item.useful_validation, item.first_useful
+        if validation:
+            row = resolve(validation, c.Validation)
+            require(row.valid and row.receipt == positive, "validation reference")
+        for receipt in receipts:
+            if receipt:
+                row = resolve(receipt.complete, c.ReceiveComplete)
+                require(row.complete_us == receipt.complete_us and row.raw.stream == receipt.stream
+                        and row.raw.session == receipt.work.binding.session and row.location == receipt.work.location,
+                        "receipt reference")
+
+
+def record_gap(path, attempt, entry_sha, error):
+    """One immutable reason for a failed join, never itself an authorization."""
+    gap = path/(ROLE+".gap")
+    if not (gap.exists() or (path/FILE).exists()) and path.is_dir() and path.resolve() == path:
+        doc = dict(attempt=attempt.as_dict(), entry=entry_sha, reason=f"{type(error).__name__}: {error}"[:512])
+        retention.check(path, reserve=((gap.name, len(encode(doc))),))
+        immutable(gap, doc)
 
 
 def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, *, epoch=None):
-    v = verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, epoch=epoch)
+    require(not (path/(ROLE+".gap")).exists(), "prior review gap")
+    before = inventory(path, attempt)
+    try:
+        v = verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, epoch=epoch)
+        validate_proofs(v)
+    except records.BAD as exc:
+        if type(evidence) is Sources and evidence == Sources(attempt, path, entry_sha):
+            record_gap(path, attempt, entry_sha, exc)
+        raise
     require(not (v.registry.keys() & (FAMILIES.keys() | W8.keys())), "W8 registry collision")
     checks = {c.Ref(ROLE, i): x for i, x in enumerate(v.checks, 1)}
     if getattr(v, "endpoints", None) is not None:
@@ -299,6 +358,7 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     scoped = [dict(scope=k.as_dict(), endpoint=endpoints[k], disposition=x.as_dict(), digest=digest(x.dumps()))
               for k, x in sorted(recommendations.items(), key=lambda p: p[0].dumps())]
     pins = inventory(path, attempt)
+    require({k: sha for k, sha in pins.items() if k != ROLE+".rows"} == before, "review inputs changed")
     deps = dependencies.document(v)
     report = dict(version="mv.i2.review.1", attempt=attempt.as_dict(), entry=entry_sha, sources=v.sources,
                   retained=pins, dependencies=deps, dependency_sha256=digest(encode(deps)),

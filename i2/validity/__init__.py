@@ -249,6 +249,14 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
         gaps, refs = set(), []
         local = {}
         for key in target.dependents:
+            # W7 metric_scope names the exact statistic. The graph also
+            # retains the panel on which that statistic depends.
+            if key.startswith("l1.w7."):
+                parts = key.split(".")
+                if len(parts) >= 7:
+                    panel = "panel."+".".join(parts[2:6])
+                    for item in specific.get(panel, ()):
+                        local[item[0]] = item
             for item in specific.get(key, ()):
                 local[item[0]] = item
             if key.startswith("l1."):

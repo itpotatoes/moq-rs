@@ -224,6 +224,8 @@ class Integrated(TestCase):
                 broken = Capture(cap.attempt,cap.time,dict(cap.sources, v1=replace(source,seal=fail)))
                 self.assertIsNone(broken.incomplete)
                 schedule = api.schedule(cap.attempt, cap.time, ROWS, PHASE)
+                from i2.entry import witnesses
+                self.assertEqual(witnesses.endpoints(cap, schedule), pin_endpoints(cap, schedule))
                 truth = dict.fromkeys(range(3), (7,14,7,14,7,14)+(7,)*414)
                 inputs = Inputs(cap.attempt,cap.time,ROLES+("schedule",),FRAMES,truth,name)
                 replay, table, rx = api.derive(broken, inputs, schedule, Projection.capture(inputs).sha256,

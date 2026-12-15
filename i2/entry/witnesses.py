@@ -10,12 +10,18 @@ from i2.capture.integrate import Capture
 from i2.link import media
 from i2.link.verify import verify_stage
 from i2.replay.evidence import path, ref
-from . import records
+from . import coverage, records
 
 
 class RetainedCapture(Capture):
     """Issue a disposal certification only after MeterLog replay and settlement."""
     def meter(self, role, n, **kwargs):
+        # An independently observed closed admission fence can precede
+        # disposal and D. Never use the generation stamp as a meter bound.
+        terminal, _ = coverage.terminal(role, self.links[role, n], (n,))
+        refs = kwargs["witnesses"]
+        if terminal is not None:
+            kwargs["witnesses"] = dict(refs, irreversible_us=terminal)
         log, inv, grid, result = super().meter(role, n, **kwargs)
         if result is not None:
             event = self.rows[role][-1]
@@ -26,7 +32,7 @@ class RetainedCapture(Capture):
             # The independently observed final socket fence can follow disposal.
             # Date the derivative settlement at the last prerequisite, without
             # moving the transport stop, D inventory, or any underlying row.
-            at = max(event.at_us, *(self.witness_times[r] for r in kwargs["witnesses"].values()))
+            at = max(event.at_us, *(self.witness_times[r] for r in refs.values()))
             require(at <= self.sources[role].seal["through"], "settlement outside seal")
             self.rows[role][-1] = replace(event, at_us=at)
         return log, inv, grid, result

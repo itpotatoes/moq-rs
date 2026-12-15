@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from i1.common import require
 from i2 import schema as c
-from i2.analysis.pairs import CONTRASTS
+from i2.analysis.pairs import CADENCE, CELLS, CONTRASTS
 from i2.analysis.score import WINDOWS
 from i2.replay.evidence import horizon_times, observation_scope, ref
 from i2.validity import Boundary, FINAL, TIMERS, scope
@@ -74,13 +74,22 @@ def register(slot, time, scheduled):
                         edges[level].add(target(combined, h=h))
                         if slot.fixture != c.Fixture.COMPARISON:
                             continue
-                        for left, right in CONTRASTS:
-                            if slot.arm in (left, right):
-                                cell = f"{slot.profile.value}.{slot.speed.value}.{left.value}.{right.value}"
-                                tail = f"{cell}.{window}.{h}.{family}"
-                                block = target(f"pair.{slot.block}.{tail}", h=h)
-                                edges[combined].add(block)
-                                edges[block].add(target("summary."+tail, h=h))
+                        cell, = [name for name, pair in CELLS.items() if pair == (slot.profile, slot.speed)]
+                        for arms in CONTRASTS:
+                            if slot.arm not in arms or (cell == "A" and c.Arm.BLIND in arms):
+                                continue
+                            left, right = arms
+                            tail = f"{left.value}.{right.value}.{window}.{h}.{family}"
+                            block = target(f"pair.{slot.block}.{cell}.{tail}", h=h)
+                            edges[combined].add(block)
+                            edges[block].add(target(f"summary.{cell}.{tail}", h=h))
+                            if window == "middle":
+                                for contrast, include in (("B-A", c.Arm.BLIND not in arms),
+                                                          ("C-B", arms in CADENCE)):
+                                    if include and cell in contrast.split("-"):
+                                        pair = target(f"interaction.{slot.block}.{contrast}.{tail}", h=h)
+                                        edges[block].add(pair)
+                                        edges[pair].add(target(f"summary.{contrast}.{tail}", h=h))
     return Graph(objects, aggregates, {k: tuple(sorted(v)) for k, v in sorted(edges.items())})
 
 
@@ -95,12 +104,22 @@ def final(trace, checks, ready):
             x.hook_id == "w5_link" and x.witness in TIMERS) for x in checks):
         return {}, {}
     by_kind = {c.RangeDelta:"service", c.Datagram:"service", c.Control:"controls", c.Poll:"polls",
-               c.DCut:"terminal", c.RawIO:"receipts", c.ReceiveComplete:"receipts",
+               c.RawIO:"receipts", c.ReceiveComplete:"receipts",
                c.Coverage:"absence", c.Validation:"validation", c.Settlement:"settlement"}
     latest = {}
     for addr, event in trace.by_ref.items():
         row = event.record
         name = by_kind.get(type(row))
+        if isinstance(row, c.Settlement):
+            fence = trace.by_ref.get(row.terminal_fence)
+            if not (fence and fence.producer == "W4" and isinstance(fence.record, c.Sample)
+                    and fence.record.valid and fence.record.series == "resource"
+                    and fence.record.connection == row.session.connection
+                    and fence.at_us <= event.at_us and ref(fence) == row.terminal_fence
+                    and fence.header.role in trace.seals):
+                return {}, {}
+            latest["terminal"] = max(latest.get("terminal", (-1, "", 0)),
+                                     (fence.at_us, fence.header.role, fence.seq))
         if isinstance(row, c.Entry) and addr.role == "w8.entry":
             if row.action == "reap" and row.participant == "guard":
                 name = "cleanup"
@@ -121,7 +140,7 @@ def final(trace, checks, ready):
 
 
 def document(v):
-    return dict(edges=v.edges,
+    return dict(edges=v.edges, observations=getattr(v, "observations", {}),
         suppressed=[s.as_dict() for s in sorted(getattr(v, "suppressed", ()), key=lambda s: s.dumps())],
         boundaries=[dict(source=r.as_dict(), at_us=b.at_us,
                          proofs={n: ref.as_dict() for n, ref in b.proofs.items()})
