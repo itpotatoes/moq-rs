@@ -284,7 +284,7 @@ class Storage:
             self.seals = seal
             self.charged += cost
         self.inventory.update(ledger)
-        self.record("charge", category=category, amount=n, ledger=decode(ledger))
+        self.record("charge", category=category, amount=n, ledger=ledger.hex())
 
     def reserve_native(self, artifact, n):
         """Reserve one complete native role file set including its seal before

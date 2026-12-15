@@ -96,7 +96,7 @@ def recover(ctx, number, expected=None):
                             *op["host"], release=op["release"], allocated_B=op["allocated_B"])
             else:
                 require(op["op"] == "charge", "W4 operation")
-                data = op["ledger"]
+                data = decode(bytes.fromhex(op["ledger"]))
                 if isinstance(data, list):
                     action, role = data[:2]
                     if action == "reserve":

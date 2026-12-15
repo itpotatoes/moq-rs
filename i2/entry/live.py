@@ -5,8 +5,8 @@ holding the spent authorization, and the attempt's W4 storage ledger. Before
 any directory or process exists the bootstrap proves the authorized
 reservation, admits the attempt's native budget under the Q13 media cap and
 reserves every media role's native journal through W4. B is fixed here, before
-any spawn, and t0 = B + 20 s. Preparation runs after B inside the sampled
-worker. The audit recomputes the deterministic manifest in a bounded child and
+any spawn, and t0 = B + 20 s. Preparation runs inside the sampled worker before
+participant spawn. The audit recomputes the deterministic manifest in a bounded child and
 reads only primary evidence. No retry is scheduled here.
 """
 from fractions import Fraction
@@ -16,7 +16,6 @@ import os
 import select
 import signal
 import sys
-import time
 
 from i1.common import decode, digest, encode, integer, now, require
 from i1 import guard as inherited
@@ -379,8 +378,6 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     failure = supervisor.channels.FailurePipe(directory) if handoff else None
 
     def work():
-        while (left := d.B-clock()) > 0:
-            time.sleep(min(.05, left/1_000_000))
         prepared = prepare(ctx, number)
         require(prepared.context == ctx and prepared.attempt.number == number, "prepared identity")
         # The retained private inputs stay inside the bound the setup share reserved.
