@@ -944,11 +944,12 @@ class Drain(unittest.TestCase):
     role has `.quiet` (or was reaped) and the proxy has exited. Released roles
     then settle instead of failing W2 settlement at D+3 s, and every exit,
     the later proxy end included, falls within the join offset."""
-    def check(self, slot, **kw):
+    def observe(self, slot, **kw):
         directory, att, d, audit, end = Attempts.run_attempt(self, slot=slot, **kw)
         rows = journal(directory)
-        drains = [r for r in rows if r[2] == "drain"]
-        self.assertEqual(len(drains), 1, "no drain after the released roles went quiet")
+        return directory, d, audit, end, rows, [r for r in rows if r[2] == "drain"]
+
+    def check(self, directory, d, audit, end, rows, drains):
         exits = {r[4]["role"]: (r[1], r[4]["status"]) for r in rows if r[2] == "exit"}
         self.assertEqual({r: x[1] for r, x in exits.items()}, dict.fromkeys(exits, 0),
                          "a released role failed W2 settlement")
@@ -962,10 +963,14 @@ class Drain(unittest.TestCase):
         self.assertEqual((audit.facts.entry, audit.hold, end["clean"]), ("yes", False, True))
 
     def test_lifecycle(self):
-        self.check(s.LIFE)
+        seen = self.observe(s.LIFE)
+        self.assertEqual(len(seen[-1]), 1, "no drain after the released roles went quiet")
+        self.check(*seen)
 
     def test_pressure(self):
-        self.check(s.PRESSURE, handoff=handoff(s.PRESSURE.profile))
+        seen = self.observe(s.PRESSURE, handoff=handoff(s.PRESSURE.profile))
+        self.assertEqual(len(seen[-1]), 1, "no drain after the released roles went quiet")
+        self.check(*seen)
 
     def launcher(self):
         from i2 import plan
