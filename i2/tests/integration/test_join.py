@@ -200,6 +200,23 @@ class Integrated(TestCase):
             for name in ("LargestObject", "AbsoluteStart"):
                 cap = load(Path(tmp), name)
                 self.assertEqual(cap.issues, [])
+                # W8FIX2 physical_charges. integrated/tests.rs::all_arms
+                # must finish all six cohorts before jumping its clock to D+1.
+                # The SUB viewer has six visuals at 3..5, the two persistent
+                # viewers have seven. Check each identity, not a pooled count.
+                for viewer, later in enumerate((6, 7, 7)):
+                    for index in range(6):
+                        events = [e.record for e in cap.rows["relay"] if
+                                  isinstance(e.record, (c.Admission, c.Charge))
+                                  and e.record.work.logical.viewer == viewer
+                                  and e.record.work.logical.index == index
+                                  and e.at_us <= cap.time.drain_us]
+                        admitted = [r.work for r in events if isinstance(r, c.Admission)]
+                        acquired = [r.work for r in events if isinstance(r, c.Charge)
+                                    and r.resource == "writer" and r.action == "acquire"]
+                        with self.subTest(branch=name, viewer=viewer, picture=index):
+                            self.assertEqual(len(admitted), 8 if index < 3 else later)
+                            self.assertEqual(set(admitted), set(acquired), "undrained prefix cohort")
                 source = cap.sources["v1"]
                 fail = dict(source.seal, lost=1, first_loss=[len(source.rows)+1, 1, "v1", "queue"],
                             earliest_loss_us=cap.time.drain_us, status="failed")
