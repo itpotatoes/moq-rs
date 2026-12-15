@@ -577,6 +577,12 @@ async fn all_arms()->Result<()>{
             assert_eq!(born("monitor"),if i==0{4}else{1},"monitor permit");
             assert_eq!(born("anchor"),if i==0{3}else{0},"anchor permits");
         }
+        let reader=logs[0].lock().unwrap().iter()
+            .filter(|r|r["kind"]=="AnchorReader")
+            .map(|r|(r["connection"].as_u64(),r["active"].as_bool()))
+            .collect::<Vec<_>>();
+        let expected=if matches!(arm,Relay|Fresh){vec![(Some(0),Some(true)),(Some(0),Some(false))]}else{vec![]};
+        assert_eq!(reader,expected,"{arm:?} reader must bracket upstream tier zero");
         for j in journals{
             assert!(!j.lost());
             j.seal(clock(),json!({}),"closed")?;
