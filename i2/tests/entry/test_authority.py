@@ -511,7 +511,7 @@ class Refusal(unittest.TestCase):
     series = Dispatch.series
 
     def snapshot(self, path):
-        return sorted(str(p.relative_to(path)) for p in path.rglob("*"))
+        return sorted((str(p.relative_to(path)), p.read_bytes() if p.is_file() else b"") for p in path.rglob("*"))
 
     def call(self, argv, **kw):
         import contextlib

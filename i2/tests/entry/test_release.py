@@ -476,7 +476,7 @@ class Qualified(Base):
             service=changed(lambda d: d["service"].update(queue_B=d["service"]["queue_B"]+1)),
             noncanonical=self.raw+b" ")
         for name, raw in cases.items():
-            with self.subTest(name), self.assertRaisesRegex(ValueError, "handoff profile"):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "handoff profile|canonical handoff"):
                 Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, raw)
 
     def ready_all(self, at=None):

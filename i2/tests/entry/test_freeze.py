@@ -96,19 +96,30 @@ class Freeze(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inventory digest"):
             freeze.verify(self.out, "0"*64, root=self.root, **self.args)
 
-    def test_rejects(self):
-        # A linked directory is not followed by the scan; only the link check refuses it.
+    def test_rejects_links(self):
+        """A committed directory link is neither followed by the scan nor shown
+        by Git as a change: only the link check refuses it (LD F17)."""
         os.symlink(self.root/"i2/sub", self.root/"i2/linked")
+        git(self.root, "add", "i2/linked")
+        git(self.root, "commit", "-q", "-m", "link")
+        args = dict(self.args, git_head=git(self.root, "rev-parse", "HEAD"))
         with self.assertRaisesRegex(ValueError, "linked source"):
-            freeze.generate(self.root, self.out, **self.args)
-        os.unlink(self.root/"i2/linked")
+            freeze.generate(self.root, self.out, **args)
+        self.assertFalse(self.out.exists())
         os.symlink(self.root/"i2/a.py", self.root/"i2/link.py")
         with self.assertRaisesRegex(ValueError, "linked source"):
-            freeze.generate(self.root, self.out, **self.args)
-        os.unlink(self.root/"i2/link.py")
-        for inside in (self.root/"i2/freeze.json", self.root/"target/quinn/freeze.json"):
-            with self.subTest(str(inside)), self.assertRaisesRegex(ValueError, "inventory inside a scanned folder"):
-                freeze.generate(self.root, inside, **self.args)
+            freeze.generate(self.root, self.out, **args)
+
+    def test_rejects_inside(self):
+        for inside in ("i2/freeze.json", "target/quinn/freeze.json"):
+            with self.subTest(inside):
+                base = root()
+                self.addCleanup(shutil.rmtree, base)
+                args = tree(base)
+                with self.assertRaisesRegex(ValueError, "inventory inside a scanned folder"):
+                    freeze.generate(base, base/inside, **args)
+
+    def test_rejects_executable(self):
         self.args["executables"]["i1_role"].chmod(0o644)
         with self.assertRaisesRegex(ValueError, "executable"):
             freeze.generate(self.root, self.out, **self.args)
@@ -125,16 +136,16 @@ class Freeze(unittest.TestCase):
         for name, (change, reason) in cases.items():
             with self.subTest(name), self.assertRaisesRegex(ValueError, reason):
                 freeze.generate(self.root, self.out, **dict(self.args, **change))
-        (self.root/"i2/scratch.json").write_text("{}")
-        with self.assertRaisesRegex(ValueError, "uncommitted or untracked source"):
+        (self.root/"i2/scratch.json").write_text("{}")          # untracked: both checks refuse
+        with self.assertRaises(ValueError):
             freeze.generate(self.root, self.out, **self.args)
         (self.root/"i2/scratch.json").unlink()
         (self.root/"i2/ignored.json").write_text("{}")         # ignored by Git, still scanned
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "untracked source"):
             freeze.generate(self.root, self.out, **self.args)
         (self.root/"i2/ignored.json").unlink()
         (self.root/"i2/a.py").write_bytes(b"x=2\n")            # modified, not committed
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "uncommitted or untracked source"):
             freeze.generate(self.root, self.out, **self.args)
         (self.root/"i2/a.py").write_bytes(b"x=1\n")
         git(self.root, "rm", "-q", "Cargo.lock")
