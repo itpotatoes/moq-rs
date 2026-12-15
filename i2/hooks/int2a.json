@@ -257,11 +257,11 @@
     {
       "id": "int2a_caps",
       "path": "i2/capture/storage.py",
-      "line": 32,
+      "line": 38,
       "matches": 1,
       "occurrence": 0,
-      "before": "setup: int = 128*MIB",
-      "after": "setup: int = 129*MIB",
+      "before": "integer(self.setup, RESERVE, 320*MIB)",
+      "after": "integer(self.setup, RESERVE, 321*MIB)",
       "control_keys": "py",
       "assertion": "i2.tests.integration.test_link.Bridge.test_caps",
       "reason": "increase the Q13 precharge ceiling",
@@ -281,8 +281,8 @@
       "failure_sites": [
         [
           "i2.tests.integration.test_link.Bridge.test_caps",
-          "i2/tests/integration/test_link.py:17",
-          "Caps(setup=135266304, media=1610612736, suite=536870912, common=268435456) != Caps(setup=134217728, media=1610612736, suite=536870912, common=268435456)"
+          "i2/tests/integration/test_link.py:18",
+          "ValueError not raised by Caps"
         ]
       ]
     },

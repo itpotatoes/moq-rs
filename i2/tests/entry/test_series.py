@@ -87,9 +87,9 @@ class Series(unittest.TestCase):
     def test_ceilings(self):
         self.assertEqual(series.ceilings(), dict(slots=156, references=18, tries=468, scheduled_s=2184,
                                                  readiness_s=62, total_s=2246))
-        self.assertEqual(series.CAPS, Caps(134217728, 1610612736, 536870912, 268435456))
-        # Q13 append: 322S + 163M + 6U + C for the whole campaign.
-        self.assertEqual(Remaining((161, 0, 0), 2, 6).bound(series.CAPS), 309_237_645_312)
+        self.assertEqual(series.CAPS, Caps(335544320, 1610612736, 536870912, 268435456))
+        self.assertEqual(series.CAPS, Caps())
+        self.assertEqual(Remaining((161, 0, 0), 2, 6).bound(series.CAPS), 374_064_807_936)
 
     def test_remaining(self):
         state = cursor.State("00"*32)

@@ -21,9 +21,9 @@ from i2.capture.storage import Caps, Remaining, Storage
 from i2.validity import reduce_attempt, scope
 from . import authority, live, progression, readiness, records
 
-MIB = 1 << 20
-# Q13 append, 2026-12-15 (student): setup 128 MiB, media 1.5 GiB, suite 512 MiB, common 256 MiB.
-CAPS = Caps(setup=128*MIB, media=1536*MIB, suite=512*MIB, common=256*MIB)
+# RECORD 8 amends S for both admission and the series ledger.
+CAPS = Caps()
+
 CEILINGS = dict(slots=156, references=18, tries=468, scheduled_s=2184, readiness_s=62, total_s=2246)
 
 

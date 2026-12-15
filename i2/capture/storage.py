@@ -29,13 +29,13 @@ COMMON = 256*MIB
 # limit remain in force even when a smaller aggregate reservation is used.
 @dataclass(frozen=True)
 class Caps:
-    setup: int = 128*MIB
+    setup: int = 320*MIB
     media: int = 1536*MIB
     suite: int = 512*MIB
     common: int = COMMON
 
     def __post_init__(self):
-        integer(self.setup, RESERVE, 128*MIB)
+        integer(self.setup, RESERVE, 320*MIB)
         integer(self.media, self.setup, 1536*MIB)
         integer(self.suite, RESERVE, 512*MIB)
         integer(self.common, 0, COMMON)

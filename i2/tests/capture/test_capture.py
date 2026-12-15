@@ -584,13 +584,13 @@ class Capture(unittest.TestCase):
         self.assertLessEqual(bounds["queue_B"], 64*M)
         self.assertTrue(bounds["combined_burst_proved"])
         self.assertEqual(bounds["encoded_B"]+bounds["margin_B"], 12*1024*M)
-        self.assertEqual(bounds["series_B"], 309237645312)
+        self.assertEqual(bounds["series_B"], 374064807936)
         store = st.Storage()
         with self.assertRaisesRegex(ValueError, "inactive storage"):
             store.append("journal", "unreserved", b"x")
         remaining = st.Remaining()
         free = bounds["required_free_B"]
-        self.assertEqual(free, 323205726208)
+        self.assertEqual(free, 388032888832)
         with self.assertRaises(ValueError):
             st.Caps(media=2048*M)
         store.quota(remaining, free, 4096*M, 1)
@@ -617,7 +617,7 @@ class Capture(unittest.TestCase):
             store.append("score", "v2", b"x")
 
     def test_reservations(self):
-        caps = st.Caps(128*M, 1536*M, 512*M, 256*M)
+        caps = st.Caps(128*M, 1536*M, 512*M, 256*M)  # Explicit historical S, independent of today's default.
         self.assertEqual(st.worksheet(caps)["series_B"], 309237645312)
         with self.assertRaises(ValueError):
             st.Caps(32*M, 31*M)
@@ -1265,3 +1265,11 @@ class Withdrawal(unittest.TestCase):
                                    proof, proof.digest(), withdrawals=withdrawals)
             self.assertIn("unproved withdrawal", replay(()).errors)
             self.assertFalse(replay(((3, n, events[-1].at_us),)).errors)
+
+
+class SetupCap(unittest.TestCase):
+    def test_setup_limits(self):
+        self.assertEqual(st.Caps(setup=320*M), st.Caps())
+        self.assertRaises(ValueError, st.Caps, setup=320*M+1)
+        self.assertRaises(ValueError, st.Caps, setup=st.RESERVE-1)
+        self.assertEqual(st.LIMITS["failed_stage"], 128*M)
