@@ -50,6 +50,11 @@ def main(argv):
     lock = Interlock(ctx, manifest, d, Path(doc["series_root"]), handoff=handoff)
 
     native = reserved(here, role, run)
+    if b.get("setup_bytes"):
+        # Sparse synthetic journal, removed at extension so final usage is zero.
+        (here/role).mkdir()
+        with (here/role/"setup").open("xb") as f:
+            f.truncate(b["setup_bytes"])
 
     def extension():
         """W8-BUDGET-RS interface §3, lock-free on every poll before the release."""
@@ -68,6 +73,8 @@ def main(argv):
         if mode == "none":
             return                    # never applies, never acknowledges
         native["applied"] = True
+        if b.get("setup_bytes"):
+            (here/role/"setup").unlink()
         if mode == "late":
             time.sleep(b.get("ack_delay_us", 0)/1e6)
         ledger = "0"*64 if mode == "mismatch" else doc["ledger"]

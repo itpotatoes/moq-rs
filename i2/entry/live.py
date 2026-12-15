@@ -384,6 +384,9 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
                                    material=material, clock=clock, handoff=handoff,
                                    storage=storage, reserved=docs).run()
 
+    if gauge is None and slot.fixture == c.Fixture.CONCURRENT:
+        # RECORD 8, rows 9-12 only. No extension can start before publish_from.
+        gauge = supervisor.Gauge(directory, clock=clock, setup_until=d.publish_from)
     code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge,
                                vetoed=lambda: bool(authority.vetoes(series_root)))
     # Deterministic recomputation, independent of the worker's own summary.

@@ -322,6 +322,23 @@ def native_usage(directory):
     return dict(roles=roles, over=any(x["over"] for x in roles.values()))
 
 
+def setup_usage(reservations, end):
+    """RECORD 8 observation only. A missing scan is unknown, distinct from
+    a measured empty directory. Reservations are the pre-spawn documents."""
+    from i2.capture.safety import PERIOD
+    observed = end.get("setup") if isinstance(end, dict) else None
+    observed = observed if isinstance(observed, dict) else {}
+    peaks = observed.get("peak_B")
+    peaks = peaks if isinstance(peaks, dict) else {}
+    roles = {role: dict(budget_B=doc.get("budget_B"), native_peak_B=peaks.get(role))
+             for role, doc in reservations.items()}
+    return dict(roles=roles, source="guard.end/setup", period_us=PERIOD,
+                samples=observed.get("samples"), before_us=observed.get("before_us"),
+                limits="Peak of per-role file sums at max(logical, allocated) bytes, not encoded bytes. "
+                       "Scans completed before publish_from only. Between-scan writes, the gap to extension "
+                       "and unplanned withheld teardown may be missed.")
+
+
 def check_storage(row, doc):
     """Rows 9-12: an entered start carries its native storage record unless it holds; other rows carry none."""
     record = doc.get("storage")
@@ -331,7 +348,9 @@ def check_storage(row, doc):
     if record is None:
         require(doc["entry"] != "yes" or doc["status"] == "hold", "storage record")
         return
-    require(type(record) is dict and sorted(record) == ["over", "roles"] and type(record["roles"]) is dict
+    # Ignore the optional observation entirely, including on replay of an older ledger.
+    require(type(record) is dict and sorted(record.keys() - {"setup"}) == ["over", "roles"]
+            and type(record["roles"]) is dict
             and sorted(record["roles"]) == media_roles(row.slot) and all(
                 type(x) is dict and sorted(x) == ["media_B", "native_B", "over"] and type(x["media_B"]) is int
                 and x["media_B"] > 0 and type(x["native_B"]) is int and x["native_B"] >= 0

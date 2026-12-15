@@ -398,12 +398,35 @@ class Gauge:
     """W4 sampler inputs. Exited or zombie processes leave the live roster.
     The attempt directory is charged against the adopted Q13 caps (PY F5):
     the setup cap S until a release is staged or published, the media cap M after."""
-    def __init__(self, directory, caps=Caps(), clock=now):
+    def __init__(self, directory, caps=Caps(), clock=now, *, setup_until=None):
         self.dir = directory
         self.caps, self.clock = caps, clock
         self.peak = 0
         self.queue = 0
         self.names = {}
+        self.setup_until = setup_until
+        self.setup_peak_B = {}
+        self.setup_samples = 0
+
+    def output_bytes(self):
+        """Reuse the guard's charged file sizes for RECORD 8. Only scans
+        completed before the earliest extension contribute to setup peaks.
+        The attempt-wide sum always includes all files, in both stages."""
+        total = 0
+        native = dict.fromkeys(MEDIA, 0) if self.setup_until is not None else {}
+        for p in self.dir.rglob("*"):
+            if p.is_file() and not p.is_symlink():
+                size = allocated(p)
+                total += size
+                if native:
+                    parts = p.relative_to(self.dir).parts
+                    if len(parts) > 1 and parts[0] in native:
+                        native[parts[0]] += size
+        if native and self.clock() < self.setup_until:
+            self.setup_samples += 1
+            for role, size in native.items():
+                self.setup_peak_B[role] = max(self.setup_peak_B.get(role, 0), size)
+        return total
 
     def read(self):
         me = os.getpid()
@@ -424,7 +447,7 @@ class Gauge:
         available = next(int(s.split()[1])*1024 for s in Path("/proc/meminfo").read_text().splitlines()
                          if s.startswith("MemAvailable:"))
         released = (self.dir/"release.staged").exists() or (self.dir/"release.json").exists()
-        size = sum(allocated(p) for p in self.dir.rglob("*") if p.is_file() and not p.is_symlink())
+        size = self.output_bytes()
         cap = self.caps.media if released else self.caps.setup
         lost, queue, over, stale = journals(self.dir, self.clock, alive)
         self.queue = max(self.queue, queue)
@@ -572,9 +595,13 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         inherited.clear(ports)
     except (OSError, ValueError):
         clean = False
+    observation = {}
+    if isinstance(gauge, Gauge) and gauge.setup_until is not None:
+        observation["setup"] = dict(peak_B=gauge.setup_peak_B, samples=gauge.setup_samples,
+                                    before_us=gauge.setup_until)
     immutable(directory/"guard.end", dict(reason=reason, status=status, reaped=[list(x) for x in orphans],
               clean=clean, sampler=sampled, stop=stopped or None, B=deadlines.B, end=end,
-              reap=deadlines.reap, fault=fault, worker=[worker, start]))
+              reap=deadlines.reap, fault=fault, worker=[worker, start], **observation))
     return GuardResult(reason, status, orphans, clean, sampled, stopped or None)
 
 

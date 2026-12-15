@@ -892,16 +892,25 @@ class RowStorage(unittest.TestCase):
         b.ladder.initialize()
         b.through(8)
         sha = b.grant("readiness_row", "row-9", 1)
-        bindings = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        prepare = s.synthetic({"v0": {"setup_bytes": 16*MIB}}, path)
+        bindings = runner.Bindings(command=s.command, prepare=prepare, host=s.host, ports=())
         argv = ["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", s.INPUTS,
                 "--target", "row-9", "--attempt", "1"]
-        with mock.patch.object(live, "admit", shares):
-            self.assertEqual(i2_run.main(argv, bindings=bindings), 0)
+        self.assertEqual(i2_run.main(argv, bindings=bindings), 0)
         result = [r for r in b.ladder.records() if r["kind"] == "result"][-1]
         self.assertEqual((result["row"], result["entry"], result["status"]), (9, "yes", "pending"))
-        self.assertEqual(result["storage"], dict(
-            roles={r: dict(media_B=2*MIB, native_B=0, over=False) for r in shares(s.FULL)["native"]}, over=False))
+        native = live.admit(s.FULL)["native"]
+        self.assertEqual(result["storage"]["roles"], {
+            r: dict(media_B=x["media_B"], native_B=0, over=False) for r, x in native.items()})
+        self.assertFalse(result["storage"]["over"])
+        setup = result["storage"].get("setup", {})
+        self.assertEqual(setup.get("roles"), {
+            r: dict(budget_B=x["budget_B"], native_peak_B=16*MIB if r == "v0" else 0) for r, x in native.items()})
         attempt = path/"readiness"/"row-9"/result["run"]
+        guard = load(attempt/"guard.end")
+        self.assertEqual(setup["before_us"], timeline.deadlines(s.FULL, guard["B"]).publish_from)
+        self.assertGreater(setup["samples"], 0)
+        self.assertEqual(setup["samples"], guard["setup"]["samples"])
         self.assertTrue((attempt/"v0.extended").exists(), "row 9 ran without its native extension")
         self.assertTrue((path/"authority"/"consumed"/sha).exists())
 
@@ -917,7 +926,7 @@ class RowStorage(unittest.TestCase):
         bindings = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
         argv = ["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", s.INPUTS,
                 "--target", "row-9", "--attempt", "1"]
-        with s.admitting(shares), mock.patch.object(readiness, "native_usage", side_effect=OSError("unreadable")):
+        with mock.patch.object(readiness, "native_usage", side_effect=OSError("unreadable")):
             try:
                 rc = i2_run.main(argv, bindings=bindings)
             except Exception as exc:
@@ -979,6 +988,64 @@ class GaugeRace(unittest.TestCase):
                 row = None
         self.assertEqual(None if row is None else (row["output_B"], gone.exists()), (expected, False),
                          "a vanished temporary file faulted the guard's sample")
+
+
+class SetupObservation(unittest.TestCase):
+    def test_scans(self):
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        clock = s.Clock(B)
+        gauge = supervisor.Gauge(tmp, clock=clock, setup_until=B+2)
+        (tmp/"relay"/"nested").mkdir(parents=True)
+        (tmp/"relay"/"nested"/"shard").write_bytes(b"x")
+        (tmp/"relay"/"seal").write_bytes(b"x"*4100)
+        (tmp/"v0").mkdir()
+        (tmp/"v0"/"link").symlink_to(tmp/"relay"/"seal")
+        (tmp/"v0.reserved").write_bytes(b"x")
+        row = gauge.read()
+        self.assertEqual((row["output_B"], row["loss"]), (16384, False))
+        self.assertEqual(gauge.setup_peak_B, dict(relay=12288, shared=0, v0=0, v1=0, v2=0))
+        (tmp/"relay"/"seal").unlink()
+        clock.t += 1
+        gauge.read()
+        self.assertEqual(gauge.setup_peak_B["relay"], 12288)
+        # This scan ends exactly at publish_from, before staging but already
+        # potentially concurrent with an extension. Only the total may grow.
+        clock.t += 1
+        with (tmp/"v0"/"post").open("wb") as f:
+            f.truncate(Caps().setup+1)
+        self.assertTrue(gauge.read()["storage_over"])
+        self.assertEqual((gauge.setup_samples, gauge.setup_peak_B["v0"]), (2, 0))
+
+    def test_provenance(self):
+        reservations = dict(relay=dict(budget_B=3*MIB, media_B=8*MIB))
+        end = dict(setup=dict(peak_B=dict(relay=12345), samples=7, before_us=B))
+        obs = readiness.setup_usage(reservations, end)
+        self.assertEqual(obs["roles"], dict(relay=dict(budget_B=3*MIB, native_peak_B=12345)))
+        self.assertEqual((obs["source"], obs["period_us"], obs["samples"], obs["before_us"]),
+                         ("guard.end/setup", 100_000, 7, B))
+        self.assertIn("max(logical, allocated)", obs["limits"])
+        self.assertIn("unplanned withheld teardown", obs["limits"])
+        for missing in (None, {}, dict(setup=dict(peak_B=None))):
+            self.assertIsNone(readiness.setup_usage(reservations, missing)["roles"]["relay"]["native_peak_B"])
+
+    def test_media_only(self):
+        tmp, path, series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        b = s.Builder(path, series.stable_id)
+        b.ladder.initialize()
+        b.through(8)
+        for n in readiness.STORAGE_ROWS:
+            observation = dict(roles=dict(v0=dict(budget_B=MIB, native_peak_B=2*MIB)))
+            usage = dict(s.usage(native_B=MIB, media_B=2*MIB), setup=observation)
+            b.media(n, lambda run: s.entered(run, storage=usage))
+        ledger = b.ladder.ledger()
+        self.assertEqual(readiness.storage_open(ledger), [])
+        for n in readiness.STORAGE_ROWS:
+            self.assertEqual(ledger.results[n][-1]["storage"]["setup"], observation)
+        over = dict(s.usage(native_B=MIB+1, media_B=2*MIB), setup=None)
+        ledger.results[11][-1]["storage"] = over
+        self.assertEqual(readiness.storage_open(ledger), ["row 11 native bytes above half of the media share"])
 
 
 if __name__ == "__main__":

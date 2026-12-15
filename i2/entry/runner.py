@@ -205,6 +205,8 @@ def media(args, series, bindings, clock=now):
     usage, unread = storage_usage(spec, parent/run, audit.facts.entry)
     if unread:
         status, pending = "hold", []
+    if usage is not None:
+        usage["setup"] = readiness.setup_usage(reservations, end)
     try:
         journal = records.write(att, parent/run, root, authorization=args.authorization, facts=audit.facts)
         evidence, export = journal.seal_sha256, None

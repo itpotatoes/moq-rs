@@ -139,6 +139,15 @@ activates only on the explicit endpoint call in an I2 process.
    score. The combined burst remains unproved until W2/W3 supply the final
    per-role producer census and encoded lines for storage.burst.
 
+   In readiness rows 9–12, `storage.setup.roles` pairs each pre-spawn
+   `budget_B` with `native_peak_B` from `guard.end`. The 100 ms guard sums
+   each role's native files at the greater of logical and allocated size.
+   Only scans completed before the earliest extension (B + 18.5 s) count.
+   A null peak means no observation. Sampling can miss short peaks, the
+   final gap to extension and unplanned teardown after a withheld release.
+   These file sizes differ from writer-accounted encoded bytes. Only the
+   final `storage.roles` values enter the RECORD 6 media-share check.
+
 ## Controls
 
 Run `python -B -m unittest discover -s i2/tests/capture`. With the original I1
