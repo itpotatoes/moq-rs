@@ -260,3 +260,23 @@ fn published_decision_required() {
         }
     }
 }
+
+#[test]
+fn publication_window_only() {
+    for delta in [1_500_001,1_500_000,1_000_000,999_999] {
+        let d=dir();
+        let mut actor=participant(&d,"v0");
+        set(T0-3_000_000);
+        let g=BTreeMap::from([("clock".into(),1)]);
+        actor.ready(&g,&[GRANT]).unwrap();
+        participant(&d,"relay").ready(&g,&[GRANT]).unwrap();
+        publish(&d,T0-delta,false);
+        let raw=std::fs::read(d.join("release.json")).unwrap();
+        assert_eq!(actor.verify_release(&raw).is_ok(),(1_000_000..=1_500_000).contains(&delta));
+    }
+    let d=dir();
+    let mut actor=participant(&d,"v0");
+    actor.observed=Some("a".repeat(64));
+    assert!(actor.close_generator("setup").is_err());
+    assert!(!d.join("v0.closed").exists());
+}

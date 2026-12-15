@@ -126,3 +126,11 @@ fn decision_sync_error() {
         assert_eq!(fs::metadata(path).unwrap().mode() & 0o777, if outcome == "ok" {0o600} else {0});
     }
 }
+
+#[test]
+fn regular_decision_file() {
+    let d = std::env::temp_dir().join(format!("gate-{}", uuid::Uuid::new_v4()));
+    fs::create_dir(&d).unwrap();
+    init(&d);
+    assert!(Decision::open(&d, RUN).is_ok());
+}
