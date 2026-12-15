@@ -298,6 +298,27 @@ class Launch(unittest.TestCase):
             launcher.spawn("relay")
         self.assertEqual(launcher.children, {})
 
+    def test_prepare_failure(self):
+        """A worker that fails synchronous preparation before B still gets the bin at B."""
+        import os
+        series = s.root()
+        self.addCleanup(shutil.rmtree, series)
+        directory = series/"attempts"/s.RUN
+        directory.parent.mkdir()
+        base, me = s.synthetic({}, series), os.getpid()
+
+        def prepare(ctx, number):
+            if os.getpid() != me:
+                raise ValueError("preparation")
+            return base(ctx, number)
+        att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command,
+                                          series_root=series, precheck=s.quota, ports=())
+        rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
+        self.assertTrue(end["sampler"] is True and end["stop"] is None)
+        self.assertEqual([r[0]["scheduled_us"]-d.B for r in rows], [0])
+        self.assertEqual((end["reason"], end["status"]), ("exit", 125))
+        self.assertFalse(audit.spawned)
+
 
 if __name__ == "__main__":
     unittest.main()
