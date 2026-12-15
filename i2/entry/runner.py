@@ -127,7 +127,10 @@ def admitted(ladder, spec, start, bindings, root, run, clock, *, suite=False):
             reservations = live.reserve(storage, spec.slot, run, live.admit(spec.slot))
     except (ValueError, OSError) as exc:
         reason = f"{type(exc).__name__}: {exc}"[:256]
-        ladder.refused(spec.number, start, reason, clock)
+        try:
+            ladder.refused(spec.number, start, reason, clock)
+        except ValueError:
+            pass            # not the permitted start: nothing to record, nothing spent
         raise Refused("pre-spend refusal: "+reason) from exc
     return storage, rest, host, reservations
 

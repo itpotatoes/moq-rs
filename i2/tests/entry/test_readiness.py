@@ -66,8 +66,27 @@ class Ladder(Base):
         self.b.offline(1, 2)
         t = c.Check("w5_identity", c.CheckClass.TREATMENT, "manifest_or_derivative", "identity", scope(), "fault",
                     (), "stop")
-        state = self.b.media(3, checks={c.Ref("relay", 9): t})
-        self.assertEqual(state["next"], ("hold", 3))
+        try:
+            self.b.media(3, checks={c.Ref("relay", 9): t})
+        except ValueError:
+            pass
+        self.assertEqual(self.next(), ("hold", 3), "a W5 treatment fault did not hold the row")
+
+    def test_review_names_the_start(self):
+        """LD F1, F9: the review replays exactly the settled start, with its inputs."""
+        self.b.offline(1, 2)
+        run = self.b.start(3)
+        self.ladder.settle(3, 1, entered(run), self.b.clock)
+        other = c.Attempt(readiness.ROWS[2].slot, 1, "00000000000000ee", "cd"*32)
+        grant = self.b.grant("readiness_review", "row-3")
+        with self.assertRaisesRegex(ValueError, "replayed attempt"):
+            self.ladder.assess(3, grant, INPUTS, s.Replayed(other), {scope(): "valid"}, self.b.clock)
+        changed = self.b.grant("readiness_review", "row-3", inputs="66"*32)
+        att = c.Attempt(readiness.ROWS[2].slot, 1, run, "cd"*32)
+        with self.assertRaisesRegex(ValueError, "review inputs"):
+            self.ladder.assess(3, changed, "66"*32, s.Replayed(att), {scope(): "valid"}, self.b.clock)
+        self.assertFalse(self.spent(grant) or self.spent(changed), "a refused review spent its authorization")
+        self.assertEqual(self.next(), ("review", 3))
 
     def test_unearned_records(self):
         """LD F2: no pass with pending items, no pass without an entered start,
@@ -148,7 +167,9 @@ class Ladder(Base):
         a = [i for i, r in enumerate(rows) if r.get("row") == 3]
         doubled = rows + [rows[i] for i in b]
         swapped = rows[:a[0]] + [rows[i] for i in b] + [rows[i] for i in a]
-        for name, ledger in (("repeated B", doubled), ("B before A", swapped),
+        again = [dict(r, run="00000000000000a9", authorization="a9"*32) if r["kind"] in ("begin", "result", "review")
+                 else r for r in (rows[i] for i in a)]
+        for name, ledger in (("repeated B", doubled), ("B before A", swapped), ("second A", rows+again),
                              ("unknown kind", rows+[dict(kind="note")])):
             with self.subTest(name), self.assertRaises(ValueError):
                 readiness.decide(ledger, False)
@@ -247,6 +268,11 @@ class Ladder(Base):
         self.assertEqual(list(tmp.iterdir()), [], "a ladder was created without a series")
         with self.assertRaisesRegex(ValueError, "series identity"):
             readiness.Ladder(self.root, "aa"*32)
+        copy = tmp/"copy"
+        copy.mkdir()
+        shutil.copy(self.root/"history", copy/"history")
+        with self.assertRaisesRegex(ValueError, "series identity"):
+            readiness.Ladder(copy, self.series.stable_id)
 
     def test_refusal_record(self):
         self.b.offline(1, 2)
@@ -261,7 +287,16 @@ class Ladder(Base):
         self.b.through(12)
         with self.assertRaisesRegex(ValueError, "readiness not adopted"):
             readiness.adopted(self.root, self.series.stable_id)
+        (self.root/"freeze").mkdir()
+        (self.root/"freeze"/"inventory.json").write_bytes(b"{}\n")
+        early = self.b.grant("readiness_review", readiness.ADOPTION, 1, digest(b"{}\n"))
+        with self.assertRaisesRegex(ValueError, "adoption order"):
+            self.ladder.adopt(early, digest(b"{}\n"), self.b.clock)
+        self.assertFalse(self.spent(early), "adoption before submission spent its authorization")
         self.b.offline(13)
+        stale = self.b.grant("readiness_review", readiness.ADOPTION, 1, "66"*32)
+        with self.assertRaisesRegex(ValueError, "does not match the inputs"):
+            self.ladder.adopt(stale, "66"*32, self.b.clock)
         with self.assertRaisesRegex(ValueError, "readiness not adopted"):
             readiness.adopted(self.root, self.series.stable_id)
         state, inputs = self.b.adopt()
@@ -348,6 +383,21 @@ class Suites(Base):
             with self.assertRaisesRegex(ValueError, "authorization scope"):
                 self.ladder.handoff(5, unreviewed, INPUTS, protocol=PROTOCOL)
 
+    def test_forged_failures_hold(self):
+        """LD F7: only a signed, safe failure inside the wall earns the retry;
+        an overrun record must say so."""
+        self.b.suite(5, fault="saturated")
+        rows = self.ladder.records()
+        r = rows[-1]
+        self.assertEqual(readiness.decide(rows, False)["next"], ("start", 5, 2))
+        for name, change in (("unsigned", dict(signed=None)), ("unsafe", dict(safe=False)),
+                             ("overrun", dict(overrun=True, elapsed_us=45_000_001))):
+            with self.subTest(name):
+                self.assertEqual(readiness.decide(rows[:-1]+[dict(r, **change)], False)["next"], ("hold", 5),
+                                 "a failed suite without proof offered a retry")
+        with self.assertRaisesRegex(ValueError, "suite record"):
+            readiness.decide(rows[:-1]+[dict(r, elapsed_us=45_000_001)], False)
+
     def test_failed_first_then_retry(self):
         self.b.suite(5, fault="saturated")
         first = self.result(5)
@@ -394,31 +444,47 @@ class Suites(Base):
 
     def test_overrun_recorded(self):
         """LD F7, F22: a suite over its 45 s wall is recorded as a failed,
-        reserved start with its stage prefix; nothing stays open."""
-        t = [10_000]
+        reserved start with its stage prefix; nothing stays open, also when
+        W6 itself had already signed a pass."""
+        t, jumped = [10_000], []
+
+        def jump_after(name):
+            def clock():
+                t[0] += 1000
+                if (self.root/"udp"/"I1-pressure"/name).exists() and not jumped:
+                    jumped.append(1)
+                    t[0] += 45_000_001
+                return t[0]
+            return clock
+        self.b.clock = jump_after("1/light/data")
+        try:
+            state = self.b.suite(5)
+        except ValueError:
+            state = self.ladder.state()
+        r = self.result(5)
+        self.assertEqual(r["stages"][:1], ["light"], "the started stage prefix was lost")
+        self.assertEqual((r["status"], r["overrun"], r["reserved"]), ("fail", True, True))
+        self.assertEqual((state["open"], state["next"]), (None, ("hold", 5)))
+
+    def test_overrun_after_signed_pass(self):
+        t, jumped = [10_000], []
 
         def clock():
             t[0] += 1000
-            return t[0]
-
-        def capture(stage, path, deadline):
-            s.capture(stage, path, deadline)
-        jumped = []
-
-        def jump(stage, path, deadline):
-            capture(stage, path, deadline)
-
-        def clock_with_jump():
-            value = clock()
-            if (self.root/"udp"/"I1-pressure"/"1"/"light"/"data").exists() and not jumped:
+            if (self.root/"udp"/"I1-pressure"/"1"/"observed").exists() and not jumped:
                 jumped.append(1)
                 t[0] += 45_000_001
             return t[0]
-        self.b.clock = clock_with_jump
-        state = self.b.suite(5, capture=jump)
+        self.b.clock = clock
+        try:
+            self.b.suite(5)
+        except ValueError:
+            pass
+        state = self.ladder.state()
+        self.assertEqual(state["open"], None, "an overrun left the start open")
         r = self.result(5)
-        self.assertEqual((r["status"], r["overrun"], r["reserved"], r["stages"][:1]), ("fail", True, True, ["light"]))
-        self.assertEqual((state["open"], state["next"]), (None, ("hold", 5)))
+        self.assertEqual((r["status"], r["overrun"], bool(r["signed"])), ("fail", True, True))
+        self.assertEqual(state["next"], ("hold", 5))
 
     def test_stalled_stage_is_killed(self):
         """LD F22: a stage that never returns is killed with its process group
@@ -433,7 +499,13 @@ class Suites(Base):
                 marker.write_text(str(os.getpid()))
                 while True:
                     time.sleep(1)
-        state = self.b.suite(5, capture=stall)
+        import threading
+        done = []
+        worker = threading.Thread(target=lambda: done.append(self.b.suite(5, capture=stall)), daemon=True)
+        worker.start()
+        worker.join(60)
+        self.assertFalse(worker.is_alive(), "a stalled stage held the suite past its wall")
+        state = done[0]
         r = self.result(5)
         self.assertEqual((state["open"], r["status"]), (None, "fail"))
         pid = int(marker.read_text())

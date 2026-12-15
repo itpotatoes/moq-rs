@@ -860,6 +860,20 @@ class Bootstrap(unittest.TestCase):
                                 **s.bound(series, slot=first, reserved=True, admission=small))
         self.assertEqual((len(seen), error), (0, "reserved attempt directory"))
 
+    def test_reservations_must_match(self):
+        """Pre-spend reservations must name this run and the admitted budget."""
+        series, directory = self.series()
+        kw = s.bound(series)
+        docs = live.reserve(s.Ledger(), s.LIFE, s.RUN, live.admit(s.LIFE))
+        for name, bad in (("other run", {r: dict(d, run="00000000000000ff") for r, d in docs.items()}),
+                          ("missing role", {r: d for r, d in docs.items() if r != "v2"})):
+            with self.subTest(name):
+                seen, error = self.call(directory, series, reservations=bad, **kw)
+                self.assertEqual((len(seen), error), (0, "native reservations"))
+        seen, error = self.call(directory, series, reservations=docs, **kw)
+        self.assertEqual((len(seen), error), (1, None))
+        self.assertEqual(kw["storage"].reserved, [], "pre-spend reservations were charged twice")
+
     def test_bootstrap_names_the_start(self):
         """FIXPY1 residuals (PY F13, LD F11): the spend is bound to the run the
         ladder's begin row or the cursor's pending Permission opened, and a
@@ -873,6 +887,15 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual((len(seen), error), (0, "bootstrap names another start"))
         series, directory = self.series()
         first = COMPARISON
+        kw = s.bound(series, slot=first, reserved=True, admission=small)
+        history = series/"history"
+        lines = history.read_bytes().splitlines(keepends=True)
+        history.write_bytes(lines[0]+lines[1].replace(s.RUN.encode(), b"00000000000000a3"))
+        directory.mkdir(mode=0o700)
+        seen, error = self.call(directory, series, slot=first, handoff=handoff(first.profile), **kw)
+        self.assertEqual((len(seen), error), (0, "bootstrap names another start"),
+                         "a spend bootstrapped a run its Permission does not name")
+        series, directory = self.series()
         elsewhere = series/"elsewhere"/s.RUN
         elsewhere.mkdir(mode=0o700, parents=True)
         seen, error = self.call(elsewhere, series, slot=first, handoff=handoff(first.profile),

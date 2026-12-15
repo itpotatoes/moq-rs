@@ -247,10 +247,10 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     admitted = (admission or admit)(slot)
     require(storage is not None and callable(getattr(storage, "reserve_native", None)),
             "native reservation ledger not bound")
+    docs = None if reservations is None else reservations_match(reservations, slot, run, admission)
     authority.bootstrap(series_root, number, run, slot, authorization, clock,
                         directory=directory if reserved else None)
-    docs = reserve(storage, slot, run, admitted) if reservations is None else \
-        reservations_match(reservations, slot, run, admission)
+    docs = reserve(storage, slot, run, admitted) if docs is None else docs
     if not reserved:
         directory.mkdir(mode=0o700)
     for role, doc in docs.items():

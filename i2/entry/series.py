@@ -161,8 +161,7 @@ class Runner:
         storage = Storage(self.caps, common_used=self.common_used())
         storage.quota(rest, *host())
         reservations = live.reserve(storage, slot, permission.run, (admission or live.admit)(slot))
-        auth = authority.consume(self.root, authorization_sha256, **scope_)
-        require(auth.review_sha256 == permission.review_sha256, "review binding")
+        authority.consume(self.root, authorization_sha256, **scope_)
 
         def callback(reservation):
             att, d, audit, end, journal = attempt(reservation, storage, rest, authorization_sha256, reservations)

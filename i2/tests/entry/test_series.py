@@ -271,8 +271,11 @@ class Series(unittest.TestCase):
         replay = lambda reservation, att, audit, journal: (s.Replayed(att), {scope(): "valid"})  # noqa: E731
         import unittest.mock as mock
         with mock.patch.object(series, "Storage", lambda caps, common_used: stub):
-            state = runner.step(p, sha, self.inputs, attempt, HOST, replay, clock=now, admission=small)
-        self.assertEqual((state.index, state.stopped), (1, None))
+            try:
+                state = runner.step(p, sha, self.inputs, attempt, HOST, replay, clock=now, admission=small)
+            except ValueError as exc:
+                state = SimpleNamespace(index=0, stopped=str(exc))
+        self.assertEqual((state.index, state.stopped), (1, None), "the cursor-reserved attempt did not run")
         directory = self.root/"attempts"/p.run
         self.assertTrue((directory/"guard.end").exists() and (directory/"w8.entry.seal").exists())
         used = __import__("i1.launch", fromlist=["load"]).load(self.root/"authority"/"bootstrap"/sha)

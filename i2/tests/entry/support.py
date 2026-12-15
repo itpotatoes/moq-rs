@@ -46,20 +46,26 @@ def synthetic(behavior=None, series_root="/nonexistent"):
     return prepare
 
 
-class Ledger:
-    """Stand-in for a W4 Storage that admits every native reservation and
-    records it. The real W4 Storage refuses these budgets before release
-    (setup cap S); see test_supervisor.Budget."""
+def _storage():
+    from i2.capture.storage import Storage
+    return Storage
+
+
+class Ledger(_storage()):
+    """A W4 Storage whose quota, capacity and release accounting are real but
+    whose native reservations are recorded instead of charged: the real W4
+    Storage refuses these budgets before release (setup cap S; the pending
+    budget decision). Test bindings only."""
     def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         self.reserved, self.quotas = [], []
 
     def reserve_native(self, artifact, n):
         self.reserved.append((artifact, n))
 
     def quota(self, remaining, free, available, rss, *, release=False, allocated_B=0):
-        from types import SimpleNamespace
         self.quotas.append((remaining, release))
-        return SimpleNamespace(as_dict=lambda: dict(checked=True, release=release))
+        return super().quota(remaining, free, available, rss, release=release, allocated_B=allocated_B)
 
 
 def host():

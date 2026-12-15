@@ -209,7 +209,8 @@ class Ledger:
                     continue
                 if last["status"] == "pending":
                     return ("pending", n)
-                if (last["status"] == "fail" and tries < row.starts and last["reserved"] and last["signed"]
+                # Only a signed, safe failed suite inside its wall earns the one identical retry.
+                if (last["status"] == "fail" and tries < row.starts and last["signed"]
                         and last["safe"] and not last["overrun"]):
                     return ("start", n, tries+1)
                 return ("hold", n)

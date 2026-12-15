@@ -124,8 +124,11 @@ class Progression(unittest.TestCase):
         self.assertIsNone(progression.media_us("unknown", ends, t0, dur, ["relay", "v0"]),
                           "an uncertain entry became a numeric media time")
         missing = dict(ends, v0=dict(generated=2))
-        self.assertIsNone(progression.media_us("yes", missing, t0, dur, ["relay", "v0"]),
-                          "a producing role without a through time became a numeric media time")
+        try:
+            value = progression.media_us("yes", missing, t0, dur, ["relay", "v0"])
+        except Exception as exc:          # the defect raised instead of reporting unknown
+            value = type(exc).__name__
+        self.assertIsNone(value, "a producing role without a through time was not unknown")
 
     def test_result_safety(self):
         a = attempt(1)
