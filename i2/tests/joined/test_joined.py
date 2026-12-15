@@ -2,6 +2,7 @@
 from functools import cache
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -277,20 +278,26 @@ class Joined(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("I2_W8_JOINED"), "use python -B -m i2.tests.joined")
 class PythonDefects(unittest.TestCase):
-    """The fixture must work before entering either expected-failure assertion."""
-    def setUp(self):
-        if "A01" in self._testMethodName:
-            self.r = attempt("role_first", driver.A)
-            self.assertEqual([p.name for p in self.r.path.glob("*.loss")], ["v0.loss"])
-            self.assertNotIn("proxy", self.r.audit.spawned)
-            self.assertEqual(e.decisions(self.r)[0]["source"], "v0")
-            return
+    """Cross-check native loss and the W1 catalogue against retained evidence."""
+    def test_A01_native_loss_attribution(self):
+        r = attempt("role_first", driver.A)
+        self.assertEqual([p.name for p in r.path.glob("*.loss")], ["v0.loss"])
+        self.assertNotIn("proxy", r.audit.spawned)
+        self.assertEqual(e.decisions(r)[0]["source"], "v0")
+        faults = [x[0] for x in r.audit.blocking if x[2:] == ("fault", "journal loss")]
+        self.assertEqual(faults, ["v0"])
+
+    def test_B04_review_reads_real_W1_ledger(self):
         r, entry = direct()
-        self.r, self.entry = r, entry
         native = e.settlement(r)
         span = e.span(r, e.publication(r), native)
         inp, _ = replay.inputs(r, native, entry, span, None)
-        review.primary(r.path, r.root, r.attempt, r.audit.facts, entry.seal_sha256, r.auth, r.d.B)
+        folder = r.path/"archive"
+        self.assertGreater((folder/"opportunities.json").stat().st_size, 65_536)
+        master = load(folder/"master.json")
+        identity = SimpleNamespace(stable_id="aa"*32, preflight_sha256=master["preflight_sha256"],
+                                   build_sha256=master["build_sha256"])
+        evidence = review.Sources(r.attempt, r.path, entry.seal_sha256)
 
         class Memory:
             def __init__(self, attempt, timeline, sources):
@@ -298,27 +305,22 @@ class PythonDefects(unittest.TestCase):
                 self.losses, self.incomplete = (), None
                 self.links = {(role, x["connection"]): True for role, src in sources.items()
                               for _, _, k, x in src.rows if k == "i2_arm"}
-                self.lifecycle = dict(self.links)
 
-        cap = Memory(r.attempt, r.ctx.timeline, native)
-        self.sources = review.Sources(cap, inp, (), cap.links, {})
-
-    # A01, routed to the Python builder in ctx_772483a7ddbe (setup.py).
-    @unittest.expectedFailure
-    def test_A01_native_loss_attribution(self):
-        faults = [x[0] for x in self.r.audit.blocking if x[2:] == ("fault", "journal loss")]
-        self.assertEqual(faults, ["v0"])
-
-    # B04, routed to the Python builder in ctx_772483a7ddbe (review.py).
-    @unittest.expectedFailure
-    def test_B04_review_reads_real_W1_ledger(self):
         class ReachedDerive(Exception):
             pass
 
-        r = self.r
-        # A memory connection roster is enough to reach the W1 archive reader.
-        # Stop exactly at the physical adapter. No invented Quinn evidence.
-        with patch.object(review, "Capture", type(self.sources.capture)), patch.object(
-                integration, "derive", side_effect=ReachedDerive), self.assertRaises(ReachedDerive):
-            review.verify(r.path, r.root, r.attempt, r.audit.facts, self.entry.seal_sha256, r.auth,
-                          self.sources, {}, epoch=r.d.B)
+        # This offline series has no deployment or physical Quinn witnesses.
+        # Keep primary, native inventory, W1 reading and projection checks real.
+        with (patch.object(readiness, "series_of", return_value=identity),
+              patch.object(readiness.Ladder, "ledger", return_value=SimpleNamespace(inputs="ee"*32)),
+              patch.object(review.freeze, "candidate", return_value={"commands": ["joined", "a"]}),
+              patch.object(review.witnesses, "RetainedCapture", Memory),
+              patch.object(review.witnesses, "sockets", return_value=({}, {}, {})),
+              patch.object(review.witnesses, "meters", return_value=None),
+              patch.object(review.witnesses, "endpoints", return_value=None),
+              patch.object(review.witnesses, "host", return_value=None),
+              patch.object(integration, "derive", side_effect=ReachedDerive) as derive,
+              self.assertRaises(ReachedDerive)):
+            review.verify(r.path, r.root, r.attempt, r.audit.facts, entry.seal_sha256, r.auth,
+                          evidence, None, epoch=r.d.B)
+        self.assertEqual(derive.call_args.args[1].frames, inp.frames)
