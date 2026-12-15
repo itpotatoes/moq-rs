@@ -847,7 +847,7 @@ mod i2_glue {
                 let mut w=Wired::offline(fake,&d,"v0",clock,D).unwrap();
                 let r=run(&mut participant(&d),&mut w);
                 let entries=log.lock().unwrap().clone();
-                assert!(entries.contains(&"drop".to_string()) && !entries.iter().any(|e|e.starts_with("finish")),"{entries:?}");
+                assert!(entries.contains(&"drop".to_string()) && !entries.iter().any(|e|e.starts_with("finish")),"refused owner not disposed without the released teardown: {entries:?}");
                 assert!(w.journal.is_none() && w.runtime.is_none() && w.owner.is_none());
                 match cause{
                     Some(c)=>{
