@@ -229,8 +229,9 @@ impl Reservations for Budget{
 }
 
 // Cumulative visual receipt fence used by the six-picture SUB production fixture.
-fn prefix_visuals(_viewer:usize,i:usize)->usize{
-    8*(i+1).min(3)+6*i.saturating_sub(2)
+fn prefix_visuals(viewer:usize,i:usize)->usize{
+    let per_refresh=if viewer==0{6}else{7};
+    8*(i+1).min(3)+per_refresh*i.saturating_sub(2)
 }
 
 #[test]
