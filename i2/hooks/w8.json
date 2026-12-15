@@ -1,0 +1,2863 @@
+{
+ "version": "mv.i2.hooks.1",
+ "owner": "W8",
+ "kept": [
+  {
+   "id": "w8_ready_deadline",
+   "path": "i2/entry/release.py",
+   "before": "self.deadlines.B <= stamp <= self.deadlines.ready, \"late ready\"",
+   "after": "self.deadlines.B <= stamp <= self.deadlines.publish_to, \"late ready\"",
+   "assertion": "i2.tests.entry.test_release.Release.test_ready_deadline",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a ready generation after B+18 s",
+   "line": 82,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_ready_deadline",
+    "input_or_action": "accept a ready generation after B+18 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_ready_deadline",
+     "i2/tests/entry/test_release.py:103",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_ready_grants",
+   "path": "i2/entry/release.py",
+   "before": "require(grants == [GRANT for _ in range(sessions(self.ctx.slot, role))], \"grants\")",
+   "after": "require(True, \"grants\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_ready_deadline",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the local and peer grant readback",
+   "line": 80,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_ready_deadline",
+    "input_or_action": "skip the local and peer grant readback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_ready_deadline",
+     "i2/tests/entry/test_release.py:110",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_revoke_post",
+   "path": "i2/entry/release.py",
+   "before": "published = self.release.exists()",
+   "after": "published = False",
+   "assertion": "i2.tests.entry.test_release.Release.test_commit_first",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "record a post-entry revocation as pre-entry",
+   "line": 96,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_commit_first",
+    "input_or_action": "record a post-entry revocation as pre-entry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_commit_first",
+     "i2/tests/entry/test_release.py:149",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_revoked",
+   "path": "i2/entry/release.py",
+   "before": "require(not (self.path/(role+\".revoked\")).exists(), \"revoked\")",
+   "after": "require(True, \"revoked\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_revoke_first",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish over a revoked generation",
+   "line": 121,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_revoke_first",
+    "input_or_action": "publish over a revoked generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_revoke_first",
+     "i2/tests/entry/test_release.py:140",
+     "\"revoked\" does not match \"late commit\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_alive",
+   "path": "i2/entry/release.py",
+   "before": "require(alive(role), \"participant exit\")",
+   "after": "require(True, \"participant exit\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_participant_exit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish with an exited participant",
+   "line": 122,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_participant_exit",
+    "input_or_action": "publish with an exited participant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_participant_exit",
+     "i2/tests/entry/test_release.py:186",
+     "\"participant exit\" does not match \"late commit\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_veto",
+   "path": "i2/entry/release.py",
+   "before": "require(not vetoed, \"veto\")",
+   "after": "require(True, \"veto\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_veto_before",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish over a recorded veto",
+   "line": 124,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Release.test_veto_before",
+    "input_or_action": "publish over a recorded veto",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_veto_before",
+     "i2/tests/entry/test_release.py:168",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_safety",
+   "path": "i2/entry/release.py",
+   "before": "require(not (self.path/\"safety-stop.json\").exists(), \"safety stop\")",
+   "after": "require(True, \"safety stop\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_safety_stop",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish after a safety stop",
+   "line": 125,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Release.test_safety_stop",
+    "input_or_action": "publish after a safety stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_safety_stop",
+     "i2/tests/entry/test_release.py:181",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_quota",
+   "path": "i2/entry/release.py",
+   "before": "quota = precheck()",
+   "after": "quota = {}",
+   "assertion": "i2.tests.entry.test_release.Release.test_resource_readback",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the resource readback before publication",
+   "line": 126,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Release.test_resource_readback",
+    "input_or_action": "skip the resource readback before publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_resource_readback",
+     "i2/tests/entry/test_release.py:196",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_window_start",
+   "path": "i2/entry/release.py",
+   "before": "self.deadlines.publish_from <= t <= self.deadlines.publish_to, \"release window\"",
+   "after": "self.deadlines.publish_from-1 <= t <= self.deadlines.publish_to, \"release window\"",
+   "assertion": "i2.tests.entry.test_release.Release.test_window_inclusive",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish before B+18.5 s",
+   "line": 128,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_window_inclusive",
+    "input_or_action": "publish before B+18.5 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_window_inclusive",
+     "i2/tests/entry/test_release.py:118",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_window_end",
+   "path": "i2/entry/release.py",
+   "before": "self.deadlines.publish_from <= t <= self.deadlines.publish_to, \"release window\"",
+   "after": "self.deadlines.publish_from <= t <= self.deadlines.publish_to+1, \"release window\"",
+   "assertion": "i2.tests.entry.test_release.Release.test_window_end",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish after B+19 s",
+   "line": 128,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_window_end",
+    "input_or_action": "publish after B+19 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_window_end",
+     "i2/tests/entry/test_release.py:125",
+     "\"release window\" does not match \"late commit\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_exclusive_link",
+   "path": "i2/entry/release.py",
+   "before": "os.link(self.staged, self.release)",
+   "after": "self.release.write_bytes(self.staged.read_bytes())",
+   "assertion": "i2.tests.entry.test_release.Release.test_window_last",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish by copy instead of the exclusive staged inode",
+   "line": 136,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_window_last",
+    "input_or_action": "publish by copy instead of the exclusive staged inode",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_window_last",
+     "i2/tests/entry/test_release.py:133",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_publish_row",
+   "path": "i2/entry/release.py",
+   "before": "require(journal.put(published, \"publish\",",
+   "after": "require(True or journal.put(published, \"publish\",",
+   "assertion": "i2.tests.entry.test_release.Release.test_lost_publication_row",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a lost publication journal row",
+   "line": 139,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_lost_publication_row",
+    "input_or_action": "ignore a lost publication journal row",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_lost_publication_row",
+     "i2/tests/entry/test_release.py:230",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_late_commit",
+   "path": "i2/entry/release.py",
+   "before": "require(all(alive(r) for r in self.roles) and expected == self.references()",
+   "after": "require(True or all(alive(r) for r in self.roles) and expected == self.references()",
+   "assertion": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the recheck between staging and exposure",
+   "line": 133,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+    "input_or_action": "skip the recheck between staging and exposure",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_exit_after_stage",
+     "i2/tests/entry/test_release.py:215",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_withhold_staged",
+   "path": "i2/entry/release.py",
+   "before": "require(not self.release.exists() and not self.staged.exists(), \"possible publication\")",
+   "after": "require(not self.release.exists(), \"possible publication\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "withhold over a staged possible publication",
+   "line": 146,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+    "input_or_action": "withhold over a staged possible publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_exit_after_stage",
+     "i2/tests/entry/test_release.py:223",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_observe_deadline",
+   "path": "i2/entry/release.py",
+   "before": "require(doc[\"at\"] <= stamp <= self.deadlines.observe, \"release observation\")",
+   "after": "require(doc[\"at\"] <= stamp <= self.deadlines.observe+1, \"release observation\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_observation",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "observe after t0-250 ms",
+   "line": 162,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_observation",
+    "input_or_action": "observe after t0-250 ms",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_observation",
+     "i2/tests/entry/test_release.py:239",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_due_observed",
+   "path": "i2/entry/release.py",
+   "before": "return role in self.observed and self.clock()",
+   "after": "return self.clock()",
+   "assertion": "i2.tests.entry.test_release.Release.test_due_gate",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "generate without an observed release",
+   "line": 176,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_due_gate",
+    "input_or_action": "generate without an observed release",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_due_gate",
+     "i2/tests/entry/test_release.py:251",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_uncertain_publication",
+   "path": "i2/entry/release.py",
+   "before": "if commits or lock.staged.exists() or not seal:",
+   "after": "if commits or not seal:",
+   "assertion": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose the staged possible publication",
+   "line": 195,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_exit_after_stage",
+    "input_or_action": "lose the staged possible publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_exit_after_stage",
+     "i2/tests/entry/test_release.py:222",
+     "('launcher', None, 'gap', 'uncertain publication') not found in [('launcher', None, 'gap', 'no interlock')]"
+    ]
+   ]
+  },
+  {
+   "id": "w8_post_terminal",
+   "path": "i2/entry/release.py",
+   "before": "\"service\", \"post-entry terminal\"",
+   "after": "\"fault\", \"post-entry terminal\"",
+   "assertion": "i2.tests.entry.test_release.Release.test_commit_first",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "call a recorded post-entry terminal a fault",
+   "line": 236,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_commit_first",
+    "input_or_action": "call a recorded post-entry terminal a fault",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_commit_first",
+     "i2/tests/entry/test_release.py:157",
+     "('v1', 1018500005, 'service', 'post-entry terminal') not found in [('v1', 1018500005, 'fault', 'post-entry terminal')]"
+    ]
+   ]
+  },
+  {
+   "id": "w8_sub_policy",
+   "path": "i2/entry/release.py",
+   "before": "(sub and role == \"v0\")",
+   "after": "(sub and role == \"v1\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_generation_keys",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the SUB v0 policy generation",
+   "line": 28,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_generation_keys",
+    "input_or_action": "omit the SUB v0 policy generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_generation_keys",
+     "i2/tests/entry/test_release.py:93",
+     "'policy' not found in ('0/0', '0/10', '0/12', '0/14', '0/16', '0/2', '0/4', '0/6', '0/8', '0/publish_ok', '0/session', '0/sink', 'clock', 'recorder', 'resource', 'writer')"
+    ]
+   ]
+  },
+  {
+   "id": "w8_upload_key",
+   "path": "i2/entry/release.py",
+   "before": "out.add(\"upload\")",
+   "after": "out.add(\"0/session\")",
+   "assertion": "i2.tests.entry.test_release.Release.test_generation_keys",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "rename the source session key away from the Rust binding",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Release.test_generation_keys",
+    "input_or_action": "rename the source session key away from the Rust binding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Release.test_generation_keys",
+     "i2/tests/entry/test_release.py:86",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_t0",
+   "path": "i2/entry/timeline.py",
+   "before": "t0 = B + LEAD_US",
+   "after": "t0 = B + LEAD_US + 1",
+   "assertion": "i2.tests.entry.test_release.Offsets.test_offsets",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "shift t0 from B+20 s",
+   "line": 60,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Offsets.test_offsets",
+    "input_or_action": "shift t0 from B+20 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Offsets.test_offsets",
+     "i2/tests/entry/test_release.py:69",
+     "Tuples differ: (20000001, 18000000, 18500000, 19000000, 19750000) != (20000000, 18000000, 18500000, 19000000, 19750000)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_offset_table",
+   "path": "i2/entry/timeline.py",
+   "before": "require(tuple(inherited[f+\"_us\"] for f in FIELDS) == rel, \"offset table\")",
+   "after": "require(True, \"offset table\")",
+   "assertion": "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the §4 offset cross-check",
+   "line": 55,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+    "input_or_action": "drop the §4 offset cross-check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+     "i2/tests/entry/test_release.py:59",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_release_offsets",
+   "path": "i2/entry/timeline.py",
+   "before": "(LEAD_US, READY_US, *PUBLISH_US, OBSERVE_US), \"release offsets\")",
+   "after": "(LEAD_US, READY_US, *PUBLISH_US, OBSERVE_US) or True, \"release offsets\")",
+   "assertion": "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the release offset cross-check",
+   "line": 58,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+    "input_or_action": "drop the release offset cross-check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Offsets.test_offset_cross_check",
+     "i2/tests/entry/test_release.py:62",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_commit_recorder",
+   "path": "i2/entry/release.py",
+   "before": "require(journal.first_loss is None and journal.error is None, \"recorder loss\")",
+   "after": "require(True, \"recorder loss\")",
+   "assertion": "i2.tests.entry.test_release.Loss.test_loss_before_commit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish after a precommit launcher recorder loss",
+   "line": 118,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Loss.test_loss_before_commit",
+    "input_or_action": "publish after a precommit launcher recorder loss",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Loss.test_loss_before_commit",
+     "i2/tests/entry/test_release.py:359",
+     "\"recorder loss\" does not match \"publication gap\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_port_preflight",
+   "path": "i2/entry/live.py",
+   "before": "inherited.ports_free(ports)     #",
+   "after": "inherited.ports_free(())     #",
+   "assertion": "i2.tests.entry.test_supervisor.Conflict.test_conflicting_port",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "start beside a conflicting proxy or role",
+   "line": 23,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Conflict.test_conflicting_port",
+    "input_or_action": "start beside a conflicting proxy or role",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Conflict.test_conflicting_port",
+     "i2/tests/entry/test_supervisor.py:234",
+     "OSError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_listen_marker",
+   "path": "i2/entry/supervisor.py",
+   "before": "steps = [(\"relay\", \"listen.ready\")]",
+   "after": "steps = [(\"relay\", None)]",
+   "assertion": "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "spawn before the listener is ready",
+   "line": 40,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+    "input_or_action": "spawn before the listener is ready",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+     "i2/tests/entry/test_supervisor.py:208",
+     "Tuples differ: (('relay', None), ('proxy', 'link.ready'), ('shared'[55 chars]one)) != (('relay', 'listen.ready'), ('proxy', 'link.ready'),[65 chars]one))"
+    ]
+   ]
+  },
+  {
+   "id": "w8_upload_marker",
+   "path": "i2/entry/supervisor.py",
+   "before": "steps.append((\"shared\", \"upload.ready\"))",
+   "after": "steps.append((\"shared\", None))",
+   "assertion": "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "spawn viewers before the namespace",
+   "line": 44,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+    "input_or_action": "spawn viewers before the namespace",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Order.test_dependency_order",
+     "i2/tests/entry/test_supervisor.py:208",
+     "Tuples differ: (('re[54 chars]ed', None), ('v0', None), ('v1', None), ('v2', None)) != (('re[54 chars]ed', 'upload.ready'), ('v0', None), ('v1', None), ('v2', None))"
+    ]
+   ]
+  },
+  {
+   "id": "w8_child_term",
+   "path": "i2/entry/supervisor.py",
+   "before": "((self.d.watchdog, signal.SIGTERM), (self.d.stop, signal.SIGKILL)))",
+   "after": "((self.d.stop, signal.SIGTERM), (self.d.stop, signal.SIGKILL)))",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "delay the watchdog SIGTERM to the stop deadline",
+   "line": 166,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+    "input_or_action": "delay the watchdog SIGTERM to the stop deadline",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:136",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_child_kill",
+   "path": "i2/entry/supervisor.py",
+   "before": "(self.d.stop, signal.SIGKILL)))",
+   "after": "(self.d.reap, signal.SIGKILL)))",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "never kill a stalled child before hard reap",
+   "line": 166,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+    "input_or_action": "never kill a stalled child before hard reap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:129",
+     "'deadline' != 'exit'"
+    ]
+   ]
+  },
+  {
+   "id": "w8_abort_withhold",
+   "path": "i2/entry/supervisor.py",
+   "before": "                self.lock.withhold()\n",
+   "after": "                self.lock.roles\n",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "stop setup without a recorded withholding",
+   "line": 184,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+    "input_or_action": "stop setup without a recorded withholding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+     "i2/tests/entry/test_supervisor.py:75",
+     "None != 'readiness'"
+    ]
+   ]
+  },
+  {
+   "id": "w8_ready_wait",
+   "path": "i2/entry/supervisor.py",
+   "before": "self.wait_for([r+\".ready\" for r in roles], self.d.ready)",
+   "after": "self.wait_for([r+\".ready\" for r in roles], self.d.publish_to)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "wait for readiness past B+18 s",
+   "line": 218,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+    "input_or_action": "wait for readiness past B+18 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_delayed_last_role",
+     "i2/tests/entry/test_supervisor.py:80",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_sampler_from_b",
+   "path": "i2/entry/supervisor.py",
+   "before": "safety.Sampler(deadlines.B, gauge.read, emit, stop, clock=clock)",
+   "after": "safety.Sampler(deadlines.B+100_000, gauge.read, emit, stop, clock=clock)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "miss the first safety interval from B",
+   "line": 352,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+    "input_or_action": "miss the first safety interval from B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:62",
+     "Lists differ: [100000, 200000, 300000, 400000] != [0, 100000, 200000, 300000]"
+    ]
+   ]
+  },
+  {
+   "id": "w8_first_bin",
+   "path": "i2/entry/supervisor.py",
+   "before": "while clock() < deadlines.reap and sampler.last == seen",
+   "after": "while False and clock() < deadlines.reap and sampler.last == seen",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "close the safety series before its first bin",
+   "line": 376,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+    "input_or_action": "close the safety series before its first bin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+     "i2/tests/entry/test_supervisor.py:103",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_guard_orphans",
+   "path": "i2/entry/supervisor.py",
+   "before": "clean = (reason == \"exit\" and status in (0, 1) and not orphans and sampled",
+   "after": "clean = (reason == \"exit\" and status in (0, 1) and sampled",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "call a reap of orphan descendants clean",
+   "line": 388,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+    "input_or_action": "call a reap of orphan descendants clean",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_stalled_and_orphan",
+     "i2/tests/entry/test_supervisor.py:141",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_guard_stop_worker",
+   "path": "i2/entry/supervisor.py",
+   "before": "os.kill(worker, signal.SIGTERM)",
+   "after": "os.kill(worker, 0)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "leave the launcher running after a safety stop",
+   "line": 347,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+    "input_or_action": "leave the launcher running after a safety stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+     "i2/tests/entry/test_supervisor.py:190",
+     "[] is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_hurry",
+   "path": "i2/entry/supervisor.py",
+   "before": "self.finish(release, hurry=isinstance(exc, Stop))",
+   "after": "self.finish(release)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "keep released participants running after a safety stop",
+   "line": 238,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+    "input_or_action": "keep released participants running after a safety stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_after_release",
+     "i2/tests/entry/test_supervisor.py:190",
+     "[] is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_stop_record",
+   "path": "i2/entry/supervisor.py",
+   "before": "immutable(directory/\"safety-stop.json\", dict(stopped))",
+   "after": "dict(stopped)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_safety_stop",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose the safety stop record that blocks publication",
+   "line": 343,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_safety_stop",
+    "input_or_action": "lose the safety stop record that blocks publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_safety_stop",
+     "i2/tests/entry/test_supervisor.py:164",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_spawn_record",
+   "path": "i2/entry/supervisor.py",
+   "before": "self.put(\"spawn\", role=role,",
+   "after": "self.put(\"spawned\", role=role,",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose the participant spawn record",
+   "line": 111,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+    "input_or_action": "lose the participant spawn record",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+     "i2/tests/entry/test_supervisor.py:65",
+     "Lists differ: [] != ['relay', 'shared', 'v0', 'v1', 'v2']"
+    ]
+   ]
+  },
+  {
+   "id": "w8_never_started",
+   "path": "i2/entry/supervisor.py",
+   "before": "\"never_started\", \"launcher\", role=role)",
+   "after": "\"started\", \"launcher\", role=role)",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose the never-started participant record",
+   "line": 242,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+    "input_or_action": "lose the never-started participant record",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_listener_failure",
+     "i2/tests/entry/test_supervisor.py:101",
+     "Tuples differ: () != ('shared', 'v0', 'v1', 'v2')"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_concordance",
+   "path": "i2/entry/setup.py",
+   "before": "concordant = cause in ORDINARY and cause in found and not (found - {cause, \"readiness\"})",
+   "after": "concordant = cause in ORDINARY",
+   "assertion": "i2.tests.entry.test_release.Audit.test_discordant_cause",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a setup cause from the journal label alone",
+   "line": 137,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Audit.test_discordant_cause",
+    "input_or_action": "accept a setup cause from the journal label alone",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Audit.test_discordant_cause",
+     "i2/tests/entry/test_release.py:307",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_zero",
+   "path": "i2/entry/setup.py",
+   "before": "zero = all(r in closed for r in spawned) and not observed",
+   "after": "zero = not observed",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_unsealed_exit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "infer zero production without participant seals",
+   "line": 143,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_unsealed_exit",
+    "input_or_action": "infer zero production without participant seals",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_unsealed_exit",
+     "i2/tests/entry/test_supervisor.py:202",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_reaped",
+   "path": "i2/entry/setup.py",
+   "before": "reaped = bool(guard) and guard[\"reaped\"] == [] and",
+   "after": "reaped = bool(guard) and",
+   "assertion": "i2.tests.entry.test_release.Audit.test_orphan_reap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "call an orphan reap complete",
+   "line": 80,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Audit.test_orphan_reap",
+    "input_or_action": "call an orphan reap complete",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Audit.test_orphan_reap",
+     "i2/tests/entry/test_release.py:338",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_possible",
+   "path": "i2/entry/setup.py",
+   "before": "possible = entry is None or lock.staged.exists() and not lock.release.exists()",
+   "after": "possible = False",
+   "assertion": "i2.tests.entry.test_release.Audit.test_possible_release",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "forget a possible publication",
+   "line": 146,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Audit.test_possible_release",
+    "input_or_action": "forget a possible publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Audit.test_possible_release",
+     "i2/tests/entry/test_release.py:320",
+     "Tuples differ: ('unknown', False, False) != ('unknown', True, False)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_veto",
+   "path": "i2/entry/setup.py",
+   "before": "veto = bool(authority.vetoes(series_root)) or \"veto\" in stops",
+   "after": "veto = \"veto\" in stops",
+   "assertion": "i2.tests.entry.test_release.Audit.test_vetoed_withholding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a recorded veto in the setup audit",
+   "line": 87,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_release.Audit.test_vetoed_withholding",
+    "input_or_action": "ignore a recorded veto in the setup audit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_release.Audit.test_vetoed_withholding",
+     "i2/tests/entry/test_release.py:329",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_audit_unsealed",
+   "path": "i2/entry/setup.py",
+   "before": "issues.add(role, None, \"gap\", \"unsealed participant\")",
+   "after": "issues.add(role, None, \"service\", \"unsealed participant\")",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_crash_setup",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "downgrade an unsealed participant",
+   "line": 119,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_crash_setup",
+    "input_or_action": "downgrade an unsealed participant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Attempts.test_crash_setup",
+     "i2/tests/entry/test_supervisor.py:88",
+     "('v1', None, 'gap', 'unsealed participant') not found in [('v1', None, 'service', 'unsealed participant'), ('v1', None, 'gap', 'unexplained exit'), ('launcher', None, 'gap', 'unproved setup cause')]"
+    ]
+   ]
+  },
+  {
+   "id": "w8_retry_ceiling",
+   "path": "i2/entry/progression.py",
+   "before": "integer(attempt.number, 1) < 3",
+   "after": "integer(attempt.number, 1) < 4",
+   "assertion": "i2.tests.entry.test_progression.Progression.test_forged_third_retry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a third setup retry",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_progression.Progression.test_forged_third_retry",
+    "input_or_action": "allow a third setup retry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_progression.Progression.test_forged_third_retry",
+     "i2/tests/entry/test_progression.py:72",
+     "Tuples differ: ('retry', True) != ('stop', False)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_retry_facts",
+   "path": "i2/entry/progression.py",
+   "before": "ok = (worst == \"SETUP_RETRY\" and facts.retry_evidence and",
+   "after": "ok = (worst == \"SETUP_RETRY\" and",
+   "assertion": "i2.tests.entry.test_progression.Progression.test_no_retry_without_facts",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "retry from a recommendation alone",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_progression.Progression.test_no_retry_without_facts",
+    "input_or_action": "retry from a recommendation alone",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_progression.Progression.test_no_retry_without_facts",
+     "i2/tests/entry/test_progression.py:62",
+     "Tuples differ: ('retry', True) != ('stop', False)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_advance_reaped",
+   "path": "i2/entry/progression.py",
+   "before": "and not facts.possible_release and facts.reaped)",
+   "after": "and not facts.possible_release)",
+   "assertion": "i2.tests.entry.test_progression.Progression.test_entered_advance",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "advance without a proved reap",
+   "line": 41,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_progression.Progression.test_entered_advance",
+    "input_or_action": "advance without a proved reap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_progression.Progression.test_entered_advance",
+     "i2/tests/entry/test_progression.py:87",
+     "Tuples differ: ('advance', True) != ('stop', False)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_media_us",
+   "path": "i2/entry/progression.py",
+   "before": "return duration if through >= t0+duration else max(0, through-t0)",
+   "after": "return duration",
+   "assertion": "i2.tests.entry.test_progression.Progression.test_media_us",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "claim the full media duration",
+   "line": 66,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_progression.Progression.test_media_us",
+    "input_or_action": "claim the full media duration",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_progression.Progression.test_media_us",
+     "i2/tests/entry/test_progression.py:112",
+     "14000000 != 13999999"
+    ]
+   ]
+  },
+  {
+   "id": "w8_result_safe",
+   "path": "i2/entry/progression.py",
+   "before": "safe = bool(guard_end) and guard_end[\"stop\"] is None and guard_end[\"sampler\"] is True",
+   "after": "safe = bool(guard_end) and guard_end[\"sampler\"] is True",
+   "assertion": "i2.tests.entry.test_progression.Progression.test_result_safety",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "report safe after a guard safety stop",
+   "line": 73,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_progression.Progression.test_result_safety",
+    "input_or_action": "report safe after a guard safety stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_progression.Progression.test_result_safety",
+     "i2/tests/entry/test_progression.py:126",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8_series_consume",
+   "path": "i2/entry/series.py",
+   "before": "auth = authority.consume(self.root,",
+   "after": "auth = authority.verify(self.root,",
+   "assertion": "i2.tests.entry.test_series.Series.test_steps",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reuse a comparison authorization",
+   "line": 79,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_series.Series.test_steps",
+    "input_or_action": "reuse a comparison authorization",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_steps",
+     "i2/tests/entry/test_series.py:78",
+     "\"already used\" does not match \"history drift\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_series_review",
+   "path": "i2/entry/series.py",
+   "before": "require(auth.review_sha256 == permission.review_sha256, \"review binding\")",
+   "after": "require(True, \"review binding\")",
+   "assertion": "i2.tests.entry.test_series.Series.test_review_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept an unbound review",
+   "line": 82,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_series.Series.test_review_binding",
+    "input_or_action": "accept an unbound review",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_review_binding",
+     "i2/tests/entry/test_series.py:94",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_series_quota",
+   "path": "i2/entry/series.py",
+   "before": "storage.quota(rest, *host())",
+   "after": "storage.quota(rest, 10**18, 8 << 30, 0)",
+   "assertion": "i2.tests.entry.test_series.Series.test_capacity",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the remaining-series storage check",
+   "line": 86,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_series.Series.test_capacity",
+    "input_or_action": "skip the remaining-series storage check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_capacity",
+     "i2/tests/entry/test_series.py:101",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_series_cap",
+   "path": "i2/entry/series.py",
+   "before": "if used > cap:",
+   "after": "if used > 2*cap:",
+   "assertion": "i2.tests.entry.test_series.Series.test_storage_cap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept an attempt over its Q13 cap",
+   "line": 93,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_series.Series.test_storage_cap",
+    "input_or_action": "accept an attempt over its Q13 cap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_storage_cap",
+     "i2/tests/entry/test_series.py:114",
+     "None != 'veto_or_safety'"
+    ]
+   ]
+  },
+  {
+   "id": "w8_series_remaining",
+   "path": "i2/entry/series.py",
+   "before": "return Remaining((left-1+(n == 1), int(n == 2), int(n == 3)), 0, 0)",
+   "after": "return Remaining((left, 0, 0), 0, 0)",
+   "assertion": "i2.tests.entry.test_series.Series.test_remaining",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "miscount remaining starts",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_series.Series.test_remaining",
+    "input_or_action": "miscount remaining starts",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Series.test_remaining",
+     "i2/tests/entry/test_series.py:67",
+     "Remaining(eligible=(156, 0, 0), lifecycle=0, suites=0) != Remaining(eligible=(155, 1, 0), lifecycle=0, suites=0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_release_check",
+   "path": "i2/entry/series.py",
+   "before": "return storage.quota(rest, *host(), release=True).as_dict()",
+   "after": "return storage.quota(rest, *host()).as_dict()",
+   "assertion": "i2.tests.entry.test_series.Release.test_release_check",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the release-time reservation in the resource readback",
+   "line": 47,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_series.Release.test_release_check",
+    "input_or_action": "skip the release-time reservation in the resource readback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_series.Release.test_release_check",
+     "i2/tests/entry/test_series.py:137",
+     "'setup' != 'media'"
+    ]
+   ]
+  },
+  {
+   "id": "w8_auth_spend",
+   "path": "i2/entry/authority.py",
+   "before": "immutable(spent/sha, dict(",
+   "after": "(spent/sha, dict(",
+   "assertion": "i2.tests.entry.test_authority.Authority.test_consume_once",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "leave an authorization unspent",
+   "line": 129,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Authority.test_consume_once",
+    "input_or_action": "leave an authorization unspent",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Authority.test_consume_once",
+     "i2/tests/entry/test_authority.py:42",
+     "False is not true"
+    ]
+   ]
+  },
+  {
+   "id": "w8_auth_veto",
+   "path": "i2/entry/authority.py",
+   "before": "require(not vetoes(root), \"vetoed\")",
+   "after": "require(True, \"vetoed\")",
+   "assertion": "i2.tests.entry.test_authority.Authority.test_veto_blocks",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "authorize over a recorded veto",
+   "line": 118,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.Authority.test_veto_blocks",
+    "input_or_action": "authorize over a recorded veto",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Authority.test_veto_blocks",
+     "i2/tests/entry/test_authority.py:74",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_auth_inputs",
+   "path": "i2/entry/authority.py",
+   "before": "and a.series_id == series_id and a.inputs_sha256 == inputs_sha256, \"authorization scope\")",
+   "after": "and a.series_id == series_id, \"authorization scope\")",
+   "assertion": "i2.tests.entry.test_authority.Authority.test_scope",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "authorize against different immutable inputs",
+   "line": 115,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Authority.test_scope",
+    "input_or_action": "authorize against different immutable inputs",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Authority.test_scope",
+     "i2/tests/entry/test_authority.py:50",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_auth_window",
+   "path": "i2/entry/authority.py",
+   "before": "require(a.issued_us <= t <= a.not_after_us,",
+   "after": "require(t <= a.not_after_us,",
+   "assertion": "i2.tests.entry.test_authority.Authority.test_window",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "use an authorization before issue",
+   "line": 117,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Authority.test_window",
+    "input_or_action": "use an authorization before issue",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Authority.test_window",
+     "i2/tests/entry/test_authority.py:57",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_auth_digest",
+   "path": "i2/entry/authority.py",
+   "before": "require(len(raw) <= LIMIT_B and digest(raw) == sha, \"authorization digest mismatch\")",
+   "after": "require(len(raw) <= LIMIT_B, \"authorization digest mismatch\")",
+   "assertion": "i2.tests.entry.test_authority.Authority.test_tampered",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a changed authorization document",
+   "line": 78,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Authority.test_tampered",
+    "input_or_action": "accept a changed authorization document",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.Authority.test_tampered",
+     "i2/tests/entry/test_authority.py:66",
+     "\"digest mismatch\" does not match \"authorization scope\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_suite_limit",
+   "path": "i2/entry/readiness.py",
+   "before": "            if tries < 2:\n",
+   "after": "            if tries < 3:\n",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_suite_retry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a third UDP suite",
+   "line": 196,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_suite_retry",
+    "input_or_action": "allow a third UDP suite",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_suite_retry",
+     "i2/tests/entry/test_readiness.py:93",
+     "Tuples differ: ('start', 5, 3) != ('hold', 5)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_lifecycle_once",
+   "path": "i2/entry/readiness.py",
+   "before": "(doc[\"entry\"] == \"no\" and row.starts == 3), \"setup retry scope\")",
+   "after": "(doc[\"entry\"] == \"no\" and row.starts >= 1), \"setup retry scope\")",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_once",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "retry a lifecycle start",
+   "line": 137,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_once",
+    "input_or_action": "retry a lifecycle start",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_once",
+     "i2/tests/entry/test_readiness.py:73",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_carried_wait",
+   "path": "i2/entry/readiness.py",
+   "before": "if last[\"status\"] == \"pending\" or last[\"pending\"] or carried:",
+   "after": "if last[\"status\"] == \"pending\" or last[\"pending\"]:",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_pressure_carry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "submit with a carried pressure item",
+   "line": 180,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_pressure_carry",
+    "input_or_action": "submit with a carried pressure item",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_pressure_carry",
+     "i2/tests/entry/test_readiness.py:121",
+     "Tuples differ: ('submit', 'independent review, student approval, formal freeze') != ('wait', 13)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_no_band",
+   "path": "i2/entry/readiness.py",
+   "before": "require(doc.get(\"banded\") is False and doc[\"stages\"]",
+   "after": "require(doc[\"stages\"]",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_no_band",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept the I1-LITE band",
+   "line": 133,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_no_band",
+    "input_or_action": "accept the I1-LITE band",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_no_band",
+     "i2/tests/entry/test_readiness.py:105",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_suite_wall",
+   "path": "i2/entry/readiness.py",
+   "before": "and doc[\"entry\"] == \"yes\" and doc[\"elapsed_us\"] <= row.wall_us, \"suite record\")",
+   "after": "and doc[\"entry\"] == \"yes\", \"suite record\")",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_no_band",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a suite over 45 s",
+   "line": 134,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_no_band",
+    "input_or_action": "accept a suite over 45 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_no_band",
+     "i2/tests/entry/test_readiness.py:105",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_lifecycle_wall",
+   "path": "i2/entry/readiness.py",
+   "before": "(n == 4 and lifecycle > LIFECYCLE_WALL_US)",
+   "after": "(n == 4 and lifecycle > 2*LIFECYCLE_WALL_US)",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "exceed the combined lifecycle wall",
+   "line": 206,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+    "input_or_action": "exceed the combined lifecycle wall",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:83",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_ladder_action",
+   "path": "i2/entry/readiness.py",
+   "before": "action = \"udp_suite\" if spec.kind == \"udp\" else \"readiness_row\"",
+   "after": "action = \"udp_suite\"",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_action_scope",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a suite authorization for a media row",
+   "line": 96,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_action_scope",
+    "input_or_action": "accept a suite authorization for a media row",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_action_scope",
+     "i2/tests/entry/test_readiness.py:158",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_ladder_veto",
+   "path": "i2/entry/readiness.py",
+   "before": "    if vetoed:\n",
+   "after": "    if False:\n",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_veto",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "continue readiness after a veto",
+   "line": 165,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_veto",
+    "input_or_action": "continue readiness after a veto",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_veto",
+     "i2/tests/entry/test_readiness.py:150",
+     "Tuples differ: ('start', 3, 1) != ('halt', 'veto')"
+    ]
+   ]
+  },
+  {
+   "id": "w8_setup_tries",
+   "path": "i2/entry/readiness.py",
+   "before": "if last[\"status\"] == \"retry\" and tries < row.starts:",
+   "after": "if last[\"status\"] == \"retry\" and tries < 2:",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_setup_tries",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "stop setup tries early",
+   "line": 199,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_setup_tries",
+    "input_or_action": "stop setup tries early",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_setup_tries",
+     "i2/tests/entry/test_readiness.py:143",
+     "Tuples differ: ('hold', 9) != ('start', 9, 3)"
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_links",
+   "path": "i2/entry/freeze.py",
+   "before": "require(not p.is_symlink(), \"linked source \"+rel.as_posix())",
+   "after": "require(True, \"linked source \"+rel.as_posix())",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "follow a linked source",
+   "line": 50,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+    "input_or_action": "follow a linked source",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:62",
+     "\"linked source\" does not match \"regular file link.py\""
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_skip",
+   "path": "i2/entry/freeze.py",
+   "before": "SKIP = {\"target\", \".git\", \"__pycache__\"}",
+   "after": "SKIP = {\".git\", \"__pycache__\"}",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "inventory build output as source",
+   "line": 19,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+    "input_or_action": "inventory build output as source",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_generate_verify",
+     "i2/tests/entry/test_freeze.py:42",
+     "Items in the first set but not the second:"
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_exe",
+   "path": "i2/entry/freeze.py",
+   "before": "binaries[name] = dict(path=str(p), sha256=_file(p))",
+   "after": "binaries[name] = dict(path=str(p))",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_drift",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit executable digests",
+   "line": 75,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_drift",
+    "input_or_action": "omit executable digests",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:53",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_prep",
+   "path": "i2/entry/freeze.py",
+   "before": "preparations={k: dict(path=str(v), tree=tree(v))",
+   "after": "preparations={k: dict(path=str(v))",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_drift",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit feature preparation digests",
+   "line": 78,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_drift",
+    "input_or_action": "omit feature preparation digests",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:53",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_compare",
+   "path": "i2/entry/freeze.py",
+   "before": "require(current == raw and sha == expected, \"freeze drift\")",
+   "after": "require(True, \"freeze drift\")",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_drift",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a drifted tree",
+   "line": 106,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_drift",
+    "input_or_action": "accept a drifted tree",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:53",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:53",
+     "ValueError not raised"
+    ],
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_drift",
+     "i2/tests/entry/test_freeze.py:53",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_freeze_inside",
+   "path": "i2/entry/freeze.py",
+   "before": "require(not any(root/f in out.parents or root/f == out for f in folders)",
+   "after": "require(True or not any(root/f in out.parents or root/f == out for f in folders)",
+   "assertion": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "write the inventory inside a scanned folder",
+   "line": 69,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_freeze.Freeze.test_rejects",
+    "input_or_action": "write the inventory inside a scanned folder",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "preflight",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_freeze.Freeze.test_rejects",
+     "i2/tests/entry/test_freeze.py:65",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_run_refuse",
+   "path": "i2_run.py",
+   "before": "\"(final freeze inventory and role release grant pending)\", file=sys.stderr)\n    return REFUSED",
+   "after": "\"(final freeze inventory and role release grant pending)\", file=sys.stderr)\n    return 0",
+   "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "dispatch from the default entry",
+   "line": 57,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.InProcess.test_refusals",
+    "input_or_action": "dispatch from the default entry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.InProcess.test_refusals",
+     "i2/tests/entry/test_authority.py:106",
+     "0 != 2"
+    ]
+   ]
+  },
+  {
+   "id": "w8_run_gates",
+   "path": "i2_run.py",
+   "before": "return authority.verify(root, args.authorization,",
+   "after": "return None and authority.verify(root, args.authorization,",
+   "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the action-specific authorization",
+   "line": 38,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.InProcess.test_refusals",
+    "input_or_action": "skip the action-specific authorization",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.InProcess.test_refusals",
+     "i2/tests/entry/test_authority.py:110",
+     "'authorization scope' not found in 'i2_run.py: refused: live dispatch is not bound in this build (final freeze inventory and role release grant pending)\\n'"
+    ]
+   ]
+  },
+  {
+   "id": "w8_rs_ready_deadline",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "at <= self.t0 - 2_000_000, \"late ready\"",
+   "after": "at <= self.t0 - 1_000_000, \"late ready\"",
+   "assertion": "release::tests::ready_window",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "participant ready after B+18 s",
+   "line": 165,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::ready_window",
+    "input_or_action": "participant ready after B+18 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:309:9",
+   "failure_reason": "assertion failed: p.ready(&g, &[GRANT]).is_err()"
+  },
+  {
+   "id": "w8_rs_release_window",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "at <= self.t0 - 1_000_000, \"release window\"",
+   "after": "at <= self.t0 - 999_000, \"release window\"",
+   "assertion": "release::tests::reject_release",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "observe a release after B+19 s",
+   "line": 191,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::reject_release",
+    "input_or_action": "observe a release after B+19 s",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:370:13",
+   "failure_reason": "1019000001 false"
+  },
+  {
+   "id": "w8_rs_release_id",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "== id, \"release id\"",
+   "after": "== id || true, \"release id\"",
+   "assertion": "release::tests::reject_release",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a forged release id",
+   "line": 189,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::reject_release",
+    "input_or_action": "accept a forged release id",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:370:13",
+   "failure_reason": "1018800000 true"
+  },
+  {
+   "id": "w8_rs_release_document",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(body == expected, \"release document\");",
+   "after": "ensure!(true, \"release document\");",
+   "assertion": "release::tests::reject_stale_ready",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept stale ready references",
+   "line": 197,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::reject_stale_ready",
+    "input_or_action": "accept stale ready references",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:392:9",
+   "failure_reason": "assertion failed: v0.poll().is_err()"
+  },
+  {
+   "id": "w8_rs_observe_deadline",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "stamp <= self.t0 - 250_000, \"release observation\"",
+   "after": "stamp <= self.t0 - 249_000, \"release observation\"",
+   "assertion": "release::tests::observe_release",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "observe after t0-250 ms",
+   "line": 208,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::observe_release",
+    "input_or_action": "observe after t0-250 ms",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:346:9",
+   "failure_reason": "assertion failed: v0.poll().is_err()"
+  },
+  {
+   "id": "w8_rs_watchdog",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "d.watchdog == d.t0 + watchdog_offset(&d.fixture)?",
+   "after": "d.watchdog >= d.t0 + watchdog_offset(&d.fixture)?",
+   "assertion": "release::tests::descriptor_absolute",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a relative or late child watchdog",
+   "line": 48,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::descriptor_absolute",
+    "input_or_action": "accept a relative or late child watchdog",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:285:9",
+   "failure_reason": "assertion failed: Descriptor::parse(&late, T0 - LEAD, &[\"v0\"]).is_err()"
+  },
+  {
+   "id": "w8_rs_closed_after_release",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(!self.observed && !self.exists(&format!(\"{}.observed\", self.role))?, \"already released\");",
+   "after": "ensure!(true, \"already released\");",
+   "assertion": "release::tests::observe_release",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal zero production after an observed release",
+   "line": 227,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::observe_release",
+    "input_or_action": "seal zero production after an observed release",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:351:9",
+   "failure_reason": "assertion failed: v0.close_generator(\"withheld\").is_err()"
+  },
+  {
+   "id": "w8_rs_due",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "now >= self.t0 }",
+   "after": "now >= self.t0 - 1 }",
+   "assertion": "release::tests::observe_release",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "generate before t0",
+   "line": 121,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::observe_release",
+    "input_or_action": "generate before t0",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:350:9",
+   "failure_reason": "assertion failed: !grant.due(T0 - 1) && grant.due(T0)"
+  },
+  {
+   "id": "w8_rs_withheld_identity",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(body == self.meta(), \"withheld identity\");",
+   "after": "ensure!(true, \"withheld identity\");",
+   "assertion": "release::tests::withheld_zero_production",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a foreign withholding",
+   "line": 216,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::withheld_zero_production",
+    "input_or_action": "accept a foreign withholding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:411:9",
+   "failure_reason": "assertion failed: v0.poll().is_err()"
+  },
+  {
+   "id": "w8_px_both_senders",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "self.closed = ended(\"relay\")? && ended(\"v0\")?;",
+   "after": "self.closed = ended(\"relay\")? || ended(\"v0\")?;",
+   "assertion": "release::tests::fence_after_both_senders",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "stop forwarding before both senders end",
+   "line": 41,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "stop forwarding before both senders end",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:119:9",
+   "failure_reason": "assertion failed: !f.fenced(T0 + 15_000_000).unwrap()"
+  },
+  {
+   "id": "w8_px_withheld_seal",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "self.p.close_generator(\"withheld\")?;",
+   "after": "let _ = \"withheld\";",
+   "assertion": "release::tests::fence_on_withholding",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the proxy zero-production seal",
+   "line": 31,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_on_withholding",
+    "input_or_action": "skip the proxy zero-production seal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:135:103",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }"
+  },
+  {
+   "id": "w8_px_rate",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "if now < self.next { return Ok(false); }",
+   "after": "if false { return Ok(false); }",
+   "assertion": "release::tests::fence_after_both_senders",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "poll the release lock on every proxy iteration",
+   "line": 25,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "poll the release lock on every proxy iteration",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:115:9",
+   "failure_reason": "assertion failed: f.released().is_none()"
+  },
+  {
+   "id": "w8_rs_readback_live",
+   "path": "moq-transport/src/session/wiring/interlock.rs",
+   "before": "if !self.live(){return Err(SessionError::Internal);}",
+   "after": "if false{return Err(SessionError::Internal);}",
+   "assertion": "session::wiring::interlock::release_readback",
+   "control_keys": "rs",
+   "occurrence": 1,
+   "matches": 2,
+   "reason": "read back a revoked session generation",
+   "line": 72,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "session::wiring::interlock::release_readback",
+    "input_or_action": "read back a revoked session generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "moq-transport/src/session/wiring/interlock.rs:87:5",
+   "failure_reason": "assertion failed: link.release_readback().is_err()"
+  }
+ ]
+}
