@@ -523,7 +523,7 @@ mod tests {
     /// also with input queued when the withholding appears.
     #[test]
     fn no_send_after_seal() {
-        for early in [true, false] {
+        for early in [false, true] {
             let d = fresh();
             proxy_only(&d);
             set(T0 - 2_500_000);

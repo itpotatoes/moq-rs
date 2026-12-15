@@ -792,7 +792,7 @@ mod tests {
 
         // A setup defect is unsealed.
         let (r, calls, d) = driven(Fake { setup: Some(None), ..Fake::default() }, false, T0 - 3_000_000);
-        assert!(r.is_err());
+        assert!(r.is_err(), "setup defect returned success");
         assert_eq!(calls, ["setup", "finish false"]);
         assert!(!d.join("v0.closed").exists(), "defect sealed as an ordinary cause");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
