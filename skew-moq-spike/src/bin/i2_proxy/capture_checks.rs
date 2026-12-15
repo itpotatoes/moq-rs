@@ -50,9 +50,17 @@ fn proxy_entry_finish_route() {
 #[test]
 fn capture_replay_fields() {
     use std::os::unix::fs::MetadataExt;
-    let dir = completed(true);
-    let d = |file:&str| document(&dir.join(file));
+    let dir = fresh();
+    proxy_only(&dir);
+    set(T0-2_500_000);
     let plan = Plan::new(Profile::Ample,Stage::Media,T0);
+    let mut io = Memory::new(&dir,T0+17_000_000);
+    io.inputs = vec![(T0-10_000,0);50];
+    io.inputs.push((T0+1,1));
+    let outcome = forward(participant(&dir,"proxy"),&plan,T0+21_000_000,io,&handoff("Ample"),(5,7),0xb2);
+    assert!(outcome.is_ok());
+    let d = |file:&str| document(&dir.join(file));
+    assert!(dir.join("proxy/settings").exists() && dir.join("proxy.facts").exists() && dir.join("proxy.arm").exists());
     assert_eq!(d("proxy/settings"),json!(plan));
     let arm = json!({"at":T0-2_500_000,"inode":7,"port":47805,"drops":0,"overflow":1,
         "requested":4_194_304,"readback":8_388_608});
@@ -80,6 +88,7 @@ fn capture_replay_fields() {
         "process":process,"arm":arm,"start":T0-2_500_000,"through":end,"stop":end,"finish":[7,0,end],
         "rows":n,"bytes":bytes,"shards":1,"attempted":counts,"persisted":counts,"lost":0,
         "truncated":0,"eagain":true,"granted_sends_after_t0":51,"discarded":[0,0,0,0],"status":"done"}));
+    assert!(dir.join("proxy.end").exists());
     assert_eq!(d("proxy.end"),json!({"run":RUN,"role":"proxy","at":end,"released":true,"generated":51}));
 }
 
