@@ -411,3 +411,51 @@ fn relay_last_sender() {
     set(clock()+2_000);
     assert!(f.fenced(clock()).unwrap());
 }
+
+#[test]
+fn fence_at_each_media_send() {
+    struct One { at:u64, delivered:bool, sends:usize }
+    impl Port for One {
+        fn now(&self)->u64 {self.at}
+        fn receive(&mut self)->Result<Read>{
+            if self.delivered{return Ok(Read::Empty);}
+            self.delivered=true;
+            Ok(Read::Packet(1,crate::probes::payload(1,1,100),self.at))
+        }
+        fn poll(&mut self,request:u64)->Result<(u64,u64,u64,crate::link::Wake)> {
+            let start=self.at;
+            self.at=request;
+            Ok((start,request-start,request,crate::link::Wake::Timer))
+        }
+        fn send(&mut self,_:usize,data:&[u8])->Result<usize>{
+            self.sends+=1;
+            self.at+=1;
+            Ok(data.len())
+        }
+    }
+    for (stage,error) in [(Stage::Light,false),(Stage::Media,false),(Stage::Media,true)]{
+        let plan=Plan::new(Profile::Ample,stage,T0);
+        let mut io=One{at:T0-1,delivered:false,sends:0};
+        let due=io.at+10_000;
+        let mut calls=0;
+        let mut done=false;
+        let mut sends=0;
+        let mut j=Journal::default();
+        let result=crate::link::drive(&mut io,&plan,T0+40_000,&mut j,|at|{
+            if at==due {
+                calls+=1;
+                if error && calls==2{bail!("stopped between service and send");}
+            }
+            Ok(if stage==Stage::Media{at==due && calls==2}else{at>=due})
+        },|_,op|{
+            if matches!(op,Op::Send(..)){sends+=1;}
+            done|=matches!(op,Op::Done(..));
+            Ok(())
+        });
+        assert_eq!(result.is_err(),error);
+        assert_eq!(calls,if stage==Stage::Media{2}else{1});
+        assert_eq!(io.sends,usize::from(!error));
+        assert_eq!(sends,io.sends);
+        assert_eq!(done,!error);
+    }
+}
