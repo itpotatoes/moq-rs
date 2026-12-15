@@ -253,3 +253,86 @@ fn last_anchor_picture() {
     assert_eq!(proof(2,419),Some(through));
     assert_eq!(proof(2,420),None);
 }
+
+impl Role {
+    pub(crate) fn establish_anchor_fixture(&self) {
+        let emit=|t,mut row:Value|{
+            row["connection"]=0.into();
+            row["session"]=14.into();
+            self.sink.record(t,row);
+        };
+        let t0=self.plan.t0;
+        emit(t0,json!({"kind":"i2_arm","since":t0}));
+        emit(t0,json!({"kind":"AnchorReader","active":true}));
+        emit(t0,json!({"kind":"i2_monitor_start","established":t0}));
+        for t in (t0..=t0+150_000).step_by(10_000){
+            emit(t,json!({"kind":"i2_stats","scheduled":t,"actual":t,
+                "in_bin":true,"missed":0,"duplicate":false,"lost":0}));
+        }
+    }
+}
+
+#[tokio::test]
+async fn cancelled_monitor_panic() {
+    let (cert,key)=disposable().unwrap();
+    let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
+    for failed in ["none","io","monitor"] {
+        TIME.set(T-100_000);
+        let rows=Rows::default();
+        let mut peers=vec![];
+        for name in ["relay","v0"]{
+            let config=json!({"schema":"mv.i2.1","kind":"pressure.v1","role":name,"run":format!("{RUN:016x}"),
+                "pictures":120,"clock":"CLOCK_MONOTONIC","t0_us":T,"phase":0,"report_id":66,
+                "dynamic":false,"transport":{"max_request_id":100}});
+            let log=rows.clone();
+            let sink:Sink=if name=="relay"{Arc::new(|_|{})}else{Arc::new(move|row|log.lock().unwrap().push(row))};
+            peers.push(Role::prepare(&config,"d".repeat(64),name,None,sink,clock,None).unwrap());
+        }
+        let mut v0=peers.pop().unwrap();
+        let mut relay=peers.pop().unwrap();
+        let sink:Sink=Arc::new(|_|{});
+        let (server,_s)=network::endpoint(&plan("relay"),&key.as_raw_fd().to_string(),Path::new(&path),&sink).unwrap();
+        let mut server=server.server.unwrap();
+        let addr=server.local_addr().unwrap();
+        let url=format!("https://{addr}/").parse().unwrap();
+        let (endpoint,_c)=network::endpoint(&plan("v0"),"-1",Path::new(&path),&sink).unwrap();
+        let peer=endpoint.client.local_addr().unwrap();
+        let (a,b)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
+        let sessions=(a.unwrap().0,b.unwrap().unwrap().0);
+        let result=tokio::time::timeout(Duration::from_secs(4),async{
+            tokio::try_join!(v0.paired(sessions.0,Some(0),addr),relay.paired(sessions.1,Some(0),peer))
+        }).await;
+        assert!(matches!(result,Ok(Ok(_))));
+        let links=crate::i2_glue::Owner::ownership(&v0);
+        assert_eq!(links.len(),1);
+        assert!(links[0].ptr_eq(&Arc::downgrade(&v0.legs[0].link)));
+        let leg=&mut v0.legs[0];
+        let lease_ids:Vec<_>=leg.leases.iter().map(|s|s.id).collect();
+        assert!(!lease_ids.is_empty());
+        // Replace the two outside handles only after collecting the originals.
+        // A missed abort now runs the task rather than hanging the test.
+        let ran=Arc::new(AtomicU64::new(0));
+        for (kind,worker) in [("io",&mut leg.io),("monitor",&mut leg.monitor.1)]{
+            let ran=ran.clone();
+            let next=tokio::spawn(async move{
+                if kind==failed{panic!("setup task");}
+                for _ in 0..12 {tokio::task::yield_now().await;}
+                ran.fetch_add(1,Ordering::SeqCst);
+                Ok(())
+            });
+            let previous=std::mem::replace(worker,next);
+            previous.abort();
+            let _=previous.await;
+            if kind==failed{while !worker.is_finished(){tokio::task::yield_now().await;}}
+        }
+        let result=v0.cancel_setup().await;
+        assert_eq!(result.is_err(),failed!="none");
+        assert_eq!(ran.load(Ordering::SeqCst),0);
+        let log=rows.lock().unwrap().clone();
+        let removed:Vec<_>=log.iter().filter(|r|r["kind"]=="lease" && r["add"]==false)
+            .map(|r|r["id"].as_u64().unwrap()).collect();
+        assert_eq!(removed,lease_ids);
+        assert_eq!(count(&rows,"setup_join"),1);
+        let _=relay.cancel_setup().await;
+    }
+}

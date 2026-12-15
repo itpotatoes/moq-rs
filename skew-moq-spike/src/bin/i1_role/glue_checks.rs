@@ -177,3 +177,45 @@ fn barrier_wrong_scope() {
     assert!(r.is_err());
     assert!(!dir.join("relay").exists());
 }
+
+#[test]
+fn relay_owner_dispatches_coverage() {
+    let _guard=SERIAL.lock().unwrap_or_else(|e|e.into_inner());
+    let dir=fresh();
+    set(T0-3_000_000);
+    let mut p=participant(&dir);
+    let g=BTreeMap::from([("clock".into(),1)]);
+    p.ready(&g,&[GRANT]).unwrap();
+    set(T0-1_000_000);
+    let refs=json!({"v0":sha256(&fs::read(dir.join("v0.ready")).unwrap())});
+    let mut doc=json!({"run":RUN,"t0":T0,"manifest":"b".repeat(64),"version":VERSION,
+        "ready":refs,"at":clock(),"quota":{}});
+    doc["id"]=sha256(&encode(&doc).unwrap()).into();
+    fs::write(dir.join("release.staged"),encode(&doc).unwrap()).unwrap();
+    release::decision::publish(&dir,clock());
+    let release::Poll::Released(grant)=p.poll().unwrap() else{panic!("missing publication")};
+    let rows=Arc::new(Mutex::new(Vec::new()));
+    let out=rows.clone();
+    let mut frames=[[[0usize;2];16];15];
+    for row in &mut frames{row[..4].fill([8,2]);}
+    let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
+        "run":RUN,"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T0,"policy":"FILTER-RELAY",
+        "phase":0,"rows":frames,"transport":{"max_request_id":8192}});
+    let mut relay=Role::prepare(&config,"d".repeat(64),"relay",None,
+        Arc::new(move|v|out.lock().unwrap().push(v)),clock,None).unwrap();
+    relay.establish_anchor_fixture();
+    let rt=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    set(T0+17_000_001);
+    TEST_SCHEDULE.set(Some(clock()));
+    let result=Owner::produce(&mut relay,&rt,&grant,None);
+    TEST_SCHEDULE.set(None);
+    assert!(result.is_ok(),"{result:?}");
+    assert_eq!(Owner::generated(&relay),(0,None));
+    assert!(Owner::finish(relay,&rt).is_ok());
+    let log=rows.lock().unwrap();
+    let mut viewers=log.iter().filter(|r|r["kind"]=="AnchorCoverage")
+        .map(|r|(r["viewer"].as_u64().unwrap(),r["picture"].as_u64().unwrap())).collect::<Vec<_>>();
+    viewers.sort_unstable();
+    assert_eq!(viewers,[(0,0),(1,0),(2,0)]);
+    assert_eq!(log.iter().filter(|r|r["kind"]=="ScheduleClose" && r["reason"]=="returned").count(),1);
+}
