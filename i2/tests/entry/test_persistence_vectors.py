@@ -85,7 +85,7 @@ class Durability(tr.Base):
                 self.fail("W4 opening chain rejected: "+str(exc))
             self.assertEqual(history.seq, len(st.operations)+1)
             self.assertEqual(calls, ["dir", ledger.LIMIT])
-            self.assertEqual(st.sink, history.add)
+            self.assertTrue(st.sink == history.add, "storage ledger detached")
             calls.clear()
             st.record("intent", action={"op":"extend"})
             self.assertEqual(calls, [ledger.LIMIT])
@@ -226,3 +226,25 @@ class Durability(tr.Base):
                 usage = readiness.native_usage(self.dir)
             self.assertEqual(usage["roles"]["v0"]["over"], size == 8193)
             self.assertEqual(usage["over"], size == 8193)
+
+    def test_request_batch(self):
+        owner, _ = self.extension_owner()
+        owner.request(dict(op="quota"))
+        role = owner.due[0]
+        before = owner.history.seq
+        writes = []
+        write = owner.history._append
+        def append(rows):
+            writes.append([r["op"] for r in rows])
+            write(rows)
+        with patch.object(owner.history, "_append", append):
+            owner.request(dict(op="extend", role=role, amount=owner.docs[role]["media_B"]))
+        self.assertEqual(writes, [["intent"], ["charge", "complete"]])
+        self.assertEqual(owner.history.seq, before+3)
+
+    def test_precharge(self):
+        st = Storage()
+        st.quota(Remaining(), *s.host())
+        self.assertEqual([row["op"] for row in st.operations], ["quota"])
+        st.reserve_native("v0", 4096)
+        self.assertEqual([row["op"] for row in st.operations], ["quota", "charge"])

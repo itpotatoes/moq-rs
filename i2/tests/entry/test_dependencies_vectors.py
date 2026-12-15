@@ -96,7 +96,9 @@ class Dependencies(unittest.TestCase):
         cap = object.__new__(witnesses.RetainedCapture)
         role = "relay"
         addr, witness, native = c.Ref(role, 1), c.Ref("v0", 1), c.Ref(role, 2)
-        item = c.Event(f.header, 1, 2, "W4", NS(transport_disposal=addr))
+        from i2.tests.replay.support import SESSION
+        row = c.Settlement(SESSION, "relay_to_viewer", (addr,), "a"*64, *([addr]*7), 0, 0, 0, 0, 0)
+        item = c.Event(f.header, 1, 2, "W4", row)
         cap.rows = {role:[item]}
         cap.links = {(role,1):[]}
         cap.sources = {role:NS(seal=dict(through=5))}

@@ -699,7 +699,7 @@ class Entered(Base):
 
     def test_watchdog_termination_fault(self):
         audit = self.entered(skip_end=("v2",), signal_role="v2")
-        self.assertIn(("v2", None, "fault", "signalled participant"), audit.issues.rows)
+        self.assertTrue(("v2", None, "fault", "signalled participant") in audit.issues.rows, "missing signal fault")
         self.assertTrue(audit.hold, "watchdog termination without a disposition")
 
 
