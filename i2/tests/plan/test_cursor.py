@@ -251,7 +251,8 @@ class CursorTests(unittest.TestCase):
             wrapper.__exit__.side_effect = f.__exit__
             def flushed():
                 f.flush()
-                events.append("flush")
+                if os.path.samestat(journal, os.fstat(fd)):
+                    events.append("flush")
             wrapper.flush.side_effect = flushed
             return wrapper
 

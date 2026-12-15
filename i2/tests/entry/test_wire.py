@@ -47,6 +47,13 @@ def examples(root):
     # controller/barrier.rs Barrier::signal, run 26, first tier 7.
     for bit, name in enumerate(("visible.bin", "partial.bin"), 1):
         files[name] = (26).to_bytes(8, "little")+bytes((3, 7, bit))
+    # integrated/tests.rs w8_b08_actual_callback and fanout.rs Owner::cancel_setup.
+    files["AnchorReader.row"] = encode([3, 19999999, "AnchorReader", "relay",
+                                         dict(active=True, connection=0, peer=47801, session=1)])
+    files["AnchorCoverage.row"] = encode([21, 20150001, "AnchorCoverage", "relay",
+        dict(dispatch_seq=1, io_seq=1, join_us=20150000, picture=0, session=1, through_us=20150000,
+             validated_ticks=0, viewer=0)])
+    files["setup_join.row"] = encode([3, 17000000, "setup_join", "relay", dict(active=0, leases=0, panic=False)])
     files.update(generation_examples())
     files.update(proxy_examples())
     return files

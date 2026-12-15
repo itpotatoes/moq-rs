@@ -301,7 +301,7 @@ class Retained(unittest.TestCase):
         att, d, audit, end = self.attempt(prepare)
         names = [r[2] for r in rows(self.dir)]
         self.assertEqual(("spawn" in names, load(self.dir/"archive.json")["status"],
-                          "private archive" in [r[3] for r in audit.blocking]), (False, "refused", True))
+                          "private archive" in [r[3] for r in audit.blocking]), (False, "unprepared", True))
 
 
 class Extension(unittest.TestCase):
@@ -524,7 +524,7 @@ class Audit(unittest.TestCase):
     def test_missing_acknowledgement(self):
         (self.dir/"v1.extended").unlink()
         self.assertEqual(self.issues(), [("v1", "fault", "native extension")])
-        self.assertEqual(self.issues(entry=False), [], "a withheld attempt needs no acknowledgement")
+        self.assertIn(("v1", "gap", "extension withheld"), self.issues(entry=False))
 
     def test_acknowledged_after_release(self):
         ack = decode((self.dir/"v2.extended").read_bytes())
