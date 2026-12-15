@@ -1218,6 +1218,8 @@ mod tests {
             if !appear(&d.join("v0.ready"), 10, Some(&done)) { return; }
             aset(T0 - 1_000_000);
             let lock = hold(&d);
+            // The commit's precheck under the lock: a role polling now meets a busy lock.
+            std::thread::sleep(Duration::from_millis(100));
             if let Some(body) = extend {
                 put(&d, "v0.extend", &encode(&body).unwrap());
                 if !appear(&d.join("v0.extended"), 3, Some(&done)) || !publish_it {

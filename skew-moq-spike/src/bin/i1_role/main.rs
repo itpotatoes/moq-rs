@@ -1014,6 +1014,8 @@ mod i2_glue {
                 set(T0-1_000_000);
                 let lock=fs::OpenOptions::new().create(true).append(true).open(d.join("release.lock")).unwrap();
                 lock.lock().unwrap();
+                // The commit's precheck under the lock: a role polling now meets a busy lock.
+                std::thread::sleep(Duration::from_millis(100));
                 let meta=json!({"run":RUN,"t0":T0,"manifest":"b".repeat(64),"version":VERSION});
                 if let Some(body)=extend{
                     put(&d,"v0.extend",&body);
