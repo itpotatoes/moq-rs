@@ -127,6 +127,18 @@ def check(name, status, refs):
     return c.Check("w8_"+name, rule.check_class, name, name, scope(), status, tuple(refs), rule.next_action)
 
 
+def service_references(trace):
+    """Use only actual service observations. Shadow selection cannot be an outcome."""
+    for ref, event in trace.by_ref.items():
+        value = event.record
+        if (isinstance(value, c.ReportFailure)
+                or isinstance(value, c.Intent) and value.version.basis == "actual"
+                and value.reason in ("missing", "stale", "first_base")
+                or isinstance(value, c.Poll) and value.result in ("cancelled", "reset")
+                or isinstance(value, c.Datagram) and value.action == "drop"):
+            yield ref
+
+
 def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, *, epoch=None):
     """Derive an entered review exclusively from sealed raw inputs, once."""
     require(type(evidence) is Sources and evidence.attempt == attempt, "W4 witnesses required")
@@ -149,9 +161,18 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     # The W4 and W6 validators below must settle the paths behind these digests.
     certified = dict(inputs.certified)
     certified.update(cert)
-    inputs = replace(inputs, certified=certified)
+    release_id = load(path/"release.json")["id"]
+    rows = [coverage.record(attempt, role, d, release_id, audit.ends[role], cap.sources[role].rows,
+                            [n for name, n in cap.links if name == role], not audit.hold) for role in sorted(roles)]
+    candidate_span = coverage.combine(attempt, d, rows)
+    # Replay the complete planned ledger. Allow only the already reconciled
+    # post-terminal suffix, then require each path's actual meter and IO join.
+    cut = {x["role"]: x["covered_until_us"] for x in rows if x["kind"] == "terminal"}
+    inputs = replace(inputs, certified=certified, terminal_us=cut if candidate_span.terminal else {})
     phase, truth = plan.workload(ctx.slot)
     require(inputs.truth == {v: tuple(mask) for v, mask in enumerate(truth["masks"])}, "truth projection")
+    if ctx.slot.arm == c.Arm.SUB:
+        require(inputs.branch == "LargestObject", "reviewed SUB lock")
     scheduled = integration.schedule(attempt, ctx.timeline, plan.original.read_table(), phase)
     replay, _, receivers = integration.derive(cap, inputs, scheduled, Projection.capture(inputs).sha256, phase,
         endpoints=evidence.endpoints, meters=evidence.meters, sections=evidence.sections,
@@ -166,9 +187,8 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
         fence = cap.receiver_fence(role, n)
         ready &= (fence.children_ok and fence.clock_verified and log.disposal is not None and not grid["missing"]
                   and (result is None or result["status"] == "settled"))
-    release_id = load(path/"release.json")["id"]
-    rows = [coverage.record(attempt, role, d, release_id, audit.ends[role], cap.sources[role].rows,
-                            [n for name, n in cap.links if name == role], ready) for role in sorted(roles)]
+    if not ready:
+        rows = [dict(row, kind="unknown", covered_until_us=None) for row in rows]
     span = coverage.combine(attempt, d, rows)
     checks, terminal = list(replay.checks), None
     proof = lambda name: sorted(cert[name], key=lambda r: r.seq)
@@ -183,7 +203,13 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
         checks.append(check("gap", "unknown", proof("generation")))
     # Ordinary service failures are proved observations, not treatment defects.
     service = any(x[2] == "service" for x in audit.issues.rows)
-    service_refs = [r for r, e in trace.by_ref.items() if isinstance(e.record, c.ReportFailure)]
+    service_refs = list(service_references(trace))
+    for log, _, grid, _ in cap.meters.values():
+        # The validated tag-5 transport stream marks connection and stream
+        # credit denials. An unverified grid cannot explain a service gap.
+        if not grid["missing"] and any(tag == 5 and mask & 3 for _, _, tag, _, _, _, mask, _ in log.rows):
+            service_refs.extend(proof("transport"))
+            break
     if service or service_refs:
         checks.append(check("service", "verified", service_refs[:1] or proof("terminal")))
     if span.terminal:
@@ -202,6 +228,8 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
         required=tuple(v.exercises), completed=tuple(k for k, done in v.exercises.items() if done),
         registry=FAMILIES | v.registry | W8)
     if v.terminal:
+        require(v.terminal in checks and v.terminal.role == ROLE and v.span.elapsed_us is not None,
+                "unresolved terminal")
         row = checks[v.terminal]
         require(v.span.terminal and row.status == "verified" and row.hook_id == "w8_terminal"
                 and W8[row.hook_id].matches(row, ROLE), "terminal check")

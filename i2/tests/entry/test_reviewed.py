@@ -286,6 +286,46 @@ class History(unittest.TestCase):
         journal = records.read(state.results[-1].attempt, self.root/"attempts"/p.run, doc["seal"], role="w8.review")
         self.assertEqual(journal.rows[terminal.seq-1].record.hook_id, "w8_terminal")
 
+    def test_terminal_zero(self):
+        from i2.entry import review
+        from i2.validity import EntryFacts
+        self.adopt()
+        r = series.Runner(self.series)
+        p, sha = self.permission(r)
+        raw, _ = ts.fake(EntryFacts("yes", False, True, False, True))
+
+        def stopped(*args):
+            a, d, audit, end, journal = raw(*args)
+            for x in audit.ends.values():
+                x.clear()
+                x.update(generated=0)
+            return a, d, audit, end, journal
+
+        def verified(_, a, *args):
+            terminal = c.Ref("w8.review", 1)
+            check = review.check("terminal", "verified", (c.Ref("w8.entry", 1),))
+            data = s.Replayed(a, {terminal: check})
+            data.elapsed, data.terminal, data.outcomes = 0, terminal, ("slot",)
+            return data, {scope(): "absent"}
+
+        state = self.step(r, p, sha, stopped, verified)
+        self.assertEqual((state.index, state.results[-1].actual_media_us), (1, 0))
+
+    def test_foreign_terminal(self):
+        self.adopt()
+        r = series.Runner(self.series)
+        p, sha = self.permission(r)
+        raw, _ = ts.fake()
+
+        def forged(_, a, *args):
+            data = s.Replayed(a)
+            data.elapsed, data.terminal, data.outcomes = 5000000, c.Ref("foreign", 1), ("slot",)
+            return data, {scope(): "absent"}
+
+        state = self.step(r, p, sha, raw, forged)
+        self.assertEqual(state.index, 0)
+        self.assertIsNone(state.results[-1].protocol_terminal)
+
     def test_outcome(self):
         self.adopt()
         r = series.Runner(self.series)

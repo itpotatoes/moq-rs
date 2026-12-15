@@ -152,6 +152,12 @@ def first_reports(t, truth, rx, *, ordered=True):
     for v in truth:
         for j in range(t.spec.pictures):
             sample = samples.get((v, j))
+            terminal = getattr(t, "terminal_us", {}).get(f"v{v}")
+            if terminal is not None and t.time.t0_us+g(j) >= terminal:
+                key = c.OpportunityKey(t.attempt.slot.stable_id, v, "report", j)
+                t.check("history", not sample and not polls[v, j] and not rx.positive.get(key)
+                        and (v, j, "viewer") not in first, "fifo_evidence")
+                continue
             t.check("history", True if sample and (sample.record.fifo != "committed" or
                     (v, j, "viewer") in first) else None, "fifo_evidence", ref(sample) if sample else None)
             key = c.OpportunityKey(t.attempt.slot.stable_id, v, "report", j)
@@ -259,7 +265,10 @@ class Decisions:
                 row = self.records.get((v, i))
                 actual = row.record if row else None
                 trigger = t.resolve(actual.trigger, c.DecisionTrigger) if actual else None
-                if not t.check("decision", True if expected and row and trigger else None,
+                cut = getattr(t, "terminal_us", {}).get("relay")
+                if cut is not None and due >= cut and not row and not event:
+                    self.choices[v, i] = (None, None)
+                elif not t.check("decision", True if expected and row and trigger else None,
                                "decision_evidence", ref(row) if row else None):
                     self.choices[v, i] = (None, None)
                 else:

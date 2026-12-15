@@ -85,6 +85,9 @@ class Work:
         for k, (choice, actual) in decisions.choices.items():
             v, i = k
             sub = wire.sub and v == 0
+            cut = getattr(t, "terminal_us", {}).get("relay")
+            if cut is not None and t.time.t0_us+g(i) >= cut and k not in self.joined and not actual:
+                continue
             t.check("join", True if k in self.joined else None, "missing_join")
             if sub:
                 t.check("join", True if i in self.catalogue else None, "missing_catalogue")
