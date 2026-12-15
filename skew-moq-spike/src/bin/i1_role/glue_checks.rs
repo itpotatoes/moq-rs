@@ -22,6 +22,7 @@ fn gauge_write_failure() {
         if fail {
             assert_eq!(load(&dir.join("decision.lock"))["state"],"INHIBITED");
             assert_eq!(sealed(&dir)["status"],"failed");
+            assert!(fs::metadata(dir.join("v0.completion")).unwrap().len()>0);
         } else {
             let doc=load(&path);
             assert_eq!(doc["role"],"v0");
@@ -33,7 +34,6 @@ fn gauge_write_failure() {
         }
     }
 }
-
 #[test]
 fn gauge_stop_and_panic() {
     for panic in [false,true] {
