@@ -295,9 +295,13 @@ fn overdue_candidate() {
     let (dir,mut fence)=virtual_fence(at);
     publish(&dir);
     fence.next=T0;
+    let done=observer_exit(&dir);
     let mut c=Control::start(fence).unwrap();
     let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
-    assert!(reached(||dir.join("proxy.observed").exists() || c.stopped()));
+    assert_eq!(done.recv_timeout(LIMIT),Err(mpsc::RecvTimeoutError::Disconnected));
+    OBSERVATION_PROBES.lock().unwrap().retain(|(p,_)|p!=&dir);
+    STEP.store(T0-250_001,SeqCst);
+    assert!(reached(||signal.facts().1==T0-250_001 || c.stopped()));
     STEP.store(T0-250_000,SeqCst);
     assert!(reached(||signal.facts().1==T0-250_000 || c.stopped()));
     assert_eq!(c.sample(T0-250_000).ok(),Some(0));
@@ -365,4 +369,50 @@ fn manual_stop_causes() {
         assert_eq!(matches!(f.stop,Some(Stop::Fault(_))),matches!(case,"bad"|"inhibit"|"stopped"));
         assert_eq!(f.grant.is_some(),matches!(case,"grant"|"drain"|"stopped"));
     }
+}
+
+// Linking the observation does not finish the directory sync. Keep the
+// only sender alive in the poll thread until its thread-local teardown.
+fn observer_exit(dir:&Path)->mpsc::Receiver<()> {
+    thread_local! {
+        static UNTIL_EXIT:std::cell::RefCell<Option<mpsc::Sender<()>>>=const{std::cell::RefCell::new(None)};
+    }
+    let (tx,rx)=mpsc::channel();
+    let tx=Mutex::new(Some(tx));
+    OBSERVATION_PROBES.lock().unwrap().push((dir.to_owned(),Arc::new(move|directory|{
+        if directory{UNTIL_EXIT.with(|slot|*slot.borrow_mut()=tx.lock().unwrap().take());}
+        Ok(())
+    })));
+    rx
+}
+
+#[test]
+fn stop_before_join() {
+    let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let at=T0-500_000;
+    let (dir,fence)=virtual_fence(at);
+    publish(&dir);
+    let (resume,gate)=mpsc::channel();
+    let (ready,wait)=mpsc::channel();
+    let gate=Mutex::new(gate);
+    OBSERVATION_PROBES.lock().unwrap().push((dir.clone(),Arc::new(move|directory|{
+        if directory {
+            ready.send(())?;
+            gate.lock().unwrap().recv_timeout(3*LIMIT)?;
+        }
+        Ok(())
+    })));
+    let c=Control::start(fence).unwrap();
+    let Control::Worker(signal,worker)=&c else{unreachable!()};
+    assert!(wait.recv_timeout(LIMIT).is_ok());
+    STEP.store(T0-249_999,SeqCst);
+    let cancelled=reached(||signal.facts().2 || worker.is_finished());
+    let before=signal.facts();
+    let pending=!worker.is_finished();
+    resume.send(()).unwrap();
+    let result=c.finish().unwrap();
+    OBSERVATION_PROBES.lock().unwrap().retain(|(p,_)|p!=&dir);
+    assert!(cancelled && pending);
+    assert_eq!((before.0,before.2),(4,true));
+    assert!(result.grant.is_none() && matches!(result.stop,Some(Stop::Fault(_))));
 }
