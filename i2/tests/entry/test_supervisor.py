@@ -83,7 +83,11 @@ class Attempts(unittest.TestCase):
     def test_crash_setup(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
         f = audit.facts
-        self.assertEqual(f.entry, "no")
+        self.assertEqual(f.entry, "no", (end, audit.blocking))
+        self.assertTrue(f.withheld and audit.journal_intact)
+        self.assertEqual(audit.exits["v1"][1], 3)
+        self.assertTrue((directory/"v1.ready").is_file())
+        self.assertFalse((directory/"release.staged").exists())
         self.assertFalse(f.ordinary_cause)
         self.assertFalse(f.zero_production)
         self.assertIn(("v1", None, "gap", "unsealed participant"), audit.issues.rows)
@@ -760,6 +764,50 @@ class Bootstrap(unittest.TestCase):
             doc = __import__("i1.launch", fromlist=["load"]).load(directory/(role+".reserved"))
             self.assertEqual((doc["role"], doc["budget_B"]), (role, x["budget_B"]))
         self.assertEqual(kw["storage"].reserved, [(r, x["budget_B"]) for r, x in expected.items()])
+
+    def test_bootstrap_sync_lead(self):
+        """Charge 40 ms per WAL flush on a deterministic bootstrap clock."""
+        from unittest.mock import patch
+        from i2 import plan
+        from i2.entry import ledger
+        series, directory = self.series()
+        start = 1_000_000_000
+        clock = s.Clock(start)
+        ctx = plan.Context(s.LIFE, s.RUN, start+live.MARGIN_US, directory)
+        kw = s.bound(series, clock=clock)
+        fsync, pending = os.fsync, []
+
+        def sync(fd):
+            fsync(fd)
+            path = directory/ledger.WAL
+            if path.exists() and os.path.samefile(path, fd):
+                clock.t += 40_000
+                pending.append(ledger.recover(ctx, 1).pending)
+                self.assertFalse(list(directory.glob("*.reserved")))
+
+        with patch.object(os, "fsync", sync):
+            seen, error = self.call(directory, series, **kw)
+        self.assertEqual((len(seen), error), (1, None))
+        self.assertLess(clock(), ctx.launch_us)
+        self.assertEqual(pending, [kw["storage"].pending])
+
+    def test_bootstrap_sync_failure(self):
+        from unittest.mock import patch
+        from i2.entry import ledger
+        series, directory = self.series()
+        kw = s.bound(series)
+        fsync = os.fsync
+
+        def fail(fd):
+            path = directory/ledger.WAL
+            if path.exists() and os.path.samefile(path, fd):
+                raise OSError("initial sync")
+            fsync(fd)
+
+        with patch.object(os, "fsync", fail):
+            self.assertEqual(self.call(directory, series, **kw), ([], "OSError"))
+        self.assertFalse(list(directory.glob("*.reserved")))
+        self.assertIsNone(kw["storage"].sink)
 
     def test_budget_refusal(self):
         from fractions import Fraction
