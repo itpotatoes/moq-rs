@@ -9560,7 +9560,7 @@
     [
      "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
      "i2/tests/entry/test_authority.py:539",
-     "Lists differ: [('at[3458 chars]s\"}\\n{\"at\":359632152141,\"kind\":\"refused\",\"reas[102 chars]b'')] != [('at[3458 chars]s\"}\\n'), ('readiness/ledger.lock', b''), ('veto.lock', b'')]"
+     "False is not true : the refused start changed the series root"
     ]
    ]
   },
@@ -11414,7 +11414,7 @@
     [
      "i2.tests.entry.test_freeze.Freeze.test_features_canonical",
      "i2/tests/entry/test_freeze.py:161",
-     "b'{\"c[1128 chars]\":[\"i1\",\"i2-offline\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n' != b'{\"c[1128 chars]\":[\"i2-offline\",\"i1\"],\"files\":{\"Cargo.lock\":\"3[1619 chars]\"}\\n'"
+     "False is not true : the feature order changed the inventory"
     ]
    ]
   },
