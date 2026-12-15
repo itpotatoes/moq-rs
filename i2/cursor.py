@@ -161,7 +161,7 @@ class State:
             self.stopped = "held"
         elif (outcome.finished_us < p.launch_us + PUBLICATION_US
               or (d.verdict == "CLEAN" and outcome.actual_media_us != 14_000_000)
-              or (outcome.actual_media_us is not None and outcome.actual_media_us > 14_000_000)
+              or outcome.actual_media_us is None or outcome.actual_media_us > 14_000_000
               or (outcome.actual_media_us == 0 and not outcome.zero_production)
               or (d.verdict in ("OUTCOME", "UNKNOWN") and outcome.actual_media_us != 14_000_000 and
                   (outcome.protocol_terminal is None or outcome.protocol_terminal not in d.checks))

@@ -66,30 +66,20 @@ def comparison(attempt, replay, facts, endpoints, *, role=REVIEW, **options):
     return recommendations, overall(attempt, recommendations, facts)
 
 
-def media_us(entry, ends, t0, duration, roles):
-    """Elapsed scheduled media proven by the media participants' end records,
-    from t0 (LD F12, W8-FIXRS item 1). 0 for a proved withholding. None, never
-    a number, for an uncertain entry, a missing media end, or a producing media
-    role without an integer through time. The proxy's end counts forwarded
-    media and carries no through time; it never enters this minimum."""
+def media_us(entry, ends, t0, duration, roles, span=None):
+    """Neither a late stamp nor waiting until close proves a schedule."""
+    from .coverage import Span
     if entry == "no":
         return 0
-    if entry != "yes":
+    if entry != "yes" or type(span) is not Span or span.elapsed_us is None:
         return None
-    media = [r for r in roles if r != "proxy"]
-    if any(r not in ends for r in media):
+    if any(r not in ends for r in roles if r != "proxy"):
         return None
-    producing = [ends[r] for r in media if ends[r].get("generated")]
-    if not producing:
-        return 0
-    if any(type(e.get("through_us")) is not int or e["through_us"] < 0 for e in producing):
-        return None
-    through = min(e["through_us"] for e in producing)
-    return duration if through >= t0+duration else max(0, through-t0)
+    return integer(span.elapsed_us, 0, duration)
 
 
 def result(permission, attempt, disposition, audit, guard_end, evidence_sha256, *, t0, duration,
-           finished_us, deviations=(), protocol_terminal=None):
+           finished_us, deviations=(), protocol_terminal=None, span=None):
     """The cursor callback result. Safety and reap come from the guard, not the
     launcher: no stop, a working sampler and a clean end (LD F6), so a failed
     final port check or reconciliation is never reported safe."""
@@ -99,5 +89,5 @@ def result(permission, attempt, disposition, audit, guard_end, evidence_sha256, 
     return cursor.AttemptResult(permission.stable_id, attempt, disposition, evidence_sha256, safe,
                                 f.reaped, f.veto, f.withheld, f.zero_production, f.ordinary_cause,
                                 integer(finished_us),
-                                media_us(f.entry, audit.ends, t0, duration, [r for r in audit.spawned if r != "proxy"]),
+                                media_us(f.entry, audit.ends, t0, duration, audit.spawned, span),
                                 tuple(deviations), protocol_terminal)

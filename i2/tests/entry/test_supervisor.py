@@ -67,7 +67,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "shared", "v0", "v1", "v2"])
         begin = next(r for r in rows if r[2] == "begin")
         self.assertTrue(begin[1] > d.B+100_000)
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), d.duration)
+        self.assertIsNone(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)))
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.verdict, overall.next_action, overall.permitted), ("CLEAN", "review", True))
 
@@ -120,7 +120,7 @@ class Attempts(unittest.TestCase):
         f = audit.facts
         self.assertEqual((f.entry, f.zero_production, f.reaped), ("yes", True, True))
         self.assertTrue(all(load(directory/(r+".revoked"))["post"] for r in everyone))
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), 0)
+        self.assertIsNone(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)))
         self.assertIn("service", {x[2] for x in audit.issues.rows})
         self.assertFalse(f.retry_evidence)
 
