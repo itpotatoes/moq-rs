@@ -2632,7 +2632,7 @@
     [
      "i2.tests.entry.test_authority.InProcess.test_refusals",
      "i2/tests/entry/test_authority.py:107",
-     "'final freeze inventory absent' not found in \"i2_run.py: refused: FileNotFoundError: [Errno 2] No such file or directory: '/home/yjlee/Skew_ ... sha256=1db58a4c72622ea374dbe0e799bad12a452f10f8fa01ef73c8332999dd6427c9"
+     "False is not true : freeze inventory refusal"
     ]
    ]
   },
@@ -2760,7 +2760,7 @@
     [
      "i2.tests.entry.test_authority.Dispatch.test_dispatch",
      "i2/tests/entry/test_authority.py:195",
-     "'f6d4e4df8c1827f8f73b86b78aa98396286a2ffa7e0f97168809e91e3eb31e19' != '0000000000000000000000000000000000000000000000000000000000000000'"
+     "False is not true : evidence names the W8 seal"
     ]
    ]
   },
@@ -3245,7 +3245,7 @@
     [
      "i2.tests.entry.test_records.Attempted.test_no_attestation_without_guard_proof",
      "i2/tests/entry/test_records.py:87",
-     "[Event(header=Header(run='00000000000000a1', role='w8.entry', fixture=<Fixture.LIFE_A: 'lifecycle-A.v1'>, slot_id='f288d1819bbdffba0fbfd0814 ... sha256=334eafe4349247854578019b123416606a2086004210db4ab733c133d4625e5b"
+     "True is not false : attested"
     ]
    ]
   },
