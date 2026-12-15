@@ -375,6 +375,8 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
         immutable(directory/(role+".reserved"), doc)
     material = tls_material(directory) if material is None else material
 
+    failure = supervisor.channels.FailurePipe(directory) if handoff else None
+
     def work():
         prepared = prepare(ctx, number)
         require(prepared.context == ctx and prepared.attempt.number == number, "prepared identity")
@@ -384,15 +386,17 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
                           documents={k: v.hex() for k, v in prepared.documents.items()})
         return supervisor.Launcher(prepared, d, series_root, command, precheck=owner.client.quota,
                                    material=material, clock=clock, handoff=handoff,
-                                   storage=owner.client, reserved=docs).run()
+                                   storage=owner.client, reserved=docs, failure=failure).run()
 
     if gauge is None and slot.fixture == c.Fixture.CONCURRENT:
         # RECORD 8, rows 9-12 only. No extension can start before publish_from.
         gauge = supervisor.Gauge(directory, clock=clock, setup_until=d.publish_from)
     try:
-        code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge, owner=owner,
+        code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge, owner=owner, failure=failure,
                                    vetoed=lambda: bool(authority.vetoes(series_root)))
     finally:
+        if failure:
+            failure.close()
         owner.server.close()
         owner.client.sock.close()
     # Deterministic recomputation, independent of the worker's own summary.

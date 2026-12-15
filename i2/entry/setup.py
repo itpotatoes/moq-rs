@@ -35,6 +35,7 @@ class Audit:
     ends: dict = field(default_factory=dict)
     journal_intact: bool = False
     begin: dict | None = None
+    proxy_sha: str | None = None
 
     @property
     def blocking(self):
@@ -246,8 +247,15 @@ def reconstruct(lock, series_root, number=None, complete=False):
             issues.add("launcher", None, "fault", "drain order")
     elif drains or (path/"drain").exists():
         issues.add("launcher", None, "fault", "unexpected drain")
-    if (path/"guard.failure").exists() and (path/"guard.failure").stat().st_size:
-        issues.add("proxy", None, "fault", "proxy loss")
+    if (path/"guard.failure").exists():
+        raw = (path/"guard.failure").read_bytes()
+        if raw != bytes(512):
+            from .channels import loss_payload
+            try:
+                loss_payload(raw, run)
+                issues.add("proxy", None, "fault", "proxy loss")
+            except BAD:
+                issues.add("proxy", None, "gap", "unresolved proxy loss")
     if list(path.glob("*.loss")) or (path/"proxy.fault").exists():
         issues.add("proxy", None, "fault", "journal loss")
     # A recorded deadline miss is a safety disposition, never an explained exit (PY F10).
@@ -376,6 +384,31 @@ def reconstruct(lock, series_root, number=None, complete=False):
         for role in spawned:
             if role not in ends:
                 issues.add(role, None, "gap", "missing end")
+    proxy_sha = None
+    if "proxy" in spawned:
+        try:
+            from i2 import schema as c
+            from i2.link import capture
+            process, = [x["process"] for _, _, k, _, x in rows if k == "spawn" and x["role"] == "proxy"]
+            if entry and "proxy" in valid_ends:
+                att = c.Attempt(lock.ctx.slot, begin["number"], run, lock.meta["manifest"])
+                pin = decode(lock.handoff)["binding"]["protocol"]
+                proxy_sha = capture.assemble(path, att, d, process, *exits["proxy"], ends["proxy"], pin)
+            elif entry is False and closed.get("proxy", {}).get("cause") != "bind":
+                x = capture.facts(path, run, process, "withheld")
+                require(x["granted_sends_after_t0"] == 0 and x["finish"][1] == 0
+                        and x["finish"][0] == x["arm"]["inode"] and x["finish"][2] <= x["stop"]
+                        <= closed["proxy"]["at"], "withheld cutoff")
+                for r in ("relay", "v0"):
+                    if r in spawned:
+                        require(closed[r]["at"] <= x["finish"][2], "sender fence")
+                    else:
+                        marker = load(path/"proxy.unstarted")
+                        require(r == "v0" and r in never and marker == dict(version="mv.i2.unstarted.1",
+                                run=run, role=r, at=integer(marker["at"], d.B, load(path/"withheld")["at"])),
+                                "unstarted sender")
+        except BAD:
+            issues.add("proxy", None, "gap", "proxy capture")
     cause = None
     if entry is False:
         missing = [r for r in spawned if r not in ready]
@@ -404,4 +437,4 @@ def reconstruct(lock, series_root, number=None, complete=False):
     label = {True: "yes", False: "no", None: "unknown"}[entry]
     facts = EntryFacts(label, entry is False and (path/"withheld").exists(), zero, ordinary, reaped,
                        possible, veto, False)
-    return Audit(facts, cause, issues, spawned, tuple(sorted(never)), exits, ends, intact, begin)
+    return Audit(facts, cause, issues, spawned, tuple(sorted(never)), exits, ends, intact, begin, proxy_sha)

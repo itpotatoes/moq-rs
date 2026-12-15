@@ -47,7 +47,7 @@ def empty_journal(directory, role, run, reserved, at):
     from i1.launch import immutable
     from i1.records import CAP
     ident = ["mv.i2.native.1", run, role]
-    seal = dict(id=ident, chain=digest(encode(ident)), cap=CAP[role], shards=0, shard=65536, queue=32768,
+    seal = dict(id=ident, balances={}, chain=digest(encode(ident)), cap=CAP[role], shards=0, shard=65536, queue=32768,
                 slot_B=1792, last=0, lost=0, first_loss=None, earliest_loss_us=None, status="closed",
                 attempted={}, persisted={}, high=0, through=at, error=None, bytes_high=0, queued_B=0,
                 drained_B=0, encoded_B=0, reserved_B=reserved)

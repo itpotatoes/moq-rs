@@ -840,14 +840,18 @@ class Sequence(unittest.TestCase):
     def test_pressure(self):
         budgets = live.admit(s.PRESSURE)["native"]
         directory, *rest = self.run_attempt(s.PRESSURE, handoff=s.handoff(s.PRESSURE.profile))
-        self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
+        expected = self.expected(budgets)
+        expected["audit"] = ("yes", [("proxy", "gap", "proxy capture")], True)
+        self.assertEqual(self.observe(directory, *rest, budgets), expected)
         self.assertFalse((directory/"proxy.extend").exists() or (directory/"proxy.reserved").exists())
 
     def test_comparison(self):
         budgets = live.admit(COMPARISON)["native"]
         directory, *rest = self.run_attempt(COMPARISON, reserved=True,
                                             handoff=s.handoff(COMPARISON.profile))
-        self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
+        expected = self.expected(budgets)
+        expected["audit"] = ("yes", [("proxy", "gap", "proxy capture")], True)
+        self.assertEqual(self.observe(directory, *rest, budgets), expected)
 
     def test_missing_acknowledgement_withholds(self):
         directory, storage, d, audit, end = self.run_attempt(s.LIFE, {"v1": {"extension": "none"}})
@@ -898,10 +902,10 @@ class RowStorage(unittest.TestCase):
                 "--target", "row-9", "--attempt", "1"]
         self.assertEqual(i2_run.main(argv, bindings=bindings), 0)
         result = [r for r in b.ladder.records() if r["kind"] == "result"][-1]
-        self.assertEqual((result["row"], result["entry"], result["status"]), (9, "yes", "pending"))
+        self.assertEqual((result["row"], result["entry"], result["status"]), (9, "yes", "hold"))
         native = live.admit(s.FULL)["native"]
         self.assertEqual(result["storage"]["roles"], {
-            r: dict(media_B=x["media_B"], native_B=0, over=False) for r, x in native.items()})
+            r: dict(media_B=x["media_B"], native_B=4096, over=False) for r, x in native.items()})
         self.assertFalse(result["storage"]["over"])
         setup = result["storage"].get("setup", {})
         self.assertEqual(setup.get("roles"), {

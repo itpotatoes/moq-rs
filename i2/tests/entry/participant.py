@@ -22,7 +22,13 @@ from i2.entry.timeline import LEAD_US, deadlines  # noqa: E402
 
 
 def main(argv):
-    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog, slot_id = argv
+    flag, role, run, fixture, t0, fd, sha, manifest, tls, watchdog, slot_id, *tail = argv
+    assert bool(tail) == (fixture == "lifecycle-B.v1" and role in ("shared", "relay"))
+    if tail:
+        os.close(int(tail[0]))
+    if role == "proxy":
+        assert len(os.environ["I2_PROXY_PROCESS"]) == 16
+        assert not os.get_blocking(int(os.environ["I2_LOSS_FD"]))
     assert flag == "--i2"
     # Absolute watchdog first, before reading the descriptor.
     remaining = int(watchdog)-now()

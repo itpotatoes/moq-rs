@@ -184,6 +184,8 @@ class Dispatch(unittest.TestCase):
         def storage(*args, **kwargs):
             self.ledgers.append(s.Ledger())
             return self.ledgers[-1]
+        from i2.entry.freeze import _file
+        kw.setdefault("barrier_sha256", _file(Path(s.command("relay")[0]).resolve()))
         kw.setdefault("storage", storage)
         kw.setdefault("host", s.host)
         return runner.Bindings(command=s.command, prepare=s.synthetic({}, path), ports=(), **kw)
@@ -207,7 +209,7 @@ class Dispatch(unittest.TestCase):
         expected = live.admit(readiness.ROWS[2].slot)["native"]
         self.assertEqual(ledger_used.reserved, [(r, x["budget_B"]) for r, x in expected.items()],
                          "the pre-spend native reservations were not charged exactly once")
-        self.assertEqual([release for _, release in ledger_used.quotas], [False],
+        self.assertEqual([release for _, release in ledger_used.quotas], [False, True],
                          "no pre-spend quota on the start's ledger")
         result = [r for r in ladder.records() if r["kind"] == "result"][-1]
         self.assertEqual((result["row"], result["status"], result["entry"]), (3, "pending", "yes"))

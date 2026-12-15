@@ -43,6 +43,7 @@ class Bindings:
     ports: tuple = inherited.PORTS
     gauge: object = None
     replay: object = None         # (directory, slot, number, run, seal) -> (W5 replay, endpoints)
+    barrier_sha256: str | None = None   # reviewed B-capable i1_role executable
     platform: object = None       # W6 unbound platform preflight; None = i2.link.protocol.preflight
 
 
@@ -189,6 +190,13 @@ def media(args, series, bindings, clock=now):
         raise Refused("participant bindings")
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
+    if spec.number in (3, 4):
+        from .freeze import _file
+        try:
+            require(bindings.barrier_sha256 and all(_file(Path(bindings.command(role)[0]).resolve()) == bindings.barrier_sha256
+                    for role in ("relay", "shared")), "unverified B capability")
+        except (OSError, ValueError, IndexError, TypeError) as exc:
+            raise Refused("lifecycle B capability") from exc
     handoff = (ladder.handoff_document(spec.slot.profile) if "proxy" in plan.topology(spec.slot) else None)
     run = fresh_run()
     storage, rest, host, reservations = admitted(ladder, spec, args.attempt, bindings, root, run, clock)
