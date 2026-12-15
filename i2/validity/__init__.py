@@ -231,8 +231,10 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
             stop = True
         if check.check_class == C.ENGINEERING:
             pending = True
-            stop |= check.status != "pending" or not (pressure and check.input_or_action in
-                                                       ("pressure", "diagnostic"))
+            exercise_gap = (not comparison and check.hook_id == "w5_exercise" and check.witness in missing
+                            and check.status == "pending")
+            stop |= check.status != "pending" or not (exercise_gap or pressure and
+                                                       check.input_or_action in ("pressure", "diagnostic"))
         deps = closure(source.dependents, edges or {})
         item = (ref, check, audit_only, deps)
         unmatched[ref] = check

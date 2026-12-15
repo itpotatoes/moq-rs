@@ -160,14 +160,18 @@ class Ledger:
             self.adopted = r["inputs"]
         elif kind == STORAGE:
             # Only after a storage check of every row 9-12 was recorded.
-            require(all(self.results.get(n) for n in STORAGE_ROWS) and _hex(r["decision"]) and _hex(r["review"])
-                    and _hex(r["authorization"]), "storage decision order")
+            require(r["snapshot"] == storage_snapshot(self) and _hex(r["decision"]) and _hex(r["review"])
+                    and _hex(r["authorization"]) and _hex(r["inputs"])
+                    and all(r["at"] >= self.results[n][-1]["at"] for n in STORAGE_ROWS), "storage decision order")
             self.storage.append(r)
         else:
             raise ValueError("ledger record kind")
 
     def state(self, vetoed=False):
-        return dict(starts={n: [b["start"] for b in bs] for n, bs in self.begins.items()},
+        # UDP begin is an intent. Only a successful exclusive mkdir counts.
+        return dict(starts={n: [b["start"] for b in bs if ROWS[n-1].kind != "udp" or
+                               any(x["start"] == b["start"] and x["reserved"] for x in self.results.get(n, ()))]
+                            for n, bs in self.begins.items()},
                     carried=list(self.carried), failures=list(self.failures), open=self.open,
                     deviations=list(self.deviations), refusals=list(self.refusals),
                     connections=SLOT_CONNECTIONS*sum(len(self.begins.get(n, ())) for n in (3, 4)),
@@ -358,13 +362,30 @@ def check_storage(row, doc):
             and record["over"] is any(x["over"] for x in record["roles"].values()), "storage record")
 
 
+def storage_snapshot(ledger):
+    final = []
+    for n in STORAGE_ROWS:
+        records = ledger.results.get(n)
+        require(records and records[-1]["entry"] == "yes" and records[-1].get("storage")
+                and records[-1]["status"] == "pending", "storage decision order")
+        row = records[-1]
+        final.append(dict(row=n, run=row["run"], start=row["start"], evidence=row["evidence_sha256"],
+                          usage=digest(encode(row["storage"])),
+                          affected=sorted(k for k, v in row["storage"]["roles"].items() if v["over"])))
+    return final
+
+
 def storage_open(ledger):
     """What keeps the comparison from starting under RECORD 6 decision 3: a row
     9-12 without an entered start, an entered start without its storage
     record, or a role above half of its media share, unless a later student
     storage decision is recorded."""
     if ledger.storage:
-        return []
+        try:
+            if ledger.storage[-1]["snapshot"] == storage_snapshot(ledger):
+                return []
+        except (KeyError, ValueError):
+            return ["stale storage decision"]
     reasons = []
     for n in STORAGE_ROWS:
         entered = [r for r in ledger.results.get(n, ()) if r["entry"] == "yes"]
@@ -574,6 +595,7 @@ class Ladder:
         with what was reserved and which stages started, never left open."""
         spec = ROWS[row-1]
         require(spec.kind == "udp" and callable(capture) and callable(safe), "suite row")
+        began = clock()
         actual = platform()
         require(encode(actual) == encode([w6_protocol.REQUEST, w6_protocol.READBACK]), "unbound buffer")
         previous = None
@@ -582,20 +604,20 @@ class Ladder:
             require(len(first) == 1 and first[0]["status"] == "fail" and first[0].get("signed"), "retry history")
             previous = first[0]["signed"]
         self.begin(row, start, authorization_sha256, inputs_sha256, run, clock)
-        began = clock()
         udp = self.root/"udp"
         udp.mkdir(mode=0o700, exist_ok=True)
         g = w6.Grant(udp, c.Attempt(spec.slot, start, run, inputs_sha256), protocol, authorization_sha256,
                      previous, began)
+        reservations = []
         signed = failure = None
         status, pending, safe_flag = "fail", [], False
         before = set(inherited.children())
         subreaper(True)
         try:
-            w6.reserve(g, clock=clock, platform=platform)
+            w6.reserve(g, clock=clock, platform=lambda: actual, entered=lambda: reservations.append(g.path))
             exit_ = 0
             try:
-                w6.conduct(g, bounded(capture, clock), safe, clock=clock)
+                w6.conduct(g, bounded(capture, clock, safe), safe, clock=clock)
             except Exception as exc:          # recorded, never retried in place
                 exit_, failure = 1, f"{type(exc).__name__}: {exc}"[:256]
             try:
@@ -617,7 +639,9 @@ class Ladder:
         finally:
             leftovers(before)
             subreaper(False)
-        reserved = (g.path/"reserved").is_file()
+        reserved = bool(reservations)
+        if not safe():
+            status, pending, safe_flag = "fail", [], False
         stages = [s for s in STAGES if (g.path/(s+".intent")).is_file()] if reserved else []
         elapsed = max(0, clock()-began)
         overrun = elapsed > spec.wall_us
@@ -683,6 +707,7 @@ class Ladder:
             ledger = self.ledger()
             n = len(ledger.storage)+1
             doc = dict(kind=STORAGE, decision=decision_sha256, review="0"*64, authorization=authorization_sha256,
+                       snapshot=storage_snapshot(ledger), inputs=inputs_sha256,
                        at=clock())
             ledger.apply(dict(doc))
             a = self._review_spend(0, n, authorization_sha256, inputs_sha256, target=STORAGE)
@@ -730,19 +755,33 @@ def subreaper(on):
 
 def leftovers(before):
     """Kill and reap children adopted during the suite after the settle guard saw them."""
-    for pid in set(inherited.children())-before:
-        try:
-            os.kill(pid, signal.SIGKILL)
-            os.waitpid(pid, 0)
-        except (ProcessLookupError, ChildProcessError):
-            pass
+    from .supervisor import descendants
+    end = now()+1_000_000
+    while now() < end:
+        children = set(inherited.children())-before
+        if not children:
+            return
+        for pid in children:
+            try:
+                for child in descendants(pid):
+                    try:
+                        os.kill(child, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, os.WNOHANG)
+            except (ProcessLookupError, ChildProcessError):
+                pass
+        select.poll().poll(1)
+    require(not set(inherited.children())-before, "unreaped suite")
 
 
-def bounded(capture, clock):
+def bounded(capture, clock, safe=lambda: True):
     """Each W6 stage capture runs in a forked child in its own process group,
     killed with its group at the stage's work deadline on the suite clock and
     reaped (LD F22). A stalled stage cannot hold the suite past its wall."""
     def run(stage, path, deadline):
+        before = set(inherited.children())
         r, w = os.pipe()
         sys.stdout.flush()
         sys.stderr.flush()
@@ -770,7 +809,11 @@ def bounded(capture, clock):
             poll = select.poll()
             poll.register(r, select.POLLIN | select.POLLHUP)
             while True:
-                if clock() >= deadline:
+                try:
+                    allowed = safe() and clock() < deadline
+                except Exception:
+                    allowed = False
+                if not allowed:
                     killed = True
                     break
                 if poll.poll(2):
@@ -786,6 +829,9 @@ def bounded(capture, clock):
                 except ProcessLookupError:
                     pass
             _, raw, _ = os.wait4(pid, 0)
+            # Include workers reparented away from their original process group.
+            if killed:
+                leftovers(before)
         if killed:
             raise ValueError("stage deadline")
         if os.waitstatus_to_exitcode(raw) != 0:
