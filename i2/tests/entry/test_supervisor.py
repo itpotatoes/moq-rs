@@ -410,7 +410,7 @@ class Conflict(unittest.TestCase):
             port = held.getsockname()[1]
             with self.assertRaises(OSError):
                 live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(), command=s.command,
-                             series_root=series, precheck=s.quota, ports=(port,))
+                             series_root=series, precheck=s.quota, ports=(port,), **s.bound(series))
         self.assertFalse(directory.exists())
 
 

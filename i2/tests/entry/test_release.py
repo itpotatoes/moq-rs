@@ -442,7 +442,10 @@ class Qualified(Base):
         self.assertIn(("proxy", None, "fault", "invalid readiness"), audit.issues.rows)
 
     def test_profile(self):
-        for raw in (handoff("Ample"), handoff("I1-pressure", status="failed")):
+        from i1.common import decode
+        mixed = decode(handoff("I1-pressure"))
+        mixed["service"]["profile"] = "Ample"           # only the served profile differs
+        for raw in (handoff("Ample"), handoff("I1-pressure", status="failed"), encode(mixed)):
             with self.subTest(raw), self.assertRaisesRegex(ValueError, "handoff profile"):
                 Interlock(self.ctx, MANIFEST, self.d, self.series, self.clock, raw)
         life = plan.Context(LIFE, RUN, B, self.dir)
