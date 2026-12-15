@@ -158,7 +158,7 @@ class Freeze(unittest.TestCase):
         """LD F13: features are a set; their order never changes the digest."""
         a = freeze.inventory(self.root, self.out, **dict(self.args, features=["i1", "i2-offline"]))
         b = freeze.inventory(self.root, self.out, **dict(self.args, features=["i2-offline", "i1"]))
-        self.assertEqual(a, b)
+        self.assertTrue(a == b, "the feature order changed the inventory")
         with self.assertRaisesRegex(ValueError, "features"):
             freeze.inventory(self.root, self.out, **dict(self.args, features=["i1", "i1"]))
 

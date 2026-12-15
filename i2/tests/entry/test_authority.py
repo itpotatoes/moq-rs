@@ -536,7 +536,7 @@ class Refusal(unittest.TestCase):
         rc, err = self.call(["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", inputs,
                              "--target", "row-3", "--attempt", "1"])
         self.assertEqual(rc, 2, "the final refusal did not hold for a matching freeze inventory")
-        self.assertEqual(self.snapshot(path), before)
+        self.assertTrue(self.snapshot(path) == before, "the refused start changed the series root")
         self.assertIn("pending", err)
         self.assertEqual(ladder.state()["next"], ("start", 3, 1))
 
