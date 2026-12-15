@@ -216,3 +216,13 @@ class Durability(tr.Base):
             live.attempt(self.dir.parent/run, s.LIFE, 1, run, prepare=prepare, command=s.command,
                          series_root=self.series, precheck=s.quota, ports=(), material=lambda: None, **bound)
         self.assertEqual(send.call_count, 0, "oversized archive entered the storage RPC")
+
+    def test_half(self):
+        from i2.entry import readiness
+        from i1.launch import immutable
+        immutable(self.dir/"v0.reserved", dict(role="v0", budget_B=4096, media_B=16384))
+        for size in (8192, 8193):
+            with patch.object(ledger, "native_inventory", return_value=dict(held=size)):
+                usage = readiness.native_usage(self.dir)
+            self.assertEqual(usage["roles"]["v0"]["over"], size == 8193)
+            self.assertEqual(usage["over"], size == 8193)
