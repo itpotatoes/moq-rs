@@ -134,12 +134,22 @@ def extensions(lock, entry, issues, complete=False, rows=None):
             issues.add(role, None, "fault", "native extension")
 
 
-def archived(path, issues):
+def archived(path, issues, lock=None, number=None):
     """The private input archive record (Q13, RECORD 6): retained, inside its
     bound, and every listed file present with its bytes and digest."""
     try:
         record = load(path/"archive.json")
-        ok = record["status"] == "retained" and record["bytes"] == sum(n for _, n, _ in record["files"]) <= record["bound_B"]
+        require(record["status"] == "retained" and record["run"] == path.name and record["files"]
+                and record["bytes"] == sum(n for _, n, _ in record["files"]) <= record["bound_B"],
+                "archive")
+        folder = path/"archive"
+        names = [n for n, _, _ in record["files"]]
+        require(folder.resolve() == folder and sorted(p.name for p in folder.iterdir()) == names
+                and all(p.is_file() and not p.is_symlink() for p in folder.iterdir()), "archive inventory")
+        if lock:
+            from .ledger import validate
+            validate(lock.ctx, number, lock.meta["manifest"], {n: (folder/n).read_bytes() for n in names})
+        ok = True
         for name, n, sha in record["files"]:
             raw = (path/"archive"/name).read_bytes()
             ok &= len(raw) == n and digest(raw) == sha
@@ -167,7 +177,7 @@ def reconstruct(lock, series_root, number=None, complete=False):
     if not intact:
         issues.add("launcher", None, "gap", "launcher continuity")
     if complete:
-        archived(path, issues)
+        archived(path, issues, lock, number)
     spawned, failed, exits, stops, never, signals, begins, late = {}, set(), {}, [], set(), {}, [], []
     drains = []
     for _, at, kind, _, data in rows:

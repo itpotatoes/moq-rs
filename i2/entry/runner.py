@@ -154,7 +154,17 @@ def storage_usage(spec, directory, entry):
     if spec.number not in readiness.STORAGE_ROWS:
         return None, False
     try:
+        from i1.launch import load
+        from .ledger import native_inventory
         usage = readiness.native_usage(directory)
+        if entry == "yes":
+            settled = load(directory/"w4.settled")
+            require(settled["attempt"]["run"] == directory.name
+                    and settled["attempt"]["slot"] == spec.slot.stable_id, "settled attempt")
+            for role in usage["roles"]:
+                require(native_inventory(directory, role) == settled["roles"][role]
+                        and load(directory/(role+".reserved")) == live.reserved_doc(
+                            role, directory.name, live.admit(spec.slot)["native"][role]), "settled share")
         require(sorted(usage["roles"]) == readiness.media_roles(spec.slot), "native usage")
         return usage, False
     except (OSError, ValueError, KeyError, TypeError):

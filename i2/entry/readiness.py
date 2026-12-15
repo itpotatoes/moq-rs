@@ -314,10 +314,10 @@ def native_usage(directory):
     roles = {}
     for path in sorted(Path(directory).glob("*.reserved")):
         doc = load(path)
-        native = Path(directory)/doc["role"]
-        held = sum(max(p.lstat().st_size, p.lstat().st_blocks*512) for p in native.rglob("*")
-                   if p.is_file() and not p.is_symlink()) if native.is_dir() else 0
-        media = integer(doc.get("media_B", doc["budget_B"]), 1)
+        from .ledger import native_inventory
+        require(path.name == doc["role"]+".reserved", "native role")
+        held = native_inventory(Path(directory), doc["role"])["held"]
+        media = integer(doc["media_B"], 1)
         roles[doc["role"]] = dict(media_B=media, native_B=held, over=2*held > media)
     return dict(roles=roles, over=any(x["over"] for x in roles.values()))
 

@@ -655,7 +655,7 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
     return spawned, reaped
 
 
-def run(directory, deadlines, work, **kwargs):
+def run(directory, deadlines, work, *, owner=None, **kwargs):
     """Fork the guard from the caller and wait. Returns the guard's sealed end record."""
     sys.stdout.flush()
     sys.stderr.flush()
@@ -663,11 +663,19 @@ def run(directory, deadlines, work, **kwargs):
     pid = os.fork()
     if not pid:
         try:
+            if owner is not None:
+                owner.server.close()
             result = guard(directory, deadlines, work, **kwargs)
             os._exit(0 if result.clean else 3)
         except BaseException:
             traceback.print_exc()
             os._exit(125)
+    if owner is not None:
+        try:
+            owner.serve()
+        except (ValueError, OSError):
+            owner.storage.failed = True
+            owner.server.close()
     _, raw = os.waitpid(pid, 0)
     code = os.waitstatus_to_exitcode(raw)
     end = load(directory/"guard.end") if (directory/"guard.end").exists() else None

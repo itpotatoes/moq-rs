@@ -272,8 +272,8 @@ class Retained(unittest.TestCase):
                 mock.patch.object(live, "recompute", recompute):
             self.attempt()
         record = load(self.dir/"archive.json") if (self.dir/"archive.json").exists() else None
-        self.assertEqual((record or {}).get("status"), "retained", "no private input archive after exit")
-        self.assertEqual(sorted(f.name for f in (self.dir/"archive").iterdir()), sorted(p["x"].documents))
+        self.assertEqual((record or {}).get("status"), "unprepared", "post-exit reconstruction became evidence")
+        self.assertFalse((self.dir/"archive").exists())
 
     def test_unprepared_recorded(self):
         def fail(*a, **k):
@@ -651,18 +651,12 @@ class Usage(unittest.TestCase):
         for role, media in (("relay", 4*MIB), ("v0", 2*MIB)):
             immutable(tmp/(role+".reserved"), dict(role=role, run=s.RUN, budget_B=MIB, media_B=media, bound_B=1,
                                                    rows=1))
-        (tmp/"relay").mkdir()
-        (tmp/"relay"/"00000.i1").write_bytes(b"x"*(MIB+1))
-        (tmp/"v0").mkdir()
-        (tmp/"v0"/"seal").write_bytes(b"x"*(MIB+1))
-        u = readiness.native_usage(tmp)
-        self.assertEqual(u["roles"]["relay"], dict(media_B=4*MIB, native_B=MIB+4096, over=False))
-        self.assertEqual(u["roles"]["v0"]["over"], True, "a role above half its share was not flagged")
-        self.assertIs(u["over"], True)
-        (tmp/"v0"/"seal").write_bytes(b"x"*MIB)
-        u = readiness.native_usage(tmp)
-        self.assertEqual((u["roles"]["v0"], u["over"]), (dict(media_B=2*MIB, native_B=MIB, over=False), False),
-                         "exactly half is at or below 50 %")
+        with self.assertRaises((ValueError, OSError)):
+            readiness.native_usage(tmp)
+        usage = s.usage(native_B=MIB, media_B=2*MIB)
+        readiness.check_storage(readiness.ROWS[8], dict(entry="yes", status="pending", storage=usage))
+        self.assertFalse(usage["over"])
+        self.assertTrue(s.usage(native_B=MIB+1, media_B=2*MIB)["over"])
 
     def test_ledger_requires_record(self):
         tmp, path, series = s.series()
@@ -687,7 +681,7 @@ class Usage(unittest.TestCase):
         for role in ("relay", "shared", "v1", "v2"):
             immutable(tmp/(role+".reserved"), dict(role=role, run=s.RUN, budget_B=MIB, media_B=2*MIB, bound_B=1,
                                                    rows=1))
-        self.assertEqual(runner.storage_usage(readiness.ROWS[8], tmp, "yes"), (readiness.native_usage(tmp), False))
+        self.assertEqual(runner.storage_usage(readiness.ROWS[8], tmp, "yes"), (None, True))
         self.assertEqual(runner.storage_usage(readiness.ROWS[2], tmp, "yes"), (None, False))
 
     def test_record_shape(self):
@@ -823,8 +817,9 @@ class Sequence(unittest.TestCase):
                 acknowledged &= (ext["ledger"] == ack["ledger"] and ext["to_B"] == ack["to_B"] == budgets[role]["media_B"]
                                  and d.publish_from <= ack["at"] <= doc["at"] <= first.get("publish", 0) <= d.publish_to)
         ends = [load(directory/(r+".end")) if (directory/(r+".end")).exists() else {} for r in budgets]
-        produced = all(e.get("generated", 0) > 0 and e.get("through_us", -1) >= d.t0 for e in ends)
-        return dict(reserved=storage.pending == {r: x["budget_B"] for r, x in budgets.items()},
+        produced = all(e.get("generated") == s.generated(r, d.duration*30//1_000_000, d.t0)["generated"]
+                       for e, r in zip(ends, budgets))
+        return dict(reserved=not storage.pending and set(budgets) <= storage.files.keys(),
                     media_B=all(load(directory/(r+".reserved"))["media_B"] == x["media_B"] for r, x in budgets.items()),
                     sequence=sequence, extended=sorted(f["role"] for _, _, k, _, f in found if k == "extend"),
                     acknowledged=acknowledged, produced=produced,

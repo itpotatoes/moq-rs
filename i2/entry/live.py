@@ -23,7 +23,7 @@ from i1.launch import immutable
 from i2 import plan, schema as c
 from i1.schema import LIMITS as LIMITS_I1
 from i2.capture.storage import LIMITS, MIB, RESERVE, SHARD, WIDTH, Caps
-from . import authority, setup, supervisor
+from . import authority, ledger, setup, supervisor
 from .release import Interlock, sessions
 from .timeline import LEAD_US, READY_US, SAMPLE_US, deadlines
 
@@ -294,8 +294,7 @@ def _create(path):
 
 
 def retain(directory, storage, documents, bound):
-    """The private input archive (Q13, RECORD 6), written once every participant
-    has exited, for every outcome: each prepared document under `archive/`,
+    """The private input archive (Q13, RECORD 6), written before the first connection, for every outcome: each prepared document under `archive/`,
     charged at its actual bytes as W4 `private_archive` within the bound the
     setup share reserved, and `archive.json` recording the retained subset.
     `documents` is None when the preparation could not be recomputed.
@@ -368,34 +367,53 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     docs = reserve(storage, slot, run, admitted) if docs is None else docs
     if not reserved:
         directory.mkdir(mode=0o700)
-    for role, doc in docs.items():
-        immutable(directory/(role+".reserved"), doc)
-    material = tls_material(directory) if material is None else material
     B = clock()+MARGIN_US if B is None else integer(B, clock()+1)
     ctx = plan.Context(slot, run, B, directory)
     d = deadlines(slot, B)
+    owner = ledger.Owner(ctx, number, storage, precheck, docs, bound)
+    for role, doc in docs.items():
+        immutable(directory/(role+".reserved"), doc)
+    material = tls_material(directory) if material is None else material
 
     def work():
         prepared = prepare(ctx, number)
         require(prepared.context == ctx and prepared.attempt.number == number, "prepared identity")
         # The retained private inputs stay inside the bound the setup share reserved.
         require(sum(map(len, prepared.documents.values()))+RECORD_B <= bound, "private archive bound")
-        return supervisor.Launcher(prepared, d, series_root, command, precheck=precheck,
+        owner.client.call("archive", manifest=prepared.attempt.manifest_sha256,
+                          documents={k: v.hex() for k, v in prepared.documents.items()})
+        return supervisor.Launcher(prepared, d, series_root, command, precheck=owner.client.quota,
                                    material=material, clock=clock, handoff=handoff,
-                                   storage=storage, reserved=docs).run()
+                                   storage=owner.client, reserved=docs).run()
 
     if gauge is None and slot.fixture == c.Fixture.CONCURRENT:
         # RECORD 8, rows 9-12 only. No extension can start before publish_from.
         gauge = supervisor.Gauge(directory, clock=clock, setup_until=d.publish_from)
-    code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge,
-                               vetoed=lambda: bool(authority.vetoes(series_root)))
+    try:
+        code, end = supervisor.run(directory, d, work, ports=ports, clock=clock, gauge=gauge, owner=owner,
+                                   vetoed=lambda: bool(authority.vetoes(series_root)))
+    finally:
+        owner.server.close()
+        owner.client.sock.close()
     # Deterministic recomputation, independent of the worker's own summary.
     try:
         att, documents = recompute(directory, prepare, ctx, number, clock)
     except BaseException:
-        retain(directory, storage, None, bound)
+        if not (directory/"archive.json").exists():
+            retain(directory, storage, None, bound)
         raise
-    retain(directory, storage, documents, bound)
+    if not (directory/"archive.json").exists():
+        retain(directory, storage, None, bound)
     lock = Interlock(ctx, att.manifest_sha256, d, series_root, clock, handoff)
     audit = setup.reconstruct(lock, series_root, number, complete=True)
+    try:
+        require(owner.archived and all((directory/ARCHIVE/name).read_bytes() == data
+                                       for name, data in documents.items()), "private archive")
+        ledger.settle(owner, audit)
+    except setup.BAD:
+        audit.issues.add("launcher", None, "gap", "W4 settlement")
+        storage.failed = True
+    if audit.hold:
+        from dataclasses import replace
+        audit.facts = replace(audit.facts, ordinary_cause=False)
     return att, d, audit, end

@@ -42,6 +42,21 @@ def safety_bins(path, start, end):
             f.write(encode([sample.as_dict(), row]))
 
 
+def empty_journal(directory, role, run, reserved, at):
+    """Storage-only fixture from moq-transport/src/i1/record.rs. No schedule proof."""
+    from i1.launch import immutable
+    from i1.records import CAP
+    ident = ["mv.i2.native.1", run, role]
+    seal = dict(id=ident, chain=digest(encode(ident)), cap=CAP[role], shards=0, shard=65536, queue=32768,
+                slot_B=1792, last=0, lost=0, first_loss=None, earliest_loss_us=None, status="closed",
+                attempted={}, persisted={}, high=0, through=at, error=None, bytes_high=0, queued_B=0,
+                drained_B=0, encoded_B=0, reserved_B=reserved)
+    (directory/role).mkdir(exist_ok=True)
+    sha = immutable(directory/role/"seal", [seal, digest(encode(seal))])
+    immutable(directory/(role+".completion"), dict(version="mv.i2.completion.1", run=run, role=role,
+              at=at, seal_sha256=sha, reserved_B=reserved, encoded_B=0))
+
+
 def generated(role, n, t0):
     # V/integrated::Generation counts source pictures + ticks or viewer reports.
     if role == "shared" or role == "relay" and n == 120:
@@ -60,8 +75,10 @@ def synthetic(behavior=None, series_root="/nonexistent"):
         for role in plan.topology(ctx.slot):
             docs[role+".json"] = encode(dict(role=role, run=ctx.run, slot=ctx.slot.dumps().decode(),
                                              behavior=behavior.get(role, {}), series_root=str(series_root)))
-        docs["master.json"] = encode(dict(run=ctx.run, slot=ctx.slot.stable_id, number=number,
-                                          launch_us=ctx.launch_us))
+        docs.update({"opportunities.json": encode({"run": ctx.run}), "truth.json": encode({"run": ctx.run})})
+        docs["master.json"] = encode(dict(run=ctx.run, slot_id=ctx.slot.stable_id, number=number,
+                                          timeline=ctx.timeline.as_dict(),
+                                          hashes={name: digest(raw) for name, raw in docs.items()}))
         attempt = c.Attempt(ctx.slot, number, ctx.run, digest(docs["master.json"]))
         return plan.Prepared(ctx, attempt, MappingProxyType(docs))
     return prepare
@@ -83,9 +100,14 @@ class Ledger(_storage()):
 
     def reserve_native(self, artifact, n):
         self.reserved.append((artifact, n))
+        if self.remaining is not None:
+            super().reserve_native(artifact, n)
 
     def extend_native(self, artifact, n):
         self.extended.append((artifact, n))
+        if self.stage == "setup":
+            self.quota(self.remaining, *host(), release=True)
+        super().extend_native(artifact, n)
 
     def quota(self, remaining, free, available, rss, *, release=False, allocated_B=0):
         self.quotas.append((remaining, release))

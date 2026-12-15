@@ -334,14 +334,23 @@ class Wire(tr.Base):
         storage = Storage()
         storage.quota(Remaining(), *s.host())
         docs = live.reserve(storage, self.slot, s.RUN, s.shares(self.slot))
+        from i2.entry import ledger
+        owner = ledger.Owner(self.lock.ctx, 1, storage, series.release_check(storage, Remaining(), s.host),
+                             docs, 1 << 20)
         pid = os.fork()
         if not pid:
             try:
-                storage.quota(Remaining(), *s.host(), release=True)
+                prepared = s.synthetic()(self.lock.ctx, 1)
+                owner.client.call("archive", manifest=prepared.attempt.manifest_sha256,
+                                  documents={k: v.hex() for k, v in prepared.documents.items()})
+                owner.client.quota()
                 for role, x in sorted(docs.items()):
-                    storage.extend_native(role, x["media_B"])
+                    owner.client.extend_native(role, x["media_B"])
             except Exception:
                 os._exit(1)
             os._exit(0)
+        owner.serve()
         self.assertEqual(os.waitpid(pid, 0)[1], 0)
+        recovered = ledger.recover(self.lock.ctx, 1, owner.history.prev)
+        self.assertEqual(storage.inventory.hexdigest(), recovered.inventory.hexdigest())
         self.assertEqual(storage.pending["relay"], docs["relay"]["media_B"])
