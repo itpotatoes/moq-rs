@@ -293,7 +293,7 @@ fn inject(fault: &str) -> bool {
 }
 
 pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
-    ensure!(read(Path::new("settings"))==json!(plan),"settings before arm");
+    ensure!(serde_json::from_slice::<Value>(&fs::read("settings")?)?==json!(plan),"settings before arm");
     for name in ["tx.0000","rx.0000"] {
         if inject(name){fs::write(name,b"prior")?;}
     }

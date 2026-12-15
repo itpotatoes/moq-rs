@@ -4,7 +4,7 @@ fn udp_output_and_return() {
         let suite=controls(&fresh(),"Step",1);
         let dir=intent(&suite,0);
         let output=invoke_fault(&dir,TIMES[0],&["light",WORK],fault);
-        assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
+        assert!(output.status.success(),"valid stage refused");
         let out=String::from_utf8(output.stdout).unwrap();
         let line=out.lines().find_map(|s|s.find('{').map(|i|&s[i..])).unwrap();
         let doc:Value=serde_json::from_str(line).unwrap();
