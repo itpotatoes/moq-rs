@@ -40,6 +40,14 @@ def size(path):
     return sum(p.lstat().st_size for p in Path(path).rglob("*") if not p.is_symlink() and p.is_file())
 
 
+def release_check(storage, rest, host):
+    """The interlock's resource readback: W4 quota with release=True, immediately
+    before a possible publication, for exactly one attempt."""
+    def check():
+        return storage.quota(rest, *host(), release=True).as_dict()
+    return check
+
+
 class Runner:
     def __init__(self, series, caps=CAPS):
         require(type(series) is cursor.Series and type(caps) is Caps, "typed series")

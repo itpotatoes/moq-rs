@@ -5,7 +5,7 @@ import unittest
 
 from i1.common import digest, encode
 from i2 import cursor, order, schema as c
-from i2.capture.storage import Caps, RESERVE, Remaining
+from i2.capture.storage import Caps, RESERVE, Remaining, Storage
 from i2.entry import authority, series
 from i2.entry.authority import Authorization
 from i2.validity import EntryFacts
@@ -124,6 +124,22 @@ class Series(unittest.TestCase):
         state = runner.veto(v)
         self.assertEqual(state.stopped, "veto")
         self.assertIsNone(state.next_slot)
+
+
+
+class Release(unittest.TestCase):
+    def test_release_check(self):
+        rest = Remaining((156, 0, 0), 0, 0)
+        storage = Storage(series.CAPS)
+        storage.quota(rest, *HOST())
+        check = series.release_check(storage, rest, HOST)
+        self.assertEqual(check()["attempt_limit_B"], 12 << 30)
+        self.assertEqual(storage.stage, "media")
+        with self.assertRaisesRegex(ValueError, "release reservation"):
+            check()
+        low = series.release_check(Storage(series.CAPS), rest, lambda: (14 << 30, 8 << 30, 1 << 30))
+        with self.assertRaisesRegex(ValueError, "insufficient capacity"):
+            low()
 
 
 if __name__ == "__main__":
