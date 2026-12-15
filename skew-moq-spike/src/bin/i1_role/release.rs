@@ -350,10 +350,14 @@ pub fn atomic(dir: &Path, name: &str, doc: &Value) -> Result<String> {
         let tmp = dir.join(format!(".{name}.tmp"));
         let mut f = OpenOptions::new().write(true).create_new(true).mode(0o400).open(&tmp)?;
         f.write_all(&raw)?;
+        #[cfg(all(test, feature = "i1"))]
+        if name == "proxy.observed" { observation_probe(dir, false)?; }
         f.sync_all()?;
         let linked = std::fs::hard_link(&tmp, dir.join(name));
         std::fs::remove_file(&tmp)?;
         linked?;
+        #[cfg(all(test, feature = "i1"))]
+        if name == "proxy.observed" { observation_probe(dir, true)?; }
         File::open(dir)?.sync_all()?;
         Ok(sha256(&raw))
 }
@@ -1607,4 +1611,17 @@ impl Participant {
     /// `revocation` under the common lock: a revoking session holds the lock
     /// until its record is complete.
     pub fn revocation_locked(&self) -> Result<Option<bool>> { self.locked(|| self.revocation()) }
+}
+
+// Test only. Scope the two sync injection points to the attempt directory.
+#[cfg(all(test, feature = "i1"))]
+type Probe = std::sync::Arc<dyn Fn(bool) -> Result<()> + Send + Sync>;
+#[cfg(all(test, feature = "i1"))]
+pub static OBSERVATION_PROBES: std::sync::Mutex<Vec<(PathBuf, Probe)>> = std::sync::Mutex::new(Vec::new());
+#[cfg(all(test, feature = "i1"))]
+fn observation_probe(dir: &Path, directory: bool) -> Result<()> {
+    let probe = OBSERVATION_PROBES.lock().unwrap().iter()
+        .find(|(path, _)| path == dir).map(|(_, f)| f.clone());
+    if let Some(f) = probe { f(directory)?; }
+    Ok(())
 }

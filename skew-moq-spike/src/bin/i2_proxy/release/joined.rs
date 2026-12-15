@@ -3,7 +3,20 @@ use super::*;
 use crate::link::{Read, Wake};
 use crate::socket::Arm;
 use moq_native_ietf::quic::clock_monotonic_us as now;
-use std::{fs, thread, time::Duration};
+use std::{fs, thread, time::Duration, sync::atomic::{AtomicU64, Ordering::Relaxed}};
+
+// One ignored libtest per subprocess. Collect intervals in memory only.
+static MAX_GAP: AtomicU64 = AtomicU64::new(0);
+static GAP_END: AtomicU64 = AtomicU64::new(0);
+static INTERVALS: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn interval(previous: u64, now: u64) {
+    let gap = now.saturating_sub(previous);
+    if gap > MAX_GAP.fetch_max(gap, Relaxed) {
+        GAP_END.store(now, Relaxed);
+    }
+    INTERVALS.fetch_add(1, Relaxed);
+}
 
 struct Memory {
     at: u64,
@@ -91,6 +104,8 @@ fn drive(args: &[String], fail: bool) -> Result<()> {
 fn participant() -> Result<()> {
     let tail: Vec<_> = std::env::args().skip_while(|s| s != "--").skip(1).collect();
     let result = drive(&tail[1..], tail[0] == "proxy_loss");
+    fs::write("proxy.test-heartbeat", format!("intervals={} max_gap_us={} gap_end_us={}\n",
+        INTERVALS.load(Relaxed), MAX_GAP.load(Relaxed), GAP_END.load(Relaxed)))?;
     if let Err(e) = &result {
         fs::write("proxy.test-error", format!("{e:#}"))?;
     }

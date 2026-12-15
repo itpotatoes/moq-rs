@@ -58,32 +58,120 @@ pub(super) struct Signal {
     quit:AtomicBool,
 }
 
+impl Signal {
+    fn beat(&self, now: u64) {
+        #[cfg(all(test, feature = "i2-offline"))]
+        super::joined::interval(self.heartbeat.load(Acquire), now);
+        self.heartbeat.store(now, Release);
+    }
+
+    /// Exactly one scoped owner of Participant::poll, including both syncs.
+    /// Pending lock attempts share the same absolute observation deadline.
+    /// On cancellation publish STOP before waiting for an in-flight syscall.
+    fn observe(&self, p: &mut Participant) -> Result<Poll> {
+        let clock = p.clock;
+        let deadline = p.t0 - 250_000;
+        let decision = p.decision.clone();
+        thread::scope(|scope| {
+            let job = thread::Builder::new().name("proxy-observe".into()).spawn_scoped(scope, || {
+                while !self.quit.load(Acquire) {
+                    ensure!(clock() <= deadline, "missed release observation");
+                    match p.poll()? {
+                        Poll::Pending => thread::sleep(Duration::from_micros(CHECK_US)),
+                        result => return Ok(result),
+                    }
+                }
+                Ok(Poll::Pending)
+            })?;
+            let progress: Result<()> = (|| {
+                while !self.quit.load(Acquire) && !job.is_finished() {
+                    let now = clock();
+                    ensure!(now <= deadline, "missed release observation");
+                    decision.running()?;
+                    self.beat(now);
+                    thread::sleep(Duration::from_micros(250));
+                }
+                Ok(())
+            })();
+            if progress.is_err() {
+                self.state.store(STOP, Release);
+                self.quit.store(true, Release);
+            }
+            let result = job.join();
+            progress?;
+            let poll = result.map_err(|_| anyhow!("observation worker panic"))??;
+            ensure!(matches!(poll, Poll::Pending) || clock() <= deadline, "missed release observation");
+            Ok(poll)
+        })
+    }
+
+    fn run(&self, fence: &mut Fence) -> Result<()> {
+        let mut candidate = match self.observe(&mut fence.p)? {
+            Poll::Pending => return Ok(()), // shutdown before observation
+            Poll::Withheld => return fence.halt(Stop::Withheld),
+            Poll::Released(g) => Some(g),
+        };
+        let mut revoking = false;
+        while revoking || !self.quit.load(Acquire) {
+            let now = (fence.p.clock)();
+            ensure!(now < fence.deadline, "proxy watchdog");
+            ensure!(candidate.is_none() || now <= fence.p.t0 - 250_000, "missed release observation");
+            if now >= fence.next {
+                fence.next = now + CHECK_US;
+                match fence.check() {
+                    Ok(Check::Clear) => {
+                        ensure!(!revoking, "revocation disappeared");
+                        if let Some(g) = candidate.take() {
+                            ensure!((fence.p.clock)() <= fence.p.t0 - 250_000, "missed release observation");
+                            fence.grant = Some(g);
+                        }
+                        self.state.store(if fence.closed { GRANTED | DRAIN } else { GRANTED }, Release);
+                    }
+                    Ok(Check::Busy) => {} // no new grant or drain
+                    Ok(Check::Revoking) => {
+                        self.state.store(STOP, Release);
+                        revoking = true;
+                    }
+                    Err(e) => {
+                        // Preserve proof for a released terminal, without
+                        // publishing permission to send to the service loop.
+                        if matches!(fence.stop, Some(Stop::Revoked)) && candidate.is_some() {
+                            fence.grant = candidate.take();
+                        }
+                        return Err(e);
+                    }
+                }
+            }
+            self.beat(now);
+            thread::sleep(Duration::from_micros(250));
+        }
+        Ok(())
+    }
+}
+
 pub(super) enum Control {
     Worker(Arc<Signal>,thread::JoinHandle<Fence>),
     #[cfg(test)]
     Manual(Fence),
 }
 impl Control {
+    #[cfg(test)]
+    pub(super) fn stopped(&self) -> bool {
+        matches!(self, Self::Worker(s, h) if s.state.load(Acquire) == STOP || h.is_finished())
+    }
+    #[cfg(test)]
+    pub(super) fn heartbeat(&self) -> u64 {
+        let Self::Worker(s, _) = self else { unreachable!() };
+        s.heartbeat.load(Acquire)
+    }
     pub(super) fn start(mut fence:Fence)->Result<Self>{
         let signal=Arc::new(Signal::default());
         let shared=signal.clone();
         shared.heartbeat.store((fence.p.clock)(),Release);
         let worker=thread::Builder::new().name("proxy-release".into()).spawn(move||{
-            while !shared.quit.load(Acquire){
-                let now=(fence.p.clock)();
-                let state=match fence.fenced(now){
-                    Ok(true)=>GRANTED|DRAIN,
-                    Ok(false) if fence.released().is_some()=>GRANTED,
-                    Ok(false)=>0,
-                    Err(e)=>{
-                        if fence.stop.is_none(){fence.stop=Some(Stop::Fault(format!("{e:#}")));}
-                        STOP
-                    }
-                };
-                shared.state.store(state,Release);
-                shared.heartbeat.store(now,Release);
-                if state==STOP{break;}
-                thread::sleep(Duration::from_micros(250));
+            if let Err(e) = shared.run(&mut fence) {
+                shared.state.store(STOP, Release);
+                if fence.stop.is_none() { fence.stop = Some(Stop::Fault(format!("{e:#}"))); }
             }
             fence
         })?;
