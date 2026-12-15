@@ -81,66 +81,123 @@ fn canonical(raw: &[u8]) -> Result<Value> {
 
 /// A stage refusal. `Some(cause)` is an ordinary setup cause ("bind",
 /// "handshake" or "setup") sealed as zero production; `None` is a defect,
-/// left unsealed so the audit cannot call it ordinary.
+/// left unsealed so the audit cannot call it ordinary. A binding names a
+/// cause only when it positively identifies it; anything else is a defect.
 pub type Refusal = (Option<&'static str>, anyhow::Error);
+
+/// Why the live generations could not be read back. `Unlive` is ordinary only
+/// with this role's recorded revocation: no ready, wait for the withholding.
+pub enum Unready { Unlive(anyhow::Error), Defect(anyhow::Error) }
+
+/// Every live generation by ready key, and one read-back grant per session.
+pub type Readback = (BTreeMap<String, u64>, Vec<[u64; 4]>);
 
 /// One role's live stages. `run` alone orders them and alone holds the
 /// release protocol; a binding cannot reach `produce` without a `Grant`.
 pub trait Stages {
     /// Prepare, open and connect, writing the ordering markers.
     fn setup(&mut self, p: &Participant) -> std::result::Result<(), Refusal>;
-    /// Arm the interlock, then read back every live generation and the grants.
-    fn arm(&mut self, dir: &Path) -> std::result::Result<(BTreeMap<String, u64>, Vec<[u64; 4]>), Refusal>;
+    /// Arm the interlock on every session.
+    fn arm(&mut self, dir: &Path) -> std::result::Result<(), Refusal>;
+    /// Read-only: every live generation and the grants. Fails if any binding is not live.
+    fn readback(&mut self) -> std::result::Result<Readback, Unready>;
     /// Production after an observed release at its due time: (generated, through_us).
     fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)>;
-    /// Finish the role, then the endpoint (`after_runtime`). Called once after setup began.
+    /// Finish the role, then the endpoint. Called exactly once after setup began,
+    /// also after a refusal, a terminal write failure or a panic.
     fn finish(&mut self, released: bool) -> Result<()>;
 }
 
 const POLL: Duration = Duration::from_millis(2);
 
-fn refused(p: &Participant, s: &mut impl Stages, (cause, e): Refusal) -> Result<()> {
-    let _ = s.finish(false);
+/// How the stages ended, before the single `finish`.
+enum End {
+    /// Zero production with an ordinary cause: sealed only after a clean finish.
+    Zero(&'static str, anyhow::Error),
+    /// Observed release and its terminal record (production, or a proved revocation).
+    Released,
+    /// Observed release without a sound terminal.
+    Fault(anyhow::Error),
+    /// Never released: unsealed.
+    Defect(anyhow::Error),
+}
+
+fn refusal((cause, e): Refusal) -> End {
     match cause {
-        Some(cause) => {
+        Some(cause) => End::Zero(cause, e),
+        None => End::Defect(e),
+    }
+}
+
+fn unwound(panic: Box<dyn std::any::Any + Send>) -> anyhow::Error {
+    let text = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned());
+    anyhow::anyhow!("panic: {}", text.unwrap_or_default())
+}
+
+/// The participant sequence: setup and markers, armed live generations, ready,
+/// one observed release or withholding, generation only when due and still
+/// live, end, and exactly one finish. No release means no production: a
+/// withholding seals zero production, after the finish.
+pub fn run(p: &mut Participant, s: &mut impl Stages) -> Result<()> {
+    let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| stages(p, s))).unwrap_or_else(|x| End::Defect(unwound(x)));
+    let released = matches!(end, End::Released | End::Fault(_));
+    let finished = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.finish(released))).unwrap_or_else(|x| Err(unwound(x)));
+    match (end, finished) {
+        (End::Zero(cause, e), Ok(())) => {
+            // The seal follows a clean finish: nothing is sent or produced after it.
             p.close_generator(cause)?;
             eprintln!("{}: {cause}: {e:#}", p.role);
             Ok(())
         }
-        None => Err(e.context("defect")),
+        (End::Zero(cause, e), Err(f)) => Err(f.context(format!("finish after an ordinary {cause} stop ({e:#}): no zero-production seal"))),
+        (End::Released, finished) => finished,
+        (End::Fault(e) | End::Defect(e), Ok(())) => Err(e.context("defect")),
+        (End::Fault(e) | End::Defect(e), Err(f)) => Err(e.context(format!("defect; finish: {f:#}"))),
     }
 }
 
-/// The participant sequence: setup and markers, armed live generations, ready,
-/// one observed release or withholding, generation only when due, end, finish.
-/// No release means no production: a withholding seals zero production.
-pub fn run(p: &mut Participant, s: &mut impl Stages) -> Result<()> {
-    if let Err(r) = s.setup(p) { return refused(p, s, r); }
-    let (generations, grants) = match s.arm(&p.dir) { Ok(x) => x, Err(r) => return refused(p, s, r) };
-    let late = p.ready(&generations, &grants).err();
+fn stages(p: &mut Participant, s: &mut impl Stages) -> End {
+    if let Err(r) = s.setup(p) { return refusal(r); }
+    if let Err(r) = s.arm(&p.dir) { return refusal(r); }
+    let ready = match s.readback() {
+        Ok((generations, grants)) => p.ready(&generations, &grants),
+        // A binding lost after arming: its revocation record makes it an ordinary
+        // missing readiness, closed only by the launcher's withholding.
+        Err(Unready::Unlive(e)) => match p.revocation_locked() {
+            Ok(Some(_)) => Ok(None),
+            Ok(None) => Err(e.context("binding not live without a recorded revocation")),
+            Err(r) => Err(r.context(format!("{e:#}"))),
+        },
+        Err(Unready::Defect(e)) => Err(e.context("readback")),
+    };
+    // A ready defect is never an ordinary late participant (Ok(None)).
+    if let Err(e) = ready { return End::Defect(e.context("ready")); }
     let grant = loop {
         match p.poll() {
-            Ok(Poll::Released(g)) if late.is_none() => break g,
-            Ok(Poll::Withheld) => {
-                p.close_generator("withheld")?;
-                return s.finish(false);
-            }
+            Ok(Poll::Released(g)) => break g,
+            Ok(Poll::Withheld) => return End::Zero("withheld", anyhow::anyhow!("release withheld")),
             Ok(Poll::Pending) if (p.clock)() <= p.t0 - 250_000 => std::thread::sleep(POLL),
-            other => {
-                // A publication without this role's ready, a missed observation or an
-                // invalid document: unsealed, never an ordinary cause.
-                let _ = s.finish(false);
-                let seen = other.err().map(|e| format!("{e:#}")).unwrap_or_else(|| "no release observed".into());
-                bail!("{seen}; ready: {late:?}")
-            }
+            // A missed observation or an invalid document: unsealed, never ordinary.
+            Ok(Poll::Pending) => return End::Defect(anyhow::anyhow!("no release observed")),
+            Err(e) => return End::Defect(e),
         }
     };
     while !grant.due((p.clock)()) { std::thread::sleep(Duration::from_micros(500)); }
-    let produced = s.produce(&grant);
-    // A failed production leaves no end record: the generated count is unproved.
-    let (generated, through) = match produced { Ok(x) => x, Err(e) => { let _ = s.finish(true); return Err(e) } };
-    p.end(&grant, generated, through)?;
-    s.finish(true)
+    // Recheck under the interlock at the instant production starts.
+    match p.start(&grant, || s.readback()) {
+        Ok(Start::Go) => {}
+        // A proved post-commit terminal: zero production, released terminal.
+        Ok(Start::Revoked) => return match p.end(&grant, 0, None) { Ok(()) => End::Released, Err(e) => End::Fault(e) },
+        Err(e) => {
+            let _ = p.end(&grant, 0, None);
+            return End::Fault(e.context("production start"));
+        }
+    }
+    match s.produce(&grant) {
+        Ok((generated, through)) => match p.end(&grant, generated, through) { Ok(()) => End::Released, Err(e) => End::Fault(e) },
+        // A failed production leaves no end record: the generated count is unproved.
+        Err(e) => End::Fault(e.context("production")),
+    }
 }
 
 /// `i1_role --i2` entry: descriptor, absolute watchdog, sealed projection,
@@ -178,7 +235,14 @@ pub fn read_projection(d: &Descriptor) -> Result<(Value, Vec<u8>)> {
     Ok((doc, raw))
 }
 
+/// This participant's own ready document: digest, generations and grants.
+struct Ready { sha: String, generations: BTreeMap<String, u64>, grants: Vec<[u64; 4]> }
+
 pub enum Poll { Pending, Withheld, Released(Grant) }
+
+/// The production start check: go, or a proved post-commit revocation.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Start { Go, Revoked }
 
 /// Proof of an observed, verified publication. Private fields: only
 /// `Participant::poll` can make one.
@@ -192,7 +256,7 @@ impl Grant {
 
 pub struct Participant {
     pub dir: PathBuf, pub role: String, pub roles: Vec<String>, pub run: String, pub t0: u64,
-    pub manifest: String, pub clock: fn() -> u64, observed: bool,
+    pub manifest: String, pub clock: fn() -> u64, ready: Option<Ready>, observed: Option<String>, withheld: bool,
 }
 
 impl Participant {
@@ -200,7 +264,7 @@ impl Participant {
         ensure!(dir.is_absolute() && dir.file_name().and_then(|n| n.to_str()) == Some(d.run.as_str()), "run directory");
         ensure!(roles.contains(&d.role), "roster");
         Ok(Self { dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
-            manifest: d.manifest.clone(), clock, observed: false })
+            manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false })
     }
     pub fn b(&self) -> u64 { self.t0 - LEAD }
     fn meta(&self) -> Map<String, Value> {
@@ -223,23 +287,31 @@ impl Participant {
     }
     fn exists(&self, name: &str) -> Result<bool> { Ok(self.dir.join(name).try_exists()?) }
 
-    /// Live generations and grants by B+18 s, under the common lock.
-    pub fn ready(&self, generations: &BTreeMap<String, u64>, grants: &[[u64; 4]]) -> Result<String> {
-        self.locked(|| {
-            ensure!(!self.exists("release.json")? && !self.exists("release.staged")? && !self.exists("withheld")?
-                && !self.exists(&format!("{}.revoked", self.role))?, "closed");
+    /// Live generations and grants by B+18 s, under the common lock. `Ok(None)`
+    /// is an ordinary late participant (after B+18 s, an existing withholding
+    /// or this role's recorded revocation); every other refusal is a defect.
+    pub fn ready(&mut self, generations: &BTreeMap<String, u64>, grants: &[[u64; 4]]) -> Result<Option<String>> {
+        let made = self.locked(|| {
+            ensure!(!self.exists("release.json")? && !self.exists("release.staged")?, "publication before ready");
+            ensure!(self.ready.is_none() && !self.exists(&format!("{}.ready", self.role))?, "ready twice");
             ensure!(!generations.is_empty() && generations.values().all(|&g| (1..1 << 63).contains(&g)), "bindings");
             // One grant per session; the proxy holds no session and carries none.
             ensure!(grants.is_empty() == (self.role == "proxy") && grants.iter().all(|g| *g == GRANT), "grants");
             let at = (self.clock)();
-            ensure!(self.b() <= at && at <= self.t0 - 2_000_000, "late ready");
+            ensure!(self.b() <= at, "ready before B");
+            if self.exists("withheld")? || self.exists(&format!("{}.revoked", self.role))? { return Ok(None); }
+            if at > self.t0 - 2_000_000 { return Ok(None); }
             let mut doc = self.meta();
             doc.insert("role".into(), json!(self.role));
             doc.insert("at".into(), json!(at));
             doc.insert("generations".into(), json!(generations));
             doc.insert("grants".into(), json!(grants));
-            self.immutable(&format!("{}.ready", self.role), &Value::Object(doc))
-        })
+            Ok(Some(self.immutable(&format!("{}.ready", self.role), &Value::Object(doc))?))
+        })?;
+        if let Some(sha) = &made {
+            self.ready = Some(Ready { sha: sha.clone(), generations: generations.clone(), grants: grants.to_vec() });
+        }
+        Ok(made)
     }
 
     fn references(&self) -> Result<BTreeMap<String, String>> {
@@ -260,19 +332,36 @@ impl Participant {
         let at = body.get("at").and_then(Value::as_u64).context("release time")?;
         ensure!(self.t0 - 1_500_000 <= at && at <= self.t0 - 1_000_000, "release window");
         let quota = body.get("quota").cloned().context("release quota")?;
+        let refs = self.references()?;
+        // The publication must name the ready document this participant wrote.
+        let own = self.ready.as_ref().map(|r| r.sha.as_str()).context("release without this role's ready")?;
+        ensure!(refs.get(&self.role).map(String::as_str) == Some(own), "release of another ready document");
         let mut expected = self.meta();
-        expected.insert("ready".into(), json!(self.references()?));
+        expected.insert("ready".into(), json!(refs));
         expected.insert("at".into(), json!(at));
         expected.insert("quota".into(), quota);
         ensure!(body == expected, "release document");
         Ok((id, at))
     }
 
-    /// Observe a publication by t0-250 ms, or a withholding. Never both.
+    /// The exposed publication is the staged document itself (one inode).
+    fn staged(&self) -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let (a, b) = (std::fs::metadata(self.dir.join("release.json"))?, std::fs::metadata(self.dir.join("release.staged"))?);
+        ensure!((a.dev(), a.ino()) == (b.dev(), b.ino()), "publication inode");
+        Ok(())
+    }
+
+    /// Observe a publication by t0-250 ms, or a withholding. Never both, never
+    /// after a zero-production seal, a previous withholding or an observation.
     pub fn poll(&mut self) -> Result<Poll> {
-        ensure!(!self.observed, "observed twice");
-        self.locked(|| {
+        ensure!(self.observed.is_none(), "observed twice");
+        ensure!(!self.withheld, "observed after a withholding");
+        let seen = self.locked(|| {
+            ensure!(!self.exists(&format!("{}.closed", self.role))?, "sealed zero production");
             if self.exists("release.json")? {
+                ensure!(!self.exists("withheld")?, "release and withholding");
+                self.staged()?;
                 let (id, at) = self.verify_release(&std::fs::read(self.dir.join("release.json"))?)?;
                 let stamp = (self.clock)();
                 ensure!(at <= stamp && stamp <= self.t0 - 250_000, "release observation");
@@ -287,14 +376,57 @@ impl Participant {
                 return Ok(Poll::Withheld);
             }
             Ok(Poll::Pending)
-        }).inspect(|p| if matches!(p, Poll::Released(_)) { self.observed = true })
+        })?;
+        match &seen {
+            Poll::Released(g) => self.observed = Some(g.release.clone()),
+            Poll::Withheld => self.withheld = true,
+            Poll::Pending => {}
+        }
+        Ok(seen)
+    }
+
+    /// This role's recorded revocation: `Some(true)` when it names one of this
+    /// role's ready generations after publication (a proved post-commit
+    /// terminal), `Some(false)` otherwise.
+    pub fn revocation(&self) -> Result<Option<bool>> {
+        let path = self.dir.join(format!("{}.revoked", self.role));
+        if !path.try_exists()? { return Ok(None); }
+        let doc = canonical(&std::fs::read(path)?)?;
+        let binding = doc["binding"].as_str().context("revoked binding")?;
+        let named = self.ready.as_ref().and_then(|r| r.generations.get(binding)).copied();
+        Ok(Some(doc["post"] == true && named.is_some() && doc["generation"].as_u64() == named))
+    }
+
+    /// Under the interlock at the instant production starts: the observed
+    /// release is still the only publication, no withholding, no revocation,
+    /// and every live generation and grant equals this role's ready document.
+    pub fn start(&self, grant: &Grant, readback: impl FnOnce() -> std::result::Result<Readback, Unready>) -> Result<Start> {
+        self.locked(|| {
+            let ready = self.ready.as_ref().context("no ready")?;
+            ensure!(self.observed.as_deref() == Some(grant.release()) && grant.t0 == self.t0 && grant.due((self.clock)()),
+                "production before an observed due release");
+            ensure!(!self.exists("withheld")?, "release and withholding");
+            let raw = std::fs::read(self.dir.join("release.json"))?;
+            ensure!(canonical(&raw)?["id"] == grant.release(), "release replaced");
+            if let Some(proved) = self.revocation()? {
+                ensure!(proved, "revocation does not match the ready generations");
+                return Ok(Start::Revoked);
+            }
+            match readback() {
+                Ok((generations, grants)) => {
+                    ensure!(generations == ready.generations && grants == ready.grants, "generation change");
+                    Ok(Start::Go)
+                }
+                Err(Unready::Unlive(e) | Unready::Defect(e)) => Err(e.context("binding not live at production start")),
+            }
+        })
     }
 
     /// Zero-production seal for a participant that never observed a release.
     pub fn close_generator(&self, cause: &str) -> Result<()> {
         ensure!(["withheld", "bind", "handshake", "setup"].contains(&cause), "cause");
         self.locked(|| {
-            ensure!(!self.observed && !self.exists(&format!("{}.observed", self.role))?, "already released");
+            ensure!(self.observed.is_none() && !self.exists(&format!("{}.observed", self.role))?, "already released");
             self.immutable(&format!("{}.closed", self.role), &json!({"run": self.run, "role": self.role,
                 "at": (self.clock)(), "generated": 0, "released": false, "cause": cause}))?;
             Ok(())
@@ -303,7 +435,7 @@ impl Participant {
 
     /// Participant terminal record after an observed release.
     pub fn end(&self, grant: &Grant, generated: u64, through: Option<u64>) -> Result<()> {
-        ensure!(self.observed && grant.t0 == self.t0, "unreleased end");
+        ensure!(self.observed.as_deref() == Some(grant.release()) && grant.t0 == self.t0, "unreleased end");
         let mut doc = json!({"run": self.run, "role": self.role, "at": (self.clock)(), "released": true,
             "generated": generated});
         if let Some(t) = through { doc["through_us"] = json!(t); }
@@ -376,13 +508,13 @@ mod tests {
     #[test]
     fn ready_window() {
         let d = dir();
-        let p = participant(&d, "v0");
+        let mut p = participant(&d, "v0");
         let g = BTreeMap::from([("0/session".to_string(), 3u64), ("clock".to_string(), 1)]);
         set(T0 - 1_999_999);
-        assert!(p.ready(&g, &[GRANT]).is_err());
+        assert_eq!(p.ready(&g, &[GRANT]).unwrap(), None, "late ready is ordinary: no document");
         set(T0 - 2_000_000);
         assert!(p.ready(&g, &[[16384, 16384, 16384, 100]]).is_err());
-        let sha = p.ready(&g, &[GRANT]).unwrap();
+        let sha = p.ready(&g, &[GRANT]).unwrap().unwrap();
         let raw = std::fs::read(d.join("v0.ready")).unwrap();
         assert_eq!(sha, sha256(&raw));
         // Same digest as i1.common.encode of the same document in Python.
@@ -393,6 +525,7 @@ mod tests {
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 
+    /// The launcher's exclusive exposure: stage, then hard-link the publication.
     fn publish(d: &Path, at: u64, tamper: bool) -> String {
         let mut refs = BTreeMap::new();
         for r in ["relay", "v0"] { refs.insert(r, sha256(&std::fs::read(d.join(format!("{r}.ready"))).unwrap())); }
@@ -400,19 +533,24 @@ mod tests {
             "ready": refs, "at": at, "quota": {"checked": true}});
         let id = sha256(&encode(&doc).unwrap());
         doc["id"] = json!(if tamper { "00".repeat(32) } else { id.clone() });
-        std::fs::write(d.join("release.json"), encode(&doc).unwrap()).unwrap();
+        std::fs::write(d.join("release.staged"), encode(&doc).unwrap()).unwrap();
+        std::fs::hard_link(d.join("release.staged"), d.join("release.json")).unwrap();
         id
+    }
+    fn withhold(d: &Path, at: u64) {
+        let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": at});
+        std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
     }
 
     #[test]
     fn observe_release() {
         let d = dir();
         let mut v0 = participant(&d, "v0");
-        let relay = participant(&d, "relay");
+        let mut relay = participant(&d, "relay");
         set(T0 - 3_000_000);
         let g = BTreeMap::from([("clock".to_string(), 1u64)]);
-        v0.ready(&g, &[GRANT]).unwrap();
-        relay.ready(&g, &[GRANT]).unwrap();
+        v0.ready(&g, &[GRANT]).unwrap().unwrap();
+        relay.ready(&g, &[GRANT]).unwrap().unwrap();
         assert!(matches!(v0.poll().unwrap(), Poll::Pending));
         let id = publish(&d, T0 - 1_000_000, false);
         set(T0 - 250_000 + 1);
@@ -421,7 +559,11 @@ mod tests {
         let Poll::Released(grant) = v0.poll().unwrap() else { panic!("release") };
         assert_eq!(grant.release(), id);
         assert!(!grant.due(T0 - 1) && grant.due(T0));
+        let live = || Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT]));
+        assert!(v0.start(&grant, live).is_err(), "production start before t0");
         assert!(v0.close_generator("withheld").is_err());
+        set(T0);
+        assert_eq!(v0.start(&grant, live).unwrap(), Start::Go);
         v0.end(&grant, 0, None).unwrap();
         let seen = std::fs::read(d.join("v0.observed")).unwrap();
         assert_eq!(seen, encode(&json!({"at": T0 - 250_000, "release": id})).unwrap());
@@ -433,11 +575,11 @@ mod tests {
         for (at, tamper) in [(T0 - 1_500_001, false), (T0 - 999_999, false), (T0 - 1_200_000, true)] {
             let d = dir();
             let mut v0 = participant(&d, "v0");
-            let relay = participant(&d, "relay");
+            let mut relay = participant(&d, "relay");
             set(T0 - 3_000_000);
             let g = BTreeMap::from([("clock".to_string(), 1u64)]);
-            v0.ready(&g, &[GRANT]).unwrap();
-            relay.ready(&g, &[GRANT]).unwrap();
+            v0.ready(&g, &[GRANT]).unwrap().unwrap();
+            relay.ready(&g, &[GRANT]).unwrap().unwrap();
             publish(&d, at, tamper);
             set(T0 - 500_000);
             assert!(v0.poll().is_err(), "{at} {tamper}");
@@ -450,11 +592,11 @@ mod tests {
     fn reject_stale_ready() {
         let d = dir();
         let mut v0 = participant(&d, "v0");
-        let relay = participant(&d, "relay");
+        let mut relay = participant(&d, "relay");
         set(T0 - 3_000_000);
         let g = BTreeMap::from([("clock".to_string(), 1u64)]);
-        v0.ready(&g, &[GRANT]).unwrap();
-        relay.ready(&g, &[GRANT]).unwrap();
+        v0.ready(&g, &[GRANT]).unwrap().unwrap();
+        relay.ready(&g, &[GRANT]).unwrap().unwrap();
         publish(&d, T0 - 1_200_000, false);
         // A ready document replaced after publication no longer matches the release.
         let mut doc: Value = serde_json::from_slice(&std::fs::read(d.join("relay.ready")).unwrap()).unwrap();
@@ -468,43 +610,96 @@ mod tests {
 
     #[test]
     fn withheld_zero_production() {
+        // Another run's withholding is refused.
         let d = dir();
         let mut v0 = participant(&d, "v0");
         set(T0 - 1_900_000);
-        let mut w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_900_000});
+        let mut w = json!({"run": "00000000000000a2", "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_900_000});
+        std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+        assert!(v0.poll().is_err());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        let d = dir();
+        let mut v0 = participant(&d, "v0");
+        w["run"] = json!(RUN);
         std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
         assert!(matches!(v0.poll().unwrap(), Poll::Withheld));
         assert!(v0.close_generator("crashed").is_err());
         v0.close_generator("withheld").unwrap();
         let closed: Value = serde_json::from_slice(&std::fs::read(d.join("v0.closed")).unwrap()).unwrap();
         assert_eq!((closed["generated"].as_u64(), closed["released"].as_bool()), (Some(0), Some(false)));
-        w["run"] = json!("00000000000000a2");
-        std::fs::remove_file(d.join("withheld")).unwrap();
-        std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
-        assert!(v0.poll().is_err());
+        assert!(v0.poll().is_err(), "no observation after a withholding");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 
+    /// F3: no grant without this participant's own ready, a staged single
+    /// publication and a consistent terminal state.
+    #[test]
+    fn poll_requires_local_ready() {
+        for which in ["fresh_instance", "empty", "replaced", "no_staged", "different_inode", "closed", "withheld", "both_after_poll", "control"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let mut p = participant(&d, "v0");
+            let g = BTreeMap::from([("0/session".into(), 7)]);
+            if which == "empty" {
+                for r in ["relay", "v0"] { std::fs::write(d.join(format!("{r}.ready")), b"{}\n").unwrap(); }
+            } else {
+                participant(&d, "relay").ready(&g, &[GRANT]).unwrap().unwrap();
+                p.ready(&g, &[GRANT]).unwrap().unwrap();
+                if which == "fresh_instance" { p = participant(&d, "v0"); }
+                if which == "replaced" {
+                    // Another document under this role's name: not the ready it wrote.
+                    let mut doc: Value = serde_json::from_slice(&std::fs::read(d.join("v0.ready")).unwrap()).unwrap();
+                    doc["generations"]["0/session"] = json!(8);
+                    std::fs::remove_file(d.join("v0.ready")).unwrap();
+                    std::fs::write(d.join("v0.ready"), encode(&doc).unwrap()).unwrap();
+                }
+            }
+            if which == "closed" { p.close_generator("setup").unwrap(); }
+            if which == "withheld" { withhold(&d, clock()); }
+            if which == "both_after_poll" {
+                withhold(&d, clock());
+                assert!(matches!(p.poll().unwrap(), Poll::Withheld));
+                std::fs::remove_file(d.join("withheld")).unwrap();
+            }
+            publish(&d, T0 - 1_000_000, false);
+            if which == "no_staged" { std::fs::remove_file(d.join("release.staged")).unwrap(); }
+            if which == "different_inode" {
+                let raw = std::fs::read(d.join("release.staged")).unwrap();
+                std::fs::remove_file(d.join("release.staged")).unwrap();
+                std::fs::write(d.join("release.staged"), raw).unwrap();
+            }
+            set(T0 - 900_000);
+            let issued = matches!(p.poll(), Ok(Poll::Released(_)));
+            assert_eq!(issued, which == "control", "grant for {which}");
+            assert_eq!(d.join("v0.observed").exists(), which == "control", "observation for {which}");
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+    }
+
     // ---- stage driver (`run`) over fake stages, with a shared clock the
-    // launcher thread advances. One test: the clock is process-global.
+    // launcher thread advances. Tests on this clock hold SERIAL.
     static CLK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn serial() -> std::sync::MutexGuard<'static, ()> { SERIAL.lock().unwrap_or_else(|e| e.into_inner()) }
     fn aclock() -> u64 { CLK.load(std::sync::atomic::Ordering::SeqCst) }
     fn aset(t: u64) { CLK.store(t, std::sync::atomic::Ordering::SeqCst) }
 
     #[derive(Default)]
-    struct Fake { calls: Vec<String>, setup: Option<Option<&'static str>>, arm: Option<Option<&'static str>> }
+    struct Fake { calls: Vec<String>, setup: Option<Option<&'static str>>, arm: Option<Option<&'static str>>, defect: bool }
     impl Stages for Fake {
         fn setup(&mut self, _: &Participant) -> std::result::Result<(), Refusal> {
             self.calls.push("setup".into());
             match self.setup { Some(cause) => Err((cause, anyhow::anyhow!("refused"))), None => Ok(()) }
         }
-        fn arm(&mut self, dir: &Path) -> std::result::Result<(BTreeMap<String, u64>, Vec<[u64; 4]>), Refusal> {
+        fn arm(&mut self, dir: &Path) -> std::result::Result<(), Refusal> {
             self.calls.push("arm".into());
             assert!(!dir.join("v0.ready").exists());
-            match self.arm {
-                Some(cause) => Err((cause, anyhow::anyhow!("no readback"))),
-                None => Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT])),
-            }
+            match self.arm { Some(cause) => Err((cause, anyhow::anyhow!("not armed"))), None => Ok(()) }
+        }
+        fn readback(&mut self) -> std::result::Result<Readback, Unready> {
+            self.calls.push("readback".into());
+            if self.defect { return Err(Unready::Defect(anyhow::anyhow!("no readback"))); }
+            Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT]))
         }
         fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)> {
             assert!(grant.due(aclock()) && aclock() >= T0, "produce before t0");
@@ -526,8 +721,7 @@ mod tests {
             }
             if !d.join("v0.ready").exists() && !publish_it {
                 aset(T0 - 1_900_000);
-                let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_900_000});
-                std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+                withhold(&d, T0 - 1_900_000);
                 return;
             }
             if !d.join("v0.ready").exists() { return; }
@@ -539,8 +733,7 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(50)); aset(T0); // t0 arrives well after the observation
             } else {
-                let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_000_000});
-                std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+                withhold(&d, T0 - 1_000_000);
             }
         })
     }
@@ -550,10 +743,10 @@ mod tests {
         let mut a = base();
         a[2] = "relay".into();
         a[9] = "6".into();
-        let relay = Participant::new(&Descriptor::parse(&a, T0 - LEAD, &["relay", "v0"]).unwrap(),
+        let mut relay = Participant::new(&Descriptor::parse(&a, T0 - LEAD, &["relay", "v0"]).unwrap(),
             vec!["relay".into(), "v0".into()], &d, aclock).unwrap();
         aset(T0 - 3_000_000);
-        relay.ready(&BTreeMap::from([("clock".to_string(), 1u64)]), &[GRANT]).unwrap();
+        relay.ready(&BTreeMap::from([("clock".to_string(), 1u64)]), &[GRANT]).unwrap().unwrap();
         let desc = Descriptor::parse(&base(), T0 - LEAD, &["relay", "v0"]).unwrap();
         let mut v0 = Participant::new(&desc, vec!["relay".into(), "v0".into()], &d, aclock).unwrap();
         aset(ready_at);
@@ -566,21 +759,24 @@ mod tests {
 
     #[test]
     fn stage_driver() {
-        // Released: setup, arm, ready, observe, generation only when due, end, finish.
+        let _serial = serial();
+        // Released: setup, arm, readback, ready, observe, generation only when due and live, end, finish.
         let (r, calls, d) = driven(Fake::default(), true, T0 - 3_000_000);
-        r.unwrap();
+        assert!(r.is_ok(), "released run: {r:?}");
         let id = load(&d.join("release.json"))["id"].as_str().unwrap().to_string();
-        assert_eq!(calls, vec!["setup".to_string(), "arm".into(), format!("produce {}", &id[..8]), "finish true".into()]);
+        assert_eq!(calls, vec!["setup".to_string(), "arm".into(), "readback".into(), "readback".into(),
+            format!("produce {}", &id[..8]), "finish true".into()]);
         let end = load(&d.join("v0.end"));
         assert_eq!((end["generated"].as_u64(), end["through_us"].as_u64(), end["released"].as_bool()),
             (Some(5), Some(T0 + 1), Some(true)));
         assert!(!d.join("v0.closed").exists());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
 
-        // Withheld after ready: no grant, no production, zero-production seal.
+        // Withheld after ready: no grant, no production, zero-production seal after the finish.
         let (r, calls, d) = driven(Fake::default(), false, T0 - 3_000_000);
         r.unwrap();
-        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        assert_eq!(calls, ["setup", "arm", "readback", "finish false"]);
+        assert!(d.join("v0.closed").exists(), "zero-production seal on a withholding");
         let closed = load(&d.join("v0.closed"));
         assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")));
         assert!(!d.join("v0.observed").exists() && !d.join("v0.end").exists());
@@ -594,20 +790,173 @@ mod tests {
         assert!(!d.join("v0.ready").exists());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
 
-        // A defect (missing readback) is unsealed and never ready.
-        let (r, calls, d) = driven(Fake { arm: Some(None), ..Fake::default() }, false, T0 - 3_000_000);
+        // A setup defect is unsealed.
+        let (r, calls, d) = driven(Fake { setup: Some(None), ..Fake::default() }, false, T0 - 3_000_000);
+        assert!(r.is_err(), "setup defect returned success");
+        assert_eq!(calls, ["setup", "finish false"]);
+        assert!(!d.join("v0.closed").exists(), "defect sealed as an ordinary cause");
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // A defect (no readback) is unsealed and never ready.
+        let (r, calls, d) = driven(Fake { defect: true, ..Fake::default() }, false, T0 - 3_000_000);
         assert!(r.is_err());
-        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        assert_eq!(calls, ["setup", "arm", "readback", "finish false"]);
         assert!(!d.join("v0.ready").exists() && !d.join("v0.closed").exists());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
 
         // Late ready: refused by the protocol, closed only by the withholding.
         let (r, calls, d) = driven(Fake::default(), false, T0 - 1_999_999);
         r.unwrap();
-        assert_eq!(calls, ["setup", "arm", "finish false"]);
+        assert_eq!(calls, ["setup", "arm", "readback", "finish false"]);
         assert!(!d.join("v0.ready").exists());
         assert_eq!(load(&d.join("v0.closed"))["cause"], "withheld");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+    }
+
+    /// Stages over a real wiring `Link`: arm and readback are the interlock's own.
+    struct Check { which: &'static str, link: std::sync::Arc<moq_transport::session::wiring::Link>, produced: usize, finished: usize }
+    impl Stages for Check {
+        fn setup(&mut self, _: &Participant) -> std::result::Result<(), Refusal> {
+            match self.which {
+                "bind" | "finish_fails" => Err((Some("bind"), anyhow::anyhow!("ordinary bind"))),
+                "panic" => panic!("synthetic setup panic"),
+                _ => Ok(()),
+            }
+        }
+        fn arm(&mut self, d: &Path) -> std::result::Result<(), Refusal> {
+            self.link.arm_release(d, 7).map_err(|e| (None, anyhow::anyhow!(e))).inspect(|_| if self.which == "pre_revoke" { self.link.revoke("setup") })
+        }
+        fn readback(&mut self) -> std::result::Result<Readback, Unready> {
+            if !self.link.live() || self.which == "unlive_no_record" { return Err(Unready::Unlive(anyhow::anyhow!("revoked"))); }
+            let (_, key, generation) = self.link.release_readback().map_err(|e| Unready::Defect(anyhow::anyhow!(e)))?;
+            let generation = if self.which == "zero_generation" { 0 } else { generation };
+            let changed = if self.which == "generation_change" && aclock() >= T0 { 8 } else { generation };
+            Ok((BTreeMap::from([(key, changed), ("clock".into(), 1)]), vec![GRANT]))
+        }
+        fn produce(&mut self, g: &Grant) -> Result<(u64, Option<u64>)> {
+            assert!(g.due(aclock()));
+            self.produced += 1;
+            Ok((1, Some(aclock())))
+        }
+        fn finish(&mut self, _: bool) -> Result<()> {
+            self.finished += 1;
+            if self.which == "finish_fails" { bail!("synthetic finish failure") }
+            Ok(())
+        }
+    }
+    fn check(d: &Path, which: &'static str) -> (Participant, Check) {
+        let mut p = participant(d, "v0");
+        p.clock = aclock;
+        let link = moq_transport::session::wiring::Observer::new(0xa1, aclock, std::sync::Arc::new(|_| {}))
+            .link(false, Some(0), "127.0.0.1:1".parse().unwrap(), T0 + 4_000_000).unwrap();
+        (p, Check { which, link, produced: 0, finished: 0 })
+    }
+    fn waiter(path: PathBuf) {
+        let limit = std::time::Instant::now() + Duration::from_secs(3);
+        while !path.exists() { assert!(std::time::Instant::now() < limit, "waiting for {path:?}"); std::thread::sleep(Duration::from_millis(1)) }
+    }
+
+    /// F1: an ordinary refusal whose finish fails is a defect: no ordinary seal.
+    #[test]
+    fn refusal_finish_failure() {
+        let _serial = serial();
+        aset(T0 - 3_000_000);
+        let d = dir();
+        let (mut p, mut s) = check(&d, "finish_fails");
+        let r = run(&mut p, &mut s);
+        assert!(r.is_err(), "ordinary refusal with a failed finish returned success");
+        let text = format!("{:#}", r.as_ref().unwrap_err());
+        assert!(text.contains("synthetic finish failure") && text.contains("ordinary bind"), "both errors: {text}");
+        assert!(!d.join("v0.closed").exists(), "ordinary seal after a failed finish");
+        assert_eq!(s.finished, 1);
+        // Control: the same refusal with a clean finish is sealed with its cause.
+        let d = dir();
+        let (mut p, mut s) = check(&d, "bind");
+        run(&mut p, &mut s).unwrap();
+        assert_eq!(load(&d.join("v0.closed"))["cause"], "bind");
+    }
+
+    /// F10: a terminal write failure or a setup panic still finishes exactly once, and is never ordinary.
+    #[test]
+    fn terminal_failures_finish() {
+        let _serial = serial();
+        for which in ["withheld_io", "panic"] {
+            aset(T0 - 3_000_000);
+            let d = dir();
+            let (mut p, mut s) = check(&d, if which == "panic" { "panic" } else { "ok" });
+            if which == "withheld_io" {
+                withhold(&d, aclock());
+                std::fs::create_dir(d.join("v0.closed")).unwrap();
+            }
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut p, &mut s)));
+            assert_eq!(s.finished, 1, "finish once after {which}");
+            assert!(matches!(r, Ok(Err(_))), "{which}: an error, not a panic or success");
+            assert_eq!(s.produced, 0);
+        }
+    }
+
+    /// F14: a ready defect is never a successful withholding.
+    #[test]
+    fn ready_defect_not_withheld() {
+        let _serial = serial();
+        aset(T0 - 3_000_000);
+        let d = dir();
+        let (mut p, mut s) = check(&d, "zero_generation");
+        withhold(&d, aclock());
+        let r = run(&mut p, &mut s);
+        assert!(r.is_err() && !d.join("v0.closed").exists(), "ready defect sealed as withheld: {r:?}");
+        assert!(!d.join("v0.ready").exists());
+        // Control: a late but sound participant is closed by the withholding.
+        aset(T0 - 1_500_000);
+        let d = dir();
+        let (mut p, mut s) = check(&d, "ok");
+        withhold(&d, aclock());
+        run(&mut p, &mut s).unwrap();
+        assert_eq!(load(&d.join("v0.closed"))["cause"], "withheld");
+    }
+
+    /// F2: revocation, generation change or withholding after the observation stops production.
+    #[test]
+    fn production_start_recheck() {
+        let _serial = serial();
+        for which in ["control", "post_revoke", "foreign_revoke", "generation_change", "withhold_after_observe", "end_error"] {
+            let d = dir();
+            let (mut p, mut s) = check(&d, which);
+            set(T0 - 3_000_000);
+            aset(clock());
+            participant(&d, "relay").ready(&BTreeMap::from([("0/session".into(), 11)]), &[GRANT]).unwrap().unwrap();
+            if which == "end_error" { std::fs::create_dir(d.join("v0.end")).unwrap(); }
+            let q = d.clone();
+            let link = s.link.clone();
+            let other = std::thread::spawn(move || {
+                waiter(q.join("v0.ready"));
+                aset(T0 - 1_000_000);
+                publish(&q, aclock(), false);
+                waiter(q.join("v0.observed"));
+                aset(T0 - 500_000);
+                if which == "post_revoke" {
+                    link.revoke("end");
+                    assert_eq!(load(&q.join("v0.revoked"))["post"], true);
+                }
+                if which == "foreign_revoke" {
+                    // A revocation record naming a generation this role never readied.
+                    let doc = json!({"at": aclock(), "binding": "0/session", "generation": 9, "post": true});
+                    std::fs::write(q.join("v0.revoked"), encode(&doc).unwrap()).unwrap();
+                }
+                if which == "withhold_after_observe" { withhold(&q, aclock()); }
+                aset(T0);
+            });
+            let r = run(&mut p, &mut s);
+            other.join().unwrap();
+            let produced = if which == "control" || which == "end_error" { 1 } else { 0 };
+            assert_eq!(s.produced, produced, "production for {which}");
+            assert_eq!(s.finished, 1, "finish for {which}");
+            assert_eq!(r.is_ok(), matches!(which, "control" | "post_revoke"), "{which}: {r:?}");
+            if which != "end_error" {
+                let end = load(&d.join("v0.end"));
+                assert_eq!((end["generated"].as_u64(), end["released"].as_bool()), (Some(produced as u64), Some(true)), "{which}");
+            }
+        }
     }
 
     fn load(p: &Path) -> Value { serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap() }
@@ -659,4 +1008,89 @@ mod tests {
         assert!(w2.contains("pub use crate::release::Grant as Release;") && !w2.contains("enum Release")
             && !w2.contains("struct Release"), "W2 release grant");
     }
+
+
+    /// `ready`: ordinary late (an existing withholding or this role's
+    /// revocation) versus defects (a publication before ready, a second ready).
+    #[test]
+    fn ready_ordinary_and_defects() {
+        let g = BTreeMap::from([("0/session".to_string(), 3u64)]);
+        for which in ["withheld", "revoked", "published", "twice"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let mut p = participant(&d, "v0");
+            match which {
+                "withheld" => withhold(&d, clock()),
+                "revoked" => std::fs::write(d.join("v0.revoked"), encode(&json!({"at": 1, "binding": "0/session",
+                    "generation": 3, "post": false})).unwrap()).unwrap(),
+                "published" => std::fs::write(d.join("release.json"), b"{}\n").unwrap(),
+                _ => { p.ready(&g, &[GRANT]).unwrap().unwrap(); }
+            }
+            let r = p.ready(&g, &[GRANT]);
+            match which {
+                "withheld" | "revoked" => assert_eq!(r.unwrap(), None, "ordinary late for {which}"),
+                _ => assert!(r.is_err(), "ready defect accepted for {which}"),
+            }
+            if which != "twice" { assert!(!d.join("v0.ready").exists(), "ready document for {which}"); }
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+    }
+
+    /// F2: at production start, a replaced publication or a failed live readback refuses.
+    #[test]
+    fn start_refusals() {
+        for which in ["replaced", "unlive", "defect"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let mut v0 = participant(&d, "v0");
+            let g = BTreeMap::from([("clock".to_string(), 1u64)]);
+            v0.ready(&g, &[GRANT]).unwrap().unwrap();
+            participant(&d, "relay").ready(&g, &[GRANT]).unwrap().unwrap();
+            publish(&d, T0 - 1_000_000, false);
+            set(T0 - 900_000);
+            let Poll::Released(grant) = v0.poll().unwrap() else { panic!("release") };
+            set(T0);
+            if which == "replaced" {
+                let mut doc = load(&d.join("release.json"));
+                doc["id"] = json!("11".repeat(32));
+                std::fs::remove_file(d.join("release.json")).unwrap();
+                std::fs::write(d.join("release.json"), encode(&doc).unwrap()).unwrap();
+            }
+            let r = v0.start(&grant, || match which {
+                "unlive" => Err(Unready::Unlive(anyhow::anyhow!("revoked"))),
+                "defect" => Err(Unready::Defect(anyhow::anyhow!("io ended"))),
+                _ => Ok((g.clone(), vec![GRANT])),
+            });
+            assert!(r.is_err(), "production start for {which}: {r:?}");
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+    }
+
+    /// Before ready, a binding that is no longer live is ordinary only with
+    /// this role's recorded revocation (then closed by the withholding).
+    #[test]
+    fn unlive_before_ready() {
+        let _serial = serial();
+        for which in ["pre_revoke", "unlive_no_record"] {
+            aset(T0 - 3_000_000);
+            let d = dir();
+            let (mut p, mut s) = check(&d, which);
+            withhold(&d, aclock());
+            let r = run(&mut p, &mut s);
+            assert!(!d.join("v0.ready").exists());
+            if which == "pre_revoke" {
+                assert!(r.is_ok(), "revoked before ready is an ordinary late participant: {r:?}");
+                assert_eq!(load(&d.join("v0.closed"))["cause"], "withheld");
+            } else {
+                assert!(r.is_err() && !d.join("v0.closed").exists(), "unlive without a record sealed as ordinary");
+            }
+        }
+    }
+}
+
+// Appended after the tests so that registered sites keep their lines.
+impl Participant {
+    /// `revocation` under the common lock: a revoking session holds the lock
+    /// until its record is complete.
+    pub fn revocation_locked(&self) -> Result<Option<bool>> { self.locked(|| self.revocation()) }
 }

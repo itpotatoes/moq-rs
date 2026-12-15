@@ -97,6 +97,7 @@ async fn all_arms()->Result<()>{
         }
         assert_eq!(head.legs[0].leases.len(),33);
         assert_eq!(count(&logs[0],"sub_readback"),4);
+        readback_golden(arm,head,clients)?;
         if reentry && std::env::var_os("I2_TEST_PRODUCTION").is_some(){
             // Poll all five production entries with a common synthetic
             // clock. Advance only after each FIFO and writer cohort drains.
@@ -192,11 +193,14 @@ async fn all_arms()->Result<()>{
         wait(&logs[0],"ReportCommit",3).await;
         let source=&clients[0];
         let tracks=source.source.as_ref().unwrap();
+        assert_eq!(source.generated(),(0,None),"no generation before production");
         for (tier,length) in [(0,wire::tick_len(0)),(1,36)]{
             let stamp=clock();
             source.plan.generation(&source.sink,None,if tier==0{"tick"}else{"picture"},0,stamp);
             media::emit(tracks,wire::Media{tier,index:0,length,t0:T},stamp)?;
         }
+        assert_eq!(source.generated(),(2,Some(clock())),"generated count and last generation time");
+        assert_eq!(head.generated(),(0,None),"the relay generates no media");
         wait(&logs[0],"Join",3).await;
         wait(&logs[0],"GateInput",3).await;
         for (i,log) in logs[2..].iter().enumerate(){
@@ -356,7 +360,7 @@ fn inclusive_catalogue_latch() -> Result<()>{
     });
     let mut frames=[[[0usize,0];16];15]; for row in &mut frames{row[..4].fill([8,2]);}
     let p=checked(d::Plan::new(RUN,T,"b".repeat(64),d::Fixture::Comparison,Some(d::Arm::Sub),&frames,0))?;
-    let capture:d::Sink=Arc::new(Capture{clock,role:"relay".into(),emit:sink.clone(),records:0.into(),order:0.into()});
+    let capture:d::Sink=Arc::new(Capture{clock,role:"relay".into(),emit:sink.clone(),records:0.into(),order:0.into(),made:Default::default()});
     let observer=Observer::new(RUN,clock,sink);
     let l=observer.link(true,Some(0),"127.0.0.1:47805".parse().unwrap(),p.drain())?;
     l.prepare_i2(&p,Some(Start::LargestObject))?;
@@ -405,3 +409,87 @@ fn selector_probe(log:&Rows,arm:d::Arm,p:&d::Plan)->Result<Option<(Rows,Vec<Valu
 
 #[cfg(all(debug_assertions,feature="i2-offline"))]
 mod joined;
+
+/// `i2.entry.release.keys(slot, role)` for every comparison arm (Step V1):
+/// (key count, sessions, first 16 hex of SHA-256 of the compact sorted JSON
+/// list), from `tmp_w8rs/keys_golden2.py`. Arm-independent except SUB.
+fn golden(arm:d::Arm,role:&str)->(usize,usize,&'static str){
+    match (arm==d::Arm::Sub,role){
+        (false,"relay")=>(148,4,"05f976ca9da930eb"),(true,"relay")=>(124,4,"b6a8fcd2eaa102d1"),
+        (_,"shared")=>(39,1,"980aae9adfa97eb1"),
+        (false,"v0")=>(40,1,"3106259bb8da3f51"),(true,"v0")=>(17,1,"28ccf183b9e8c0f4"),
+        (_,"v1")=>(40,1,"bd10cc97abbe7ac5"),(_,"v2")=>(40,1,"ba93c350294cb7b9"),
+        _=>panic!("role"),
+    }
+}
+fn external()->BTreeMap<String,u64>{BTreeMap::from([("clock".into(),11),("recorder".into(),12),("resource".into(),13)])}
+/// W8 readback accessor: armed live generations for exactly the Python keys.
+fn readback_golden(arm:d::Arm,head:&Role,clients:&[Role])->Result<()>{
+    let dir=std::env::temp_dir().join(format!("w8-readback-{}",uuid::Uuid::new_v4()));
+    fs::create_dir(&dir)?;
+    for (i,owner) in std::iter::once(head).chain(clients).enumerate(){
+        assert!(matches!(owner.readback(&external()),Err(Unready::Defect(_))),"unarmed readback");
+        let generation=0x5eed_0000+i as u64;
+        owner.arm_interlock(&dir,generation)?;
+        let Ok((keys,grants))=owner.readback(&external()) else{panic!("live readback {}",owner.role)};
+        let names:Vec<&String>=keys.keys().collect();
+        let digest=format!("{:x}",Sha256::digest(serde_json::to_vec(&names)?));
+        let (n,sessions,sha)=golden(arm,owner.role);
+        assert_eq!((keys.len(),grants.len(),&digest[..16]),(n,sessions,sha),"{arm:?} {} keys",owner.role);
+        assert!(grants.iter().all(|g|*g==[16384;4]),"read-back grants");
+        for (k,v) in &keys{
+            let want=match k.as_str(){"clock"=>11,"recorder"=>12,"resource"=>13,_=>generation};
+            assert_eq!(*v,want,"{k}");
+        }
+        let mut short=external();
+        short.remove("recorder");
+        assert!(matches!(owner.readback(&short),Err(Unready::Defect(_))),"binding generations");
+    }
+    // The directory stays: a later revocation of an armed leg records there.
+    Ok(())
+}
+
+/// W8 readback accessor on the one-session pressure pair: the Python key set,
+/// then a revoked session reads back as `Unlive`, never as a generation.
+#[tokio::test]
+async fn readback_unlive()->Result<()>{
+    let (cert,key)=disposable()?;
+    let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
+    TIME.set(T-100_000);
+    let mut owners=vec![];
+    for role in ["relay","v0"]{
+        let mut projection=json!({"schema":"mv.i2.1","kind":"pressure.v1","role":role,"run":format!("{RUN:016x}"),
+            "pictures":120,"clock":"CLOCK_MONOTONIC","t0_us":T,"phase":0,"transport":{"max_request_id":100}});
+        if role=="v0"{projection["dynamic"]=json!(false);projection["report_id"]=json!(66);}
+        owners.push(Role::prepare(&projection,"d".repeat(64),role,None,Arc::new(|_|{}),clock,None)?);
+    }
+    let [relay,v0]=&mut owners[..] else{panic!("pair")};
+    let no_log:Sink=Arc::new(|_|{});
+    let (server,_s)=network::endpoint(&plan("relay"),&key.as_raw_fd().to_string(),Path::new(&path),&no_log)?;
+    let mut server=server.server.context("listener")?;
+    let addr=server.local_addr()?;
+    let url=format!("https://{addr}/").parse()?;
+    let (endpoint,_c)=network::endpoint(&plan("v0"),"-1",Path::new(&path),&no_log)?;
+    let peer=endpoint.client.local_addr()?;
+    let (a,b)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
+    tokio::time::timeout(Duration::from_secs(4),async{
+        tokio::try_join!(v0.paired(a?.0,Some(0),addr),relay.paired(b.context("peer")?.0,Some(0),peer))
+    }).await.context("paired setup")??;
+    let dir=std::env::temp_dir().join(format!("w8-unlive-{}",uuid::Uuid::new_v4()));
+    fs::create_dir(&dir)?;
+    for (owner,generation) in [(&*relay,21u64),(&*v0,23)]{
+        owner.arm_interlock(&dir,generation)?;
+        let Ok((keys,grants))=owner.readback(&external()) else{panic!("pressure readback {}",owner.role)};
+        let names:Vec<&String>=keys.keys().collect();
+        let digest=format!("{:x}",Sha256::digest(serde_json::to_vec(&names)?));
+        // keys(PRESSURE, relay) == keys(PRESSURE, v0): 40 keys, one session.
+        assert_eq!((keys.len(),grants.len(),&digest[..16]),(40,1,"3106259bb8da3f51"),"{}",owner.role);
+        assert_eq!(keys["0/session"],generation);
+    }
+    v0.legs[0].link.revoke("end");
+    assert!(matches!(v0.readback(&external()),Err(Unready::Unlive(_))),"revoked session read back");
+    let revoked:Value=serde_json::from_slice(&fs::read(dir.join("v0.revoked"))?)?;
+    assert_eq!((revoked["binding"].as_str(),revoked["generation"].as_u64()),(Some("0/session"),Some(23)));
+    assert!(relay.readback(&external()).is_ok(),"the relay's own session stays live");
+    Ok(())
+}

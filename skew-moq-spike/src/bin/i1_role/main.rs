@@ -305,7 +305,7 @@ async fn withheld(dir:&Path,run:&str,sink:&Sink){
 fn main()->Result<()>{
     let start=now();
     let args:Vec<_>=std::env::args().collect();
-    if args.get(1).is_some_and(|a|a=="--i2"){return release::role_entry(&args,start,now,i2_glue::Wired::bind);}
+    if let Some(i2)=i2_glue::route(&args,start){return i2;}
     ensure!(args.len()==6,"usage: i1_role ROLE PROJECTION_FD SHA256 TLS_FD WATCHDOG_US");
     let role= ["shared","relay","v0","v1","v2"].into_iter().find(|s|*s==args[1]).context("role")?;
     let deadline=args[5].parse::<u64>()?;
@@ -374,9 +374,9 @@ mod release;
 mod i2_glue {
     use super::*;
     use super::integrated::{Endpoint as Owned,JournalOwner,Reservations,Role};
-    use super::release::{Descriptor,Grant,Participant,Refusal,Stages};
-    use moq_transport::session::wiring::sub::Start;
-    use std::path::PathBuf;
+    use super::release::{Descriptor,Grant,Participant,Readback,Refusal,Stages,Unready};
+    use moq_transport::session::{SessionError,wiring::sub::Start};
+    use std::{collections::BTreeSet,path::PathBuf};
 
     /// The native role budget is the launcher's W4 ledger charge, recorded
     /// before spawn as `<role>.reserved`. Nothing is charged here.
@@ -427,13 +427,52 @@ mod i2_glue {
         }
     }
 
-    pub struct Wired{
-        runtime:tokio::runtime::Runtime,journal:Option<Arc<JournalOwner>>,gauge:Gauge,role:Option<Role>,
-        endpoint:Option<(Owned,quic::Endpoint)>,config:Value,masks:Option<Vec<u16>>,
-        name:&'static str,tls:String,cut:Option<Fence>,drain:u64,
+    /// The `--i2` entry: the release driver over the W2 role owner. `None`
+    /// keeps the I1 command.
+    pub(crate) fn route(args:&[String],start:u64)->Option<Result<()>>{
+        args.get(1).is_some_and(|a|a=="--i2").then(||release::role_entry(args,start,now,Wired::bind))
     }
-    impl Wired{
-        /// Journal and role owner from the sealed projection. No socket yet.
+
+    /// What the stages need from the W2 role owner. `Role` is the production
+    /// owner; the seam lets the release sequence run offline on an inert owner.
+    pub(crate) trait Owner:Sized{
+        /// Open the endpoint and connect every planned session (relay: markers).
+        fn connect(w:&mut Wired<Self>,p:&Participant)->std::result::Result<(),Refusal>;
+        fn arm(&self,dir:&Path,generation:u64)->Result<()>;
+        fn readback(&self,external:&BTreeMap<String,u64>)->std::result::Result<Readback,Unready>;
+        fn produce(&mut self,rt:&tokio::runtime::Runtime,grant:&Grant,masks:Option<Vec<u16>>)->Result<()>;
+        fn generated(&self)->(u64,Option<u64>);
+        /// Released teardown, only after D.
+        fn finish(self,rt:&tokio::runtime::Runtime)->Result<()>;
+    }
+
+    pub struct Wired<O=Role>{
+        runtime:Option<tokio::runtime::Runtime>,journal:Option<Arc<JournalOwner>>,gauge:Gauge,owner:Option<O>,
+        endpoint:Option<(Owned,quic::Endpoint)>,config:Value,masks:Option<Vec<u16>>,name:&'static str,
+        tls:String,drain:u64,clock:fn()->u64,peers:BTreeMap<SocketAddr,String>,sessions:usize,
+        stamp:u64,resource:Option<u64>,dir:PathBuf,
+    }
+
+    /// The relay's planned peers: one per session, each a distinct planned
+    /// role. Malformed or incomplete rosters are defects, refused before any socket.
+    fn roster(name:&str,config:&Value)->Result<BTreeMap<SocketAddr,String>>{
+        let mut doc=config.clone();
+        if doc["profile"].is_null(){doc["profile"]=json!("direct");}
+        // The exact conversion `integrated::Endpoint::open` performs.
+        let plan:Plan=serde_json::from_value(doc).context("endpoint plan")?;
+        if name!="relay"{
+            ensure!(plan.peers.is_empty(),"client peers");
+            return Ok(plan.peers);
+        }
+        let expected=if config["kind"]=="pressure.v1"{vec![Some(0)]}else{vec![None,Some(0),Some(1),Some(2)]};
+        let mut seen=plan.peers.values().map(|r|viewer(r)).collect::<Result<Vec<_>>>()?;
+        seen.sort();
+        ensure!(seen==expected,"peer roster");
+        Ok(plan.peers)
+    }
+
+    impl Wired<Role>{
+        /// Every refusal here precedes the journal, the gauge and any socket.
         pub fn bind(d:&Descriptor,mut config:Value,dir:&Path)->Result<Self>{
             let name=["shared","relay","v0","v1","v2"].into_iter().find(|r|*r==d.role).context("role")?;
             // Lifecycle B needs the pinned barrier channel, which the descriptor does not carry.
@@ -447,90 +486,379 @@ mod i2_glue {
             let mut charges=Recorded{dir:dir.into()};
             let budget=charges.budget(name)?;
             let run=u64::from_str_radix(&d.run,16)?;
-            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,budget,&mut charges)?);
-            let gauge=Gauge::start(journal.clone(),dir.into(),name);
-            let role=Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None)?;
+            let pictures=config["pictures"].as_u64().context("pictures")?;
+            let drain=config["t0_us"].as_u64().context("t0")?.checked_add(pictures*1_000_000/30+3_000_000).context("drain")?;
+            let peers=roster(name,&config)?;
+            // The role owner's own projection checks, with a detached sink.
+            let detached:Sink=Arc::new(|_|{});
+            Role::prepare(&config,d.slot.clone(),name,start,detached,now,None)?;
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-            let drain=config["t0_us"].as_u64().context("t0")?+config["pictures"].as_u64().context("pictures")?*1_000_000/30+3_000_000;
-            Ok(Self{runtime,journal:Some(journal),gauge,role:Some(role),endpoint:None,config,masks,name,
-                tls:d.tls.to_string(),cut:None,drain})
+            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,budget,&mut charges)?);
+            let mut gauge=Gauge::start(journal.clone(),dir.into(),name);
+            match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None){
+                Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
+                    masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into()}),
+                Err(e)=>{
+                    gauge.end();
+                    let sealed=Arc::try_unwrap(journal).map_err(|_|anyhow!("journal still shared"))
+                        .and_then(|j|j.seal(now(),json!({}),"failed"));
+                    Err(e.context(format!("role preparation after the journal opened; seal {:?}",sealed.err())))
+                }
+            }
         }
+    }
+    impl<O:Owner> Wired<O>{
         fn port(&self,name:&str)->Result<u16>{
             Ok(u16::try_from(self.config["ports"][name].as_u64().context("port")?)?)
         }
+        fn runtime(&self)->Result<&tokio::runtime::Runtime>{self.runtime.as_ref().context("runtime")}
+        /// Binding-owned generations: the arm instant, the journal and the socket.
+        fn external(&self)->Result<BTreeMap<String,u64>>{
+            use std::os::unix::fs::MetadataExt;
+            let recorder=fs::metadata(self.dir.join(self.name))?.ino();
+            Ok(BTreeMap::from([("clock".into(),self.stamp),("recorder".into(),recorder),
+                ("resource".into(),self.resource.context("no endpoint")?)]))
+        }
     }
-    fn ordinary(cause:&'static str)->impl FnOnce(anyhow::Error)->Refusal{move|e|(Some(cause),e)}
-    impl Stages for Wired{
-        fn setup(&mut self,p:&Participant)->std::result::Result<(),Refusal>{
-            let sink=self.journal.as_ref().unwrap().sink();
+
+    /// An ordinary bind refusal is only a planned address in use; anything
+    /// else in opening (configuration, instrumentation, material) is a defect.
+    pub(crate) fn bind_cause(e:&anyhow::Error)->Option<&'static str>{
+        e.chain().any(|c|c.downcast_ref::<std::io::Error>().is_some_and(|io|io.kind()==std::io::ErrorKind::AddrInUse)).then_some("bind")
+    }
+    /// An ordinary handshake refusal is a failed connection or session with
+    /// the peer; local configuration and contract violations are defects.
+    pub(crate) fn handshake_cause(e:&anyhow::Error)->Option<&'static str>{
+        e.chain().any(|c|c.downcast_ref::<raw::ConnectionError>().is_some()
+            || matches!(c.downcast_ref::<SessionError>(),Some(SessionError::WebTransport(_)))).then_some("handshake")
+    }
+
+    impl Owner for Role{
+        fn connect(w:&mut Wired<Role>,p:&Participant)->std::result::Result<(),Refusal>{
+            let sink=w.journal.as_ref().context("journal").map_err(|e|(None,e))?.sink();
             let opened={
-                let _guard=self.runtime.enter();
-                Owned::open(&self.config,&self.tls,Path::new("loopback.pem"),sink)
+                let _guard=w.runtime().map_err(|e|(None,e))?.enter();
+                Owned::open(&w.config,&w.tls,Path::new("loopback.pem"),sink)
             };
-            let (owned,mut endpoint)=opened.map_err(ordinary("bind"))?;
-            let via=if self.name=="v0" && self.config["ports"].get("proxy").is_some(){"proxy"}else{"relay"};
-            let port=self.port(via).map_err(|e|(None,e))?;
-            let role=self.role.as_mut().unwrap();
-            if self.name=="relay"{
+            let (owned,endpoint)=opened.map_err(|e|(bind_cause(&e),e))?;
+            w.resource=Some(owned.resource().max(1));
+            // Owned from here on: `finish` disposes of it after any later refusal.
+            w.endpoint=Some((owned,endpoint));
+            let via=if w.name=="v0" && w.config["ports"].get("proxy").is_some(){"proxy"}else{"relay"};
+            let port=w.port(via).map_err(|e|(None,e))?;
+            let runtime=w.runtime.as_ref().context("runtime").map_err(|e|(None,e))?;
+            let role=w.owner.as_mut().context("role").map_err(|e|(None,e))?;
+            let (_,endpoint)=w.endpoint.as_mut().unwrap();
+            if w.name=="relay"{
                 p.mark("listen.ready").map_err(|e|(None,e))?;
-                let peers:BTreeMap<String,String>=serde_json::from_value(self.config["peers"].clone()).map_err(|e|(None,e.into()))?;
-                for _ in 0..peers.len(){
-                    let native=self.runtime.block_on(async{
-                        let server=endpoint.server.as_mut().context("listener")?;
-                        anyhow::Ok(server.accept_native().await.context("accept")?.0)
-                    }).map_err(ordinary("handshake"))?;
-                    let peer=peers.get(&native.remote_address().to_string()).cloned().context("unplanned peer").map_err(|e|(None,e))?;
+                let hub=w.peers.len()>1;
+                let mut seen=BTreeSet::new();
+                for _ in 0..w.peers.len(){
+                    let accepted=runtime.block_on(async{endpoint.server.as_mut()?.accept_native().await});
+                    // A failed peer handshake is retried by the listener; only a closed one returns.
+                    let native=accepted.context("listener closed").map_err(|e|(None,e))?.0;
+                    w.sessions+=1;
+                    let peer=w.peers.get(&native.remote_address()).cloned().context("unplanned peer").map_err(|e|(None,e))?;
                     let v=viewer(&peer).map_err(|e|(None,e))?;
-                    self.runtime.block_on(role.connect(native,v)).map_err(ordinary("handshake"))?;
+                    if !seen.insert(v){return Err((None,anyhow!("repeated connection {peer}")));}
+                    if hub && seen.len()==1 && v.is_some(){return Err((None,anyhow!("upstream first")));}
+                    runtime.block_on(role.connect(native,v)).map_err(|e|(handshake_cause(&e),e))?;
                     if v.is_none(){p.mark("upload.ready").map_err(|e|(None,e))?;}
                 }
             }else{
                 let addr:SocketAddr=(Ipv4Addr::LOCALHOST,port).into();
                 let url=format!("https://{addr}/").parse().map_err(|e:url::ParseError|(None,e.into()))?;
-                let native=self.runtime.block_on(endpoint.client.connect_native(&url,Some(addr)))
-                    .map_err(|e|(Some("handshake"),anyhow!(e)))?.0;
-                self.runtime.block_on(role.connect(native,viewer(self.name).map_err(|e|(None,e))?)).map_err(ordinary("handshake"))?;
+                let native=runtime.block_on(endpoint.client.connect_native(&url,Some(addr))).map_err(|e|(handshake_cause(&e),e))?.0;
+                w.sessions+=1;
+                let v=viewer(w.name).map_err(|e|(None,e))?;
+                runtime.block_on(role.connect(native,v)).map_err(|e|(handshake_cause(&e),e))?;
             }
-            self.endpoint=Some((owned,endpoint));
             Ok(())
         }
-        fn arm(&mut self,dir:&Path)->std::result::Result<(BTreeMap<String,u64>,Vec<[u64;4]>),Refusal>{
+        fn arm(&self,dir:&Path,generation:u64)->Result<()>{self.arm_interlock(dir,generation)}
+        fn readback(&self,external:&BTreeMap<String,u64>)->std::result::Result<Readback,Unready>{Role::readback(self,external)}
+        fn produce(&mut self,rt:&tokio::runtime::Runtime,grant:&Grant,masks:Option<Vec<u16>>)->Result<()>{
+            rt.block_on(Role::produce(self,grant,masks,|_,_|None))
+        }
+        fn generated(&self)->(u64,Option<u64>){Role::generated(self)}
+        fn finish(self,rt:&tokio::runtime::Runtime)->Result<()>{rt.block_on(Role::finish(self,async{}))}
+    }
+
+    impl<O:Owner> Stages for Wired<O>{
+        fn setup(&mut self,p:&Participant)->std::result::Result<(),Refusal>{O::connect(self,p)}
+        fn arm(&mut self,dir:&Path)->std::result::Result<(),Refusal>{
             let generation=(uuid::Uuid::new_v4().as_u64_pair().0>>1)|1;
-            self.role.as_ref().unwrap().arm_interlock(dir,generation).map_err(ordinary("setup"))?;
-            // Every ready key needs a live readback: each leg's Link::release_readback
-            // and the per-OK, namespace, writer and sink generations. integrated::Role
-            // exposes none of them, and W8 may not widen it (W2 owner change).
-            Err((None,anyhow!("integrated::Role has no live generation readback")))
+            self.stamp=(self.clock)().max(1);
+            let owner=self.owner.as_ref().context("role").map_err(|e|(None,e))?;
+            owner.arm(dir,generation).map_err(|e|{
+                // A protocol revocation before arming is an ordinary setup loss;
+                // any other arming failure is a defect.
+                let external=self.external().unwrap_or_default();
+                (matches!(owner.readback(&external),Err(Unready::Unlive(_))).then_some("setup"),e)
+            })
+        }
+        fn readback(&mut self)->std::result::Result<Readback,Unready>{
+            let external=self.external().map_err(Unready::Defect)?;
+            self.owner.as_ref().ok_or_else(||Unready::Defect(anyhow!("role")))?.readback(&external)
         }
         fn produce(&mut self,grant:&Grant)->Result<(u64,Option<u64>)>{
-            let role=self.role.as_mut().context("role")?;
-            self.runtime.block_on(role.produce(grant,self.masks.take(),|_,_|None))?;
-            // The generated count and through-time come from the role's own
-            // records, not from this binding; unproved here.
-            anyhow::bail!("production count readback not bound")
+            let masks=self.masks.take();
+            let runtime=self.runtime.as_ref().context("runtime")?;
+            let owner=self.owner.as_mut().context("role")?;
+            owner.produce(runtime,grant,masks)?;
+            Ok(owner.generated())
         }
-        fn finish(&mut self,_released:bool)->Result<()>{
+        fn finish(&mut self,released:bool)->Result<()>{
             let mut status=Ok(());
-            if let Some(role)=self.role.take(){
-                if self.endpoint.is_some(){
-                    let (owned,_)=self.endpoint.as_ref().unwrap();
-                    self.cut=Some(owned.cut());
-                    retain(&mut status,self.runtime.block_on(role.finish(async{})));
+            let mut cut=None;
+            if let (Some(owner),Some(runtime))=(self.owner.take(),self.runtime.as_ref()){
+                if released{
+                    // The role owner finishes only after D: keep its sessions until then.
+                    while (self.clock)()<=self.drain{std::thread::sleep(Duration::from_millis(2));}
+                    cut=self.endpoint.as_ref().map(|(owned,_)|owned.cut());
+                    retain(&mut status,owner.finish(runtime));
+                }else{
+                    // Zero production: nothing to settle. The runtime join below
+                    // cancels and joins every task the owner started.
+                    let _guard=runtime.enter();
+                    drop(owner);
                 }
             }
-            if let (Some((owned,endpoint)),Some(cut))=(self.endpoint.take(),self.cut.take()){
-                drop(endpoint);
-                retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,Path::new(".")));
+            let (owned,endpoint)=self.endpoint.take().unzip();
+            if let Some(runtime)=self.runtime.take(){
+                {let _guard=runtime.enter();drop(endpoint);}
+                // Join the runtime before any quiescence or disposal record.
+                runtime.shutdown_timeout(Duration::from_millis(500));
+            }
+            if let Some(owned)=owned{
+                let sink=self.journal.as_ref().map(|j|j.sink());
+                match (cut,sink){
+                    (Some(cut),_)=>retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,&self.dir)),
+                    (None,Some(sink))=>retain(&mut status,network::after_runtime(self.sessions,&sink)),
+                    (None,None)=>retain(&mut status,Err(anyhow!("no journal for disposal evidence"))),
+                }
             }
             self.gauge.end();
             if let Some(j)=self.journal.take(){
                 let ok=status.is_ok();
                 match Arc::try_unwrap(j){
-                    Ok(j)=>retain(&mut status,j.seal(now(),json!({}),if ok{"closed"}else{"failed"}).map(drop)),
+                    Ok(j)=>retain(&mut status,j.seal((self.clock)(),json!({}),if ok{"closed"}else{"failed"}).map(drop)),
                     Err(_)=>retain(&mut status,Err(anyhow!("journal still shared"))),
                 }
             }
             status
+        }
+    }
+
+    /// An inert binding over a real native journal: no socket, no session.
+    #[cfg(test)]
+    impl<O:Owner> Wired<O>{
+        pub(crate) fn offline(owner:O,dir:&Path,name:&'static str,clock:fn()->u64,drain:u64)->Result<Self>{
+            fs::write(dir.join(format!("{name}.reserved")),json!({"role":name,"budget_B":2u64<<20}).to_string())?;
+            let mut charges=Recorded{dir:dir.into()};
+            let budget=charges.budget(name)?;
+            let journal=Arc::new(JournalOwner::open(&dir.join(name),0xc1,name,budget,&mut charges)?);
+            let gauge=Gauge::start(journal.clone(),dir.into(),name);
+            let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build()?;
+            Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(owner),endpoint:None,config:json!({}),
+                masks:None,name,tls:"-1".into(),drain,clock,peers:BTreeMap::new(),sessions:0,stamp:0,resource:None,dir:dir.into()})
+        }
+    }
+
+    #[cfg(test)]
+    mod tests{
+        use super::*;
+        use super::super::release::{run,GRANT,VERSION,sha256,encode};
+        use std::sync::atomic::{AtomicU64,Ordering::SeqCst};
+        const RUN:&str="00000000000000c1";
+        const T0:u64=1_020_000_000;
+        const D:u64=T0+4_000_000;
+        static CLK:AtomicU64=AtomicU64::new(0);
+        static SERIAL:Mutex<()>=Mutex::new(());
+        fn clock()->u64{CLK.load(SeqCst)}
+        fn set(t:u64){CLK.store(t,SeqCst)}
+        fn fresh()->PathBuf{
+            let d=std::env::temp_dir().join(format!("w8-glue-{}",uuid::Uuid::new_v4())).join(RUN);
+            fs::create_dir_all(&d).unwrap();d
+        }
+        fn desc(role:&str,fixture:&str)->Descriptor{Descriptor{role:role.into(),run:RUN.into(),fixture:fixture.into(),t0:T0,
+            fd:5,projection:"a".repeat(64),manifest:"b".repeat(64),tls:if role=="relay"{6}else{-1},watchdog:T0+8_000_000,slot:"d".repeat(64)}}
+        fn config(peers:Value)->Value{json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":"relay","kind":"pressure.v1",
+            "t0_us":T0,"pictures":120,"ports":{"relay":0},"transport":{"max_request_id":100},"profile":"I1-pressure","peers":peers})}
+        fn reserve(d:&Path){fs::write(d.join("relay.reserved"),br#"{"role":"relay","budget_B":2097152}"#).unwrap();}
+        fn untouched(d:&Path)->bool{
+            std::thread::sleep(Duration::from_millis(150));
+            !d.join("relay").exists() && !d.join("relay.gauge").exists() && !d.join("relay.loss").exists()
+        }
+
+        /// F8: every refusal of the binding precedes the journal, the gauge and any socket.
+        #[test]
+        fn refusals_precede_side_effects(){
+            let good=json!({"127.0.0.1:47802":"v0"});
+            let d=fresh();
+            assert!(Wired::bind(&desc("relay","pressure.v1"),config(good.clone()),&d).is_err(),"missing reservation");
+            assert!(untouched(&d));
+            reserve(&d);
+            assert!(Wired::bind(&desc("relay","lifecycle-B.v1"),config(good.clone()),&d).is_err(),"lifecycle B");
+            let mut bad=config(good.clone());
+            bad["pictures"]=json!(119);
+            assert!(Wired::bind(&desc("relay","pressure.v1"),bad,&d).is_err(),"projection the role owner refuses");
+            assert!(Wired::bind(&desc("relay","pressure.v1"),config(json!({})),&d).is_err(),"empty roster");
+            assert!(Wired::bind(&desc("relay","pressure.v1"),config(json!({"bad":"v0"})),&d).is_err(),"malformed peer");
+            assert!(Wired::bind(&desc("relay","pressure.v1"),config(json!({"127.0.0.1:47802":"v1"})),&d).is_err(),"unplanned role");
+            assert!(untouched(&d),"journal or gauge before a refusal");
+            // Control: the sound projection binds, with its journal and gauge, and closes them.
+            let mut w=Wired::bind(&desc("relay","pressure.v1"),config(good),&d).unwrap();
+            assert!(d.join("relay").is_dir());
+            w.finish(false).unwrap();
+            let gauge=fs::read(d.join("relay.gauge")).unwrap();
+            std::thread::sleep(Duration::from_millis(150));
+            assert_eq!(fs::read(d.join("relay.gauge")).unwrap(),gauge,"gauge stopped with the binding");
+        }
+
+        /// `--i2` routes to the release driver (which refuses this descriptor
+        /// before any watchdog or side effect); the I1 command keeps its path.
+        #[test]
+        fn entry_routing(){
+            let routed=route(&["i1_role".into(),"--i2".into(),"v0".into()],now());
+            assert!(matches!(routed,Some(Err(_))),"--i2 not routed to the release driver");
+            assert!(route(&["i1_role".into(),"v0".into(),"5".into()],now()).is_none(),"I1 command routed to I2");
+        }
+
+        /// F7: only a positively identified cause is ordinary.
+        #[test]
+        fn refusal_classes(){
+            let in_use=anyhow::Error::from(std::io::Error::from(std::io::ErrorKind::AddrInUse)).context("bind");
+            assert_eq!(bind_cause(&in_use),Some("bind"));
+            let missing=anyhow::Error::from(std::io::Error::from(std::io::ErrorKind::NotFound)).context("tls material");
+            assert_eq!(bind_cause(&missing),None);
+            let Err(plan)=serde_json::from_value::<Plan>(config(json!({"bad":"v0"}))).map_err(anyhow::Error::from) else{panic!("peer address")};
+            assert_eq!(bind_cause(&plan),None,"malformed peer address");
+            let closed=anyhow::Error::from(raw::ConnectionError::TimedOut).context("connect");
+            assert_eq!(handshake_cause(&closed),Some("handshake"));
+            for e in [anyhow::Error::from(SessionError::RoleViolation),anyhow!("upstream first"),anyhow!("repeated connection")]{
+                assert_eq!(handshake_cause(&e),None,"{e}");
+            }
+        }
+
+        type Log=Arc<Mutex<Vec<String>>>;
+        struct Fake{log:Log,connect:Option<Option<&'static str>>,arm:Option<bool>,armed:std::cell::Cell<u64>}
+        impl Fake{
+            fn new(log:&Log)->Self{Self{log:log.clone(),connect:None,arm:None,armed:Default::default()}}
+            fn note(&self,s:String){self.log.lock().unwrap().push(s);}
+        }
+        impl Drop for Fake{fn drop(&mut self){self.note("drop".into());}}
+        impl Owner for Fake{
+            fn connect(w:&mut Wired<Fake>,_:&Participant)->std::result::Result<(),Refusal>{
+                let f=w.owner.as_ref().unwrap();
+                f.note("connect".into());
+                w.resource=Some(77);
+                match f.connect{Some(cause)=>Err((cause,anyhow!("connect refused"))),None=>Ok(())}
+            }
+            fn arm(&self,_:&Path,generation:u64)->Result<()>{
+                self.note("arm".into());
+                if self.arm.is_some(){anyhow::bail!("setup inventory");}
+                self.armed.set(generation);
+                Ok(())
+            }
+            fn readback(&self,external:&BTreeMap<String,u64>)->std::result::Result<Readback,Unready>{
+                self.note("readback".into());
+                match self.arm{
+                    Some(true)=>return Err(Unready::Unlive(anyhow!("revoked"))),
+                    Some(false)=>return Err(Unready::Defect(anyhow!("io ended"))),
+                    None=>{}
+                }
+                let mut out=BTreeMap::from([("0/session".to_string(),self.armed.get()),("writer".to_string(),self.armed.get())]);
+                out.extend(external.iter().map(|(k,v)|(k.clone(),*v)));
+                Ok((out,vec![GRANT]))
+            }
+            fn produce(&mut self,_:&tokio::runtime::Runtime,grant:&Grant,_:Option<Vec<u16>>)->Result<()>{
+                assert!(grant.due(clock()));
+                self.note("produce".into());
+                Ok(())
+            }
+            fn generated(&self)->(u64,Option<u64>){(7,Some(T0+5))}
+            fn finish(self,_:&tokio::runtime::Runtime)->Result<()>{
+                self.note(format!("finish after D {}",clock()>D));
+                Ok(())
+            }
+        }
+        fn participant(d:&Path)->Participant{
+            Participant::new(&desc("v0","lifecycle-A.v1"),vec!["v0".into()],d,clock).unwrap()
+        }
+        /// The launcher: publish after v0.ready (stage, link), then t0, then past D after the end record.
+        fn launcher(d:PathBuf)->std::thread::JoinHandle<()>{
+            std::thread::spawn(move||{
+                let until=std::time::Instant::now()+Duration::from_secs(10);
+                let wait=|name:&str|while !d.join(name).exists() && std::time::Instant::now()<until{std::thread::sleep(Duration::from_millis(1));};
+                wait("v0.ready");
+                set(T0-1_000_000);
+                let refs=json!({"v0":sha256(&fs::read(d.join("v0.ready")).unwrap())});
+                let mut doc=json!({"run":RUN,"t0":T0,"manifest":"b".repeat(64),"version":VERSION,"ready":refs,"at":T0-1_000_000,"quota":{}});
+                doc["id"]=json!(sha256(&encode(&doc).unwrap()));
+                fs::write(d.join("release.staged"),encode(&doc).unwrap()).unwrap();
+                fs::hard_link(d.join("release.staged"),d.join("release.json")).unwrap();
+                wait("v0.observed");
+                set(T0);
+                wait("v0.end");
+                std::thread::sleep(Duration::from_millis(20));
+                set(D+1);
+            })
+        }
+
+        /// The W2 accessors through the glue: arm, readback, ready, poll,
+        /// produce, end and the released finish, offline on an inert owner.
+        #[test]
+        fn offline_release_sequence(){
+            let _serial=SERIAL.lock().unwrap_or_else(|e|e.into_inner());
+            let d=fresh();
+            set(T0-3_000_000);
+            let log=Log::default();
+            let mut w=Wired::offline(Fake::new(&log),&d,"v0",clock,D).unwrap();
+            let mut p=participant(&d);
+            let l=launcher(d.clone());
+            run(&mut p,&mut w).unwrap();
+            l.join().unwrap();
+            assert_eq!(*log.lock().unwrap(),["connect","arm","readback","readback","produce","finish after D true","drop"]);
+            use std::os::unix::fs::MetadataExt;
+            let ready:Value=serde_json::from_slice(&fs::read(d.join("v0.ready")).unwrap()).unwrap();
+            let g=&ready["generations"];
+            assert_eq!((g["recorder"].as_u64(),g["resource"].as_u64(),g["clock"].as_u64()),
+                (Some(fs::metadata(d.join("v0")).unwrap().ino()),Some(77),Some(T0-3_000_000)));
+            assert!(g["0/session"].as_u64().is_some_and(|x|x>0) && g["0/session"]==g["writer"]);
+            let end:Value=serde_json::from_slice(&fs::read(d.join("v0.end")).unwrap()).unwrap();
+            assert_eq!((end["generated"].as_u64(),end["through_us"].as_u64()),(Some(7),Some(T0+5)),"production count accessor");
+            assert!(w.journal.is_none() && w.runtime.is_none() && w.owner.is_none(),"journal sealed, runtime joined");
+        }
+
+        /// F9: a refusal disposes of the owner without the released teardown,
+        /// joins the runtime, seals the journal, then the ordinary seal; an
+        /// arming failure is ordinary only with an unlive (revoked) session.
+        #[test]
+        fn refusal_cleanup(){
+            let _serial=SERIAL.lock().unwrap_or_else(|e|e.into_inner());
+            for (connect,arm,cause) in [(Some(Some("handshake")),None,Some("handshake")),(Some(None),None,None),
+                (None,Some(true),Some("setup")),(None,Some(false),None)]{
+                let d=fresh();
+                set(T0-3_000_000);
+                let log=Log::default();
+                let mut fake=Fake::new(&log);
+                (fake.connect,fake.arm)=(connect,arm);
+                let mut w=Wired::offline(fake,&d,"v0",clock,D).unwrap();
+                let r=run(&mut participant(&d),&mut w);
+                let entries=log.lock().unwrap().clone();
+                assert!(entries.contains(&"drop".to_string()) && !entries.iter().any(|e|e.starts_with("finish")),"refused owner not disposed without the released teardown: {entries:?}");
+                assert!(w.journal.is_none() && w.runtime.is_none() && w.owner.is_none());
+                match cause{
+                    Some(c)=>{
+                        r.unwrap();
+                        let closed:Value=serde_json::from_slice(&fs::read(d.join("v0.closed")).unwrap()).unwrap();
+                        assert_eq!(closed["cause"],c);
+                    }
+                    None=>{assert!(r.is_err() && !d.join("v0.closed").exists(),"defect sealed as ordinary");}
+                }
+                assert!(!d.join("v0.ready").exists());
+            }
         }
     }
 }
