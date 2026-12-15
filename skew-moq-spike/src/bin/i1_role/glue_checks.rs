@@ -269,7 +269,8 @@ fn cancelled_endpoint_child() {
         let output=std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact","i2_glue::tests::cancelled_endpoint_child","--test-threads=1"])
             .env(CASE,case).current_dir(&dir).output().unwrap();
-        assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stdout));
+        if !output.status.success(){ eprintln!("{}",String::from_utf8_lossy(&output.stdout)); }
+        assert!(output.status.success());
         assert_eq!(load(&dir.join("observed.json")),json!([true,u64::from(case=="poll"),case=="accept",false,false]));
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
@@ -342,7 +343,8 @@ fn reject_ephemeral_peer() {
         let child=std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact","i2_glue::tests::reject_ephemeral_peer","--test-threads=1"])
             .env(CASE,name).current_dir(&dir).output().unwrap();
-        assert!(child.status.success(),"{}",String::from_utf8_lossy(&child.stdout));
+        if !child.status.success(){ eprintln!("{}",String::from_utf8_lossy(&child.stdout)); }
+        assert!(child.status.success());
         assert!(!dir.join("upload.ready").exists() && !dir.join(format!("{name}.quiet")).exists());
         assert_eq!(load(&dir.join(name).join("seal"))[0]["status"],"closed");
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
