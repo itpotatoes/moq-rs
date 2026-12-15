@@ -120,7 +120,7 @@ def verify(root, sha, *, action, target, attempt, series_id, inputs_sha256, cloc
     return a
 
 
-def consume(root, sha, clock=now, **scope):
+def consume(root, sha, clock=now, *, intent=None, **scope):
     """Verify, then spend exactly once. A crash after this call still spends it.
 
     One timestamp, read under both the authority and the veto lock, is the
@@ -131,6 +131,8 @@ def consume(root, sha, clock=now, **scope):
     with _locked(root, "authority.lock"), _locked(root, "veto.lock"):
         t = clock()
         a = verify(root, sha, clock=lambda: t, **scope)
+        if intent is not None:
+            intent(a, t)
         spent = folder(root)/"consumed"
         spent.mkdir(mode=0o700, exist_ok=True)
         immutable(spent/sha, dict(version=VERSION, authorization=sha, at=t,

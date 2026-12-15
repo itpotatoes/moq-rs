@@ -68,9 +68,9 @@ class Series(unittest.TestCase):
         state = runner.cursor.status()
         self.n += 1
         slot = order.comparison()[state.index].slot
-        review = f"{self.n:064x}"
+        review = f"{self.n+1000:064x}"
         p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, state.number,
-                              f"{self.n:016x}", 1_000+self.n*100_000_000, review, veto)
+                              f"{self.n+1000:016x}", 1_000+self.n*100_000_000, review, veto)
         sha = authority.record(self.root, Authorization("comparison_step", self.series.stable_id, slot.stable_id,
                                                         state.number, inputs or getattr(self, "inputs", s.INPUTS),
                                                         review, "coordinator", 0, 2**63))
@@ -78,7 +78,14 @@ class Series(unittest.TestCase):
 
     def step(self, runner, p, sha, attempt=None, replay=None, host=HOST, inputs=None, **kw):
         run, rep = fake() if attempt is None else (attempt, replay)
-        return runner.step(p, sha, inputs or self.inputs, run, host, rep, clock=lambda: p.launch_us+40_000_000,
+        clock = s.Clock(p.launch_us-1_000_000)
+
+        def measured(*args):
+            value = run(*args)
+            clock.t = p.launch_us+40_000_000
+            return value
+
+        return runner.step(p, sha, inputs or self.inputs, measured, host, rep, clock=clock,
                            admission=kw.pop("admission", small), **kw)
 
     def spent(self, sha):
@@ -262,32 +269,26 @@ class Series(unittest.TestCase):
         state = runner.cursor.status()
         self.n += 1
         slot = order.comparison()[0].slot
-        p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, 1, f"{self.n:016x}", 1_000,
-                              f"{self.n:064x}", False)
+        p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, 1, f"{self.n+1000:016x}", now()+3_000_000,
+                              f"{self.n+1000:064x}", False)
         sha = authority.record(self.root, Authorization("comparison_step", self.series.stable_id, slot.stable_id,
                                                         1, self.inputs, p.review_sha256, "coordinator", 0, 2**63))
         bindings = ladder_runner.Bindings(command=s.command, prepare=s.synthetic({}, self.root), ports=())
         attempt = series.media(bindings, HOST, admission=small)
-        stub = s.Ledger()
-        stub.quota = lambda *a, **k: SimpleNamespace(as_dict=lambda: dict(checked=True))
-        replay = lambda reservation, att, audit, journal: (s.Replayed(att), {scope(): "valid"})  # noqa: E731
-        import unittest.mock as mock
-        with mock.patch.object(series, "Storage", lambda caps, common_used: stub):
-            try:
-                state = runner.step(p, sha, self.inputs, attempt, HOST, replay, clock=now, admission=small)
-            except ValueError as exc:
-                state = SimpleNamespace(index=0, stopped=str(exc))
-        self.assertEqual((state.index, state.stopped), (1, None), "the cursor-reserved attempt did not run")
+        replay = lambda reservation, att, audit, journal: (s.Replayed(att), {scope(): "valid"})
+        state = runner.step(p, sha, self.inputs, attempt, HOST, replay, clock=now, admission=small)
+        self.assertEqual(state.index, 0, "inert proxy or absent schedules passed")
         directory = self.root/"attempts"/p.run
         self.assertTrue((directory/"guard.end").exists() and (directory/"w8.entry.seal").exists())
         used = __import__("i1.launch", fromlist=["load"]).load(self.root/"authority"/"bootstrap"/sha)
         self.assertEqual(used["run"], p.run)
-        self.assertEqual(sorted(r for r, _ in stub.reserved), sorted(small(slot)["native"]))
+        self.assertEqual(sorted(r.stem for r in directory.glob("*.reserved")), sorted(small(slot)["native"]))
         # W8-FIXRS item 6b on the concurrent offsets: drain, then every exit by the join offset.
         from i1.records import replay as journal
         rows = []
         journal(directory/"launcher", p.run, "launcher", rows.append)
         d = timeline.deadlines(slot, next(r[4]["B"] for r in rows if r[2] == "begin"))
+        self.assertEqual(d.B, p.launch_us)
         exits = [r[1] for r in rows if r[2] == "exit"]
         self.assertEqual(len([r for r in rows if r[2] == "drain"]), 1)
         self.assertTrue(exits and max(exits) <= d.join, "an exit after the join offset")

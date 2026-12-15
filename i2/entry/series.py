@@ -23,6 +23,7 @@ from . import authority, live, progression, readiness, records
 
 # RECORD 8 amends S for both admission and the series ledger.
 CAPS = Caps()
+COMMON_TAIL = 64 << 10  # consumed, bootstrap, P/R and witness append blocks
 
 CEILINGS = dict(slots=156, references=18, tries=468, scheduled_s=2184, readiness_s=62, total_s=2246)
 
@@ -108,7 +109,7 @@ def media(bindings, host, clock=now, admission=None):
         from i2 import plan
         if "proxy" in plan.topology(ctx.slot):
             handoff = readiness.Ladder(root, reservation.series.stable_id).handoff_document(ctx.slot.profile)
-        att, d, audit, end = live.attempt(ctx.directory, ctx.slot, p.number, p.run, prepare=bindings.prepare,
+        att, d, audit, end = live.attempt(ctx.directory, ctx.slot, p.number, p.run, B=ctx.launch_us, prepare=bindings.prepare,
                                           command=bindings.command, series_root=root,
                                           precheck=release_check(storage, rest, host),
                                           material=bindings.material, ports=bindings.ports, clock=clock,
@@ -161,7 +162,7 @@ class Runner:
         readiness.storage_check(self.root, self.series.stable_id)
         scope_ = dict(action="comparison_step", target=permission.slot_id, attempt=permission.number,
                       series_id=self.series.stable_id, inputs_sha256=inputs_sha256)
-        a = authority.verify(self.root, authorization_sha256, **scope_)
+        a = authority.verify(self.root, authorization_sha256, clock=clock, **scope_)
         require(a.review_sha256 == permission.review_sha256, "review binding")
         state = self.cursor.status(permission.previous)
         slot = state.next_slot
@@ -170,11 +171,29 @@ class Runner:
         storage = Storage(self.caps, common_used=self.common_used())
         storage.quota(rest, *host())
         reservations = live.reserve(storage, slot, permission.run, (admission or live.admit)(slot))
-        authority.consume(self.root, authorization_sha256, **scope_)
+        def spend(reserved, intent):
+            # The cursor revalidates the exact head, order, try, overlap and identities
+            # under flock before we reach this point. Publication never slides B.
+            require(reserved.pending == permission and remaining(reserved) == rest, "reservation drift")
+            require(readiness.adopted(self.root, self.series.stable_id) == frozen, "freeze drift")
+            readiness.storage_check(self.root, self.series.stable_id)
+            require(self.common_used()+COMMON_TAIL <= self.caps.common, "common reservation")
+
+            def commit(grant, at):
+                require(grant.review_sha256 == permission.review_sha256, "review drift")
+                require(permission.launch_us >= at+live.MARGIN_US, "insufficient bootstrap lead")
+                intent()
+
+            authority.consume(self.root, authorization_sha256, clock=clock, intent=commit, **scope_)
 
         def callback(reservation):
             att, d, audit, end, journal = attempt(reservation, storage, rest, authorization_sha256, reservations)
+            from .timeline import deadlines
+            require(d == deadlines(slot, permission.launch_us) and att.run == permission.run and
+                    att.number == permission.number and att.slot == slot, "reserved epoch or attempt drift")
             facts, deviations = audit.facts, []
+            if audit.hold:
+                deviations.append("audit_hold")
             gap = isinstance(journal, records.ExportGap)
             if gap:
                 deviations.append("export_gap")
@@ -194,8 +213,10 @@ class Runner:
                                      deviations=tuple(deviations))
             cap = self.caps.media if out.disposition.entry != "no" else self.caps.setup
             used = size(reservation.context.directory)
-            if used > cap or gap:
+            if self.common_used()+COMMON_TAIL > self.caps.common:
+                out = replace(out, safe=False, deviations=(*out.deviations, "common_cap"))
+            if used > cap or gap or audit.hold:
                 # Fail closed: an attempt over its cap or without its evidence stops the series.
                 out = replace(out, safe=False, deviations=(*out.deviations, *(("storage_cap",) if used > cap else ())))
             return out
-        return self.cursor.step(permission, callback)
+        return self.cursor.step(permission, callback, spend=spend)

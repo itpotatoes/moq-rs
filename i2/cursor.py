@@ -192,6 +192,39 @@ def _parse(raw):
     return AttemptResult.loads(raw[2:])
 
 
+def _heads(lines):
+    previous = "0"*64
+    for seq, line in enumerate(lines, 1):
+        row = encode(dict(version="mv.i2.history.1", seq=seq, previous=previous, record=digest(line)))
+        previous = digest(row)
+        yield row
+
+
+def check_heads(path, lines):
+    """Independent append-only witness. A torn pair cannot authorize another step."""
+    witness = path.with_suffix(".heads")
+    require(witness.is_file() and not witness.is_symlink() and witness.stat().st_nlink == 1
+            and witness.read_bytes() == b"".join(_heads(lines)), "history witness drift")
+
+
+def initialize_heads(path):
+    with path.with_suffix(".heads").open("xb") as f:
+        f.write(next(_heads([path.read_bytes()])))
+        f.flush()
+        os.fsync(f.fileno())
+    _sync(path.parent)
+    _sync(path.parent.parent)
+
+
+def append_pair(path, raw):
+    # The owner already holds the ledger or cursor lock. Never repair a torn append.
+    with path.open("rb") as f:
+        lines = list(f)
+    check_heads(path, lines)
+    _append(path, raw)
+    _append(path.with_suffix(".heads"), list(_heads([*lines, raw]))[-1])
+
+
 def _append(path, raw):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW), "ab") as f:
         require(f.write(raw) == len(raw), "short journal write")
@@ -224,8 +257,7 @@ class Cursor:
             f.write(self.series.dumps())
             f.flush()
             os.fsync(f.fileno())
-        _sync(self.root)
-        _sync(self.root.parent)
+        initialize_heads(self.journal)
 
     @contextmanager
     def _locked(self):
@@ -236,6 +268,8 @@ class Cursor:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             state = State(self.identity)
             with self.journal.open("rb") as f:
+                check_heads(self.journal, f)
+                f.seek(0)
                 require(f.readline() == self.series.dumps(), "series pin")
                 for raw in f:
                     item = _parse(raw)
@@ -255,13 +289,19 @@ class Cursor:
             require(trusted_head is None or state.head == trusted_head, "history drift")
             return state
 
-    def step(self, permission, callback):
+    def step(self, permission, callback, *, spend=None):
         """Call an inert or W8-supplied callback at most once. Never retry internally."""
         require(type(permission) is Permission and callable(callback), "external permission and callback")
         with self._locked() as state:
             slot = state.next_slot
             state.reserve(permission, self.identity)
-            _append(self.journal, b"P " + permission.dumps())
+            def intent():
+                append_pair(self.journal, b"P " + permission.dumps())
+
+            if spend is None:
+                intent()
+            else:
+                spend(state, intent)
             if permission.veto:
                 return state
             directory = self.runs/permission.run
@@ -271,5 +311,5 @@ class Cursor:
             outcome = callback(Reservation(self.series, permission, ctx))
             require(type(outcome) is AttemptResult, "external attempt result")
             state.settle(outcome)
-            _append(self.journal, b"R " + outcome.dumps())
+            append_pair(self.journal, b"R " + outcome.dumps())
             return state
