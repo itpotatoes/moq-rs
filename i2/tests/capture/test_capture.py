@@ -658,12 +658,12 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first score"): store.append("score", "s", b"score")  # no raw, none pending
         with self.assertRaisesRegex(ValueError, "release reservation"):
             store.quota(remaining, *host, release=True)
-        store.reserve_native("v0", 2*M)
+        store.reserve_native("v0", 2*M); self.assertRaisesRegex(ValueError, "first score", store.append, "score", "s", b"score"); store.append("private_archive", "a", b"zip")
         with self.assertRaisesRegex(ValueError, "first score"):
             store.append("score", "s", b"score")
-        store.append("private_archive", "a", b"zip")
-        with self.assertRaisesRegex(ValueError, "first score"): store.append("score", "s", b"score")  # v0 still pending
-        store.finish_native("v0", M, SHA); self.assertEqual(store.raw_inventory()["v0"], SHA); store.reserve_native("v1", M)
+        store.finish_native("v0", M, SHA)
+        self.assertEqual(store.raw_inventory()["v0"], SHA)
+        store.reserve_native("v1", M)
         with self.assertRaisesRegex(ValueError, "native growth"):
             store.finish_native("v1", M+1, SHA)
         self.assertTrue(store.failed)
