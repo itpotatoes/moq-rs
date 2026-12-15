@@ -537,7 +537,7 @@ mod tests {
                 while !d.join("v0.observed").exists() && std::time::Instant::now() < until {
                     std::thread::sleep(Duration::from_millis(1));
                 }
-                aset(T0);
+                std::thread::sleep(Duration::from_millis(50)); aset(T0); // t0 arrives well after the observation
             } else {
                 let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": T0 - 1_000_000});
                 std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
