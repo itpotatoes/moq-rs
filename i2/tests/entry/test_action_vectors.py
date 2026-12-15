@@ -72,7 +72,7 @@ class Actions(TestCase):
             capture = deployment.stage_callback({}, args, grant, self.ladder, spec, pin)
             try:
                 capture("light", path, g.work_deadline)
-            except (ValueError, OSError, KeyError) as exc:
+            except (ValueError, OSError, KeyError, AttributeError, TypeError) as exc:
                 self.fail("permitted UDP stage was refused: "+str(exc))
             self.clock.t = grant.not_after_us+1
             with self.assertRaises(ValueError):
@@ -279,7 +279,7 @@ class Actions(TestCase):
                         self.fail("qualified handoff refused "+str(exc))
                     checked.assert_called_once()
                     grant, outcome, owner = checked.call_args.args
-                    self.assertEqual((grant.path, grant.start), (path, self.clock()))
+                    self.assertTrue(grant.path == path and grant.start == self.clock())
                     self.assertEqual(grant.previous, "c"*64 if n == 2 else None)
                     self.assertEqual((outcome, owner), (results[5][-1]["signed"], review or "d"*64))
                     self.assertEqual(saved.call_count, int(review is None))
@@ -329,15 +329,15 @@ class Actions(TestCase):
             try:
                 bound = runner.frozen(self.root, s.INPUTS, args=args, series=self.series)
                 if n != 5:
-                    self.assertEqual(bound.command("proxy" if slot.profile else "relay"),
-                                     [str(self.root/("i2_proxy" if slot.profile else "i1_role"))])
+                    self.assertTrue(bound.command("proxy" if slot.profile else "relay") ==
+                                    [str(self.root/("i2_proxy" if slot.profile else "i1_role"))])
                     self.assertEqual(bound.prepare(NS(slot=slot), 1), "archive")
                 if not n:
                     self.assertEqual(bound.replay(NS(context=NS(directory=self.root)),
                                                  c.Attempt(slot, 1, s.RUN, s.INPUTS), None,
                                                  NS(seal_sha256=s.INPUTS)), "evidence")
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                self.fail("eligible action refused "+str(exc))
+            except (ValueError, OSError, KeyError, TypeError, AttributeError):
+                self.fail("eligible action refused")
             self.assertIs(bound.permission, permission if not n else None)
             self.assertEqual(callable(bound.capture), action == "udp_suite")
             self.assertEqual(checked.call_count, int(bool(slot.profile) and action != "udp_suite"))

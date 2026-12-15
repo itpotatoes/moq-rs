@@ -26,7 +26,7 @@ class Receipt(TestCase):
         path = self.root/"udp"/profile/"1"
         path.mkdir(parents=True)
         (self.ladder.path/f"handoff-{profile}.json").write_bytes(b"approved")
-        grants, boots, rows = {}, {}, [dict(kind="refused", row=3)]
+        grants, boots, rows = {"comparison":NS(action="comparison_step")}, {}, [dict(kind="refused", row=3)]
         def append(kind, n, action="readiness_review", **kw):
             sha = digest(encode([kind, n]))
             review_id = digest(encode(sha))
@@ -137,8 +137,8 @@ class Revocation(tr.Base):
             journal = records.write(att, path, root)
             reopened = records.read(att, path, journal.seal_sha256)
             verified = review.observations(reopened, False)
-        except (ValueError, OSError, TypeError, KeyError, AttributeError, records.ExportGap) as exc:
-            self.fail("complete primary inputs refused "+str(exc))
+        except (ValueError, OSError, TypeError, KeyError, AttributeError, records.ExportGap):
+            self.fail("complete primary inputs refused")
         self.assertEqual(set(verified), {"safety", *records.OBSERVATIONS} - {"link"})
         observed = {e.record.participant:e.at_us for e in journal.rows
                     if getattr(e.record, "action", None) == "observe"}

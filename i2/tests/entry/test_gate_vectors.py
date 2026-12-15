@@ -106,8 +106,8 @@ class Gates(TestCase):
                 patch.object(state, "state", return_value={}):
             try:
                 self.ladder.settle(3, 1, dict(run=s.RUN), self.builder.clock)
-            except (ValueError, OSError) as exc:
-                self.fail("open start refused "+str(exc))
+            except (ValueError, OSError):
+                self.fail("open start refused")
             self.assertEqual(add.call_args.args[1]["retained"], {"guard.end":digest(b"guard")})
 
     def test_assessment(self):
@@ -210,9 +210,10 @@ class Gates(TestCase):
         ref = c.Ref(review.ROLE, 1)
         row = review.check("terminal", "verified", [c.Ref("w8.entry", 1)])
         try:
-            _, verdict, _, terminal, pin = item.assess((row,), {scope():"valid"}, terminal=ref)
+            recommendations, verdict, _, terminal, pin = item.assess((row,), {scope():"valid"}, terminal=ref)
             doc = review.retained(item.path, pin, item.att, digest(verdict.dumps()))
         except (ValueError, KeyError, OSError, AttributeError, TypeError) as exc:
             self.fail("terminal proof refused "+str(exc))
         self.assertEqual(terminal, ref)
+        self.assertTrue(all(rec.checks[-1:] == (ref,) for rec in recommendations.values()))
         self.assertEqual(doc["terminal"], ref.as_dict())

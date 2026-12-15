@@ -152,6 +152,7 @@ class Attestations(unittest.TestCase):
         self.assertEqual(len(totals), 8)
         self.assertEqual(totals.keys(), refs.keys())
         self.assertEqual(peers["v0", 1], ports["relay"])
+        self.assertEqual(refs[ports["relay"], ports["v0"]], c.Ref("relay", 2))
 
     def test_meters(self):
         data = [("i2_monitor_start", dict(established=1)), ("receiver_inventory", dict(aliases=0, clock="CLOCK_MONOTONIC")),
@@ -175,12 +176,17 @@ class Attestations(unittest.TestCase):
         self.assertEqual([row[0] for row in samples], [4, 5, 3, 3, 2])
         self.assertEqual(cap.cert["normal_close"], {c.Ref("relay", 1)})
         self.assertTrue(result[key]["proxied"])
-        self.assertIn("proxy_drain", result[key]["witnesses"])
+        self.assertTrue("proxy_drain" in result[key]["witnesses"])
         self.assertEqual(cap.cert["proxy_drain"], {c.Ref("link.media", 1)})
         self.assertEqual(result[key]["witnesses"]["proxy_drain"], c.Ref("link.media", 1))
         self.assertEqual(cap.witness_times[c.Ref("link.media", 1)], 6)
         self.assertFalse(any(result[key]["balances"].values()))
+        self.assertEqual(result[key]["infrastructure"], (3,))
         rows.append((6, 6, "io_start", {}))
+        rows.append((7, 7, "sub_task", {"action":"birth"}))
+        rows.append((8, 8, "lease", {"add":True}))
         cap.cert.clear()
-        witnesses.meters(cap, {key: 47805}, link, True)
+        pending = witnesses.meters(cap, {key: 47805}, link, True)
+        self.assertEqual(pending[key]["balances"]["live_permits"], 1)
+        self.assertEqual(pending[key]["balances"]["live_leases"], 1)
         self.assertFalse(cap.cert["normal_close"])

@@ -216,5 +216,8 @@ class Protocol(tr.Base):
         self.assertEqual(recs[0]["proof_refs"], [(recs[0]["role"], 2), (recs[0]["role"], 3)])
         self.assertIsNone(coverage.terminal("relay", rows[:-1], (0,))[0])
         self.assertIsNone(coverage.terminal("relay", rows+[(4, t+2, "rx_read", stream)], (0,))[0])
+        producer = next(row for row in recs if row["role"] == "shared")
+        producer["kind"] = "complete"
+        self.assertIsNone(coverage.combine(att, self.d, recs).elapsed_us)
         recs[0]["kind"] = "unknown"
         self.assertIsNone(coverage.combine(att, self.d, recs).elapsed_us)

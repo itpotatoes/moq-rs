@@ -83,7 +83,7 @@ class Dependencies(unittest.TestCase):
         v = NS(trace=trace, sources={"v0":True}, additions=(proof, extra))
         try:
             review.validate_proofs(v)
-        except (KeyError, ValueError) as exc:
+        except (KeyError, ValueError, AttributeError) as exc:
             self.fail("resolved derivative refused: "+str(exc))
         self.assertEqual(resolved, [(coverage,c.Coverage), (validation,c.Validation), (completion,c.ReceiveComplete),
                                     (validation,c.Validation), (completion,c.ReceiveComplete), (completion,c.ReceiveComplete)])
@@ -194,6 +194,9 @@ class Dependencies(unittest.TestCase):
             self.fail("verified zero-span evidence refused: "+str(exc))
         self.assertEqual(len(result.planned), 690)
         self.assertEqual(result.trace.terminal_us, inputs.terminal_us)
+        # The schedule still needs an independent generation attestation.
+        # At t0 there is no producer prefix due and hence no second gap.
+        self.assertEqual(sum(x.witness == "generation" for x in result.checks), 1)
         missing = [x.witness for x in result.checks if x.status not in ("verified", "NA")]
         for name in ("fifo_evidence", "decision_evidence", "missing_join"):
             self.assertFalse(name in missing, name)

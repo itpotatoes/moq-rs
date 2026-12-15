@@ -120,6 +120,7 @@ class Reconstruction(TestCase):
         audit.issues.rows.append(("relay", 1, "fault", "loss"))
         incomplete = review.verify(*args)
         self.assertEqual([x.hook_id for x in incomplete.checks[-2:]], ["w8_fault", "w8_shutdown"])
+        self.assertEqual(incomplete.deviations, tuple(audit.issues.rows))
         self.assertTrue(all(row["kind"] == "unknown" for row in span.call_args.args[2]))
         self.assertFalse(cut.call_args.args[-1])
         cap.issues.clear()
@@ -127,7 +128,9 @@ class Reconstruction(TestCase):
         self.assertEqual(review.verify(*args).outcomes, ("slot",))
         audit.issues.rows.clear()
         with patch.object(review, "transport_outcome", return_value=True):
-            self.assertEqual(review.verify(*args).outcomes, ("slot",))
+            transport = review.verify(*args)
+            self.assertEqual(transport.outcomes, ("slot",))
+            self.assertEqual(len(transport.checks), len(replay.checks)+1)
         origin.return_value = dict(role="relay", kind="terminal", covered_until_us=d.t0+1)
         span.return_value = coverage.Span((), 1, True)
         result = review.verify(*args)
