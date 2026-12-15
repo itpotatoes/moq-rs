@@ -30,11 +30,11 @@ class Gates(TestCase):
         def observe(grant, at):
             seen.append((grant.target, at, path.exists()))
         try:
-            authority.consume(self.root, auth, self.builder.clock, intent=observe, action="readiness_row",
+            authority.consume(self.root, auth, s.Clock(1000000), intent=observe, action="readiness_row",
                               target="row-3", attempt=1, series_id=self.series.stable_id, inputs_sha256=s.INPUTS)
         except (ValueError, TypeError) as exc:
             self.fail("authorized intent refused "+str(exc))
-        self.assertEqual(seen, [("row-3", self.builder.clock(), False)])
+        self.assertEqual(seen, [("row-3", 1000000, False)])
         self.assertTrue(path.is_file())
 
     def test_barrier_binding(self):
@@ -80,7 +80,7 @@ class Gates(TestCase):
     def test_review_spend(self):
         state = readiness.Ledger()
         state.inputs = s.INPUTS
-        final = "e"*64
+        final = "8"*64
         with patch.object(self.ladder, "ledger", return_value=state), patch.object(authority, "consume") as spend, \
                 patch.object(freeze, "same_execution") as checked, patch.object(freeze, "candidate") as candidate:
             try:
