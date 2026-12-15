@@ -483,8 +483,10 @@ class Launch(unittest.TestCase):
         from i1.common import now
         # Preparation and archive RPC can finish on either side of B. Check
         # the fixed epoch, the first safety bin and all real process starts.
+        # Use equal shares so the separate extension deadline cannot decide
+        # the spawn test. test_clean_entry still uses full admission.
         epoch = now() + 2_000_000
-        directory, att, d, audit, end = self.run_attempt(B=epoch)
+        directory, att, d, audit, end = self.run_attempt(B=epoch, admission=small)
         self.assertEqual(d.B, epoch)
         with (directory/"guard.samples").open("rb") as f:
             sample, _ = json.loads(f.readline())
@@ -497,6 +499,7 @@ class Launch(unittest.TestCase):
         for seq, at, *_ in spawns:
             self.assertGreater(seq, begin[0])
             self.assertGreaterEqual(at, max(epoch, begin[1]))
+        self.assertFalse(any(r[2] == "extend" for r in rows))
         self.assertEqual(audit.facts.entry, "yes", (audit.blocking, audit.cause, end))
 
     def test_spawn_guard(self):
