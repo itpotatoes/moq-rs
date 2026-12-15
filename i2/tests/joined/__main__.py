@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import unittest
 
 from i1.pins import REPO
 
@@ -33,9 +32,16 @@ def binaries():
 def main():
     folder = Path(tempfile.mkdtemp(prefix="joined-", dir=os.environ["TMPDIR"])).resolve()
     print("Joined evidence", folder, flush=True)
-    (folder/"binaries.json").write_text(json.dumps(binaries()))
+    (folder/"binaries.json").write_text(json.dumps(binaries(), sort_keys=True, separators=(",", ":"))+"\n")
     os.environ["I2_W8_JOINED"] = str(folder)
-    unittest.main(module="i2.tests.joined.test_joined", verbosity=2, argv=sys.argv)
+    trace = folder/"bind.trace"
+    rc = subprocess.call(["strace", "--seccomp-bpf", "-f", "-qq", "-e", "signal=none", "-e", "trace=bind",
+                          "-e", "inject=bind:error=EACCES", "-o", str(trace), sys.executable, "-B", "-m",
+                          "unittest", "-v", *("i2.tests.joined.test_joined."+s for s in sys.argv[1:])]
+                         + ([] if sys.argv[1:] else ["i2.tests.joined.test_joined"]))
+    if trace.read_bytes():
+        raise RuntimeError(f"attempted socket bind, see {trace}")
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
