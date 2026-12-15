@@ -173,7 +173,7 @@ class Ladder(Base):
         doubled = rows + [rows[i] for i in b]
         swapped = rows[:a[0]] + [rows[i] for i in b] + [rows[i] for i in a]
         again = [dict(r, run="00000000000000a9", authorization="a9"*32) for r in (rows[i] for i in a)
-                 if r["kind"] in ("begin", "result")]
+                 if r["kind"] == "begin"]
         for name, ledger in (("repeated B", doubled), ("B before A", swapped), ("second A", rows+again),
                              ("unknown kind", rows+[dict(kind="note")])):
             with self.subTest(name), self.assertRaises(ValueError):
