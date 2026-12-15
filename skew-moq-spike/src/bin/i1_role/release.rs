@@ -163,7 +163,7 @@ fn stages(p: &mut Participant, s: &mut impl Stages) -> End {
         Ok((generations, grants)) => p.ready(&generations, &grants),
         // A binding lost after arming: its revocation record makes it an ordinary
         // missing readiness, closed only by the launcher's withholding.
-        Err(Unready::Unlive(e)) => match p.revocation() {
+        Err(Unready::Unlive(e)) => match p.revocation_locked() {
             Ok(Some(_)) => Ok(None),
             Ok(None) => Err(e.context("binding not live without a recorded revocation")),
             Err(r) => Err(r.context(format!("{e:#}"))),
@@ -824,10 +824,10 @@ mod tests {
             }
         }
         fn arm(&mut self, d: &Path) -> std::result::Result<(), Refusal> {
-            self.link.arm_release(d, 7).map_err(|e| (None, anyhow::anyhow!(e)))
+            self.link.arm_release(d, 7).map_err(|e| (None, anyhow::anyhow!(e))).inspect(|_| if self.which == "pre_revoke" { self.link.revoke("setup") })
         }
         fn readback(&mut self) -> std::result::Result<Readback, Unready> {
-            if !self.link.live() { return Err(Unready::Unlive(anyhow::anyhow!("revoked"))); }
+            if !self.link.live() || self.which == "unlive_no_record" { return Err(Unready::Unlive(anyhow::anyhow!("revoked"))); }
             let (_, key, generation) = self.link.release_readback().map_err(|e| Unready::Defect(anyhow::anyhow!(e)))?;
             let generation = if self.which == "zero_generation" { 0 } else { generation };
             let changed = if self.which == "generation_change" && aclock() >= T0 { 8 } else { generation };
@@ -1008,4 +1008,89 @@ mod tests {
         assert!(w2.contains("pub use crate::release::Grant as Release;") && !w2.contains("enum Release")
             && !w2.contains("struct Release"), "W2 release grant");
     }
+
+
+    /// `ready`: ordinary late (an existing withholding or this role's
+    /// revocation) versus defects (a publication before ready, a second ready).
+    #[test]
+    fn ready_ordinary_and_defects() {
+        let g = BTreeMap::from([("0/session".to_string(), 3u64)]);
+        for which in ["withheld", "revoked", "published", "twice"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let mut p = participant(&d, "v0");
+            match which {
+                "withheld" => withhold(&d, clock()),
+                "revoked" => std::fs::write(d.join("v0.revoked"), encode(&json!({"at": 1, "binding": "0/session",
+                    "generation": 3, "post": false})).unwrap()).unwrap(),
+                "published" => std::fs::write(d.join("release.json"), b"{}\n").unwrap(),
+                _ => { p.ready(&g, &[GRANT]).unwrap().unwrap(); }
+            }
+            let r = p.ready(&g, &[GRANT]);
+            match which {
+                "withheld" | "revoked" => assert_eq!(r.unwrap(), None, "ordinary late for {which}"),
+                _ => assert!(r.is_err(), "ready defect accepted for {which}"),
+            }
+            if which != "twice" { assert!(!d.join("v0.ready").exists(), "ready document for {which}"); }
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+    }
+
+    /// F2: at production start, a replaced publication or a failed live readback refuses.
+    #[test]
+    fn start_refusals() {
+        for which in ["replaced", "unlive", "defect"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let mut v0 = participant(&d, "v0");
+            let g = BTreeMap::from([("clock".to_string(), 1u64)]);
+            v0.ready(&g, &[GRANT]).unwrap().unwrap();
+            participant(&d, "relay").ready(&g, &[GRANT]).unwrap().unwrap();
+            publish(&d, T0 - 1_000_000, false);
+            set(T0 - 900_000);
+            let Poll::Released(grant) = v0.poll().unwrap() else { panic!("release") };
+            set(T0);
+            if which == "replaced" {
+                let mut doc = load(&d.join("release.json"));
+                doc["id"] = json!("11".repeat(32));
+                std::fs::remove_file(d.join("release.json")).unwrap();
+                std::fs::write(d.join("release.json"), encode(&doc).unwrap()).unwrap();
+            }
+            let r = v0.start(&grant, || match which {
+                "unlive" => Err(Unready::Unlive(anyhow::anyhow!("revoked"))),
+                "defect" => Err(Unready::Defect(anyhow::anyhow!("io ended"))),
+                _ => Ok((g.clone(), vec![GRANT])),
+            });
+            assert!(r.is_err(), "production start for {which}: {r:?}");
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+    }
+
+    /// Before ready, a binding that is no longer live is ordinary only with
+    /// this role's recorded revocation (then closed by the withholding).
+    #[test]
+    fn unlive_before_ready() {
+        let _serial = serial();
+        for which in ["pre_revoke", "unlive_no_record"] {
+            aset(T0 - 3_000_000);
+            let d = dir();
+            let (mut p, mut s) = check(&d, which);
+            withhold(&d, aclock());
+            let r = run(&mut p, &mut s);
+            assert!(!d.join("v0.ready").exists());
+            if which == "pre_revoke" {
+                assert!(r.is_ok(), "revoked before ready is an ordinary late participant: {r:?}");
+                assert_eq!(load(&d.join("v0.closed"))["cause"], "withheld");
+            } else {
+                assert!(r.is_err() && !d.join("v0.closed").exists(), "unlive without a record sealed as ordinary");
+            }
+        }
+    }
+}
+
+// Appended after the tests so that registered sites keep their lines.
+impl Participant {
+    /// `revocation` under the common lock: a revoking session holds the lock
+    /// until its record is complete.
+    pub fn revocation_locked(&self) -> Result<Option<bool>> { self.locked(|| self.revocation()) }
 }

@@ -53,7 +53,7 @@ impl Fence {
         }
         // After the release: a recorded revocation stops forwarding; a
         // withholding beside the release is contradictory.
-        match self.p.revocation() {
+        match self.p.revocation_locked() {
             Ok(None) => {}
             Ok(Some(true)) => return self.halt(Stop::Revoked),
             Ok(Some(false)) => return self.halt(Stop::Fault("revocation does not match the ready generations".into())),
@@ -437,11 +437,11 @@ mod tests {
 
     /// A complete W6 `mv.i2.handoff.2` document of the profile.
     fn handoff(profile: &str) -> Vec<u8> {
-        let plan = Plan::new(if profile == "Step" { Profile::Step } else { Profile::Ample }, Stage::Media, T0);
+        let service: serde_json::Value = serde_json::from_str(if profile == "Step" { STEP } else { AMPLE }).unwrap();
         let binding = json!({"root": "/series", "attempt": {"run": "0000000000000001"}, "protocol": "a".repeat(64),
             "permission": "b".repeat(64), "previous": null, "start": 1, "deadline": 2, "preflight": [4194304, 8388608]});
         encode(&json!({"version": "mv.i2.handoff.2", "binding": binding, "outcome": "1".repeat(64), "review": "e".repeat(64),
-            "service": service(&plan), "event": {"kind": "Suite", "profile": profile, "status": "handoff", "stage": null,
+            "service": service, "event": {"kind": "Suite", "profile": profile, "status": "handoff", "stage": null,
             "suite_try": 1, "protocol_sha256": "a".repeat(64), "evidence_sha256": "1".repeat(64)}})).unwrap()
     }
     /// The earlier minimal fixture, kept for the cross-language digest golden.
@@ -627,6 +627,52 @@ mod tests {
         let capacity = |_: &Plan| -> Result<Socket> { Err(anyhow!("socket capacity")) };
         assert!(serve(participant(&d, "proxy"), &plan, &descriptor(), &handoff("Ample"), capacity).is_err());
         assert!(!d.join("proxy.closed").exists(), "a defect is never an ordinary bind");
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+    }
+
+
+    /// `i2.schema.SERVICES` records, printed by Python (`encode(s.as_dict())`).
+    const AMPLE: &str = r#"{"bucket_B":4096,"byte_units":8000000,"edges":[],"initial_bps":78290712,"profile":"Ample","propagation_B":16777216,"propagation_packets":16384,"propagation_us":10000,"queue_B":262144,"reverse":"immediate","speeds":["V1"]}"#;
+    const STEP: &str = r#"{"bucket_B":4096,"byte_units":8000000,"edges":[{"offset_us":3000000,"rate_bps":32621130},{"offset_us":9000000,"rate_bps":78290712}],"initial_bps":78290712,"profile":"Step","propagation_B":16777216,"propagation_packets":16384,"propagation_us":10000,"queue_B":262144,"reverse":"immediate","speeds":["V1","V2"]}"#;
+    const PRESSURE: &str = r#"{"bucket_B":4096,"byte_units":8000000,"edges":[],"initial_bps":13600000,"profile":"I1-pressure","propagation_B":16777216,"propagation_packets":16384,"propagation_us":10000,"queue_B":85000,"reverse":"immediate","speeds":[]}"#;
+
+    /// F11: the expected service settings equal the W1 records, byte for byte.
+    #[test]
+    fn service_golden() {
+        for (profile, golden) in [(Profile::Ample, AMPLE), (Profile::Step, STEP), (Profile::Pressure, PRESSURE)] {
+            let ours = encode(&service(&Plan::new(profile, Stage::Media, T0))).unwrap();
+            assert_eq!(String::from_utf8(ours).unwrap().trim_end(), golden, "{profile:?} service settings");
+        }
+    }
+
+    /// After the release: a withholding beside it, or a revocation of another
+    /// generation, stops forwarding as a fault; `forward` then fails with a released terminal.
+    #[test]
+    fn fence_faults_after_release() {
+        for which in ["withheld", "foreign_revoke"] {
+            let (d, p) = setup();
+            let mut f = Fence::new(p, T0 + 21_000_000);
+            publish(&d);
+            set(T0 - 900_000);
+            assert!(!f.fenced(T0 - 900_000).unwrap() && f.released().is_some());
+            if which == "withheld" { withhold(&d, T0 - 800_000); } else {
+                let doc = json!({"at": T0 - 800_000, "binding": "armed", "generation": 9, "post": true});
+                std::fs::write(d.join("proxy.revoked"), encode(&doc).unwrap()).unwrap();
+            }
+            assert!(f.fenced(T0 - 800_000).is_err(), "{which} after the release did not stop forwarding");
+            assert!(matches!(f.into_parts().3, Some(Stop::Fault(_))), "{which} is a fault");
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+        }
+        let d = fresh();
+        proxy_only(&d);
+        set(T0 - 2_500_000);
+        let plan = Plan::new(Profile::Ample, Stage::Media, T0);
+        let mut io = Memory::new(&d, u64::MAX);
+        io.inputs = vec![(T0 - 500_000, 0)];
+        io.withhold_on_input = true;
+        let r = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2);
+        assert!(r.is_err(), "a withholding beside the release ended as success");
+        assert!(d.join("proxy.end").exists() && !d.join("proxy.closed").exists(), "released terminal after the fault");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 }
