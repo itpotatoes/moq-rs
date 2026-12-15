@@ -159,7 +159,7 @@ class CursorTests(unittest.TestCase):
                 ("terminal", 0, True, "OUTCOME", 18_500_000, None), ("clock", 0, True, "OUTCOME", -1, "result_clock"),
                 ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"), ("full", 14_000_000, False, "CLEAN", 34_000_000, None),
                 ("conflict", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
-                ("received_terminal", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),  # valid L1 receipt vs zero production
+                ("received_terminal", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"), ("received_zero_terminal", 0, True, "OUTCOME", 18_500_000, "inconsistent_release"),  # valid L1 receipt vs zero production, at any duration; "terminal" is the L1-NA contrast
                 ("unexplained", 14_000_000, True, "OUTCOME", 45_000_000, "inconsistent_release"),  # Q10: no recorded terminal
                 ("clean", 0, True, "CLEAN", 45_000_000, "inconsistent_release")):
             with self.subTest(label=label):
