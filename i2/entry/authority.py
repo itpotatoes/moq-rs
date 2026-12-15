@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 from typing import Literal
 
-from i1.common import RUN, digest, encode, integer, now, require
+from i1.common import RUN, decode, digest, encode, integer, now, require
 from i1.launch import immutable, load as document
 from i2 import schema as c
 
@@ -151,13 +151,41 @@ def names_slot(a, slot):
     return a.target == slot.stable_id
 
 
-def bootstrap(root, number, run, slot, sha=None, clock=now):
+def started(root, a, sha, run, directory=None):
+    """The spend opened exactly this start (PY F13, LD F11 residuals): for a
+    readiness row the ledger's open begin names this authorization and run;
+    for a comparison step the W1 history's pending Permission (its last
+    record) names this run, slot, try and review, and a cursor-reserved
+    directory is that Permission's attempt directory."""
+    root = Path(root)
+    if a.action == "readiness_row":
+        from .readiness import ROWS
+        lines = (root/"readiness"/"ledger").read_bytes().splitlines()
+        rows = [decode(x) for x in lines[1:]]
+        begun = [r for r in rows if r.get("kind") == "begin"]
+        settled = {(r["row"], r["start"]) for r in rows if r.get("kind") == "result"}
+        last = begun[-1] if begun else {}
+        return (last.get("authorization") == sha and last.get("run") == run and last.get("start") == a.attempt
+                and f"row-{last.get('row')}" == a.target and (last["row"], last["start"]) not in settled
+                and directory is None and ROWS[last["row"]-1].kind == "media")
+    from i2 import cursor
+    with (root/"history").open("rb") as f:
+        lines = f.read().splitlines(keepends=True)
+    require(len(lines) >= 2 and lines[-1].startswith(b"P "), "pending permission")
+    p = cursor.Permission.loads(lines[-1][2:])
+    return (p.run == run and p.slot_id == a.target and p.number == a.attempt and not p.veto
+            and p.review_sha256 == a.review_sha256 and p.series_id == a.series_id
+            and (directory is None or Path(directory) == root/"attempts"/run))
+
+
+def bootstrap(root, number, run, slot, sha=None, clock=now, directory=None):
     """Proof for one media bootstrap (PY F13): a spent action-specific
     authorization for this try and this slot, whose spend lies inside its
-    window, never used by another bootstrap, under no recorded veto. Marks it
-    used, once, before any attempt directory or process exists. `sha` names the
-    spend; without it the unique unused matching spend in the series is taken,
-    and none or several refuse."""
+    window, that opened exactly this run (`started`), never used by another
+    bootstrap, under no recorded veto. Marks it used, once, before any attempt
+    directory or process exists. `sha` names the spend; without it the unique
+    unused matching spend in the series is taken, and none or several refuse.
+    `directory` is a cursor-reserved attempt directory to bind."""
     integer(number, 1, 3)
     require(type(run) is str and RUN.fullmatch(run), "run identity")
     require(sha is None or (type(sha) is str and HEX.fullmatch(sha)), "authorization digest")
@@ -174,8 +202,10 @@ def bootstrap(root, number, run, slot, sha=None, clock=now):
             if (doc["authorization"] == name and doc["action"] == a.action in BOOT
                     and doc["attempt"] == a.attempt == number and names_slot(a, slot)
                     and a.issued_us <= doc["at"] <= a.not_after_us):
-                found.append(name)
+                found.append((name, a))
         require(len(found) == 1, "no authorized reservation for this bootstrap")
+        require(started(root, found[0][1], found[0][0], run, directory), "bootstrap names another start")
+        found = [found[0][0]]
         used.mkdir(mode=0o700, exist_ok=True)
         immutable(used/found[0], dict(version=VERSION, authorization=found[0], run=run, at=clock()))
         return found[0]

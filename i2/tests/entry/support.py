@@ -50,17 +50,32 @@ class Ledger:
     """Stand-in for a W4 Storage that admits every native reservation and
     records it. The real W4 Storage refuses these budgets before release
     (setup cap S); see test_supervisor.Budget."""
-    def __init__(self):
-        self.reserved = []
+    def __init__(self, *args, **kwargs):
+        self.reserved, self.quotas = [], []
 
     def reserve_native(self, artifact, n):
         self.reserved.append((artifact, n))
 
+    def quota(self, remaining, free, available, rss, *, release=False, allocated_B=0):
+        from types import SimpleNamespace
+        self.quotas.append((remaining, release))
+        return SimpleNamespace(as_dict=lambda: dict(checked=True, release=release))
 
-def authorize(series, number=1, action=None, target=None, slot=None):
+
+def host():
+    """Synthetic host evidence with ample capacity (free, available, rss)."""
+    return 10**15, 8 << 30, 1 << 30
+
+
+def authorize(series, number=1, action=None, target=None, slot=None, run=RUN):
     """Record and spend one synthetic action-specific authorization in a
     temporary series root, naming `slot`'s readiness row (default lifecycle A)
-    or, for a comparison slot, its stable ID. Returns its digest."""
+    or, for a comparison slot, its stable ID, and record the start it opens
+    for `run`, as the ladder or the W1 cursor would before a bootstrap: the
+    ladder's open begin row, or the history's pending Permission. These are
+    raw fixture records for supervisor-level tests; the ladder's own replay
+    is exercised in test_readiness. Returns the authorization digest."""
+    from i2 import cursor
     from i2.entry import authority, readiness
     slot = slot or LIFE
     if target is None:
@@ -72,6 +87,22 @@ def authorize(series, number=1, action=None, target=None, slot=None):
     sha = authority.record(series, a)
     authority.consume(series, sha, action=action, target=target, attempt=number, series_id="aa"*32,
                       inputs_sha256="ee"*32)
+    if action == "readiness_row":
+        ledger = series/"readiness"/"ledger"
+        ledger.parent.mkdir(mode=0o700, exist_ok=True)
+        if not ledger.exists():
+            ledger.write_bytes(encode(dict(version=readiness.VERSION, series="aa"*32)))
+        with ledger.open("ab") as f:
+            f.write(encode(dict(kind="begin", row=int(target[4:]), start=number, run=run, authorization=sha,
+                                review="bb"*32, inputs="ee"*32, at=0)))
+    elif action == "comparison_step":
+        history = series/"history"
+        if not history.exists():
+            history.write_bytes(cursor.Series(str(series), "11"*32, "22"*32, "33"*32,
+                                              digest(encode(order.document()))).dumps())
+        p = cursor.Permission("aa"*32, "00"*32, target, number, run, 1, "bb"*32, False)
+        with history.open("ab") as f:
+            f.write(b"P "+p.dumps())
     return sha
 
 
@@ -109,3 +140,179 @@ def handoff(profile, outcome="1", suite_try=1, review="e", **changes):
     doc.update(changes)
     return encode(doc)
 
+
+
+INPUTS = "ee"*32
+EVIDENCE = "12"*32
+PROTOCOL = "f"*64
+
+
+def series():
+    """A canonical temporary W1 series root with its cursor initialized."""
+    from i2 import cursor
+    tmp = root()
+    s = cursor.Series(str(tmp/"series"), "11"*32, "22"*32, "33"*32, digest(encode(order.document())))
+    cursor.Cursor(s).initialize()
+    return tmp, Path(s.root), s
+
+
+class Grants:
+    """Synthetic action-specific authorizations for one series (temp roots only)."""
+    def __init__(self, path, series_id):
+        self.path, self.series_id, self.n = path, series_id, 0
+
+    def __call__(self, action, target, attempt=1, inputs=INPUTS):
+        from i2.entry import authority
+        self.n += 1
+        return authority.record(self.path, authority.Authorization(
+            action, self.series_id, target, attempt, inputs, f"{self.n:064x}", "student", 0, 2**63))
+
+
+class Replayed:
+    """A W5 replay stand-in for a readiness media start: the reducer's own
+    recommendation over the given checks and exercises (no raw journals)."""
+    def __init__(self, attempt, checks=None, required=(), completed=()):
+        from types import SimpleNamespace
+        self.trace = SimpleNamespace(attempt=attempt)
+        self.checks, self.required, self.completed = checks or {}, required, completed
+
+    def recommend(self, facts, endpoints, role=None, **options):
+        from i2.validity import reduce_attempt
+        return reduce_attempt(self.trace.attempt, facts, self.checks, endpoints, required=self.required,
+                              completed=self.completed)
+
+
+def entered(run, elapsed=30_000_000, media_us=1_000_000, **kw):
+    """The ledger outcome of an intact entered media start awaiting W5 and review."""
+    from dataclasses import asdict
+    from i2.entry import readiness
+    from i2.validity import EntryFacts
+    doc = dict(status="pending", entry="yes", elapsed_us=elapsed, pending=list(readiness.REVIEW_ITEMS),
+               carried=[], evidence_sha256=EVIDENCE, run=run, failure=None,
+               facts=asdict(EntryFacts("yes", False, False, False, True)), media_us=media_us, export=None)
+    doc.update(kw)
+    return doc
+
+
+def withheld(run, status="retry", **kw):
+    """The ledger outcome of an ordinary withheld setup failure."""
+    from dataclasses import asdict
+    from i2.validity import EntryFacts
+    doc = dict(status=status, entry="no", elapsed_us=19_000_000, pending=[], carried=[], evidence_sha256=EVIDENCE,
+               run=run, failure=None, facts=asdict(EntryFacts("no", True, True, True, True)), media_us=0,
+               export=None)
+    doc.update(kw)
+    return doc
+
+
+def stage_verifier(row, fault=None, pending=False):
+    """W6 stage verifier stand-in: a stage armed just after its own intent."""
+    from i2.entry import readiness
+    from i2.link import protocol, verify
+    from i2.link.replay import Trace
+    profile = readiness.ROWS[row-1].slot.profile
+
+    def verify_one(path, attempt, stage, pin, hashes):
+        i = protocol.STAGES.index(stage)
+        at = verify.read(path.parent/(stage+".intent"))["at"]+1
+        trace = Trace(protocol.settings(profile, stage, 1), at)
+        trace.end = trace.start
+        if fault == stage:
+            trace.faults.append("synthetic fault")
+        if pending:
+            trace.pending.append("timer exercise")
+        return verify.Stage(trace, {}, (i+1,), f"{row}{stage}{path.parent.name}", at, at)
+    return verify_one
+
+
+def capture(stage, path, deadline):
+    """An inert stage capture: one file, no process, no socket."""
+    (path/"data").write_bytes(stage.encode())
+
+
+class Builder:
+    """Drive one ladder through public operations only (temp roots, fake W6
+    stage verification, W5 stand-ins); never a real series."""
+    def __init__(self, path, series_id, clock=None):
+        from i2.entry import readiness
+        self.path, self.series_id = path, series_id
+        self.grant = Grants(path, series_id)
+        self.ladder = readiness.Ladder(path, series_id)
+        self.t = iter(range(1_000_000, 10**12, 1000)) if clock is None else None
+        self.clock = clock or (lambda: next(self.t))
+        self.runs = 0
+
+    def run(self):
+        self.runs += 1
+        return f"{self.runs:016x}"
+
+    def offline(self, *rows, status="pass", pending=()):
+        for row in rows:
+            n = len(self.ladder.ledger().reviews.get(row, ()))+1
+            self.ladder.review(row, self.grant("readiness_review", f"row-{row}", n), INPUTS, EVIDENCE, status,
+                               pending, clock=self.clock)
+
+    def start(self, row, start=1, inputs=INPUTS, run=None):
+        from i2.entry import readiness
+        action = "udp_suite" if readiness.ROWS[row-1].kind == "udp" else "readiness_row"
+        run = run or self.run()
+        self.ladder.begin(row, start, self.grant(action, f"row-{row}", start, inputs), inputs, run, self.clock)
+        return run
+
+    def media(self, row, outcome=None, start=1, review=True, **replay):
+        run = self.start(row, start)
+        state = self.ladder.settle(row, start, outcome(run) if callable(outcome) else outcome or entered(run),
+                                   self.clock)
+        if review and state["next"] == ("review", row):
+            state = self.assess(row, **replay)
+        return state
+
+    def assess(self, row, checks=None, required=(), completed=(), endpoints=None):
+        from i2 import schema as c
+        from i2.entry import readiness
+        from i2.validity import scope
+        last = self.ladder.ledger().results[row][-1]
+        att = c.Attempt(readiness.ROWS[row-1].slot, last["start"], last["run"], "cd"*32)
+        return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
+                                  Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},
+                                  self.clock)
+
+    def suite(self, row, start=1, fault=None, pending=False, safe=lambda: True, capture=capture, **kw):
+        from unittest.mock import patch
+        from i2.link import suite as w6
+        from i2.tests.link.fixtures import mock_platform
+        run = self.run()
+        with patch.object(w6, "verify_stage", side_effect=stage_verifier(row, fault, pending)):
+            return self.ladder.suite(row, start, self.grant("udp_suite", f"row-{row}", start), INPUTS, run,
+                                     protocol=PROTOCOL, capture=capture, safe=safe, ports=(),
+                                     platform=kw.pop("platform", mock_platform), clock=self.clock, **kw)
+
+    def handoff(self, row):
+        from unittest.mock import patch
+        from i2.link import suite as w6
+        last = self.ladder.ledger().results[row][-1]
+        with patch.object(w6, "verify_stage", side_effect=stage_verifier(row)):
+            return self.ladder.handoff(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
+                                       protocol=PROTOCOL, clock=self.clock)
+
+    def through(self, last, first=1):
+        """Every row from `first` up to and including `last`, each passing."""
+        from i2.entry import readiness
+        for row in readiness.ROWS[first-1:last]:
+            n = row.number
+            if row.kind == "offline":
+                self.offline(n)
+            elif row.kind == "media":
+                self.media(n)
+            else:
+                self.suite(n)
+                self.handoff(n)
+        return self.ladder.state()
+
+    def adopt(self, inputs=None):
+        """Record the adoption of a frozen inventory on a submitted ladder."""
+        freeze = self.path/"freeze"
+        freeze.mkdir(exist_ok=True)
+        (freeze/"inventory.json").write_bytes(b"{}\n")
+        inputs = inputs or digest(b"{}\n")
+        return self.ladder.adopt(self.grant("readiness_review", "adoption", 1, inputs), inputs, self.clock), inputs

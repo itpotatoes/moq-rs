@@ -67,24 +67,35 @@ def comparison(attempt, replay, facts, endpoints, *, role=REVIEW, **options):
 
 
 def media_us(entry, ends, t0, duration, roles):
-    """Elapsed scheduled media proven by participant end records, from t0.
-    None when a released media participant left no end record."""
-    if entry != "yes":
+    """Elapsed scheduled media proven by the media participants' end records,
+    from t0 (LD F12, W8-FIXRS item 1). 0 for a proved withholding. None, never
+    a number, for an uncertain entry, a missing media end, or a producing media
+    role without an integer through time. The proxy's end counts forwarded
+    media and carries no through time; it never enters this minimum."""
+    if entry == "no":
         return 0
-    if any(r not in ends for r in roles):
+    if entry != "yes":
         return None
-    producing = [e for e in ends.values() if e.get("generated")]
+    media = [r for r in roles if r != "proxy"]
+    if any(r not in ends for r in media):
+        return None
+    producing = [ends[r] for r in media if ends[r].get("generated")]
     if not producing:
         return 0
-    through = min(integer(e["through_us"]) for e in producing)
+    if any(type(e.get("through_us")) is not int or e["through_us"] < 0 for e in producing):
+        return None
+    through = min(e["through_us"] for e in producing)
     return duration if through >= t0+duration else max(0, through-t0)
 
 
 def result(permission, attempt, disposition, audit, guard_end, evidence_sha256, *, t0, duration,
            finished_us, deviations=(), protocol_terminal=None):
-    """The cursor callback result. Safety and reap come from the guard, not the launcher."""
+    """The cursor callback result. Safety and reap come from the guard, not the
+    launcher: no stop, a working sampler and a clean end (LD F6), so a failed
+    final port check or reconciliation is never reported safe."""
     f = audit.facts
-    safe = bool(guard_end) and guard_end["stop"] is None and guard_end["sampler"] is True
+    safe = (type(guard_end) is dict and guard_end.get("stop") is None and guard_end.get("sampler") is True
+            and guard_end.get("clean") is True)
     return cursor.AttemptResult(permission.stable_id, attempt, disposition, evidence_sha256, safe,
                                 f.reaped, f.veto, f.withheld, f.zero_production, f.ordinary_cause,
                                 integer(finished_us),

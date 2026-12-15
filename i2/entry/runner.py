@@ -1,42 +1,54 @@
 """Ladder runner: one authorized readiness action per call, from i2_run.py.
 
-`dispatch` runs exactly one readiness row start or one UDP suite against an
-existing series root and ladder, after i2_run.py verified the recorded,
-action-specific authorization. It never records an authorization, initializes
-a series root or ladder, or retries. Production bindings come only from the
-reviewed final freeze inventory whose digest is the authorization's inputs;
-that inventory is not part of this build, so a real root refuses before any
-authorization is spent. Tests pass inert bindings as a function argument.
+`dispatch` runs exactly one readiness row start, one UDP suite or one review
+against an existing series root and ladder, after i2_run.py verified the
+recorded, action-specific authorization. It never records an authorization,
+initializes a series root or ladder, or retries. Production bindings come only
+from the reviewed final freeze inventory whose digest is the authorization's
+inputs; that inventory is not part of this build, so a real root refuses
+before any authorization is spent. Tests pass inert bindings as a function
+argument.
+
+Everything that can refuse a start does so before its authorization is spent:
+the W4 storage ledger of the start and its remaining-series quota, the native
+budget admission and the W4 native reservations (PY F14). Such a refusal is
+recorded in the ladder as a pre-spend refusal and raises `Refused`.
 """
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import os
 from pathlib import Path
 
 from i1.common import RUN, digest, encode, now, require
 from i1 import guard as inherited
 from i2 import plan
-from . import live, readiness, records
+from i2.capture.storage import Storage
+from . import live, progression, readiness, records, series as comparison
 
-FREEZE = Path("freeze")/"inventory.json"
+FREEZE = readiness.FREEZE
+
+
+class Refused(ValueError):
+    """A start refused before its authorization was spent."""
 
 
 @dataclass(frozen=True)
 class Bindings:
     command: object               # role -> argv prefix of the frozen executable
     prepare: object               # (ctx, number) -> plan.Prepared from the frozen inputs
-    precheck: object              # () -> W4 quota readback at release
+    storage: object = Storage     # (caps, *, suite, common_used) -> the start's W4 ledger
+    host: object = None           # () -> (free, available, rss); None = this host
     material: object = None       # relay TLS material; None = A6 ephemeral TLS
     capture: object = None        # W6 stage capture; None refuses a UDP suite
     protocol: str | None = None   # reviewed W6 protocol digest
     ports: tuple = inherited.PORTS
     gauge: object = None
+    replay: object = None         # (directory, slot, number, run, seal) -> (W5 replay, endpoints)
+    platform: object = None       # W6 unbound platform preflight; None = i2.link.protocol.preflight
 
 
 def frozen(root, inputs_sha256):
     """Production bindings from the final freeze inventory only (out of scope here)."""
-    path = Path(root)/FREEZE
-    require(path.is_file() and not path.is_symlink(), "final freeze inventory absent")
-    require(digest(path.read_bytes()) == inputs_sha256, "freeze inventory does not match the inputs")
+    readiness.frozen_inventory(root, inputs_sha256)
     raise ValueError("binding executables from the final freeze inventory is pending (freeze out of scope)")
 
 
@@ -48,22 +60,85 @@ def fresh_run():
 
 def row_of(target):
     require(type(target) is str and target.startswith("row-"), "readiness target")
-    row = int(target[4:])
+    row = int(target[4:]) if target[4:].isdigit() else 0
     require(1 <= row <= len(readiness.ROWS) and target == f"row-{row}", "readiness target")
     return readiness.ROWS[row-1]
 
 
+def guard_ok(end):
+    """The guard's own end record proves a safe, reaped, clean stop (LD F6)."""
+    return (type(end) is dict and end.get("clean") is True and end.get("sampler") is True
+            and end.get("stop") is None and end.get("reaped") == [] and end.get("reason") == "exit"
+            and end.get("fault") is None)
+
+
 def classify(spec, number, audit, end):
     """Ledger status for one media start. Only W5's replay and the review can
-    pass a row; an intact entered start is pending that evidence."""
+    pass a row; an intact entered start is pending that evidence. Any blocking
+    audit finding (PY F8) or an unsafe guard end (LD F6) holds, also when the
+    start was withheld."""
     f = audit.facts
+    if audit.hold or not guard_ok(end):
+        return "hold", []
     if f.entry == "no":
         if f.retry_evidence and spec.starts == 3:
             return ("retry" if number < 3 else "exhausted"), []
         return "hold", []
-    if f.entry == "yes" and end and end["clean"] and f.reaped and not f.veto and not f.possible_release:
-        return "pending", ["w5_replay", "review"]
+    if f.entry == "yes" and f.reaped and not f.veto and not f.possible_release:
+        return "pending", list(readiness.REVIEW_ITEMS)
     return "hold", []
+
+
+def remaining(ladder, spec, start):
+    """Q13 remaining series including this start (LD F10): the unstarted
+    lifecycle rows, the unused suite tries of rows not yet passed, the unused
+    setup tries of pressure and the four concurrent rows not yet decided, and
+    every comparison slot with its three starts."""
+    from i2 import order
+    from i2.capture.storage import Remaining
+    led = ladder.ledger()
+    require(start == len(led.begins.get(spec.number, ()))+1, "start order")
+    lifecycle = sum(1 for n in (3, 4) if not led.begins.get(n))
+    suites, buckets = 0, [len(order.comparison()), 0, 0]
+    for row in readiness.ROWS:
+        used = len(led.begins.get(row.number, ()))
+        results = led.results.get(row.number, [])
+        last = results[-1]["status"] if results else None
+        if row.kind == "udp" and last in (None, "fail"):
+            suites += row.starts-used
+        elif row.kind == "media" and row.starts == 3 and last in (None, "retry") and row.starts > used:
+            buckets[used] += 1
+    return Remaining(tuple(buckets), lifecycle, suites)
+
+
+def _host(bindings, root):
+    return bindings.host if bindings.host is not None else (lambda: comparison.host(root))
+
+
+def admitted(ladder, spec, start, bindings, root, run, clock, *, suite=False):
+    """Every pre-spend check of a start; a refusal is recorded and raises Refused."""
+    host = _host(bindings, root)
+    try:
+        rest = remaining(ladder, spec, start)
+        storage = bindings.storage(comparison.CAPS, suite=suite, common_used=comparison.common_used(root))
+        storage.quota(rest, *host())
+        reservations = None
+        if not suite:
+            reservations = live.reserve(storage, spec.slot, run, live.admit(spec.slot))
+    except (ValueError, OSError) as exc:
+        reason = f"{type(exc).__name__}: {exc}"[:256]
+        ladder.refused(spec.number, start, reason, clock)
+        raise Refused("pre-spend refusal: "+reason) from exc
+    return storage, rest, host, reservations
+
+
+def _begin(ladder, root, spec, args, run, clock):
+    try:
+        ladder.begin(spec.number, args.attempt, args.authorization, args.inputs, run, clock)
+    except Exception as exc:
+        if not (root/"authority"/"consumed"/args.authorization).exists():
+            raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
+        raise
 
 
 def media(args, series, bindings, clock=now):
@@ -73,26 +148,41 @@ def media(args, series, bindings, clock=now):
     ladder = readiness.Ladder(root, series.stable_id)
     handoff = (ladder.handoff_document(spec.slot.profile) if "proxy" in plan.topology(spec.slot) else None)
     run = fresh_run()
-    ladder.begin(spec.number, args.attempt, args.authorization, args.inputs, run)
+    storage, rest, host, reservations = admitted(ladder, spec, args.attempt, bindings, root, run, clock)
+    _begin(ladder, root, spec, args, run, clock)
     parent = ladder.path/f"row-{spec.number}"
     parent.mkdir(mode=0o700, exist_ok=True)
     began = clock()
     try:
         att, d, audit, end = live.attempt(parent/run, spec.slot, args.attempt, run, prepare=bindings.prepare,
-                                          command=bindings.command, series_root=root, precheck=bindings.precheck,
+                                          command=bindings.command, series_root=root,
+                                          precheck=comparison.release_check(storage, rest, host),
                                           material=bindings.material, ports=bindings.ports, clock=clock,
-                                          gauge=bindings.gauge, handoff=handoff)
-        journal = records.write(att, parent/run, root, authorization=args.authorization)
+                                          gauge=bindings.gauge, handoff=handoff, storage=storage,
+                                          authorization=args.authorization, reservations=reservations)
     except Exception as exc:
         # The authorization is spent; an unexplained failure holds the ladder.
         error = f"{type(exc).__name__}: {exc}"[:256]
         return ladder.settle(spec.number, args.attempt, dict(
             status="hold", entry="unknown", elapsed_us=clock()-began, pending=[], carried=[],
-            evidence_sha256=digest(encode(dict(run=run, error=error))), run=run, failure=error))
+            evidence_sha256=digest(encode(dict(run=run, error=error))), run=run, failure=error,
+            facts=None, media_us=None, export=None), clock)
     status, pending = classify(spec, args.attempt, audit, end)
+    elapsed = progression.media_us(audit.facts.entry, audit.ends, d.t0, d.duration, list(audit.spawned))
+    try:
+        journal = records.write(att, parent/run, root, authorization=args.authorization, facts=audit.facts)
+        evidence, export = journal.seal_sha256, None
+    except records.ExportGap as gap:
+        # LD F16: the independently proved entry stays recorded beside the
+        # export gap; a start without its derivative evidence holds.
+        require(gap.entry == audit.facts.entry, "export gap entry")
+        status, pending = "hold", []
+        export = gap.cause[:256] or "export"
+        evidence = digest(encode(dict(run=run, export=export)))
     return ladder.settle(spec.number, args.attempt, dict(
         status=status, entry=audit.facts.entry, elapsed_us=clock()-began, pending=pending, carried=[],
-        evidence_sha256=journal.seal_sha256, run=run))
+        evidence_sha256=evidence, run=run, failure=None, facts=asdict(audit.facts), media_us=elapsed,
+        export=export), clock)
 
 
 def udp(args, series, bindings, clock=now):
@@ -101,10 +191,59 @@ def udp(args, series, bindings, clock=now):
     require(callable(bindings.capture) and bindings.protocol, "UDP capture not bound")
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
+    run = fresh_run()
+    storage, rest, host, _ = admitted(ladder, spec, args.attempt, bindings, root, run, clock, suite=True)
+    path = root/"udp"/spec.slot.profile/str(args.attempt)
     from .authority import vetoes
-    return ladder.suite(spec.number, args.attempt, args.authorization, args.inputs, fresh_run(),
-                        protocol=bindings.protocol, capture=bindings.capture,
-                        safe=lambda: not vetoes(root), clock=clock)
+
+    def safe():
+        """No veto, the suite try inside its Q13 cap and fresh host capacity (LD F10)."""
+        if vetoes(root):
+            return False
+        if path.exists() and comparison.size(path) > comparison.CAPS.suite:
+            return False
+        try:
+            storage.quota(rest, *host())
+        except (ValueError, OSError):
+            return False
+        return True
+    extra = {} if bindings.platform is None else dict(platform=bindings.platform)
+    before = (root/"authority"/"consumed"/args.authorization).exists()
+    try:
+        return ladder.suite(spec.number, args.attempt, args.authorization, args.inputs, run,
+                            protocol=bindings.protocol, capture=bindings.capture, safe=safe,
+                            ports=tuple(p for p in bindings.ports if p in readiness.UDP_PORTS), clock=clock,
+                            **extra)
+    except Exception as exc:
+        if not before and not (root/"authority"/"consumed"/args.authorization).exists():
+            raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
+        raise
+
+
+def review(args, series, bindings, clock=now):
+    """One review action: a media row's W5 replay and independent review, or a
+    passed suite's journaled handoff. Offline rows are recorded with their
+    reviewed evidence through `Ladder.review`, not dispatched here."""
+    spec = row_of(args.target)
+    require(args.action == "readiness_review", "review action")
+    root = Path(series.root)
+    ladder = readiness.Ladder(root, series.stable_id)
+    led = ladder.ledger()
+    try:
+        if spec.kind == "media":
+            require(callable(bindings.replay), "W5 replay not bound")
+            last = led.results[spec.number][-1]
+            directory = ladder.path/f"row-{spec.number}"/last["run"]
+            replayed, endpoints = bindings.replay(directory, spec.slot, last["start"], last["run"],
+                                                  last["evidence_sha256"])
+            return ladder.assess(spec.number, args.authorization, args.inputs, replayed, endpoints, clock)
+        require(spec.kind == "udp" and bindings.protocol, "review row")
+        ladder.handoff(spec.number, args.authorization, args.inputs, protocol=bindings.protocol, clock=clock)
+        return ladder.state()
+    except Exception as exc:
+        if not (root/"authority"/"consumed"/args.authorization).exists():
+            raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
+        raise
 
 
 def dispatch(args, series, bindings):
@@ -114,4 +253,6 @@ def dispatch(args, series, bindings):
         return media(args, series, bindings)
     if args.action == "udp_suite":
         return udp(args, series, bindings)
+    if args.action == "readiness_review":
+        return review(args, series, bindings)
     raise ValueError("not a ladder action: "+args.action)

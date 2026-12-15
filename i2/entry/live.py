@@ -210,17 +210,31 @@ def recompute(directory, prepare, ctx, number, clock=now):
     return c.Attempt.loads(b"".join(chunks))
 
 
+def reservations_match(docs, slot, run, admission=None):
+    """Pre-spend reservations (runner, series) name this run and exactly the
+    admitted native budget of every media role of the slot."""
+    admitted = (admission or admit)(slot)
+    require(type(docs) is dict and set(docs) == set(admitted["native"]) and all(
+        docs[r] == dict(role=r, run=run, budget_B=x["reserved_B"], bound_B=x["bound_B"], rows=x["rows"])
+        for r, x in admitted["native"].items()), "native reservations")
+    return docs
+
+
 def attempt(directory, slot, number, run, *, prepare, command, series_root, precheck,
             material=None, ports=inherited.PORTS, clock=now, B=None, gauge=None, handoff=None,
-            storage=None, authorization=None, reserved=False):
+            storage=None, authorization=None, reserved=False, reservations=None, admission=None):
     """Run one attempt. Returns (attempt, deadlines, audit, guard_end).
 
-    `storage` is the attempt's W4 ledger; `authorization` names the spent
-    authorization (without it the unique unused matching spend is proved from
-    the series root); `reserved` accepts the empty directory the W1 cursor has
-    already created for this run (LD F11) instead of creating it. `material`
-    defaults to the A6 ephemeral TLS binding; `handoff` is the qualified W6
-    handoff document a proxy topology requires."""
+    `storage` is the attempt's W4 ledger; `reservations` are the native
+    reservations the caller already charged to it before the spend (without
+    them they are admitted and charged here, after the spend); `authorization`
+    names the spent authorization (without it the unique unused matching spend
+    is proved from the series root); `reserved` accepts the empty directory the
+    W1 cursor has already created for this run (LD F11) instead of creating it.
+    `material` defaults to the A6 ephemeral TLS binding; `handoff` is the
+    qualified W6 handoff document a proxy topology requires. `admission` is a
+    test-only replacement for `admit` (a small synthetic plan); no caller
+    reachable from i2_run.py passes it."""
     integer(number, 1, 3)
     require(directory.name == run and directory.is_absolute(), "attempt path")
     if reserved:
@@ -230,11 +244,13 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
         require(not directory.exists(), "fresh attempt directory")
     require(("proxy" in plan.topology(slot)) == (handoff is not None), "qualified handoff")
     inherited.ports_free(ports)     # a conflicting proxy or role blocks before any record
-    admitted = admit(slot)
+    admitted = (admission or admit)(slot)
     require(storage is not None and callable(getattr(storage, "reserve_native", None)),
             "native reservation ledger not bound")
-    authority.bootstrap(series_root, number, run, slot, authorization, clock)
-    docs = reserve(storage, slot, run, admitted)
+    authority.bootstrap(series_root, number, run, slot, authorization, clock,
+                        directory=directory if reserved else None)
+    docs = reserve(storage, slot, run, admitted) if reservations is None else \
+        reservations_match(reservations, slot, run, admission)
     if not reserved:
         directory.mkdir(mode=0o700)
     for role, doc in docs.items():

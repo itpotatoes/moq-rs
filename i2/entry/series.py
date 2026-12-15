@@ -1,16 +1,24 @@
 """156-slot comparison runner over the W1 cursor. One authorized step per call.
 
-The runner never loops. Each call spends one action-specific authorization,
-checks the whole remaining series against the Q13 caps, reserves through the
-cursor and runs the supplied attempt once. Veto halts and is recorded.
+The runner never loops. A step requires the adopted readiness ladder of the
+same series root and its frozen inputs (LD F4, F9). Everything that can refuse
+does so before the step's authorization is spent: the Q13 storage quota of the
+whole remaining series with the actual common bytes (LD F10), the native
+budget admission and the W4 native reservations (PY F14). The attempt runs
+once in the cursor-reserved directory; W8 itself replays an entered attempt
+through W5 and binds the single disposition, so a callback cannot hand back a
+disposition of its own. Veto halts and is recorded.
 """
 from dataclasses import replace
+import os
 from pathlib import Path
+import resource
 
-from i1.common import integer, require
+from i1.common import digest, encode, integer, now, require
 from i2 import cursor, order, schema as c
 from i2.capture.storage import Caps, Remaining, Storage
-from . import authority
+from i2.validity import reduce_attempt, scope
+from . import authority, live, progression, readiness, records
 
 MIB = 1 << 20
 # Q13 append, 2026-12-15 (student): setup 128 MiB, media 1.5 GiB, suite 512 MiB, common 256 MiB.
@@ -36,8 +44,41 @@ def remaining(state):
     return Remaining((left-1+(n == 1), int(n == 2), int(n == 3)), 0, 0)
 
 
+def tries_left(state):
+    """Executable starts left (LD F20): three for every later slot and the
+    current slot's unused tries; none once the series stopped or completed."""
+    left = len(order.comparison()) - state.index
+    if state.stopped or left <= 0:
+        return 0
+    return 3*(left-1) + 4-integer(state.number, 1, 3)
+
+
 def size(path):
     return sum(p.lstat().st_size for p in Path(path).rglob("*") if not p.is_symlink() and p.is_file())
+
+
+def common_used(root):
+    """Q13 common bytes of the series root: everything except the attempt-scoped
+    directories (comparison attempts, readiness media attempts and UDP suite
+    tries), which carry their own caps (LD F10)."""
+    root = Path(root)
+    total = 0
+    for p in root.rglob("*"):
+        rel = p.relative_to(root).parts
+        scoped = (rel[0] == "attempts" or (rel[0] == "readiness" and len(rel) >= 3 and rel[1].startswith("row-"))
+                  or (rel[0] == "udp" and len(rel) >= 3 and rel[2].isdigit()))
+        if not scoped and not p.is_symlink() and p.is_file():
+            total += p.lstat().st_size
+    return total
+
+
+def host(root):
+    """This host's fresh capacity evidence: free bytes under the series root,
+    available memory and this process's resident set."""
+    fs = os.statvfs(root)
+    available = next(int(s.split()[1])*1024 for s in Path("/proc/meminfo").read_text().splitlines()
+                     if s.startswith("MemAvailable:"))
+    return fs.f_bavail*fs.f_frsize, available, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024
 
 
 def release_check(storage, rest, host):
@@ -46,6 +87,33 @@ def release_check(storage, rest, host):
     def check():
         return storage.quota(rest, *host(), release=True).as_dict()
     return check
+
+
+def media(bindings, host, clock=now, admission=None):
+    """The comparison attempt callback over frozen bindings (FIXPY1 deferred 5):
+    one live attempt in the cursor-reserved directory with the pre-spend
+    storage and reservations, then the W8 derivative export. `admission` is
+    the same test-only replacement as in `Runner.step`."""
+    def run(reservation, storage, rest, authorization, reservations):
+        p, ctx = reservation.permission, reservation.context
+        root = Path(reservation.series.root)
+        handoff = None
+        from i2 import plan
+        if "proxy" in plan.topology(ctx.slot):
+            handoff = readiness.Ladder(root, reservation.series.stable_id).handoff_document(ctx.slot.profile)
+        att, d, audit, end = live.attempt(ctx.directory, ctx.slot, p.number, p.run, prepare=bindings.prepare,
+                                          command=bindings.command, series_root=root,
+                                          precheck=release_check(storage, rest, host),
+                                          material=bindings.material, ports=bindings.ports, clock=clock,
+                                          gauge=bindings.gauge, handoff=handoff, storage=storage,
+                                          authorization=authorization, reserved=True, reservations=reservations,
+                                          **({} if admission is None else dict(admission=admission)))
+        try:
+            journal = records.write(att, ctx.directory, root, authorization=authorization, facts=audit.facts)
+        except records.ExportGap as gap:
+            journal = gap
+        return att, d, audit, end, journal
+    return run
 
 
 class Runner:
@@ -57,13 +125,12 @@ class Runner:
         self.root = Path(series.root)
 
     def common_used(self):
-        return sum(size(p) if p.is_dir() else p.lstat().st_size
-                   for p in self.root.iterdir() if p.name != "attempts")
+        return common_used(self.root)
 
     def inventory(self):
         state = self.cursor.status()
         inv = state.inventory()
-        inv.update(ceilings=ceilings(), tries_left=CEILINGS["tries"]-inv["attempts"],
+        inv.update(ceilings=ceilings(), tries_left=tries_left(state),
                    common_B=self.common_used(), vetoes=list(authority.vetoes(self.root)))
         require(inv["attempts"] <= CEILINGS["tries"] and inv["entered"] <= CEILINGS["slots"], "ceiling breach")
         return inv
@@ -73,25 +140,54 @@ class Runner:
         require(permission.veto is True and authority.vetoes(self.root), "recorded veto")
         return self.cursor.step(permission, lambda reservation: None)
 
-    def step(self, permission, authorization_sha256, inputs_sha256, attempt, host):
-        """attempt(reservation, storage, remaining) -> AttemptResult, called at most once."""
+    def step(self, permission, authorization_sha256, inputs_sha256, attempt, host, replay, *, clock=now,
+             admission=None):
+        """attempt(reservation, storage, rest, authorization, reservations) ->
+        (attempt, deadlines, audit, guard_end, journal or ExportGap), called at
+        most once; replay(reservation, attempt, audit, journal) -> (W5 replay,
+        endpoints) for an entered or possibly entered attempt. `admission` is a
+        test-only replacement for `live.admit`; i2_run.py never reaches this."""
         require(not permission.veto and not authority.vetoes(self.root), "vetoed")
-        auth = authority.consume(self.root, authorization_sha256, action="comparison_step",
-                                 target=permission.slot_id, attempt=permission.number,
-                                 series_id=self.series.stable_id, inputs_sha256=inputs_sha256)
-        require(auth.review_sha256 == permission.review_sha256, "review binding")
+        frozen = readiness.adopted(self.root, self.series.stable_id)
+        require(inputs_sha256 == frozen, "inputs are not the adopted freeze")
+        scope_ = dict(action="comparison_step", target=permission.slot_id, attempt=permission.number,
+                      series_id=self.series.stable_id, inputs_sha256=inputs_sha256)
+        a = authority.verify(self.root, authorization_sha256, **scope_)
+        require(a.review_sha256 == permission.review_sha256, "review binding")
         state = self.cursor.status(permission.previous)
+        slot = state.next_slot
+        require(slot is not None and slot.stable_id == permission.slot_id, "slot order")
         rest = remaining(state)
-        storage = Storage(self.caps, common_used=min(self.common_used(), self.caps.common))
+        storage = Storage(self.caps, common_used=self.common_used())
         storage.quota(rest, *host())
+        reservations = live.reserve(storage, slot, permission.run, (admission or live.admit)(slot))
+        auth = authority.consume(self.root, authorization_sha256, **scope_)
+        require(auth.review_sha256 == permission.review_sha256, "review binding")
 
         def callback(reservation):
-            out = attempt(reservation, storage, rest)
-            require(type(out) is cursor.AttemptResult, "attempt result")
+            att, d, audit, end, journal = attempt(reservation, storage, rest, authorization_sha256, reservations)
+            facts, deviations = audit.facts, []
+            gap = isinstance(journal, records.ExportGap)
+            if gap:
+                deviations.append("export_gap")
+                evidence = digest(encode(dict(run=att.run, export=journal.cause)))
+            else:
+                evidence = journal.seal_sha256
+            if facts.entry == "no" or gap:
+                # Setup-only reduction; without the derivative evidence nothing is verified.
+                recs = reduce_attempt(att, facts, {}, {scope(): "NA" if facts.entry == "no" and not gap
+                                                       else "unknown"})
+                disposition = progression.overall(att, recs, facts)
+            else:
+                replayed, endpoints = replay(reservation, att, audit, journal)
+                _, disposition = progression.comparison(att, replayed, facts, endpoints)
+            out = progression.result(reservation.permission, att, disposition, audit, end, evidence,
+                                     t0=d.t0, duration=d.duration, finished_us=clock(),
+                                     deviations=tuple(deviations))
             cap = self.caps.media if out.disposition.entry != "no" else self.caps.setup
             used = size(reservation.context.directory)
-            if used > cap:
-                # Fail closed: an attempt over its cap is unsafe and stops the series.
-                out = replace(out, safe=False, deviations=(*out.deviations, "storage_cap"))
+            if used > cap or gap:
+                # Fail closed: an attempt over its cap or without its evidence stops the series.
+                out = replace(out, safe=False, deviations=(*out.deviations, *(("storage_cap",) if used > cap else ())))
             return out
         return self.cursor.step(permission, callback)

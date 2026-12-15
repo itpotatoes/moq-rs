@@ -113,19 +113,47 @@ class Progression(unittest.TestCase):
         self.assertEqual(progression.media_us("no", ends, t0, dur, ["relay"]), 0)
         self.assertEqual(progression.media_us("yes", {"v0": dict(generated=0)}, t0, dur, ["v0"]), 0)
 
+    def test_media_us_unknown(self):
+        """LD F12, W8-FIXRS item 1: the proxy's media count without a through
+        time never enters the minimum, and unknown time is never a number."""
+        t0, dur = 1_000_000, 14_000_000
+        ends = {"relay": dict(generated=5, through_us=t0+dur), "v0": dict(generated=2, through_us=t0+dur),
+                "proxy": dict(generated=7)}
+        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "proxy", "v0"]), dur,
+                         "the proxy end entered the media time")
+        self.assertIsNone(progression.media_us("unknown", ends, t0, dur, ["relay", "v0"]),
+                          "an uncertain entry became a numeric media time")
+        missing = dict(ends, v0=dict(generated=2))
+        self.assertIsNone(progression.media_us("yes", missing, t0, dur, ["relay", "v0"]),
+                          "a producing role without a through time became a numeric media time")
+
     def test_result_safety(self):
         a = attempt(1)
         d = progression.overall(a, recommend(a, RETRY), RETRY)
         audit = Audit(RETRY, "readiness", Issues())
         p = cursor.Permission("11"*32, "00"*32, FIRST.stable_id, 1, a.run, 100, "22"*32, False)
-        ok = progression.result(p, a, d, audit, dict(stop=None, sampler=True), "33"*32, t0=0, duration=1,
-                                finished_us=200)
+        ok = progression.result(p, a, d, audit, dict(stop=None, sampler=True, clean=True), "33"*32, t0=0,
+                                duration=1, finished_us=200)
         self.assertTrue(ok.safe)
-        stopped = progression.result(p, a, d, audit, dict(stop=dict(due=1), sampler=True), "33"*32, t0=0,
-                                     duration=1, finished_us=200)
+        stopped = progression.result(p, a, d, audit, dict(stop=dict(due=1), sampler=True, clean=True), "33"*32,
+                                     t0=0, duration=1, finished_us=200)
         self.assertFalse(stopped.safe)
         self.assertFalse(progression.result(p, a, d, audit, None, "33"*32, t0=0, duration=1,
                                             finished_us=200).safe)
+
+    def test_result_needs_clean_guard(self):
+        """LD F6: a failed final port check or reconciliation (clean false) is
+        never reported safe, even with a working sampler and no stop."""
+        a = attempt(1)
+        d = progression.overall(a, recommend(a, RETRY), RETRY)
+        audit = Audit(RETRY, "readiness", Issues())
+        p = cursor.Permission("11"*32, "00"*32, FIRST.stable_id, 1, a.run, 100, "22"*32, False)
+        unclean = dict(stop=None, sampler=True, clean=False, reaped=[], reason="exit", status=1)
+        out = progression.result(p, a, d, audit, unclean, "33"*32, t0=0, duration=1, finished_us=200)
+        self.assertFalse(out.safe, "an unclean guard end was reported safe")
+        out = progression.result(p, a, d, audit, dict(unclean, clean=True), "33"*32, t0=0, duration=1,
+                                 finished_us=200)
+        self.assertTrue(out.safe)
 
     def test_inherited_51(self):
         if not sys.flags.isolated:

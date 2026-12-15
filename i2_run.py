@@ -3,7 +3,8 @@
 Every action needs a separately recorded, action-specific authorization whose
 digest is given here, the canonical series root and the reviewed freeze
 inventory digest it binds. After those read-only gates it dispatches exactly one
-action to the ladder runner. Production bindings come only from the final
+ladder action (a readiness row start, a UDP suite or a readiness review) to the
+ladder runner. A start the runner refuses before its spend returns REFUSED. Production bindings come only from the final
 freeze inventory matching --inputs, which this build does not contain, so a
 real root still refuses before anything is spent. This entry never records an
 authorization and never creates a series root or ladder.
@@ -37,7 +38,7 @@ def gates(args):
     with (root/"history").open("rb") as f:
         series = cursor.Series.loads(f.readline())
     require(series.root == str(root), "series identity")
-    require(args.action in ("readiness_row", "udp_suite"), "not a ladder action")
+    require(args.action in ("readiness_row", "udp_suite", "readiness_review"), "not a ladder action")
     authority.verify(root, args.authorization, action=args.action, target=args.target,
                      attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
     return series
@@ -60,7 +61,12 @@ def main(argv=None, *, bindings=None):
     except Exception as exc:
         print(f"i2_run.py: refused: {type(exc).__name__}: {exc}", file=sys.stderr)
         return REFUSED
-    state = runner.dispatch(args, series, bound)
+    try:
+        state = runner.dispatch(args, series, bound)
+    except runner.Refused as exc:
+        # Refused before its authorization was spent; the ladder records the refusal.
+        print(f"i2_run.py: refused: {exc}", file=sys.stderr)
+        return REFUSED
     print(f"i2_run.py: dispatched {args.action} {args.target} try {args.attempt}: next {state['next']}",
           file=sys.stderr)
     return 0

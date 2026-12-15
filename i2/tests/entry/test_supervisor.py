@@ -697,6 +697,17 @@ class Freshness(unittest.TestCase):
         self.assertEqual((row["storage_over"], row["storage_cap_B"]), (True, Caps().media))
 
 
+COMPARISON = __import__("i2.order", fromlist=["comparison"]).comparison()[0].slot
+
+
+def small(slot):
+    """Test-only synthetic admission: every media role 1 MiB, far inside M."""
+    from i2 import plan
+    roles = [r for r in plan.topology(slot) if r in supervisor.MEDIA]
+    return dict(native={r: dict(rows=1, bound_B=1 << 20, reserved_B=1 << 20) for r in roles}, other={},
+                total_B=len(roles) << 20, cap_B=live.Caps().media, headroom_B=0)
+
+
 class Bootstrap(unittest.TestCase):
     """PY F13, F14 and LD F11: proof, reservation and directory before anything runs."""
     def series(self):
@@ -837,15 +848,37 @@ class Bootstrap(unittest.TestCase):
         import inspect
         series, directory = self.series()
         directory.mkdir(mode=0o700)               # as i2/cursor.py `step` creates it
-        kw = {k: v for k, v in dict(**s.bound(series), reserved=True).items()
+        first = COMPARISON
+        kw = {k: v for k, v in dict(**s.bound(series, slot=first), reserved=True, admission=small).items()
               if k in inspect.signature(live.attempt).parameters}
-        seen, error = self.call(directory, series, **kw)
+        seen, error = self.call(directory, series, slot=first, handoff=handoff(first.profile), **kw)
         self.assertEqual((error, len(seen)), (None, 1), "the cursor's reserved directory was refused")
         other = series/"again"/s.RUN
         other.mkdir(mode=0o700, parents=True)
         (other/"stray").touch()
-        seen, error = self.call(other, series, **s.bound(series, reserved=True))
+        seen, error = self.call(other, series, slot=first, handoff=handoff(first.profile),
+                                **s.bound(series, slot=first, reserved=True, admission=small))
         self.assertEqual((len(seen), error), (0, "reserved attempt directory"))
+
+    def test_bootstrap_names_the_start(self):
+        """FIXPY1 residuals (PY F13, LD F11): the spend is bound to the run the
+        ladder's begin row or the cursor's pending Permission opened, and a
+        reserved directory must be that Permission's attempt directory."""
+        series, directory = self.series()
+        kw = s.bound(series)
+        led = series/"readiness"/"ledger"
+        rows = led.read_bytes().splitlines(keepends=True)
+        led.write_bytes(rows[0]+rows[1].replace(s.RUN.encode(), b"00000000000000a2"))
+        seen, error = self.call(directory, series, **kw)
+        self.assertEqual((len(seen), error), (0, "bootstrap names another start"))
+        series, directory = self.series()
+        first = COMPARISON
+        elsewhere = series/"elsewhere"/s.RUN
+        elsewhere.mkdir(mode=0o700, parents=True)
+        seen, error = self.call(elsewhere, series, slot=first, handoff=handoff(first.profile),
+                                **s.bound(series, slot=first, reserved=True, admission=small))
+        self.assertEqual((len(seen), error), (0, "bootstrap names another start"),
+                         "a directory other than the cursor's reservation was accepted")
 
 
 class Recompute(unittest.TestCase):

@@ -161,75 +161,155 @@ class Dispatch(unittest.TestCase):
     dispatches one ladder action; inert participants come in as a function
     argument only. It never records an authorization or creates a root."""
     def series(self):
-        from i1.common import digest
-        from i2.entry import readiness
-        tmp = root()
+        from i2.tests.entry import support as s
+        tmp, path, series = s.series()
         self.addCleanup(shutil.rmtree, tmp)
-        series = cursor.Series(str(tmp/"series"), "11"*32, "22"*32, "33"*32, digest(encode(order.document())))
-        cursor.Cursor(series).initialize()
-        ladder = readiness.Ladder(Path(series.root), series.stable_id)
-        ladder.initialize()
-        for row in (1, 2):
-            ladder.review(row, "12"*32, "pass")
-        return Path(series.root), series, ladder
+        self.b = s.Builder(path, series.stable_id)
+        self.b.ladder.initialize()
+        self.b.offline(1, 2)
+        return path, series, self.b.ladder
 
-    def argv(self, root_, sha, target="row-3", attempt=1, action="readiness_row"):
-        return [action, "--root", str(root_), "--authorization", sha, "--inputs", INPUTS,
+    def argv(self, root_, sha, target="row-3", attempt=1, action="readiness_row", inputs=INPUTS):
+        return [action, "--root", str(root_), "--authorization", sha, "--inputs", inputs,
                 "--target", target, "--attempt", str(attempt)]
+
+    def inert(self, path, **kw):
+        """Test bindings: inert participants and the W4 stand-in that admits
+        the native reservations the real W4 refuses before release."""
+        from i2.entry import runner
+        from i2.tests.entry import support as s
+        return runner.Bindings(command=s.command, prepare=s.synthetic({}, path), storage=s.Ledger, host=s.host,
+                               ports=(), **kw)
+
+    def grant(self, series, target="row-3", attempt=1, action="readiness_row"):
+        return authority.record(Path(series.root), grant(action=action, target=target, attempt=attempt,
+                                                         series_id=series.stable_id, not_after_us=2**63,
+                                                         review_sha256=f"{len(self.b.ladder.records()):064x}"))
 
     def test_dispatch(self):
         import i2_run
-        from i2.entry import records, runner
-        from i2.tests.entry import support as s
+        from i2.entry import readiness, records
         path, series, ladder = self.series()
-        sha = authority.record(path, grant(series_id=series.stable_id, not_after_us=2**63))
-        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
-        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=inert), 0)
+        sha = self.grant(series)
+        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=self.inert(path)), 0)
         self.assertTrue((path/"authority"/"consumed"/sha).exists())
         result = [r for r in ladder.records() if r["kind"] == "result"][-1]
         self.assertEqual((result["row"], result["status"], result["entry"]), (3, "pending", "yes"))
-        self.assertEqual(result["pending"], ["w5_replay", "review"])
+        self.assertEqual(result["pending"], readiness.REVIEW_ITEMS)
         attempt = path/"readiness"/"row-3"/result["run"]
         self.assertTrue((attempt/"guard.end").exists() and (attempt/records.SEAL).exists())
-        from i2 import schema as c
         self.assertTrue(digest_of(attempt/records.SEAL) == result["evidence_sha256"], "evidence names the W8 seal")
-        self.assertEqual(ladder.state()["next"], ("pending", 3))
+        self.assertEqual(ladder.state()["next"], ("review", 3))
         # Spent: the same authorization refuses, and nothing new is created.
         before = sorted(path.rglob("*"))
-        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=inert), 2)
+        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=self.inert(path)), 2)
         self.assertEqual(sorted(path.rglob("*")), before)
+        # LD F1: the review action replays the start through W5 and permits B.
+        from i2 import schema as c
+        from i2.tests.entry import support as s
+        from i2.validity import scope
+
+        def replay(directory, slot, number, run, seal):
+            self.assertEqual((directory, seal), (attempt, result["evidence_sha256"]))
+            return s.Replayed(c.Attempt(slot, number, run, "cd"*32)), {scope(): "valid"}
+        review = self.grant(series, action="readiness_review")
+        self.assertEqual(i2_run.main(self.argv(path, review, action="readiness_review"),
+                                     bindings=self.inert(path, replay=replay)), 0)
+        self.assertEqual(ladder.state()["next"], ("start", 4, 1), "the runner could not apply a media review")
 
     def test_proxy_row_needs_handoff(self):
-        from i2.entry import readiness, runner
+        from i2.entry import runner
+        path, series, ladder = self.series()
+        self.b.media(3)
+        self.b.media(4)
+        self.b.suite(5)
+        sha = self.grant(series, target="row-6")
+        args = __import__("i2_run").parse(self.argv(path, sha, target="row-6"))
+        with self.assertRaisesRegex(ValueError, "qualified handoff"):
+            runner.dispatch(args, series, self.inert(path))
+        self.assertFalse((path/"authority"/"consumed"/sha).exists())
+        self.assertEqual(ladder.state()["next"], ("handoff", 5))
+
+    def test_budget_refused_before_spend(self):
+        """PY F14, FIXPY1 deferred 1 and 5: admission runs before the spend; a
+        refusal is recorded as a pre-spend refusal and nothing is spent."""
+        import i2_run
+        path, series, ladder = self.series()
+        self.b.through(8, first=3)
+        sha = self.grant(series, target="row-9")
+        self.assertEqual(i2_run.main(self.argv(path, sha, target="row-9"), bindings=self.inert(path)), 2)
+        self.assertFalse((path/"authority"/"consumed"/sha).exists(), "an over-budget start spent its authorization")
+        state = ladder.state()
+        self.assertEqual(state["next"], ("start", 9, 1))
+        self.assertEqual(state["refusals"][-1][:2], (9, 1))
+        self.assertIn("native budget exceeds the media attempt cap", state["refusals"][-1][2])
+
+    def test_w4_refuses_before_spend(self):
+        """The real W4 Storage refuses the pre-spawn native reservations above
+        the setup cap (the pending budget decision); it does so before the spend."""
+        import i2_run
+        from i2.entry import runner
         from i2.tests.entry import support as s
         path, series, ladder = self.series()
-        for row in (3, 4, 5):
-            a = authority.record(path, grant(action="udp_suite" if row == 5 else "readiness_row", target=f"row-{row}",
-                                             series_id=series.stable_id, not_after_us=2**63))
-            ladder.begin(row, 1, a, INPUTS, f"{row:016x}")
-            ladder.settle(row, 1, dict(status="pass", entry="yes", elapsed_us=1, pending=[], carried=[],
-                                       evidence_sha256="12"*32, **(dict(banded=False, stages=list(readiness.STAGES))
-                                                                  if row == 5 else {})))
-        sha = authority.record(path, grant(target="row-6", series_id=series.stable_id, not_after_us=2**63))
-        args = __import__("i2_run").parse(self.argv(path, sha, target="row-6"))
-        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
-        with self.assertRaisesRegex(ValueError, "qualified handoff"):
-            runner.dispatch(args, series, inert)
+        sha = self.grant(series)
+        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=real), 2)
         self.assertFalse((path/"authority"/"consumed"/sha).exists())
-        self.assertEqual(ladder.state()["next"], ("start", 6, 1))
+        self.assertIn("attempt quota", ladder.state()["refusals"][-1][2])
+        self.assertFalse((path/"readiness"/"row-3").exists())
+
+    def test_classify_holds(self):
+        """PY F8 and LD F6: a blocking audit finding holds an entered start, and
+        an unclean guard end holds a withheld one, whatever the facts say."""
+        from i1.checker import Issues
+        from i2.entry import readiness, runner
+        from i2.entry.setup import Audit
+        from i2.validity import EntryFacts
+        good = dict(clean=True, sampler=True, stop=None, reaped=[], reason="exit", fault=None)
+        retry = Audit(EntryFacts("no", True, True, True, True), "readiness", Issues())
+        self.assertEqual(runner.classify(readiness.ROWS[5], 1, retry, good), ("retry", []))
+        for field, value in (("clean", False), ("sampler", False), ("reaped", [123]), ("reason", "deadline"),
+                             ("fault", "x"), ("stop", dict(at=1))):
+            with self.subTest(field):
+                self.assertEqual(runner.classify(readiness.ROWS[5], 1, retry, dict(good, **{field: value})),
+                                 ("hold", []), "an unsafe guard end granted a setup retry")
+        issues = Issues()
+        issues.add("v0", None, "gap", "missing end")
+        entered = Audit(EntryFacts("yes", False, False, False, True), None, issues)
+        self.assertEqual(runner.classify(readiness.ROWS[2], 1, entered, good), ("hold", []),
+                         "a blocking audit finding was read as pending")
+
+    def test_export_gap_keeps_entry(self):
+        """LD F16: a failed derivative export after a proved entry keeps the
+        entry and the export gap in the ladder; the start holds."""
+        import i2_run
+        from unittest import mock
+        from i2.entry import records
+        path, series, ladder = self.series()
+        sha = self.grant(series)
+
+        def broken(header, rows):
+            raise OSError("injected export failure")
+        with mock.patch.object(records, "seal", broken):
+            self.assertEqual(i2_run.main(self.argv(path, sha), bindings=self.inert(path)), 0)
+        result = [r for r in ladder.records() if r["kind"] == "result"][-1]
+        self.assertEqual((result["entry"], result["status"]), ("yes", "hold"), "a failed export erased the entry")
+        self.assertIn("injected export failure", result["export"])
+        self.assertEqual(ladder.state()["next"], ("hold", 3))
 
     def test_no_creation_paths(self):
         import i2_run
         source = (REPO/"i2_run.py").read_text() + (REPO/"i2/entry/runner.py").read_text()
-        for forbidden in ("authority.record", ".initialize(", "Authorization(", "cursor.Cursor(", "mkdtemp"):
-            self.assertNotIn(forbidden, source)
+        for forbidden in ("authority.record", ".initialize(", "Authorization(", "cursor.Cursor(", "mkdtemp",
+                          "admission="):
+            self.assertFalse(forbidden in source, "a creation path or the test-only admission seam: "+forbidden)
         tmp = root()
         self.addCleanup(shutil.rmtree, tmp)
         for target in (tmp/"absent", tmp):
             self.assertEqual(i2_run.main(self.argv(target, "f"*64)), 2)
         self.assertEqual(list(tmp.iterdir()), [])
         path, series, ladder = self.series()
-        sha = authority.record(path, grant(action="comparison_step", series_id=series.stable_id, not_after_us=2**63))
+        sha = self.grant(series, action="comparison_step")
         import contextlib
         import io
         err = io.StringIO()
@@ -340,21 +420,17 @@ class Refusal(unittest.TestCase):
         self.assertEqual(ladder.state()["next"], ("start", 3, 1))
 
     def test_scope_refusal_creates_nothing(self):
-        from i2.entry import runner
-        from i2.tests.entry import support as s
         path, series, ladder = self.series()
         sha = authority.record(path, grant(series_id=series.stable_id, not_after_us=2**63))
-        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
+        inert = Dispatch.inert(self, path)
         before = self.snapshot(path)
         rc, err = self.call(Dispatch.argv(self, path, sha, attempt=2), bindings=inert)
         self.assertTrue(rc == 2 and self.snapshot(path) == before, "an out-of-scope authorization reached the ladder")
 
     def test_non_ladder_action_refuses(self):
-        from i2.entry import runner
-        from i2.tests.entry import support as s
         path, series, ladder = self.series()
         sha = authority.record(path, grant(action="comparison_step", series_id=series.stable_id, not_after_us=2**63))
-        inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
+        inert = Dispatch.inert(self, path)
         before = self.snapshot(path)
         rc, err = self.call(Dispatch.argv(self, path, sha, action="comparison_step"), bindings=inert)
         self.assertTrue(rc == 2 and self.snapshot(path) == before, "a comparison step dispatched from the entry")
