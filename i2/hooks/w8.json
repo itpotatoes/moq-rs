@@ -11908,7 +11908,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_other_rows",
@@ -12414,7 +12420,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
+     "i2/tests/entry/test_budget.py:926",
+     "Tuples differ: ('ValueError', [(8, 'yes', 'pass')]) != (0, [(9, 'yes', 'hold')])"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_bindings",
@@ -12605,7 +12617,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
+     "i2/tests/entry/test_budget.py:926",
+     "Tuples differ: ('ValueError', [(8, 'yes', 'pass')]) != (0, [(9, 'yes', 'hold')])"
+    ]
+   ]
   },
   {
    "id": "w8_rs_ready_deadline",
