@@ -356,7 +356,7 @@ class Extension(unittest.TestCase):
             self.assertEqual(acks[role], digest((self.dir/(role+".extended")).read_bytes()))
         self.assertEqual(self.storage.pending, {r: x["media_B"] for r, x in self.reserved.items()},
                          "the extension was not charged through W4")
-        self.assertEqual([k for k, _ in self.notes], ["extend"]*len(due)+["extended"])
+        self.assertEqual([k for k, _ in self.notes], ["extend"]*len(due)+["acknowledged"]*len(due)+["extended"])
         self.assertEqual(list(self.dir.glob(".*")), [], "a temporary file was left behind")
         self.assertTrue(self.lock.acknowledged(acks))
 
@@ -448,7 +448,7 @@ class Commit(unittest.TestCase):
         self.addCleanup(lambda: self.log.closing or self.log.close(self.clock(), {}))
         self.clock.t = self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(release.keys(s.LIFE, role))}
+            g = dict.fromkeys(release.keys(s.LIFE, role), 1)
             self.lock.ready(role, g, [release.GRANT]*release.sessions(s.LIFE, role))
         self.refs = self.lock.references()
         self.clock.t = self.d.publish_from
@@ -565,10 +565,11 @@ class Reconstructed(unittest.TestCase):
             self.log.put(B+i, "spawn", "launcher", role=role, pid=1000+i, start=5000+i, argv="0"*64)
         self.clock.t = self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(release.keys(s.LIFE, role))}
+            g = dict.fromkeys(release.keys(s.LIFE, role), 1)
             self.lock.ready(role, g, [release.GRANT]*release.sessions(s.LIFE, role))
 
     def note(self, kind, **fields):
+        self.log.put(self.clock(), kind, "launcher", **fields)
         if kind == "extend":
             ack = dict(at=self.clock(), ledger=fields["ledger"], role=fields["role"], run=s.RUN, to_B=fields["to_B"])
             (self.dir/(fields["role"]+".extended")).write_bytes(encode(ack))

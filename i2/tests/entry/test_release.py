@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
     def ready_all(self, at=None):
         self.clock.t = at or self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+            g = dict.fromkeys(keys(self.slot, role), 1)
             self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
         return self.lock.references()
 
@@ -306,7 +306,7 @@ class Audit(Base):
         self.clock.t = self.d.ready
         for role in self.lock.roles:
             if role not in missing:
-                g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+                g = dict.fromkeys(keys(self.slot, role), 1)
                 self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))
         self.clock.t = self.d.ready+10
         self.lock.withhold()
@@ -483,7 +483,7 @@ class Qualified(Base):
         from i2.entry.release import qualified
         self.clock.t = at or self.d.ready
         for role in self.lock.roles:
-            g = {k: i+1 for i, k in enumerate(keys(self.slot, role))}
+            g = dict.fromkeys(keys(self.slot, role), 1)
             if role == "proxy":
                 g["qualified"] = qualified(self.raw)
             self.lock.ready(role, g, [GRANT]*sessions(self.slot, role))

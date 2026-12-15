@@ -130,7 +130,7 @@ def main(argv):
         while now() < ctx.launch_us+delay:
             withheld()
             time.sleep(.002)
-    generations = {k: i+1 for i, k in enumerate(keys(slot, role))}
+    generations = dict.fromkeys(keys(slot, role), 1)
     if role == "proxy":
         generations["qualified"] = qualified(handoff)
     if role != "proxy" and not b.get("no_gauge"):
