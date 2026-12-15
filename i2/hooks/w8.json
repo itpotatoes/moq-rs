@@ -5993,13 +5993,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:538",
-     "'TypeError' != 2 : the final refusal did not hold for a matching freeze inventory"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8_boot_slot",
@@ -6358,7 +6352,7 @@
    "path": "i2/entry/series.py",
    "before": "frozen = readiness.adopted(self.root, self.series.stable_id)",
    "after": "frozen = inputs_sha256",
-   "assertion": "i2.tests.entry.test_series.Series.test_comparison_needs_adoption",
+   "assertion": "i2.tests.entry.test_budget.Adoption.test_adoption_before_storage",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -6367,7 +6361,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_series.Series.test_comparison_needs_adoption",
+    "witness": "i2.tests.entry.test_budget.Adoption.test_adoption_before_storage",
     "input_or_action": "start a comparison without the adopted readiness (LD F4)",
     "direction": "all",
     "viewer": "all",
@@ -6377,13 +6371,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_series.Series.test_comparison_needs_adoption",
-     "i2/tests/entry/test_series.py:141",
-     "ValueError not raised"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_series_inputs",
@@ -7202,13 +7190,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:539",
-     "False is not true : the refused start changed the series root"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_run_refused",
@@ -9744,13 +9726,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_supervisor.Bootstrap.test_reservations_must_match",
-     "i2/tests/entry/test_supervisor.py:876",
-     "Lists differ: [('relay', 464519168), ('shared', 11429478[55 chars]056)] != []"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_boot_started",
@@ -9904,18 +9880,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
-     "i2/tests/entry/test_authority.py:580",
-     "False is not true : an unverified authorization left a record"
-    ],
-    [
-     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
-     "i2/tests/entry/test_authority.py:580",
-     "False is not true : an unverified authorization left a record"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8c_refused_prefix",

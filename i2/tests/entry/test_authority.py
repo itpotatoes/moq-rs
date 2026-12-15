@@ -570,7 +570,7 @@ class RunnerGate(unittest.TestCase):
         from i2.tests.entry import support as s
         path, series, ladder = self.series()
         sha = authority.record(path, grant(series_id=series.stable_id, not_after_us=2**63))
-        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=lambda: (14 << 30, 8 << 30, 1 << 30), ports=())
         before = self.snapshot(path)
         for name, auth, inputs in (("inputs", sha, "66"*32), ("unrecorded", "f"*64, INPUTS)):
             args = SimpleNamespace(action="readiness_row", target="row-3", attempt=1, authorization=auth, inputs=inputs)

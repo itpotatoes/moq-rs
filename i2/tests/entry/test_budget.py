@@ -926,5 +926,33 @@ class RowStorage(unittest.TestCase):
         self.assertEqual((rc, result), (0, [(3, "yes", "hold")]), "an unread storage record did not hold")
 
 
+
+class Adoption(unittest.TestCase):
+    """The storage check never stands in for the adoption (LD F4 with RECORD 6)."""
+    def test_adoption_before_storage(self):
+        from i2 import cursor
+        from i2.entry.authority import Authorization, record
+        tmp, path, series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        b = s.Builder(path, series.stable_id)
+        b.ladder.initialize()
+        b.through(12)
+        runner = comparison.Runner(series)
+        state = runner.cursor.status()
+        slot = order.comparison()[state.index].slot
+        p = cursor.Permission(series.stable_id, state.head, slot.stable_id, state.number, "00000000000000f2", 1_000,
+                              "bb"*32, False)
+        sha = record(path, Authorization("comparison_step", series.stable_id, slot.stable_id, state.number, s.INPUTS,
+                                         "bb"*32, "coordinator", 0, 2**63))
+        called, error = [], None
+        try:
+            runner.step(p, sha, s.INPUTS, lambda *a: called.append(a), s.host, None, admission=shares)
+        except Exception as exc:
+            error = str(exc)
+        self.assertEqual((readiness.storage_open(b.ladder.ledger()), (path/"authority"/"consumed"/sha).exists(),
+                          len(called), str(error).startswith("readiness not adopted")), ([], False, 0, True),
+                         "a closed storage check let an unadopted ladder spend a comparison")
+
+
 if __name__ == "__main__":
     unittest.main()
