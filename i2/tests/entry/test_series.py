@@ -189,15 +189,17 @@ class Series(unittest.TestCase):
         self.assertFalse(self.spent(sha), "a capacity refusal spent the step")
 
     def test_budget_refused_before_spend(self):
-        """PY F14, FIXPY1 deferred 5: the real native budget refuses a comparison
-        slot before the spend and before any cursor record."""
+        """PY F14: insufficient S leaves the same comparison permission usable."""
         self.adopt()
         runner = series.Runner(self.series)
         p, sha = self.permission(runner)
-        with self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap"):
-            self.step(runner, p, sha, admission=None)
+        with s.insufficient_setup():
+            with self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap"):
+                self.step(runner, p, sha, admission=None)
         self.assertFalse(self.spent(sha))
         self.assertEqual(runner.cursor.status().attempted, [])
+        self.step(runner, p, sha, admission=None)
+        self.assertTrue(self.spent(sha))
 
     def test_common_not_clamped(self):
         """LD F10: common bytes over the common cap refuse; they are never

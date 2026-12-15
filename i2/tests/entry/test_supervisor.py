@@ -783,12 +783,15 @@ class Bootstrap(unittest.TestCase):
                 self.assertGreaterEqual(x["bound_B"], MIB+x["rows"]*WIDTH+2*WIDTH*ceil(x["rows"]/SHARD))
                 self.assertEqual(x["media_B"], Fraction(live.budget(slot)["media_avail_B"]*x["rows"], sum(y["rows"] for y in live.budget(slot)["native"].values()))//MIB*MIB)
         self.assertEqual(live.budget(s.PRESSURE)["other"]["proxy"], LIMITS["proxy"])
-        b = live.budget(s.FULL)
-        self.assertGreater(sum(b["setup_other"].values()), b["setup_cap_B"])
-        self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap", live.admit, s.FULL)
+        b = live.admit(s.FULL)
+        self.assertLessEqual(b["setup_total_B"], b["setup_cap_B"])
         series, directory = self.series()
-        seen, error = self.call(directory, series, slot=s.FULL, handoff=handoff(s.FULL.profile), **s.bound(series))
-        self.assertEqual((len(seen), error, directory.exists()), (0, "setup budget exceeds the setup attempt cap", False))
+        options = dict(slot=s.FULL, handoff=handoff(s.FULL.profile), **s.bound(series, slot=s.FULL))
+        with s.insufficient_setup():
+            self.assertEqual(self.call(directory, series, **options), ([], "setup budget exceeds the setup attempt cap"))
+        self.assertFalse(directory.exists())
+        seen, error = self.call(directory, series, **options)
+        self.assertEqual((len(seen), error, directory.exists()), (1, None, True))
         self.assertLessEqual(live.budget(s.LIFE)["total_B"], live.budget(s.LIFE)["cap_B"])
         self.assertLessEqual(live.budget(s.PRESSURE)["total_B"], live.budget(s.PRESSURE)["cap_B"])
 
@@ -1048,6 +1051,23 @@ class ProxyBind(unittest.TestCase):
         self.assertTrue(audit.facts.retry_evidence, "the proxy bind refusal was not an ordinary setup cause")
         overall = progression.overall(att, recommend(att, audit.facts), audit.facts)
         self.assertEqual((overall.verdict, overall.next_action), ("SETUP_RETRY", "retry"))
+
+
+class SetupBoundary(unittest.TestCase):
+    def test_setup_edge_and_staging(self):
+        from i2.capture.storage import Caps
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        for staged in (False, True):
+            if staged:
+                (tmp/"release.staged").touch()
+            for extra in (0, 1):
+                with (tmp/"sparse").open("wb") as f:
+                    f.truncate(Caps().setup+extra)
+                row = supervisor.Gauge(tmp).read()
+                self.assertEqual(row["storage_cap_B"], Caps().media if staged else Caps().setup)
+                self.assertEqual(row["storage_over"], bool(extra) and not staged)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -73,13 +73,20 @@ class Ledger(_storage()):
 
 def shares(slot):
     """Test-only admission with a required extension: every media role has a
-    1 MiB setup budget and a 2 MiB media share. The real admission refuses the
-    shaped kinds at the setup cap S (RECORD 6, W4 category ceilings)."""
+    1 MiB setup budget and a 2 MiB media share. Use live.admit for the
+    RECORD 8 defaults."""
     from i2.entry.supervisor import MEDIA
     from i2.capture.storage import Caps
     roles = [r for r in plan.topology(slot) if r in MEDIA]
     native = {r: dict(rows=1, setup_rows=1, bound_B=1 << 20, budget_B=1 << 20, media_B=2 << 20) for r in roles}
     return dict(native=native, other={}, total_B=(2 << 20)*len(roles), cap_B=Caps().media, headroom_B=0)
+
+
+def insufficient_setup():
+    """Exercise real admission with S below the shaped fixed charges."""
+    from unittest import mock
+    from i2.entry import live
+    return mock.patch.object(live, "Caps", return_value=live.Caps(setup=128 << 20))
 
 
 def admitting(admission):

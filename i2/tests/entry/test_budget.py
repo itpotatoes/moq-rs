@@ -103,13 +103,13 @@ class Shares(unittest.TestCase):
                 self.assertEqual(live.census_rows(slot, role, setup=True),
                                  zero-release.sessions(slot, role)*ceil((d.reap-d.t0)/timeline.SAMPLE_US))
 
-    def test_setup_refusal(self):
-        """With the W4 category ceilings a shaped kind's setup items exceed S."""
-        for slot in (s.PRESSURE, s.FULL, COMPARISON):
-            b = live.budget(slot)
-            self.assertLess(b["setup_avail_B"], 0)
-            self.assertGreater(sum(b["setup_other"].values()), Caps().setup)
-            self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap", live.admit, slot)
+    def test_shaped_admission(self):
+        """Pressure, all four readiness rows and all 156 comparison slots fit S."""
+        slots = [*order.MEDIA_READINESS[2:], *(a.slot for a in order.comparison())]
+        self.assertEqual(len(slots), 161)
+        for slot in slots:
+            b = live.admit(slot)
+            self.assertLessEqual(b["setup_total_B"], 320*MIB)
 
     def test_admit_conditions(self):
         good = live.budget(s.LIFE)
@@ -838,14 +838,14 @@ class Sequence(unittest.TestCase):
         self.assertEqual(self.observe(*self.run_attempt(s.LIFE), budgets), self.expected(budgets))
 
     def test_pressure(self):
-        budgets = shares(s.PRESSURE)["native"]
-        directory, *rest = self.run_attempt(s.PRESSURE, admission=shares, handoff=s.handoff(s.PRESSURE.profile))
+        budgets = live.admit(s.PRESSURE)["native"]
+        directory, *rest = self.run_attempt(s.PRESSURE, handoff=s.handoff(s.PRESSURE.profile))
         self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
         self.assertFalse((directory/"proxy.extend").exists() or (directory/"proxy.reserved").exists())
 
     def test_comparison(self):
-        budgets = shares(COMPARISON)["native"]
-        directory, *rest = self.run_attempt(COMPARISON, admission=shares, reserved=True,
+        budgets = live.admit(COMPARISON)["native"]
+        directory, *rest = self.run_attempt(COMPARISON, reserved=True,
                                             handoff=s.handoff(COMPARISON.profile))
         self.assertEqual(self.observe(directory, *rest, budgets), self.expected(budgets))
 
