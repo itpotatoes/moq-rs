@@ -720,9 +720,9 @@ class Durable(Base):
         def readback():
             immutable(self.dir/"safety-stop.json", dict(at=self.clock(), reason="loss"))
             return {}
-        with self.assertRaisesRegex(ValueError, "safety stop"):
+        with self.assertRaises(ValueError) as caught:
             self.lock.commit(refs, lambda r: True, self.log, readback)
-        self.assertFalse(self.lock.staged.exists() or self.lock.release.exists())
+        self.assertEqual((self.lock.staged.exists() or self.lock.release.exists(), str(caught.exception)), (False, "safety stop"))
 
     def test_unverifiable_release(self):
         self.commit()
