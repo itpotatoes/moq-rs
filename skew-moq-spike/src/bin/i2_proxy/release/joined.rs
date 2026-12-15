@@ -1,0 +1,98 @@
+//! Driver for capture::forward in the i2-offline libtest executable.
+use super::*;
+use crate::link::{Read, Wake};
+use crate::socket::Arm;
+use moq_native_ietf::quic::clock_monotonic_us as now;
+use std::{fs, thread, time::Duration};
+
+struct Memory {
+    at: u64,
+    t0: u64,
+    received: [usize; 2],
+    sent: [usize; 2],
+    fail: bool,
+}
+
+impl Port for Memory {
+    fn now(&self) -> u64 { self.at }
+
+    fn receive(&mut self) -> Result<Read> {
+        // Same duplex burst as w8_b05_capture_facts. The first 40 fit the
+        // bucket. The reverse packet has an independent propagation wake.
+        let side = if self.at >= self.t0 - 10_000 && self.received[0] < 50 {
+            0
+        } else if self.sent[0] >= 41 && self.received[1] == 0 {
+            1
+        } else {
+            return Ok(Read::Empty);
+        };
+        self.received[side] += 1;
+        Ok(Read::Packet(side, vec![side as u8; 100], self.at))
+    }
+
+    fn send(&mut self, side: usize, data: &[u8]) -> Result<usize> {
+        ensure!(data == [side as u8;100] && self.sent[side] < self.received[side], "unexpected send");
+        self.sent[side] += 1;
+        Ok(data.len())
+    }
+
+    fn poll(&mut self, request: u64) -> Result<(u64,u64,u64,Wake)> {
+        if self.fail {
+            // Fail both exclusive creates on the first journal emission.
+            // No real storage failure or mutation of any existing shard.
+            fs::create_dir("proxy/proxy.0000")?;
+            fs::create_dir("proxy.loss")?;
+            self.fail = false;
+        }
+        // Pace scripted service times against the same epoch as control.
+        // Neither service nor observation can run ahead of the launcher.
+        let start = self.at;
+        let arrival = self.t0 - 10_000;
+        let wake = if start < arrival && arrival < request {
+            self.at = arrival;
+            Wake::Input
+        } else {
+            self.at = request;
+            Wake::Timer
+        };
+        thread::sleep(Duration::from_micros(self.at.saturating_sub(now())));
+        Ok((start,request-start,self.at,wake))
+    }
+}
+
+fn drive(args: &[String], fail: bool) -> Result<()> {
+    // Same parser, watchdog, projection, plan and handoff as release::entry.
+    let d = Descriptor::parse(args, now(), &["proxy"])?;
+    arm_watchdog(d.watchdog, now)?;
+    let (config, _) = read_projection(&d)?;
+    let plan = plan(&config, d.t0)?;
+    let dir = std::env::current_dir()?;
+    ensure!(config["release_path"] == dir.join("release.json").to_str().context("path")?, "run directory");
+    let roles = config["ports"].as_object().context("roster")?.keys().cloned().collect();
+    let p = Participant::new(&d, roles, &dir, now)?;
+    let handoff = fs::read(dir.join("handoff.json"))?;
+    qualified(&handoff, &plan)?;
+    let env = capture::Environment::read(&p, &d)?;
+    let armed = args[0].parse::<u64>()?;
+    let arm = Arm {port:plan.ports[2], requested:4_194_304, readback:8_388_608,
+        overflow:1, inode:armed+1, drops:0, at:now()};
+    let io = Memory {at:arm.at, t0:d.t0, received:[0;2], sent:[0;2], fail};
+    capture::forward(p, &plan, d.watchdog, io, &handoff, armed, arm.clone(), env, |mut port| {
+        ensure!(matches!(port.receive()?, Read::Empty), "cutoff");
+        if port.at >= d.t0 + 1_000_000 {
+            ensure!(port.received == [50,1] && port.sent == port.received, "duplex");
+        }
+        Ok(((), (arm.inode, 0, now())))
+    })
+}
+
+#[test]
+#[ignore = "requires i2.tests.joined supervisor and sealed descriptors"]
+fn participant() -> Result<()> {
+    let tail: Vec<_> = std::env::args().skip_while(|s| s != "--").skip(1).collect();
+    let result = drive(&tail[1..], tail[0] == "proxy_loss");
+    if let Err(e) = &result {
+        fs::write("proxy.test-error", format!("{e:#}"))?;
+    }
+    result
+}

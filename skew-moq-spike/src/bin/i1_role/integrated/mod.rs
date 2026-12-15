@@ -651,3 +651,6 @@ impl Endpoint{
     /// The resource generation: the armed UDP socket's inode.
     pub fn resource(&self)->u64{self.socket.start().inode}
 }
+
+#[cfg(all(test, feature = "i2-offline"))]
+mod joined;

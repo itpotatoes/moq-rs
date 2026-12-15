@@ -714,6 +714,10 @@ mod i2_glue {
                     (_,None)=>retain(&mut status,Err(anyhow!("no journal for disposal evidence"))),
                 }
             }
+            #[cfg(all(test, feature = "i2-offline"))]
+            if released && status.is_ok() && joined::active() {
+                retain(&mut status, joined::settle(self));
+            }
             retain(&mut status,self.gauge.end());
             if let Some(j)=self.journal.take(){
                 let ok=status.is_ok();
@@ -725,6 +729,9 @@ mod i2_glue {
             status
         }
     }
+
+    #[cfg(all(test, feature = "i2-offline"))]
+    pub(crate) mod joined;
 
     /// An inert binding over a real native journal: no socket, no session.
     #[cfg(test)]

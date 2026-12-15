@@ -846,3 +846,6 @@ mod tests {
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 }
+
+#[cfg(all(test, feature = "i2-offline"))]
+mod joined;
