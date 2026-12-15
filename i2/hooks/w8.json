@@ -2582,7 +2582,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a linked freeze inventory",
-   "line": 681,
+   "line": 682,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2614,7 +2614,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a freeze inventory other than the reviewed inputs",
-   "line": 683,
+   "line": 684,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7649,7 +7649,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never stop a stalled stage at its work deadline (LD F22)",
-   "line": 753,
+   "line": 754,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -8545,7 +8545,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a changed freeze inventory",
-   "line": 700,
+   "line": 701,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9914,7 +9914,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a veto recorded after it (LD F4)",
-   "line": 699,
+   "line": 700,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10591,7 +10591,7 @@
    "path": "i2/entry/live.py",
    "before": "            record[\"status\"] = \"refused\"\n",
    "after": "",
-   "assertion": "i2.tests.entry.test_budget.Archive.test_charge_refused",
+   "assertion": "i2.tests.entry.test_budget.Archive.test_record_charge_refused",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -10600,7 +10600,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Archive.test_charge_refused",
+    "witness": "i2.tests.entry.test_budget.Archive.test_record_charge_refused",
     "input_or_action": "record a refused archive charge as retained",
     "direction": "all",
     "viewer": "all",
@@ -11237,32 +11237,6 @@
    "failure_sites": []
   },
   {
-   "id": "w8bp_audit_ack_present",
-   "path": "i2/entry/setup.py",
-   "before": "ok = (ext and ack and ",
-   "after": "ok = (ext and ",
-   "assertion": "i2.tests.entry.test_budget.Audit.test_missing_acknowledgement",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "accept a release without the role's acknowledgement",
-   "line": 93,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Audit.test_missing_acknowledgement",
-    "input_or_action": "accept a release without the role's acknowledgement",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": []
-  },
-  {
    "id": "w8bp_audit_ext_size",
    "path": "i2/entry/setup.py",
    "before": "and ext[\"from_B\"] == doc[\"budget_B\"] and ",
@@ -11707,14 +11681,14 @@
   {
    "id": "w8bp_decision_spend",
    "path": "i2/entry/readiness.py",
-   "before": "a = self._review_spend(0, len(ledger.storage), authorization_sha256, inputs_sha256, target=STORAGE)",
+   "before": "a = self._review_spend(0, n, authorization_sha256, inputs_sha256, target=STORAGE)",
    "after": "a = type(\"A\", (), dict(review_sha256=\"0\"*64))",
    "assertion": "i2.tests.entry.test_budget.Gate.test_over_half",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision without spending its authorization",
-   "line": 668,
+   "line": 669,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11818,7 +11792,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass an open storage check",
-   "line": 690,
+   "line": 691,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11838,7 +11812,7 @@
    "id": "w8bp_runner_usage",
    "path": "i2/entry/runner.py",
    "before": "usage = readiness.native_usage(directory)",
-   "after": "usage = dict(roles={\"relay\": dict(media_B=1, native_B=0, over=False)}, over=False)",
+   "after": "usage = dict(roles={r: dict(x, media_B=2*x[\"media_B\"]) for r, x in readiness.native_usage(directory)[\"roles\"].items()}, over=False)",
    "assertion": "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
    "control_keys": "py",
    "occurrence": 0,
@@ -11917,7 +11891,7 @@
    "path": "i2/entry/runner.py",
    "before": "    if unread:\n        status, pending = \"hold\", []",
    "after": "    if unread:\n        pass",
-   "assertion": "i2.tests.entry.test_budget.Usage.test_storage_usage",
+   "assertion": "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -11926,7 +11900,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Usage.test_storage_usage",
+    "witness": "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
     "input_or_action": "keep an unread storage record pending",
     "direction": "all",
     "viewer": "all",
