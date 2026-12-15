@@ -2568,7 +2568,7 @@
     [
      "i2.tests.entry.test_authority.Refusal.test_scope_refusal_creates_nothing",
      "i2/tests/entry/test_authority.py:350",
-     "Tuples differ: ('ValueError', ['attempts', 'authority', '[146 chars]ck']) != (2, ['attempts', 'authority', 'authority/3[135 chars]ck'])"
+     "False is not true : an out-of-scope authorization reached the ladder"
     ]
    ]
   },
@@ -2600,7 +2600,7 @@
     [
      "i2.tests.entry.test_authority.Refusal.test_non_ladder_action_refuses",
      "i2/tests/entry/test_authority.py:360",
-     "Tuples differ: ('ValueError', ['attempts', 'authority', '[146 chars]ck']) != (2, ['attempts', 'authority', 'authority/9[135 chars]ck'])"
+     "False is not true : a comparison step dispatched from the entry"
     ]
    ]
   },
@@ -3176,12 +3176,12 @@
     [
      "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
      "i2/tests/entry/test_supervisor.py:355",
-     "Tuples differ: ([{'directory': PosixPath('/home/yjlee/Skew[195 chars]True) != ([], False)"
+     "False is not true : supervised without the matching handoff"
     ],
     [
      "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
      "i2/tests/entry/test_supervisor.py:355",
-     "Tuples differ: ([{'directory': PosixPath('/home/yjlee/Skew[244 chars]True) != ([], False)"
+     "False is not true : supervised without the matching handoff"
     ]
    ]
   },
@@ -5744,7 +5744,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_cursor_reserved_directory",
      "i2/tests/entry/test_supervisor.py:831",
-     "Tuples differ: ([{'directory': PosixPath('/home/yjlee/Skew[241 chars]None) != ([], 'reserved attempt directory')"
+     "Tuples differ: (1, None) != (0, 'reserved attempt directory')"
     ]
    ]
   },
@@ -5840,7 +5840,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_unbound_ledger_refuses",
      "i2/tests/entry/test_supervisor.py:780",
-     "Tuples differ: ([], 'AttributeError', False) != ([], 'native reservation ledger not bound', False)"
+     "Tuples differ: (0, 'AttributeError', False) != (0, 'native reservation ledger not bound', False)"
     ]
    ]
   },
@@ -5872,7 +5872,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_unauthorized_bootstrap_refuses",
      "i2/tests/entry/test_supervisor.py:730",
-     "Lists differ: [{'directory': PosixPath('/home/yjlee/Skew[237 chars]60>}] != []"
+     "1 != 0 : bootstrap reached supervision without an authorized spend"
     ]
    ]
   },
@@ -5936,7 +5936,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_reservation_before_spawn",
      "i2/tests/entry/test_supervisor.py:746",
-     "[] is not true : no native reservation before spawn"
+     "False is not true : no native reservation before spawn"
     ]
    ]
   },
@@ -6256,7 +6256,7 @@
     [
      "i2.tests.entry.test_authority.Spend.test_missing_record_creates_nothing",
      "i2/tests/entry/test_authority.py:305",
-     "Lists differ: [PosixPath('/home/yjlee/Skew_offsync/runs/[140 chars]ck')] != []"
+     "Lists differ: ['authority.lock', 'veto.lock'] != []"
     ]
    ]
   },
@@ -6288,7 +6288,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_one_bootstrap_per_spend",
      "i2/tests/entry/test_supervisor.py:740",
-     "Tuples differ: ([], 'FileExistsError', False) != ([], 'no authorized reservation for this bootstrap', False)"
+     "Tuples differ: (0, 'FileExistsError', False) != (0, 'no authorized reservation for this bootstrap', False)"
     ]
    ]
   },
@@ -6320,7 +6320,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_one_bootstrap_per_spend",
      "i2/tests/entry/test_supervisor.py:740",
-     "Tuples differ: ([], 'FileNotFoundError', False) != ([], 'no authorized reservation for this bootstrap', False)"
+     "Tuples differ: (0, 'FileNotFoundError', False) != (0, 'no authorized reservation for this bootstrap', False)"
     ]
    ]
   },
@@ -6352,7 +6352,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_vetoed_bootstrap_refuses",
      "i2/tests/entry/test_supervisor.py:788",
-     "Tuples differ: ([{'directory': PosixPath('/home/yjlee/Skew[250 chars]True) != ([], 'vetoed', False)"
+     "Tuples differ: (1, None, True) != (0, 'vetoed', False)"
     ]
    ]
   },
