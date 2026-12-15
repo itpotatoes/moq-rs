@@ -54,8 +54,11 @@ class Evidence(TestCase):
 
     def test_native_share(self):
         immutable(self.path/"v0.reserved", dict(role="v0", budget_B=4096, media_B=16384))
-        with patch.object(ledger, "native_inventory", return_value={"held": 8192}):
-            row = readiness.native_usage(self.path)
+        try:
+            with patch.object(ledger, "native_inventory", return_value={"held": 8192}):
+                row = readiness.native_usage(self.path)
+        except ValueError:
+            self.fail("valid native share was refused")
         self.assertEqual(row["roles"]["v0"], dict(native_B=8192, media_B=16384, over=False))
 
     def test_deadline(self):
@@ -68,10 +71,13 @@ class Evidence(TestCase):
         owner = budget.ledger()
         ctx = plan.Context(s.LIFE, s.RUN, budget.B, self.path)
         history = ledger.History(ctx, 1, owner)
-        with history.extension():
-            with self.assertRaises(ValueError):
-                with history.extension():
-                    pass
+        try:
+            with history.extension():
+                with self.assertRaises(ValueError):
+                    with history.extension():
+                        pass
+        except ValueError:
+            self.fail("first extension refused")
 
     def test_task_children(self):
         # Each thread has its own procfs file, possibly longer than one read.

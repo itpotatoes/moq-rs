@@ -95,7 +95,7 @@ class Timers(unittest.TestCase):
                 sha = capture.assemble(path, attempt, d, "0011223344556677", d.join, 0, end, pin)
                 self.assertEqual(sha, digest((path/"proxy.inventory").read_bytes()))
         except (ValueError, OSError) as exc:
-            self.fail("complete reaped proxy capture was refused: "+str(exc))
+            self.fail("complete reaped proxy capture was refused")
         handoff = files["handoff.json"]
         legs, zero = {}, (0, 0)
         for src, dst in media.peers(False):

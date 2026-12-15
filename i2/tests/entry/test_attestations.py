@@ -63,7 +63,7 @@ class Attestations(unittest.TestCase):
             records.persist(self.path, records.ROLE, journal)
             read = records.read(self.att, self.path, journal.seal_sha256)
             verified = review.observations(read, False)
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, AttributeError) as exc:
             self.fail("complete independent seals and samples rejected: "+str(exc))
         self.assertEqual(set(verified), {"safety", *records.OBSERVATIONS} - {"link"})
         self.assertEqual(verified["safety"], {c.Ref(records.ROLE, 2)})

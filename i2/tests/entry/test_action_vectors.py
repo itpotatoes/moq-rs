@@ -115,7 +115,7 @@ class Actions(TestCase):
                 patch.object(readiness.Ladder, "records", return_value=[]):
             try:
                 state = ts.Series.step(self, action, permission, auth)
-                history.comparison(self.root, self.series.stable_id, state, self.inputs)
+                history.comparison(self.root, self.series.stable_id, state, self.inputs, None)
             except (OSError, KeyError, ValueError) as exc:
                 self.fail("authorized first comparison rejected: "+str(exc))
         self.assertEqual(gate.call_count, 2)

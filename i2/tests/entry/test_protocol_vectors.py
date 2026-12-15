@@ -178,6 +178,8 @@ class Protocol(tr.Base):
                     self.assertEqual(os.fstat(sock.fileno()).st_ino, owned["owners"][name])
                     argv = supervisor.descriptor([], name, ctx, self.d, 400, "a"*64, "b"*64, -1, sock.fileno())
                     self.assertEqual(argv[-1], str(sock.fileno()))
+                    with self.assertRaises(ValueError):
+                        supervisor.descriptor([], name, ctx, self.d, 400, "a"*64, "b"*64, -1, 400)
         except (OSError, ValueError) as exc:
             self.fail("valid B-only descriptor was refused: "+str(exc))
 
