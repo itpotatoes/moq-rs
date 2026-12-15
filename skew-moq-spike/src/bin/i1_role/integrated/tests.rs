@@ -87,6 +87,36 @@ fn w8_d2_real_stamps()->Result<()>{
     Ok(())
 }
 #[tokio::test]
+async fn w8_a05_partial_tasks()->Result<()>{
+    let dir=std::env::temp_dir().join(format!("w8-partial-{}",uuid::Uuid::new_v4()));
+    fs::create_dir(&dir)?;
+    let j=JournalOwner::open(&dir.join("relay"),RUN,"relay",4<<20,&mut Budget(0))?;
+    let mut frames=[[[0usize;2];16];15];
+    for row in &mut frames{row[..4].fill([8,2]);}
+    let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
+        "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+        "phase":0,"rows":frames,"transport":{"max_request_id":8192},"policy":"FULL"});
+    let mut role=Role::prepare(&config,"d".repeat(64),"relay",None,j.sink(),clock,None)?;
+    TIME.set(T-3_000_000);
+    let held=Arc::new(());
+    let owner=held.clone();
+    checked(role.owner.spawn("upload",async move{
+        let _owner=owner;
+        std::future::pending::<std::result::Result<(),&str>>().await
+    }))?;
+    assert_eq!(role.owner.active(),1);
+    role.cancel_setup().await?;
+    assert_eq!(Arc::strong_count(&held),1);
+    let seal=j.seal(clock(),json!({}),"closed")?;
+    assert_eq!(seal["lost"],0);
+    let file=fs::read_to_string(dir.join("relay/00000.i1"))?;
+    let row=file.lines().find(|s|s.contains("setup_join")).context("join")?;
+    assert_eq!(serde_json::from_str::<Value>(row)?[4]["active"],0);
+    crate::release::golden("setup_join.row",format!("{row}\n").as_bytes());
+    Ok(())
+}
+
+#[tokio::test]
 async fn w8_b08_actual_callback()->Result<()>{
     for arm in ["FILTER-RELAY","FILTER-FRESH"]{
         for gap in ["none","grid","io","validation","reader"]{
@@ -97,13 +127,20 @@ async fn w8_b08_actual_callback()->Result<()>{
             let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
                 "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
                 "phase":0,"rows":frames,"transport":{"max_request_id":8192},"policy":arm});
-            let role=Role::prepare(&config,"d".repeat(64),"relay",None,Arc::new(move|r|log.lock().unwrap().push(r)),clock,None)?;
+            let dir=std::env::temp_dir().join(format!("w8-proof-{}",uuid::Uuid::new_v4()));
+            fs::create_dir(&dir)?;
+            let journal=JournalOwner::open(&dir.join("relay"),RUN,"relay",4<<20,&mut Budget(0))?;
+            let raw=journal.sink();
+            let role=Role::prepare(&config,"d".repeat(64),"relay",None,Arc::new(move|r|{
+                raw(r.clone());log.lock().unwrap().push(r)
+            }),clock,None)?;
             let proof=role.coverage();
             TIME.set(T-1);
             let l=role.observer.link(true,None,"127.0.0.1:47801".parse()?,T+17_000_000)?;
             l.enable_i2_meter()?;
             l.event(json!({"kind":"i2_monitor_start","established":T-1}));
             if gap!="reader"{l.event(json!({"kind":"AnchorReader","active":true}));}
+            if gap!="io"{l.i2_raw(2,"accept",clock(),0,0,"ok")?;}
             if gap=="io"{l.event(json!({"kind":"i2_raw","io_seq":2,"actual":clock(),"action":"accept"}));}
             if gap=="validation"{role.sink.record(clock(),json!({"kind":"Validation","valid":false,
                 "receipt":{"work":{"session":l.session,"job":[1,0,0]}}}));}
@@ -117,13 +154,27 @@ async fn w8_b08_actual_callback()->Result<()>{
             for at in [j-1,j]{TIME.set(at); assert!(proof(0,0).is_none());}
             TIME.set(j+1);
             for v in 0..3{
-                assert_eq!(proof(v,0),if gap=="none"{Some(j)}else{None},"{arm} {gap}");
+                let witness=proof(v,0);
+                assert_eq!(witness,if gap=="none"{Some(j)}else{None},"{arm} {gap}");
                 let gate=checked(role.hub.as_ref().unwrap().lock().unwrap().viewer(v))?;
                 let mut gate=gate.lock().unwrap();
-                let shadow=checked(gate.shadow(0,proof(v,0)))?;
+                let shadow=checked(gate.shadow(0,witness))?;
                 assert_eq!(shadow.is_some(),gap=="none");
-                assert!(checked(gate.shadow(0,proof(v,0)))?.is_none());
+                assert!(checked(gate.shadow(0,witness))?.is_none());
                 assert!(!gate.activated(0) && gate.intent(0).is_none() && gate.next_open().is_none());
+            }
+            drop(proof);
+            drop(l);
+            drop(role);
+            let seal=journal.seal(clock(),json!({}),"closed")?;
+            assert_eq!(seal["lost"],0);
+            let file=fs::read_to_string(dir.join("relay/00000.i1"))?;
+            assert_eq!(file.lines().filter(|s|s.contains("AnchorCoverage")).count(),if gap=="none"{3}else{0});
+            if arm=="FILTER-RELAY" && gap=="none"{
+                for kind in ["AnchorReader","AnchorCoverage"]{
+                    let row=file.lines().find(|s|s.contains(kind)).context("sealed A1 witness")?;
+                    crate::release::golden(&format!("{kind}.row"),format!("{row}\n").as_bytes());
+                }
             }
             let log=rows.lock().unwrap();
             let intents:Vec<_>=log.iter().filter(|r|r["kind"]=="Intent").collect();
