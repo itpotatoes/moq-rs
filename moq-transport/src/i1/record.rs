@@ -628,3 +628,10 @@ fn i2_concurrent_envelope() {
     assert_eq!(state.encoded,watermark);
     assert_eq!(state.loss,Some(first));
 }
+
+#[cfg(test)]
+mod loss_checks {
+    use super::*;
+    use super::tests::TestHash;
+    include!("record_loss_checks.rs");
+}
