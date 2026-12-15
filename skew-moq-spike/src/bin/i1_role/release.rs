@@ -106,7 +106,20 @@ pub trait Stages {
     /// Finish the role, then the endpoint. Called exactly once after setup began,
     /// also after a refusal, a terminal write failure or a panic.
     fn finish(&mut self, released: bool) -> Result<()>;
+    /// This role's native journal reservation (`<role>.reserved`). `None`: no
+    /// native journal, so no extension is ever expected (the I2 proxy).
+    fn native(&self) -> Option<Native> { None }
+    /// Apply a verified native extension to the journal reservation.
+    fn extend(&mut self, to: u64) -> Result<()> { bail!("no native journal to extend to {to} B") }
 }
+
+/// A media role's native journal reservation from `<role>.reserved`: `budget`
+/// is the setup-sized reservation charged in W4 before spawn, `media` the media
+/// stage share (`media_B`, absent: equal to `budget`). With `media > budget`
+/// the role produces only after it applied and acknowledged the launcher's
+/// `<role>.extend` (RECORD 6, decision 1; `W8_BUDGET_INTERFACE.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Native { pub budget: u64, pub media: u64 }
 
 const POLL: Duration = Duration::from_millis(2);
 
@@ -157,6 +170,7 @@ pub fn run(p: &mut Participant, s: &mut impl Stages) -> Result<()> {
 }
 
 fn stages(p: &mut Participant, s: &mut impl Stages) -> End {
+    p.native = s.native();
     if let Err(r) = s.setup(p) { return refusal(r); }
     if let Err(r) = s.arm(&p.dir) { return refusal(r); }
     let ready = match s.readback() {
@@ -173,6 +187,8 @@ fn stages(p: &mut Participant, s: &mut impl Stages) -> End {
     // A ready defect is never an ordinary late participant (Ok(None)).
     if let Err(e) = ready { return End::Defect(e.context("ready")); }
     let grant = loop {
+        // Before every poll, apply and acknowledge this role's native extension.
+        if let Err(e) = p.extension(|to| s.extend(to)) { return End::Defect(e.context("native extension")); }
         match p.poll() {
             Ok(Poll::Released(g)) => break g,
             Ok(Poll::Withheld) => return End::Zero("withheld", anyhow::anyhow!("release withheld")),
@@ -257,6 +273,7 @@ impl Grant {
 pub struct Participant {
     pub dir: PathBuf, pub role: String, pub roles: Vec<String>, pub run: String, pub t0: u64,
     pub manifest: String, pub clock: fn() -> u64, ready: Option<Ready>, observed: Option<String>, withheld: bool,
+    native: Option<Native>, extended: Option<String>,
 }
 
 impl Participant {
@@ -264,7 +281,7 @@ impl Participant {
         ensure!(dir.is_absolute() && dir.file_name().and_then(|n| n.to_str()) == Some(d.run.as_str()), "run directory");
         ensure!(roles.contains(&d.role), "roster");
         Ok(Self { dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
-            manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false })
+            manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false, native: None, extended: None })
     }
     pub fn b(&self) -> u64 { self.t0 - LEAD }
     fn meta(&self) -> Map<String, Value> {
@@ -286,6 +303,68 @@ impl Participant {
         Ok(sha256(&raw))
     }
     fn exists(&self, name: &str) -> Result<bool> { Ok(self.dir.join(name).try_exists()?) }
+
+    /// A control document written atomically: a synced temporary file, then a
+    /// no-replace link to its name (a rename that never overwrites), then the
+    /// directory sync. An existing document of that name is a refusal.
+    fn atomic(&self, name: &str, doc: &Value) -> Result<String> {
+        let raw = encode(doc)?;
+        ensure!(raw.len() <= 65536, "control document");
+        let tmp = self.dir.join(format!(".{name}.tmp"));
+        let mut f = OpenOptions::new().write(true).create_new(true).mode(0o400).open(&tmp)?;
+        f.write_all(&raw)?;
+        f.sync_all()?;
+        let linked = std::fs::hard_link(&tmp, self.dir.join(name));
+        std::fs::remove_file(&tmp)?;
+        linked?;
+        File::open(&self.dir)?.sync_all()?;
+        Ok(sha256(&raw))
+    }
+
+    /// The release lock for `poll`. A participant with a native reservation
+    /// polls without blocking: a busy lock reads as `Pending`, so the role keeps
+    /// looking for its extension while the launcher holds the lock and waits for
+    /// the acknowledgements. Every other participant blocks, as before.
+    fn polling(&self, look: impl FnOnce() -> Result<Poll>) -> Result<Poll> {
+        if self.native.is_none() { return self.locked(look); }
+        let lock = OpenOptions::new().create(true).append(true).open(self.dir.join("release.lock"))?;
+        match lock.try_lock() {
+            Ok(()) => look(),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(Poll::Pending),
+            Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
+        }
+    }
+
+    /// Lock-free, before every poll until the release is observed: apply the
+    /// launcher's `<role>.extend` once and acknowledge it as `<role>.extended`.
+    /// `Ok(true)` once acknowledged, `Ok(false)` while none is to be applied.
+    /// A publication already present means the acknowledgement can no longer
+    /// precede it: the extension is not applied and production refuses.
+    /// A malformed or mismatched document, or a failed application, is a
+    /// defect and is not acknowledged.
+    pub fn extension(&mut self, apply: impl FnOnce(u64) -> Result<()>) -> Result<bool> {
+        let Some(native) = self.native else { return Ok(false) };
+        if self.extended.is_some() { return Ok(true); }
+        let path = self.dir.join(format!("{}.extend", self.role));
+        if !path.try_exists()? { return Ok(false); }
+        if self.exists("release.staged")? || self.exists("release.json")? { return Ok(false); }
+        ensure!(native.media > native.budget, "extension for a role that needs none");
+        let doc = canonical(&std::fs::read(&path)?)?;
+        let body = doc.as_object().context("extension")?;
+        let mut keys: Vec<&str> = body.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        ensure!(keys == ["from_B", "ledger", "role", "run", "to_B"], "extension fields");
+        ensure!(body["role"] == self.role.as_str(), "extension role");
+        ensure!(body["run"] == self.run.as_str(), "extension run");
+        ensure!(body["from_B"].as_u64() == Some(native.budget), "extension from");
+        ensure!(body["to_B"].as_u64() == Some(native.media), "extension to");
+        let ledger = body["ledger"].as_str().filter(|l| hex64(l)).context("extension ledger")?.to_string();
+        apply(native.media)?;
+        let ack = json!({"role": self.role, "run": self.run, "to_B": native.media, "ledger": ledger, "at": (self.clock)()});
+        self.atomic(&format!("{}.extended", self.role), &ack)?;
+        self.extended = Some(ledger);
+        Ok(true)
+    }
 
     /// Live generations and grants by B+18 s, under the common lock. `Ok(None)`
     /// is an ordinary late participant (after B+18 s, an existing withholding
@@ -357,7 +436,7 @@ impl Participant {
     pub fn poll(&mut self) -> Result<Poll> {
         ensure!(self.observed.is_none(), "observed twice");
         ensure!(!self.withheld, "observed after a withholding");
-        let seen = self.locked(|| {
+        let seen = self.polling(|| {
             ensure!(!self.exists(&format!("{}.closed", self.role))?, "sealed zero production");
             if self.exists("release.json")? {
                 ensure!(!self.exists("withheld")?, "release and withholding");
@@ -405,6 +484,8 @@ impl Participant {
             let ready = self.ready.as_ref().context("no ready")?;
             ensure!(self.observed.as_deref() == Some(grant.release()) && grant.t0 == self.t0 && grant.due((self.clock)()),
                 "production before an observed due release");
+            ensure!(self.native.is_none_or(|n| n.media == n.budget) || self.extended.is_some(),
+                "production without an acknowledged native extension");
             ensure!(!self.exists("withheld")?, "release and withholding");
             let raw = std::fs::read(self.dir.join("release.json"))?;
             ensure!(canonical(&raw)?["id"] == grant.release(), "release replaced");
@@ -1084,6 +1165,206 @@ mod tests {
             } else {
                 assert!(r.is_err() && !d.join("v0.closed").exists(), "unlive without a record sealed as ordinary");
             }
+        }
+    }
+
+    // ---- native reservation extension (RECORD 6, decision 1)
+    const SETUP: u64 = 2 << 20;
+    const MEDIA: u64 = 6 << 20;
+    const LEDGER: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+    fn extend_body() -> Value { json!({"role": "v0", "run": RUN, "from_B": SETUP, "to_B": MEDIA, "ledger": LEDGER}) }
+    /// The launcher's write: temporary file, then rename.
+    fn put(d: &Path, name: &str, raw: &[u8]) {
+        std::fs::write(d.join(format!(".{name}.launcher")), raw).unwrap();
+        std::fs::rename(d.join(format!(".{name}.launcher")), d.join(name)).unwrap();
+    }
+    fn hold(d: &Path) -> File {
+        let lock = OpenOptions::new().create(true).append(true).open(d.join("release.lock")).unwrap();
+        lock.lock().unwrap();
+        lock
+    }
+    fn appear(path: &Path, secs: u64, done: Option<&std::sync::atomic::AtomicBool>) -> bool {
+        let limit = std::time::Instant::now() + Duration::from_secs(secs);
+        while !path.exists() && std::time::Instant::now() < limit
+            && !done.is_some_and(|f| f.load(std::sync::atomic::Ordering::SeqCst)) { std::thread::sleep(Duration::from_millis(1)); }
+        path.exists()
+    }
+
+    /// Stages with a native reservation; `extend` records each application.
+    struct Reserving { native: Native, extended: Vec<u64>, produced: usize, calls: Vec<String> }
+    impl Reserving { fn new(media: u64) -> Self { Self { native: Native { budget: SETUP, media }, extended: vec![], produced: 0, calls: vec![] } } }
+    impl Stages for Reserving {
+        fn setup(&mut self, _: &Participant) -> std::result::Result<(), Refusal> { Ok(()) }
+        fn arm(&mut self, _: &Path) -> std::result::Result<(), Refusal> { Ok(()) }
+        fn readback(&mut self) -> std::result::Result<Readback, Unready> {
+            Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT]))
+        }
+        fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)> {
+            assert!(grant.due(aclock()));
+            self.produced += 1;
+            Ok((5, Some(T0 + 1)))
+        }
+        fn finish(&mut self, released: bool) -> Result<()> { self.calls.push(format!("finish {released}")); Ok(()) }
+        fn native(&self) -> Option<Native> { Some(self.native) }
+        fn extend(&mut self, to: u64) -> Result<()> { self.extended.push(to); Ok(()) }
+    }
+
+    /// The launcher after both ready documents: `extend` is the `.extend` body to
+    /// write (none: no extension), then either publish once the role acknowledged
+    /// (holding the release lock from the `.extend` write through the publication,
+    /// as `Interlock.commit` may) or withhold. A missing acknowledgement withholds.
+    fn native_launcher(d: PathBuf, extend: Option<Value>, publish_it: bool, done: std::sync::Arc<std::sync::atomic::AtomicBool>) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            if !appear(&d.join("v0.ready"), 10, Some(&done)) { return; }
+            aset(T0 - 1_000_000);
+            let lock = hold(&d);
+            // The commit's precheck under the lock: a role polling now meets a busy lock.
+            std::thread::sleep(Duration::from_millis(100));
+            if let Some(body) = extend {
+                put(&d, "v0.extend", &encode(&body).unwrap());
+                if !appear(&d.join("v0.extended"), 3, Some(&done)) || !publish_it {
+                    withhold(&d, aclock());
+                    return;
+                }
+            } else if !publish_it {
+                withhold(&d, aclock());
+                return;
+            }
+            publish(&d, T0 - 1_000_000, false);
+            drop(lock);
+            if appear(&d.join("v0.observed"), 10, Some(&done)) {
+                std::thread::sleep(Duration::from_millis(50));
+                aset(T0);
+            }
+        })
+    }
+    fn native_driven(stages: Reserving, extend: Option<Value>, publish_it: bool) -> (Result<()>, Reserving, PathBuf) {
+        let d = dir();
+        aset(T0 - 3_000_000);
+        let mut relay = participant(&d, "relay");
+        relay.clock = aclock;
+        relay.ready(&BTreeMap::from([("clock".to_string(), 1u64)]), &[GRANT]).unwrap().unwrap();
+        let mut v0 = participant(&d, "v0");
+        v0.clock = aclock;
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let l = native_launcher(d.clone(), extend, publish_it, done.clone());
+        let mut stages = stages;
+        let r = run(&mut v0, &mut stages);
+        done.store(true, std::sync::atomic::Ordering::SeqCst);
+        l.join().unwrap();
+        (r, stages, d)
+    }
+
+    /// Applied and acknowledged before the publication (the launcher holds the
+    /// release lock while it waits), then production.
+    #[test]
+    fn extension_acknowledged_then_produced() {
+        let _serial = serial();
+        let (r, s, d) = native_driven(Reserving::new(MEDIA), Some(extend_body()), true);
+        assert!(r.is_ok() && s.extended == [MEDIA] && s.produced == 1, "extension and production: {r:?} {:?} {}", s.extended, s.produced);
+        let ack = std::fs::read(d.join("v0.extended")).unwrap();
+        let at = load(&d.join("v0.extended"))["at"].as_u64().unwrap();
+        assert_eq!(ack, encode(&json!({"role": "v0", "run": RUN, "to_B": MEDIA, "ledger": LEDGER, "at": at})).unwrap(), "acknowledgement");
+        assert_eq!(load(&d.join("v0.end"))["generated"], 5);
+        assert!(!d.join("v0.closed").exists() && !d.join(".v0.extended.tmp").exists());
+    }
+
+    /// A required extension never acknowledged: the release observed first
+    /// stops production as a fault (end with zero generated, no seal, an error).
+    #[test]
+    fn release_without_extension_faults() {
+        let _serial = serial();
+        let (r, s, d) = native_driven(Reserving::new(MEDIA), None, true);
+        let text = r.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default();
+        assert!(r.is_err() && s.produced == 0 && text.contains("acknowledged native extension"), "production without the extension: {r:?}");
+        assert!(s.extended.is_empty() && s.calls == ["finish true"] && !d.join("v0.extended").exists() && !d.join("v0.closed").exists());
+        let end = load(&d.join("v0.end"));
+        assert_eq!((end["generated"].as_u64(), end["released"].as_bool()), (Some(0), Some(true)));
+    }
+
+    /// A malformed or mismatched extension ends the role as a defect: not
+    /// applied, not acknowledged, unsealed, never observed.
+    #[test]
+    fn mismatched_extension_defect() {
+        let _serial = serial();
+        let mut body = extend_body();
+        body["from_B"] = json!(SETUP + 1);
+        let (r, s, d) = native_driven(Reserving::new(MEDIA), Some(body), true);
+        let text = r.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default();
+        assert!(r.is_err() && text.contains("extension from"), "mismatched extension accepted: {r:?}");
+        assert!(s.extended.is_empty() && s.produced == 0 && s.calls == ["finish false"]);
+        assert!(!d.join("v0.extended").exists() && !d.join("v0.closed").exists() && !d.join("v0.observed").exists());
+    }
+
+    /// A withholding after an applied extension seals zero production, as today.
+    #[test]
+    fn withheld_after_extension() {
+        let _serial = serial();
+        let (r, s, d) = native_driven(Reserving::new(MEDIA), Some(extend_body()), false);
+        assert!(r.is_ok(), "{r:?}");
+        assert!(s.extended == [MEDIA] && d.join("v0.extended").exists() && s.produced == 0 && s.calls == ["finish false"]);
+        let closed = load(&d.join("v0.closed"));
+        assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")), "zero-production seal");
+    }
+
+    /// Without a required extension (`media == budget`) the role produces
+    /// with no `.extend` and acknowledges nothing.
+    #[test]
+    fn no_extension_needed() {
+        let _serial = serial();
+        let (r, s, d) = native_driven(Reserving::new(SETUP), None, true);
+        assert!(r.is_ok() && s.produced == 1 && s.extended.is_empty(), "{r:?}");
+        assert!(!d.join("v0.extended").exists());
+    }
+
+    /// Each refusal of `Participant::extension`, deterministic, on the thread clock.
+    #[test]
+    fn extension_refusals() {
+        for which in ["from", "to", "run", "role", "ledger", "fields", "noncanonical", "unneeded", "published", "acknowledged", "control"] {
+            set(T0 - 3_000_000);
+            let d = dir();
+            let g = BTreeMap::from([("clock".to_string(), 1u64)]);
+            participant(&d, "relay").ready(&g, &[GRANT]).unwrap().unwrap();
+            let mut p = participant(&d, "v0");
+            p.native = Some(Native { budget: SETUP, media: if which == "unneeded" { SETUP } else { MEDIA } });
+            p.ready(&g, &[GRANT]).unwrap().unwrap();
+            let mut body = extend_body();
+            match which {
+                "from" => body["from_B"] = json!(SETUP + 1),
+                "to" => body["to_B"] = json!(MEDIA + 1),
+                "run" => body["run"] = json!("00000000000000a2"),
+                "role" => body["role"] = json!("relay"),
+                "ledger" => body["ledger"] = json!("5A".repeat(32)),
+                "fields" => body["bound_B"] = json!(1),
+                "unneeded" => body["to_B"] = json!(SETUP),
+                _ => {}
+            }
+            let mut raw = encode(&body).unwrap();
+            if which == "noncanonical" { raw.pop(); }
+            set(T0 - 1_200_000);
+            if which == "published" { publish(&d, T0 - 1_200_000, false); }
+            if which == "acknowledged" { std::fs::write(d.join("v0.extended"), b"{}\n").unwrap(); }
+            put(&d, "v0.extend", &raw);
+            let mut applied = vec![];
+            let r = p.extension(|to| { applied.push(to); Ok(()) });
+            match which {
+                "control" => {
+                    assert!(matches!(r, Ok(true)) && applied == [MEDIA], "control: {r:?}");
+                    assert_eq!(std::fs::read(d.join("v0.extended")).unwrap(), encode(&json!({"role": "v0", "run": RUN,
+                        "to_B": MEDIA, "ledger": LEDGER, "at": T0 - 1_200_000})).unwrap());
+                    assert!(matches!(p.extension(|_| bail!("applied twice")), Ok(true)), "applied once");
+                }
+                "published" => {
+                    assert!(matches!(r, Ok(false)) && applied.is_empty() && !d.join("v0.extended").exists(), "extension after the publication: {r:?}");
+                    let Poll::Released(grant) = p.poll().unwrap() else { panic!("release") };
+                    set(T0);
+                    assert!(p.start(&grant, || Ok((g.clone(), vec![GRANT]))).is_err(), "production start without the acknowledgement");
+                }
+                "acknowledged" => assert!(r.is_err() && std::fs::read(d.join("v0.extended")).unwrap() == b"{}\n",
+                    "acknowledgement overwritten: {r:?}"),
+                _ => assert!(r.is_err() && applied.is_empty() && !d.join("v0.extended").exists(), "{which} accepted: {r:?}"),
+            }
+            std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
         }
     }
 }

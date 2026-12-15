@@ -374,27 +374,41 @@ mod release;
 mod i2_glue {
     use super::*;
     use super::integrated::{Endpoint as Owned,JournalOwner,Reservations,Role};
-    use super::release::{Descriptor,Grant,Participant,Readback,Refusal,Stages,Unready};
+    use super::release::{Descriptor,Grant,Native,Participant,Readback,Refusal,Stages,Unready};
     use moq_transport::session::{SessionError,wiring::sub::Start};
     use std::{collections::BTreeSet,path::PathBuf};
 
     /// The native role budget is the launcher's W4 ledger charge, recorded
-    /// before spawn as `<role>.reserved`. Nothing is charged here.
-    struct Recorded{dir:PathBuf}
+    /// before spawn as `<role>.reserved`, and its media-stage extension, charged
+    /// under the release barrier and recorded as `<role>.extend`. Nothing is
+    /// charged here.
+    struct Recorded{dir:PathBuf,run:String}
     impl Recorded{
-        fn budget(&self,role:&str)->Result<u64>{
+        /// `budget_B` and `media_B` of this attempt's role (absent `media_B`:
+        /// no extension). Any other reading is a refusal before the journal.
+        fn native(&self,role:&str)->Result<Native>{
             let raw=fs::read(self.dir.join(format!("{role}.reserved"))).context("native reservation not bound to the W4 ledger")?;
             let doc:Value=serde_json::from_slice(&raw)?;
             ensure!(doc["role"]==role,"reservation role");
-            doc["budget_B"].as_u64().context("reservation budget")
+            ensure!(doc["run"]==self.run.as_str(),"reservation run");
+            let budget=doc["budget_B"].as_u64().context("reservation budget")?;
+            let media=match doc.get("media_B"){None=>budget,Some(m)=>m.as_u64().context("media reservation")?};
+            ensure!(media>=budget,"media reservation below the setup budget");
+            Ok(Native{budget,media})
         }
     }
     impl Reservations for Recorded{
         fn reserve_native(&mut self,role:&str,bytes:u64)->Result<()>{
-            ensure!(self.budget(role)?==bytes,"native reservation");
+            ensure!(self.native(role)?.budget==bytes,"native reservation");
             Ok(())
         }
-        fn extend_native(&mut self,_:&str,_:u64)->Result<()>{anyhow::bail!("no extension without a launcher charge")}
+        /// Only the extension the launcher charged and recorded as `<role>.extend`.
+        fn extend_native(&mut self,role:&str,bytes:u64)->Result<()>{
+            let raw=fs::read(self.dir.join(format!("{role}.extend"))).context("no extension without a launcher charge")?;
+            let doc:Value=serde_json::from_slice(&raw)?;
+            ensure!(doc["to_B"].as_u64()==Some(bytes),"extension not charged by the launcher");
+            Ok(())
+        }
     }
 
     /// The guard's file channel: `<role>.gauge` (queue peak bytes and slots,
@@ -450,7 +464,7 @@ mod i2_glue {
         runtime:Option<tokio::runtime::Runtime>,journal:Option<Arc<JournalOwner>>,gauge:Gauge,owner:Option<O>,
         endpoint:Option<(Owned,quic::Endpoint)>,config:Value,masks:Option<Vec<u16>>,name:&'static str,
         tls:String,drain:u64,clock:fn()->u64,peers:BTreeMap<SocketAddr,String>,sessions:usize,
-        stamp:u64,resource:Option<u64>,dir:PathBuf,
+        stamp:u64,resource:Option<u64>,dir:PathBuf,native:Native,charges:Recorded,
     }
 
     /// The relay's planned peers: one per session, each a distinct planned
@@ -483,8 +497,8 @@ mod i2_glue {
             // SUB start branch locked to LargestObject (SUB_START_LOCK, 2026-12-15).
             let sub=config["dynamic"]==true || (name=="relay" && config["policy"]=="SUB");
             let start=sub.then_some(Start::LargestObject);
-            let mut charges=Recorded{dir:dir.into()};
-            let budget=charges.budget(name)?;
+            let mut charges=Recorded{dir:dir.into(),run:d.run.clone()};
+            let native=charges.native(name)?;
             let run=u64::from_str_radix(&d.run,16)?;
             let pictures=config["pictures"].as_u64().context("pictures")?;
             let drain=config["t0_us"].as_u64().context("t0")?.checked_add(pictures*1_000_000/30+3_000_000).context("drain")?;
@@ -493,11 +507,11 @@ mod i2_glue {
             let detached:Sink=Arc::new(|_|{});
             Role::prepare(&config,d.slot.clone(),name,start,detached,now,None)?;
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,budget,&mut charges)?);
+            let journal=Arc::new(JournalOwner::open(&dir.join(name),run,name,native.budget,&mut charges)?);
             let mut gauge=Gauge::start(journal.clone(),dir.into(),name);
             match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None){
                 Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
-                    masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into()}),
+                    masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into(),native,charges}),
                 Err(e)=>{
                     gauge.end();
                     let sealed=Arc::try_unwrap(journal).map_err(|_|anyhow!("journal still shared"))
@@ -608,6 +622,11 @@ mod i2_glue {
             owner.produce(runtime,grant,masks)?;
             Ok(owner.generated())
         }
+        fn native(&self)->Option<Native>{Some(self.native)}
+        /// The W2 hook: the launcher's charge, then the writer's reservation.
+        fn extend(&mut self,to:u64)->Result<()>{
+            self.journal.as_ref().context("journal")?.extend(to,&mut self.charges)
+        }
         fn finish(&mut self,released:bool)->Result<()>{
             let mut status=Ok(());
             let mut cut=None;
@@ -654,14 +673,18 @@ mod i2_glue {
     #[cfg(test)]
     impl<O:Owner> Wired<O>{
         pub(crate) fn offline(owner:O,dir:&Path,name:&'static str,clock:fn()->u64,drain:u64)->Result<Self>{
-            fs::write(dir.join(format!("{name}.reserved")),json!({"role":name,"budget_B":2u64<<20}).to_string())?;
-            let mut charges=Recorded{dir:dir.into()};
-            let budget=charges.budget(name)?;
-            let journal=Arc::new(JournalOwner::open(&dir.join(name),0xc1,name,budget,&mut charges)?);
+            fs::write(dir.join(format!("{name}.reserved")),json!({"role":name,"run":"00000000000000c1","budget_B":2u64<<20}).to_string())?;
+            Self::reserved(owner,dir,name,clock,drain)
+        }
+        /// As `offline`, over the `<role>.reserved` already in `dir`.
+        pub(crate) fn reserved(owner:O,dir:&Path,name:&'static str,clock:fn()->u64,drain:u64)->Result<Self>{
+            let mut charges=Recorded{dir:dir.into(),run:"00000000000000c1".into()};
+            let native=charges.native(name)?;
+            let journal=Arc::new(JournalOwner::open(&dir.join(name),0xc1,name,native.budget,&mut charges)?);
             let gauge=Gauge::start(journal.clone(),dir.into(),name);
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build()?;
             Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(owner),endpoint:None,config:json!({}),
-                masks:None,name,tls:"-1".into(),drain,clock,peers:BTreeMap::new(),sessions:0,stamp:0,resource:None,dir:dir.into()})
+                masks:None,name,tls:"-1".into(),drain,clock,peers:BTreeMap::new(),sessions:0,stamp:0,resource:None,dir:dir.into(),native,charges})
         }
     }
 
@@ -685,7 +708,7 @@ mod i2_glue {
             fd:5,projection:"a".repeat(64),manifest:"b".repeat(64),tls:if role=="relay"{6}else{-1},watchdog:T0+8_000_000,slot:"d".repeat(64)}}
         fn config(peers:Value)->Value{json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":"relay","kind":"pressure.v1",
             "t0_us":T0,"pictures":120,"ports":{"relay":0},"transport":{"max_request_id":100},"profile":"I1-pressure","peers":peers})}
-        fn reserve(d:&Path){fs::write(d.join("relay.reserved"),br#"{"role":"relay","budget_B":2097152}"#).unwrap();}
+        fn reserve(d:&Path){fs::write(d.join("relay.reserved"),br#"{"role":"relay","run":"00000000000000c1","budget_B":2097152}"#).unwrap();}
         fn untouched(d:&Path)->bool{
             std::thread::sleep(Duration::from_millis(150));
             !d.join("relay").exists() && !d.join("relay.gauge").exists() && !d.join("relay.loss").exists()
@@ -860,5 +883,189 @@ mod i2_glue {
                 assert!(!d.join("v0.ready").exists());
             }
         }
+
+        // ---- native reservation extension (RECORD 6, decision 1)
+        const SETUP:u64=2<<20;
+        const MEDIA:u64=4<<20;
+        const LEDGER:&str="7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b";
+        /// The launcher's write: temporary file, then rename.
+        fn put(d:&Path,name:&str,doc:&Value){
+            fs::write(d.join(format!(".{name}.launcher")),encode(doc).unwrap()).unwrap();
+            fs::rename(d.join(format!(".{name}.launcher")),d.join(name)).unwrap();
+        }
+        fn reserved(d:&Path,role:&str,media:Option<u64>){
+            let mut doc=json!({"role":role,"run":RUN,"budget_B":SETUP,"bound_B":SETUP/2,"rows":10});
+            if let Some(m)=media{doc["media_B"]=json!(m);}
+            put(d,&format!("{role}.reserved"),&doc);
+        }
+        fn extension(role:&str,to:u64)->Value{json!({"role":role,"run":RUN,"from_B":SETUP,"to_B":to,"ledger":LEDGER})}
+        fn sealed(d:&Path)->Value{
+            let doc:Value=serde_json::from_slice(&fs::read(d.join("v0/seal")).unwrap()).unwrap();
+            doc[0].clone()
+        }
+
+        /// `<role>.reserved`: absent `media_B` is no extension; a present one is an
+        /// integer at least `budget_B`; the run is this attempt's. A refusal
+        /// precedes the journal and the gauge; a bound role carries its reservation.
+        #[test]
+        fn native_reservation_document(){
+            let d=fresh();
+            let r=Recorded{dir:d.clone(),run:RUN.into()};
+            let base=json!({"role":"relay","run":RUN,"budget_B":SETUP,"bound_B":SETUP/2,"rows":10});
+            let with=|k:&str,v:Value|{let mut x=base.clone();x[k]=v;x};
+            for (name,doc,expected) in [
+                ("absent media_B",base.clone(),Some(Native{budget:SETUP,media:SETUP})),
+                ("media_B",with("media_B",json!(MEDIA)),Some(Native{budget:SETUP,media:MEDIA})),
+                ("media_B below budget_B",with("media_B",json!(SETUP-1)),None),
+                ("media_B not an integer",with("media_B",json!(MEDIA.to_string())),None),
+                ("another run",with("run",json!("00000000000000a2")),None),
+            ]{
+                let _=fs::remove_file(d.join("relay.reserved"));
+                put(&d,"relay.reserved",&doc);
+                assert_eq!(r.native("relay").ok(),expected,"{name}");
+            }
+            let good=json!({"127.0.0.1:47802":"v0"});
+            let d=fresh();
+            put(&d,"relay.reserved",&with("media_B",json!(SETUP-1)));
+            assert!(Wired::bind(&desc("relay","pressure.v1"),config(good.clone()),&d).is_err(),"media share below the setup budget");
+            assert!(untouched(&d),"journal or gauge before a reservation refusal");
+            let d=fresh();
+            put(&d,"relay.reserved",&with("media_B",json!(MEDIA)));
+            let mut w=Wired::bind(&desc("relay","pressure.v1"),config(good),&d).unwrap();
+            assert_eq!(Stages::native(&w),Some(Native{budget:SETUP,media:MEDIA}),"bound reservation");
+            w.finish(false).unwrap();
+        }
+
+        /// The writer enforces `budget_B` before the extension and `to_B` after
+        /// it, on the encoded bytes: an overflow is a sticky sealed loss (Q14).
+        /// The W2 hook extends only the size the launcher recorded as charged.
+        #[test]
+        fn writer_budget_then_extension(){
+            const RESERVE:u64=1<<20;    // record.rs: seal reserve, then both shard ends per 65,536 rows
+            let pad="p".repeat(1000);
+            let row=|n:u64|{
+                let len=serde_json::to_vec(&json!([n,n,"probe","v0",{"pad":pad}])).unwrap().len() as u64+1;
+                (json!({"kind":"probe","at":n,"pad":pad}),len)
+            };
+            let fits=|n:u64,encoded:u64,len:u64,budget:u64|RESERVE+2*1792*n.div_ceil(65536)+encoded+len<=budget;
+            // Fill up to `budget` without a loss; return the first row that does not fit.
+            let fill=|sink:&Sink,j:&JournalOwner,n:&mut u64,encoded:&mut u64,budget:u64|loop{
+                let (doc,len)=row(*n+1);
+                if !fits(*n+1,*encoded,len,budget){return (doc,len);}
+                sink(doc);
+                *n+=1;*encoded+=len;
+                assert!(!j.watermark().3 && j.watermark().2==*encoded,"row {n} within {budget} B refused");
+            };
+            // Before the extension: the first row past budget_B is lost, and the loss is sticky.
+            let d=fresh();
+            reserved(&d,"v0",Some(MEDIA));
+            let mut charges=Recorded{dir:d.clone(),run:RUN.into()};
+            let j=JournalOwner::open(&d.join("v0"),0xc1,"v0",SETUP,&mut charges).unwrap();
+            let sink=j.sink();
+            let (mut n,mut encoded)=(0,0);
+            let (over,_)=fill(&sink,&j,&mut n,&mut encoded,SETUP);
+            sink(over);
+            assert!(j.watermark().3 && j.lost(),"row past budget_B admitted");
+            sink(json!({"kind":"probe","at":1}));
+            put(&d,"v0.extend",&extension("v0",MEDIA));
+            assert!(j.extend(MEDIA,&mut charges).is_err(),"extension after a loss");
+            drop(sink);
+            assert!(j.seal(9,json!({}),"closed").is_err());
+            let seal=sealed(&d);
+            assert_eq!((seal["first_loss"][0].as_u64(),seal["first_loss"][3].as_str(),seal["lost"].as_u64(),seal["reserved_B"].as_u64(),
+                seal["encoded_B"].as_u64()),(Some(n+1),Some("reservation"),Some(2),Some(SETUP),Some(encoded)),"sealed loss before the extension");
+            // After the extension: accepted up to to_B, the first row past it is lost.
+            let d=fresh();
+            reserved(&d,"v0",Some(MEDIA));
+            let mut charges=Recorded{dir:d.clone(),run:RUN.into()};
+            let j=JournalOwner::open(&d.join("v0"),0xc1,"v0",SETUP,&mut charges).unwrap();
+            let sink=j.sink();
+            let (mut n,mut encoded)=(0,0);
+            fill(&sink,&j,&mut n,&mut encoded,SETUP);
+            assert!(j.extend(MEDIA,&mut charges).is_err(),"extension without the launcher's record");
+            put(&d,"v0.extend",&extension("v0",MEDIA));
+            assert!(j.extend(2*MEDIA,&mut charges).is_err(),"extension the launcher did not charge");
+            j.extend(MEDIA,&mut charges).unwrap();
+            let before=n;
+            let (over,_)=fill(&sink,&j,&mut n,&mut encoded,MEDIA);
+            assert!(n>before && encoded+RESERVE+2*1792>SETUP,"rows past budget_B after the extension");
+            sink(over);
+            assert!(j.watermark().3,"row past to_B admitted");
+            drop(sink);
+            assert!(j.seal(9,json!({}),"closed").is_err());
+            let seal=sealed(&d);
+            assert_eq!((seal["first_loss"][0].as_u64(),seal["first_loss"][3].as_str(),seal["reserved_B"].as_u64(),seal["encoded_B"].as_u64()),
+                (Some(n+1),Some("reservation"),Some(MEDIA),Some(encoded)),"sealed loss after the extension");
+            // The admitted bytes are the rows on disk, between the shard header and trailer.
+            let shard=fs::read(d.join("v0/00000.i1")).unwrap();
+            let lines:Vec<&[u8]>=shard.split_inclusive(|b|*b==b'\n').collect();
+            assert_eq!(lines.len() as u64,n+2);
+            assert_eq!(lines[1..lines.len()-1].iter().map(|l|l.len() as u64).sum::<u64>(),encoded,"encoded bytes on disk");
+        }
+
+        /// The launcher after `v0.ready`: with `extend`, write it under the held
+        /// release lock and wait for the acknowledgement (missing: withhold), then
+        /// publish; then t0 after the observation and past D after the end record.
+        fn native_launcher(d:PathBuf,extend:Option<Value>)->std::thread::JoinHandle<()>{
+            std::thread::spawn(move||{
+                let until=std::time::Instant::now()+Duration::from_secs(10);
+                let wait=|name:&str,limit:std::time::Instant|{while !d.join(name).exists() && std::time::Instant::now()<limit{std::thread::sleep(Duration::from_millis(1));} d.join(name).exists()};
+                if !wait("v0.ready",until){return;}
+                set(T0-1_000_000);
+                let lock=fs::OpenOptions::new().create(true).append(true).open(d.join("release.lock")).unwrap();
+                lock.lock().unwrap();
+                // The commit's precheck under the lock: a role polling now meets a busy lock.
+                std::thread::sleep(Duration::from_millis(100));
+                let meta=json!({"run":RUN,"t0":T0,"manifest":"b".repeat(64),"version":VERSION});
+                if let Some(body)=extend{
+                    put(&d,"v0.extend",&body);
+                    if !wait("v0.extended",std::time::Instant::now()+Duration::from_secs(3)){
+                        let mut w=meta;w["at"]=json!(T0-1_000_000);
+                        fs::write(d.join("withheld"),encode(&w).unwrap()).unwrap();
+                        return;
+                    }
+                }
+                let mut doc=meta;
+                doc["ready"]=json!({"v0":sha256(&fs::read(d.join("v0.ready")).unwrap())});
+                doc["at"]=json!(T0-1_000_000);
+                doc["quota"]=json!({});
+                doc["id"]=json!(sha256(&encode(&doc).unwrap()));
+                fs::write(d.join("release.staged"),encode(&doc).unwrap()).unwrap();
+                fs::hard_link(d.join("release.staged"),d.join("release.json")).unwrap();
+                drop(lock);
+                if !wait("v0.observed",until){return;}
+                set(T0);
+                wait("v0.end",until);
+                std::thread::sleep(Duration::from_millis(20));
+                set(D+1);
+            })
+        }
+
+        /// Through the glue with a real journal: the extension is applied to the
+        /// writer and acknowledged before production; without `media_B` none is
+        /// needed; a required one never applied stops production as a fault.
+        #[test]
+        fn extension_glue_sequence(){
+            let _serial=SERIAL.lock().unwrap_or_else(|e|e.into_inner());
+            for which in ["extended","absent_media","missing_extension"]{
+                let d=fresh();
+                set(T0-3_000_000);
+                reserved(&d,"v0",(which!="absent_media").then_some(MEDIA));
+                let log=Log::default();
+                let mut w=Wired::reserved(Fake::new(&log),&d,"v0",clock,D).unwrap();
+                let mut p=participant(&d);
+                let l=native_launcher(d.clone(),(which=="extended").then(||extension("v0",MEDIA)));
+                let r=run(&mut p,&mut w);
+                l.join().unwrap();
+                let produced=log.lock().unwrap().iter().any(|e|e=="produce");
+                assert_eq!((r.is_ok(),produced),(which!="missing_extension",which!="missing_extension"),"{which}: {r:?}");
+                let (generated,to)=match which{"extended"=>(7,MEDIA),"absent_media"=>(7,SETUP),_=>(0,SETUP)};
+                let end=load(&d.join("v0.end"));
+                assert_eq!((end["generated"].as_u64(),sealed(&d)["reserved_B"].as_u64()),(Some(generated),Some(to)),"{which}: production count and journal reservation");
+                assert_eq!(d.join("v0.extended").exists(),which=="extended");
+                assert!(!d.join("v0.closed").exists());
+            }
+        }
+        fn load(p:&Path)->Value{serde_json::from_slice(&fs::read(p).unwrap()).unwrap()}
     }
 }
