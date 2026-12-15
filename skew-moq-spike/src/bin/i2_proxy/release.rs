@@ -3,6 +3,7 @@
 use crate::journal::{Writer, BUDGET};
 use crate::link::{Journal, Op, Plan, Port, Profile, Stage};
 #[path="capture.rs"] mod capture;
+#[path="udp.rs"] mod udp;
 use crate::participant::{arm_watchdog, encode, read_projection, Descriptor, Grant, Participant, Poll};
 use crate::socket::Socket;
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -186,6 +187,9 @@ fn in_use(e: &anyhow::Error) -> bool {
 /// `i2_proxy --i2` entry: descriptor, watchdog, projection and plan, the W6
 /// handoff, the media socket, then `forward` and the final socket fence.
 pub fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
+    if args.get(1).is_some_and(|arg| arg == "--i2-udp") {
+        return udp::entry(args, now);
+    }
     let d = Descriptor::parse(args, now(), &["proxy"])?;
     arm_watchdog(d.watchdog, now)?;
     let (config, _) = read_projection(&d)?;

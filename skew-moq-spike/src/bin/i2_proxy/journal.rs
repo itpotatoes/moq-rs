@@ -33,8 +33,17 @@ impl Writer {
     pub fn open(dir: &Path, loss: &Path, budget: u64) -> Result<Self> {
         ensure!(budget <= BUDGET && budget > RESERVE, "proxy budget");
         std::fs::create_dir(dir).context("proxy journal directory")?;
-        Ok(Self { dir: dir.into(), loss: loss.into(), file: None, rows: 0, bytes: 0, budget: budget - RESERVE,
-            failed: false, shards: 0, fallback:None, marker:None, trip:None, written: [0; 2], durable: [0; 2] })
+        Ok(Self::in_directory(dir, loss, budget))
+    }
+
+    /// Only W6 conduct creates its empty stage directory before the spawn.
+    pub fn udp(dir: &Path) -> Self {
+        Self::in_directory(dir, &dir.join("proxy.loss"), BUDGET)
+    }
+
+    fn in_directory(dir: &Path, loss: &Path, budget: u64) -> Self {
+        Self { dir: dir.into(), loss: loss.into(), file: None, rows: 0, bytes: 0, budget: budget - RESERVE,
+            failed: false, shards: 0, fallback:None, marker:None, trip:None, written: [0; 2], durable: [0; 2] }
     }
 
     /// An auxiliary file of the category (e.g. `settings`), counted in the budget.
@@ -132,7 +141,7 @@ impl Ordered {
     // Each 1792-byte W4 slot covers seven complete W6 operations. Queue
     // values inline (no packet body) and charge the full wire bound even
     // though the in-memory representation is smaller.
-    const CAPACITY:usize=32768*(1792/256);
+    pub(crate) const CAPACITY:usize=32768*(1792/256);
     const SIZE_CHECK:()=assert!(std::mem::size_of::<(usize,Op)>()<=128);
     pub fn start(writer:Writer,trip:Arc<Trip>,fallback:Option<File>)->Result<Self>{
         let ()=Self::SIZE_CHECK;

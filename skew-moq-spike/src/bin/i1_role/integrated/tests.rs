@@ -228,6 +228,25 @@ impl Reservations for Budget{
     fn extend_native(&mut self,_:&str,n:u64)->Result<()>{ensure!(n>self.0 && n<=16<<20,"quota");self.0=n;Ok(())}
 }
 
+// Cumulative visual receipt fence used by the six-picture SUB production fixture.
+fn prefix_visuals(viewer:usize,i:usize)->usize{
+    let per_refresh=if viewer==0{6}else{7};
+    8*(i+1).min(3)+per_refresh*i.saturating_sub(2)
+}
+
+#[test]
+fn w8_prefix_viewer_admissions(){
+    // I2 §2.1. Four occupied tiles at startup. The masks 7 and 14 select
+    // three tiles, with one adjacent occupied base for each fast viewer.
+    let expected=[[8,8,8,6,6,6],[8,8,8,7,7,7],[8,8,8,7,7,7]];
+    for (v,admissions) in expected.into_iter().enumerate(){
+        for i in 0..6{
+            assert_eq!(prefix_visuals(v,i),admissions[..=i].iter().sum::<usize>(),
+                "admission fence v{v} picture {i}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn all_arms()->Result<()>{
     use d::Arm::*;
@@ -334,9 +353,10 @@ async fn all_arms()->Result<()>{
                             wait(&logs[0],"ReportCommit",3*(i+1)).await;
                             wait(&logs[0],"GateInput",24*(i+1)).await;
                             wait(&logs[0],"Join",3*(i+1)).await;
-                            let visuals=8*(i+1).min(3)+6*i.saturating_sub(2);
-                            wait(&logs[2],"sub_validation",visuals).await;
-                            for log in &logs[2..]{wait(log,"receipt",visuals+3*i+1).await;}
+                            wait(&logs[2],"sub_validation",prefix_visuals(0,i)).await;
+                            for (v,log) in logs[2..].iter().enumerate(){
+                                wait(log,"receipt",prefix_visuals(v,i)+3*i+1).await;
+                            }
                             if i>=4{wait(&logs[0],"sub_install",8+2*(i-3)).await;}
                         }
                     }=>{}
@@ -345,6 +365,23 @@ async fn all_arms()->Result<()>{
             super::super::TEST_SCHEDULE.set(None);
             assert_eq!(count(&logs[0],"production_start"),3,"three relay clocks");
             assert_eq!(count(&logs[0],"sub_admission"),42,"startup and changed SUB names");
+            let mut admitted=[[0usize;6];3];
+            for row in logs[0].lock().unwrap().iter(){
+                let (viewer,picture)=match row["kind"].as_str(){
+                    Some("sub_admission")=>(0,&row["key"][0]),
+                    Some("Admission")=>{
+                        let key=&row["work"]["logical"];
+                        (key["viewer"].as_u64().unwrap() as usize,&key["index"])
+                    }
+                    _=>continue,
+                };
+                admitted[viewer][picture.as_u64().unwrap() as usize]+=1;
+            }
+            assert_eq!(admitted,[[8,8,8,6,6,6],[8,8,8,7,7,7],[8,8,8,7,7,7]]);
+            for (v,log) in logs[2..].iter().enumerate(){
+                assert_eq!(count(log,"receipt"),admitted[v].iter().sum::<usize>()+16,
+                    "advance before v{v} writers drained");
+            }
             for client in clients.iter(){
                 assert_eq!(client.children.lock().unwrap().len(),1,"producer retained for join");
             }
