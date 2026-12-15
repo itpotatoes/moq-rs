@@ -10585,7 +10585,7 @@
     [
      "i2.tests.entry.test_budget.Sequence.test_lifecycle",
      "i2/tests/entry/test_budget.py:838",
-     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[535 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
+     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[475 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
     ]
    ]
   },
@@ -10617,7 +10617,7 @@
     [
      "i2.tests.entry.test_budget.Retained.test_recompute_documents",
      "i2/tests/entry/test_budget.py:263",
-     "Tuples differ: (Atte[290 chars]'), {}) != (Atte[290 chars]'), {'relay.json': b'{\"behavior\":{},\"role\":\"re[1924 chars]\\n'})"
+     "Tuples differ: (True, False) != (True, True)"
     ]
    ]
   },
@@ -11496,7 +11496,7 @@
     [
      "i2.tests.entry.test_budget.Sequence.test_lifecycle",
      "i2/tests/entry/test_budget.py:838",
-     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[535 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
+     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[475 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
     ]
    ]
   },
@@ -11528,7 +11528,7 @@
     [
      "i2.tests.entry.test_budget.Sequence.test_missing_acknowledgement_withholds",
      "i2/tests/entry/test_budget.py:860",
-     "('stop', {'error': 'extension'}) not found in [('begin', {'B': 372111657827, 'manifest': '19d0460eec7ca2ead1df17ad36637fac858097643627ce6d58 ... sha256=bcdc6d811a14e1052d60f6f94dbe50627880b279402d5984bcd4a115ea617f1a"
+     "'extension' not found in ['ValueError']"
     ]
    ]
   },
