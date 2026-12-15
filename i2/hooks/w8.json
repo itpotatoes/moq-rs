@@ -14031,8 +14031,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:438:9",
-   "failure_reason": "assertion `left == right` failed: Sub v0 keys"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:317:57",
+   "failure_reason": "Err(Sub v0 keys)"
   },
   {
    "id": "w8rs_w2_grants",
@@ -14058,8 +14058,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:438:9",
-   "failure_reason": "assertion `left == right` failed: Full relay keys"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:317:57",
+   "failure_reason": "Err(Full relay keys)"
   },
   {
    "id": "w8rs_w2_external",
@@ -14085,8 +14085,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:446:9",
-   "failure_reason": "binding generations"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:317:57",
+   "failure_reason": "Err(binding generations)"
   },
   {
    "id": "w8rs_w2_count",
@@ -31949,6 +31949,222 @@
    "line": 291,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: stopped true"
+  },
+  {
+   "id": "w8m_rs_gauge_error",
+   "result": "pending_merge",
+   "reason": "gauge error",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge error",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": ".is_err()",
+   "after": ".is_err() && false",
+   "control_keys": "i2_role",
+   "matches": 21,
+   "occurrence": 4,
+   "line": 430,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:17:9",
+   "failure_reason": "assertion failed: path.exists()"
+  },
+  {
+   "id": "w8m_rs_gauge_loss",
+   "result": "pending_merge",
+   "reason": "gauge loss",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::gauge_write_failure",
+    "input_or_action": "gauge loss",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::gauge_write_failure",
+   "before": "let _=File::create_new(dir.join(format!(\"{role}.loss\")));",
+   "after": "let _=File::create_new(dir.join(format!(\"{role}.completion\")));",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 432,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/glue_checks.rs:25:13",
+   "failure_reason": "assertion failed: fs::metadata(dir.join(\"v0.completion\")).unwrap().len() > 0"
+  },
+  {
+   "id": "w8m_rs_bound_journal",
+   "result": "pending_merge",
+   "reason": "bound journal",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::late_prepare_seals_and_joins",
+    "input_or_action": "bound journal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::late_prepare_seals_and_joins",
+   "before": "JournalOwner::bound(&dir.join(name),run,name,native.budget,&mut charges,now)?",
+   "after": "JournalOwner::bound(&dir.join(name),run,name,0,&mut charges,now)?",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 521,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/late_prepare.rs:26:30",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: native reservation"
+  },
+  {
+   "id": "w8m_rs_late_preparation",
+   "result": "pending_merge",
+   "reason": "late preparation",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::late_prepare_seals_and_joins",
+    "input_or_action": "late preparation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::late_prepare_seals_and_joins",
+   "before": "Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,barrier)",
+   "after": "Role::prepare(&Value::Null,d.slot.clone(),name,start,journal.sink(),now,barrier)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 524,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/late_prepare.rs:26:30",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: role preparation after the journal opened, gauge None, seal Some(failed I2 seal)"
+  },
+  {
+   "id": "w8m_rs_late_join",
+   "result": "pending_merge",
+   "reason": "late join",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::late_prepare_seals_and_joins",
+    "input_or_action": "late join",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::late_prepare_seals_and_joins",
+   "before": "let joined=gauge.end();",
+   "after": "let joined=Ok::<(),anyhow::Error>(());",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 528,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/late_prepare.rs:34:5",
+   "failure_reason": "assertion failed: failed.join(\"relay.completion\").is_file()"
+  },
+  {
+   "id": "w8m_rs_late_seal",
+   "result": "pending_merge",
+   "reason": "late seal",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::late_prepare_seals_and_joins",
+    "input_or_action": "late seal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::late_prepare_seals_and_joins",
+   "before": "seal_native(j,dir,name,now,\"failed\")",
+   "after": "Ok(())",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 530,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/late_prepare.rs:34:5",
+   "failure_reason": "assertion failed: failed.join(\"relay.completion\").is_file()"
+  },
+  {
+   "id": "w8m_rs_late_status",
+   "result": "pending_merge",
+   "reason": "late status",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::late_prepare_seals_and_joins",
+    "input_or_action": "late status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "assertion": "i2_glue::tests::late_prepare_seals_and_joins",
+   "before": "\"failed\"",
+   "after": "\"closed\"",
+   "control_keys": "i2_role",
+   "matches": 6,
+   "occurrence": 3,
+   "line": 530,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/late_prepare.rs:35:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_actual_arm",
+   "result": "pending_merge",
+   "reason": "actual arm",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::all_arms",
+    "input_or_action": "actual arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::all_arms",
+   "before": "s.link.arm_release_i2(dir,generation)?;",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 265,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:317:57",
+   "failure_reason": "Err(live readback relay)"
   }
  ]
 }
