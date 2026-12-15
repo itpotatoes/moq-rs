@@ -25681,6 +25681,3736 @@
    "line": 42,
    "failure_at": "skew-moq-spike/src/bin/i1_role/decision_checks.rs:135:5",
    "failure_reason": "assertion failed: Decision::open(&d, RUN).is_ok()"
+  },
+  {
+   "id": "w8m_rs_anchor_validation_route",
+   "result": "pending_merge",
+   "reason": "anchor validation route",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor validation route",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "kind==\"Validation\"",
+   "after": "kind==\"invalid\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 19,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:28:38",
+   "failure_reason": "assertion failed: p.observe(T, &event(\"Validation\")).is_none()"
+  },
+  {
+   "id": "w8m_rs_anchor_picture",
+   "result": "pending_merge",
+   "reason": "anchor picture",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor picture",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "r[\"work\"][\"job\"][0]!=1",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 21,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:35:9",
+   "failure_reason": "assertion failed: p.observe(T, &picture).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_reader",
+   "result": "pending_merge",
+   "reason": "anchor reader",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor reader",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "!self.reader",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 22,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:28:38",
+   "failure_reason": "assertion failed: p.observe(T, &event(\"Validation\")).is_none()"
+  },
+  {
+   "id": "w8m_rs_anchor_session",
+   "result": "pending_merge",
+   "reason": "anchor session",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor session",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.session!=r[\"work\"][\"session\"].as_u64()",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 22,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "Validation /receipt/work/session"
+  },
+  {
+   "id": "w8m_rs_anchor_job",
+   "result": "pending_merge",
+   "reason": "anchor job",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor job",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "r[\"work\"][\"job\"][2]!=self.ticks",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 23,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "Validation repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_valid",
+   "result": "pending_merge",
+   "reason": "anchor valid",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor valid",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "row[\"valid\"]!=true",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 23,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "Validation /valid"
+  },
+  {
+   "id": "w8m_rs_anchor_reversed",
+   "result": "pending_merge",
+   "reason": "anchor reversed",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor reversed",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>row[\"validated_us\"].as_u64()?",
+   "after": "?>u64::MAX",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 24,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "Validation /receipt/complete_us"
+  },
+  {
+   "id": "w8m_rs_anchor_equal",
+   "result": "pending_merge",
+   "reason": "anchor equal",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor equal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>row[\"validated_us\"]",
+   "after": "?>=row[\"validated_us\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 24,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "Validation"
+  },
+  {
+   "id": "w8m_rs_anchor_ticks",
+   "result": "pending_merge",
+   "reason": "anchor ticks",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor ticks",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.ticks+=1",
+   "after": "self.ticks+=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 25,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "Validation repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_upstream",
+   "result": "pending_merge",
+   "reason": "anchor upstream",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor upstream",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "row[\"connection\"]!=0",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 28,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:39:9",
+   "failure_reason": "assertion failed: p.observe(T, &downstream).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_arm",
+   "result": "pending_merge",
+   "reason": "anchor arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "kind==\"i2_arm\"",
+   "after": "kind==\"old\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 30,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "i2_arm"
+  },
+  {
+   "id": "w8m_rs_anchor_duplicate_arm",
+   "result": "pending_merge",
+   "reason": "anchor duplicate arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor duplicate arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.session.is_some()",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 31,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "i2_arm repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_late_arm",
+   "result": "pending_merge",
+   "reason": "anchor late arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor late arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>t0",
+   "after": "?>u64::MAX",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 31,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "i2_arm /since"
+  },
+  {
+   "id": "w8m_rs_anchor_exact_arm",
+   "result": "pending_merge",
+   "reason": "anchor exact arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor exact arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>t0",
+   "after": "?>=t0",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 31,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "i2_arm"
+  },
+  {
+   "id": "w8m_rs_anchor_bind",
+   "result": "pending_merge",
+   "reason": "anchor bind",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor bind",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "Some(s)",
+   "after": "Some(s+1)",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 32,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "i2_monitor_start"
+  },
+  {
+   "id": "w8m_rs_anchor_other_session",
+   "result": "pending_merge",
+   "reason": "anchor other session",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor other session",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.session!=Some(s)",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 35,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "i2_raw /session"
+  },
+  {
+   "id": "w8m_rs_anchor_restarted",
+   "result": "pending_merge",
+   "reason": "anchor restarted",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor restarted",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.established",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 39,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "i2_monitor_start repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_monitor_exact",
+   "result": "pending_merge",
+   "reason": "anchor monitor exact",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor monitor exact",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "start>t0",
+   "after": "start>=t0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 39,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "i2_monitor_start"
+  },
+  {
+   "id": "w8m_rs_anchor_established",
+   "result": "pending_merge",
+   "reason": "anchor established",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor established",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.established=true",
+   "after": "self.established=false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 40,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "i2_monitor_start repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_two_readers",
+   "result": "pending_merge",
+   "reason": "anchor two readers",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor two readers",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.reader",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 4,
+   "occurrence": 1,
+   "line": 44,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "AnchorReader repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_inactive",
+   "result": "pending_merge",
+   "reason": "anchor inactive",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor inactive",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "row[\"active\"]!=true",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 44,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "AnchorReader /active"
+  },
+  {
+   "id": "w8m_rs_anchor_reader_late",
+   "result": "pending_merge",
+   "reason": "anchor reader late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor reader late",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>t0",
+   "after": "?>u64::MAX",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 44,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "AnchorReader /at"
+  },
+  {
+   "id": "w8m_rs_anchor_reader_exact",
+   "result": "pending_merge",
+   "reason": "anchor reader exact",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor reader exact",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>t0",
+   "after": "?>=t0",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 44,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "AnchorReader"
+  },
+  {
+   "id": "w8m_rs_anchor_reading",
+   "result": "pending_merge",
+   "reason": "anchor reading",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor reading",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.reader=true",
+   "after": "self.reader=false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 45,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "AnchorReader repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_sequence",
+   "result": "pending_merge",
+   "reason": "anchor sequence",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor sequence",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "row[\"io_seq\"]!=self.raw+1",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 48,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "i2_raw repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_raw_time",
+   "result": "pending_merge",
+   "reason": "anchor raw time",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor raw time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>row[\"at\"].as_u64()?",
+   "after": "?>u64::MAX",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 48,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "i2_raw /actual"
+  },
+  {
+   "id": "w8m_rs_anchor_raw_tie",
+   "result": "pending_merge",
+   "reason": "anchor raw tie",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor raw tie",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "?>row[\"at\"]",
+   "after": "?>=row[\"at\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 48,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:29:13",
+   "failure_reason": "i2_raw"
+  },
+  {
+   "id": "w8m_rs_anchor_abort",
+   "result": "pending_merge",
+   "reason": "anchor abort",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor abort",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "row[\"action\"]==\"abort\"",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 49,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:25:17",
+   "failure_reason": "i2_raw /action"
+  },
+  {
+   "id": "w8m_rs_anchor_raw",
+   "result": "pending_merge",
+   "reason": "anchor raw",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_sequence_and_session",
+    "input_or_action": "anchor raw",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_sequence_and_session",
+   "before": "self.raw+=1",
+   "after": "self.raw+=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 50,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:30:13",
+   "failure_reason": "i2_raw repeated"
+  },
+  {
+   "id": "w8m_rs_anchor_phase",
+   "result": "pending_merge",
+   "reason": "anchor phase",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor phase",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "t0-(t0-start)/10_000*10_000",
+   "after": "start",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 41,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:50:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_inventory",
+   "result": "pending_merge",
+   "reason": "anchor inventory",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"inventory\"]==true",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 53,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:53:5",
+   "failure_reason": "assertion failed: p.observe(T, &row).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_scheduled",
+   "result": "pending_merge",
+   "reason": "anchor scheduled",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor scheduled",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"scheduled\"]",
+   "after": "row[\"actual\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 54,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:59:5",
+   "failure_reason": "assertion failed: p.observe(T, &row).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_actual",
+   "result": "pending_merge",
+   "reason": "anchor actual",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor actual",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"actual\"]",
+   "after": "row[\"scheduled\"]",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 55,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "actual"
+  },
+  {
+   "id": "w8m_rs_anchor_scheduled_next",
+   "result": "pending_merge",
+   "reason": "anchor scheduled next",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor scheduled next",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "Some(scheduled)!=self.next",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "scheduled"
+  },
+  {
+   "id": "w8m_rs_anchor_early",
+   "result": "pending_merge",
+   "reason": "anchor early",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor early",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual<scheduled",
+   "after": "actual<=scheduled.saturating_add(1)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:69:5",
+   "failure_reason": "assertion failed: p.observe(T, &event(\"i2_stats\")).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_edge",
+   "result": "pending_merge",
+   "reason": "anchor edge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor edge",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual<scheduled",
+   "after": "actual<=scheduled",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:69:5",
+   "failure_reason": "assertion failed: p.observe(T, &event(\"i2_stats\")).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_late",
+   "result": "pending_merge",
+   "reason": "anchor late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor late",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual-scheduled>=10_000",
+   "after": "actual-scheduled>10_000",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "actual"
+  },
+  {
+   "id": "w8m_rs_anchor_last",
+   "result": "pending_merge",
+   "reason": "anchor last",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor last",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual-scheduled>=10_000",
+   "after": "actual-scheduled>=9_999",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 56,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:59:5",
+   "failure_reason": "assertion failed: p.observe(T, &row).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_receipt",
+   "result": "pending_merge",
+   "reason": "anchor receipt",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor receipt",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual>row[\"at\"].as_u64()?",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 57,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "at"
+  },
+  {
+   "id": "w8m_rs_anchor_receipt_tie",
+   "result": "pending_merge",
+   "reason": "anchor receipt tie",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor receipt tie",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual>row[\"at\"]",
+   "after": "actual>=row[\"at\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 57,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:69:5",
+   "failure_reason": "assertion failed: p.observe(T, &event(\"i2_stats\")).is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_duplicate",
+   "result": "pending_merge",
+   "reason": "anchor duplicate",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor duplicate",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"duplicate\"]!=false",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 57,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "duplicate"
+  },
+  {
+   "id": "w8m_rs_anchor_missing",
+   "result": "pending_merge",
+   "reason": "anchor missing",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor missing",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"missed\"]!=0",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 57,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "missed"
+  },
+  {
+   "id": "w8m_rs_anchor_loss",
+   "result": "pending_merge",
+   "reason": "anchor loss",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor loss",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"lost\"]!=0",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 58,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "lost"
+  },
+  {
+   "id": "w8m_rs_anchor_in_bin",
+   "result": "pending_merge",
+   "reason": "anchor in bin",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor in bin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "row[\"in_bin\"]!=true",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 58,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:67:9",
+   "failure_reason": "in_bin"
+  },
+  {
+   "id": "w8m_rs_anchor_next",
+   "result": "pending_merge",
+   "reason": "anchor next",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor next",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "scheduled+10_000",
+   "after": "actual+10_000",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 59,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:60:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_through_reader",
+   "result": "pending_merge",
+   "reason": "anchor through reader",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor through reader",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "self.reader &&",
+   "after": "true &&",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 60,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:73:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_through_early",
+   "result": "pending_merge",
+   "reason": "anchor through early",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor through early",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual>=t0",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 60,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:60:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_through_tie",
+   "result": "pending_merge",
+   "reason": "anchor through tie",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor through tie",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "actual>=t0",
+   "after": "actual>t0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 60,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:70:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_through",
+   "result": "pending_merge",
+   "reason": "anchor through",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor through",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "Some(actual)",
+   "after": "None",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 60,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:70:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_unrelated",
+   "result": "pending_merge",
+   "reason": "anchor unrelated",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor unrelated",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "matches!",
+   "after": "true || matches!",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 69,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_latch",
+   "result": "pending_merge",
+   "reason": "anchor latch",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor latch",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "!p.broken",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 72,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: skipped_samples"
+  },
+  {
+   "id": "w8m_rs_anchor_observe",
+   "result": "pending_merge",
+   "reason": "anchor observe",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor observe",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "p.observe(t0,&row).is_none()",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 72,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_broken",
+   "result": "pending_merge",
+   "reason": "anchor broken",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor broken",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "p.broken=true",
+   "after": "p.broken=false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 72,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: skipped_samples"
+  },
+  {
+   "id": "w8m_rs_anchor_forward",
+   "result": "pending_merge",
+   "reason": "anchor forward",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor forward",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "sink(row)",
+   "after": "sink(Value::Null)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 74,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:102:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_validation",
+   "result": "pending_merge",
+   "reason": "anchor wrap validation",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap validation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"Validation\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 69,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_arm",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 arm",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_arm\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 69,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_monitor_start",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 monitor start",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 monitor start",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_monitor_start\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 69,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_anchorreader",
+   "result": "pending_merge",
+   "reason": "anchor wrap anchorreader",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap anchorreader",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"AnchorReader\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_raw",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 raw",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 raw",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_raw\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_stats",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 stats",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 stats",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_stats\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:90:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_skipped_samples",
+   "result": "pending_merge",
+   "reason": "anchor wrap skipped samples",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap skipped samples",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"skipped_samples\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: skipped_samples"
+  },
+  {
+   "id": "w8m_rs_anchor_stop_skipped_samples",
+   "result": "pending_merge",
+   "reason": "anchor stop skipped samples",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor stop skipped samples",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"skipped_samples\"",
+   "after": "\"not_terminal\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 62,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: skipped_samples"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_accept_stop",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 accept stop",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 accept stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_accept_stop\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: i2_accept_stop"
+  },
+  {
+   "id": "w8m_rs_anchor_stop_i2_accept_stop",
+   "result": "pending_merge",
+   "reason": "anchor stop i2 accept stop",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor stop i2 accept stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_accept_stop\"",
+   "after": "\"not_terminal\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 62,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: i2_accept_stop"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_i2_monitor_end",
+   "result": "pending_merge",
+   "reason": "anchor wrap i2 monitor end",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap i2 monitor end",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_monitor_end\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: i2_monitor_end"
+  },
+  {
+   "id": "w8m_rs_anchor_stop_i2_monitor_end",
+   "result": "pending_merge",
+   "reason": "anchor stop i2 monitor end",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor stop i2 monitor end",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"i2_monitor_end\"",
+   "after": "\"not_terminal\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 62,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: i2_monitor_end"
+  },
+  {
+   "id": "w8m_rs_anchor_wrap_revoke",
+   "result": "pending_merge",
+   "reason": "anchor wrap revoke",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor wrap revoke",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"revoke\"",
+   "after": "\"not_monitored\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: revoke"
+  },
+  {
+   "id": "w8m_rs_anchor_stop_revoke",
+   "result": "pending_merge",
+   "reason": "anchor stop revoke",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_loss_then_recovery",
+    "input_or_action": "anchor stop revoke",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_loss_then_recovery",
+   "before": "\"revoke\"",
+   "after": "\"not_terminal\"",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 62,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:101:9",
+   "failure_reason": "assertion `left == right` failed: revoke"
+  },
+  {
+   "id": "w8m_rs_proof_viewer",
+   "result": "pending_merge",
+   "reason": "proof viewer",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof viewer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "v>=3",
+   "after": "v>3",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 82,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:40:9",
+   "failure_reason": "assertion failed: proof(3, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_last_viewer",
+   "result": "pending_merge",
+   "reason": "proof last viewer",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof last viewer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "v>=3",
+   "after": "v>=2",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 82,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:45:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_join",
+   "result": "pending_merge",
+   "reason": "proof join",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof join",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "+150_000",
+   "after": "+149_999",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 83,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:43:9",
+   "failure_reason": "assertion failed: proof(0, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_time",
+   "result": "pending_merge",
+   "reason": "proof time",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "sink.now()",
+   "after": "sink.now()+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 84,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:43:9",
+   "failure_reason": "assertion failed: proof(0, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_post",
+   "result": "pending_merge",
+   "reason": "proof post",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof post",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "at<=j",
+   "after": "at<j",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 85,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:43:9",
+   "failure_reason": "assertion failed: proof(0, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_after",
+   "result": "pending_merge",
+   "reason": "proof after",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof after",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "at<=j",
+   "after": "at<=j+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 85,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:45:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_early",
+   "result": "pending_merge",
+   "reason": "proof early",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof early",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "through<j",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 88,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:37:13",
+   "failure_reason": "assertion failed: proof(0, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_inclusive",
+   "result": "pending_merge",
+   "reason": "proof inclusive",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof inclusive",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "through<j",
+   "after": "through<=j",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 88,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:45:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_future",
+   "result": "pending_merge",
+   "reason": "proof future",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof future",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "through>at",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 88,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:51:9",
+   "failure_reason": "assertion failed: proof(2, 0).is_none()"
+  },
+  {
+   "id": "w8m_rs_proof_current",
+   "result": "pending_merge",
+   "reason": "proof current",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof current",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "through>at",
+   "after": "through>=at",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 88,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:53:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_kind",
+   "result": "pending_merge",
+   "reason": "proof kind",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof kind",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "\"AnchorCoverage\"",
+   "after": "\"Coverage\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 89,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_v",
+   "result": "pending_merge",
+   "reason": "proof v",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof v",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "\"viewer\":v",
+   "after": "\"viewer\":0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 89,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_i",
+   "result": "pending_merge",
+   "reason": "proof i",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof i",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "\"picture\":i",
+   "after": "\"picture\":i+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 89,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_session",
+   "result": "pending_merge",
+   "reason": "proof session",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof session",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "p.session?",
+   "after": "p.session?+1",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 89,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_through",
+   "result": "pending_merge",
+   "reason": "proof through",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof through",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "\"through_us\":through",
+   "after": "\"through_us\":at",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 90,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_raw",
+   "result": "pending_merge",
+   "reason": "proof raw",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof raw",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "p.raw",
+   "after": "0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 90,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_ticks",
+   "result": "pending_merge",
+   "reason": "proof ticks",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof ticks",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "p.ticks",
+   "after": "0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 90,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_j",
+   "result": "pending_merge",
+   "reason": "proof j",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof j",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "\"join_us\":j",
+   "after": "\"join_us\":at",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 90,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_emit",
+   "result": "pending_merge",
+   "reason": "proof emit",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof emit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "sink.record(at,witness);",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 92,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_proof_return",
+   "result": "pending_merge",
+   "reason": "proof return",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "proof return",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "Some(through)",
+   "after": "Some(at)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 93,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:45:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_relay",
+   "result": "pending_merge",
+   "reason": "anchor relay",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor relay",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "role==\"relay\"",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 8,
+   "occurrence": 1,
+   "line": 190,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:22:9",
+   "failure_reason": "assertion failed: role.prefix.is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_policy",
+   "result": "pending_merge",
+   "reason": "anchor policy",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor policy",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "matches!(arm,Some(Arm::Relay|Arm::Fresh))",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 190,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:15:9",
+   "failure_reason": "assertion failed: sample_role(name, arm, &rows).prefix.is_none()"
+  },
+  {
+   "id": "w8m_rs_anchor_fresh",
+   "result": "pending_merge",
+   "reason": "anchor fresh",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor fresh",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "Arm::Relay|Arm::Fresh",
+   "after": "Arm::Relay",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 190,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:22:9",
+   "failure_reason": "assertion failed: role.prefix.is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_filter",
+   "result": "pending_merge",
+   "reason": "anchor filter",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor filter",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "Arm::Relay|Arm::Fresh",
+   "after": "Arm::Fresh",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 190,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:22:9",
+   "failure_reason": "assertion failed: role.prefix.is_some()"
+  },
+  {
+   "id": "w8m_rs_anchor_route",
+   "result": "pending_merge",
+   "reason": "anchor route",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor route",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "coverage::Prefix::wrap(p.clone(),plan.t0,sink)",
+   "after": "sink",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 191,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:45:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_anchor_retained",
+   "result": "pending_merge",
+   "reason": "anchor retained",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::owner_anchor_route",
+    "input_or_action": "anchor retained",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::owner_anchor_route",
+   "before": "Self{prefix,",
+   "after": "Self{prefix:None,",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 199,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:22:9",
+   "failure_reason": "assertion failed: role.prefix.is_some()"
+  },
+  {
+   "id": "w8m_rs_generation_note",
+   "result": "pending_merge",
+   "reason": "generation note",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation note",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.made.note(&row,at);",
+   "after": "",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 91,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:78:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_horizon",
+   "result": "pending_merge",
+   "reason": "schedule horizon",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule horizon",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.plan.count()",
+   "after": "self.plan.count()-1",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 407,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_census",
+   "result": "pending_merge",
+   "reason": "schedule census",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule census",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.made.indices.lock().unwrap().clone()",
+   "after": "BTreeMap::<String,Option<u64>>::new()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 408,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_relay",
+   "result": "pending_merge",
+   "reason": "schedule relay",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule relay",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.hub.is_some()",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 7,
+   "occurrence": 3,
+   "line": 409,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_viewer",
+   "result": "pending_merge",
+   "reason": "schedule viewer",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule viewer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.role.starts_with('v')",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 410,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_picture",
+   "result": "pending_merge",
+   "reason": "schedule picture",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule picture",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "[\"picture\",\"tick\"]",
+   "after": "[\"tick\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 410,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_tick",
+   "result": "pending_merge",
+   "reason": "schedule tick",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule tick",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "[\"picture\",\"tick\"]",
+   "after": "[\"picture\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 410,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_empty",
+   "result": "pending_merge",
+   "reason": "schedule empty",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule empty",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "or_insert(Some(0))",
+   "after": "or_insert(None)",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 411,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_kind",
+   "result": "pending_merge",
+   "reason": "schedule kind",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule kind",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "\"ScheduleClose\"",
+   "after": "\"ScheduleEnd\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 412,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_version",
+   "result": "pending_merge",
+   "reason": "schedule version",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule version",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "\"mv.i2.schedule.1\"",
+   "after": "\"mv.i2.schedule.2\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 412,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_clock",
+   "result": "pending_merge",
+   "reason": "schedule clock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule clock",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.sink.now()",
+   "after": "self.sink.now()+1",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 412,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_slot",
+   "result": "pending_merge",
+   "reason": "schedule slot",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule slot",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.plan.slot",
+   "after": "\"\"",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 413,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_t0",
+   "result": "pending_merge",
+   "reason": "schedule t0",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule t0",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "self.plan.t0",
+   "after": "horizon",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 413,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_limit",
+   "result": "pending_merge",
+   "reason": "schedule limit",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule limit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "\"horizon_us\":horizon",
+   "after": "\"horizon_us\":self.plan.t0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 413,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_indices",
+   "result": "pending_merge",
+   "reason": "schedule indices",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule indices",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "\"indices\":indices",
+   "after": "\"indices\":{}",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 413,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_schedule_result",
+   "result": "pending_merge",
+   "reason": "schedule result",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "schedule result",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "if ok",
+   "after": "if !ok",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 414,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:67:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_only",
+   "result": "pending_merge",
+   "reason": "generation only",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation only",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "row[\"kind\"]==\"Generation\"",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 575,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:69:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_media",
+   "result": "pending_merge",
+   "reason": "generation media",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation media",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "key[\"media\"]",
+   "after": "key[\"kind\"]",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 578,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_zero",
+   "result": "pending_merge",
+   "reason": "generation zero",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation zero",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "or_insert(Some(0))",
+   "after": "or_insert(None)",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 578,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_gap",
+   "result": "pending_merge",
+   "reason": "generation gap",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation gap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "Some(*v)==key[\"index\"].as_u64()",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 579,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_index",
+   "result": "pending_merge",
+   "reason": "generation index",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation index",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "v+1",
+   "after": "v",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 579,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_count",
+   "result": "pending_merge",
+   "reason": "generation count",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation count",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "fetch_add(1,",
+   "after": "fetch_add(2,",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 580,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:78:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_max",
+   "result": "pending_merge",
+   "reason": "generation max",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation max",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "fetch_max(at,Ordering::AcqRel)",
+   "after": "store(at,Ordering::Release)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 581,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:78:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_present",
+   "result": "pending_merge",
+   "reason": "generation present",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::schedule_duplicate_or_gap",
+    "input_or_action": "generation present",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::schedule_duplicate_or_gap",
+   "before": "n>0",
+   "after": "n>=0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 590,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:69:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_abort",
+   "result": "pending_merge",
+   "reason": "setup abort",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup abort",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "self.tasks.abort_all();",
+   "after": "",
+   "control_keys": "w2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 409,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:106:9",
+   "failure_reason": "assertion failed: !ran.load(Ordering::Acquire)"
+  },
+  {
+   "id": "w8m_rs_setup_panic",
+   "result": "pending_merge",
+   "reason": "setup panic",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup panic",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "panic|=e.is_panic()",
+   "after": "panic=e.is_panic()",
+   "control_keys": "w2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 412,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:105:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_cancel_result",
+   "result": "pending_merge",
+   "reason": "setup cancel result",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup cancel result",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "panic|=e.is_panic()",
+   "after": "panic|=e.is_cancelled()",
+   "control_keys": "w2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 412,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:105:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_join",
+   "result": "pending_merge",
+   "reason": "setup join",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup join",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "\"setup_join\"",
+   "after": "\"joined\"",
+   "control_keys": "w2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 415,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_active",
+   "result": "pending_merge",
+   "reason": "setup active",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup active",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "self.active()",
+   "after": "1",
+   "control_keys": "w2_role",
+   "matches": 4,
+   "occurrence": 0,
+   "line": 415,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_leases",
+   "result": "pending_merge",
+   "reason": "setup leases",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup leases",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "self.leases.len()",
+   "after": "1",
+   "control_keys": "w2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 415,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_panic_witness",
+   "result": "pending_merge",
+   "reason": "setup panic witness",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup panic witness",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "\"panic\":panic",
+   "after": "\"panic\":false",
+   "control_keys": "w2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 416,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_at",
+   "result": "pending_merge",
+   "reason": "setup at",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup at",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "(self.clock)()",
+   "after": "0",
+   "control_keys": "w2_role",
+   "matches": 17,
+   "occurrence": 12,
+   "line": 416,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_error",
+   "result": "pending_merge",
+   "reason": "setup error",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup error",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "if panic ||",
+   "after": "if false ||",
+   "control_keys": "w2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 417,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:105:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_balance",
+   "result": "pending_merge",
+   "reason": "setup balance",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup balance",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "self.active()!=0",
+   "after": "self.active()==0",
+   "control_keys": "w2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 417,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:105:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_owner_task_result",
+   "result": "pending_merge",
+   "reason": "owner task result",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "owner task result",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "retain(&mut result,checked(self.owner.cancel_setup().await));",
+   "after": "let _=self.owner.cancel_setup().await;",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 453,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:105:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_prefix_fast",
+   "result": "pending_merge",
+   "reason": "prefix fast",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "integrated::tests::w8_prefix_viewer_admissions",
+    "input_or_action": "prefix fast",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs",
+   "assertion": "integrated::tests::w8_prefix_viewer_admissions",
+   "before": "viewer==0",
+   "after": "true",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 233,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:244:13",
+   "failure_reason": "assertion `left == right` failed: admission fence v1 picture 3"
+  },
+  {
+   "id": "w8m_rs_prefix_slow",
+   "result": "pending_merge",
+   "reason": "prefix slow",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "integrated::tests::w8_prefix_viewer_admissions",
+    "input_or_action": "prefix slow",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs",
+   "assertion": "integrated::tests::w8_prefix_viewer_admissions",
+   "before": "viewer==0",
+   "after": "false",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 233,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:244:13",
+   "failure_reason": "assertion `left == right` failed: admission fence v0 picture 3"
+  },
+  {
+   "id": "w8m_rs_prefix_three",
+   "result": "pending_merge",
+   "reason": "prefix three",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "integrated::tests::w8_prefix_viewer_admissions",
+    "input_or_action": "prefix three",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs",
+   "assertion": "integrated::tests::w8_prefix_viewer_admissions",
+   "before": "min(3)",
+   "after": "min(2)",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 234,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:244:13",
+   "failure_reason": "assertion `left == right` failed: admission fence v0 picture 2"
+  },
+  {
+   "id": "w8m_rs_prefix_gradual",
+   "result": "pending_merge",
+   "reason": "prefix gradual",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "integrated::tests::w8_prefix_viewer_admissions",
+    "input_or_action": "prefix gradual",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs",
+   "assertion": "integrated::tests::w8_prefix_viewer_admissions",
+   "before": "saturating_sub(2)",
+   "after": "saturating_sub(3)",
+   "control_keys": "i2_role",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 234,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:244:13",
+   "failure_reason": "assertion `left == right` failed: admission fence v0 picture 3"
+  },
+  {
+   "id": "w8m_rs_seal_counts",
+   "result": "pending_merge",
+   "reason": "seal counts",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "seal counts",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "writer.seal(&journal,run,through)",
+   "after": "writer.seal(&Journal{attempted:[journal.attempted[0]+1,journal.attempted[1]],persisted:journal.persisted},run,through)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 302,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_drain_deadline",
+   "result": "pending_merge",
+   "reason": "drain deadline",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::pressure_capture",
+    "input_or_action": "drain deadline",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::pressure_capture",
+   "before": "through>=drain",
+   "after": "through>drain",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 308,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:276:5",
+   "failure_reason": "assertion failed: invoke(&h).is_ok()"
+  },
+  {
+   "id": "w8m_rs_anchor_monitor_late",
+   "result": "pending_merge",
+   "reason": "anchor monitor late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::coverage::checks::anchor_grid_edges",
+    "input_or_action": "anchor monitor late",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::coverage::checks::anchor_grid_edges",
+   "before": "start>t0",
+   "after": "start<t0",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 39,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/coverage_checks.rs:49:5",
+   "failure_reason": "assertion failed: p.observe(T, &monitor).is_some()"
+  },
+  {
+   "id": "w8m_rs_proof_picture",
+   "result": "pending_merge",
+   "reason": "proof picture",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "integrated::tests::last_anchor_picture",
+    "input_or_action": "proof picture",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/coverage.rs",
+   "assertion": "integrated::tests::last_anchor_picture",
+   "before": "i>=plan.count()",
+   "after": "i>plan.count()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 82,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:254:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_setup_collect",
+   "result": "pending_merge",
+   "reason": "setup collect",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "integrated::tests::setup_task_panic",
+    "input_or_action": "setup collect",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "moq-transport/src/i1/fanout.rs",
+   "assertion": "integrated::tests::setup_task_panic",
+   "before": "while let",
+   "after": "if let",
+   "control_keys": "w2_role",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 411,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:108:9",
+   "failure_reason": "assertion `left == right` failed"
   }
  ]
 }
