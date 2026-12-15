@@ -57,7 +57,9 @@ class Attempts(unittest.TestCase):
         grid = [r[0]["scheduled_us"]-d.B for r in rows[:4]]
         self.assertEqual(grid, [0, 100_000, 200_000, 300_000])
         self.assertTrue(all(r[0]["valid"] for r in rows))
-        begin = next(r for r in journal(directory) if r[2] == "begin")
+        rows = journal(directory)
+        self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "shared", "v0", "v1", "v2"])
+        begin = next(r for r in rows if r[2] == "begin")
         self.assertTrue(begin[1] > d.B+100_000)
         self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), d.duration)
         overall = progression.overall(att, recommend(att, f), f)
@@ -89,6 +91,12 @@ class Attempts(unittest.TestCase):
         self.assertEqual(audit.cause, "setup")
         self.assertTrue(f.retry_evidence)
         self.assertEqual(load(directory/"v1.closed")["cause"], "bind")
+
+    def test_listener_failure(self):
+        directory, att, d, audit, end = self.run_attempt({"relay": {"setup_exit": 0, "setup_cause": "bind"}})
+        self.assertEqual(audit.never_started, ("shared", "v0", "v1", "v2"))
+        self.assertEqual(audit.cause, "setup")
+        self.assertTrue(audit.facts.retry_evidence)
 
     def test_revoked_ok(self):
         directory, att, d, audit, end = self.run_attempt({"v0": {"revoke": "0/0"}})
@@ -147,6 +155,7 @@ class Attempts(unittest.TestCase):
                                           gauge=Lossy(directory))
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(end["stop"]["due"] == d.B+500_000)
+        self.assertTrue((directory/"safety-stop.json").exists())
         self.assertFalse(end["clean"])
         self.assertTrue((directory/"withheld").exists())
         f = audit.facts

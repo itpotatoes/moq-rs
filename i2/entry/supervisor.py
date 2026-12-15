@@ -369,6 +369,12 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
             for pid, code in leftovers:
                 if pid == worker:
                     status = code
+    # Close the safety series just after a completed bin, never before its
+    # first bin at B: a sample in flight past `end` would be invalid.
+    if sampler is not None:
+        seen = sampler.last
+        while clock() < deadlines.reap and sampler.last == seen and not sampler.failed.is_set():
+            time.sleep(.0005)
     end = clock()
     try:
         require(sampler is not None, "no sampler")
