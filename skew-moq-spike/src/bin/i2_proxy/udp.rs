@@ -5,7 +5,7 @@ use crate::{
     journal::{Ordered, Writer},
     link::{drive_measured, Journal, Plan, Profile, Stage},
     participant::{arm_watchdog, encode, sha256},
-    probes::{collect, Observation},
+    probes::{collect, Endpoints, Observation},
 };
 #[cfg(not(test))]
 use crate::socket::{Arm, Socket};
@@ -136,6 +136,27 @@ fn finishes(endpoints: &[Socket; 2]) -> Result<[Finish; 2]> {
 #[cfg(test)]
 use crate::tests::udp_tests::{open, finishes};
 
+// A failure can precede the first offer or occur between two groups.
+// The next read/write must not wait for another emission to notice it.
+struct Checked<'a, E> {
+    io: E,
+    failed: &'a AtomicBool,
+}
+
+impl<E: Endpoints> Endpoints for Checked<'_, E> {
+    fn now(&self) -> u64 { self.io.now() }
+
+    fn write(&mut self, side: usize, data: &[u8]) -> Result<usize> {
+        ensure!(!self.failed.load(Ordering::Acquire), "UDP service failed");
+        self.io.write(side, data)
+    }
+
+    fn read(&mut self, index: usize) -> Result<crate::link::Read> {
+        ensure!(!self.failed.load(Ordering::Acquire), "UDP service failed");
+        self.io.read(index)
+    }
+}
+
 fn save(writer: &mut Writer, name: &str, observations: &[Observation]) -> Result<()> {
     for (shard, rows) in observations.chunks(65_536).enumerate() {
         let mut raw = Vec::with_capacity(rows.len() * 128);
@@ -163,7 +184,7 @@ pub(super) fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
     // Exclusive creation also fences a second process racing the same intent.
     writer.auxiliary("settings", &encode(&json!(plan))?)?;
     File::open(&dir)?.sync_all()?;
-    let (mut endpoints, mut proxy, arms) = open(&plan).context("UDP socket arm")?;
+    let (endpoints, mut proxy, arms) = open(&plan).context("UDP socket arm")?;
 
     let (mut tx, mut rx) = (Vec::with_capacity(MAX_OFFERS), Vec::with_capacity(MAX_OFFERS));
     let (mut journal, mut start) = (Journal::default(), 0);
@@ -182,12 +203,11 @@ pub(super) fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
             // No disk writes on either timing loop. collect notifies only once
             // the last actual TX return plus 160 ms has passed. Continue to
             // receive through the proxy's Done and two final empty reads.
-            let result = collect(&mut endpoints, &plan, req.deadline, || {
-                ensure!(!failed.load(Ordering::Acquire), "UDP service failed");
+            let mut probes = Checked { io: endpoints, failed: &failed };
+            let result = collect(&mut probes, &plan, req.deadline, || {
                 fenced.store(true, Ordering::Release);
                 Ok(done.load(Ordering::Acquire))
             }, |row| {
-                ensure!(!failed.load(Ordering::Acquire), "UDP service failed");
                 let buffer = match row { Observation::Tx(..) => &mut tx, Observation::Rx(..) => &mut rx };
                 ensure!(buffer.len() < MAX_OFFERS, "UDP observation ceiling");
                 buffer.push(row);
@@ -196,7 +216,7 @@ pub(super) fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
             if result.is_err() { failed.store(true, Ordering::Release); }
             result?;
             let through = now();
-            Ok::<_,anyhow::Error>((through, finishes(&endpoints)?))
+            Ok::<_,anyhow::Error>((through, finishes(&probes.io)?))
         })?;
         let driven = drive_measured(&mut proxy, &plan, req.deadline, &mut journal, &mut start, |_| {
             ensure!(!failed.load(Ordering::Acquire), "UDP endpoint or writer failed");
@@ -214,16 +234,16 @@ pub(super) fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
         let written = recorder.join().map_err(|_| anyhow::anyhow!("UDP writer panic"));
         Ok((driven, final_proxy, joined.flatten(), written.flatten()))
     })?;
-    drop(endpoints);
     let stop = now();
     // Keep prefixes even on failure. Seal the durable proxy counters before
     // returning an error so a sticky loss retains its original scope.
-    let saved_tx = save(&mut writer, "tx", &tx);
-    let saved_rx = save(&mut writer, "rx", &rx);
+    let saved = save(&mut writer, "tx", &tx).and_then(|_| save(&mut writer, "rx", &rx));
     let (rows, _, _) = writer.seal(&journal, req.run, stop)?;
     written?;
-    saved_tx?;
-    saved_rx?;
+    saved?;
+    if let (Err(service), Err(endpoint)) = (&driven, &probes) {
+        bail!("UDP service {service:#}, endpoint {endpoint:#}");
+    }
     driven?;
     let proxy_finish = final_proxy?;
     let (through, [a,b]) = probes?;
