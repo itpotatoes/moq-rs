@@ -448,7 +448,12 @@ class Launch(unittest.TestCase):
     run_attempt = Attempts.run_attempt
 
     def test_spawn_after_b(self):
-        directory, att, d, audit, end = self.run_attempt()
+        from i1.common import now
+        # Exercise the early launcher even when the durable archive RPC takes
+        # longer than the default lead. All intervals relative to B are real.
+        epoch = now() + 2_000_000
+        directory, att, d, audit, end = self.run_attempt(B=epoch)
+        self.assertEqual(d.B, epoch)
         rows = journal(directory)
         begin = next(r for r in rows if r[2] == "begin")
         spawns = [r[1] for r in rows if r[2] == "spawn"]
