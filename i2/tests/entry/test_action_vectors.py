@@ -235,3 +235,125 @@ class Actions(TestCase):
             path.write_bytes(b"substituted")
             with self.assertRaises(ValueError):
                 self.ladder.handoff_document(profile)
+
+    def test_reserved_adapter(self):
+        from i2 import plan
+        p = NS(number=1, run=s.RUN)
+        ctx = plan.Context(s.LIFE, s.RUN, 100000000, self.root/s.RUN)
+        reservation = NS(permission=p, context=ctx, series=self.series)
+        binding = runner.Bindings(None, None, ports=())
+        synthetic = (NS(), NS(), NS(facts=ts.ENTERED), {})
+        docs, storage = {}, object()
+        with patch.object(live, "attempt", return_value=synthetic) as attempt, \
+                patch.object(runner.records, "write", return_value="export"):
+            result = series.media(binding, s.host)(reservation, storage, {}, s.INPUTS, docs)
+        self.assertEqual(result, (*synthetic, "export"))
+        self.assertEqual(attempt.call_args.args, (ctx.directory, ctx.slot, 1, s.RUN))
+        args = attempt.call_args.kwargs
+        self.assertTrue(args.get("reserved"))
+        self.assertIs(args.get("reservations"), docs)
+        self.assertIs(args.get("storage"), storage)
+        self.assertEqual(args.get("B"), ctx.launch_us)
+
+    def test_recheck_handoff(self):
+        spec = readiness.ROWS[4]
+        profile = spec.slot.profile
+        begin = dict(run=s.RUN, inputs=s.INPUTS, authorization="b"*64)
+        results = {5:[dict(start=1, signed="c"*64)]}
+        ledger = NS(results=results, begin_of=lambda *_:begin, handoffs={5:dict(review="d"*64)})
+        doc = dict(approved=profile)
+        with patch.object(suite, "handoff", return_value=doc) as checked, \
+                patch.object(self.ladder, "handoff_document", return_value=encode(doc)) as saved:
+            for n in (1, 2):
+                if n == 2:
+                    results[5].append(dict(start=2, signed="e"*64))
+                path = self.root/"udp"/profile/str(n)
+                path.mkdir(parents=True)
+                immutable(path/"reserved", dict(binding=dict(start=self.clock())))
+                for review in (None, "f"*64):
+                    saved.reset_mock()
+                    checked.reset_mock()
+                    try:
+                        deployment.checked_handoff(self.ladder, ledger, profile, fixtures.PIN, review)
+                    except (ValueError, KeyError, OSError) as exc:
+                        self.fail("qualified handoff refused "+str(exc))
+                    checked.assert_called_once()
+                    grant, outcome, owner = checked.call_args.args
+                    self.assertEqual((grant.path, grant.start), (path, self.clock()))
+                    self.assertEqual(grant.previous, "c"*64 if n == 2 else None)
+                    self.assertEqual((outcome, owner), (results[5][-1]["signed"], review or "d"*64))
+                    self.assertEqual(saved.call_count, int(review is None))
+            saved.return_value = encode(dict(approved="different"))
+            with self.assertRaises(ValueError):
+                deployment.checked_handoff(self.ladder, ledger, profile, fixtures.PIN)
+
+    def test_adapter_selection(self):
+        from i1 import pins
+        from i2 import plan
+        from i2.entry import review
+        doc = dict(root=str(pins.REPO), features=["i1"], commands={}, preparations=["quinn"],
+                   reviews=dict(sub_lock=dict(sha256=deployment.SUB_LOCK)),
+                   executables=dict(i1_role=dict(sha256=s.INPUTS)))
+        for binary in ("i1_role", "i2_proxy"):
+            (self.root/binary).touch()
+        state = NS(inputs=s.INPUTS, begin_of=lambda *_:dict(at=self.clock()), results={})
+        grant = NS(review_sha256="d"*64)
+        self.enterContext(patch.object(readiness.Ladder, "ledger", return_value=state))
+        self.enterContext(patch.object(readiness.Ladder, "records", return_value=[dict(review="a"*64)]))
+        self.enterContext(patch.object(deployment, "now", self.clock))
+        self.enterContext(patch.object(deployment, "protocol_pin", return_value=fixtures.PIN))
+        self.enterContext(patch.object(deployment, "executable", side_effect=lambda _, name:self.root/name))
+        self.enterContext(patch.object(readiness, "adopted", return_value=s.INPUTS))
+        self.enterContext(patch.object(freeze, "candidate", return_value=doc))
+        self.enterContext(patch.object(freeze, "revalidate", return_value=doc))
+        checked = self.enterContext(patch.object(deployment, "checked_handoff"))
+        verified = self.enterContext(patch.object(runner, "verified"))
+        authorized = self.enterContext(patch.object(authority, "verify", return_value=grant))
+        gate = self.enterContext(patch.object(readiness, "storage_check"))
+        sources = self.enterContext(patch.object(review, "sources", return_value="evidence"))
+        prepare = self.enterContext(patch.object(plan, "prepare", return_value="archive"))
+        permission = object()
+        comparison = cursor.Cursor(self.series).status().next_slot
+        self.enterContext(patch.object(deployment, "permission", return_value=(permission, comparison)))
+        for action, n in (("readiness_row", 4), ("udp_suite", 5), ("readiness_review", 5),
+                          ("readiness_review", 3), ("comparison_step", None)):
+            for probe in (checked, verified, authorized, gate, sources, prepare):
+                probe.reset_mock()
+            reviewing = action == "readiness_review"
+            slot = readiness.ROWS[n-1].slot if n else comparison
+            target = "row-"+str(n) if n else slot.stable_id
+            args = NS(action=action, target=target, authorization="a"*64, attempt=1, inputs=s.INPUTS,
+                      permission=None if n else "b"*64, root=str(self.root))
+            state.results[n] = [dict(start=1, run=s.RUN, evidence_sha256=s.INPUTS)]
+            state.next = lambda: (("handoff" if n == 5 else "review", n) if reviewing else ("start", n, 1))
+            try:
+                bound = runner.frozen(self.root, s.INPUTS, args=args, series=self.series)
+                self.assertEqual(bound.command("proxy" if slot.profile else "relay"),
+                                 [str(self.root/("i2_proxy" if slot.profile else "i1_role"))])
+                self.assertEqual(bound.prepare(NS(slot=slot), 1), "archive")
+                if not n:
+                    self.assertEqual(bound.replay(NS(context=NS(directory=self.root)),
+                                                 c.Attempt(slot, 1, s.RUN, s.INPUTS), None,
+                                                 NS(seal_sha256=s.INPUTS)), "evidence")
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                self.fail("eligible action refused "+str(exc))
+            self.assertIs(bound.permission, permission if not n else None)
+            self.assertEqual(callable(bound.capture), action == "udp_suite")
+            self.assertEqual(checked.call_count, int(bool(slot.profile) and action != "udp_suite"))
+            self.assertEqual(gate.call_count, int(not n))
+            self.assertEqual(sources.call_count, int(not n or (reviewing and n == 3)))
+            self.assertEqual(bound.protocol, fixtures.PIN if slot.profile else None)
+            verified.assert_called_once_with(args, self.series)
+            authorized.assert_called_once()
+            prepare.assert_called_once()
+            with self.assertRaises(ValueError):
+                bound.command("unknown")
+            with self.assertRaises(ValueError):
+                bound.prepare(NS(slot=slot), 2)
+
+    def test_read_only_inventory(self):
+        with patch.object(readiness, "frozen_inventory") as inventory, patch.object(deployment, "bind") as bind:
+            with self.assertRaises(runner.Refused):
+                runner.frozen(self.root, s.INPUTS)
+            inventory.assert_called_once_with(self.root, s.INPUTS)
+            bind.assert_not_called()
