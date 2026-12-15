@@ -109,3 +109,124 @@ async fn setup_task_panic() {
         assert_eq!(records.iter().filter(|r|r["kind"]=="task_end").count(),2+usize::from(panic));
     }
 }
+
+impl Endpoint {
+    // Real socket and cutoff, with no sessions created by this fixture.
+    pub(crate) fn empty(socket:Arc<Socket>,sink:Sink,expected:usize)->Self{
+        Self{socket,sink,role:"v0".into(),expected}
+    }
+}
+
+#[tokio::test]
+async fn endpoint_disposal_before_quiet() {
+    for success in [false,true] {
+        for fault in ["none","count","reference","stopped"] {
+            let dir=std::env::temp_dir().join(format!("settle-{}",uuid::Uuid::new_v4()));
+            fs::create_dir(&dir).unwrap();
+            File::create_new(dir.join("drain")).unwrap();
+            let rows=Rows::default();
+            let out=rows.clone();
+            let sink:Sink=Arc::new(move|v|out.lock().unwrap().push(v));
+            let udp=UdpSocket::bind("127.0.0.1:0").unwrap();
+            let socket=Socket::arm_i2(&udp,now(),now()+3_000_000).unwrap();
+            socket.fence_destination(udp.local_addr().unwrap()).unwrap();
+            let hold=(fault=="reference").then(||socket.clone());
+            if fault=="stopped"{socket.cutoff().unwrap();}
+            let n=usize::from(fault=="count");
+            let e=Endpoint::empty(socket,sink.clone(),n);
+            let cut=e.cut();
+            let result=if success{e.after_runtime(cut,now()+4_000_000,&dir)}else{e.cancelled(n,&sink)};
+            drop(hold);
+            assert_eq!(result.is_ok(),fault=="none","{fault} {success}");
+            let log=rows.lock().unwrap();
+            assert_eq!(log[0]["kind"],"i2_disposals");
+            assert_eq!(log[0]["expected"],n);
+            assert_eq!(log[0]["seen"],0);
+            assert_eq!(log[0]["ok"],n==0);
+            let quiet=success && matches!(fault,"none"|"stopped");
+            assert_eq!(dir.join("v0.quiet").exists(),quiet);
+            assert_eq!(log.iter().any(|r|r["kind"]=="quiescent"),quiet);
+            let final_rows=log.iter().filter(|r|r["phase"]=="final").collect::<Vec<_>>();
+            assert_eq!(final_rows.len(),usize::from(fault=="none"));
+            if fault=="none" {
+                let f=final_rows[0];
+                assert_eq!((f["stopped"].as_bool(),f["drops"].as_u64()),(Some(true),Some(0)));
+                if success {
+                    assert_eq!(log[1]["phase"],"snapshot");
+                    assert_eq!(log[2]["kind"],"quiescent");
+                    assert_eq!(log[3]["phase"],"final");
+                    assert_eq!(log.last().unwrap()["kind"],"settlement_end");
+                    assert_eq!(log.last().unwrap()["failed"],false);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn arm_sync_collision() {
+    use std::os::unix::fs::MetadataExt;
+    for (relay,viewer,role,leg,key) in [(false,None,"shared","upload","upload"),
+        (true,None,"relay","upload","upload"),(true,Some(2),"relay","2","2/session"),
+        (false,Some(1),"v1","1","1/session")] {
+        for case in ["min","max","zero","large","dead","tmp","target","lock"] {
+            let dir=std::env::temp_dir().join(format!("arm-{}",uuid::Uuid::new_v4()));
+            fs::create_dir(&dir).unwrap();
+            let l=Observer::new(RUN,||91,Arc::new(|_|{}))
+                .link(relay,viewer,"127.0.0.1:1".parse().unwrap(),100).unwrap();
+            let path=dir.join(format!("{role}.arm.{leg}"));
+            let tmp=dir.join(format!(".{role}.arm.{leg}.tmp"));
+            let g=match case{"min"=>1,"max"=>(1<<63)-1,"zero"=>0,"large"=>1<<63,_=>5};
+            match case {
+                "dead"=>l.revoke("closed"),
+                "tmp"=>fs::write(&tmp,b"existing").unwrap(),
+                "target"=>fs::write(&path,b"existing").unwrap(),
+                "lock"=>fs::create_dir(dir.join("release.lock")).unwrap(),
+                _=>{}
+            }
+            let result=l.arm_release_i2(&dir,g);
+            let valid=matches!(case,"min"|"max");
+            assert_eq!(result.is_ok(),valid,"{case}");
+            assert_eq!(l.release_readback().is_ok(),valid);
+            if valid {
+                assert_eq!(l.release_readback().unwrap(),(role.into(),key.into(),g));
+                assert!(dir.join("release.lock").is_file());
+                assert!(!tmp.exists());
+                assert_eq!(path.metadata().unwrap().mode()&0o777,0o400);
+                assert_eq!(path.metadata().unwrap().nlink(),1);
+                let expected=json!({"version":"mv.i2.arm.1","run":format!("{RUN:016x}"),"at":91,
+                    "role":role,"binding":key,"generation":g});
+                assert_eq!(fs::read(path).unwrap(),crate::release::encode(&expected).unwrap());
+            } else if case=="target" {
+                assert_eq!(fs::read(path).unwrap(),b"existing");
+            } else {
+                assert!(!path.exists());
+                if case=="tmp"{assert_eq!(fs::read(tmp).unwrap(),b"existing");}
+            }
+        }
+    }
+}
+
+#[test]
+fn arm_serializes_with_release() {
+    let dir=std::env::temp_dir().join(format!("arm-lock-{}",uuid::Uuid::new_v4()));
+    fs::create_dir(&dir).unwrap();
+    let lock=File::create_new(dir.join("release.lock")).unwrap();
+    lock.lock().unwrap();
+    let l=Observer::new(RUN,||91,Arc::new(|_|{}))
+        .link(true,None,"127.0.0.1:1".parse().unwrap(),100).unwrap();
+    let (tx,rx)=std::sync::mpsc::channel();
+    let (link,root)=(l.clone(),dir.clone());
+    let handle=std::thread::spawn(move||{
+        tx.send(false).unwrap();
+        let r=link.arm_release_i2(&root,7);
+        tx.send(r.is_ok()).unwrap();
+    });
+    assert!(!rx.recv().unwrap());
+    let blocked=rx.recv_timeout(Duration::from_millis(50)).is_err();
+    let visible=dir.join("relay.arm.upload").exists() || l.release_readback().is_ok();
+    drop(lock);
+    handle.join().unwrap();
+    assert!(blocked && !visible);
+    assert!(l.release_readback().is_ok());
+}

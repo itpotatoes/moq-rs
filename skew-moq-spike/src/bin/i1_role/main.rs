@@ -852,9 +852,9 @@ mod i2_glue {
         }
 
         type Log=Arc<Mutex<Vec<String>>>;
-        struct Fake{log:Log,connect:Option<Option<&'static str>>,arm:Option<bool>,armed:std::cell::Cell<u64>}
+        struct Fake{log:Log,connect:Option<Option<&'static str>>,arm:Option<bool>,armed:std::cell::Cell<u64>,link:Option<Arc<Link>>}
         impl Fake{
-            fn new(log:&Log)->Self{Self{log:log.clone(),connect:None,arm:None,armed:Default::default()}}
+            fn new(log:&Log)->Self{Self{log:log.clone(),connect:None,arm:None,armed:Default::default(),link:None}}
             fn note(&self,s:String){self.log.lock().unwrap().push(s);}
         }
         impl Drop for Fake{fn drop(&mut self){self.note("drop".into());}}
@@ -891,6 +891,9 @@ mod i2_glue {
             fn finish(self,_:&tokio::runtime::Runtime)->Result<()>{
                 self.note(format!("finish after D {}",clock()>D));
                 Ok(())
+            }
+            fn ownership(&self)->Vec<std::sync::Weak<Link>>{
+                self.link.iter().map(Arc::downgrade).collect()
             }
         }
         fn participant(d:&Path)->Participant{
@@ -1255,5 +1258,6 @@ mod i2_glue {
             assert_eq!(c["encoded_B"],sealed(&d)["encoded_B"]);
         }
         fn load(p:&Path)->Value{serde_json::from_slice(&fs::read(p).unwrap()).unwrap()}
+        include!("glue_checks.rs");
     }
 }
