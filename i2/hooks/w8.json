@@ -221,8 +221,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_release.Durable.test_stop_during_readback",
-     "i2/tests/entry/test_release.py:723",
-     "\"safety stop\" does not match \"late commit\""
+     "i2/tests/entry/test_release.py:725",
+     "Tuples differ: (True, 'late commit') != (False, 'safety stop')"
     ]
    ]
   },
