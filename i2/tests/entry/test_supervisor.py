@@ -453,19 +453,27 @@ class Launch(unittest.TestCase):
 
     def test_spawn_after_b(self):
         from i1.common import now
-        # Exercise the early launcher even when the durable archive RPC takes
-        # longer than the default lead. All intervals relative to B are real.
+        # Preparation and archive RPC can finish on either side of B. Check
+        # the fixed epoch, the first safety bin and all real process starts.
         epoch = now() + 2_000_000
         directory, att, d, audit, end = self.run_attempt(B=epoch)
         self.assertEqual(d.B, epoch)
+        with (directory/"guard.samples").open("rb") as f:
+            sample, _ = json.loads(f.readline())
+        self.assertEqual((sample["scheduled_us"], sample["valid"]), (epoch, True))
         rows = journal(directory)
-        begin = next(r for r in rows if r[2] == "begin")
-        spawns = [r[1] for r in rows if r[2] == "spawn"]
-        self.assertLess(begin[1], d.B, (audit.blocking, audit.cause, end.get("stop")))
-        self.assertTrue(len(spawns) == 5 and all(d.B <= t for t in spawns))
-        self.assertEqual(audit.facts.entry, "yes")
+        begin, = [r for r in rows if r[2] == "begin"]
+        self.assertEqual((begin[4]["B"], begin[4]["t0"]), (epoch, d.t0))
+        spawns = [r for r in rows if r[2] == "spawn"]
+        self.assertEqual([r[4]["role"] for r in spawns], ["relay", "shared", "v0", "v1", "v2"])
+        for seq, at, *_ in spawns:
+            self.assertGreater(seq, begin[0])
+            self.assertGreaterEqual(at, max(epoch, begin[1]))
+        self.assertEqual(audit.facts.entry, "yes", (audit.blocking, audit.cause, end))
 
     def test_spawn_guard(self):
+        """Drive the early launcher through the last microsecond before B."""
+        from unittest.mock import patch
         series = s.root()
         self.addCleanup(shutil.rmtree, series)
         from i2 import plan
@@ -475,12 +483,27 @@ class Launch(unittest.TestCase):
         directory.mkdir()
         ctx = plan.Context(s.LIFE, s.RUN, B, directory)
         clock = s.Clock(B-1)
+
+        def advance(seconds):
+            clock.t += round(seconds*1_000_000)
+
         launcher = supervisor.Launcher(s.synthetic({}, series)(ctx, 1), timeline.deadlines(s.LIFE, B), series,
-                                       s.command, precheck=s.quota, clock=clock)
-        self.addCleanup(launcher.log.close, B, {})
+                                       s.command, precheck=s.quota, clock=clock, sleep=advance)
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
         with self.assertRaisesRegex(ValueError, "setup"):
             launcher.spawn("relay")
         self.assertEqual(launcher.children, {})
+        starts = []
+
+        def stop_at_spawn(*args, **kwargs):
+            starts.append(clock())
+            raise OSError("intercepted first spawn")
+
+        with patch.object(supervisor.subprocess, "Popen", stop_at_spawn):
+            self.assertEqual(launcher.run(), 1)
+        self.assertEqual(starts, [B])
+        begin, = [r for r in journal(directory) if r[2] == "begin"]
+        self.assertEqual(begin[1], B-1)
 
     def test_prepare_failure(self):
         """A worker that fails synchronous preparation before B still gets the bin at B."""
