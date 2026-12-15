@@ -12258,7 +12258,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+     "i2/tests/entry/test_authority.py:580",
+     "False is not true : an unverified authorization left a record"
+    ],
+    [
+     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+     "i2/tests/entry/test_authority.py:580",
+     "False is not true : an unverified authorization left a record"
+    ]
+   ]
   },
   {
    "id": "w8c_refused_prefix",
@@ -12284,7 +12295,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Adoption.test_refusal_names_the_permitted_start",
+     "i2/tests/entry/test_readiness.py:604",
+     "ValueError not raised"
+    ]
+   ]
   },
   {
    "id": "w8c_adopted_gate",
@@ -12310,7 +12327,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Adoption.test_veto_after_adoption",
+     "i2/tests/entry/test_readiness.py:596",
+     "ValueError not raised"
+    ]
+   ]
   }
  ]
 }
