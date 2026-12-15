@@ -3921,7 +3921,9 @@
      "slot"
     ],
     "next_action": "stop"
-   }
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:510:13",
+   "failure_reason": "produce before t0"
   },
   {
    "id": "w8b_rs_withheld_seal",
@@ -4135,7 +4137,9 @@
      "slot"
     ],
     "next_action": "stop"
-   }
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:257:9",
+   "failure_reason": "assertion failed: !d.join(\"proxy.ready\").exists()"
   },
   {
    "id": "w8b_px_end_count",
