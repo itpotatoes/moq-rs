@@ -11,7 +11,7 @@ from i1.common import digest, encode
 from i1.launch import immutable, load
 from i2 import plan, schema as c
 from i2.capture.storage import Storage
-from i2.entry import (decision, dependencies, history, ledger, live,
+from i2.entry import (authority, decision, dependencies, history, ledger, live,
                       release, review, runner, setup, supervisor, witnesses)
 from i2.tests.entry import support as s, test_release as tr, test_round
 from i2.tests.replay.support import Events
@@ -117,10 +117,11 @@ class Boundaries(tr.Base):
         self.assertIn("relay.loss", review.inventory(self.dir, att))
         try:
             frames = review.frames(att, [{"kind":"tick"}, dict(kind="visual", index=0, tier=1,
-                                                                  app_B=30, tile=2, points=7)])
+                                                                  app_B=30, tile=0, points=7),
+                                        dict(kind="visual", index=0, tier=2, app_B=32, tile=0, points=7)])
         except (KeyError, ValueError):
             self.fail("visual catalogue rejected")
-        self.assertEqual(frames[0], review.Frame({1:30}, {2:7}))
+        self.assertEqual(frames[0], review.Frame({1:30, 2:32}, {0:7}))
 
     def test_contrasts(self):
         f = Events(c.Arm.L1)
@@ -182,16 +183,17 @@ class Boundaries(tr.Base):
     def test_proxy_pipe(self):
         class Finished(Exception):
             pass
-        run = "a"*16
+        root = self.series/"pressure"
+        root.mkdir()
         def supervise(directory, d, work, **kw):
             self.assertIs(kw.get("failure"), pipe.return_value)
             raise Finished()
         slot = s.PRESSURE
         with patch.object(supervisor.channels, "FailurePipe") as pipe, patch.object(supervisor, "run", supervise):
             with self.assertRaises(Finished):
-                live.attempt(self.dir.parent/run, slot, 1, run, prepare=None, command=s.command,
-                             series_root=self.series, precheck=s.quota, material=lambda:None,
-                             ports=(), handoff=s.handoff(slot.profile), **s.bound(self.series, slot=slot, run=run))
+                live.attempt(root/s.RUN, slot, 1, s.RUN, prepare=None, command=s.command,
+                             series_root=root, precheck=s.quota, material=lambda:None,
+                             ports=(), handoff=s.handoff(slot.profile), **s.bound(root, slot=slot))
             pipe.return_value.close.assert_called_once()
 
     def test_dispatch_status(self):
@@ -204,7 +206,7 @@ class Boundaries(tr.Base):
                 "--target", "row-3", "--attempt", "1"]
         with patch.object(runner, "frozen", return_value=runner.Bindings(None,None)), \
                 patch.object(runner, "dispatch", side_effect=ValueError("interrupted")) as dispatch, \
-                patch.object(i2_run.authority, "verify"), contextlib.redirect_stderr(io.StringIO()):
+                patch.object(authority, "verify"), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(i2_run.main(args), i2_run.REFUSED)
             spent = root/"authority"/"consumed"/auth
             spent.parent.mkdir(exist_ok=True)
