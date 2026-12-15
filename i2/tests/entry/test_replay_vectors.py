@@ -88,8 +88,8 @@ class Reconstruction(TestCase):
         bind(review.witnesses, "RetainedCapture", cap)
         bind(review.witnesses, "sockets", ({}, peers, {}))
         bind(review, "observations", cert)
-        bind(coverage, "record", dict(kind="complete"))
-        bind(coverage, "combine", coverage.Span((), d.duration, False))
+        origin = bind(coverage, "record", dict(kind="complete"))
+        span = bind(coverage, "combine", coverage.Span((), d.duration, False))
         bind(plan, "workload", (None, {"masks":[]}))
         bind(review, "projection", "f"*64)
         bind(review.integration, "schedule", NS())
@@ -103,9 +103,13 @@ class Reconstruction(TestCase):
                 review.Sources(attempt, path, self.seal), None)
         try:
             result = review.verify(*args)
-        except (ValueError, OSError, KeyError) as exc:
+        except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
             self.fail("complete retained review rejected: "+str(exc))
         self.assertEqual(loads.call_count, len(roles))
+        self.assertEqual(origin.call_count, len(roles))
+        self.assertEqual([args.args[6] for args in origin.call_args_list if args.args[1] == "relay"], [[0]])
+        self.assertEqual(derive.call_args.args[1].terminal_us, {})
+        self.assertIsNone(derive.call_args.args[1].branch)
         self.assertTrue(normal.call_args.args[-1])
         self.assertEqual(derive.call_args.kwargs["extra"], {records.ROLE: journal})
         self.assertEqual(result.checks, tuple(replay.checks))
@@ -116,10 +120,21 @@ class Reconstruction(TestCase):
         audit.issues.rows.append(("relay", 1, "fault", "loss"))
         incomplete = review.verify(*args)
         self.assertEqual([x.hook_id for x in incomplete.checks[-2:]], ["w8_fault", "w8_shutdown"])
+        self.assertTrue(all(row["kind"] == "unknown" for row in span.call_args.args[2]))
         self.assertFalse(cut.call_args.args[-1])
         cap.issues.clear()
         audit.issues.rows[:] = [("relay", 1, "service", "terminal")]
         self.assertEqual(review.verify(*args).outcomes, ("slot",))
+        audit.issues.rows.clear()
+        with patch.object(review, "transport_outcome", return_value=True):
+            self.assertEqual(review.verify(*args).outcomes, ("slot",))
+        origin.return_value = dict(role="relay", kind="terminal", covered_until_us=d.t0+1)
+        span.return_value = coverage.Span((), 1, True)
+        result = review.verify(*args)
+        self.assertEqual(result.outcomes, ("slot",))
+        self.assertEqual(result.terminal, c.Ref(review.ROLE, len(result.checks)))
+        self.assertEqual(derive.call_args.args[1].terminal_us, {"relay": d.t0+1})
+        self.assertFalse(normal.call_args.args[-1])
 
     def test_graph(self):
         key = c.OpportunityKey(s.LIFE.stable_id, 0, "tick", 0)

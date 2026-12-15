@@ -137,7 +137,7 @@ class Revocation(tr.Base):
             journal = records.write(att, path, root)
             reopened = records.read(att, path, journal.seal_sha256)
             verified = review.observations(reopened, False)
-        except (ValueError, OSError, TypeError, KeyError, records.ExportGap) as exc:
+        except (ValueError, OSError, TypeError, KeyError, AttributeError, records.ExportGap) as exc:
             self.fail("complete primary inputs refused "+str(exc))
         self.assertEqual(set(verified), {"safety", *records.OBSERVATIONS} - {"link"})
         observed = {e.record.participant:e.at_us for e in journal.rows

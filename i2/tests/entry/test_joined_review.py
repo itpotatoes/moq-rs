@@ -258,6 +258,7 @@ class Joined(TestCase):
         args = self.path, self.path.parent, self.att, self.facts, "a"*64, "b"*64, evidence, None
         with self.assertRaises((OSError, ValueError)):
             review.assess(*args)
+        self.assertTrue((self.path/"w8.review.gap").is_file())
         gap = load(self.path/"w8.review.gap")
         self.assertEqual((gap["attempt"], gap["entry"]), (self.att.as_dict(), "a"*64))
         self.assertIn("w8.entry.seal", gap["reason"])
