@@ -224,10 +224,11 @@ def merge(root=ROOT, check=False):
             if key in expected:
                 row["failure_sites"] = expected[key]
             if key in prior:
-                pin = fingerprint([prior[key]], [])
                 if migrating and key in MIGRATIONS:
-                    pin = MIGRATIONS[key][1]
-                require(fingerprint([row], []) == pin, "reassigned ID "+key)
+                    require(fingerprint([row], []) == MIGRATIONS[key][1], "reassigned ID "+key)
+                else:
+                    require(fingerprint([row], []) == fingerprint([prior[key]], []),
+                            "reassigned ID "+key)
             ids.add(key)
             additions.append(row)
     require(prior.keys() <= ids and additions, "missing retained ID or fragments")
