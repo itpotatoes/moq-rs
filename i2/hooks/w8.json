@@ -202,9 +202,9 @@
    "assertion": "i2.tests.entry.test_release.Durable.test_stop_during_readback",
    "control_keys": "py",
    "occurrence": 0,
-   "matches": 1,
+   "matches": 2,
    "reason": "stage a release over a safety stop recorded up to the final readback",
-   "line": 236,
+   "line": 251,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -221,7 +221,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_release.Durable.test_stop_during_readback",
-     "i2/tests/entry/test_release.py:725",
+     "i2/tests/entry/test_release.py:734",
      "Tuples differ: (True, 'late commit') != (False, 'safety stop')"
     ]
    ]
@@ -743,17 +743,17 @@
    "path": "i2/entry/release.py",
    "before": "require(journal.first_loss is None and journal.error is None, \"recorder loss\")",
    "after": "require(True, \"recorder loss\")",
-   "assertion": "i2.tests.entry.test_release.Loss.test_loss_before_commit",
+   "assertion": "i2.tests.entry.test_boundaries.Publication.test_loss_blocks_quota",
    "control_keys": "py",
    "occurrence": 0,
-   "matches": 1,
-   "reason": "publish after a lost launcher row",
-   "line": 225,
+   "matches": 2,
+   "reason": "let a previously lost launcher row reach the release quota check",
+   "line": 240,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_release.Loss.test_loss_before_commit",
-    "input_or_action": "publish after a lost launcher row",
+    "witness": "i2.tests.entry.test_boundaries.Publication.test_loss_blocks_quota",
+    "input_or_action": "let a previously lost launcher row reach the release quota check",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -764,9 +764,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_release.Loss.test_loss_before_commit",
-     "i2/tests/entry/test_release.py:383",
-     "True is not false : published after a lost row"
+     "i2.tests.entry.test_boundaries.Publication.test_loss_blocks_quota",
+     "i2/tests/entry/test_boundaries.py:24",
+     "Lists differ: [True] != []"
     ]
    ]
   },
@@ -1637,18 +1637,18 @@
   {
    "id": "w8_media_us",
    "path": "i2/entry/progression.py",
-   "before": "return duration if through >= t0+duration else max(0, through-t0)",
+   "before": "return integer(span.elapsed_us, 0, duration)",
    "after": "return duration",
-   "assertion": "i2.tests.entry.test_progression.Progression.test_media_us",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "claim the full media duration",
-   "line": 88,
+   "line": 78,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_progression.Progression.test_media_us",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
     "input_or_action": "claim the full media duration",
     "direction": "all",
     "viewer": "all",
@@ -1660,9 +1660,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_progression.Progression.test_media_us",
-     "i2/tests/entry/test_progression.py:112",
-     "14000000 != 13999999"
+     "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
+     "i2/tests/entry/test_boundaries.py:39",
+     "10 != 5"
     ]
    ]
   },
@@ -1701,14 +1701,14 @@
   {
    "id": "w8_series_consume",
    "path": "i2/entry/series.py",
-   "before": "        authority.consume(self.root, authorization_sha256, **scope_)",
-   "after": "        authority.verify(self.root, authorization_sha256, **scope_)",
+   "before": "authority.consume(self.root, authorization_sha256, clock=clock, intent=commit, **scope_)",
+   "after": "intent()",
    "assertion": "i2.tests.entry.test_series.Series.test_steps",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "run a comparison step without a durable spend",
-   "line": 173,
+   "line": 192,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -1725,7 +1725,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_series.Series.test_steps",
-     "i2/tests/entry/test_series.py:122",
+     "i2/tests/entry/test_series.py:137",
      "False is not true : a step ran without a durable spend"
     ]
    ]
@@ -1797,14 +1797,14 @@
   {
    "id": "w8_series_cap",
    "path": "i2/entry/series.py",
-   "before": "if used > cap or gap:",
-   "after": "if gap:",
+   "before": "if used > cap or gap or audit.hold:",
+   "after": "if gap or audit.hold:",
    "assertion": "i2.tests.entry.test_series.Series.test_storage_cap",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "continue after an attempt over its cap",
-   "line": 197,
+   "line": 234,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1821,7 +1821,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_series.Series.test_storage_cap",
-     "i2/tests/entry/test_series.py:239",
+     "i2/tests/entry/test_series.py:254",
      "None != 'veto_or_safety'"
     ]
    ]
@@ -2543,19 +2543,19 @@
   {
    "id": "w8b_run_ladder_action",
    "path": "i2_run.py",
-   "before": "require(args.action in (\"readiness_row\", \"udp_suite\", \"readiness_review\"), \"not a ladder action\")",
-   "after": "require(True, \"not a ladder action\")",
-   "assertion": "i2.tests.entry.test_authority.Refusal.test_non_ladder_action_refuses",
+   "before": "require(args.action != \"comparison_step\", \"no injected comparison binding\")",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "dispatch a non-ladder action from the entry",
-   "line": 41,
+   "reason": "allow an injected comparison binding",
+   "line": 59,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_authority.Refusal.test_non_ladder_action_refuses",
-    "input_or_action": "dispatch a non-ladder action from the entry",
+    "witness": "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
+    "input_or_action": "allow an injected comparison binding",
     "direction": "all",
     "viewer": "all",
     "interval": "series",
@@ -2566,9 +2566,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_authority.Refusal.test_non_ladder_action_refuses",
-     "i2/tests/entry/test_authority.py:558",
-     "False is not true : a comparison step dispatched from the entry"
+     "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
+     "i2/tests/entry/test_deployment.py:281",
+     "Tuples differ: (1, 0) != (0, 2)"
     ]
    ]
   },
@@ -2959,14 +2959,14 @@
   {
    "id": "w8b_qualified_check",
    "path": "i2/entry/release.py",
-   "before": "doc[\"generations\"][\"qualified\"] == self.qualified), \"qualified handoff\")",
-   "after": "True), \"qualified handoff\")",
+   "before": "gens[\"qualified\"] == self.qualified",
+   "after": "True",
    "assertion": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "publish over a proxy that names another handoff",
-   "line": 212,
+   "line": 221,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2983,7 +2983,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
-     "i2/tests/entry/test_release.py:438",
+     "i2/tests/entry/test_release.py:441",
      "ValueError not raised by references"
     ]
    ]
@@ -3023,14 +3023,14 @@
   {
    "id": "w8b_audit_qualified",
    "path": "i2/entry/setup.py",
-   "before": "doc[\"generations\"][\"qualified\"] == lock.qualified)))",
-   "after": "True)))",
+   "before": "lock.check_ready(role, doc)",
+   "after": "lock.check_ready(role, doc, check_proxy=False)",
    "assertion": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "audit a proxy readiness that names another handoff as valid",
-   "line": 235,
+   "line": 314,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3047,8 +3047,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
-     "i2/tests/entry/test_release.py:443",
-     "('proxy', None, 'fault', 'invalid readiness') not found in [('launcher', None, 'gap', 'launcher journal'), ('launcher', None, 'gap', 'uncert ... sha256=b6935aa2de147947fb2e929281d2488a83c0d5f161386cd03e0722d9148c0501"
+     "i2/tests/entry/test_release.py:446",
+     "False is not true : foreign handoff"
     ]
    ]
   },
@@ -3924,18 +3924,18 @@
   {
    "id": "w8_log_before_fork",
    "path": "i2/entry/supervisor.py",
-   "before": "    log = (directory/\"guard.samples\").open(\"xb\")\n    sys.stdout.flush()\n    sys.stderr.flush()\n    worker = os.fork()\n    if not worker:\n        try:\n            log.close()\n            os._exit(integer(work(), 0, 1))\n        except BaseException:\n            traceback.print_exc()\n            os._exit(125)\n",
-   "after": "    sys.stdout.flush()\n    sys.stderr.flush()\n    worker = os.fork()\n    if not worker:\n        try:\n            os._exit(integer(work(), 0, 1))\n        except BaseException:\n            traceback.print_exc()\n            os._exit(125)\n    log = (directory/\"guard.samples\").open(\"xb\")\n",
-   "assertion": "i2.tests.entry.test_supervisor.Guarded.test_log_open_failure_leaves_no_worker",
+   "before": "    log = (directory/\"guard.samples\").open(\"xb\")\n    sys.stdout.flush()\n    sys.stderr.flush()\n    worker = os.fork()",
+   "after": "    sys.stdout.flush()\n    sys.stderr.flush()\n    worker = os.fork()\n    if worker: log = (directory/\"guard.samples\").open(\"xb\")",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_guard_log",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "fork the worker before the sample log exists",
-   "line": 511,
+   "line": 556,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_supervisor.Guarded.test_log_open_failure_leaves_no_worker",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_guard_log",
     "input_or_action": "fork the worker before the sample log exists",
     "direction": "all",
     "viewer": "all",
@@ -3947,9 +3947,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_supervisor.Guarded.test_log_open_failure_leaves_no_worker",
-     "i2/tests/entry/test_supervisor.py:537",
-     "True is not false : a worker ran without its guard"
+     "i2.tests.entry.test_boundaries.Evidence.test_guard_log",
+     "i2/tests/entry/test_boundaries.py:93",
+     "1 != 0"
     ]
    ]
   },
@@ -4116,14 +4116,14 @@
   {
    "id": "w8_tls_in_try",
    "path": "i2/entry/supervisor.py",
-   "before": "        tls = -1\n        try:\n            # Session material inside the block that closes the projection fd.\n            tls = self.material() if role == \"relay\" else -1\n",
-   "after": "        tls = self.material() if role == \"relay\" else -1\n        try:\n",
+   "before": "tls = -1\n        barrier = self.barriers.pop(role, None)\n        try:\n            # Session material inside the block that closes the projection fd.\n            tls = self.material() if role == \"relay\" else -1",
+   "after": "tls = self.material() if role == \"relay\" else -1\n        barrier = self.barriers.pop(role, None)\n        try:",
    "assertion": "i2.tests.entry.test_supervisor.Fds.test_tls_failure_closes_projection",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "open session material outside the block that closes the projection",
-   "line": 110,
+   "line": 116,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4140,7 +4140,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Fds.test_tls_failure_closes_projection",
-     "i2/tests/entry/test_supervisor.py:632",
+     "i2/tests/entry/test_supervisor.py:719",
      "Items in the first set but not the second:"
     ]
    ]
@@ -4692,14 +4692,14 @@
   {
    "id": "w8_audit_revocation",
    "path": "i2/entry/setup.py",
-   "before": "and ready[role][\"generations\"][x[\"binding\"]] == x[\"generation\"]",
-   "after": "and True",
+   "before": "ready[role][\"generations\"][binding] == x[\"generation\"]",
+   "after": "True",
    "assertion": "i2.tests.entry.test_release.Conflicts.test_stale_revocation",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "count a revocation of another generation",
-   "line": 251,
+   "line": 334,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -4716,7 +4716,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_release.Conflicts.test_stale_revocation",
-     "i2/tests/entry/test_release.py:593",
+     "i2/tests/entry/test_release.py:596",
      "('v0', None, 'fault', 'stale revocation') not found in []"
     ]
    ]
@@ -5780,14 +5780,14 @@
   {
    "id": "w8_records_close",
    "path": "i2/entry/records.py",
-   "before": "if (doc.get(\"run\") == run and doc.get(\"role\") == role and doc.get(\"released\") is False\n                        and doc.get(\"generated\") == 0):",
-   "after": "if True:",
+   "before": "doc.get(\"run\") == run and doc.get(\"role\") == role and doc.get(\"released\") is False\n                        and doc.get(\"generated\") == 0",
+   "after": "True",
    "assertion": "i2.tests.entry.test_records.Synthetic.test_wrong_close",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "count a foreign seal as zero production",
-   "line": 147,
+   "line": 171,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5804,7 +5804,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_records.Synthetic.test_wrong_close",
-     "i2/tests/entry/test_records.py:228",
+     "i2/tests/entry/test_records.py:232",
      "'no' == 'no' : a foreign seal proved zero production"
     ]
    ]
@@ -5812,14 +5812,14 @@
   {
    "id": "w8_records_release_verified",
    "path": "i2/entry/records.py",
-   "before": "elif (_release_verified(release, attempt) and producers",
-   "after": "elif (True and producers",
+   "before": "and _release_verified(release, attempt) and producers",
+   "after": "and producers",
    "assertion": "i2.tests.entry.test_records.Synthetic.test_prior_end",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "certify production over an unverified release",
-   "line": 199,
+   "line": 217,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5836,7 +5836,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_records.Synthetic.test_prior_end",
-     "i2/tests/entry/test_records.py:237",
+     "i2/tests/entry/test_records.py:241",
      "'yes' == 'yes' : unproved production certified"
     ]
    ]
@@ -5972,19 +5972,19 @@
   {
    "id": "w8_run_final_refusal",
    "path": "i2_run.py",
-   "before": "bound = runner.frozen(args.root, args.inputs) if bindings is None else bindings",
-   "after": "bound = runner.Bindings(None, None, None) if bindings is None else bindings",
-   "assertion": "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
+   "before": "bound = runner.frozen(args.root, args.inputs, args=args, series=series)",
+   "after": "bound = runner.Bindings(None, None)",
+   "assertion": "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "dispatch without bindings from the final freeze inventory",
-   "line": 57,
+   "reason": "dispatch without validating the production binding",
+   "line": 66,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-    "input_or_action": "dispatch without bindings from the final freeze inventory",
+    "witness": "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
+    "input_or_action": "dispatch without validating the production binding",
     "direction": "all",
     "viewer": "all",
     "interval": "series",
@@ -5995,9 +5995,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:541",
-     "'pending' not found in 'i2_run.py: refused: participant bindings\\n'"
+     "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
+     "i2/tests/entry/test_deployment.py:110",
+     "1 != 0"
     ]
    ]
   },
@@ -6100,19 +6100,19 @@
   {
    "id": "w8c_media_proxy",
    "path": "i2/entry/progression.py",
-   "before": "media = [r for r in roles if r != \"proxy\"]",
-   "after": "media = list(roles)",
-   "assertion": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
+   "before": "for r in roles if r != \"proxy\"",
+   "after": "for r in roles",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "time media by the proxy's send count without a through time (LD F12)",
-   "line": 79,
+   "reason": "require a transport-only proxy end for native schedule coverage",
+   "line": 76,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
-    "input_or_action": "time media by the proxy's send count without a through time (LD F12)",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
+    "input_or_action": "require a transport-only proxy end for native schedule coverage",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -6123,27 +6123,27 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
-     "i2/tests/entry/test_progression.py:122",
-     "None != 14000000 : the proxy end entered the media time"
+     "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
+     "i2/tests/entry/test_boundaries.py:39",
+     "None != 5"
     ]
    ]
   },
   {
    "id": "w8c_media_unknown",
    "path": "i2/entry/progression.py",
-   "before": "    if entry != \"yes\":\n        return None",
-   "after": "    if entry != \"yes\":\n        return 0",
-   "assertion": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
+   "before": "if entry != \"yes\" or type(span) is not Span or span.elapsed_us is None:\n        return None",
+   "after": "if entry != \"yes\" or type(span) is not Span or span.elapsed_us is None:\n        return 0",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "report unknown media time of an uncertain entry as zero (LD F12)",
-   "line": 77,
+   "line": 74,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
     "input_or_action": "report unknown media time of an uncertain entry as zero (LD F12)",
     "direction": "all",
     "viewer": "all",
@@ -6155,28 +6155,28 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
-     "i2/tests/entry/test_progression.py:124",
-     "0 is not None : an uncertain entry became a numeric media time"
+     "i2.tests.entry.test_boundaries.Evidence.test_elapsed",
+     "i2/tests/entry/test_boundaries.py:40",
+     "0 is not None"
     ]
    ]
   },
   {
    "id": "w8c_media_through",
    "path": "i2/entry/progression.py",
-   "before": "if any(type(e.get(\"through_us\")) is not int or e[\"through_us\"] < 0 for e in producing):",
-   "after": "if False:",
+   "before": "or span.elapsed_us is None:\n        return None",
+   "after": "or span.elapsed_us is None:\n        return max((x.get(\"through_us\", t0)-t0 for x in ends.values()), default=0)",
    "assertion": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "read a producing end without a through time (LD F12)",
-   "line": 85,
+   "reason": "replace unproved elapsed time with the last end stamp",
+   "line": 74,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
     "witness": "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
-    "input_or_action": "read a producing end without a through time (LD F12)",
+    "input_or_action": "replace unproved elapsed time with the last end stamp",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -6188,8 +6188,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_progression.Progression.test_media_us_unknown",
-     "i2/tests/entry/test_progression.py:131",
-     "'KeyError' is not None : a producing role without a through time was not unknown"
+     "i2/tests/entry/test_progression.py:118",
+     "13966666 is not None"
     ]
    ]
   },
@@ -6452,14 +6452,14 @@
   {
    "id": "w8c_series_w5",
    "path": "i2/entry/series.py",
-   "before": "_, disposition = progression.comparison(att, replayed, facts, endpoints)",
-   "after": "disposition = progression.overall(att, reduce_attempt(att, facts, {}, {scope(): \"valid\"}), facts)",
+   "before": "_, disposition, span, terminal, evidence = review.assess(",
+   "after": "_, disposition, span, terminal, evidence = (None, progression.overall(att, reduce_attempt(att, facts, {}, {scope(): \"NA\"}), facts), None, None, evidence) if facts.entry == \"yes\" else review.assess(",
    "assertion": "i2.tests.entry.test_series.Series.test_runner_binds_w5",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "bind a disposition without W5's replay of the attempt (LD F4)",
-   "line": 191,
+   "line": 218,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6476,8 +6476,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_series.Series.test_runner_binds_w5",
-     "i2/tests/entry/test_series.py:159",
-     "Tuples differ: (1, None) != (0, 'fault')"
+     "i2/tests/entry/test_series.py:174",
+     "Tuples differ: (0, 'inconsistent_release') != (0, 'fault')"
     ]
    ]
   },
@@ -7180,20 +7180,20 @@
   },
   {
    "id": "w8c_run_frozen_final",
-   "path": "i2/entry/runner.py",
-   "before": "raise ValueError(\"binding executables from the final freeze inventory is pending (freeze out of scope)\")",
-   "after": "return Bindings(None, None)",
-   "assertion": "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
+   "path": "i2/entry/deployment.py",
+   "before": "args.action == (\"udp_suite\" if spec.kind == \"udp\" else \"readiness_row\")",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "dispatch on a matching freeze inventory before the final binding exists (PY F15)",
-   "line": 52,
+   "reason": "bind the wrong readiness action for the candidate row",
+   "line": 135,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-    "input_or_action": "dispatch on a matching freeze inventory before the final binding exists (PY F15)",
+    "witness": "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
+    "input_or_action": "bind the wrong readiness action for the candidate row",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -7204,23 +7204,23 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_authority.Refusal.test_matching_inventory_refuses",
-     "i2/tests/entry/test_authority.py:541",
-     "'pending' not found in 'i2_run.py: refused: participant bindings\\n'"
+     "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
+     "i2/tests/entry/test_deployment.py:110",
+     "1 != 0"
     ]
    ]
   },
   {
    "id": "w8c_run_refused",
    "path": "i2_run.py",
-   "before": "    except runner.Refused as exc:",
-   "after": "    except ZeroDivisionError as exc:",
+   "before": "        return REFUSED\n    print(f\"i2_run.py: dispatched",
+   "after": "        return 1\n    print(f\"i2_run.py: dispatched",
    "assertion": "i2.tests.entry.test_authority.Dispatch.test_budget_refused_before_spend",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "end a pre-spend refusal as an error, not REFUSED",
-   "line": 66,
+   "line": 81,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7237,8 +7237,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_authority.Dispatch.test_budget_refused_before_spend",
-     "i2/tests/entry/test_authority.py:262",
-     "'Refused' != 2"
+     "i2/tests/entry/test_authority.py:271",
+     "1 != 2"
     ]
    ]
   },
@@ -7634,18 +7634,18 @@
   {
    "id": "w8c_bounded_use",
    "path": "i2/entry/readiness.py",
-   "before": "w6.conduct(g, bounded(capture, clock), safe, clock=clock)",
-   "after": "w6.conduct(g, capture, safe, clock=clock)",
-   "assertion": "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+   "before": "bounded(capture, clock, safe)",
+   "after": "capture",
+   "assertion": "i2.tests.entry.test_readiness.Transitions.test_stage_process",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "run stage captures without an independent stop (LD F22)",
-   "line": 598,
+   "line": 681,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+    "witness": "i2.tests.entry.test_readiness.Transitions.test_stage_process",
     "input_or_action": "run stage captures without an independent stop (LD F22)",
     "direction": "all",
     "viewer": "all",
@@ -7657,27 +7657,27 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
-     "i2/tests/entry/test_readiness.py:523",
-     "True is not false : a stalled stage held the suite past its wall"
+     "i2.tests.entry.test_readiness.Transitions.test_stage_process",
+     "i2/tests/entry/test_readiness.py:639",
+     "True is not false : suite capture ran in the owner"
     ]
    ]
   },
   {
    "id": "w8c_bounded_kill",
    "path": "i2/entry/readiness.py",
-   "before": "                if clock() >= deadline:\n                    killed = True",
-   "after": "                if False:\n                    killed = True",
-   "assertion": "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+   "before": "allowed = safe() and clock() < deadline",
+   "after": "allowed = safe()",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_deadline",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "never stop a stalled stage at its work deadline (LD F22)",
-   "line": 773,
+   "line": 876,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_deadline",
     "input_or_action": "never stop a stalled stage at its work deadline (LD F22)",
     "direction": "all",
     "viewer": "all",
@@ -7689,9 +7689,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Suites.test_stalled_stage_is_killed",
-     "i2/tests/entry/test_readiness.py:523",
-     "True is not false : a stalled stage held the suite past its wall"
+     "i2.tests.entry.test_boundaries.Evidence.test_deadline",
+     "i2/tests/entry/test_boundaries.py:64",
+     "ValueError not raised"
     ]
    ]
   },
@@ -7735,9 +7735,9 @@
    "assertion": "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
    "control_keys": "py",
    "occurrence": 0,
-   "matches": 1,
+   "matches": 2,
    "reason": "leave an adopted stage descendant running",
-   "line": 618,
+   "line": 701,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7754,7 +7754,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
-     "i2/tests/entry/test_readiness.py:556",
+     "i2/tests/entry/test_readiness.py:560",
      "True is not false : the adopted orphan was left running"
     ]
    ]
@@ -7762,18 +7762,18 @@
   {
    "id": "w8c_unreserved",
    "path": "i2/entry/readiness.py",
-   "before": "reserved = (g.path/\"reserved\").is_file()",
+   "before": "reserved = bool(reservations)",
    "after": "reserved = True",
-   "assertion": "i2.tests.entry.test_readiness.Suites.test_unreserved_failure_holds",
+   "assertion": "i2.tests.entry.test_readiness.Transitions.test_unreserved",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "record an unreserved suite as a counted start (LD F7)",
-   "line": 620,
+   "line": 703,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_readiness.Suites.test_unreserved_failure_holds",
+    "witness": "i2.tests.entry.test_readiness.Transitions.test_unreserved",
     "input_or_action": "record an unreserved suite as a counted start (LD F7)",
     "direction": "all",
     "viewer": "all",
@@ -7785,9 +7785,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Suites.test_unreserved_failure_holds",
-     "i2/tests/entry/test_readiness.py:438",
-     "Tuples differ: ('fail', 'yes', True, None, []) != ('fail', 'no', False, None, [])"
+     "i2.tests.entry.test_readiness.Transitions.test_unreserved",
+     "i2/tests/entry/test_readiness.py:629",
+     "Tuples differ: (True, 'yes', []) != (False, 'no', [])"
     ]
    ]
   },
@@ -9883,18 +9883,18 @@
   {
    "id": "w8c_runner_verify",
    "path": "i2/entry/runner.py",
-   "before": "verify(Path(series.root), args.authorization, action=args.action, target=args.target,",
-   "after": "None and verify(Path(series.root), args.authorization, action=args.action, target=args.target,",
-   "assertion": "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+   "before": "root = Path(series.root)\n        grant = verify",
+   "after": "return\n        grant = verify",
+   "assertion": "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "record a pre-spend refusal for an unverified authorization",
-   "line": 74,
+   "line": 77,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+    "witness": "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
     "input_or_action": "record a pre-spend refusal for an unverified authorization",
     "direction": "all",
     "viewer": "all",
@@ -9906,14 +9906,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
-     "i2/tests/entry/test_authority.py:581",
-     "False is not true : an unverified authorization left a record"
-    ],
-    [
-     "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
-     "i2/tests/entry/test_authority.py:581",
-     "False is not true : an unverified authorization left a record"
+     "i2.tests.entry.test_deployment.Deployment.test_injected_dispatch",
+     "i2/tests/entry/test_deployment.py:286",
+     "Refused not raised"
     ]
    ]
   },
@@ -10560,18 +10555,18 @@
   {
    "id": "w8bp_work_reserved",
    "path": "i2/entry/live.py",
-   "before": "storage=storage, reserved=docs).run()",
-   "after": "storage=storage, reserved=None).run()",
-   "assertion": "i2.tests.entry.test_budget.Sequence.test_lifecycle",
+   "before": "storage=owner.client, reserved=docs,",
+   "after": "storage=owner.client, reserved=None,",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "release without extending the setup budgets",
-   "line": 385,
+   "line": 389,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Sequence.test_lifecycle",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
     "input_or_action": "release without extending the setup budgets",
     "direction": "all",
     "viewer": "all",
@@ -10583,9 +10578,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.Sequence.test_lifecycle",
-     "i2/tests/entry/test_budget.py:838",
-     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[475 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
+     "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
+     "i2/tests/entry/test_boundaries.py:126",
+     "None != {'shared': {'bound_B': 90861824, 'budget_[617 chars]a1'}}"
     ]
    ]
   },
@@ -10597,7 +10592,7 @@
    "assertion": "i2.tests.entry.test_budget.Retained.test_recompute_documents",
    "control_keys": "py",
    "occurrence": 0,
-   "matches": 1,
+   "matches": 2,
    "reason": "recompute the manifest without the private documents",
    "line": 252,
    "result": "pending_merge",
@@ -10616,7 +10611,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Retained.test_recompute_documents",
-     "i2/tests/entry/test_budget.py:263",
+     "i2/tests/entry/test_budget.py:269",
      "Tuples differ: (True, False) != (True, True)"
     ]
    ]
@@ -10624,19 +10619,19 @@
   {
    "id": "w8bp_retain_after",
    "path": "i2/entry/live.py",
-   "before": "    retain(directory, storage, documents, bound)\n    lock = ",
-   "after": "    lock = ",
+   "before": "if not (directory/\"archive.json\").exists():\n        retain(directory, storage, None, bound)",
+   "after": "if False:\n        retain(directory, storage, None, bound)",
    "assertion": "i2.tests.entry.test_budget.Retained.test_retained_after_exit",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "retain no private inputs after exit",
-   "line": 398,
+   "reason": "drop the post-exit unprepared record when no private archive was received",
+   "line": 409,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
     "witness": "i2.tests.entry.test_budget.Retained.test_retained_after_exit",
-    "input_or_action": "retain no private inputs after exit",
+    "input_or_action": "drop the post-exit unprepared record when no private archive was received",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -10648,8 +10643,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Retained.test_retained_after_exit",
-     "i2/tests/entry/test_budget.py:275",
-     "None != 'retained' : no private input archive after exit"
+     "i2/tests/entry/test_budget.py:281",
+     "None != 'unprepared' : post-exit reconstruction became evidence"
     ]
    ]
   },
@@ -10912,14 +10907,14 @@
   {
    "id": "w8bp_extend_atomic",
    "path": "i2/entry/release.py",
-   "before": "atomic(self.path/(role+\".extend\"), encode(doc))",
-   "after": "(self.path/(role+\".extend\")).write_bytes(encode(doc))",
+   "before": "atomic(self.path/(role+\".extend\"), encode(doc), before_link)",
+   "after": "before_link(); (self.path/(role+\".extend\")).write_bytes(encode(doc))",
    "assertion": "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "write .extend non-atomically",
-   "line": 276,
+   "line": 306,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10936,7 +10931,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
-     "i2/tests/entry/test_budget.py:355",
+     "i2/tests/entry/test_budget.py:362",
      "436 != 256"
     ]
    ]
@@ -11375,14 +11370,14 @@
   {
    "id": "w8bp_atomic_noreplace",
    "path": "i2/entry/release.py",
-   "before": "    try:\n        os.link(tmp, path)\n    finally:\n        tmp.unlink()",
-   "after": "    os.replace(tmp, path)",
+   "before": "os.link(tmp, path)\n    finally:\n        tmp.unlink()",
+   "after": "os.replace(tmp, path)\n    finally:\n        tmp.unlink(missing_ok=True)",
    "assertion": "i2.tests.entry.test_budget.Extension.test_atomic",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "replace an existing extension document",
-   "line": 39,
+   "line": 42,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11399,7 +11394,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Extension.test_atomic",
-     "i2/tests/entry/test_budget.py:432",
+     "i2/tests/entry/test_budget.py:439",
      "FileExistsError not raised by atomic"
     ]
    ]
@@ -11567,14 +11562,14 @@
   {
    "id": "w8bp_audit_ack_time",
    "path": "i2/entry/setup.py",
-   "before": "and release_at is not None and ack[\"at\"] <= release_at)",
-   "after": "and True)",
+   "before": "ack[\"at\"] <= min(\n                          release_at, lock.deadlines.publish_to-EXTEND_RESERVE_US)",
+   "after": "ack[\"at\"] <= lock.deadlines.publish_to-EXTEND_RESERVE_US",
    "assertion": "i2.tests.entry.test_budget.Audit.test_acknowledged_after_release",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an acknowledgement after the release",
-   "line": 96,
+   "line": 116,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11591,7 +11586,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Audit.test_acknowledged_after_release",
-     "i2/tests/entry/test_budget.py:523",
+     "i2/tests/entry/test_budget.py:532",
      "Lists differ: [] != [('v2', 'fault', 'native extension')]"
     ]
    ]
@@ -11663,14 +11658,14 @@
   {
    "id": "w8bp_audit_call",
    "path": "i2/entry/setup.py",
-   "before": "    extensions(lock, entry, issues, complete)\n",
+   "before": "    extensions(lock, entry, issues, complete, rows)\n",
    "after": "",
    "assertion": "i2.tests.entry.test_budget.Reconstructed.test_published",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "audit a release without its extension evidence",
-   "line": 186,
+   "line": 236,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11687,7 +11682,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Reconstructed.test_published",
-     "i2/tests/entry/test_budget.py:591",
+     "i2/tests/entry/test_budget.py:602",
      "Tuples differ: ([], []) != (['v1'], [])"
     ]
    ]
@@ -11727,18 +11722,18 @@
   {
    "id": "w8bp_audit_archive_status",
    "path": "i2/entry/setup.py",
-   "before": "ok = record[\"status\"] == \"retained\" and ",
-   "after": "ok = ",
-   "assertion": "i2.tests.entry.test_budget.Archive.test_unprepared",
+   "before": "record[\"status\"] == \"retained\" and record[\"run\"]",
+   "after": "record[\"run\"]",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_refused_archive",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an archive record that retained nothing",
-   "line": 112,
+   "line": 143,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Archive.test_unprepared",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_refused_archive",
     "input_or_action": "accept an archive record that retained nothing",
     "direction": "all",
     "viewer": "all",
@@ -11750,8 +11745,8 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.Archive.test_unprepared",
-     "i2/tests/entry/test_budget.py:207",
+     "i2.tests.entry.test_boundaries.Evidence.test_refused_archive",
+     "i2/tests/entry/test_boundaries.py:53",
      "Lists differ: [] != ['private archive']"
     ]
    ]
@@ -11822,19 +11817,19 @@
   },
   {
    "id": "w8bp_usage_allocated",
-   "path": "i2/entry/readiness.py",
-   "before": "held = sum(max(p.lstat().st_size, p.lstat().st_blocks*512) for p in native.rglob(\"*\")",
-   "after": "held = sum(p.lstat().st_size for p in native.rglob(\"*\")",
-   "assertion": "i2.tests.entry.test_budget.Usage.test_native_usage",
+   "path": "i2/entry/ledger.py",
+   "before": "max(st.st_size, 512*st.st_blocks)",
+   "after": "st.st_size",
+   "assertion": "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "count native bytes below their allocation",
-   "line": 318,
+   "line": 279,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Usage.test_native_usage",
+    "witness": "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
     "input_or_action": "count native bytes below their allocation",
     "direction": "all",
     "viewer": "all",
@@ -11846,27 +11841,27 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.Usage.test_native_usage",
-     "i2/tests/entry/test_budget.py:654",
-     "{'media_B': 4194304, 'native_B': 1048577, 'over': False} != {'media_B': 4194304, 'native_B': 1052672, 'over': False}"
+     "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
+     "i2/tests/entry/test_protocol_vectors.py:49",
+     "508 != 4096"
     ]
    ]
   },
   {
    "id": "w8bp_usage_share",
    "path": "i2/entry/readiness.py",
-   "before": "media = integer(doc.get(\"media_B\", doc[\"budget_B\"]), 1)",
+   "before": "media = integer(doc[\"media_B\"], 1)",
    "after": "media = integer(doc[\"budget_B\"], 1)",
-   "assertion": "i2.tests.entry.test_budget.Usage.test_native_usage",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_native_share",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "compare native bytes with the setup budget instead of the media share",
-   "line": 320,
+   "line": 334,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Usage.test_native_usage",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_native_share",
     "input_or_action": "compare native bytes with the setup budget instead of the media share",
     "direction": "all",
     "viewer": "all",
@@ -11878,9 +11873,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.Usage.test_native_usage",
-     "i2/tests/entry/test_budget.py:654",
-     "{'media_B': 1048576, 'native_B': 1052672, 'over': True} != {'media_B': 4194304, 'native_B': 1052672, 'over': False}"
+     "i2.tests.entry.test_boundaries.Evidence.test_native_share",
+     "i2/tests/entry/test_boundaries.py:59",
+     "{'media_B': 4096, 'native_B': 8192, 'over': True} != {'native_B': 8192, 'media_B': 16384, 'over': False}"
     ]
    ]
   },
@@ -12079,18 +12074,18 @@
   {
    "id": "w8bp_decision_order",
    "path": "i2/entry/readiness.py",
-   "before": "require(all(self.results.get(n) for n in STORAGE_ROWS) and _hex(r[\"decision\"])",
-   "after": "require(True and _hex(r[\"decision\"])",
-   "assertion": "i2.tests.entry.test_budget.Gate.test_decision_needs_rows",
+   "before": "for n in STORAGE_ROWS:\n        records = ledger.results.get(n)",
+   "after": "for n in STORAGE_ROWS:\n        if n not in ledger.results: continue\n        records = ledger.results.get(n)",
+   "assertion": "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision before the rows 9-12 check",
-   "line": 163,
+   "line": 377,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_budget.Gate.test_decision_needs_rows",
+    "witness": "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
     "input_or_action": "record a storage decision before the rows 9-12 check",
     "direction": "all",
     "viewer": "all",
@@ -12102,9 +12097,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.Gate.test_decision_needs_rows",
-     "i2/tests/entry/test_budget.py:753",
-     "ValueError not raised by storage_decision"
+     "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
+     "i2/tests/entry/test_boundaries.py:97",
+     "ValueError not raised"
     ]
    ]
   },
@@ -12175,14 +12170,14 @@
   {
    "id": "w8bp_open_decision",
    "path": "i2/entry/readiness.py",
-   "before": "    if ledger.storage:\n        return []\n",
-   "after": "",
+   "before": "if ledger.storage:",
+   "after": "if False:",
    "assertion": "i2.tests.entry.test_budget.Gate.test_over_half",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "keep the check open after a later student decision",
-   "line": 366,
+   "line": 393,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12199,7 +12194,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Gate.test_over_half",
-     "i2/tests/entry/test_budget.py:731",
+     "i2/tests/entry/test_budget.py:736",
      "Lists differ: ['row 11 native bytes above half of the media share'] != []"
     ]
    ]
@@ -12532,14 +12527,14 @@
   {
    "id": "w8bp_audit_reserved",
    "path": "i2/entry/setup.py",
-   "before": "            if complete and entry and role in MEDIA:",
-   "after": "            if False:",
+   "before": "(complete and entry and role in MEDIA)",
+   "after": "False",
    "assertion": "i2.tests.entry.test_budget.Reconstructed.test_missing_reservation",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "audit a release that lost a media role's reservation",
-   "line": 85,
+   "line": 100,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12556,7 +12551,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Reconstructed.test_missing_reservation",
-     "i2/tests/entry/test_budget.py:604",
+     "i2/tests/entry/test_budget.py:615",
      "Tuples differ: ([], []) != (['v2'], [])"
     ]
    ]
@@ -12569,9 +12564,9 @@
    "assertion": "i2.tests.entry.test_budget.Gate.test_series_refuses_before_spend",
    "control_keys": "py",
    "occurrence": 0,
-   "matches": 1,
+   "matches": 2,
    "reason": "spend a comparison step while the rows 9-12 storage check is open",
-   "line": 161,
+   "line": 162,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12588,8 +12583,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.Gate.test_series_refuses_before_spend",
-     "i2/tests/entry/test_budget.py:773",
-     "Tuples differ: (True, 1, False) != (False, 0, True)"
+     "i2/tests/entry/test_budget.py:781",
+     "Tuples differ: (False, 1, True) != (False, 0, True)"
     ]
    ]
   },
@@ -15802,14 +15797,14 @@
   {
    "id": "w8s_sum",
    "path": "i2/entry/supervisor.py",
-   "before": "native[parts[0]] += size",
-   "after": "native[parts[0]] += p.stat().st_size",
+   "before": "native[role] += size",
+   "after": "native[role] += Path(entry.path).stat().st_size",
    "assertion": "i2.tests.entry.test_budget.SetupObservation.test_scans",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "count logical size alone for the setup observation",
-   "line": 424,
+   "line": 469,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -15826,8 +15821,8 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
-     "i2/tests/entry/test_budget.py:1007",
-     "{'relay': 4101, 'shared': 0, 'v0': 0, 'v1': 0, 'v2': 0} != {'relay': 12288, 'shared': 0, 'v0': 0, 'v1': 0, 'v2': 0}"
+     "i2/tests/entry/test_budget.py:1062",
+     "{'relay': 4101, 'shared': 0, 'v0': 4100, 'v1': 0, 'v2': 0} != {'relay': 12288, 'shared': 0, 'v0': 0, 'v1': 0, 'v2': 0}"
     ]
    ]
   },
