@@ -72,7 +72,7 @@ class Shares(unittest.TestCase):
             self.assertTrue(1150 <= per <= 1180, per)
 
     def test_setup_share(self):
-        b = live.admit(s.LIFE)
+        b = live.budget(s.LIFE)
         so = b["setup_other"]
         self.assertEqual(so["private_archive"], live.archive_bound(s.LIFE), "S is not charged the bounded archive")
         self.assertEqual({k: so[k] for k in ("launcher", "guard", "proxy", "seal", "export")},
@@ -87,6 +87,7 @@ class Shares(unittest.TestCase):
             self.assertGreaterEqual(x["budget_B"], MIB)
             self.assertGreater(x["media_B"], x["budget_B"])
         self.assertLessEqual(sum(x["budget_B"] for x in b["native"].values())+sum(so.values()), Caps().setup)
+        self.assertEqual(b["setup_total_B"], sum(x["budget_B"] for x in b["native"].values())+sum(so.values()))
 
     def test_setup_rows(self):
         for slot in (s.LIFE, s.FULL):
@@ -140,6 +141,11 @@ class Shares(unittest.TestCase):
                 docs = plan.prepare(ctx, 1, "a"*64, "b"*64, ["/usr/bin/true"]).documents
                 self.assertEqual(len(docs), len(plan.topology(slot))+3)
                 self.assertLessEqual(sum(map(len, docs.values()))+live.RECORD_B, live.archive_bound(slot))
+                # The worst case the per-document caps allow at this t0: every role
+                # projection at PROJECTION_B and the master at MASTER_B.
+                worst = (len(docs["opportunities.json"])+len(docs["truth.json"])
+                         + live.PROJECTION_B*len(plan.topology(slot))+live.MASTER_B+live.RECORD_B)
+                self.assertLessEqual(worst, live.archive_bound(slot), "the archive bound misses a permitted document")
             self.assertLess(live.archive_bound(slot), LIMITS["private_archive"])
 
     def test_reserved_documents(self):
@@ -212,6 +218,17 @@ class Archive(unittest.TestCase):
         record = live.retain(self.dir, st, self.docs, 1 << 20)
         self.assertEqual(record["status"], "refused")
         self.assertEqual(load(self.dir/"archive.json")["status"], "refused", "a refused charge was recorded as retained")
+
+    def test_record_charge_refused(self):
+        scratch = ledger()
+        for name in sorted(self.docs):
+            scratch.append("private_archive", "archive/"+name, self.docs[name])
+        st = ledger()
+        st.caps = Caps(setup=RESERVE+scratch.charged+4096)
+        record = live.retain(self.dir, st, self.docs, 1 << 20)
+        self.assertEqual(len(record["files"]), len(self.docs), "the documents themselves were refused")
+        self.assertEqual(load(self.dir/"archive.json")["status"], "refused",
+                         "a refused record charge was recorded as retained")
 
     def test_archived_checks(self):
         st = ledger()
@@ -343,19 +360,20 @@ class Extension(unittest.TestCase):
         self.assertEqual(list(self.dir.glob(".*")), [], "a temporary file was left behind")
         self.assertTrue(self.lock.acknowledged(acks))
 
+    def withheld(self):
+        return [(f["cause"], f["missing"]) for k, f in self.notes if k == "extension_withheld"]
+
     def test_missing_acknowledgement(self):
         self.mode["v1"] = "none"
         self.assertEqual(self.refused(), "extension")
-        kind, fields = self.notes[-1]
-        self.assertEqual((kind, fields["cause"], fields["missing"]), ("extension_withheld", "late acknowledgement",
-                                                                     ["v1"]))
+        self.assertEqual(self.withheld(), [("late acknowledgement", ["v1"])])
         self.assertLessEqual(self.t, self.d.publish_to-release.EXTEND_RESERVE_US+10_000,
                              "the wait ran past the acknowledgement deadline")
 
     def test_mismatched_acknowledgement(self):
         self.mode["v0"] = "mismatch"
         self.assertEqual(self.refused(), "extension")
-        self.assertEqual(self.notes[-1][1]["cause"], "extension acknowledgement")
+        self.assertEqual([c for c, _ in self.withheld()], ["extension acknowledgement"])
 
     def test_acknowledgement_fields(self):
         sent = dict(from_B=1, ledger="c"*64, role="v0", run=s.RUN, to_B=2)
@@ -377,7 +395,7 @@ class Extension(unittest.TestCase):
         self.t = self.d.publish_to-release.EXTEND_RESERVE_US
         self.assertRaisesRegex(ValueError, "extension", self.lock.extend, self.storage, self.reserved, self.note)
         self.assertEqual(list(self.dir.glob("*.extend")), [], "an extension was charged after its deadline")
-        self.assertEqual(self.notes[-1][1]["cause"], "late extension")
+        self.assertEqual([c for c, _ in self.withheld()], ["late extension"])
 
     def test_refused_charge(self):
         st = ledger()
@@ -385,7 +403,7 @@ class Extension(unittest.TestCase):
         self.t = self.d.publish_from
         self.assertRaisesRegex(ValueError, "extension", self.lock.extend, st, reserved, self.note)
         self.assertEqual(list(self.dir.glob("*.extend")), [], "a .extend was written without the W4 charge")
-        self.assertEqual(self.notes[-1][1]["cause"], "media reservation")
+        self.assertEqual([c for c, _ in self.withheld()], ["media reservation"])
 
     def test_no_extension_needed(self):
         flat = {r: dict(x, media_B=x["budget_B"]) for r, x in self.reserved.items()}
@@ -672,7 +690,8 @@ class Usage(unittest.TestCase):
         good = dict(entry="yes", storage=s.usage())
         readiness.check_storage(row, good)
         for name, record in (("missing", None), ("flag", dict(s.usage(), over=True)),
-                             ("role flag", dict(s.usage(), roles=dict(relay=dict(media_B=2, native_B=2, over=False)))),
+                             ("role flag", dict(s.usage(), roles=dict(s.usage()["roles"],
+                                                                      relay=dict(media_B=2, native_B=2, over=False)))),
                              ("keys", dict(s.usage(), extra=1)), ("empty", dict(roles={}, over=False)),
                              ("subset", s.usage(roles=("relay", "shared", "v0", "v1")))):
             with self.subTest(name):
@@ -791,16 +810,20 @@ class Sequence(unittest.TestCase):
         if acknowledged:
             doc = load(directory/"release.json")
             for role in due:
-                ext, ack = (decode((directory/(role+n)).read_bytes()) for n in (".extend", ".extended"))
+                try:
+                    ext, ack = (decode((directory/(role+n)).read_bytes()) for n in (".extend", ".extended"))
+                except OSError:
+                    acknowledged = False
+                    continue
                 acknowledged &= (ext["ledger"] == ack["ledger"] and ext["to_B"] == ack["to_B"] == budgets[role]["media_B"]
-                                 and d.publish_from <= ack["at"] <= doc["at"] <= first["publish"] <= d.publish_to)
-        produced = all((directory/(r+".end")).exists() and load(directory/(r+".end"))["generated"] > 0
-                       and load(directory/(r+".end"))["through_us"] >= d.t0 for r in budgets)
+                                 and d.publish_from <= ack["at"] <= doc["at"] <= first.get("publish", 0) <= d.publish_to)
+        ends = [load(directory/(r+".end")) if (directory/(r+".end")).exists() else {} for r in budgets]
+        produced = all(e.get("generated", 0) > 0 and e.get("through_us", -1) >= d.t0 for e in ends)
         return dict(reserved=storage.pending == {r: x["budget_B"] for r, x in budgets.items()},
                     media_B=all(load(directory/(r+".reserved"))["media_B"] == x["media_B"] for r, x in budgets.items()),
                     sequence=sequence, extended=sorted(f["role"] for _, _, k, _, f in found if k == "extend"),
                     acknowledged=acknowledged, produced=produced,
-                    audit=(audit.facts.entry, audit.blocking, end["clean"]),
+                    audit=(audit.facts.entry, audit.blocking, (end or {}).get("clean")),
                     archive=(load(directory/"archive.json")["status"], storage.totals["private_archive"] > 0))
 
     @staticmethod
@@ -881,6 +904,26 @@ class RowStorage(unittest.TestCase):
         attempt = path/"readiness"/"row-9"/result["run"]
         self.assertTrue((attempt/"v0.extended").exists(), "row 9 ran without its native extension")
         self.assertTrue((path/"authority"/"consumed"/sha).exists())
+
+    def test_unread_usage_holds(self):
+        import i2_run
+        from i2.entry import runner
+        tmp, path, series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        b = s.Builder(path, series.stable_id)
+        b.ladder.initialize()
+        b.offline(1, 2)
+        sha = b.grant("readiness_row", "row-3", 1)
+        bindings = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        argv = ["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", s.INPUTS,
+                "--target", "row-3", "--attempt", "1"]
+        with mock.patch.object(runner, "storage_usage", lambda spec, directory, entry: (None, entry == "yes")):
+            try:
+                rc = i2_run.main(argv, bindings=bindings)
+            except Exception as exc:
+                rc = type(exc).__name__
+        result = [(r["row"], r["entry"], r["status"]) for r in b.ladder.records() if r["kind"] == "result"]
+        self.assertEqual((rc, result), (0, [(3, "yes", "hold")]), "an unread storage record did not hold")
 
 
 if __name__ == "__main__":

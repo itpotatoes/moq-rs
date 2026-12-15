@@ -662,10 +662,11 @@ class Ladder:
         target `storage`, naming the digest of the recorded decision."""
         with exclusive(self.path/"ledger.lock", True):
             ledger = self.ledger()
+            n = len(ledger.storage)+1
             doc = dict(kind=STORAGE, decision=decision_sha256, review="0"*64, authorization=authorization_sha256,
                        at=clock())
             ledger.apply(dict(doc))
-            a = self._review_spend(0, len(ledger.storage), authorization_sha256, inputs_sha256, target=STORAGE)
+            a = self._review_spend(0, n, authorization_sha256, inputs_sha256, target=STORAGE)
             doc["review"] = a.review_sha256
             self._append(doc)
             return ledger.state()
