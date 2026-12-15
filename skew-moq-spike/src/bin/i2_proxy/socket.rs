@@ -7,7 +7,7 @@ use std::{fs,io,mem,net::{Ipv4Addr,UdpSocket},os::fd::AsRawFd};
 use serde::Serialize;
 
 const REQUEST: i32=4_194_304;
-#[derive(Debug,Serialize,PartialEq,Eq)]
+#[derive(Clone,Debug,Serialize,PartialEq,Eq)]
 pub struct Arm {
     pub port:u16, pub requested:i32, pub readback:i32, pub overflow:i32,
     pub inode:u64, pub drops:u64, pub at:u64,
@@ -81,7 +81,7 @@ impl Socket {
         ensure!(readback==8_388_608 && overflow==1 && drops==0,"socket arm {arm:?}");
         Ok(Self{sock,ports,index,arm})
     }
-    pub fn finish(self)->Result<(u64,u64,u64)> {
+    pub fn finish(&self)->Result<(u64,u64,u64)> {
         ensure!(matches!(self.read()?,Read::Empty),"late socket input");
         let (inode,drops)=kernel(&self.sock)?;
         ensure!(inode==self.arm.inode && drops==0,"terminal socket drops or reuse");

@@ -52,8 +52,15 @@ struct State<const W:usize>{
     attempted:BTreeMap<String,u64>,
     n:u64,bytes:usize,slots:VecDeque<Slot<W>>,high:usize,peak:usize,
     loss:Option<Value>, closed:bool,
+    inhibit:Option<Arc<dyn Fn()+Send+Sync>>,
 }
 impl<const W:usize> State<W>{
+    fn lose(&mut self,at:Option<u64>,role:&str,why:&str){
+        // The shared decision precedes even constructing the first local
+        // failure row. No other producer can observe an intermediate state.
+        if let Some(f)=&self.inhibit{f();}
+        self.loss=Some(json!([self.n,at,role,why]));
+    }
     fn put(&mut self,tx:&mpsc::SyncSender<bool>,role:&str,cap:u64,mut row:Value){
         self.n+=1;
         let at=row["at"].as_u64();
@@ -62,7 +69,7 @@ impl<const W:usize> State<W>{
         *self.attempted.entry(kind.clone()).or_default()+=1;
         if self.loss.is_some(){return;}
         if self.closed || self.n>cap || at.is_none() || kind=="schema_error"{
-            self.loss=Some(json!([self.n,at,role,"quota or schema"]));return;
+            self.lose(at,role,"quota or schema");return;
         }
         row.as_object_mut().unwrap().remove("at");
         row.as_object_mut().unwrap().remove("kind");
@@ -72,17 +79,17 @@ impl<const W:usize> State<W>{
         // header, trailer and the reserved failure file even on a partial write.
         let bound=RESERVE as u64+2*W as u64*self.n.div_ceil(SHARD)+self.encoded+raw.len() as u64;
         if W!=WIDTH && bound>self.budget{
-            self.loss=Some(json!([self.n,at,role,"reservation"]));return;
+            self.lose(at,role,"reservation");return;
         }
         if raw.len()>W || self.encoded+raw.len() as u64>cap*WIDTH as u64{
-            self.loss=Some(json!([self.n,at,role,"width"]));return;
+            self.lose(at,role,"width");return;
         }
         let encoded=raw.len();
         let packed=if W==1792 {queue::frame(&entry)}else{None};
         let raw=packed.as_deref().filter(|v|v.len()<encoded).unwrap_or(&raw);
         let head=self.slots.back().map_or(0,|s|(W-s.len).min(raw.len()));
         if head<raw.len() && (self.slots.len()==QUEUE || tx.try_send(true).is_err()){
-            self.loss=Some(json!([self.n,at,role,"queue"]));return;
+            self.lose(at,role,"queue");return;
         }
         if head!=0 {
             let tail=self.slots.back_mut().unwrap();
@@ -173,8 +180,10 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             shards:0,n:0,first:0,last:0,counts:Default::default(),hash:H::default(),file:None};
         let (tx,rx)=mpsc::sync_channel::<bool>(QUEUE+1);
         let stop=tx.clone();
-        let state=Arc::new(Mutex::new(State::<W>{budget,slots:VecDeque::with_capacity(QUEUE),..State::default()}));
+        let inhibit=(W!=WIDTH).then(||on_loss.clone());
+        let state=Arc::new(Mutex::new(State::<W>{budget,inhibit,slots:VecDeque::with_capacity(QUEUE),..State::default()}));
         let s=state.clone();
+        let writer_loss=on_loss.clone();
         let sink:Sink=Arc::new(move|mut row|{
             let mut state=s.lock().unwrap();
             if W!=WIDTH {stamp_order(&mut row,web_transport::quinn::quinn::ConnectionStats::i2_order());}
@@ -187,10 +196,15 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             }
             let failed=clean && state.loss.is_some();
             drop(state);
-            if failed{on_loss();}
+            if W==WIDTH && failed{on_loss();}
         });
         let s=state.clone();
         let writer=thread::spawn(move||{
+            // A failed writer cannot wait for another producer to notice
+            // channel disconnection. Also cover unwinding before join.
+            struct Guard(Option<Arc<dyn Fn()+Send+Sync>>);
+            impl Drop for Guard{fn drop(&mut self){if let Some(f)=self.0.take(){f();}}}
+            let mut guard=Guard((W!=WIDTH).then_some(writer_loss));
             before_drain();
             let mut line=Vec::with_capacity(2*W);
             for more in rx{
@@ -208,6 +222,7 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             }
             if !line.is_empty(){return Err("partial record");}
             consumer.finish()?;
+            guard.0=None;
             Ok(consumer)
         });
         Ok(Self{stop,sink,state,writer,reserve,cap})
@@ -226,7 +241,12 @@ impl<H:Hash,const W:usize> Journal<H,W>{
         (s.peak,s.high,s.encoded,s.loss.is_some())
     }
     pub fn sink(&self)->Sink{self.sink.clone()}
-    pub fn seal(mut self,through:u64,balances:Value,status:&str)->Result<Value>{
+    pub fn seal(self,through:u64,balances:Value,status:&str)->Result<Value>{
+        self.seal_with(through,balances,status,|_|{})
+    }
+    /// Notify the owner after both syncs, including a fully framed failure
+    /// seal. No callback for incomplete bytes or an unproved directory sync.
+    pub fn seal_with(mut self,through:u64,balances:Value,status:&str,retained:impl FnOnce(&Value))->Result<Value>{
         let outstanding=Arc::strong_count(&self.sink)!=1;
         self.state.lock().unwrap().closed=true;
         drop(self.sink);
@@ -273,6 +293,7 @@ impl<H:Hash,const W:usize> Journal<H,W>{
             .and_then(|_|self.reserve.set_len(raw.len() as u64)).and_then(|_|self.reserve.sync_all())
             .map_err(|_|"seal")?;
         File::open(c.root).and_then(|d|d.sync_all()).map_err(|_|"directory")?;
+        retained(&seal);
         if W!=WIDTH && !matches!(status,"closed"|"reset"|"drain_stop"){return Err("failed I2 seal");}
         Ok(seal)
     }

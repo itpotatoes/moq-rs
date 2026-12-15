@@ -3,19 +3,22 @@
 //! shard `proxy.NNNN`) under the W4 proxy category ceiling. Fails closed and
 //! sticky on a full budget, a sequence break or an I/O error; never waits on
 //! a queue. A failure leaves `proxy.loss` for the guard and the audit.
+use crate::participant::decision::Trip;
+use std::sync::{Arc,mpsc};
 use crate::link::{operation_line, Journal, Op};
 use anyhow::{ensure, Context, Result};
 use std::{fs::{File, OpenOptions}, io::{BufWriter, Write}, os::unix::fs::OpenOptionsExt, path::{Path, PathBuf}};
 
 /// W4 `storage.LIMITS["proxy"]` (64 MiB), the proxy's whole retained category.
 pub const BUDGET: u64 = 64 << 20;
-/// Kept back from the rows for the final socket record (`proxy/finish`).
-pub const RESERVE: u64 = 65_536;
+/// Space for capture, facts, markers and allocation rounding on up to 32 shards.
+pub const RESERVE: u64 = 256 << 10;
 const SHARD: u64 = 65_536;
 
 pub struct Writer {
     dir: PathBuf, loss: PathBuf, file: Option<BufWriter<File>>, rows: u64, bytes: u64, budget: u64,
     failed: bool, shards: u64,
+    fallback: Option<File>, marker:Option<File>, trip:Option<Arc<Trip>>,
     /// Rows written per W6 class (data, other), and rows known durable on disk.
     written: [usize; 2], durable: [usize; 2],
 }
@@ -31,7 +34,7 @@ impl Writer {
         ensure!(budget <= BUDGET && budget > RESERVE, "proxy budget");
         std::fs::create_dir(dir).context("proxy journal directory")?;
         Ok(Self { dir: dir.into(), loss: loss.into(), file: None, rows: 0, bytes: 0, budget: budget - RESERVE,
-            failed: false, shards: 0, written: [0; 2], durable: [0; 2] })
+            failed: false, shards: 0, fallback:None, marker:None, trip:None, written: [0; 2], durable: [0; 2] })
     }
 
     /// An auxiliary file of the category (e.g. `settings`), counted in the budget.
@@ -42,15 +45,6 @@ impl Writer {
         f.write_all(data)?;
         f.sync_all()?;
         self.bytes += data.len() as u64;
-        Ok(())
-    }
-
-    /// The final socket record, within the reserve kept at open.
-    pub fn finish_record(dir: &Path, raw: &[u8]) -> Result<()> {
-        ensure!(raw.len() as u64 <= RESERVE, "proxy finish record");
-        let mut f = OpenOptions::new().write(true).create_new(true).mode(0o600).open(dir.join("finish"))?;
-        f.write_all(raw)?;
-        f.sync_all()?;
         Ok(())
     }
 
@@ -84,10 +78,11 @@ impl Writer {
     pub fn emit(&mut self, seq: usize, op: Op) -> Result<()> {
         let r = self.write(seq, &op);
         if r.is_err() && !self.failed {
+            if let Some(t)=&self.trip {t.trigger();}
             self.failed = true;
             // Keep the persisted prefix on disk as failed evidence.
             if self.sync().is_err() { self.durable = self.durable.min(self.written); }
-            let _ = File::create_new(&self.loss);
+            self.marker=File::create_new(&self.loss).ok();
         }
         r
     }
@@ -101,16 +96,23 @@ impl Writer {
             && self.written == journal.persisted;
         if !intact {
             // Persisted means durable: what the last successful sync covered.
-            let durable = if synced.is_ok() { journal.persisted } else { self.durable };
+            if let Some(t)=&self.trip {t.trigger();}
+            let durable = self.durable;
             let lost = Journal { attempted: journal.attempted, persisted: durable };
             let raw = lost.loss_seal(run, through)?.context("proxy journal loss without a lost row")?;
             let marked = (|| -> Result<()> {
-                let mut f = OpenOptions::new().create(true).append(true).open(&self.loss)?;
+                let mut f=match self.marker.take(){Some(f)=>f,None=>File::create_new(&self.loss)?};
                 f.write_all(&raw)?;
                 f.sync_all()?;
+                File::open(self.loss.parent().context("loss directory")?)?.sync_all()?;
                 Ok(())
             })();
-            if let Err(e) = &marked { eprintln!("proxy loss seal unwritten ({e:#}): {}", String::from_utf8_lossy(&raw)); }
+            if let Err(e) = marked {
+                // Exactly one PIPE_BUF-bounded nonblocking write. The guard
+                // owns the independent reserve and syncs it after receiving.
+                let pipe=self.fallback.as_mut().context("no proxy loss drain")?;
+                ensure!(raw.len()<=512 && pipe.write(&raw)?==raw.len(),"loss scope unproved: {e:#}");
+            }
             synced?;
             anyhow::bail!("proxy journal loss");
         }
@@ -119,10 +121,126 @@ impl Writer {
     }
 }
 
+/// Service enqueues complete operations only. The consumer owns encoding,
+/// file rotation, buffered writes and sync. No media callback flushes a shard.
+pub struct Ordered {
+    tx:mpsc::SyncSender<(usize,Op)>,
+    worker:std::thread::JoinHandle<Writer>,
+    trip:Arc<Trip>,
+}
+impl Ordered {
+    // Each 1792-byte W4 slot covers seven complete W6 operations. Queue
+    // values inline (no packet body) and charge the full wire bound even
+    // though the in-memory representation is smaller.
+    const CAPACITY:usize=32768*(1792/256);
+    const SIZE_CHECK:()=assert!(std::mem::size_of::<(usize,Op)>()<=128);
+    pub fn start(writer:Writer,trip:Arc<Trip>,fallback:Option<File>)->Result<Self>{
+        let ()=Self::SIZE_CHECK;
+        Self::spawn(writer,trip,fallback,Self::CAPACITY,||{})
+    }
+    pub(crate) fn spawn(mut writer:Writer,trip:Arc<Trip>,fallback:Option<File>,slots:usize,
+        before:impl FnOnce()+Send+'static)->Result<Self>{
+        let (tx,rx)=mpsc::sync_channel(slots);
+        writer.trip=Some(trip.clone());
+        writer.fallback=fallback;
+        let worker=std::thread::Builder::new().name("proxy-journal".into()).spawn(move||{
+            before();
+            for (seq,op) in rx{
+                if writer.emit(seq,op).is_err(){break;}
+            }
+            writer
+        })?;
+        Ok(Self{tx,worker,trip})
+    }
+    pub fn emit(&self,seq:usize,op:Op)->Result<()>{
+        if self.trip.failed() || self.tx.try_send((seq,op)).is_err(){
+            self.trip.trigger();
+            anyhow::bail!("proxy queue or writer loss");
+        }
+        Ok(())
+    }
+    pub fn seal(self,j:&Journal,run:u64,through:u64)->Result<(u64,u64,u64)>{
+        drop(self.tx);
+        let w=self.worker.join().map_err(|_|{
+            self.trip.trigger();
+            anyhow::anyhow!("proxy writer panic")
+        })?;
+        w.seal(j,run,through)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn w8_b06_double_loss(){
+        use std::io::Read;
+        let d=tmp();
+        let (mut reader,writer)=std::io::pipe().unwrap();
+        let mut w=Writer::open(&d.join("proxy"),&d.join("proxy.loss"),BUDGET).unwrap();
+        w.fallback=Some(File::from(std::os::fd::OwnedFd::from(writer)));
+        w.emit(1,Op::Done(1,2)).unwrap();
+        let (file,buf)=w.file.take().unwrap().into_parts();
+        drop(file);
+        let mut f=BufWriter::new(File::open(d.join("proxy/proxy.0000")).unwrap());
+        f.write_all(&buf.unwrap()).unwrap();
+        w.file=Some(f);
+        std::fs::create_dir(d.join("proxy.loss")).unwrap();
+        assert!(w.seal(&Journal{attempted:[0,1],persisted:[0,1]},4,11).is_err());
+
+        let mut raw=Vec::new();
+        reader.read_to_end(&mut raw).unwrap();
+        assert!(!raw.is_empty(),"loss scope only on stderr");
+        crate::participant::golden("proxy.loss",&raw);
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&raw).unwrap(),
+            serde_json::json!(["mv.i2.loss.1","0000000000000004","proxy",11,[0,1],[0,0],1,1]));
+    }
+    #[test]
+    fn w8_b07_planned_burst(){
+        // i2.capture.burst.census("proxy", 1792). Freeze the consumer
+        // before its first operation, then drain the ordered prefix.
+        let n=2*16384*5+32;
+        let d=tmp();
+        crate::participant::decision::init(&d);
+        let gate=crate::participant::decision::Decision::open(&d,"0000000000000004").unwrap();
+        let trip=Arc::new(Trip::new(gate,"proxy",||11));
+        let w=Writer::open(&d.join("proxy"),&d.join("proxy.loss"),BUDGET).unwrap();
+        let (tx,rx)=mpsc::channel();
+        let worker=Ordered::spawn(w,trip.clone(),None,Ordered::CAPACITY,move||{
+            let _=rx.recv_timeout(std::time::Duration::from_secs(10));
+        }).unwrap();
+        let mut admitted=0;
+        for i in 1..=n{
+            if worker.emit(i,Op::Interrupt(i as u64,i as u64)).is_err(){break;}
+            admitted+=1;
+        }
+        tx.send(()).unwrap();
+        let sealed=worker.seal(&Journal{attempted:[0,n],persisted:[0,admitted]},4,n as u64);
+        assert_eq!(admitted,n,"bounded proxy burst");
+        assert!(!trip.failed());
+        assert_eq!(sealed.unwrap().2,3);
+        assert!(Ordered::CAPACITY*256<=32768*1792);
+    }
+    #[test]
+    fn w8_b07_stalled_writer(){
+        let d=tmp();
+        crate::participant::decision::init(&d);
+        let gate=crate::participant::decision::Decision::open(&d,"0000000000000004").unwrap();
+        let trip=Arc::new(Trip::new(gate,"proxy",||11));
+        let w=Writer::open(&d.join("proxy"),&d.join("proxy.loss"),BUDGET).unwrap();
+        let (tx,rx)=mpsc::channel();
+        let worker=Ordered::spawn(w,trip.clone(),None,1,move||{
+            rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+        }).unwrap();
+        worker.emit(1,Op::Done(1,2)).unwrap();
+        assert!(worker.emit(2,Op::Done(2,3)).is_err() && trip.failed());
+        tx.send(()).unwrap();
+        assert!(worker.seal(&Journal{attempted:[0,2],persisted:[0,1]},4,11).is_err());
+        let raw=std::fs::read(d.join("proxy.loss")).unwrap();
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&raw).unwrap(),
+            serde_json::json!(["mv.i2.loss.1","0000000000000004","proxy",11,[0,2],[0,1],2,1]));
+    }
     fn tmp() -> PathBuf {
         let d = std::env::temp_dir().join(format!("w8-pj-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&d).unwrap();
@@ -210,10 +328,10 @@ mod tests {
         w.emit(1, row).unwrap();
         let (rows, bytes, shards) = w.seal(&Journal { attempted: [0, 1], persisted: [0, 1] }, 4, 11).unwrap();
         assert_eq!((rows, bytes, shards), (1, size + 2, 1));
-        assert!(Writer::finish_record(&d.join("proxy"), &vec![b'x'; RESERVE as usize + 1]).is_err(), "final record over the reserve");
-        Writer::finish_record(&d.join("proxy"), &vec![b'x'; RESERVE as usize]).unwrap();
+        assert!(!d.join("proxy/finish").exists());
+        assert!(RESERVE >= (32 + 1) * 4096 + 65536, "rounding and metadata allowance");
         let total = std::fs::read_dir(d.join("proxy")).unwrap().map(|f| f.unwrap().metadata().unwrap().len()).sum::<u64>();
-        assert!(total <= RESERVE + size + 2, "category {total} B");
+        assert!(total == size + 2, "category {total} B");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

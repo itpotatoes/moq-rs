@@ -403,6 +403,20 @@ impl Owner{
         Ok(())
     }
     pub fn active(&self)->usize{self.ledger.lock().unwrap().len()}
+    /// I2 pre-release cancellation. A failed handshake is allowed here,
+    /// but a detached task or panic cannot support an ordinary close.
+    pub async fn cancel_setup(mut self)->Result<()>{
+        self.tasks.abort_all();
+        let mut panic=false;
+        while let Some(join)=self.tasks.join_next().await{
+            if let Err(e)=join{panic|=e.is_panic();}
+        }
+        self.leases.clear();
+        (self.sink)(json!({"kind":"setup_join","active":self.active(),"leases":self.leases.len(),
+            "panic":panic,"at":(self.clock)()}));
+        if panic || self.active()!=0{return Err("partial setup join");}
+        Ok(())
+    }
     pub async fn shutdown(mut self,deadline:u64)->Result<()>{
         let budget=Duration::from_micros(deadline.saturating_sub((self.clock)()));
         let mut panicked=false;

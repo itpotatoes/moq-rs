@@ -12,6 +12,7 @@ use std::future::Future;
 use bytes::Bytes;
 use controller::{ViewerWire,Viewer,Setup,Barrier,TickDriver};
 mod data;
+mod coverage;
 #[cfg(test)] mod tests;
 
 /// There is deliberately no constructor or grant in the common packages.
@@ -21,29 +22,46 @@ pub trait Reservations {
     fn extend_native(&mut self,role:&str,bytes:u64)->Result<()>;
 }
 pub struct JournalOwner {
+    trip:Option<Arc<crate::release::decision::Trip>>,
     journal:I2Journal<I1Hash>,role:&'static str,lost:Arc<AtomicBool>,
 }
 impl JournalOwner {
     pub fn open(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations)->Result<Self>{
+        Self::create(root,run,role,budget,charges,None)
+    }
+    pub fn bound(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations,clock:fn()->u64)->Result<Self>{
+        use crate::release::decision::{Decision,Trip};
+        let gate=Decision::open(root.parent().context("attempt")?,&format!("{run:016x}"))?;
+        gate.healthy(false)?;
+        Self::create(root,run,role,budget,charges,Some(Arc::new(Trip::new(gate,role,clock))))
+    }
+    fn create(root:&Path,run:u64,role:&'static str,budget:u64,charges:&mut impl Reservations,
+        trip:Option<Arc<crate::release::decision::Trip>>)->Result<Self>{
         charges.reserve_native(role,budget)?;
+        let decision=trip.clone();
         let lost=Arc::new(AtomicBool::new(false));
         let stop=lost.clone();
         let journal=checked(I2Journal::<I1Hash>::start_i2(root,run,role,budget,Arc::new(move||{
+            if let Some(t)=&decision{t.trigger();}
             stop.store(true,Ordering::Release);
         })))?;
-        Ok(Self{journal,role,lost})
+        Ok(Self{journal,role,lost,trip})
     }
     pub fn extend(&self,new_budget:u64,charges:&mut impl Reservations)->Result<()>{
         charges.extend_native(self.role,new_budget)?;
         checked(self.journal.extend_i2(new_budget))
     }
     pub fn sink(&self)->Sink{self.journal.sink()}
-    pub fn lost(&self)->bool{self.lost.load(Ordering::Acquire)}
+    pub fn trip(&self){if let Some(t)=&self.trip{t.trigger();}}
+    pub fn lost(&self)->bool{self.lost.load(Ordering::Acquire)||self.trip.as_ref().is_some_and(|t|t.failed())}
     pub fn watermark(&self)->(usize,usize,u64,bool){self.journal.watermark()}
     pub fn seal(self,through:u64,balances:Value,status:&str)->Result<Value>{
+        self.seal_with(through,balances,status,|_|{})
+    }
+    pub fn seal_with(self,through:u64,balances:Value,status:&str,retained:impl FnOnce(&Value))->Result<Value>{
         let watermark=self.journal.watermark();
         let ok=!watermark.3 && !self.lost();
-        let seal=checked(self.journal.seal(through,balances,if ok{status}else{"failed"}))?;
+        let seal=checked(self.journal.seal_with(through,balances,if ok{status}else{"failed"},retained))?;
         ensure!(ok && seal["lost"]==0 && seal["status"]==status &&
             seal["bytes_high"]==watermark.0 && seal["high"]==watermark.1 &&
             seal["encoded_B"]==watermark.2,"unsettled native journal");
@@ -133,6 +151,7 @@ struct Leg {
     leases:Vec<Subscribe>, monitor:Monitor,dynamic:bool,
 }
 pub struct Role {
+    prefix:Option<Arc<Mutex<coverage::Prefix>>>,
     plan:Arc<d::Plan>,start:Option<Start>,role:&'static str,observer:Arc<Observer>,
     sink:d::Sink,owner:Owner,legs:Vec<Leg>,permits:Vec<sub::TaskPermit>,made:Arc<Made>,
     hub:Option<Arc<Mutex<d::Fanout>>>,outputs:Arc<Mutex<BTreeMap<u8,Output>>>,
@@ -168,6 +187,8 @@ impl Role {
             if let Some(v)=viewer(role)?{ensure!(config["report_id"]==checked(plan.setup(v))?.1,"report request");}
             else{ensure!(fixture!=Pressure,"pressure source");}
         }
+        let prefix=(role=="relay" && matches!(arm,Some(Arm::Relay|Arm::Fresh))).then(||Arc::new(Mutex::new(coverage::Prefix::default())));
+        let sink=match &prefix{Some(p)=>coverage::Prefix::wrap(p.clone(),plan.t0,sink),None=>sink};
         let observer=Observer::new(run,clock,sink.clone());
         let made=Arc::<Made>::default();let capture:d::Sink=Arc::new(Capture{clock,role:role.into(),emit:sink.clone(),records:0.into(),order:0.into(),made:made.clone()});
         let hub=if role=="relay" && fixture!=Pressure{
@@ -175,7 +196,7 @@ impl Role {
         }else{None};
         ensure!(barrier.is_some()==(fixture==LifeB && matches!(role,"shared"|"relay")),"B channel");
         let barrier=barrier.map(|s|Barrier::new(plan.clone(),capture.clone(),s).map(Arc::new)).transpose()?;
-        Ok(Self{plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,made,
+        Ok(Self{prefix,plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,made,
             legs:vec![],permits:vec![],outputs:Default::default(),source:None,state:None,barrier,
             namespace:None,incoming:None,children:Default::default()})
     }
@@ -241,7 +262,7 @@ impl Role {
     pub fn arm_interlock(&self,dir:&Path,generation:u64)->Result<()>{
         let expected=if self.role=="relay" && self.hub.is_some(){4}else{1};
         ensure!(self.legs.len()==expected && self.legs.iter().all(|s|s.link.live()&&!s.io.is_finished()),"setup inventory");
-        for s in &self.legs{s.link.arm_release(dir,generation)?;}
+        for s in &self.legs{s.link.arm_release_i2(dir,generation)?;}
         Ok(())
     }
 
@@ -265,7 +286,16 @@ impl Role {
                     for _ in 0..3{self.permits.push(l.task_permit("anchor")?);}
                 }
                 let driver=(tier==0).then(||TickDriver::new(&hub.lock().unwrap()));
-                self.spawn(&l,"upload",data::upload(l.clone(),rx,hub.clone(),driver,self.outputs.clone(),self.sink.clone(),tier))?;
+                let upload=data::upload(l.clone(),rx,hub.clone(),driver,self.outputs.clone(),self.sink.clone(),tier);
+                if tier==0 && self.prefix.is_some(){
+                    let input=l.clone();
+                    l.event(json!({"kind":"AnchorReader","active":true}));
+                    self.spawn(&l,"upload",async move{
+                        let result=upload.await;
+                        input.event(json!({"kind":"AnchorReader","active":false}));
+                        result
+                    })?;
+                }else{self.spawn(&l,"upload",upload)?;}
             }else{
                 self.spawn(&l,"attest",fanout::attest(l.clone(),rx,Arc::new(self.plan.table().clone()),
                     self.plan.t0,self.plan.count()))?;
@@ -366,7 +396,22 @@ impl Role {
     }
     async fn production(&mut self,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
-        media::CHILDREN.scope(self.children.clone(),self.run_producers(masks,covered)).await
+        let result=media::CHILDREN.scope(self.children.clone(),self.run_producers(masks,covered)).await;
+        self.schedule_close(result.is_ok());
+        result
+    }
+
+    fn schedule_close(&self,ok:bool){
+        // The loop return is independent of both the last Generation and
+        // the later transport shutdown. W5 checks each scheduled index.
+        let horizon=self.plan.due(self.plan.count());
+        let mut indices=self.made.indices.lock().unwrap().clone();
+        let scopes:&[&str]=if self.hub.is_some(){&[]}
+            else if self.role.starts_with('v'){&["report"]}else{&["picture","tick"]};
+        for name in scopes{indices.entry(name.to_string()).or_insert(Some(0));}
+        self.sink.record(self.sink.now(),json!({"kind":"ScheduleClose","version":"mv.i2.schedule.1",
+            "slot_id":self.plan.slot,"t0_us":self.plan.t0,"horizon_us":horizon,"indices":indices,
+            "reason":if ok{"returned"}else{"error"}}));
     }
     async fn run_producers(&mut self,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
@@ -391,6 +436,32 @@ impl Role {
             let b=self.barrier.take().map(|b|Arc::try_unwrap(b).map_err(|_|anyhow!("shared barrier"))).transpose()?;
             controller::source(p,self.sink.clone(),self.source.clone().context("producer")?,b).await
         }
+    }
+
+    pub fn weak_links(&self)->Vec<std::sync::Weak<Link>>{
+        self.legs.iter().map(|s|Arc::downgrade(&s.link)).collect()
+    }
+
+    pub async fn cancel_setup(mut self)->Result<()>{
+        // Nothing was released. Abort the partial setup tree, then wait for
+        // the IO and monitor handles which are outside the task owner.
+        let mut result=Ok(());
+        for s in &self.legs {
+            s.io.abort();
+            s.monitor.1.abort();
+        }
+        retain(&mut result,checked(self.owner.cancel_setup().await));
+        for s in self.legs{
+            for lease in s.leases{
+                s.link.event(json!({"kind":"lease","id":lease.id,"add":false}));
+                drop(lease);
+            }
+            for joined in [s.io.await,s.monitor.1.await]{
+                if let Err(e)=joined{if !e.is_cancelled(){retain(&mut result,Err(e.into()));}}
+            }
+        }
+        self.permits.clear();
+        result
     }
 
     pub async fn finish(mut self,close_after:impl Future<Output=()>)->Result<()>{
@@ -474,9 +545,20 @@ impl Endpoint{
         let (endpoint,socket)=network::endpoint_i2(&p,fd,cert,&sink)?;
         Ok((Self{socket,sink,role:p.role,expected:p.peers.len().max(1)},endpoint))
     }
+    pub fn cancelled(self,sessions:usize,sink:&Sink)->Result<()>{
+        network::after_runtime(sessions,sink)?;
+        ensure!(Arc::strong_count(&self.socket)==1,"live setup socket");
+        let f=self.socket.cutoff()?;
+        network::record(&f,"final",sink);
+        ensure!(f.stopped && !f.overflow && f.errors==0 && f.truncated==0 &&
+            f.drops==self.socket.start().drops,"setup socket loss");
+        Ok(())
+    }
     pub fn cut(&self)->Fence{self.socket.snapshot()}
     pub fn after_runtime(self,cut:Fence,deadline:u64,dir:&Path)->Result<()>{
-        let mut status=network::after_runtime(self.expected,&self.sink);
+        network::after_runtime(self.expected,&self.sink)?;
+        ensure!(Arc::strong_count(&self.socket)==1,"live socket reference");
+        let mut status=Ok(());
         settle_attempt(&mut status,&self.socket,cut,&self.role,&self.sink,deadline,dir);
         status
     }
@@ -487,10 +569,17 @@ impl Endpoint{
 // Read-only; no policy, gate, schedule or media behaviour changes.
 /// Generation records seen by this role's capture: count and last generation time.
 #[derive(Default)]
-pub struct Made{count:AtomicU64,last:AtomicU64}
+pub struct Made{count:AtomicU64,last:AtomicU64,indices:Mutex<BTreeMap<String,Option<u64>>>}
 impl Made{
     fn note(&self,row:&Value,at:u64){
-        if row["kind"]=="Generation"{self.count.fetch_add(1,Ordering::AcqRel);self.last.fetch_max(at,Ordering::AcqRel);}
+        if row["kind"]=="Generation"{
+            let key=&row["schedule"]["key"];
+            let mut indices=self.indices.lock().unwrap();
+            let n=indices.entry(key["media"].as_str().unwrap_or("").into()).or_insert(Some(0));
+            *n=n.filter(|v|Some(*v)==key["index"].as_u64()).map(|v|v+1);
+            self.count.fetch_add(1,Ordering::AcqRel);
+            self.last.fetch_max(at,Ordering::AcqRel);
+        }
     }
 }
 pub use crate::release::{Readback,Unready};
