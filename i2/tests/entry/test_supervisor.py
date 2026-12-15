@@ -268,5 +268,19 @@ class Projection(unittest.TestCase):
                                             str(d.watchdog)])
 
 
+
+class Launch(unittest.TestCase):
+    run_attempt = Attempts.run_attempt
+
+    def test_spawn_after_b(self):
+        directory, att, d, audit, end = self.run_attempt()
+        rows = journal(directory)
+        begin = next(r for r in rows if r[2] == "begin")
+        spawns = [r[1] for r in rows if r[2] == "spawn"]
+        self.assertTrue(begin[1] < d.B)
+        self.assertTrue(len(spawns) == 5 and all(d.B <= t for t in spawns))
+        self.assertEqual(audit.facts.entry, "yes")
+
+
 if __name__ == "__main__":
     unittest.main()

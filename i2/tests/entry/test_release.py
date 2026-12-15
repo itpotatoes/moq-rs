@@ -362,5 +362,21 @@ class Loss(Base):
         self.lock.withhold()
 
 
+
+class EarlySpawn(Base):
+    journal, guard, withheld = Audit.journal, Audit.guard, Audit.withheld
+
+    def test_spawn_before_b(self):
+        self.withheld(missing=("v2",))
+        self.log.put(B-1, "spawn", "launcher", role="relay", pid=999, start=1, argv="0"*64)
+        self.journal("readiness", roles=("shared", "v0", "v1", "v2"))
+        self.log.put(self.d.ready+60, "exit", "launcher", role="relay", pid=999, start=1, status=0, cpu_us=1, rss_B=1)
+        self.log.close(self.d.ready+100, {"children": 0})
+        self.guard()
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertIn(("launcher", B-1, "fault", "child identity"), audit.issues.rows)
+        self.assertFalse(audit.facts.retry_evidence)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -55,7 +55,7 @@ def reconstruct(lock, series_root):
         try:
             if kind == "spawn":
                 role = data["role"]
-                if role not in roles or role in spawned or role in failed or at > d.ready:
+                if role not in roles or role in spawned or role in failed or not d.B <= at <= d.ready:
                     issues.add("launcher", at, "fault", "child identity")
                 spawned[role] = (integer(data["pid"], 1), integer(data["start"]), at)
             elif kind == "spawn_failed":

@@ -86,7 +86,7 @@ class Launcher:
         require(self.log.put(self.clock(), kind, "launcher", **fields), "launcher recorder loss")
 
     def spawn(self, role):
-        require(role not in self.children and self.clock() < self.d.ready, "setup")
+        require(role not in self.children and self.d.B <= self.clock() < self.d.ready, "setup")
         fd = self.prepared.role_fd(role)
         tls = self.material() if role == "relay" else -1
         try:
@@ -211,6 +211,7 @@ class Launcher:
         self.put("begin", B=self.d.B, t0=self.d.t0, manifest=self.prepared.attempt.manifest_sha256,
                  slot=self.ctx.slot.stable_id, number=self.prepared.attempt.number)
         try:
+            self.until(self.d.B)            # B is fixed before spawn; no participant starts earlier
             for role, marker in order(self.ctx.slot):
                 self.spawn(role)
                 if marker:
