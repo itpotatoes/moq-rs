@@ -127,14 +127,14 @@ class Attempts(unittest.TestCase):
             {"v1": {"stall": True}, "v2": {"stall": True, "ignore_term": True, "no_watchdog": True},
              "relay": {"orphan": True}})
         rows = journal(directory)
-        own = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v1")
+        own = next((r for r in rows if r[2] == "exit" and r[4]["role"] == "v1"), [0, 0, 0, 0, {"status": None}])
         self.assertEqual(own[4]["status"], -int(signal.SIGALRM))
         self.assertTrue(own[1] >= d.watchdog)
         signals = [(r[1], r[4]["sig"]) for r in rows if r[2] == "signal" and r[4]["role"] == "v2"]
         self.assertEqual([sig for _, sig in signals], [int(signal.SIGTERM), int(signal.SIGKILL)])
         self.assertTrue(d.watchdog <= signals[0][0] < d.stop)
         self.assertTrue(d.stop <= signals[1][0] < d.reap)
-        exit_ = next(r for r in rows if r[2] == "exit" and r[4]["role"] == "v2")
+        exit_ = next((r for r in rows if r[2] == "exit" and r[4]["role"] == "v2"), [0, 0, 0, 0, {"status": None}])
         self.assertEqual(exit_[4]["status"], -9)
         self.assertEqual(audit.facts.entry, "yes")
         self.assertFalse(end["clean"])
