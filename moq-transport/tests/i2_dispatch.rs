@@ -347,12 +347,12 @@ fn late_join_shadow_and_unknown(){
                     assert_eq!(s.intent(i).unwrap().decision.unwrap().at_us,due(i)+a+delay);
                 }
             }
-            let (rows,joins)=(rig.clock.rows("Intent"),rig.clock.rows("Join"));
-            let decided:Vec<_>=joins.iter().filter(|x|x["picture"]==i).map(|x|!x["decision_or_catalogue"].is_null()).collect();
-            assert_eq!((rows.len(),decided),(3,vec![a+delay<=150000;3]));
-            for row in rows{
-                assert_eq!((row["shadow_only"].as_bool(),row["executed"].as_bool()),(Some(a>150000),Some(a+delay<=150000)));
-            }
+            let (timely,commit)=(a+delay<=150000,if a>150000{Value::Null}else{json!(due(i)+a+delay)});
+            assert_eq!(rig.clock.rows("Intent").len(),3);
+            for v in 0..3{
+                let (joins,intents)=settled(&rig,v,i);
+                assert_eq!(joins,[json!([if timely{"activated"}else{"missed_J"},j,due(i)+a+delay])]);
+                assert_eq!(intents,[json!([a>150000,timely,commit])]);}
         }
         let rig=Rig::new(arm);
         rig.clock.at(T+150001);
@@ -1317,4 +1317,15 @@ fn fifo_one_microsecond_late_is_excluded(){
     for i in 0..=3{
         assert_eq!(viewer.decision(i,&Names::new(),|_,_|Ok(())).unwrap().winner,None);
     }
+}
+
+/// One viewer's final joins of picture i as [state, bound, join time] and its
+/// Intent rows as [shadow_only, executed, decision commit]. Pending joins are
+/// not final. Values stay JSON so a missing field fails the caller's assertion.
+fn settled(rig:&Rig,v:u8,i:usize)->(Vec<Value>,Vec<Value>){
+    let joins=rig.clock.rows("Join").into_iter().filter(|x|x["viewer"]==v && x["picture"]==i && x["state"]!="pending")
+        .map(|x|json!([x["state"],x["bound_us"],x["order"]["at_us"]])).collect();
+    let intents=rig.clock.rows("Intent").into_iter().filter(|x|x["version"]["viewer"]==v && x["version"]["picture"]==i)
+        .map(|x|json!([x["shadow_only"],x["executed"],x["decision"]["at_us"]])).collect();
+    (joins,intents)
 }

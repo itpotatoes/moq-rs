@@ -14,8 +14,8 @@ from i2.tests.link import fixtures as f
 
 class Bridge(TestCase):
     def test_caps(self):
-        self.assertEqual(Caps(), Caps(134217728, 1610612736, 536870912, 268435456))
-        self.assertEqual(Remaining().bound(Caps()), 309237645312)
+        self.assertEqual(Caps(), Caps(134217728, 1610612736, 536870912, 268435456)); self.assertEqual(Remaining().bound(Caps()), 309237645312)
+        for over in (dict(setup=134217729), dict(media=1610612737), dict(suite=536870913), dict(common=268435457)): self.assertRaises(ValueError, Caps, **over)
 
     def test_carrier(self):
         sockets, cuts = self.carriers()

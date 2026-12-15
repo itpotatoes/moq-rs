@@ -15,11 +15,11 @@ def approval(cursor, state, n):
 
 
 def result(reservation, entry="yes", verdict="CLEAN", action="advance", treatment="verified",
-           permitted=True, **changes):
+           permitted=True, l1="NA", **changes):
     p, ctx = reservation.permission, reservation.context
     attempt = c.Attempt(ctx.slot, p.number, ctx.run, digest(encode(ctx.run)))
     scope = c.Scope(None, None, None, None, None, ("slot",), True, None)
-    d = c.Disposition(scope, (), entry, treatment, "NA", (), (), (), verdict, verdict, action, permitted)
+    d = c.Disposition(scope, (), entry, treatment, l1, (), (), (), verdict, verdict, action, permitted)
     if changes.get("protocol_terminal"):
         d = replace(d, checks=(changes["protocol_terminal"],))
     setup = entry == "no"
@@ -157,15 +157,15 @@ class CursorTests(unittest.TestCase):
                 ("early_terminal", 0, True, "OUTCOME", 18_499_999, "inconsistent_release"),
                 ("unproved", 0, True, "OUTCOME", 18_500_000, "inconsistent_release"),
                 ("terminal", 0, True, "OUTCOME", 18_500_000, None), ("clock", 0, True, "OUTCOME", -1, "result_clock"),
-                ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"),
-                ("full", 14_000_000, False, "CLEAN", 34_000_000, None),
+                ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"), ("full", 14_000_000, False, "CLEAN", 34_000_000, None),
                 ("conflict", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
-                ("conflict_terminal", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
+                ("received_terminal", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),  # valid L1 receipt vs zero production
+                ("unexplained", 14_000_000, True, "OUTCOME", 45_000_000, "inconsistent_release"),  # Q10: no recorded terminal
                 ("clean", 0, True, "CLEAN", 45_000_000, "inconsistent_release")):
             with self.subTest(label=label):
                 state = self.settle_case(label, lambda t: result(t, verdict=verdict, actual_media_us=duration,
                     protocol_terminal=c.Ref("terminal", 1) if label.endswith("terminal") else None,
-                    zero_production=zero, finished_us=t.permission.launch_us+elapsed))
+                    zero_production=zero, l1="valid" if label.startswith("received") else "NA", finished_us=t.permission.launch_us+elapsed))
                 self.assertEqual(state.stopped, stopped)
                 self.assertEqual(state.index, int(stopped is None))
 
