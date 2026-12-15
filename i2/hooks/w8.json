@@ -4412,6 +4412,168 @@
    "failure_reason": "assertion `left == right` failed: foreign_revoke: Ok(())"
   },
   {
+   "id": "w8rs_unlive_record",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "            Ok(Some(_)) => Ok(None),",
+   "after": "            Ok(Some(_)) => Err(anyhow::anyhow!(\"record ignored\")),",
+   "assertion": "release::tests::unlive_before_ready",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "treat a session revoked before ready, with its record, as a defect",
+   "line": 167,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::unlive_before_ready",
+    "input_or_action": "treat a session revoked before ready, with its record, as a defect",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1082:17",
+   "failure_reason": "revoked before ready is an ordinary late participant: Err(defect"
+  },
+  {
+   "id": "w8rs_unlive_no_record",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "            Ok(None) => Err(e.context(\"binding not live without a recorded revocation\")),",
+   "after": "            Ok(None) => { let _ = e; Ok(None) }",
+   "assertion": "release::tests::unlive_before_ready",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "treat an unlive binding without a revocation record as an ordinary late participant",
+   "line": 168,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::unlive_before_ready",
+    "input_or_action": "treat an unlive binding without a revocation record as an ordinary late participant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1085:17",
+   "failure_reason": "unlive without a record sealed as ordinary"
+  },
+  {
+   "id": "w8rs_ready_published",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(!self.exists(\"release.json\")? && !self.exists(\"release.staged\")?, \"publication before ready\");",
+   "after": "ensure!(true, \"publication before ready\");",
+   "assertion": "release::tests::ready_ordinary_and_defects",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ready after a publication that could not name it",
+   "line": 295,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::ready_ordinary_and_defects",
+    "input_or_action": "ready after a publication that could not name it",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1032:22",
+   "failure_reason": "ready defect accepted for published"
+  },
+  {
+   "id": "w8rs_ready_late",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "            if self.exists(\"withheld\")? || self.exists(&format!(\"{}.revoked\", self.role))? { return Ok(None); }",
+   "after": "            if false { return Ok(None); }",
+   "assertion": "release::tests::ready_ordinary_and_defects",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ready beside a withholding or this role's revocation",
+   "line": 302,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::ready_ordinary_and_defects",
+    "input_or_action": "ready beside a withholding or this role's revocation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1031:43",
+   "failure_reason": "assertion `left == right` failed: ordinary late for withheld"
+  },
+  {
+   "id": "w8rs_start_replaced",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(canonical(&raw)?[\"id\"] == grant.release(), \"release replaced\");",
+   "after": "ensure!(true, \"release replaced\");",
+   "assertion": "release::tests::start_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "produce after the publication was replaced (F2)",
+   "line": 410,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::start_refusals",
+    "input_or_action": "produce after the publication was replaced (F2)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1064:13",
+   "failure_reason": "production start for replaced: Ok(Go)"
+  },
+  {
+   "id": "w8rs_start_readback_err",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "                Err(Unready::Unlive(e) | Unready::Defect(e)) => Err(e.context(\"binding not live at production start\")),",
+   "after": "                Err(_) => Ok(Start::Go),",
+   "assertion": "release::tests::start_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "produce after a failed live readback at production start (F2)",
+   "line": 420,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::start_refusals",
+    "input_or_action": "produce after a failed live readback at production start (F2)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1064:13",
+   "failure_reason": "production start for unlive: Ok(Go)"
+  },
+  {
    "id": "w8rs_glue_route",
    "path": "skew-moq-spike/src/bin/i1_role/main.rs",
    "before": "args.get(1).is_some_and(|a|a==\"--i2\").then(",
@@ -5382,6 +5544,114 @@
    },
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:577:9",
    "failure_reason": "forwarded after a ready defect"
+  },
+  {
+   "id": "w8rs_px_fault_withheld",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "if self.dir.join(\"withheld\").exists() { return self.halt(",
+   "after": "if false { return self.halt(",
+   "assertion": "release::tests::fence_faults_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "forward on beside a withholding after the release (F4)",
+   "line": 62,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_faults_after_release",
+    "input_or_action": "forward on beside a withholding after the release (F4)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:662:13",
+   "failure_reason": "withheld after the release did not stop forwarding"
+  },
+  {
+   "id": "w8rs_px_fault_revocation",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "            Ok(Some(false)) => return self.halt(Stop::Fault(\"revocation does not match the ready generations\".into())),",
+   "after": "            Ok(Some(false)) => {}",
+   "assertion": "release::tests::fence_faults_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "forward on after a revocation of another generation (F4)",
+   "line": 59,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_faults_after_release",
+    "input_or_action": "forward on after a revocation of another generation (F4)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:662:13",
+   "failure_reason": "foreign_revoke after the release did not stop forwarding"
+  },
+  {
+   "id": "w8rs_px_fault_exit",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "            bail!(\"proxy fault: {e}; journal: {:?}\", sealed.err());",
+   "after": "            let _ = (e, sealed);",
+   "assertion": "release::tests::fence_faults_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "end a faulted proxy as a success",
+   "line": 198,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_faults_after_release",
+    "input_or_action": "end a faulted proxy as a success",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:674:9",
+   "failure_reason": "a withholding beside the release ended as success"
+  },
+  {
+   "id": "w8rs_px_service",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "\"initial_bps\": plan.rate,",
+   "after": "\"initial_bps\": 78290712,",
+   "assertion": "release::tests::service_golden",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "expect service settings other than the W1 record of the profile (F11)",
+   "line": 111,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::service_golden",
+    "input_or_action": "expect service settings other than the W1 record of the profile (F11)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:644:13",
+   "failure_reason": "assertion `left == right` failed: Pressure service settings"
   },
   {
    "id": "w8b_px_budget",
