@@ -11479,7 +11479,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Drain.test_lifecycle",
+     "i2/tests/entry/test_supervisor.py:967",
+     "0 != 1 : no drain after the released roles went quiet"
+    ]
+   ]
   },
   {
    "id": "w8c_drain_hurry",
@@ -11505,7 +11511,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Drain.test_hurried_stop_never_drains",
+     "i2/tests/entry/test_supervisor.py:1013",
+     "True is not false : a hurried safety stop created drain"
+    ]
+   ]
   },
   {
    "id": "w8c_drain_proxy",
@@ -11531,7 +11543,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Drain.test_quiescent_waits_for_proxy",
+     "i2/tests/entry/test_supervisor.py:995",
+     "True is not false : drain while the proxy lived"
+    ]
+   ]
   },
   {
    "id": "w8c_drain_quiet",
@@ -11557,7 +11575,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Drain.test_quiescent_waits_for_proxy",
+     "i2/tests/entry/test_supervisor.py:999",
+     "True is not false : drain before a live sender went quiet"
+    ]
+   ]
   },
   {
    "id": "w8c_drain_row",
@@ -11583,7 +11607,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Drain.test_lifecycle",
+     "i2/tests/entry/test_supervisor.py:967",
+     "0 != 1 : no drain after the released roles went quiet"
+    ]
+   ]
   },
   {
    "id": "w8c_grace",
@@ -11609,7 +11639,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Teardown.test_grace_covers_teardown",
+     "i2/tests/entry/test_supervisor.py:1022",
+     "400000 not greater than 500000"
+    ]
+   ]
   },
   {
    "id": "w8c_shape_keys",
