@@ -1595,6 +1595,8 @@ mod tests {
             std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
         }
     }
+
+    include!("release_checks.rs");
 }
 
 #[cfg(test)]
