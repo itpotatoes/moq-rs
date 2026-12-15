@@ -2646,7 +2646,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "run a proxy row without the journaled handoff",
-   "line": 152,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2678,7 +2678,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hold an intact entered start instead of awaiting W5 and review",
-   "line": 88,
+   "line": 100,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2710,7 +2710,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record evidence other than the W8 seal",
-   "line": 177,
+   "line": 190,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8877,7 +8877,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "grant a setup retry over an unsafe guard end (LD F6)",
-   "line": 81,
+   "line": 93,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -8934,7 +8934,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "read an entered start with a blocking audit finding as pending (PY F8)",
-   "line": 81,
+   "line": 93,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8966,7 +8966,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an unclean guard end",
-   "line": 70,
+   "line": 82,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -8998,7 +8998,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a failed sampler",
-   "line": 70,
+   "line": 82,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9030,7 +9030,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a recorded safety stop",
-   "line": 71,
+   "line": 83,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9062,7 +9062,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept orphaned descendants",
-   "line": 71,
+   "line": 83,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9094,7 +9094,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a guard deadline",
-   "line": 71,
+   "line": 83,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9126,7 +9126,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a guard fault",
-   "line": 72,
+   "line": 84,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9158,7 +9158,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a start before the native budget admission (PY F14)",
-   "line": 127,
+   "line": 139,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9190,7 +9190,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a start without the remaining-series quota (LD F10)",
-   "line": 124,
+   "line": 136,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9222,7 +9222,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the record of a pre-spend refusal",
-   "line": 131,
+   "line": 143,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9254,7 +9254,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report a pre-spend begin refusal as a failure",
-   "line": 143,
+   "line": 155,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9286,7 +9286,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "export without the durable entry facts (LD F16)",
-   "line": 176,
+   "line": 189,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9318,7 +9318,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the export gap beside the proved entry (LD F16)",
-   "line": 183,
+   "line": 196,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9350,7 +9350,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge the native reservations twice",
-   "line": 165,
+   "line": 178,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9382,7 +9382,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish without the W4 release quota of the start's ledger (LD F10)",
-   "line": 162,
+   "line": 175,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9414,7 +9414,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue a suite without fresh host capacity (LD F10)",
-   "line": 209,
+   "line": 223,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9446,7 +9446,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue a suite try over its Q13 cap (LD F10)",
-   "line": 206,
+   "line": 220,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9478,7 +9478,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "no runner path for a media review (LD F1)",
-   "line": 259,
+   "line": 274,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9510,7 +9510,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a start other than its sealed W8 evidence",
-   "line": 241,
+   "line": 256,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -12233,6 +12233,84 @@
      "Tuples differ: (1, None) != (0, 'bootstrap names another start')"
     ]
    ]
+  },
+  {
+   "id": "w8c_runner_verify",
+   "path": "i2/entry/runner.py",
+   "before": "verify(Path(series.root), args.authorization, action=args.action, target=args.target,",
+   "after": "None and verify(Path(series.root), args.authorization, action=args.action, target=args.target,",
+   "assertion": "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "record a pre-spend refusal for an unverified authorization",
+   "line": 74,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.RunnerGate.test_unverified_authorization_records_nothing",
+    "input_or_action": "record a pre-spend refusal for an unverified authorization",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": []
+  },
+  {
+   "id": "w8c_refused_prefix",
+   "path": "i2/entry/readiness.py",
+   "before": "require(self.next() == (\"start\", r[\"row\"], r[\"start\"]) and type(r[\"reason\"]) is str",
+   "after": "require(True and type(r[\"reason\"]) is str",
+   "assertion": "i2.tests.entry.test_readiness.Adoption.test_refusal_names_the_permitted_start",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "replay a refusal of a start its prefix did not permit",
+   "line": 149,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Adoption.test_refusal_names_the_permitted_start",
+    "input_or_action": "replay a refusal of a start its prefix did not permit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": []
+  },
+  {
+   "id": "w8c_adopted_gate",
+   "path": "i2/entry/readiness.py",
+   "before": "require(state[\"next\"][0] == \"adopted\", \"readiness not adopted\")",
+   "after": "require(True, \"readiness not adopted\")",
+   "assertion": "i2.tests.entry.test_readiness.Adoption.test_veto_after_adoption",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "report adoption over a veto recorded after it (LD F4)",
+   "line": 609,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Adoption.test_veto_after_adoption",
+    "input_or_action": "report adoption over a veto recorded after it (LD F4)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": []
   }
  ]
 }
