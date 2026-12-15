@@ -84,7 +84,7 @@ class Attempted(unittest.TestCase):
         doc = records.load(copy/"guard.end")
         (copy/"guard.end").write_bytes(encode(dict(doc, clean=False)))
         journal = records.write(self.att, copy, self.series)
-        self.assertFalse([e for e in journal.rows if isinstance(e.record, c.Entry) and e.record.participant == "safety"])
+        self.assertFalse(any(isinstance(e.record, c.Entry) and e.record.participant == "safety" for e in journal.rows), "attested")
 
     def inputs(self, certified):
         frames = (Frame({1: 64, 2: 64}, {0: 2}),)*30

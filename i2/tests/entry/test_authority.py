@@ -104,7 +104,7 @@ class InProcess(unittest.TestCase):
                 "--target", "row-3", "--attempt", "1"]
         rc, err = self.call(args)
         self.assertEqual(rc, 2)
-        self.assertIn("final freeze inventory absent", err)
+        self.assertTrue("final freeze inventory absent" in err, "freeze inventory refusal")
         # A freeze file whose digest is not the authorized inputs still refuses.
         (Path(series.root)/"freeze").mkdir()
         (Path(series.root)/"freeze"/"inventory.json").write_bytes(b"{}\n")
@@ -192,7 +192,7 @@ class Dispatch(unittest.TestCase):
         attempt = path/"readiness"/"row-3"/result["run"]
         self.assertTrue((attempt/"guard.end").exists() and (attempt/records.SEAL).exists())
         from i2 import schema as c
-        self.assertEqual(digest_of(attempt/records.SEAL), result["evidence_sha256"])
+        self.assertTrue(digest_of(attempt/records.SEAL) == result["evidence_sha256"], "evidence names the W8 seal")
         self.assertEqual(ladder.state()["next"], ("pending", 3))
         # Spent: the same authorization refuses, and nothing new is created.
         before = sorted(path.rglob("*"))
