@@ -298,7 +298,7 @@ async fn cancelled_monitor_panic() {
         let (endpoint,_c)=network::endpoint(&plan("v0"),"-1",Path::new(&path),&sink).unwrap();
         let peer=endpoint.client.local_addr().unwrap();
         let (a,b)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
-        let sessions=(a.unwrap().0,b.unwrap().unwrap().0);
+        let sessions=(a.unwrap().0,b.unwrap().0);
         let result=tokio::time::timeout(Duration::from_secs(4),async{
             tokio::try_join!(v0.paired(sessions.0,Some(0),addr),relay.paired(sessions.1,Some(0),peer))
         }).await;
