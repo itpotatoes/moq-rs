@@ -90,7 +90,12 @@ class Timers(unittest.TestCase):
         d = timeline.deadlines(slot, 2000000000)
         ctx = plan.Context(slot, attempt.run, d.B, path)
         pin, end = "a"*64, decode(files["proxy.end"])
-        capture.assemble(path, attempt, d, "0011223344556677", d.join, 0, end, pin)
+        try:
+            for _ in range(2):
+                sha = capture.assemble(path, attempt, d, "0011223344556677", d.join, 0, end, pin)
+                self.assertEqual(sha, digest((path/"proxy.inventory").read_bytes()))
+        except (ValueError, OSError) as exc:
+            self.fail("complete reaped proxy capture was refused: "+str(exc))
         handoff = files["handoff.json"]
         legs, zero = {}, (0, 0)
         for src, dst in media.peers(False):

@@ -223,7 +223,11 @@ class Joined(TestCase):
             trace.seals[e.header.role] = records.seal(e.header, [x for x in rows if x.header == e.header]).seal
         a = Audit()
         a.check("link",False,"housekeeping",timer,affected=scope(start=d+10,boundary=timer))
-        boundaries, certified = final(trace, a.checks, True)
+        try:
+            boundaries, certified = final(trace, a.checks, True)
+        except ValueError as exc:
+            self.fail("complete terminal fences were refused: "+str(exc))
+        self.assertIn(timer, boundaries)
         self.assertTrue(boundaries[timer].closed(d+10, certified))
         self.assertFalse(boundaries[timer].closed(d+9, certified))
         self.assertEqual(boundaries[timer].proofs["terminal"], fences[1])
