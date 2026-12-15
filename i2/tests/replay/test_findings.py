@@ -192,8 +192,8 @@ class Findings(unittest.TestCase):
 
     def test_writer(self):
         for case, transport, report in (("reset", True, False), ("duplicate_sample", False, True), ("reset_clipped", True, False)):
-            out, row = scenario(case); second = out.pressure[2]
-            self.assertFalse(second["exercise"] or (second["transport"], "report" in second["witnesses"]) != (transport, report), case)
+            out, row = scenario(case); second, seen = out.pressure[2], out.pressure[2]["witnesses"]
+            self.assertFalse(second["exercise"] or (second["transport"], bool(seen.get("report"))) != (transport, report), case)
             self.assertNotIn("M6", row.completed_exercises)
             self.assertEqual(row.next_action, "stop")
             self.assertEqual(any(x.witness == "writer_lifetime" for x in out.checks), case == "reset")
