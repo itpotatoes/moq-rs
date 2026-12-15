@@ -101,16 +101,13 @@ def primary(path, root, attempt, facts, entry_sha, authorization, epoch):
     require(epoch in (None, B), "review epoch")
     ctx = plan.Context(attempt.slot, attempt.run, B, path)
     d = timeline.deadlines(attempt.slot, B)
-    from .readiness import Ladder, series_of
-    identity = series_of(root)
-    ladder = Ladder(root, identity.stable_id)
-    doc = freeze.candidate(root, ladder.ledger().inputs)
-    prepared = plan.prepare(ctx, attempt.number, identity.preflight_sha256, identity.build_sha256, doc["commands"])
+    prepared = plan.prepare(ctx, attempt.number, master["preflight_sha256"], master["build_sha256"], master["argv"])
     require(prepared.attempt == attempt and all((folder/name).read_bytes() == data
             for name, data in prepared.documents.items()), "prepared master drift")
     handoff = None
     if "proxy" in plan.topology(attempt.slot):
-        handoff = ladder.handoff_document(attempt.slot.profile)
+        from .readiness import Ladder, series_of
+        handoff = Ladder(root, series_of(root).stable_id).handoff_document(attempt.slot.profile)
         require((path/"handoff.json").read_bytes() == handoff, "reviewed handoff")
     lock = release.Interlock(ctx, attempt.manifest_sha256, d, root, handoff=handoff)
     audit = setup.reconstruct(lock, root, attempt.number, complete=True)
@@ -123,7 +120,9 @@ def primary(path, root, attempt, facts, entry_sha, authorization, epoch):
     return ctx, d, audit, journal, settled, handoff
 
 
-def observations(journal, shaped, roles=()):
+def observations(journal, shaped):
+    roles = ("relay", "v0") if journal.seal.header.fixture == c.Fixture.PRESSURE else (
+        "relay", "shared", "v0", "v1", "v2")
     names = {"safety", *records.OBSERVATIONS}
     if not shaped:
         names.remove("link")
@@ -144,8 +143,8 @@ def observations(journal, shaped, roles=()):
                 require(all(isinstance(r.record, c.Sample) for r in refs), "foreign safety witness")
                 covered.extend(r.seq for r in refs)
             else:
-                expected = [r+".seal" for r in roles if r != "proxy"] + list(records.OBSERVATIONS[x.participant])
-                require(roles and not verified[x.participant] and len(refs) == len(expected)
+                expected = [r+".seal" for r in roles] + list(records.OBSERVATIONS[x.participant])
+                require(not verified[x.participant] and len(refs) == len(expected)
                         and all(isinstance(r.record, c.Entry) and r.record.action == "observe"
                                 and r.record.participant == name and r.record.permission_sha256
                                 and not r.record.evidence for r, name in zip(refs, expected)),
@@ -181,6 +180,13 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     require(type(evidence) is Sources and evidence == Sources(attempt, path, entry_sha)
             and endpoints is None, "retained W4 witnesses required")
     ctx, d, audit, journal, settled, handoff = primary(path, root, attempt, facts, entry_sha, authorization, epoch)
+    from .readiness import Ladder, series_of
+    identity = series_of(root)
+    doc = freeze.candidate(root, Ladder(root, identity.stable_id).ledger().inputs)
+    master = load(path/"archive"/"master.json")
+    require(master["preflight_sha256"] == identity.preflight_sha256 and
+            master["build_sha256"] == identity.build_sha256 and master["argv"] == doc["commands"],
+            "unreviewed inputs")
     ports = plan.topology(ctx.slot)
     roles = set(ports)-{"proxy"}
     require(roles == set(settled["roles"]), "settled roster")
@@ -194,7 +200,7 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     totals, peers, socket_refs = witnesses.sockets(ctx, cap)
     link = witnesses.shaped(ctx, cap, handoff, audit, totals, socket_refs) if handoff else None
     expected = {*roles, "schedule", records.ROLE} | ({"link.media"} if link else set())
-    cert = cap.cert = observations(journal, bool(handoff), ports)
+    cert = cap.cert = observations(journal, bool(handoff))
     release_id = load(path/"release.json")["id"]
     rows = [coverage.record(attempt, role, d, release_id, audit.ends[role], cap.sources[role].rows,
                             [n for name, n in cap.links if name == role], not audit.hold) for role in sorted(roles)]
@@ -329,10 +335,10 @@ def inventory(path, attempt):
     pins = {}
     names = {ROLE+".rows", records.ROWS, records.SEAL, records.FACTS, "guard.end", "guard.samples",
              "decision.lock", "handoff.json", "w4.settled", "w4.ledger", "archive.json", "release.json",
-             "release.staged", "drain", "withheld", "proxy.inventory", "safety-stop.json"}
+             "release.staged", "drain", "withheld", "proxy.inventory", "safety-stop.json", "guard.failure", "release.lock"}
     names.update(p.name for p in path.iterdir() if p.is_file() and p.name.endswith(
         (".ready", ".observed", ".end", ".revoked", ".closed", ".completion", ".facts", ".reserved",
-         ".extended", ".quiet", ".arm", ".fault", ".loss")))
+         ".extend", ".extended", ".quiet", ".arm", ".fault", ".loss", ".gauge")))
     for folder in ("archive", "launcher", "proxy", *set(plan.topology(attempt.slot))-{"proxy"}):
         for p in (path/folder).glob("*"):
             require(p.is_file() and not p.is_symlink(), "review source")

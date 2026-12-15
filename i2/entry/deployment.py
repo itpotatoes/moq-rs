@@ -60,7 +60,9 @@ def udp_stage(binary, stage, path, deadline, attempt, pin):
             "sockets", "process", "lost", "truncated", "eagain"} and encode(data) == raw
             and encode(data["header"]) == c.Header.for_attempt(attempt, "proxy."+stage).dumps()
             and data["pin"] == pin, "UDP capture binding")
+    from i2.link.verify import verify_output
     doc = dict(data, exit=result.returncode)
+    verify_output(path, attempt, stage, pin, doc)
     retention.check(path.parent, suite=True, reserve=(("capture", len(encode(doc))),))
     require(now() < deadline, "UDP work deadline")
     immutable(path/"capture", doc)
@@ -164,6 +166,10 @@ def bind(args, identity):
     def replay(directory, actual, number, run, seal):
         require(actual == slot and number == args.attempt, "review slot")
         return review.sources(directory, actual, number, run, seal, prepare)
+
+    if spec and args.action == "readiness_review" and spec.kind == "media":
+        last = ledger.results[spec.number][-1]
+        replay(ladder.path/args.target/last["run"], slot, args.attempt, last["run"], last["evidence_sha256"])
 
     if comparison:
         def replay_comparison(reservation, attempt, audit, journal):

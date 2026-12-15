@@ -57,9 +57,13 @@ def main(argv=None, *, bindings=None):
         if bindings is not None:
             from i1.common import require
             require(args.action != "comparison_step", "no injected comparison binding")
+            from i2.entry import freeze, readiness
+            state = readiness.Ladder(Path(series.root), series.stable_id).ledger()
+            require(state.inputs == args.inputs, "retry inputs")
+            freeze.candidate(Path(series.root), args.inputs)
             bound = bindings
         else:
-            bound = runner.frozen(args, series)
+            bound = runner.frozen(args.root, args.inputs, args=args, series=series)
     except SystemExit:
         print("i2_run.py: refused: incomplete authorization arguments", file=sys.stderr)
         return REFUSED

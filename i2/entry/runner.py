@@ -41,14 +41,17 @@ class Bindings:
     gauge: object = None
     replay: object = None         # (directory, slot, number, run, seal) -> (W5 replay, endpoints)
     barrier_sha256: str | None = None   # reviewed B-capable i1_role executable
-    platform: object = None       # W6 unbound platform preflight; None = i2.link.protocol.preflight
+    platform: object = None       # W6 unbound platform preflight
+    permission: object = None     # separately recorded comparison Permission
 
 
-    permission: object = None
-
-
-def frozen(args, series):
+def frozen(root, inputs_sha256, *, args=None, series=None):
+    """A digest alone supports inventory checking only, never an action."""
     from .deployment import bind
+    if args is None:
+        readiness.frozen_inventory(root, inputs_sha256)
+        raise Refused("action-specific permission required")
+    require(series.root == str(root) == args.root and args.inputs == inputs_sha256, "action binding")
     return bind(args, series)
 
 

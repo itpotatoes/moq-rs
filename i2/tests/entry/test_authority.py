@@ -110,12 +110,12 @@ class InProcess(unittest.TestCase):
                 "--target", "row-3", "--attempt", "1"]
         rc, err = self.call(args)
         self.assertEqual(rc, 2)
-        self.assertTrue("final freeze inventory absent" in err, "freeze inventory refusal")
-        # A freeze file whose digest is not the authorized inputs still refuses.
+        self.assertIn("readiness/ledger", err)
+        # A comparison freeze alone never supplies a readiness ladder.
         (Path(series.root)/"freeze").mkdir()
         (Path(series.root)/"freeze"/"inventory.json").write_bytes(b"{}\n")
         rc, err = self.call(args)
-        self.assertIn("does not match the inputs", err)
+        self.assertIn("readiness/ledger", err)
         rc, err = self.call(args[:-1]+["2"])
         self.assertEqual(rc, 2)
         self.assertIn("authorization scope", err)

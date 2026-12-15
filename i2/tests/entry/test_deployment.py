@@ -50,7 +50,7 @@ class Deployment(TestCase):
         return sha
 
     def call(self, action="readiness_row", target="row-3", *, number=1, pin=None,
-             auth=None, permission=None, ok=False):
+             auth=None, permission=None, ok=False, injected=None):
         pin = pin or self.pin
         auth = auth or self.builder.grant(action, target, number, pin)
         argv = [action, "--root", str(self.root), "--inputs", pin, "--authorization", auth,
@@ -64,7 +64,7 @@ class Deployment(TestCase):
         with patch.object(runner, "dispatch", return_value={"next": ("sentinel",)}) as dispatch, \
                 patch("i2.entry.live.attempt") as attempt, patch("os.fork") as fork, \
                 contextlib.redirect_stderr(io.StringIO()) as err:
-            result = i2_run.main(argv)
+            result = i2_run.main(argv, bindings=injected)
         self.assertEqual(state(), before, "gate mutated authority or history")
         fork.assert_not_called()
         attempt.assert_not_called()
@@ -172,3 +172,60 @@ class Deployment(TestCase):
             check(p, True)
         self.assertEqual(self.bound.permission, p)
         self.assertEqual(self.bound.command("proxy"), [str(proxy)])
+
+    def test_injected_candidate(self):
+        (pins.REPO/"target/release/i2_proxy").write_bytes(b"drift")
+        self.call(injected=runner.Bindings(s.command, s.synthetic(), ports=()))
+
+    def test_review_without_archive(self):
+        self.builder.media(3, review=False)
+        self.call("readiness_review")
+
+    def test_unverified_review(self):
+        from i2.entry import review
+        from i2 import schema as c
+        from i2.validity import scope
+        self.builder.media(3, review=False)
+        ladder = self.builder.ladder
+        run = ladder.ledger().results[3][-1]["run"]
+        att = c.Attempt(readiness.ROWS[2].slot, 1, run, "cd"*32)
+        path = ladder.path/"row-3"/run
+        path.mkdir(parents=True)
+        with patch.object(review, "verify", s.synthetic_review), self.assertRaises((ValueError, OSError)):
+            ladder.assess(3, "e"*64, self.pin, s.Replayed(att), {scope():"valid"}, self.builder.clock)
+        self.assertFalse(list(path.iterdir()), "invalid permission spent review storage")
+
+
+class UDP(TestCase):
+    def test_reap(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from subprocess import CompletedProcess, DEVNULL
+        from i2.entry import deployment
+        from i2.tests.link.fixtures import attempt, PIN
+        from i2 import schema as c
+        # ff6595a, i2_proxy/udp.rs via udp_tests.rs stage_child, Step.light.
+        att = attempt()
+        ports = [47810, 47811, 47812]
+        arms = [dict(at=20500000, drops=0, inode=20500000+p, overflow=1,
+                     port=p, readback=8388608, requested=4194304) for p in ports]
+        data = dict(header=c.Header.for_attempt(att, "proxy.light").as_dict(), pin=PIN,
+                    start=20500000, stop=22385000, through=22385000, process="14cf6b39cb2d4720",
+                    rows=dict(proxy=369, rx=60, tx=60), lost=0, truncated=0, eagain=True,
+                    sockets=[[a,[a["inode"],0,22385000]] for a in arms])
+        binary = Path("/inert/i2_proxy")
+        for change, code in (({}, 1), ({"header":{}}, 0), ({"exit":0}, 0), ({"lost":1}, 0),
+                             ({"eagain":False}, 0), ({"pin":"a"*64}, 0), ({"process":""}, 0),
+                             ({"sockets":[]}, 0), ({}, 0)):
+            with self.subTest(change=change, code=code), TemporaryDirectory() as tmp:
+                path = Path(tmp)/"light"
+                path.mkdir()
+                result = CompletedProcess([], code, encode(dict(data, **change)), b"refused")
+                with patch.object(deployment, "now", return_value=20000000), \
+                        patch.object(deployment.subprocess, "run", return_value=result) as proc, \
+                        self.assertRaises(ValueError):
+                    # Even canonical stdout alone must fail without settings and shards.
+                    deployment.udp_stage(binary, "light", path, 64500000, att, PIN)
+                proc.assert_called_once_with([str(binary), "--i2-udp", "light", "64500000"],
+                    cwd=path, stdin=DEVNULL, capture_output=True, check=False, timeout=44.5)
+                self.assertFalse((path/"capture").exists())
