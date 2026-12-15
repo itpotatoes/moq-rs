@@ -23,6 +23,17 @@ fn stage_child() -> anyhow::Result<()> {
     let Ok(args) = env::var("W8_UDP_UNIT_ARGS") else { return Ok(()) };
     NOW.store(env::var("W8_UDP_UNIT_CLOCK")?.parse()?, Ordering::SeqCst);
     let args: Vec<String> = serde_json::from_str(&args)?;
+    if inject("closed") {
+        use std::os::fd::{AsFd,AsRawFd};
+        let saved=std::io::stdout().as_fd().try_clone_to_owned()?;
+        let readonly=fs::File::open("../light.intent")?;
+        // SAFETY: this exact-test child owns stdout and restores it before
+        // returning to the harness. Both file handles outlive dup2.
+        assert_eq!(unsafe{libc::dup2(readonly.as_raw_fd(),1)},1);
+        let result=crate::release::entry(&args,clock);
+        assert_eq!(unsafe{libc::dup2(saved.as_raw_fd(),1)},1);
+        return result;
+    }
     crate::release::entry(&args, clock)
 }
 
@@ -299,7 +310,7 @@ pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
         request:requests, answer, input:Packets::new(), output:Packets::new(),
         ready:false, at:clock(), n:0, plan:plan.clone(), arms:[arms[0].clone(), arms[1].clone()],
         short:inject("short"),
-        excess:if inject("excess"){70_001}else{0},
+        excess:if inject("excess"){70_001-60}else{0},
         panic_on_write:inject("panic"),
     };
     let proxy = Proxy {

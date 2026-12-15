@@ -78,3 +78,16 @@ fn udp_epoch_boundary() {
         assert_eq!(dir.join("settings").is_file(),settings);
     }
 }
+
+#[test]
+fn udp_commit_requires_delivery() {
+    for fault in ["late","closed"] {
+        let dir=intent(&controls(&fresh(),"Step",1),0);
+        let out=invoke_fault(&dir,TIMES[0],&["light",WORK],fault);
+        assert!(!out.status.success(),"{fault}");
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("\"header\""));
+        assert_eq!(fs::read_to_string(dir.join("tx.0000")).unwrap().lines().count(),60);
+        assert_eq!(fs::read_to_string(dir.join("rx.0000")).unwrap().lines().count(),60);
+        assert!(dir.join("proxy.0000").is_file() && !dir.join("proxy.loss").exists());
+    }
+}
