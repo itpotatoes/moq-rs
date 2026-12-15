@@ -636,7 +636,8 @@ mod i2_glue {
         fn arm(&self,dir:&Path,generation:u64)->Result<()>{self.arm_interlock(dir,generation)}
         fn readback(&self,external:&BTreeMap<String,u64>)->std::result::Result<Readback,Unready>{Role::readback(self,external)}
         fn produce(&mut self,rt:&tokio::runtime::Runtime,grant:&Grant,masks:Option<Vec<u16>>)->Result<()>{
-            rt.block_on(Role::produce(self,grant,masks,|_,_|None))
+            let covered=self.coverage();
+            rt.block_on(Role::produce(self,grant,masks,covered))
         }
         fn generated(&self)->(u64,Option<u64>){Role::generated(self)}
         fn finish(self,rt:&tokio::runtime::Runtime)->Result<()>{rt.block_on(Role::finish(self,async{}))}

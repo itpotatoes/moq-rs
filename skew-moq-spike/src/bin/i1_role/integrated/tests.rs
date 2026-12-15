@@ -86,11 +86,52 @@ fn w8_d2_real_stamps()->Result<()>{
     crate::release::golden("terminal.row",format!("{row}\n").as_bytes());
     Ok(())
 }
-#[test]
-fn w8_b08_actual_callback(){
-    // This injection cannot reach a real endpoint in offline tests.
-    let source=include_str!("../main.rs");
-    assert!(!source.contains("Role::produce(self,grant,masks,|_,_|None)"),"through-J proof always discarded");
+#[tokio::test]
+async fn w8_b08_actual_callback()->Result<()>{
+    for arm in ["FILTER-RELAY","FILTER-FRESH"]{
+        for gap in ["none","grid","io","validation","reader"]{
+            let rows=Rows::default();
+            let log=rows.clone();
+            let mut frames=[[[0usize;2];16];15];
+            for row in &mut frames{row[..4].fill([8,2]);}
+            let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
+                "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+                "phase":0,"rows":frames,"transport":{"max_request_id":8192},"policy":arm});
+            let role=Role::prepare(&config,"d".repeat(64),"relay",None,Arc::new(move|r|log.lock().unwrap().push(r)),clock,None)?;
+            let proof=role.coverage();
+            TIME.set(T-1);
+            let l=role.observer.link(true,None,"127.0.0.1:47801".parse()?,T+17_000_000)?;
+            l.enable_i2_meter()?;
+            l.event(json!({"kind":"i2_monitor_start","established":T-1}));
+            if gap!="reader"{l.event(json!({"kind":"AnchorReader","active":true}));}
+            if gap=="io"{l.event(json!({"kind":"i2_raw","io_seq":2,"actual":clock(),"action":"accept"}));}
+            if gap=="validation"{role.sink.record(clock(),json!({"kind":"Validation","valid":false,
+                "receipt":{"work":{"session":l.session,"job":[1,0,0]}}}));}
+            let j=T+150_000;
+            for t in (T..=j).step_by(10_000){
+                if t==T+90_000 && gap=="grid"{continue;}
+                TIME.set(t);
+                l.event(json!({"kind":"i2_stats","scheduled":t,"actual":t,"in_bin":true,
+                    "missed":0,"lost":0,"duplicate":false,"inventory":false}));
+            }
+            for at in [j-1,j]{TIME.set(at); assert!(proof(0,0).is_none());}
+            TIME.set(j+1);
+            for v in 0..3{
+                assert_eq!(proof(v,0),if gap=="none"{Some(j)}else{None},"{arm} {gap}");
+                let gate=checked(role.hub.as_ref().unwrap().lock().unwrap().viewer(v))?;
+                let mut gate=gate.lock().unwrap();
+                let shadow=checked(gate.shadow(0,proof(v,0)))?;
+                assert_eq!(shadow.is_some(),gap=="none");
+                assert!(checked(gate.shadow(0,proof(v,0)))?.is_none());
+                assert!(!gate.activated(0) && gate.intent(0).is_none() && gate.next_open().is_none());
+            }
+            let log=rows.lock().unwrap();
+            let intents:Vec<_>=log.iter().filter(|r|r["kind"]=="Intent").collect();
+            assert_eq!(intents.len(),if gap=="none"{3}else{0});
+            assert!(intents.iter().all(|r|r["executed"]==false && r["shadow_only"]==true && r["decision"].is_null()));
+        }
+    }
+    Ok(())
 }
 
 struct Budget(u64);

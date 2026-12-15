@@ -12,6 +12,7 @@ use std::future::Future;
 use bytes::Bytes;
 use controller::{ViewerWire,Viewer,Setup,Barrier,TickDriver};
 mod data;
+mod coverage;
 #[cfg(test)] mod tests;
 
 /// There is deliberately no constructor or grant in the common packages.
@@ -147,6 +148,7 @@ struct Leg {
     leases:Vec<Subscribe>, monitor:Monitor,dynamic:bool,
 }
 pub struct Role {
+    prefix:Option<Arc<Mutex<coverage::Prefix>>>,
     plan:Arc<d::Plan>,start:Option<Start>,role:&'static str,observer:Arc<Observer>,
     sink:d::Sink,owner:Owner,legs:Vec<Leg>,permits:Vec<sub::TaskPermit>,made:Arc<Made>,
     hub:Option<Arc<Mutex<d::Fanout>>>,outputs:Arc<Mutex<BTreeMap<u8,Output>>>,
@@ -182,6 +184,8 @@ impl Role {
             if let Some(v)=viewer(role)?{ensure!(config["report_id"]==checked(plan.setup(v))?.1,"report request");}
             else{ensure!(fixture!=Pressure,"pressure source");}
         }
+        let prefix=(role=="relay" && matches!(arm,Some(Arm::Relay|Arm::Fresh))).then(||Arc::new(Mutex::new(coverage::Prefix::default())));
+        let sink=match &prefix{Some(p)=>coverage::Prefix::wrap(p.clone(),plan.t0,sink),None=>sink};
         let observer=Observer::new(run,clock,sink.clone());
         let made=Arc::<Made>::default();let capture:d::Sink=Arc::new(Capture{clock,role:role.into(),emit:sink.clone(),records:0.into(),order:0.into(),made:made.clone()});
         let hub=if role=="relay" && fixture!=Pressure{
@@ -189,7 +193,7 @@ impl Role {
         }else{None};
         ensure!(barrier.is_some()==(fixture==LifeB && matches!(role,"shared"|"relay")),"B channel");
         let barrier=barrier.map(|s|Barrier::new(plan.clone(),capture.clone(),s).map(Arc::new)).transpose()?;
-        Ok(Self{plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,made,
+        Ok(Self{prefix,plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,made,
             legs:vec![],permits:vec![],outputs:Default::default(),source:None,state:None,barrier,
             namespace:None,incoming:None,children:Default::default()})
     }
@@ -279,7 +283,16 @@ impl Role {
                     for _ in 0..3{self.permits.push(l.task_permit("anchor")?);}
                 }
                 let driver=(tier==0).then(||TickDriver::new(&hub.lock().unwrap()));
-                self.spawn(&l,"upload",data::upload(l.clone(),rx,hub.clone(),driver,self.outputs.clone(),self.sink.clone(),tier))?;
+                let upload=data::upload(l.clone(),rx,hub.clone(),driver,self.outputs.clone(),self.sink.clone(),tier);
+                if tier==0 && self.prefix.is_some(){
+                    let input=l.clone();
+                    l.event(json!({"kind":"AnchorReader","active":true}));
+                    self.spawn(&l,"upload",async move{
+                        let result=upload.await;
+                        input.event(json!({"kind":"AnchorReader","active":false}));
+                        result
+                    })?;
+                }else{self.spawn(&l,"upload",upload)?;}
             }else{
                 self.spawn(&l,"attest",fanout::attest(l.clone(),rx,Arc::new(self.plan.table().clone()),
                     self.plan.t0,self.plan.count()))?;
