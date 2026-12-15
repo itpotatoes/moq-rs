@@ -343,3 +343,14 @@ pub(super) fn forward<P:Port,R>(mut p:Participant,plan:&Plan,watchdog:u64,mut io
     }
     Ok(result)
 }
+
+#[cfg(test)]
+impl Signal {
+    pub(super) fn fixture(&self,state:u8,at:u64) {
+        self.state.store(state, Release);
+        self.beat(at);
+    }
+    pub(super) fn facts(&self)->(u8,u64,bool) {
+        (self.state.load(Acquire),self.heartbeat.load(Acquire),self.quit.load(Acquire))
+    }
+}

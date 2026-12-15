@@ -210,3 +210,5 @@ fn dead_controller() {
     RESUME.store(true, SeqCst);
     c.finish().unwrap();
 }
+
+include!("control_checks.rs");
