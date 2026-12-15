@@ -94,6 +94,34 @@ class Attempts(unittest.TestCase):
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.next_action, overall.permitted), ("stop", False))
 
+    def test_crash_exit_interrupted(self):
+        """A guard stop during the v1 exit row must not tear the launcher log."""
+        from unittest.mock import patch
+        from i1 import records
+        from i2.entry import decision
+        run, shape = supervisor.Launcher.run, records.shape
+
+        def interrupt(launcher):
+            def during_put(seq, at, kind, scope, fields):
+                if kind == "exit" and fields["role"] == "v1":
+                    # Same order as guard.stop, at a precise recorder boundary
+                    # after allocating the sequence but before queue admission.
+                    decision.inhibit(launcher.dir, s.RUN, "guard")
+                    signal.raise_signal(signal.SIGTERM)
+                return shape(seq, at, kind, scope, fields)
+
+            with patch.object(records, "shape", during_put):
+                return run(launcher)
+
+        with patch.object(supervisor.Launcher, "run", interrupt):
+            directory, _, _, audit, _ = self.run_attempt({"v1": {"crash_after_ready": True}})
+        self.assertEqual(audit.facts.entry, "no", audit.blocking)
+        self.assertEqual(audit.exits["v1"][1], 3)
+        self.assertTrue(audit.journal_intact and audit.hold and audit.facts.withheld)
+        self.assertFalse(audit.facts.retry_evidence)
+        self.assertEqual(audit.cause, "Stop")
+        self.assertFalse((directory/"release.staged").exists())
+
     def test_setup_cause(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"setup_exit": 0, "setup_cause": "bind"}})
         f = audit.facts

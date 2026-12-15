@@ -285,11 +285,11 @@ class Launcher:
         def safety_stop(signum, frame):
             if not self.stopping:
                 self.stopping = True
-                raise Stop("safety")
+                self.log.interrupt(Stop("safety"))
         signal.signal(signal.SIGTERM, safety_stop)
-        self.put("begin", B=self.d.B, t0=self.d.t0, manifest=self.prepared.attempt.manifest_sha256,
-                 slot=self.ctx.slot.stable_id, number=self.prepared.attempt.number)
         try:
+            self.put("begin", B=self.d.B, t0=self.d.t0, manifest=self.prepared.attempt.manifest_sha256,
+                     slot=self.ctx.slot.stable_id, number=self.prepared.attempt.number)
             if self.handoff is not None:
                 # The matching profile's qualified W6 handoff, read by the proxy
                 # (and by every participant's interlock) before any spawn.
