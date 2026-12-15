@@ -67,6 +67,19 @@ fn until(mut done: impl FnMut() -> bool) {
     }
 }
 
+// i2.entry.release.Interlock.revoke via i1.launch.immutable, under release.lock.
+fn revoke(dir: &Path, after_create: impl FnOnce()) {
+    use std::{fs::Permissions, io::Write, os::unix::fs::PermissionsExt};
+    let doc = json!({"at":now(),"binding":"armed","generation":5,"post":true});
+    let mut file = File::create_new(dir.join("proxy.revoked")).unwrap();
+    after_create();
+    file.write_all(&encode(&doc).unwrap()).unwrap();
+    file.set_permissions(Permissions::from_mode(0o400)).unwrap();
+    file.sync_all().unwrap();
+    drop(file);
+    File::open(dir).unwrap().sync_all().unwrap();
+}
+
 #[derive(Copy, Clone, PartialEq, Debug)]
 enum Case { Pass, Revoke, Failure, Panic, Inhibit, Overdue }
 
@@ -93,11 +106,10 @@ fn delayed(pair: [u64; 2], case: Case) {
         // i2.entry.release.Interlock.revoke waits on the same lock as poll.
         let lock = File::open(dir.join("release.lock")).unwrap();
         assert!(matches!(lock.try_lock(), Err(std::fs::TryLockError::WouldBlock)));
-        let path = dir.join("proxy.revoked");
+        let path = dir.clone();
         thread::spawn(move || {
             lock.lock().unwrap();
-            let doc = json!({"at":now(),"binding":"armed","generation":5,"post":true});
-            std::fs::write(path, encode(&doc).unwrap()).unwrap();
+            revoke(&path, || {});
         })
     });
     assert!(phases.recv_timeout(LIMIT).unwrap());
@@ -136,7 +148,8 @@ fn delayed(pair: [u64; 2], case: Case) {
         }
     }
     assert!(!p.dir.join("proxy.closed").exists());
-    assert!(phases.recv().is_err(), "unexpected repeated observation");
+    assert!(matches!(phases.try_recv(), Err(mpsc::TryRecvError::Disconnected)),
+        "unexpected repeated or unjoined observation");
 }
 
 #[test]
@@ -164,15 +177,12 @@ fn contended_after_grant() {
     lock.lock().unwrap();
     thread::sleep(Duration::from_millis(40));
     let state = c.sample(now());
-    let doc = json!({"at":now(),"binding":"armed","generation":5,"post":true});
-    std::fs::write(dir.join("proxy.revoked"), encode(&doc).unwrap()).unwrap();
-    thread::sleep(Duration::from_millis(5));
-    let stopped = c.stopped();
+    // Stop on the visible name, then wait for the writer before parsing.
+    revoke(&dir, || until(|| c.stopped()));
     drop(lock);
-    until(|| c.stopped());
     let terminal = c.finish().unwrap();
     assert!(matches!(state, Ok(1)), "held release lock: {state:?}");
-    assert!(stopped && matches!(terminal.stop, Some(Stop::Revoked)));
+    assert!(matches!(terminal.stop, Some(Stop::Revoked)));
 }
 
 #[test]

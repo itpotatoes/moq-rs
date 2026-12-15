@@ -19,11 +19,11 @@ const STOPPED: &str = "proxy forwarding stopped by the release fence";
 #[derive(Debug)]
 pub enum Stop { Withheld, Revoked, Fault(String) }
 
-/// `fenced(now)` for `link::drive`. False while forwarding may continue: setup
-/// service before the release, then media. True once both senders have
-/// complete terminal records and are quiescent. A withholding, a revocation
-/// after the release or contradictory evidence stops the loop at once with an
-/// error, so nothing is sent after it. Polls the shared lock at most every 1 ms.
+enum Check { Clear, Busy, Revoking }
+
+/// The controller owns the fence. Only the deterministic in-thread test port
+/// drives it synchronously. A grant requires durable observation and a fresh
+/// interlocked check. Drain also requires both senders to be quiescent.
 pub struct Fence {
     p: Participant, grant: Option<Grant>, closed: bool, next: u64, deadline: u64, dir: PathBuf, stop: Option<Stop>,
 }
@@ -32,13 +32,15 @@ impl Fence {
         let dir = p.dir.clone();
         Self { p, grant: None, closed: false, next: 0, deadline, dir, stop: None }
     }
+    #[cfg(test)]
     pub fn released(&self) -> Option<&Grant> { self.grant.as_ref() }
     /// The participant, its grant if released, whether both senders ended, and why it stopped.
     pub fn into_parts(self) -> (Participant, Option<Grant>, bool, Option<Stop>) { (self.p, self.grant, self.closed, self.stop) }
-    fn halt(&mut self, stop: Stop) -> Result<bool> {
+    fn halt<T>(&mut self, stop: Stop) -> Result<T> {
         self.stop = Some(stop);
         bail!(STOPPED)
     }
+    #[cfg(test)]
     pub fn fenced(&mut self, now: u64) -> Result<bool> {
         ensure!(now < self.deadline, "proxy watchdog");
         if self.stop.is_some() { bail!(STOPPED); }
@@ -56,16 +58,49 @@ impl Fence {
                 Err(e) => return self.halt(Stop::Fault(format!("{e:#}"))),
             }
         }
+        // The manual port advances virtual time inline. Preserve its
+        // synchronous ordering even if a parallel test forks with the fd.
+        self.health()?;
+        self.records(self.p.revocation_locked())?;
+        Ok(self.closed)
+    }
+
+    fn health(&mut self) -> Result<()> {
         if let Err(e)=self.p.decision.healthy(true){return self.halt(Stop::Fault(format!("{e:#}")));}
-        // After the release: a recorded revocation stops forwarding; a
-        // withholding beside the release is contradictory.
-        match self.p.revocation_locked() {
+        if self.dir.join("withheld").try_exists()? { return self.halt(Stop::Fault("release and withholding".into())); }
+        Ok(())
+    }
+
+    fn check(&mut self) -> Result<Check> {
+        self.health()?;
+        // A revoker creates the final name before writing and syncing it
+        // under release.lock. Stop on presence even while the lock is busy,
+        // but classify the record only after acquiring the interlock.
+        let lock = std::fs::File::open(self.dir.join("release.lock"))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(std::fs::TryLockError::WouldBlock) => {
+                return Ok(if self.dir.join("proxy.revoked").try_exists()? {
+                    Check::Revoking
+                } else {
+                    Check::Busy
+                });
+            }
+            Err(e) => return Err(e.into()),
+        }
+        let revoked = self.p.revocation();
+        drop(lock);
+        self.records(revoked)?;
+        Ok(Check::Clear)
+    }
+
+    fn records(&mut self, revoked: Result<Option<bool>>) -> Result<()> {
+        match revoked {
             Ok(None) => {}
             Ok(Some(true)) => return self.halt(Stop::Revoked),
             Ok(Some(false)) => return self.halt(Stop::Fault("revocation does not match the ready generations".into())),
             Err(e) => return self.halt(Stop::Fault(format!("{e:#}"))),
         }
-        if self.dir.join("withheld").exists() { return self.halt(Stop::Fault("release and withholding".into())); }
         let mut both = true;
         for role in ["relay", "v0"] {
             match sender(&self.dir, &self.p.run, role, self.p.t0, self.p.clock) {
@@ -74,7 +109,7 @@ impl Fence {
             }
         }
         self.closed = both;
-        Ok(both)
+        Ok(())
     }
 }
 
