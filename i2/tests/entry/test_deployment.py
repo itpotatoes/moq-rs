@@ -88,6 +88,33 @@ class Deployment(TestCase):
             self.series.build_sha256, self.recipe["commands"]))
         self.assertEqual(b.barrier_sha256, freeze._file(self.recipe["executables"]["i1_role"]))
 
+    def test_binding_dispatch(self):
+        # Exercise both production routes with a real candidate. Even a
+        # dispatch that refuses with exactly the normal status must be seen.
+        for action, target in (("udp_suite", "row-3"), ("readiness_row", "row-4"),
+                               ("readiness_row", "row-3")):
+            valid = (action, target) == ("readiness_row", "row-3")
+            auth = self.builder.grant(action, target, 1, self.pin)
+            argv = [action, "--root", str(self.root), "--inputs", self.pin,
+                    "--authorization", auth, "--target", target, "--attempt", "1"]
+            def snapshot():
+                return {p.relative_to(self.root): p.read_bytes() if p.is_file() else None
+                        for p in self.root.rglob("*")}
+            before = snapshot()
+            with patch.object(runner, "dispatch", side_effect=runner.Refused("row order")) as dispatch, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                status = i2_run.main(argv)
+            self.assertEqual(status, i2_run.REFUSED)
+            self.assertEqual(snapshot(), before)
+            self.assertFalse((self.root/"authority"/"consumed"/auth).exists())
+            self.assertEqual(dispatch.call_count, int(valid))
+            if valid:
+                bound = dispatch.call_args.args[2]
+                self.assertIsInstance(bound, runner.Bindings)
+                self.assertEqual(bound.command("v0"), [str(self.recipe["executables"]["i1_role"])])
+                self.assertTrue(callable(bound.prepare) and callable(bound.replay))
+                self.assertIsNone(bound.capture)
+
     def test_refuse(self):
         self.call(auth="0"*64)
         self.call(pin="0"*64)

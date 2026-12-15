@@ -294,6 +294,13 @@ class PythonDefects(unittest.TestCase):
         inp, _ = replay.inputs(r, native, entry, span, None)
         folder = r.path/"archive"
         self.assertGreater((folder/"opportunities.json").stat().st_size, 65_536)
+        # A W1 input can exceed the control-document limit and still fit
+        # the private archive budget. Check it before the end-to-end replay.
+        try:
+            opportunities = review.load(folder/"opportunities.json")
+        except ValueError:
+            self.fail("bounded W1 ledger rejected within the archive budget")
+        self.assertEqual(opportunities, decode((folder/"opportunities.json").read_bytes()))
         master = load(folder/"master.json")
         identity = SimpleNamespace(stable_id="aa"*32, preflight_sha256=master["preflight_sha256"],
                                    build_sha256=master["build_sha256"])
