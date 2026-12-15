@@ -52,7 +52,7 @@ impl JournalOwner {
 }
 
 struct Capture {
-    clock:fn()->u64,role:String,emit:Sink,records:Mutex<u64>,order:AtomicU64,
+    clock:fn()->u64,role:String,emit:Sink,records:Mutex<u64>,order:AtomicU64,made:Arc<Made>,
 }
 impl d::Capture for Capture{
     fn now(&self)->u64{(self.clock)()}
@@ -70,7 +70,7 @@ impl d::Capture for Capture{
         *n+=1;
         row["at"]=json!(at);
         row["dispatch_seq"]=json!(*n);
-        (self.emit)(row);
+        self.made.note(&row,at);(self.emit)(row);
         d::Ref{role:self.role.clone(),seq:*n}
     }
     fn sha256(&self,data:&[u8])->String{format!("{:x}",Sha256::digest(data))}
@@ -134,7 +134,7 @@ struct Leg {
 }
 pub struct Role {
     plan:Arc<d::Plan>,start:Option<Start>,role:&'static str,observer:Arc<Observer>,
-    sink:d::Sink,owner:Owner,legs:Vec<Leg>,permits:Vec<sub::TaskPermit>,
+    sink:d::Sink,owner:Owner,legs:Vec<Leg>,permits:Vec<sub::TaskPermit>,made:Arc<Made>,
     hub:Option<Arc<Mutex<d::Fanout>>>,outputs:Arc<Mutex<BTreeMap<u8,Output>>>,
     source:Option<Output>, state:Option<Arc<Mutex<Viewer<Controls>>>>,
     namespace:Option<PublishNamespace>,incoming:Option<PublishedNamespace>,
@@ -169,13 +169,13 @@ impl Role {
             else{ensure!(fixture!=Pressure,"pressure source");}
         }
         let observer=Observer::new(run,clock,sink.clone());
-        let capture:d::Sink=Arc::new(Capture{clock,role:role.into(),emit:sink.clone(),records:0.into(),order:0.into()});
+        let made=Arc::<Made>::default();let capture:d::Sink=Arc::new(Capture{clock,role:role.into(),emit:sink.clone(),records:0.into(),order:0.into(),made:made.clone()});
         let hub=if role=="relay" && fixture!=Pressure{
             Some(Arc::new(Mutex::new(checked(d::Fanout::new(plan.clone(),capture.clone()))?)))
         }else{None};
         ensure!(barrier.is_some()==(fixture==LifeB && matches!(role,"shared"|"relay")),"B channel");
         let barrier=barrier.map(|s|Barrier::new(plan.clone(),capture.clone(),s).map(Arc::new)).transpose()?;
-        Ok(Self{plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,
+        Ok(Self{plan,start,role,observer,sink:capture,owner:Owner::new(sink,clock),hub,made,
             legs:vec![],permits:vec![],outputs:Default::default(),source:None,state:None,barrier,
             namespace:None,incoming:None,children:Default::default()})
     }
@@ -480,4 +480,85 @@ impl Endpoint{
         settle_attempt(&mut status,&self.socket,cut,&self.role,&self.sink,deadline,dir);
         status
     }
+}
+
+// W8 owner change (MV/I2-W8-FIXRS): the live readback and the production count
+// the release driver needs. Appended so registered sites keep their lines.
+// Read-only; no policy, gate, schedule or media behaviour changes.
+/// Generation records seen by this role's capture: count and last generation time.
+#[derive(Default)]
+pub struct Made{count:AtomicU64,last:AtomicU64}
+impl Made{
+    fn note(&self,row:&Value,at:u64){
+        if row["kind"]=="Generation"{self.count.fetch_add(1,Ordering::AcqRel);self.last.fetch_max(at,Ordering::AcqRel);}
+    }
+}
+pub use crate::release::{Readback,Unready};
+impl Role {
+    /// The generated count and the last generation time, for `Participant::end`.
+    pub fn generated(&self)->(u64,Option<u64>){
+        let n=self.made.count.load(Ordering::Acquire);
+        (n,(n>0).then(||self.made.last.load(Ordering::Acquire)))
+    }
+    /// A live nonzero generation for exactly `i2.entry.release.keys(slot, role)`
+    /// and one read-back grant per session. Session keys (`upload`,
+    /// `{v}/session`) are each leg's `Link::release_readback`. Every per-object
+    /// key of a leg (`up/<id>`, `namespace`, `{v}/<id>`, `{v}/publish_ok`,
+    /// `{v}/sink`) carries that leg's armed generation: W3 verified those OKs
+    /// at setup and revokes the leg on any pre-production loss of them. `writer`
+    /// and `policy` carry the role's common armed generation; `clock`,
+    /// `recorder` and `resource` belong to the binding and are passed in.
+    /// A leg that is not live is `Unlive`; anything else that fails is a defect.
+    pub fn readback(&self,external:&BTreeMap<String,u64>)->std::result::Result<Readback,Unready>{
+        let defect=|e:anyhow::Error|Unready::Defect(e);
+        let expected=if self.role=="relay" && self.hub.is_some(){4}else{1};
+        if self.legs.len()!=expected{return Err(defect(anyhow!("setup inventory {}",self.legs.len())));}
+        if let Some(leg)=self.legs.iter().find(|leg|!leg.link.live()){
+            return Err(Unready::Unlive(anyhow!("session {:?} revoked",leg.link.viewer)));
+        }
+        if self.legs.iter().any(|leg|leg.io.is_finished()){return Err(defect(anyhow!("session IO ended")));}
+        let mut out=BTreeMap::new();
+        let mut grants=Vec::new();
+        let mut armed=None;
+        for leg in &self.legs{
+            let l=&leg.link;
+            let (role,key,generation)=l.release_readback().map_err(|e|if l.live(){defect(anyhow!(e))}else{Unready::Unlive(anyhow!(e))})?;
+            let session=l.viewer.map_or("upload".to_string(),|v|format!("{v}/session"));
+            if role!=self.role || key!=session || !(1..1<<63).contains(&generation){
+                return Err(defect(anyhow!("binding identity {role} {key}")));
+            }
+            if *armed.get_or_insert(generation)!=generation{return Err(defect(anyhow!("mixed armed generations")));}
+            let setup=Setup::for_peer(&self.plan,l.viewer).map_err(defect)?;
+            // Subscriptions this role holds itself: every planned OK, or the
+            // first only for a SUB viewer whose other tiers are prebound.
+            let held:Vec<u64>=leg.leases.iter().map(|s|s.id).collect();
+            let subscriber=l.relay==l.viewer.is_none();
+            let planned:Vec<u64>=setup.media.iter().take(if leg.dynamic{1}else{setup.media.len()}).map(|m|m.0).collect();
+            if held!=if subscriber{planned}else{vec![]}{return Err(defect(anyhow!("held subscriptions {key}")));}
+            let prefix=l.viewer.map_or("up".to_string(),|v|v.to_string());
+            out.insert(session,generation);
+            for &(id,_) in &setup.media{out.insert(format!("{prefix}/{id}"),generation);}
+            if l.viewer.is_some(){
+                out.insert(format!("{prefix}/publish_ok"),generation);
+                out.insert(format!("{prefix}/sink"),generation);
+            }else{out.insert("namespace".into(),generation);}
+            let a6=raw::Connection::stats(l.native().map_err(|e|defect(anyhow!(e)))?).a6;
+            grants.push([a6[0],a6[1],a6[2],a6[3]]);
+        }
+        let generation=armed.ok_or_else(||defect(anyhow!("no session")))?;
+        out.insert("writer".into(),generation);
+        if (self.role=="relay" && self.hub.is_some()) || (self.role!="relay" && self.start.is_some()){
+            out.insert("policy".into(),generation);
+        }
+        if external.keys().map(String::as_str).ne(["clock","recorder","resource"]) ||
+            !external.values().all(|g|(1..1<<63).contains(g)){
+            return Err(defect(anyhow!("binding generations")));
+        }
+        out.extend(external.iter().map(|(k,v)|(k.clone(),*v)));
+        Ok((out,grants))
+    }
+}
+impl Endpoint{
+    /// The resource generation: the armed UDP socket's inode.
+    pub fn resource(&self)->u64{self.socket.start().inode}
 }
