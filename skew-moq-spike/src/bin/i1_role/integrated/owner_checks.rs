@@ -337,8 +337,8 @@ async fn cancelled_monitor_panic() {
     }
 }
 
-#[test]
-fn settlement_after_disposal() {
+#[tokio::test]
+async fn settlement_after_disposal() {
     for case in ["complete","collision","no_drain"] {
         let dir=std::env::temp_dir().join(format!("settlement-{}",uuid::Uuid::new_v4()));
         fs::create_dir(&dir).unwrap();
