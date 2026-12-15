@@ -83,7 +83,10 @@ fn capture_replay_fields() {
     }
     assert_eq!(counts[0],51*2+50);
     let bytes = raw.len()+std::fs::read(dir.join("proxy/settings")).unwrap().len();
-    let end = T0+17_000_000;
+    // A wake may cross D. Through must be the last empty return, not D.
+    let last:serde_json::Value=serde_json::from_slice(raw.split_inclusive(|&c|c==10).last().unwrap()).unwrap();
+    let end = last[1]["done"][1].as_u64().unwrap();
+    assert!(end >= T0+17_000_000 && end < T0+17_020_000);
     assert_eq!(d("proxy.facts"),json!({"version":"mv.i2.proxy.facts.1","run":RUN,"role":"proxy",
         "process":process,"arm":arm,"start":T0-2_500_000,"through":end,"stop":end,"finish":[7,0,end],
         "rows":n,"bytes":bytes,"shards":1,"attempted":counts,"persisted":counts,"lost":0,
@@ -219,9 +222,7 @@ fn suite_retry_fields() {
         for attempt in [1,2] {
             let mut h:serde_json::Value=serde_json::from_slice(&handoff("Step")).unwrap();
             h["service"] = if profile==Profile::Pressure {
-                json!({"profile":name,"speeds":[],"initial_bps":66000000,"edges":[],"queue_B":85000,
-                    "bucket_B":4096,"reverse":"immediate","propagation_us":10000,
-                    "propagation_packets":16384,"propagation_B":16777216,"byte_units":8000000})
+                serde_json::from_str(PRESSURE).unwrap()
             } else { h["service"].clone() };
             h["binding"]["attempt"]["slot"]["profile"]=name.into();
             h["event"]["profile"]=name.into();
