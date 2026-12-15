@@ -246,5 +246,5 @@ class Durability(tr.Base):
         st = Storage()
         st.quota(Remaining(), *s.host())
         self.assertEqual([row["op"] for row in st.operations], ["quota"])
-        st.reserve_native("v0", 4096)
+        st.reserve_native("v0", 1 << 20)
         self.assertEqual([row["op"] for row in st.operations], ["quota", "charge"])
