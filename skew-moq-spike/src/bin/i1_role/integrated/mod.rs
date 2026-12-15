@@ -407,6 +407,32 @@ impl Role {
         }
     }
 
+    pub fn weak_links(&self)->Vec<std::sync::Weak<Link>>{
+        self.legs.iter().map(|s|Arc::downgrade(&s.link)).collect()
+    }
+
+    pub async fn cancel_setup(mut self)->Result<()>{
+        // Nothing was released. Abort the partial setup tree, then wait for
+        // the IO and monitor handles which are outside the task owner.
+        let mut result=Ok(());
+        for s in &self.legs {
+            s.io.abort();
+            s.monitor.1.abort();
+        }
+        retain(&mut result,checked(self.owner.cancel_setup().await));
+        for s in self.legs{
+            for lease in s.leases{
+                s.link.event(json!({"kind":"lease","id":lease.id,"add":false}));
+                drop(lease);
+            }
+            for joined in [s.io.await,s.monitor.1.await]{
+                if let Err(e)=joined{if !e.is_cancelled(){retain(&mut result,Err(e.into()));}}
+            }
+        }
+        self.permits.clear();
+        result
+    }
+
     pub async fn finish(mut self,close_after:impl Future<Output=()>)->Result<()>{
         let d=self.plan.drain();
         ensure!(self.sink.now()>d,"early shutdown");
@@ -488,9 +514,20 @@ impl Endpoint{
         let (endpoint,socket)=network::endpoint_i2(&p,fd,cert,&sink)?;
         Ok((Self{socket,sink,role:p.role,expected:p.peers.len().max(1)},endpoint))
     }
+    pub fn cancelled(self,sessions:usize,sink:&Sink)->Result<()>{
+        network::after_runtime(sessions,sink)?;
+        ensure!(Arc::strong_count(&self.socket)==1,"live setup socket");
+        let f=self.socket.cutoff()?;
+        network::record(&f,"final",sink);
+        ensure!(f.stopped && !f.overflow && f.errors==0 && f.truncated==0 &&
+            f.drops==self.socket.start().drops,"setup socket loss");
+        Ok(())
+    }
     pub fn cut(&self)->Fence{self.socket.snapshot()}
     pub fn after_runtime(self,cut:Fence,deadline:u64,dir:&Path)->Result<()>{
-        let mut status=network::after_runtime(self.expected,&self.sink);
+        network::after_runtime(self.expected,&self.sink)?;
+        ensure!(Arc::strong_count(&self.socket)==1,"live socket reference");
+        let mut status=Ok(());
         settle_attempt(&mut status,&self.socket,cut,&self.role,&self.sink,deadline,dir);
         status
     }

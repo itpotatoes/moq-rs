@@ -310,6 +310,20 @@ impl Participant {
         Ok(Self { decision: Decision::open(dir,&d.run)?, dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
             manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false, native: None, extended: None })
     }
+    /// Cancellation is independent of release.lock. A partial or foreign
+    /// withholding is never sufficient proof of ordinary teardown.
+    pub fn setup_stop(&self)->Result<Option<&'static str>>{
+        if self.exists("withheld")? {
+            let doc=canonical(&std::fs::read(self.dir.join("withheld"))?)?;
+            let mut body=doc.as_object().context("withholding")?.clone();
+            body.remove("at").and_then(|v|v.as_u64()).context("withheld time")?;
+            ensure!(body==self.meta() && !self.exists("release.json")?, "invalid setup stop");
+            return Ok(Some("withheld"));
+        }
+        self.decision.healthy(false)?;
+        ensure!(!self.exists("safety-stop.json")?, "safety stop");
+        Ok(((self.clock)()>self.t0-2_000_000).then_some("setup"))
+    }
     pub fn b(&self) -> u64 { self.t0 - LEAD }
     fn meta(&self) -> Map<String, Value> {
         let v = json!({"run": self.run, "t0": self.t0, "manifest": self.manifest, "version": VERSION});

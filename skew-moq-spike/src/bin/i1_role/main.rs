@@ -459,6 +459,12 @@ mod i2_glue {
         fn generated(&self)->(u64,Option<u64>);
         /// Released teardown, only after D.
         fn finish(self,rt:&tokio::runtime::Runtime)->Result<()>;
+        fn ownership(&self)->Vec<std::sync::Weak<Link>>{vec![]}
+        fn cancel(self,rt:&tokio::runtime::Runtime)->Result<()>{
+            let _guard=rt.enter();
+            drop(self);
+            Ok(())
+        }
     }
 
     pub struct Wired<O=Role>{
@@ -553,6 +559,34 @@ mod i2_glue {
             || matches!(c.downcast_ref::<SessionError>(),Some(SessionError::WebTransport(_)))).then_some("handshake")
     }
 
+    fn setup_wait<T>(runtime:&tokio::runtime::Runtime,p:&Participant,work:impl std::future::Future<Output=T>)
+        ->std::result::Result<T,Refusal>{
+        runtime.block_on(async{
+            tokio::pin!(work);
+            loop{
+                if let Some(cause)=p.setup_stop().map_err(|e|(None,e))?{
+                    return Err((Some(cause),anyhow!("setup cancelled: {cause}")));
+                }
+                tokio::select!{
+                    biased;
+                    value=&mut work=>return Ok(value),
+                    _=tokio::time::sleep(Duration::from_millis(2))=>{}
+                }
+            }
+        })
+    }
+    fn seal_native(journal:JournalOwner,dir:&Path,role:&str,clock:fn()->u64,status:&str)->Result<()>{
+        let seal=journal.seal(clock(),json!({}),status)?;
+        let raw=fs::read(dir.join(role).join("seal"))?;
+        let stored:Value=serde_json::from_slice(&raw)?;
+        ensure!(stored==json!([seal,release::sha256(&release::encode(&seal)?)]) &&
+            release::encode(&stored)?==raw && seal["id"][2]==role,"native seal readback");
+        release::atomic(dir,&format!("{role}.completion"),&json!({
+            "version":"mv.i2.completion.1","run":seal["id"][1],"role":role,"at":clock(),
+            "seal_sha256":release::sha256(&raw),"reserved_B":seal["reserved_B"],"encoded_B":seal["encoded_B"]
+        }))?;
+        Ok(())
+    }
     impl Owner for Role{
         fn connect(w:&mut Wired<Role>,p:&Participant)->std::result::Result<(),Refusal>{
             let sink=w.journal.as_ref().context("journal").map_err(|e|(None,e))?.sink();
@@ -574,7 +608,7 @@ mod i2_glue {
                 let hub=w.peers.len()>1;
                 let mut seen=BTreeSet::new();
                 for _ in 0..w.peers.len(){
-                    let accepted=runtime.block_on(async{endpoint.server.as_mut()?.accept_native().await});
+                    let accepted=setup_wait(runtime,p,async{endpoint.server.as_mut()?.accept_native().await})?;
                     // A failed peer handshake is retried by the listener; only a closed one returns.
                     let native=accepted.context("listener closed").map_err(|e|(None,e))?.0;
                     w.sessions+=1;
@@ -582,16 +616,20 @@ mod i2_glue {
                     let v=viewer(&peer).map_err(|e|(None,e))?;
                     if !seen.insert(v){return Err((None,anyhow!("repeated connection {peer}")));}
                     if hub && seen.len()==1 && v.is_some(){return Err((None,anyhow!("upstream first")));}
-                    runtime.block_on(role.connect(native,v)).map_err(|e|(handshake_cause(&e),e))?;
+                    setup_wait(runtime,p,role.connect(native,v))?.map_err(|e|(handshake_cause(&e),e))?;
                     if v.is_none(){p.mark("upload.ready").map_err(|e|(None,e))?;}
                 }
             }else{
                 let addr:SocketAddr=(Ipv4Addr::LOCALHOST,port).into();
                 let url=format!("https://{addr}/").parse().map_err(|e:url::ParseError|(None,e.into()))?;
-                let native=runtime.block_on(endpoint.client.connect_native(&url,Some(addr))).map_err(|e|(handshake_cause(&e),e))?.0;
-                w.sessions+=1;
+                // A cancelled in-flight client connection still owns a Quinn observer.
+                let connecting=async{
+                    w.sessions+=1;
+                    endpoint.client.connect_native(&url,Some(addr)).await
+                };
+                let native=setup_wait(runtime,p,connecting)?.map_err(|e|(handshake_cause(&e),e))?.0;
                 let v=viewer(w.name).map_err(|e|(None,e))?;
-                runtime.block_on(role.connect(native,v)).map_err(|e|(handshake_cause(&e),e))?;
+                setup_wait(runtime,p,role.connect(native,v))?.map_err(|e|(handshake_cause(&e),e))?;
             }
             Ok(())
         }
@@ -602,6 +640,8 @@ mod i2_glue {
         }
         fn generated(&self)->(u64,Option<u64>){Role::generated(self)}
         fn finish(self,rt:&tokio::runtime::Runtime)->Result<()>{rt.block_on(Role::finish(self,async{}))}
+        fn ownership(&self)->Vec<std::sync::Weak<Link>>{self.weak_links()}
+        fn cancel(self,rt:&tokio::runtime::Runtime)->Result<()>{rt.block_on(self.cancel_setup())}
     }
 
     impl<O:Owner> Stages for Wired<O>{
@@ -636,6 +676,7 @@ mod i2_glue {
         fn finish(&mut self,released:bool)->Result<()>{
             let mut status=Ok(());
             let mut cut=None;
+            let links=self.owner.as_ref().map(Owner::ownership).unwrap_or_default();
             if let (Some(owner),Some(runtime))=(self.owner.take(),self.runtime.as_ref()){
                 if released{
                     // The role owner finishes only after D: keep its sessions until then.
@@ -643,31 +684,35 @@ mod i2_glue {
                     cut=self.endpoint.as_ref().map(|(owned,_)|owned.cut());
                     retain(&mut status,owner.finish(runtime));
                 }else{
-                    // Zero production: nothing to settle. The runtime join below
-                    // cancels and joins every task the owner started.
-                    let _guard=runtime.enter();
-                    drop(owner);
+                    retain(&mut status,owner.cancel(runtime));
                 }
             }
             let (owned,endpoint)=self.endpoint.take().unzip();
             if let Some(runtime)=self.runtime.take(){
                 {let _guard=runtime.enter();drop(endpoint);}
                 // Join the runtime before any quiescence or disposal record.
-                runtime.shutdown_timeout(Duration::from_millis(500));
+                let started=std::time::Instant::now();
+                drop(runtime); // shutdown_timeout can detach still-active workers
+                if started.elapsed()>Duration::from_millis(500){
+                    retain(&mut status,Err(anyhow!("runtime join timeout")));
+                }
+                if !links.iter().all(|l|l.strong_count()==0){
+                    retain(&mut status,Err(anyhow!("live session ownership")));
+                }
             }
             if let Some(owned)=owned{
                 let sink=self.journal.as_ref().map(|j|j.sink());
                 match (cut,sink){
-                    (Some(cut),_)=>retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,&self.dir)),
-                    (None,Some(sink))=>retain(&mut status,network::after_runtime(self.sessions,&sink)),
-                    (None,None)=>retain(&mut status,Err(anyhow!("no journal for disposal evidence"))),
+                    (Some(cut),_) if status.is_ok()=>retain(&mut status,owned.after_runtime(cut,self.drain+4_000_000,&self.dir)),
+                    (_,Some(sink))=>retain(&mut status,owned.cancelled(self.sessions,&sink)),
+                    (_,None)=>retain(&mut status,Err(anyhow!("no journal for disposal evidence"))),
                 }
             }
             self.gauge.end();
             if let Some(j)=self.journal.take(){
                 let ok=status.is_ok();
                 match Arc::try_unwrap(j){
-                    Ok(j)=>retain(&mut status,j.seal((self.clock)(),json!({}),if ok{"closed"}else{"failed"}).map(drop)),
+                    Ok(j)=>retain(&mut status,seal_native(j,&self.dir,self.name,self.clock,if ok{"closed"}else{"failed"})),
                     Err(_)=>retain(&mut status,Err(anyhow!("journal still shared"))),
                 }
             }
@@ -1111,7 +1156,27 @@ mod i2_glue {
         }
         #[test]
         fn w8_a05_missing_peer() {
-            // Baseline has no way to race any of these waits without binding a real endpoint.
+            let _guard=SERIAL.lock().unwrap();
+            for withheld in [true,false] {
+                let d=fresh();
+                let mut w=Wired::offline(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+                let p=participant(&d);
+                set(T0-2_000_000);
+                let q=d.clone();
+                let other=std::thread::spawn(move||{
+                    std::thread::sleep(Duration::from_millis(8));
+                    if withheld{
+                        put(&q,"withheld",&json!({"version":VERSION,"run":RUN,"manifest":"b".repeat(64),"t0":T0,"at":clock()}));
+                    }else{set(T0-1_999_999);}
+                });
+                let (reason,_)=setup_wait(w.runtime().unwrap(),&p,std::future::pending::<()>()).unwrap_err();
+                other.join().unwrap();
+                assert_eq!(reason,Some(if withheld{"withheld"}else{"setup"}));
+                w.finish(false).unwrap();
+                p.close_generator(reason.unwrap()).unwrap();
+                assert_eq!(load(&d.join("v0.closed"))["generated"],0);
+                assert_eq!(sealed(&d)["lost"],0);
+            }
             let src=include_str!("main.rs").split("impl Owner for Role{").nth(1).unwrap().split("fn arm(").next().unwrap();
             assert!(!src.contains("runtime.block_on("),"setup waits unconditionally for missing peer");
         }
@@ -1133,6 +1198,8 @@ mod i2_glue {
         }
         #[test]
         fn w8_b02_completion() {
+            let _guard=SERIAL.lock().unwrap();
+            set(T0-1_150_000);
             let d=fresh();
             reserved(&d,"v0",Some(MEDIA));
             let mut w=Wired::reserved(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
@@ -1140,6 +1207,8 @@ mod i2_glue {
             w.extend(MEDIA).unwrap();
             w.finish(false).unwrap();
             assert!(d.join("v0.completion").exists(),"native seal digest discarded");
+            release::golden("v0.completion",&fs::read(d.join("v0.completion")).unwrap());
+            release::golden("v0.seal",&fs::read(d.join("v0/seal")).unwrap());
             let c=load(&d.join("v0.completion"));
             assert_eq!(c["seal_sha256"],sha256(&fs::read(d.join("v0/seal")).unwrap()));
             assert_eq!(c["reserved_B"],MEDIA);
