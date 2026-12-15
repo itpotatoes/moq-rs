@@ -507,13 +507,13 @@ mod tests {
         set(T0 - 2_500_000);
         let plan = Plan::new(Profile::Ample, Stage::Media, T0);
         let mut io = Memory::new(&d, T0 + 100_000);
-        // Setup service before the release, then one downstream and one upstream datagram after t0.
-        io.inputs = vec![(T0 - 2_400_000, 0), (T0 + 10_000, 0), (T0 + 20_000, 1)];
+        // Setup service before the release, one granted datagram before t0, then one downstream and one upstream after t0.
+        io.inputs = vec![(T0 - 2_400_000, 0), (T0 - 500_000, 0), (T0 + 10_000, 0), (T0 + 20_000, 1)];
         let sends = io.sends.clone();
         forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
         let sends = sends.borrow();
         let media = sends.iter().filter(|s| s.0 >= T0).count() as u64;
-        assert_eq!((sends.len(), media), (3, 2));
+        assert_eq!((sends.len(), media), (4, 2));
         let end: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.end")).unwrap()).unwrap();
         assert_eq!(end["generated"].as_u64(), Some(media), "media sends only");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
