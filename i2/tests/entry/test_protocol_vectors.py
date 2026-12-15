@@ -62,7 +62,8 @@ class Protocol(tr.Base):
         except (OSError, ValueError, KeyError) as exc:
             self.fail("non-creation evidence did not settle: "+str(exc))
         self.assertFalse(result.pending)
-        self.assertEqual(result.charged, charged)
+        # Each cancellation adds a zero-payload block and one ledger block.
+        self.assertEqual(result.charged, charged+2*result.block*len(owner.docs))
         for role in sorted(owner.docs):
             self.assertEqual(result.settlement[role]["cancelled"],
                              digest((self.dir/(role+".cancelled")).read_bytes()))
