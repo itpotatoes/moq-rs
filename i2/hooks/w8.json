@@ -35621,6 +35621,2004 @@
    "line": 183,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_request_checks.rs:200:9",
    "failure_reason": "assertion failed: save(&mut writer, name, &rows[..1]).is_err()"
+  },
+  {
+   "id": "w8m_rs_udp_route",
+   "result": "pending_merge",
+   "reason": "udp route",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp route",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arg == \"--i2-udp\"",
+   "after": "arg == \"--i2\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: usage: --i2 ROLE RUN FIXTURE T0 FD SHA256 MANIFEST TLS WATCHDOG SLOT [BARRIER_FD]"
+  },
+  {
+   "id": "w8m_rs_udp_dispatch",
+   "result": "pending_merge",
+   "reason": "udp dispatch",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp dispatch",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "return udp::entry(args, now);",
+   "after": "return Ok(());",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 226,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:9:71",
+   "failure_reason": "called `Option::unwrap()` on a `None` value"
+  },
+  {
+   "id": "w8m_rs_udp_lead",
+   "result": "pending_merge",
+   "reason": "udp lead",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp lead",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "250_000",
+   "after": "249_999",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 26,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:16:9",
+   "failure_reason": "assertion failed: through >= epoch + 59 * 25_000 + 160_000"
+  },
+  {
+   "id": "w8m_rs_udp_offers",
+   "result": "pending_merge",
+   "reason": "udp offers",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp offers",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "70_000",
+   "after": "59",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 27,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service channel is empty and sending half is closed, endpoint UDP observation ceiling"
+  },
+  {
+   "id": "w8m_rs_udp_entry_request",
+   "result": "pending_merge",
+   "reason": "udp entry request",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp entry request",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "request(args, &dir, now)?",
+   "after": "request(&[], &dir, now)?",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 190,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP arguments"
+  },
+  {
+   "id": "w8m_rs_udp_watchdog",
+   "result": "pending_merge",
+   "reason": "udp watchdog",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp watchdog",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arm_watchdog(req.deadline, now)?",
+   "after": "arm_watchdog(now(), now)?",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 191,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: child deadline"
+  },
+  {
+   "id": "w8m_rs_udp_process",
+   "result": "pending_merge",
+   "reason": "udp process",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp process",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"{:016x}\"",
+   "after": "\"{:017x}\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 192,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:12:9",
+   "failure_reason": "assertion failed: process.len() == 16 &&"
+  },
+  {
+   "id": "w8m_rs_udp_epoch",
+   "result": "pending_merge",
+   "reason": "udp epoch",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp epoch",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "checked_add(LEAD)",
+   "after": "checked_sub(LEAD)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 193,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service epoch, endpoint probe epoch"
+  },
+  {
+   "id": "w8m_rs_udp_overflow",
+   "result": "pending_merge",
+   "reason": "udp overflow",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp overflow",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "t0 <= u64::MAX - WALL",
+   "after": "t0 > u64::MAX - WALL",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 194,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP epoch"
+  },
+  {
+   "id": "w8m_rs_udp_plan_profile",
+   "result": "pending_merge",
+   "reason": "udp plan profile",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp plan profile",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.profile",
+   "after": "Profile::Ample",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 195,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:20:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_plan_stage",
+   "result": "pending_merge",
+   "reason": "udp plan stage",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp plan stage",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.stage",
+   "after": "Stage::Preload",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 195,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:16:9",
+   "failure_reason": "assertion failed: through >= epoch + 59 * 25_000 + 160_000"
+  },
+  {
+   "id": "w8m_rs_udp_validate",
+   "result": "pending_merge",
+   "reason": "udp validate",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp validate",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "plan.check()?;",
+   "after": "ensure!(plan.check().is_err(),\"plan\");",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 196,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: plan"
+  },
+  {
+   "id": "w8m_rs_udp_settings_bytes",
+   "result": "pending_merge",
+   "reason": "udp settings bytes",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp settings bytes",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "&encode(&json!(plan))?",
+   "after": "&encode(&json!({}))?",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 199,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP socket arm"
+  },
+  {
+   "id": "w8m_rs_udp_settings_sync",
+   "result": "pending_merge",
+   "reason": "udp settings sync",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp settings sync",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "File::open(&dir)?.sync_all()?;",
+   "after": "File::open(dir.join(\"absent\"))?.sync_all()?;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 200,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: No such file or directory (os error 2)"
+  },
+  {
+   "id": "w8m_rs_udp_socket_plan",
+   "result": "pending_merge",
+   "reason": "udp socket plan",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp socket plan",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "open(&plan)",
+   "after": "open(&Plan::new(req.profile, req.stage, t0+1))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 201,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP socket arm"
+  },
+  {
+   "id": "w8m_rs_udp_premature_fence",
+   "result": "pending_merge",
+   "reason": "udp premature fence",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp premature fence",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "let (fenced, done, failed) = (AtomicBool::new(false)",
+   "after": "let (fenced, done, failed) = (AtomicBool::new(true)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 205,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy gone before TX fence"
+  },
+  {
+   "id": "w8m_rs_udp_worker_queue",
+   "result": "pending_merge",
+   "reason": "udp worker queue",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp worker queue",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "mpsc::sync_channel(Ordered::CAPACITY)",
+   "after": "mpsc::sync_channel(0)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 206,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy journal loss"
+  },
+  {
+   "id": "w8m_rs_udp_writer_sequence",
+   "result": "pending_merge",
+   "reason": "udp writer sequence",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp writer sequence",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "sink.emit(seq, op)",
+   "after": "sink.emit(seq+1, op)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 212,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy journal loss"
+  },
+  {
+   "id": "w8m_rs_udp_collect_deadline",
+   "result": "pending_merge",
+   "reason": "udp collect deadline",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp collect deadline",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.deadline",
+   "after": "t0",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 2,
+   "line": 221,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service channel is empty and sending half is closed, endpoint RX return wall"
+  },
+  {
+   "id": "w8m_rs_udp_tx_fence",
+   "result": "pending_merge",
+   "reason": "udp tx fence",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp tx fence",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "fenced.store(true",
+   "after": "fenced.store(false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 222,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service proxy watchdog, endpoint UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_tx_route",
+   "result": "pending_merge",
+   "reason": "udp tx route",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp tx route",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "Observation::Tx(..) => &mut tx",
+   "after": "Observation::Tx(..) => &mut rx",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:23:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_rx_route",
+   "result": "pending_merge",
+   "reason": "udp rx route",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp rx route",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "Observation::Rx(..) => &mut rx",
+   "after": "Observation::Rx(..) => &mut tx",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:23:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_observations",
+   "result": "pending_merge",
+   "reason": "udp observations",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp observations",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "buffer.push(row);",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 227,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:23:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_through_read",
+   "result": "pending_merge",
+   "reason": "udp through read",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp through read",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "let through = now();",
+   "after": "let through = now()+1;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 232,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP stage clock"
+  },
+  {
+   "id": "w8m_rs_udp_endpoint_finishes",
+   "result": "pending_merge",
+   "reason": "udp endpoint finishes",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp endpoint finishes",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "finishes(&probes.io)?",
+   "after": "[(0,0,0);2]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 233,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_service_deadline",
+   "result": "pending_merge",
+   "reason": "udp service deadline",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp service deadline",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.deadline",
+   "after": "t0",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 3,
+   "line": 235,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service epoch, endpoint UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_service_start",
+   "result": "pending_merge",
+   "reason": "udp service start",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp service start",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "&mut start",
+   "after": "&mut 0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 235,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_failure_check",
+   "result": "pending_merge",
+   "reason": "udp failure check",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp failure check",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "!failed.load(Ordering::Acquire)",
+   "after": "failed.load(Ordering::Acquire)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 236,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service UDP endpoint or writer failed, endpoint UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_service_check",
+   "result": "pending_merge",
+   "reason": "udp service check",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp service check",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "Ok(fenced.load(Ordering::Acquire))",
+   "after": "Ok(true)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 237,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy gone before TX fence"
+  },
+  {
+   "id": "w8m_rs_udp_enqueue",
+   "result": "pending_merge",
+   "reason": "udp enqueue",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp enqueue",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "send.try_send((seq,op))",
+   "after": "send.try_send((seq+1,op))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 238,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy journal loss"
+  },
+  {
+   "id": "w8m_rs_udp_close_writer",
+   "result": "pending_merge",
+   "reason": "udp close writer",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp close writer",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "drop(send);",
+   "after": "{let _=send.try_send((0,crate::link::Op::Done(0,0)));drop(send);}",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 239,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy journal loss without a lost row"
+  },
+  {
+   "id": "w8m_rs_udp_proxy_finish",
+   "result": "pending_merge",
+   "reason": "udp proxy finish",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp proxy finish",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "proxy.finish()",
+   "after": "Ok::<_,anyhow::Error>((0,0,0))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 240,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_service_stop",
+   "result": "pending_merge",
+   "reason": "udp service stop",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp service stop",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "driven.is_err()",
+   "after": "driven.is_ok()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 241,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_proxy_stop",
+   "result": "pending_merge",
+   "reason": "udp proxy stop",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp proxy stop",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "final_proxy.is_err()",
+   "after": "final_proxy.is_ok()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 241,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_done",
+   "result": "pending_merge",
+   "reason": "udp done",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp done",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "done.store(true, Ordering::Release);",
+   "after": "failed.store(true, Ordering::Release);",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 244,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service failed"
+  },
+  {
+   "id": "w8m_rs_udp_endpoint_join",
+   "result": "pending_merge",
+   "reason": "udp endpoint join",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp endpoint join",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "worker.join()",
+   "after": "worker.join().and_then(|_| Err(Box::new(()) as Box<dyn std::any::Any+Send>)).map(|_:()|Ok::<_,anyhow::Error>((0,[(0,0,0);2])))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 247,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP endpoint panic"
+  },
+  {
+   "id": "w8m_rs_udp_writer_join",
+   "result": "pending_merge",
+   "reason": "udp writer join",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp writer join",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "recorder.join()",
+   "after": "recorder.join().map(|_|Err::<(),_>(anyhow::anyhow!(\"writer\")))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 248,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: writer"
+  },
+  {
+   "id": "w8m_rs_udp_stop_read",
+   "result": "pending_merge",
+   "reason": "udp stop read",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp stop read",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "let stop = now();",
+   "after": "let stop = now()+1;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 251,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_save_tx",
+   "result": "pending_merge",
+   "reason": "udp save tx",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp save tx",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"tx\"",
+   "after": "\"rx\"",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 254,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: File exists (os error 17)"
+  },
+  {
+   "id": "w8m_rs_udp_save_rx",
+   "result": "pending_merge",
+   "reason": "udp save rx",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp save rx",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"rx\"",
+   "after": "\"tx\"",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 254,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: File exists (os error 17)"
+  },
+  {
+   "id": "w8m_rs_udp_seal_journal",
+   "result": "pending_merge",
+   "reason": "udp seal journal",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp seal journal",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "&journal",
+   "after": "&Journal{attempted:[journal.attempted[0]+1,journal.attempted[1]],persisted:journal.persisted}",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 255,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: proxy journal loss"
+  },
+  {
+   "id": "w8m_rs_udp_written",
+   "result": "pending_merge",
+   "reason": "udp written",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp written",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "written?;",
+   "after": "ensure!(written.is_err(),\"writer\");",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: writer"
+  },
+  {
+   "id": "w8m_rs_udp_combined",
+   "result": "pending_merge",
+   "reason": "udp combined",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp combined",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "if let (Err(service), Err(endpoint)) = (&driven, &probes) {",
+   "after": "if let (Err(service), Err(endpoint)) = (Err::<(),_>(anyhow::anyhow!(\"service\")),Err::<(),_>(anyhow::anyhow!(\"probe\"))) {",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP service service, endpoint probe"
+  },
+  {
+   "id": "w8m_rs_udp_drive_result",
+   "result": "pending_merge",
+   "reason": "udp drive result",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp drive result",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "driven?;",
+   "after": "ensure!(driven.is_err(),\"service\");",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 261,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: service"
+  },
+  {
+   "id": "w8m_rs_udp_start_check",
+   "result": "pending_merge",
+   "reason": "udp start check",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp start check",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "start < t0",
+   "after": "start >= t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 264,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP stage clock"
+  },
+  {
+   "id": "w8m_rs_udp_through_check",
+   "result": "pending_merge",
+   "reason": "udp through check",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp through check",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "t0 <= through",
+   "after": "t0 > through",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 264,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP stage clock"
+  },
+  {
+   "id": "w8m_rs_udp_through_stop",
+   "result": "pending_merge",
+   "reason": "udp through stop",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp through stop",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "through <= stop",
+   "after": "through < stop",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 264,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP stage clock"
+  },
+  {
+   "id": "w8m_rs_udp_through_after",
+   "result": "pending_merge",
+   "reason": "udp through after",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp through after",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "through <= stop",
+   "after": "through >= stop",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 264,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
+   "failure_reason": "Error: UDP stage clock"
+  },
+  {
+   "id": "w8m_rs_udp_header_emit",
+   "result": "pending_merge",
+   "reason": "udp header emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp header emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.header",
+   "after": "null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 266,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_pin_emit",
+   "result": "pending_merge",
+   "reason": "udp pin emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp pin emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "req.pin",
+   "after": "null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 266,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_process_emit",
+   "result": "pending_merge",
+   "reason": "udp process emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp process emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"process\":process",
+   "after": "\"process\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 266,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:11:45",
+   "failure_reason": "called `Option::unwrap()` on a `None` value"
+  },
+  {
+   "id": "w8m_rs_udp_start_emit",
+   "result": "pending_merge",
+   "reason": "udp start emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp start emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"start\":start",
+   "after": "\"start\":t0",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 267,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_through_emit",
+   "result": "pending_merge",
+   "reason": "udp through emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp through emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"through\":through",
+   "after": "\"through\":stop",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 267,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_stop_emit",
+   "result": "pending_merge",
+   "reason": "udp stop emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp stop emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"stop\":stop",
+   "after": "\"stop\":through",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 267,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_proxy_count",
+   "result": "pending_merge",
+   "reason": "udp proxy count",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp proxy count",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"proxy\":rows",
+   "after": "\"proxy\":0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 268,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_tx_count",
+   "result": "pending_merge",
+   "reason": "udp tx count",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp tx count",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"tx\":tx.len()",
+   "after": "\"tx\":0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 268,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_rx_count",
+   "result": "pending_merge",
+   "reason": "udp rx count",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp rx count",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"rx\":rx.len()",
+   "after": "\"rx\":0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 268,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_arm_a",
+   "result": "pending_merge",
+   "reason": "udp arm a",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp arm a",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[0]",
+   "after": "arms[1]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_arm_b",
+   "result": "pending_merge",
+   "reason": "udp arm b",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp arm b",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[1]",
+   "after": "arms[0]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_arm_p",
+   "result": "pending_merge",
+   "reason": "udp arm p",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp arm p",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[2]",
+   "after": "arms[1]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_finish_a",
+   "result": "pending_merge",
+   "reason": "udp finish a",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp finish a",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[0],a",
+   "after": "arms[0],b",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_finish_b",
+   "result": "pending_merge",
+   "reason": "udp finish b",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp finish b",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[1],b",
+   "after": "arms[1],a",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_finish_p",
+   "result": "pending_merge",
+   "reason": "udp finish p",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp finish p",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "arms[2],proxy_finish",
+   "after": "arms[2],b",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 269,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_loss_emit",
+   "result": "pending_merge",
+   "reason": "udp loss emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp loss emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"lost\":0",
+   "after": "\"lost\":1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 270,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_truncation_emit",
+   "result": "pending_merge",
+   "reason": "udp truncation emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp truncation emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"truncated\":0",
+   "after": "\"truncated\":1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 270,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_empty_emit",
+   "result": "pending_merge",
+   "reason": "udp empty emit",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp empty emit",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "\"eagain\":true",
+   "after": "\"eagain\":false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 270,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:47:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_stdout",
+   "result": "pending_merge",
+   "reason": "udp stdout",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp stdout",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "std::io::stdout().lock().write_all(&encode(&facts)?)?;",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 272,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:9:71",
+   "failure_reason": "called `Option::unwrap()` on a `None` value"
+  },
+  {
+   "id": "w8m_rs_udp_encoded_print",
+   "result": "pending_merge",
+   "reason": "udp encoded print",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_output_and_return",
+    "input_or_action": "udp encoded print",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_output_and_return",
+   "before": "&encode(&facts)?",
+   "after": "&serde_json::to_vec(&facts)?",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 272,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:10:50",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: Error(\"trailing characters\", line: 1, column: 963)"
+  },
+  {
+   "id": "w8m_rs_udp_epoch_equal",
+   "result": "pending_merge",
+   "reason": "udp epoch equal",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_epoch_boundary",
+    "input_or_action": "udp epoch equal",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_epoch_boundary",
+   "before": "t0 < req.deadline",
+   "after": "t0 <= req.deadline",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 194,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:78:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_epoch_before",
+   "result": "pending_merge",
+   "reason": "udp epoch before",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_epoch_boundary",
+    "input_or_action": "udp epoch before",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_epoch_boundary",
+   "before": "t0 < req.deadline",
+   "after": "t0+1 < req.deadline",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 194,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:78:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_excess",
+   "result": "pending_merge",
+   "reason": "udp excess",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_refuses_partial_outputs",
+    "input_or_action": "udp excess",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_refuses_partial_outputs",
+   "before": "buffer.len() < MAX_OFFERS",
+   "after": "buffer.len() <= MAX_OFFERS",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 226,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:58:9",
+   "failure_reason": "excess"
+  },
+  {
+   "id": "w8m_rs_udp_loss_run",
+   "result": "pending_merge",
+   "reason": "udp loss run",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_refuses_partial_outputs",
+    "input_or_action": "udp loss run",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_refuses_partial_outputs",
+   "before": "req.run",
+   "after": "0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 255,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:67:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_udp_save_error",
+   "result": "pending_merge",
+   "reason": "udp save error",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_refuses_partial_outputs",
+    "input_or_action": "udp save error",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_refuses_partial_outputs",
+   "before": "saved?;",
+   "after": "let _=saved;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 257,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:58:9",
+   "failure_reason": "tx.0000"
+  },
+  {
+   "id": "w8m_rs_udp_endpoint_empty",
+   "result": "pending_merge",
+   "reason": "udp endpoint empty",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "tests::udp_tests::udp_refuses_partial_outputs",
+    "input_or_action": "udp endpoint empty",
+    "direction": "both",
+    "viewer": "all",
+    "interval": "udp_stage",
+    "dependents": [
+     "readiness"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/udp.rs",
+   "assertion": "tests::udp_tests::udp_refuses_partial_outputs",
+   "before": "probes?",
+   "after": "probes.unwrap_or((now(),[(0,0,0);2]))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 263,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:58:9",
+   "failure_reason": "endpoint"
   }
  ]
 }
