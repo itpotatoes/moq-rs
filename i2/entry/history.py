@@ -46,6 +46,8 @@ def ladder(ladder, rows, state):
                     sealed(path, row["signed"])
             elif spec.kind == "media" and row.get("retained"):
                 path = ladder.path/f"row-{n}"/row["run"]
+                require(any(run == row["run"] == boots.get(sha) for sha, run in runs.items()),
+                        "missing bootstrap")
                 for name, sha in row["retained"].items():
                     require((path/name).is_file() and digest((path/name).read_bytes()) == sha, "retained evidence")
             continue
@@ -100,6 +102,8 @@ def comparison(root, series_id, state, inputs, current):
         p = by_review.pop(a.review_sha256, None)
         require(p and a.target == p.slot_id and a.attempt == p.number and a.inputs_sha256 == inputs
                 and boots.get(sha, p.run) == p.run, "comparison receipt drift")
+        if (root/"attempts"/p.run/"guard.end").is_file():
+            require(boots.get(sha) == p.run, "comparison bootstrap")
     require(not by_review, "missing comparison spend")
     from . import review
     for result in state.results:

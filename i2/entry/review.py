@@ -9,7 +9,7 @@ from i1.launch import load, sync
 from i2 import integration, plan, schema as c
 from i2.analysis.adapter import Projection
 from i2.capture.integrate import Capture, Native
-from i2.replay import Inputs
+from i2.replay import Frame, Inputs
 from i2.validity import FAMILIES, Predicate, reduce_attempt, scope
 from . import coverage, ledger, progression, records, release, retention, setup, timeline
 
@@ -50,6 +50,21 @@ class Verified:
     sources: dict
     registry: dict
     deviations: tuple = ()
+
+
+def projection(inputs, catalogue, truth):
+    """Rebuild gross sizes and point counts from the verified private W1 archive."""
+    catalogue_rows = [({}, {}) for _ in range(plan.setup(inputs.attempt.slot).pictures)]
+    for row in catalogue:
+        if row["kind"] == "visual":
+            sizes, points = catalogue_rows[row["index"]]
+            sizes[row["tier"]] = row["app_B"]
+            points[row["tile"]] = row["points"]
+    frames = tuple(Frame(*row) for row in catalogue_rows)
+    expected = replace(inputs, frames=frames, truth={v: tuple(m) for v, m in enumerate(truth["masks"])})
+    pin = Projection.capture(expected).sha256
+    require(Projection.capture(inputs).sha256 == pin, "W1 projection")
+    return pin
 
 
 def primary(path, root, attempt, facts, entry_sha, authorization, epoch):
@@ -148,11 +163,15 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     require(type(cap) is Capture and cap.time == inputs.timeline == ctx.timeline and cap.attempt == attempt
             and roles == set(cap.sources) == set(settled["roles"]) and not cap.losses and not cap.incomplete,
             "capture binding")
-    for role in roles:
+    native = {}
+    for role in sorted(roles):
         record = ledger.native_inventory(path, role)
+        native[role] = Native.load(path/role, attempt, role, record["seal"])
         require(record == settled["roles"][role] and record["at"] <= audit.exits[role][0]
-                and Native.load(path/role, attempt, role, record["seal"]) == cap.sources[role], "native replay")
-    link = shaped(ctx, attempt, handoff, evidence, audit) if handoff else None
+                and native[role] == cap.sources[role], "native replay")
+    # Do not trust a caller's mutable normalized rows, issues, or path inventory.
+    cap = Capture(attempt, ctx.timeline, native)
+    link = shaped(ctx, attempt, handoff, replace(evidence, capture=cap), audit) if handoff else None
     expected = {*roles, "schedule", records.ROLE} | ({"link.media"} if link else set())
     require(set(inputs.roles) == expected and not inputs.diagnostic_roles and
             set(evidence.meters) == set(cap.links) == set(cap.lifecycle)
@@ -170,11 +189,11 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     cut = {x["role"]: x["covered_until_us"] for x in rows if x["kind"] == "terminal"}
     inputs = replace(inputs, certified=certified, terminal_us=cut if candidate_span.terminal else {})
     phase, truth = plan.workload(ctx.slot)
-    require(inputs.truth == {v: tuple(mask) for v, mask in enumerate(truth["masks"])}, "truth projection")
+    pin = projection(inputs, load(path/"archive"/"opportunities.json")["catalogue"], truth)
     if ctx.slot.arm == c.Arm.SUB:
         require(inputs.branch == "LargestObject", "reviewed SUB lock")
     scheduled = integration.schedule(attempt, ctx.timeline, plan.original.read_table(), phase)
-    replay, _, receivers = integration.derive(cap, inputs, scheduled, Projection.capture(inputs).sha256, phase,
+    replay, _, receivers = integration.derive(cap, inputs, scheduled, pin, phase,
         endpoints=evidence.endpoints, meters=evidence.meters, sections=evidence.sections,
         certified_seconds=evidence.certified_seconds, link_evidence=link, extra={records.ROLE: journal})
     trace = replay.trace
@@ -244,7 +263,11 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     scoped = [dict(scope=k.as_dict(), endpoint=endpoints[k], disposition=x.as_dict(), digest=digest(x.dumps()))
               for k, x in sorted(recommendations.items(), key=lambda p: p[0].dumps())]
     pins = {}
-    for name in (ROLE+".rows", records.ROWS, records.SEAL, records.FACTS, "guard.end",
+    files = sorted(p.name for p in path.iterdir() if p.is_file() and p.name.endswith(
+        (".ready", ".observed", ".end", ".revoked", ".closed", ".completion", ".facts")))
+    for name in (ROLE+".rows", records.ROWS, records.SEAL, records.FACTS, "guard.end", "guard.samples",
+                 "decision.lock", "handoff.json", *(role+"/seal" for role in plan.topology(attempt.slot)),
+                 *files,
                  "w4.settled", "w4.ledger", "archive.json", "release.json", "proxy.inventory"):
         if (path/name).is_file():
             with (path/name).open("rb") as f:

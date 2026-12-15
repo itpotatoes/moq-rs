@@ -2,6 +2,7 @@
 import unittest
 
 from i2 import order, plan, schema as c
+from i2.replay import Inputs, Frame
 from i2.entry import coverage, timeline
 from i2.tests.entry import support as s
 
@@ -17,8 +18,10 @@ def rows(slot, role, d, seconds=None):
             at = d.t0+i*1000000//rate
             key = dict(index=i, media=media, slot_id=slot.stable_id,
                        viewer=int(role[1]) if role.startswith("v") else None, tier=None)
-            generations.append((at, dict(generated_us=at, reason="generated",
-                                         schedule=dict(key=key, t0_us=d.t0))))
+            event = (0 if i%3 else i//3+1) if media == "tick" else i+1
+            schedule = dict(key=key, t0_us=d.t0, pts_us=at-d.t0, scheduled_us=at, event=event,
+                            deadline_us=at+150000)
+            generations.append((at, dict(generated_us=at, reason="generated", schedule=schedule)))
     for j, (at, x) in enumerate(sorted(generations, key=lambda x: x[0]), 1):
         yield j, at, "Generation", dict(dispatch_seq=j, **x)
     j = len(generations)+1
@@ -27,6 +30,28 @@ def rows(slot, role, d, seconds=None):
 
 
 class Coverage(unittest.TestCase):
+    def test_projection(self):
+        from i2.entry import review
+        from i2.analysis.adapter import Projection
+        from dataclasses import replace
+        slot = s.LIFE
+        attempt = c.Attempt(slot, 1, s.RUN, "cd"*32)
+        catalogue = [{"kind": "tick"}, {"kind": "visual", "index": 0, "tier": 1, "tile": 0,
+                                         "app_B": 33, "points": 7},
+                     {"kind": "visual", "index": 0, "tier": 2, "tile": 0, "app_B": 34, "points": 7}]
+        def projection(points):
+            frames = (Frame({1: 33, 2: 34}, {0: points}),)+(Frame({}, {}),)*29
+            return Inputs(attempt, None, (), frames, {0: (1,)*30})
+        good = projection(7)
+        pin = Projection.capture(good).sha256
+        truth = {"masks": [[1]*30]}
+        for value in (good, projection(6), replace(good, truth={0: (0,)*30})):
+            if value == good:
+                self.assertEqual(review.projection(value, catalogue, truth), pin)
+            else:
+                with self.assertRaises(ValueError):
+                    review.projection(value, catalogue, truth)
+
     def test_full(self):
         for slot in (*order.MEDIA_READINESS, order.comparison()[0].slot):
             att = c.Attempt(slot, 1, s.RUN, "cd"*32)

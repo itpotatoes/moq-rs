@@ -218,6 +218,16 @@ class History(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.b.ladder.state()
 
+    def test_missing_bootstrap(self):
+        self.b.offline(1, 2)
+        run = self.b.start(3)
+        path = self.b.ladder.path/"row-3"/run
+        path.mkdir(parents=True)
+        (path/"guard.end").write_bytes(encode({"run": run}))
+        self.b.ladder.settle(3, 1, s.entered(run), self.b.clock)
+        with self.assertRaisesRegex(ValueError, "bootstrap"):
+            self.b.ladder.state()
+
     def test_review_material(self):
         self.b.through(3)
         run = self.b.ladder.ledger().results[3][-1]["run"]
