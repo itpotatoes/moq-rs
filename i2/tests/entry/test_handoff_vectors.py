@@ -117,11 +117,11 @@ class Boundaries(tr.Base):
         self.assertIn("relay.loss", review.inventory(self.dir, att))
         try:
             frames = review.frames(att, [{"kind":"tick"}, dict(kind="visual", index=0, tier=1,
-                                                                  app_B=30, tile=0, points=7),
-                                        dict(kind="visual", index=0, tier=2, app_B=32, tile=0, points=7)])
+                                                                  app_B=32, tile=0, points=7),
+                                        dict(kind="visual", index=0, tier=2, app_B=33, tile=0, points=7)])
         except (KeyError, ValueError):
             self.fail("visual catalogue rejected")
-        self.assertEqual(frames[0], review.Frame({1:30, 2:32}, {0:7}))
+        self.assertEqual(frames[0], review.Frame({1:32, 2:33}, {0:7}))
 
     def test_contrasts(self):
         f = Events(c.Arm.L1)
