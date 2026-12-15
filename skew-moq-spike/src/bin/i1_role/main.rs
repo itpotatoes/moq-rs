@@ -526,7 +526,7 @@ mod i2_glue {
                 Err(e)=>{
                     let joined=gauge.end();
                     let sealed=Arc::try_unwrap(journal).map_err(|_|anyhow!("journal still shared"))
-                        .and_then(|j|j.seal(now(),json!({}),"failed"));
+                        .and_then(|j|seal_native(j,dir,name,now,"failed"));
                     Err(e.context(format!("role preparation after the journal opened, gauge {:?}, seal {:?}",joined.err(),sealed.err())))
                 }
             }
@@ -576,7 +576,12 @@ mod i2_glue {
         })
     }
     fn seal_native(journal:JournalOwner,dir:&Path,role:&str,clock:fn()->u64,status:&str)->Result<()>{
-        let seal=journal.seal(clock(),json!({}),status)?;
+        let mut retained=None;
+        let result=journal.seal_with(clock(),json!({}),status,|seal|retained=Some(seal.clone()));
+        let Some(seal)=retained else{
+            result?;
+            anyhow::bail!("missing native seal");
+        };
         let raw=fs::read(dir.join(role).join("seal"))?;
         let stored:Value=serde_json::from_slice(&raw)?;
         ensure!(stored==json!([seal,release::sha256(&release::encode(&seal)?)]) &&
@@ -585,7 +590,7 @@ mod i2_glue {
             "version":"mv.i2.completion.1","run":seal["id"][1],"role":role,"at":clock(),
             "seal_sha256":release::sha256(&raw),"reserved_B":seal["reserved_B"],"encoded_B":seal["encoded_B"]
         }))?;
-        Ok(())
+        result.map(drop)
     }
     impl Owner for Role{
         fn connect(w:&mut Wired<Role>,p:&Participant)->std::result::Result<(),Refusal>{
@@ -1205,6 +1210,24 @@ mod i2_glue {
             rx.recv().unwrap();
             let r=w.finish(false);
             assert!(done.load(SeqCst) && r.is_err(),"require actual join and failure on timeout");
+        }
+        #[test]
+        fn w8_b02_failed_completion(){
+            let _guard=SERIAL.lock().unwrap();
+            set(T0-2_000_000);
+            let d=fresh();
+            let mut w=Wired::offline(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+            (w.journal.as_ref().unwrap().sink())(json!({"kind":"bad"}));
+            assert!(w.finish(false).is_err());
+            let file=d.join("v0/seal");
+            let bytes=fs::read(file).unwrap();
+            let seal:Value=serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(seal[0]["status"],"failed");
+            assert!(!d.join("v0.closed").exists());
+            assert!(d.join("v0.completion").exists(),"durable failure digest discarded");
+            assert_eq!(load(&d.join("v0.completion"))["seal_sha256"],sha256(&bytes));
+            release::golden("failed.seal",&bytes);
+            release::golden("failed.completion",&fs::read(d.join("v0.completion")).unwrap());
         }
         #[test]
         fn w8_b02_completion() {

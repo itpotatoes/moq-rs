@@ -56,9 +56,12 @@ impl JournalOwner {
     pub fn lost(&self)->bool{self.lost.load(Ordering::Acquire)||self.trip.as_ref().is_some_and(|t|t.failed())}
     pub fn watermark(&self)->(usize,usize,u64,bool){self.journal.watermark()}
     pub fn seal(self,through:u64,balances:Value,status:&str)->Result<Value>{
+        self.seal_with(through,balances,status,|_|{})
+    }
+    pub fn seal_with(self,through:u64,balances:Value,status:&str,retained:impl FnOnce(&Value))->Result<Value>{
         let watermark=self.journal.watermark();
         let ok=!watermark.3 && !self.lost();
-        let seal=checked(self.journal.seal(through,balances,if ok{status}else{"failed"}))?;
+        let seal=checked(self.journal.seal_with(through,balances,if ok{status}else{"failed"},retained))?;
         ensure!(ok && seal["lost"]==0 && seal["status"]==status &&
             seal["bytes_high"]==watermark.0 && seal["high"]==watermark.1 &&
             seal["encoded_B"]==watermark.2,"unsettled native journal");
