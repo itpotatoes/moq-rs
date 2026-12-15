@@ -274,3 +274,77 @@ fn cancelled_endpoint_child() {
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 }
+
+#[test]
+fn reject_ephemeral_peer() {
+    // A real native handshake ends at the role's peer check. A dynamically
+    // allocated peer cannot be the planned media peer. No session runs.
+    const CASE:&str="W8_EPHEMERAL_HANDSHAKE";
+    if let Ok(name)=std::env::var(CASE) {
+        let relay=name=="relay";
+        let dir=std::env::current_dir().unwrap();
+        let (cert,key)=crate::tests::disposable().unwrap();
+        let path=format!("/proc/self/fd/{}",cert.as_raw_fd());
+        std::os::unix::fs::symlink(&path,dir.join("loopback.pem")).unwrap();
+        let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let other=if relay{"v0"}else{"relay"};
+        let sink:Sink=Arc::new(|_|{});
+        let plan=crate::tests::plan(other);
+        assert_eq!(plan.ports[other],0);
+        let (mut peer,_socket)={
+            let _guard=runtime.enter();
+            network::endpoint(&plan,&key.as_raw_fd().to_string(),Path::new(&path),&sink).unwrap()
+        };
+        let remote=if relay{peer.client.local_addr().unwrap()}else{peer.server.as_ref().unwrap().local_addr().unwrap()};
+        assert!(!(47800..47810).contains(&remote.port()));
+        let mut d=desc(&name,"pressure.v1");
+        d.t0=now()+10_000_000;
+        d.watchdog=d.t0+8_000_000;
+        let mut doc=config(json!({remote.to_string():"v0"}));
+        doc["t0_us"]=json!(d.t0);
+        let reserved_port=std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
+        let addr=reserved_port.local_addr().unwrap();
+        assert!(!(47800..47810).contains(&addr.port()));
+        if relay {
+            d.tls=key.as_raw_fd();
+            doc["ports"]["relay"]=json!(addr.port());
+        } else {
+            doc["role"]=json!(name);
+            doc["ports"]=json!({"relay":remote.port(),"v0":0});
+            doc["peers"]=json!({});
+            doc["report_masks"]=json!(vec![7;120]);
+            doc["report_id"]=json!(66);
+        }
+        reserved(&dir,&name,None);
+        let mut w=Wired::bind(&d,doc,&dir).unwrap();
+        let p=Participant::new(&d,vec!["relay".into(),"v0".into()],&dir,now).unwrap();
+        let job=runtime.spawn(async move{
+            if relay {
+                while !Path::new("listen.ready").exists(){tokio::time::sleep(Duration::from_millis(1)).await;}
+                let url=format!("https://{addr}/").parse().unwrap();
+                peer.client.connect_native(&url,Some(addr)).await.unwrap().0
+            } else {
+                peer.server.as_mut().unwrap().accept_native().await.unwrap().0
+            }
+        });
+        drop(reserved_port);
+        let result=w.setup(&p);
+        let sessions=w.sessions;
+        let cleanup=w.finish(false);
+        assert!(matches!(&result,Err((None,_))),"{result:?}");
+        assert_eq!(sessions,1);
+        assert!(cleanup.is_ok(),"{cleanup:?}");
+        job.abort();
+        return;
+    }
+    for name in ["relay","v0"]{
+        let dir=fresh();
+        let child=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","i2_glue::tests::reject_ephemeral_peer","--test-threads=1"])
+            .env(CASE,name).current_dir(&dir).output().unwrap();
+        assert!(child.status.success(),"{}",String::from_utf8_lossy(&child.stdout));
+        assert!(!dir.join("upload.ready").exists() && !dir.join(format!("{name}.quiet")).exists());
+        assert_eq!(load(&dir.join(name).join("seal"))[0]["status"],"closed");
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+}
