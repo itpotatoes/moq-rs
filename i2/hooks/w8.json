@@ -12689,7 +12689,7 @@
    "path": "skew-moq-spike/src/bin/i1_role/release.rs",
    "before": "at <= self.t0 - 1_000_000, \"release window\"",
    "after": "at <= self.t0 - 999_000, \"release window\"",
-   "assertion": "release::tests::reject_release",
+   "assertion": "release::tests::publication_window_only",
    "control_keys": "i2_role",
    "occurrence": 0,
    "matches": 1,
@@ -12698,7 +12698,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "release::tests::reject_release",
+    "witness": "release::tests::publication_window_only",
     "input_or_action": "observe a release after B+19 s",
     "direction": "all",
     "viewer": "all",
@@ -12708,8 +12708,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:666:13",
-   "failure_reason": "1019000001 false"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release_checks.rs:275:9",
+   "failure_reason": "assertion `left == right` failed"
   },
   {
    "id": "w8_rs_release_id",
@@ -12824,7 +12824,7 @@
    "path": "skew-moq-spike/src/bin/i1_role/release.rs",
    "before": "ensure!(self.observed.is_none() && !self.exists(&format!(\"{}.observed\", self.role))?, \"already released\");",
    "after": "ensure!(true, \"already released\");",
-   "assertion": "release::tests::observe_release",
+   "assertion": "release::tests::publication_window_only",
    "control_keys": "i2_role",
    "occurrence": 0,
    "matches": 1,
@@ -12833,7 +12833,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "release::tests::observe_release",
+    "witness": "release::tests::publication_window_only",
     "input_or_action": "seal zero production after an observed release",
     "direction": "all",
     "viewer": "all",
@@ -12843,8 +12843,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:645:9",
-   "failure_reason": "assertion failed: v0.close_generator(\"withheld\").is_err()"
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release_checks.rs:280:5",
+   "failure_reason": "assertion failed: actor.close_generator(\"setup\").is_err()"
   },
   {
    "id": "w8_rs_due",
@@ -14171,15 +14171,15 @@
   },
   {
    "id": "w8_px_withheld_seal",
-   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "            p.close_generator(\"withheld\")?;",
-   "after": "            let _ = \"withheld\";",
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "p.close_generator(\"withheld\")?",
+   "after": "()",
    "assertion": "release::tests::forward_withheld",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the proxy zero-production seal",
-   "line": 190,
+   "line": 342,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14193,20 +14193,20 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:604:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:810:9",
    "failure_reason": "proxy zero-production seal on a withholding"
   },
   {
    "id": "w8_px_rate",
    "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "        if now < self.next { return Ok(false); }",
-   "after": "        if false { return Ok(false); }",
+   "before": "now < self.next",
+   "after": "false",
    "assertion": "release::tests::fence_after_both_senders",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "poll the release lock on every proxy iteration",
-   "line": 44,
+   "line": 47,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14220,7 +14220,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:333:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:518:9",
    "failure_reason": "assertion failed: f.released().is_none()"
   },
   {
@@ -14360,15 +14360,15 @@
   },
   {
    "id": "w8b_px_end_count",
-   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "            p.end(&g, media.get(), None)?;",
-   "after": "            p.end(&g, 1, None)?;",
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "p.end(&g,sends,None)?",
+   "after": "p.end(&g,1,None)?",
    "assertion": "release::tests::forward_after_release",
    "control_keys": "i2_proxy",
    "occurrence": 0,
-   "matches": 2,
+   "matches": 1,
    "reason": "record forwarded datagrams the proxy did not forward",
-   "line": 186,
+   "line": 341,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14382,20 +14382,20 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:495:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:700:9",
    "failure_reason": "assertion `left == right` failed"
   },
   {
    "id": "w8rs_px_media_time",
-   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "matches!(op, Op::Send(decision, ..) if decision >= plan.t0)",
-   "after": "matches!(op, Op::Send(..))",
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "*at>=t0 && granted.get()",
+   "after": "granted.get()",
    "assertion": "release::tests::media_count",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "count setup service as media (F5)",
-   "line": 175,
+   "line": 292,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14409,7 +14409,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:518:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:723:9",
    "failure_reason": "assertion `left == right` failed: media sends only"
   },
   {
@@ -14496,18 +14496,18 @@
   {
    "id": "w8rs_px_terminal",
    "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "    ensure!(end[\"run\"] == run && end[\"role\"] == role",
-   "after": "    ensure!(true || end[\"run\"] == run && end[\"role\"] == role",
-   "assertion": "release::tests::fence_after_both_senders",
+   "before": "end==expected",
+   "after": "true",
+   "assertion": "release::tests::sender_identity_time",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a placeholder sender terminal (F13)",
-   "line": 89,
+   "line": 138,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "release::tests::fence_after_both_senders",
+    "witness": "release::tests::sender_identity_time",
     "input_or_action": "accept a placeholder sender terminal (F13)",
     "direction": "all",
     "viewer": "all",
@@ -14517,8 +14517,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:339:9",
-   "failure_reason": "placeholder terminal accepted"
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
   },
   {
    "id": "w8rs_px_contradiction",
@@ -14603,15 +14603,15 @@
   },
   {
    "id": "w8rs_px_ready_defect",
-   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "    p.ready(&generations, &[]).context(\"proxy ready\")?;",
-   "after": "    let _ = p.ready(&generations, &[]);",
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "p.ready(&generations,&[]).context(\"proxy ready\")?;",
+   "after": "let _=p.ready(&generations,&[]);",
    "assertion": "release::tests::ready_defect_stops",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "forward after a proxy ready defect (F14)",
-   "line": 167,
+   "line": 263,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14625,20 +14625,20 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:577:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:783:9",
    "failure_reason": "forwarded after a ready defect"
   },
   {
    "id": "w8rs_px_fault_withheld",
    "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "if self.dir.join(\"withheld\").exists() { return self.halt(",
-   "after": "if false { return self.halt(",
+   "before": "self.dir.join(\"withheld\").try_exists()?",
+   "after": "false",
    "assertion": "release::tests::fence_faults_after_release",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "forward on beside a withholding after the release (F4)",
-   "line": 62,
+   "line": 70,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14652,7 +14652,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:662:13",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:868:13",
    "failure_reason": "withheld after the release did not stop forwarding"
   },
   {
@@ -14684,15 +14684,15 @@
   },
   {
    "id": "w8rs_px_fault_exit",
-   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
-   "before": "            bail!(\"proxy fault: {e}; journal: {:?}\", sealed.err());",
-   "after": "            let _ = (e, sealed);",
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "bail!(\"proxy fault: {reason}\");",
+   "after": "return Ok(cutoff(io)?.0);",
    "assertion": "release::tests::fence_faults_after_release",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "end a faulted proxy as a success",
-   "line": 198,
+   "line": 326,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -14706,7 +14706,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:674:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:880:9",
    "failure_reason": "a withholding beside the release ended as success"
   },
   {
@@ -14793,14 +14793,14 @@
   {
    "id": "w8b_px_loss_marker",
    "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
-   "before": "            let _ = File::create_new(&self.loss);",
-   "after": "            let _ = &self.loss;",
+   "before": "self.marker=File::create_new(&self.loss).ok();",
+   "after": "self.marker=None;",
    "assertion": "journal::tests::bounded_emit",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "hide a proxy journal loss from the guard",
-   "line": 90,
+   "line": 94,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -14814,7 +14814,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:139:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:266:9",
    "failure_reason": "assertion failed: w.failed && d.join(\"proxy.loss\").exists()"
   },
   {
@@ -14847,14 +14847,14 @@
   {
    "id": "w8rs_pj_durable",
    "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
-   "before": "            let durable = if synced.is_ok() { journal.persisted } else { self.durable };",
-   "after": "            let durable = journal.persisted;",
+   "before": "let durable = self.durable;",
+   "after": "let durable = journal.persisted;",
    "assertion": "journal::tests::final_flush_loss",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the loss seal after a failed final flush (F6)",
-   "line": 104,
+   "line": 109,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -14868,7 +14868,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:181:9",
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:308:9",
    "failure_reason": "no loss seal after a failed final flush"
   },
   {
@@ -14928,19 +14928,19 @@
   {
    "id": "w8rs_pj_finish_reserve",
    "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
-   "before": "ensure!(raw.len() as u64 <= RESERVE, \"proxy finish record\");",
-   "after": "ensure!(true, \"proxy finish record\");",
-   "assertion": "journal::tests::category_budget",
+   "before": "name != \"finish\"",
+   "after": "true",
+   "assertion": "journal::tests::writer_limits_and_prefix",
    "control_keys": "i2_proxy",
    "occurrence": 0,
    "matches": 1,
-   "reason": "write a final proxy record past the reserve (F15)",
-   "line": 50,
+   "reason": "allow a legacy finish file to spend reserved capture space",
+   "line": 51,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
-    "witness": "journal::tests::category_budget",
-    "input_or_action": "write a final proxy record past the reserve (F15)",
+    "witness": "journal::tests::writer_limits_and_prefix",
+    "input_or_action": "allow a legacy finish file to spend reserved capture space",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -14949,8 +14949,8 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:213:9",
-   "failure_reason": "final record over the reserve"
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal_checks.rs:12:5",
+   "failure_reason": "assertion failed: stage.auxiliary(\"finish\", b\"x\").is_err()"
   },
   {
    "id": "w8bud_native_bound",
@@ -20465,6 +20465,5222 @@
    "line": 597,
    "failure_at": "skew-moq-spike/src/bin/i1_role/release_checks.rs:132:9",
    "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_main_route",
+   "result": "pending_merge",
+   "reason": "main route",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::proxy_main_refuses_without_descriptor",
+    "input_or_action": "main route",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/main.rs",
+   "assertion": "release::tests::proxy_main_refuses_without_descriptor",
+   "before": "return release::entry(&std::env::args().collect::<Vec<_>>(),moq_native_ietf::quic::clock_monotonic_us);",
+   "after": "return Ok(());",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 20,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:9:5",
+   "failure_reason": "assertion failed: crate::main().is_err()"
+  },
+  {
+   "id": "w8m_rs_entry_descriptor",
+   "result": "pending_merge",
+   "reason": "entry descriptor",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry descriptor",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "&[\"proxy\"]",
+   "after": "&[\"v0\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 228,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_entry_projection",
+   "result": "pending_merge",
+   "reason": "entry projection",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry projection",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "read_projection(&d)?",
+   "after": "(serde_json::Value::Null,Vec::<u8>::new())",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 230,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_entry_root",
+   "result": "pending_merge",
+   "reason": "entry root",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry root",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "\"release.json\"",
+   "after": "\"release.staged\"",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 233,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_entry_handoff",
+   "result": "pending_merge",
+   "reason": "entry handoff",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry handoff",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "\"handoff.json\"",
+   "after": "\"unused\"",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 236,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_entry_qualification",
+   "result": "pending_merge",
+   "reason": "entry qualification",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry qualification",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "qualified(&handoff, &plan)?;",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 237,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_entry_environment",
+   "result": "pending_merge",
+   "reason": "entry environment",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "entry environment",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "let environment=capture::Environment::read(&p,&d)?;",
+   "after": "bail!(\"missing environment\"); let environment=capture::Environment::read(&p,&d)?;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 238,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_env_process",
+   "result": "pending_merge",
+   "reason": "env process",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "env process",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "std::env::var(\"I2_PROXY_PROCESS\").unwrap_or_default()",
+   "after": "String::new()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 19,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:386:40",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_env_pipe",
+   "result": "pending_merge",
+   "reason": "env pipe",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::media_entry_environment",
+    "input_or_action": "env pipe",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::media_entry_environment",
+   "before": "std::env::var(\"I2_LOSS_FD\").unwrap_or_default()",
+   "after": "return Err(anyhow!(\"pipe\"))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 20,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_serve_arm",
+   "result": "pending_merge",
+   "reason": "serve arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve arm",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "let arm=socket.arm.clone();",
+   "after": "let mut arm=socket.arm.clone();arm.inode=0;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 254,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_serve_forward",
+   "result": "pending_merge",
+   "reason": "serve forward",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve forward",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "capture::forward(p,plan,d.watchdog",
+   "after": "capture::forward(p,plan,plan.t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_serve_finish",
+   "result": "pending_merge",
+   "reason": "serve finish",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve finish",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "let fin=socket.finish()?;",
+   "after": "let fin=(socket.arm.inode,0,(moq_native_ietf::quic::clock_monotonic_us)());",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 257,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_serve_drop",
+   "result": "pending_merge",
+   "reason": "serve drop",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve drop",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "drop(socket);",
+   "after": "std::mem::forget(socket);",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:46:9",
+   "failure_reason": "assertion failed: !open"
+  },
+  {
+   "id": "w8m_rs_serve_result",
+   "result": "pending_merge",
+   "reason": "serve result",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve result",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "Ok(((),fin))",
+   "after": "Ok(((),(fin.0,1,fin.2)))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 259,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_socket_final_drops",
+   "result": "pending_merge",
+   "reason": "socket final drops",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "socket final drops",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "drops==0",
+   "after": "drops!=0",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 87,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_socket_final_clock",
+   "result": "pending_merge",
+   "reason": "socket final clock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "socket final clock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "Ok((inode,drops,now()))",
+   "after": "Ok((inode,drops,0))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 88,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_version",
+   "result": "pending_merge",
+   "reason": "fault version",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fault version",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "\"mv.i2.proxy.fault.1\"",
+   "after": "\"mv.i2.proxy.fault.0\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 24,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:309:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_run",
+   "result": "pending_merge",
+   "reason": "fault run",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fault run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "\"run\":p.run",
+   "after": "\"run\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 0,
+   "line": 24,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:309:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_role",
+   "result": "pending_merge",
+   "reason": "fault role",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fault role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "\"role\":\"proxy\"",
+   "after": "\"role\":\"relay\"",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 25,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:309:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_clock",
+   "result": "pending_merge",
+   "reason": "fault clock",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fault clock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "\"at\":(p.clock)()",
+   "after": "\"at\":0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 25,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:309:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_reason",
+   "result": "pending_merge",
+   "reason": "fault reason",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fault reason",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "\"reason\":reason",
+   "after": "\"reason\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 25,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:309:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_process_length",
+   "result": "pending_merge",
+   "reason": "process length",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "process length",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "process.len()!=16",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 28,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_process_alphabet",
+   "result": "pending_merge",
+   "reason": "process alphabet",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "process alphabet",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "b'a'..=b'f'",
+   "after": "b'A'..=b'f'",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 28,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_low",
+   "result": "pending_merge",
+   "reason": "fd low",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd low",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "fd<3",
+   "after": "fd<i32::MAX",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 32,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_same",
+   "result": "pending_merge",
+   "reason": "fd same",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd same",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "fd==d.fd",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 32,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_decimal",
+   "result": "pending_merge",
+   "reason": "fd decimal",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd decimal",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "raw!=fd.to_string()",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 32,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_pipe",
+   "result": "pending_merge",
+   "reason": "fd pipe",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd pipe",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "!is_pipe(fd)",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 32,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_flags",
+   "result": "pending_merge",
+   "reason": "fd flags",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd flags",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "flags>=0",
+   "after": "flags<0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 45,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_write",
+   "result": "pending_merge",
+   "reason": "fd write",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd write",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "flags&libc::O_ACCMODE==libc::O_WRONLY",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 45,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_fifo",
+   "result": "pending_merge",
+   "reason": "fd fifo",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::loss_pipe_identity",
+    "input_or_action": "fd fifo",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::loss_pipe_identity",
+   "before": "st.assume_init().st_mode&libc::S_IFMT==libc::S_IFIFO",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 46,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:306:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fd_nonblock",
+   "result": "pending_merge",
+   "reason": "fd nonblock",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::w8_b06_environment",
+    "input_or_action": "fd nonblock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::w8_b06_environment",
+   "before": "flags&libc::O_NONBLOCK!=0",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 45,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:303:9",
+   "failure_reason": "blocking"
+  },
+  {
+   "id": "w8m_rs_health_published",
+   "result": "pending_merge",
+   "reason": "health published",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "health published",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "self.p.decision.healthy(true)",
+   "after": "self.p.decision.running()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 69,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:321:13",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_check_health",
+   "result": "pending_merge",
+   "reason": "check health",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check health",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "self.health()?;",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 75,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:321:13",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_check_lock",
+   "result": "pending_merge",
+   "reason": "check lock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check lock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "\"release.lock\"",
+   "after": "\"decision.lock\"",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 79,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_check_busy",
+   "result": "pending_merge",
+   "reason": "check busy",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check busy",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "lock.try_lock()",
+   "after": "Ok::<_,std::fs::TryLockError>(())",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 80,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_check_marker",
+   "result": "pending_merge",
+   "reason": "check marker",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check marker",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "self.dir.join(\"proxy.revoked\").try_exists()?",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 83,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_check_wait",
+   "result": "pending_merge",
+   "reason": "check wait",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check wait",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "Check::Busy",
+   "after": "Check::Clear",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 86,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_check_revocation",
+   "result": "pending_merge",
+   "reason": "check revocation",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check revocation",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "self.p.revocation()",
+   "after": "Ok(None)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 91,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_check_records",
+   "result": "pending_merge",
+   "reason": "check records",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check records",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "self.records(revoked)?;",
+   "after": "let _=self.records(revoked);",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 93,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_check_malformed",
+   "result": "pending_merge",
+   "reason": "check malformed",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::post_grant_inhibit",
+    "input_or_action": "check malformed",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::post_grant_inhibit",
+   "before": "return self.halt(Stop::Fault(format!(\"{e:#}\")))",
+   "after": "return Ok(())",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 3,
+   "line": 102,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
+   "failure_reason": "assertion failed: f.check().is_err()"
+  },
+  {
+   "id": "w8m_rs_close_initial",
+   "result": "pending_merge",
+   "reason": "close initial",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "close initial",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::fence_after_both_senders",
+   "before": "let mut both = true;",
+   "after": "let mut both = false;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 104,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:536:9",
+   "failure_reason": "assertion failed: f.fenced(T0 + 15_004_000).unwrap()"
+  },
+  {
+   "id": "w8m_rs_close_and",
+   "result": "pending_merge",
+   "reason": "close and",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "close and",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::fence_after_both_senders",
+   "before": "both &= done",
+   "after": "both |= done",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 107,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:519:9",
+   "failure_reason": "assertion failed: !f.fenced(T0 - 900_000).unwrap()"
+  },
+  {
+   "id": "w8m_rs_close_error",
+   "result": "pending_merge",
+   "reason": "close error",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "close error",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::fence_after_both_senders",
+   "before": "return self.halt(Stop::Fault(format!(\"{e:#}\")))",
+   "after": "return Ok(())",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 4,
+   "line": 108,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:524:9",
+   "failure_reason": "placeholder terminal accepted"
+  },
+  {
+   "id": "w8m_rs_close_latch",
+   "result": "pending_merge",
+   "reason": "close latch",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_after_both_senders",
+    "input_or_action": "close latch",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::fence_after_both_senders",
+   "before": "self.closed = both;",
+   "after": "self.closed = false;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 111,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:536:9",
+   "failure_reason": "assertion failed: f.fenced(T0 + 15_004_000).unwrap()"
+  },
+  {
+   "id": "w8m_rs_sender_canonical",
+   "result": "pending_merge",
+   "reason": "sender canonical",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender canonical",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "e == raw",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 126,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:162:5",
+   "failure_reason": "assertion failed: matches!(sender(&dir,RUN,\"v0\",T0,clock),Ok(false))"
+  },
+  {
+   "id": "w8m_rs_sender_run",
+   "result": "pending_merge",
+   "reason": "sender run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "\"run\":run",
+   "after": "\"run\":end[\"run\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 132,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_role",
+   "result": "pending_merge",
+   "reason": "sender role",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "\"role\":role",
+   "after": "\"role\":end[\"role\"]",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 0,
+   "line": 132,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_release",
+   "result": "pending_merge",
+   "reason": "sender release",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender release",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "\"released\":true",
+   "after": "\"released\":end[\"released\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 132,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_generated",
+   "result": "pending_merge",
+   "reason": "sender generated",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender generated",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "count>0",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 133,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_late",
+   "result": "pending_merge",
+   "reason": "sender late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender late",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "(t0..=at).contains(&stamp)",
+   "after": "stamp>=t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 135,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_early",
+   "result": "pending_merge",
+   "reason": "sender early",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender early",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "(t0..=at).contains(&stamp)",
+   "after": "stamp<=at",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 135,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_lower",
+   "result": "pending_merge",
+   "reason": "sender lower",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender lower",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "t0..=at",
+   "after": "t0+1..=at",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 135,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_upper",
+   "result": "pending_merge",
+   "reason": "sender upper",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender upper",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "t0..=at",
+   "after": "t0..at",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 135,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_stamp",
+   "result": "pending_merge",
+   "reason": "sender stamp",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender stamp",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "expected[\"through_us\"]=stamp.into();",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 136,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_first",
+   "result": "pending_merge",
+   "reason": "sender first",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender first",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "at>=t0",
+   "after": "at>t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 138,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_before",
+   "result": "pending_merge",
+   "reason": "sender before",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender before",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "at>=t0",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 138,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:160:5",
+   "failure_reason": "assertion failed: sender(&dir, RUN, \"v0\", T0, clock).is_err()"
+  },
+  {
+   "id": "w8m_rs_sender_last",
+   "result": "pending_merge",
+   "reason": "sender last",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender last",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "at<=clock()",
+   "after": "at<clock()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 138,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_sender_future",
+   "result": "pending_merge",
+   "reason": "sender future",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_identity_time",
+    "input_or_action": "sender future",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::sender_identity_time",
+   "before": "at<=clock()",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 138,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_handoff_attempt",
+   "result": "pending_merge",
+   "reason": "handoff attempt",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff attempt",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "e[\"suite_try\"]==1",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 197,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
+   "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
+  },
+  {
+   "id": "w8m_rs_handoff_keys",
+   "result": "pending_merge",
+   "reason": "handoff keys",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff keys",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "keys(a)==[\"manifest_sha256\",\"number\",\"run\",\"slot\"]",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 198,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:255:13",
+   "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_manifest",
+   "result": "pending_merge",
+   "reason": "handoff manifest",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff manifest",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "hex64(&a[\"manifest_sha256\"])",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 198,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_run_length",
+   "result": "pending_merge",
+   "reason": "handoff run length",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff run length",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "s.len()==16",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 199,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_run_hex",
+   "result": "pending_merge",
+   "reason": "handoff run hex",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff run hex",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "b'a'..=b'f'",
+   "after": "b'A'..=b'f'",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 199,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_number",
+   "result": "pending_merge",
+   "reason": "handoff number",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff number",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "a[\"number\"]==e[\"suite_try\"]",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 200,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_version",
+   "result": "pending_merge",
+   "reason": "handoff version",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff version",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"version\":\"mv.i2.1\"",
+   "after": "\"version\":a[\"slot\"][\"version\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 200,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_fixture",
+   "result": "pending_merge",
+   "reason": "handoff fixture",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff fixture",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"fixture\":\"udp-suite.v1\"",
+   "after": "\"fixture\":a[\"slot\"][\"fixture\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 201,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_arm",
+   "result": "pending_merge",
+   "reason": "handoff arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff arm",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"arm\":null",
+   "after": "\"arm\":a[\"slot\"][\"arm\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 201,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_block",
+   "result": "pending_merge",
+   "reason": "handoff block",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff block",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"block\":null",
+   "after": "\"block\":a[\"slot\"][\"block\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 201,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_manifest_slot",
+   "result": "pending_merge",
+   "reason": "handoff manifest slot",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff manifest slot",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"inherited_manifest_sha256\":null",
+   "after": "\"inherited_manifest_sha256\":a[\"slot\"][\"inherited_manifest_sha256\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 201,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_speed",
+   "result": "pending_merge",
+   "reason": "handoff speed",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff speed",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"speed\":null",
+   "after": "\"speed\":a[\"slot\"][\"speed\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 202,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_slot_profile",
+   "result": "pending_merge",
+   "reason": "handoff slot profile",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff slot profile",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "\"profile\":profile",
+   "after": "\"profile\":a[\"slot\"][\"profile\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 202,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_request",
+   "result": "pending_merge",
+   "reason": "handoff request",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff request",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "4194304",
+   "after": "0",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 203,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
+   "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
+  },
+  {
+   "id": "w8m_rs_handoff_readback",
+   "result": "pending_merge",
+   "reason": "handoff readback",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff readback",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "8388608",
+   "after": "1",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 203,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
+   "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
+  },
+  {
+   "id": "w8m_rs_handoff_wall",
+   "result": "pending_merge",
+   "reason": "handoff wall",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff wall",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "45_000_000",
+   "after": "45_000_001",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 204,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
+   "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
+  },
+  {
+   "id": "w8m_rs_handoff_deadline",
+   "result": "pending_merge",
+   "reason": "handoff deadline",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff deadline",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "b[\"deadline\"]==t",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 204,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_root",
+   "result": "pending_merge",
+   "reason": "handoff root",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff root",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "Path::new(s).is_absolute()",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 205,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_first",
+   "result": "pending_merge",
+   "reason": "handoff first",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff first",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "b[\"previous\"].is_null()",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 206,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_handoff_retry",
+   "result": "pending_merge",
+   "reason": "handoff retry",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::suite_retry_fields",
+    "input_or_action": "handoff retry",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::suite_retry_fields",
+   "before": "hex64(&b[\"previous\"])",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 206,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
+   "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_relay",
+   "result": "pending_merge",
+   "reason": "shutdown relay",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown relay",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "[\"relay\",\"v0\"]",
+   "after": "[\"v0\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 207,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:177:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_shutdown_viewer",
+   "result": "pending_merge",
+   "reason": "shutdown viewer",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown viewer",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "[\"relay\",\"v0\"]",
+   "after": "[\"relay\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 207,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:177:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_shutdown_unstarted",
+   "result": "pending_merge",
+   "reason": "shutdown unstarted",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown unstarted",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "role==\"v0\"",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 209,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_shutdown_observed",
+   "result": "pending_merge",
+   "reason": "shutdown observed",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown observed",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "!p.dir.join(format!(\"{role}.observed\")).try_exists()?",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 210,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:184:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_end",
+   "result": "pending_merge",
+   "reason": "shutdown end",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown end",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "!p.dir.join(format!(\"{role}.end\")).try_exists()?",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 211,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:184:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_both",
+   "result": "pending_merge",
+   "reason": "shutdown both",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown both",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "!path.try_exists()?",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 215,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:213:16",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_unstarted_time",
+   "result": "pending_merge",
+   "reason": "unstarted time",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted time",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "doc[\"at\"].is_u64()",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 216,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_unstarted_late",
+   "result": "pending_merge",
+   "reason": "unstarted late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted late",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": ".unwrap()<=(p.clock)()",
+   "after": ".unwrap()<=u64::MAX",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 216,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:213:16",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_unstarted_equal",
+   "result": "pending_merge",
+   "reason": "unstarted equal",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted equal",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": ".unwrap()<=(p.clock)()",
+   "after": ".unwrap()<(p.clock)()",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 216,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_unstarted_role",
+   "result": "pending_merge",
+   "reason": "unstarted role",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"role\":\"v0\"",
+   "after": "\"role\":doc[\"role\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 217,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:213:16",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_unstarted_version",
+   "result": "pending_merge",
+   "reason": "unstarted version",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted version",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"mv.i2.unstarted.1\"",
+   "after": "\"mv.i2.unstarted.0\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 217,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_unstarted_run",
+   "result": "pending_merge",
+   "reason": "unstarted run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"run\":p.run",
+   "after": "\"run\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 1,
+   "line": 217,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_unstarted_continue",
+   "result": "pending_merge",
+   "reason": "unstarted continue",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "unstarted continue",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "continue;",
+   "after": "return Ok(false);",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 219,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:212:22",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(true))"
+  },
+  {
+   "id": "w8m_rs_shutdown_missing",
+   "result": "pending_merge",
+   "reason": "shutdown missing",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown missing",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "return Ok(false)",
+   "after": "return Ok(true)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 221,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:211:23",
+   "failure_reason": "assertion failed: matches!(capture::withheld_senders(&p),Ok(false))"
+  },
+  {
+   "id": "w8m_rs_shutdown_cause",
+   "result": "pending_merge",
+   "reason": "shutdown cause",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown cause",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "Some(\"bind\"|\"handshake\"|\"setup\"|\"withheld\")",
+   "after": "Some(_)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 224,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:177:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_shutdown_time",
+   "result": "pending_merge",
+   "reason": "shutdown time",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown time",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "doc[\"at\"].is_u64()",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:177:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_shutdown_late",
+   "result": "pending_merge",
+   "reason": "shutdown late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown late",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": ".unwrap()<=(p.clock)()",
+   "after": ".unwrap()<=u64::MAX",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:195:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_equal",
+   "result": "pending_merge",
+   "reason": "shutdown equal",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown equal",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": ".unwrap()<=(p.clock)()",
+   "after": ".unwrap()<(p.clock)()",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 225,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:177:13",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_shutdown_run",
+   "result": "pending_merge",
+   "reason": "shutdown run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"run\":p.run",
+   "after": "\"run\":doc[\"run\"]",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 2,
+   "line": 226,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:195:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_role",
+   "result": "pending_merge",
+   "reason": "shutdown role",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"role\":role",
+   "after": "\"role\":doc[\"role\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 226,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:195:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_release",
+   "result": "pending_merge",
+   "reason": "shutdown release",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown release",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"released\":false",
+   "after": "\"released\":doc[\"released\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 227,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:195:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_count",
+   "result": "pending_merge",
+   "reason": "shutdown count",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::sender_shutdown_matrix",
+    "input_or_action": "shutdown count",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::sender_shutdown_matrix",
+   "before": "\"generated\":0",
+   "after": "\"generated\":doc[\"generated\"]",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 227,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:195:13",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_shutdown_ready",
+   "result": "pending_merge",
+   "reason": "shutdown ready",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::w8_a17_sender_fences",
+    "input_or_action": "shutdown ready",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::w8_a17_sender_fences",
+   "before": "!p.dir.join(\"v0.ready\").try_exists()?",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 215,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:372:9",
+   "failure_reason": "assertion failed: capture::withheld_senders(&p).is_err()"
+  },
+  {
+   "id": "w8m_rs_reuse_run",
+   "result": "pending_merge",
+   "reason": "reuse run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::pressure_capture",
+    "input_or_action": "reuse run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::pressure_capture",
+   "before": "doc[\"binding\"][\"attempt\"][\"run\"]!=p.run",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 249,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:274:5",
+   "failure_reason": "assertion failed: invoke(&wrong).is_err()"
+  },
+  {
+   "id": "w8m_rs_pressure_drain",
+   "result": "pending_merge",
+   "reason": "pressure drain",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::pressure_capture",
+    "input_or_action": "pressure drain",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::pressure_capture",
+   "before": "7_000_000}else",
+   "after": "6_000_000}else",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 265,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:278:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_port",
+   "result": "pending_merge",
+   "reason": "arm port",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm port",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.port==plan.ports[2]",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:132:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_inode",
+   "result": "pending_merge",
+   "reason": "arm inode",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm inode",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.inode>0",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:134:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_drops",
+   "result": "pending_merge",
+   "reason": "arm drops",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm drops",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.drops==0",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:132:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_overflow",
+   "result": "pending_merge",
+   "reason": "arm overflow",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm overflow",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.overflow==1",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 256,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:132:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_request",
+   "result": "pending_merge",
+   "reason": "arm request",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm request",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.requested==4_194_304",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 257,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:132:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_readback",
+   "result": "pending_merge",
+   "reason": "arm readback",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm readback",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.readback==8_388_608",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 257,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:132:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_cut_order",
+   "result": "pending_merge",
+   "reason": "cut order",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "cut order",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "let (result,finish)=cutoff(io)?;",
+   "after": "p.close_generator(\"withheld\")?;let (result,finish)=cutoff(io)?;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 330,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:125:13",
+   "failure_reason": "assertion failed: !d.join(\"proxy.closed\").exists() && !d.join(\"proxy.facts\").exists()"
+  },
+  {
+   "id": "w8m_rs_stop_clock",
+   "result": "pending_merge",
+   "reason": "stop clock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "stop clock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "(p.clock)()",
+   "after": "watchdog",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 4,
+   "line": 331,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_at",
+   "result": "pending_merge",
+   "reason": "arm at",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm at",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.at<=start",
+   "after": "arm.at<start",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 332,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_after",
+   "result": "pending_merge",
+   "reason": "arm after",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "arm after",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "arm.at<=start",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 332,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_start_epoch",
+   "result": "pending_merge",
+   "reason": "start epoch",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "start epoch",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "start<plan.t0",
+   "after": "start>plan.t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 332,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_through_start",
+   "result": "pending_merge",
+   "reason": "through start",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "through start",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "through>=start",
+   "after": "through>start",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 332,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_identity",
+   "result": "pending_merge",
+   "reason": "finish identity",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish identity",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "finish.0==arm.inode",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 332,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_drops",
+   "result": "pending_merge",
+   "reason": "finish drops",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish drops",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "finish.1==0",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_early",
+   "result": "pending_merge",
+   "reason": "finish early",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish early",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "through<=finish.2",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_lower",
+   "result": "pending_merge",
+   "reason": "finish lower",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish lower",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "through<=finish.2",
+   "after": "through<finish.2",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_late",
+   "result": "pending_merge",
+   "reason": "finish late",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish late",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "finish.2<=stop",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_upper",
+   "result": "pending_merge",
+   "reason": "finish upper",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish upper",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "finish.2<=stop",
+   "after": "finish.2<stop",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_finish_deadline",
+   "result": "pending_merge",
+   "reason": "finish deadline",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "finish deadline",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "stop<watchdog",
+   "after": "stop<=watchdog",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 333,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_cut_recheck",
+   "result": "pending_merge",
+   "reason": "cut recheck",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_arm_and_cutoff_errors",
+    "input_or_action": "cut recheck",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_arm_and_cutoff_errors",
+   "before": "ensure!(withheld_senders(&p)?,\"senders changed\");",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 334,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_settings",
+   "result": "pending_merge",
+   "reason": "settings",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "settings",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"settings\"",
+   "after": "\"setting\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 255,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:63:5",
+   "failure_reason": "assertion failed: dir.join(\"proxy/settings\").exists() && dir.join(\"proxy.facts\").exists() &&"
+  },
+  {
+   "id": "w8m_rs_arm_version",
+   "result": "pending_merge",
+   "reason": "arm version",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm version",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"mv.i2.proxy.arm.1\"",
+   "after": "\"mv.i2.proxy.arm.0\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:68:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_role",
+   "result": "pending_merge",
+   "reason": "arm role",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"role\":\"proxy\"",
+   "after": "\"role\":\"relay\"",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 1,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:68:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_run",
+   "result": "pending_merge",
+   "reason": "arm run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"run\":p.run",
+   "after": "\"run\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 3,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:68:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_document",
+   "result": "pending_merge",
+   "reason": "arm document",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm document",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"arm\":arm",
+   "after": "\"arm\":null",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 259,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:68:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_arm_process",
+   "result": "pending_merge",
+   "reason": "arm process",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm process",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"process\":process",
+   "after": "\"process\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 259,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:68:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_arm",
+   "result": "pending_merge",
+   "reason": "generation arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "generation arm",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"armed\".into(),armed",
+   "after": "\"armed\".into(),1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 260,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:71:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_clock",
+   "result": "pending_merge",
+   "reason": "generation clock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "generation clock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"clock\".into(),arm.at",
+   "after": "\"clock\".into(),1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 260,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:71:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_qualified",
+   "result": "pending_merge",
+   "reason": "generation qualified",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "generation qualified",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"qualified\".into(),qualified",
+   "after": "\"qualified\".into(),1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 261,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:71:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_recorder",
+   "result": "pending_merge",
+   "reason": "generation recorder",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "generation recorder",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "writer_generation(&dir)?",
+   "after": "1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 261,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:71:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_generation_resource",
+   "result": "pending_merge",
+   "reason": "generation resource",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "generation resource",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"resource\".into(),arm.inode",
+   "after": "\"resource\".into(),1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 261,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:71:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_media_drain",
+   "result": "pending_merge",
+   "reason": "media drain",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "media drain",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "17_000_000",
+   "after": "18_000_000",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 265,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:89:5",
+   "failure_reason": "assertion failed: end >= T0 + 17_000_000 && end < T0 + 17_020_000"
+  },
+  {
+   "id": "w8m_rs_facts_version",
+   "result": "pending_merge",
+   "reason": "facts version",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts version",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"mv.i2.proxy.facts.1\"",
+   "after": "\"mv.i2.proxy.facts.0\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 335,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_run",
+   "result": "pending_merge",
+   "reason": "facts run",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts run",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"run\":p.run",
+   "after": "\"run\":\"\"",
+   "control_keys": "i2_proxy",
+   "matches": 5,
+   "occurrence": 4,
+   "line": 335,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_role",
+   "result": "pending_merge",
+   "reason": "facts role",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts role",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"role\":\"proxy\"",
+   "after": "\"role\":\"relay\"",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 2,
+   "line": 335,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_process",
+   "result": "pending_merge",
+   "reason": "facts process",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts process",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"process\":process",
+   "after": "\"process\":null",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_arm",
+   "result": "pending_merge",
+   "reason": "facts arm",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts arm",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"arm\":arm",
+   "after": "\"arm\":null",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 1,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_start",
+   "result": "pending_merge",
+   "reason": "facts start",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts start",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"start\":start",
+   "after": "\"start\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_through",
+   "result": "pending_merge",
+   "reason": "facts through",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts through",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"through\":through",
+   "after": "\"through\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_stop",
+   "result": "pending_merge",
+   "reason": "facts stop",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts stop",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"stop\":stop",
+   "after": "\"stop\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_finish",
+   "result": "pending_merge",
+   "reason": "facts finish",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts finish",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"finish\":finish",
+   "after": "\"finish\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 336,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_rows",
+   "result": "pending_merge",
+   "reason": "facts rows",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts rows",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"rows\":rows",
+   "after": "\"rows\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 337,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_bytes",
+   "result": "pending_merge",
+   "reason": "facts bytes",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts bytes",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"bytes\":bytes",
+   "after": "\"bytes\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 337,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_shards",
+   "result": "pending_merge",
+   "reason": "facts shards",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts shards",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"shards\":shards",
+   "after": "\"shards\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 337,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_attempted",
+   "result": "pending_merge",
+   "reason": "facts attempted",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts attempted",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"attempted\":journal.attempted",
+   "after": "\"attempted\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 337,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_persisted",
+   "result": "pending_merge",
+   "reason": "facts persisted",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts persisted",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"persisted\":journal.persisted",
+   "after": "\"persisted\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 337,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_lost",
+   "result": "pending_merge",
+   "reason": "facts lost",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts lost",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"lost\":0",
+   "after": "\"lost\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 338,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_truncated",
+   "result": "pending_merge",
+   "reason": "facts truncated",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts truncated",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"truncated\":0",
+   "after": "\"truncated\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 338,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_eagain",
+   "result": "pending_merge",
+   "reason": "facts eagain",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts eagain",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"eagain\":true",
+   "after": "\"eagain\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 338,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_granted_sends_after_t0",
+   "result": "pending_merge",
+   "reason": "facts granted sends after t0",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts granted sends after t0",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"granted_sends_after_t0\":sends",
+   "after": "\"granted_sends_after_t0\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 338,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_discarded",
+   "result": "pending_merge",
+   "reason": "facts discarded",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts discarded",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"discarded\":discarded",
+   "after": "\"discarded\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 339,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_facts_status",
+   "result": "pending_merge",
+   "reason": "facts status",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts status",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"status\":status",
+   "after": "\"status\":null",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 339,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_link_ready",
+   "result": "pending_merge",
+   "reason": "link ready",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::forward_after_release",
+    "input_or_action": "link ready",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::forward_after_release",
+   "before": "p.mark(\"link.ready\")?;",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 262,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:698:9",
+   "failure_reason": "assertion failed: d.join(\"link.ready\").exists() && d.join(\"proxy.observed\").exists() &&"
+  },
+  {
+   "id": "w8m_rs_arm_emit",
+   "result": "pending_merge",
+   "reason": "arm emit",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "arm emit",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"proxy.arm\"",
+   "after": "\"proxy.not_armed\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 258,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:63:5",
+   "failure_reason": "assertion failed: dir.join(\"proxy/settings\").exists() && dir.join(\"proxy.facts\").exists() &&"
+  },
+  {
+   "id": "w8m_rs_writer_start",
+   "result": "pending_merge",
+   "reason": "writer start",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "writer start",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "Ordered::start(writer,trip.clone(),env.pipe)",
+   "after": "Ordered::spawn(writer,trip.clone(),env.pipe,1,||panic!(\"writer\"))",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 271,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_drive_loss",
+   "result": "pending_merge",
+   "reason": "drive loss",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "drive loss",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "!trip.failed()",
+   "after": "trip.failed()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 282,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_grant_bit",
+   "result": "pending_merge",
+   "reason": "grant bit",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "grant bit",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "state&GRANTED!=0",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 284,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_grant_before",
+   "result": "pending_merge",
+   "reason": "grant before",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "grant before",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "t<t0 || granted.get()",
+   "after": "granted.get()",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 285,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_drain_bit",
+   "result": "pending_merge",
+   "reason": "drain bit",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "drain bit",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "state&DRAIN!=0",
+   "after": "false",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 286,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_count_input",
+   "result": "pending_merge",
+   "reason": "count input",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "count input",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "discarded[0]+=1",
+   "after": "discarded[0]+=2",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 289,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_bytes_input",
+   "result": "pending_merge",
+   "reason": "bytes input",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "bytes input",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "discarded[1]+=*n as u64",
+   "after": "discarded[1]+=*n as u64+1",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 289,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_debit_count",
+   "result": "pending_merge",
+   "reason": "debit count",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "debit count",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "discarded[0]-=1",
+   "after": "discarded[0]-=0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 291,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_debit_size",
+   "result": "pending_merge",
+   "reason": "debit size",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "debit size",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "discarded[1]-=*n as u64",
+   "after": "discarded[1]-=0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 291,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_emit_sequence",
+   "result": "pending_merge",
+   "reason": "emit sequence",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "emit sequence",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "writer.emit(seq,op)",
+   "after": "writer.emit(seq+1,op)",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 296,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_drive_clock",
+   "result": "pending_merge",
+   "reason": "drive clock",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "drive clock",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "let through=io.now();",
+   "after": "let through=start;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 299,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_closed_state",
+   "result": "pending_merge",
+   "reason": "closed state",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "closed state",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "if closed",
+   "after": "if !closed",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 306,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_done_status",
+   "result": "pending_merge",
+   "reason": "done status",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "done status",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"done\"",
+   "after": "\"withheld\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 309,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_facts_emission",
+   "result": "pending_merge",
+   "reason": "facts emission",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "facts emission",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "\"proxy.facts\"",
+   "after": "\"proxy.missing\"",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 335,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:63:5",
+   "failure_reason": "assertion failed: dir.join(\"proxy/settings\").exists() && dir.join(\"proxy.facts\").exists() &&"
+  },
+  {
+   "id": "w8m_rs_send_equal",
+   "result": "pending_merge",
+   "reason": "send equal",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::w8_a14_delayed_setup_send",
+    "input_or_action": "send equal",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::w8_a14_delayed_setup_send",
+   "before": "*at>=t0",
+   "after": "*at>t0",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 292,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:417:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_fault_end",
+   "result": "pending_merge",
+   "reason": "fault end",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::fence_faults_after_release",
+    "input_or_action": "fault end",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::fence_faults_after_release",
+   "before": "if let Some(g)=grant",
+   "after": "if let Some(g)=None::<Grant>",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 325,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:881:9",
+   "failure_reason": "released terminal after the fault"
+  },
+  {
+   "id": "w8m_rs_discard_final",
+   "result": "pending_merge",
+   "reason": "discard final",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::w8_a17_cutoff_before_close",
+    "input_or_action": "discard final",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "assertion": "release::tests::w8_a17_cutoff_before_close",
+   "before": "discard(&mut io,watchdog,&mut discarded)?;",
+   "after": "",
+   "control_keys": "i2_proxy",
+   "matches": 3,
+   "occurrence": 1,
+   "line": 317,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:396:105",
+   "failure_reason": "called `Result::unwrap()` on an `Err` value: late socket input"
+  },
+  {
+   "id": "w8m_rs_record_origin",
+   "result": "pending_merge",
+   "reason": "record origin",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::capture_replay_fields",
+    "input_or_action": "record origin",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
+   "assertion": "release::tests::capture_replay_fields",
+   "before": "*origin=start;",
+   "after": "*origin=0;",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 180,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:61:5",
+   "failure_reason": "assertion failed: outcome.is_ok()"
+  },
+  {
+   "id": "w8m_rs_serve_success",
+   "result": "pending_merge",
+   "reason": "serve success",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_entry_finish_route",
+    "input_or_action": "serve success",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::proxy_entry_finish_route",
+   "before": "Ok(socket) => socket",
+   "after": "Ok(socket) => { if socket.arm.inode>0 {bail!(\"ignored socket\")} socket }",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 246,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8m_rs_socket_final_inode",
+   "result": "pending_merge",
+   "reason": "socket final inode",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::proxy_socket_readback",
+    "input_or_action": "socket final inode",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/socket.rs",
+   "assertion": "release::tests::proxy_socket_readback",
+   "before": "inode==self.arm.inode",
+   "after": "true",
+   "control_keys": "i2_proxy",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 87,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:397:5",
+   "failure_reason": "assertion failed: sock.finish().is_err()"
+  },
+  {
+   "id": "w8m_rs_close_relay",
+   "result": "pending_merge",
+   "reason": "close relay",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::relay_last_sender",
+    "input_or_action": "close relay",
+    "direction": "both",
+    "viewer": "v0",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "service",
+     "feedback",
+     "slot"
+    ],
+    "next_action": "hold_affected_slot"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "assertion": "release::tests::relay_last_sender",
+   "before": "[\"relay\", \"v0\"]",
+   "after": "[\"v0\"]",
+   "control_keys": "i2_proxy",
+   "matches": 2,
+   "occurrence": 0,
+   "line": 105,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:409:5",
+   "failure_reason": "assertion failed: !f.fenced(clock()).unwrap()"
+  },
+  {
+   "id": "w8m_rs_bind_decision",
+   "result": "pending_merge",
+   "reason": "bind decision",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::bind_decision_before_use",
+    "input_or_action": "bind decision",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "assertion": "release::tests::bind_decision_before_use",
+   "before": "Decision::open(dir,&d.run)?",
+   "after": "Decision::open(&dir.join(\"other\"),&d.run)?",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 310,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release_checks.rs:289:5",
+   "failure_reason": "assertion failed: open().is_ok()"
+  },
+  {
+   "id": "w8m_rs_decision_regular",
+   "result": "pending_merge",
+   "reason": "decision regular",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::decision::contract::regular_decision_file",
+    "input_or_action": "decision regular",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "setup_through_shutdown",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/decision.rs",
+   "assertion": "release::decision::contract::regular_decision_file",
+   "before": "m.is_file()",
+   "after": "!m.is_file()",
+   "control_keys": "i2_role",
+   "matches": 1,
+   "occurrence": 0,
+   "line": 42,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/decision_checks.rs:135:5",
+   "failure_reason": "assertion failed: Decision::open(&d, RUN).is_ok()"
   }
  ]
 }
