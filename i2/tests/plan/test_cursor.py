@@ -154,18 +154,18 @@ class CursorTests(unittest.TestCase):
                 ("empty", 0, False, "CLEAN", 18_500_000, "inconsistent_release"),
                 ("overrun", 15_000_000, False, "CLEAN", 45_000_000, "inconsistent_release"),
                 ("early", 0, True, "OUTCOME", 18_499_999, "inconsistent_release"),
+                ("early_terminal", 0, True, "OUTCOME", 18_499_999, "inconsistent_release"),
                 ("unproved", 0, True, "OUTCOME", 18_500_000, "inconsistent_release"),
-                ("terminal", 0, True, "OUTCOME", 18_500_000, None),
-                ("clock", 0, True, "OUTCOME", -1, "result_clock"),
+                ("terminal", 0, True, "OUTCOME", 18_500_000, None), ("clock", 0, True, "OUTCOME", -1, "result_clock"),
                 ("media", 14_000_000, False, "CLEAN", 33_999_999, "inconsistent_release"),
                 ("full", 14_000_000, False, "CLEAN", 34_000_000, None),
                 ("conflict", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
+                ("conflict_terminal", 1, True, "OUTCOME", 45_000_000, "inconsistent_release"),
                 ("clean", 0, True, "CLEAN", 45_000_000, "inconsistent_release")):
             with self.subTest(label=label):
-                state = self.settle_case(label, lambda t: result(
-                    t, protocol_terminal=c.Ref("terminal", 1) if label.endswith("terminal") else None,
-                    verdict=verdict, actual_media_us=duration, zero_production=zero,
-                    finished_us=t.permission.launch_us+elapsed))
+                state = self.settle_case(label, lambda t: result(t, verdict=verdict, actual_media_us=duration,
+                    protocol_terminal=c.Ref("terminal", 1) if label.endswith("terminal") else None,
+                    zero_production=zero, finished_us=t.permission.launch_us+elapsed))
                 self.assertEqual(state.stopped, stopped)
                 self.assertEqual(state.index, int(stopped is None))
 

@@ -191,9 +191,9 @@ class Findings(unittest.TestCase):
             self.assertEqual(row.next_action, "stop")
 
     def test_writer(self):
-        for case in ("reset", "duplicate_sample", "reset_clipped"):
-            out, row = scenario(case)
-            self.assertFalse(out.pressure[2]["exercise"], case)
+        for case, transport, report in (("reset", True, False), ("duplicate_sample", False, True), ("reset_clipped", True, False)):
+            out, row = scenario(case); second = out.pressure[2]
+            self.assertFalse(second["exercise"] or (second["transport"], "report" in second["witnesses"]) != (transport, report), case)
             self.assertNotIn("M6", row.completed_exercises)
             self.assertEqual(row.next_action, "stop")
             self.assertEqual(any(x.witness == "writer_lifetime" for x in out.checks), case == "reset")

@@ -347,11 +347,11 @@ fn late_join_shadow_and_unknown(){
                     assert_eq!(s.intent(i).unwrap().decision.unwrap().at_us,due(i)+a+delay);
                 }
             }
-            let rows=rig.clock.rows("Intent");
-            assert_eq!(rows.len(),3);
+            let (rows,joins)=(rig.clock.rows("Intent"),rig.clock.rows("Join"));
+            let decided:Vec<_>=joins.iter().filter(|x|x["picture"]==i).map(|x|!x["decision_or_catalogue"].is_null()).collect();
+            assert_eq!((rows.len(),decided),(3,vec![a+delay<=150000;3]));
             for row in rows{
-                assert_eq!(row["shadow_only"],a>150000);
-                assert_eq!(row["executed"],a+delay<=150000);
+                assert_eq!((row["shadow_only"].as_bool(),row["executed"].as_bool()),(Some(a>150000),Some(a+delay<=150000)));
             }
         }
         let rig=Rig::new(arm);

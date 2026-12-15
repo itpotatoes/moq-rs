@@ -90,7 +90,7 @@ class Recorder(TestCase):
                        for v in range(3)}
             rows = replay.recommend(EntryFacts("yes"), targets, role="audit")
             self.assertEqual([x.verdict for x in rows.values()], ["UNKNOWN","UNKNOWN","UNKNOWN"])
-            self.assertTrue(all(x.next_action == "stop" for x in rows.values()))
+            self.assertTrue(all(x.next_action == "stop" and "recorder_loss" in x.diagnostic_gaps for x in rows.values()))
             for bad in [dict(lost=1), dict(first_loss=[2,101,"v1","reservation"]),
                         dict(first_loss=[1,101,"v1","queue"]), dict(status="closed"),
                         dict(drained_B=1), dict(earliest_loss_us=102)]:

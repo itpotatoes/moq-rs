@@ -658,7 +658,7 @@ class Capture(unittest.TestCase):
         store.quota(remaining, *host, release=True)
         with self.assertRaisesRegex(ValueError, "release reservation"):
             store.quota(remaining, *host, release=True)
-        store.reserve_native("v0", 2*M)
+        store.append("private_archive", "a", b"zip"); store.reserve_native("v0", 2*M)
         with self.assertRaisesRegex(ValueError, "first score"):
             store.append("score", "s", b"score")
         store.finish_native("v0", M, SHA)
@@ -739,8 +739,8 @@ class Capture(unittest.TestCase):
                 (path/"seal").write_bytes(buf)
                 st.native(path, RUN, "v0", digest(buf), lambda *x: None)
             check()
-            for bad in [dict(lost=1), dict(through=90), dict(attempted=dict(i2_raw=2)),
-                        dict(high=32769), dict(encoded_B=1), dict(reserved_B=M)]:
+            for bad in [dict(lost=1, queued_B=len(line), drained_B=len(line)), dict(lost=1), dict(through=90),
+                        dict(attempted=dict(i2_raw=2)), dict(high=32769), dict(encoded_B=1), dict(reserved_B=M)]:
                 with self.assertRaises(ValueError):
                     check(**bad)
             shard.write_bytes(head+line)
