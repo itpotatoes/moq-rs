@@ -3,7 +3,7 @@
 use crate::journal::{Writer, BUDGET};
 use crate::link::{Journal, Op, Plan, Port, Profile, Stage};
 #[path="capture.rs"] mod capture;
-use crate::participant::{arm_watchdog, encode, read_projection, sha256, Descriptor, Grant, Participant, Poll};
+use crate::participant::{arm_watchdog, encode, read_projection, Descriptor, Grant, Participant, Poll};
 use crate::socket::Socket;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -67,7 +67,7 @@ impl Fence {
         if self.dir.join("withheld").exists() { return self.halt(Stop::Fault("release and withholding".into())); }
         let mut both = true;
         for role in ["relay", "v0"] {
-            match sender(&self.dir, &self.p.run, role) {
+            match sender(&self.dir, &self.p.run, role, self.p.t0, self.p.clock) {
                 Ok(done) => both &= done,
                 Err(e) => return self.halt(Stop::Fault(format!("{e:#}"))),
             }
@@ -81,7 +81,7 @@ impl Fence {
 /// endpoint is quiescent (`<role>.quiet`: endpoint dropped, runtime joined).
 /// A file still being written reads as not yet done; a contradictory
 /// terminal after the release is an error.
-fn sender(dir: &Path, run: &str, role: &str) -> Result<bool> {
+fn sender(dir: &Path, run: &str, role: &str, t0:u64, clock:fn()->u64) -> Result<bool> {
     let read = |name: &str| -> Result<Option<serde_json::Value>> {
         let path = dir.join(format!("{role}.{name}"));
         if !path.try_exists()? { return Ok(None); }
@@ -91,8 +91,15 @@ fn sender(dir: &Path, run: &str, role: &str) -> Result<bool> {
     };
     if dir.join(format!("{role}.closed")).try_exists()? { bail!("{role} sealed zero production after the release"); }
     let Some(end) = read("end")? else { return Ok(false) };
-    ensure!(end["run"] == run && end["role"] == role && end["released"] == true && end["generated"].is_u64()
-        && end["at"].is_u64(), "{role} terminal record");
+    let at=end["at"].as_u64().context("terminal time")?;
+    let count=end["generated"].as_u64().context("generation count")?;
+    let mut expected=serde_json::json!({"run":run,"role":role,"released":true,"generated":count,"at":at});
+    if count>0{
+        let stamp=end["through_us"].as_u64().context("last Generation")?;
+        ensure!((t0..=at).contains(&stamp),"last Generation time");
+        expected["through_us"]=stamp.into();
+    }
+    ensure!(end==expected && at>=t0 && at<=clock(),"{role} terminal record");
     Ok(dir.join(format!("{role}.quiet")).try_exists()?)
 }
 
@@ -220,7 +227,7 @@ mod tests {
     use super::*;
     use crate::link::Read;
     use std::cell::Cell;
-    use crate::participant::{GRANT, VERSION};
+    use crate::participant::{sha256, GRANT, VERSION};
     use serde_json::json;
     thread_local! { static NOW: Cell<u64> = const { Cell::new(0) }; }
     fn clock() -> u64 { NOW.with(|n| n.get()) }
@@ -445,6 +452,22 @@ mod tests {
 
     /// F13: placeholder or incomplete sender terminals never fence the proxy.
     #[test]
+    fn w8_a17_sender_end_shape(){
+        let d=fresh();
+        let role="v0";
+        let end=|doc:&serde_json::Value|{
+            std::fs::write(d.join("v0.end"),encode(doc).unwrap()).unwrap();
+            sender(&d,RUN,role,T0,||T0+17_000_000)
+        };
+        std::fs::File::create(d.join("v0.quiet")).unwrap();
+        let mut doc=json!({"run":RUN,"role":role,"released":true,"generated":1,"at":T0+17_000_000});
+        assert!(end(&doc).is_err(),"positive sender end without a generation stamp");
+        doc["through_us"]=json!(T0+13_966_666);
+        assert!(end(&doc).unwrap());
+        doc["generated"]=json!(0);
+        assert!(end(&doc).is_err());
+    }
+    #[test]
     fn fence_after_both_senders() {
         let (d, p) = setup();
         let mut f = Fence::new(p, T0 + 21_000_000);
@@ -464,6 +487,7 @@ mod tests {
         publish(&d);
         set(T0 - 900_000);
         assert!(!f.fenced(T0 - 900_000).unwrap());
+        set(T0+15_000_000);
         ended(&d, "relay", true);
         assert!(!f.fenced(T0 + 15_000_000).unwrap());
         ended(&d, "v0", false);
@@ -477,6 +501,7 @@ mod tests {
         publish(&d);
         set(T0 - 900_000);
         assert!(!f.fenced(T0 - 900_000).unwrap());
+        set(T0+15_000_000);
         ended(&d, "relay", true);
         std::fs::write(d.join("v0.closed"), b"{}\n").unwrap();
         assert!(f.fenced(T0 + 15_000_000).is_err());

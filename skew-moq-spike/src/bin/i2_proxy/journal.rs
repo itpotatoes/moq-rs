@@ -129,8 +129,14 @@ pub struct Ordered {
     trip:Arc<Trip>,
 }
 impl Ordered {
+    // Each 1792-byte W4 slot covers seven complete W6 operations. Queue
+    // values inline (no packet body) and charge the full wire bound even
+    // though the in-memory representation is smaller.
+    const CAPACITY:usize=32768*(1792/256);
+    const SIZE_CHECK:()=assert!(std::mem::size_of::<(usize,Op)>()<=128);
     pub fn start(writer:Writer,trip:Arc<Trip>,fallback:Option<File>)->Result<Self>{
-        Self::spawn(writer,trip,fallback,32768,||{})
+        let ()=Self::SIZE_CHECK;
+        Self::spawn(writer,trip,fallback,Self::CAPACITY,||{})
     }
     pub(crate) fn spawn(mut writer:Writer,trip:Arc<Trip>,fallback:Option<File>,slots:usize,
         before:impl FnOnce()+Send+'static)->Result<Self>{
@@ -189,6 +195,32 @@ mod tests {
         crate::participant::golden("proxy.loss",&raw);
         assert_eq!(serde_json::from_slice::<serde_json::Value>(&raw).unwrap(),
             serde_json::json!(["mv.i2.loss.1","0000000000000004","proxy",11,[0,1],[0,0],1,1]));
+    }
+    #[test]
+    fn w8_b07_planned_burst(){
+        // i2.capture.burst.census("proxy", 1792). Freeze the consumer
+        // before its first operation, then drain the ordered prefix.
+        let n=2*16384*5+32;
+        let d=tmp();
+        crate::participant::decision::init(&d);
+        let gate=crate::participant::decision::Decision::open(&d,"0000000000000004").unwrap();
+        let trip=Arc::new(Trip::new(gate,"proxy",||11));
+        let w=Writer::open(&d.join("proxy"),&d.join("proxy.loss"),BUDGET).unwrap();
+        let (tx,rx)=mpsc::channel();
+        let worker=Ordered::spawn(w,trip.clone(),None,Ordered::CAPACITY,move||{
+            let _=rx.recv_timeout(std::time::Duration::from_secs(10));
+        }).unwrap();
+        let mut admitted=0;
+        for i in 1..=n{
+            if worker.emit(i,Op::Interrupt(i as u64,i as u64)).is_err(){break;}
+            admitted+=1;
+        }
+        tx.send(()).unwrap();
+        let sealed=worker.seal(&Journal{attempted:[0,n],persisted:[0,admitted]},4,n as u64);
+        assert_eq!(admitted,n,"bounded proxy burst");
+        assert!(!trip.failed());
+        assert_eq!(sealed.unwrap().2,3);
+        assert!(Ordered::CAPACITY*256<=32768*1792);
     }
     #[test]
     fn w8_b07_stalled_writer(){
