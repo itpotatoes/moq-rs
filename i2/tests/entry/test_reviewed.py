@@ -218,6 +218,14 @@ class History(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.b.ladder.state()
 
+    def test_review_material(self):
+        self.b.through(3)
+        run = self.b.ladder.ledger().results[3][-1]["run"]
+        rows = self.root/"readiness"/"row-3"/run/"w8.review.rows"
+        rows.write_bytes(b"[]\n")
+        with self.assertRaisesRegex(ValueError, "reviewed file changed"):
+            self.b.ladder.state()
+
     def test_review_replaced(self):
         self.b.offline(1, 2)
         rows = [dict(x, authorization="1"*64) if x["kind"] == "review" else x for x in self.b.ladder.records()]
@@ -348,6 +356,7 @@ class Wire(tr.Base):
         # A sealed caller-side ledger cannot be replaced by a child-side copy.
         from i2.capture.storage import Storage, Remaining
         import os
+        self.close()
         storage = Storage()
         storage.quota(Remaining(), *s.host())
         docs = live.reserve(storage, self.slot, s.RUN, s.shares(self.slot))

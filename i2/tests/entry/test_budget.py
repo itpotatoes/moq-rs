@@ -257,8 +257,7 @@ class Retained(unittest.TestCase):
 
     def attempt(self, prepare=None, **kw):
         return live.attempt(self.dir, s.LIFE, 1, s.RUN, prepare=prepare or s.synthetic({}, self.series),
-                            command=s.command, series_root=self.series, precheck=s.quota, ports=(),
-                            **s.bound(self.series, **kw))
+                            command=s.command, series_root=self.series, ports=(), **s.measured(self.series, **kw))
 
     def test_recompute_documents(self):
         prepare = s.synthetic({}, self.series)
@@ -841,7 +840,20 @@ class Sequence(unittest.TestCase):
 
     def test_lifecycle(self):
         budgets = live.admit(s.LIFE)["native"]
-        self.assertEqual(self.observe(*self.run_attempt(s.LIFE), budgets), self.expected(budgets))
+        from i2.entry import ledger as owner
+        directory, storage, d, audit, end = self.run_attempt(s.LIFE)
+        self.assertEqual(self.observe(directory, storage, d, audit, end, budgets), self.expected(budgets))
+        ctx = plan.Context(s.LIFE, s.RUN, d.B, directory)
+        sha = load(directory/"w4.settled")["head"]
+        recovered = owner.recover(ctx, 1, sha)
+        self.assertFalse(recovered.pending)
+        self.assertEqual(storage.raw_inventory(), recovered.raw_inventory())
+        for role in budgets:
+            self.assertEqual(recovered.settlement[role], owner.native_inventory(directory, role))
+        recovered.append("score", "first", b"verified storage only")
+        self.assertEqual(recovered.raw, storage.raw_inventory())
+        with self.assertRaises(ValueError):
+            owner.recover(ctx, 1, "0"*64)
 
     def test_pressure(self):
         budgets = live.admit(s.PRESSURE)["native"]

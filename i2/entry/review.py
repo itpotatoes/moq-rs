@@ -1,8 +1,9 @@
 """Join durable W4/W8 evidence, rerun W5 and persist its sole reducer input."""
 from collections import defaultdict
+from hashlib import file_digest
 from dataclasses import asdict, dataclass, replace
 
-from i1.common import digest, encode, now, require
+from i1.common import decode, digest, encode, now, require
 import os
 from i1.launch import load, sync
 from i2 import integration, plan, schema as c
@@ -77,13 +78,12 @@ def primary(path, root, attempt, facts, entry_sha, authorization, epoch):
     owner = ledger.recover(ctx, attempt.number, settled["head"])
     require(settled["attempt"] == ledger.binding(ctx, attempt.number) and not owner.pending and
             not owner.failed and owner.raw_inventory() and settled["inventory"] == owner.inventory.hexdigest()
-            and owner.operations[-1]["op"] == "charge", "settled inventory")
+            and owner.settlement == settled["roles"], "settled inventory")
     return ctx, d, audit, journal, settled, handoff
 
 
 def shaped(ctx, attempt, handoff, evidence, audit):
     """W6 requires native counter cuts on both sides, not only a parsable proxy stage."""
-    from i1.common import decode
     from i2.link.media import peers
     path = ctx.directory
     pressure = attempt.slot.fixture == c.Fixture.PRESSURE
@@ -215,7 +215,14 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     require(records.read(attempt, path, journal.seal_sha256, role=ROLE) == journal, "review replay")
     scoped = [dict(scope=k.as_dict(), endpoint=endpoints[k], disposition=x.as_dict(), digest=digest(x.dumps()))
               for k, x in sorted(recommendations.items(), key=lambda p: p[0].dumps())]
+    pins = {}
+    for name in (ROLE+".rows", records.ROWS, records.SEAL, records.FACTS, "guard.end",
+                 "w4.settled", "w4.ledger", "archive.json", "release.json", "proxy.inventory"):
+        if (path/name).is_file():
+            with (path/name).open("rb") as f:
+                pins[name] = file_digest(f, "sha256").hexdigest()
     report = dict(version="mv.i2.review.1", attempt=attempt.as_dict(), entry=entry_sha, sources=v.sources,
+                  retained=pins,
                   seal=journal.seal_sha256, exercises=v.exercises, outcomes=v.outcomes, coverage=v.span.records,
                   actual_media_us=v.span.elapsed_us, deviations=v.deviations, scoped=scoped, aggregate=d.as_dict(),
                   aggregate_sha256=digest(d.dumps()), terminal=v.terminal.as_dict() if v.terminal else None)
@@ -229,3 +236,19 @@ def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     retention.check(path)
     sha = digest(raw)
     return recommendations, d, v.span, v.terminal, sha
+
+
+def retained(path, expected, attempt, decision):
+    """An externally pinned review also pins every persisted check and proof."""
+    raw = (path/FILE).read_bytes()
+    require(digest(raw) == expected, "review substitution")
+    doc = decode(raw)
+    require(doc["version"] == "mv.i2.review.1" and doc["attempt"] == attempt.as_dict()
+            and digest(encode(doc["aggregate"])) == doc["aggregate_sha256"] == decision
+            and digest((path/(ROLE+".seal")).read_bytes()) == doc["seal"], "review binding")
+    for name, sha in doc["retained"].items():
+        source = path/name
+        require(source.resolve() == source and source.is_file(), "missing review evidence")
+        with source.open("rb") as f:
+            require(file_digest(f, "sha256").hexdigest() == sha, "reviewed file changed")
+    return doc

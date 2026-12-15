@@ -199,6 +199,14 @@ def bound(series, number=1, slot=None, **kw):
     return {k: v for k, v in out.items() if k in accepted}
 
 
+def measured(*args, **kw):
+    """Use this same storage instance for the release readback and native charges."""
+    from i2.entry.series import release_check
+    out = bound(*args, **kw)
+    store = out["storage"]
+    return dict(out, precheck=release_check(store, store.remaining, host))
+
+
 def command(role):
     return [sys.executable, "-I", "-B", str(PARTICIPANT)]
 
@@ -404,8 +412,9 @@ class Builder:
         """Record the adoption of a frozen inventory on a submitted ladder."""
         freeze = self.path/"freeze"
         freeze.mkdir(exist_ok=True)
-        (freeze/"inventory.json").write_bytes(b"{}\n")
-        inputs = inputs or digest(b"{}\n")
+        data = encode(dict(fixture="ladder-transitions", reviewed=INPUTS))
+        (freeze/"inventory.json").write_bytes(data)
+        inputs = inputs or digest(data)
         return self.ladder.adopt(self.grant("readiness_review", "adoption", 1, inputs), inputs, self.clock), inputs
 
 

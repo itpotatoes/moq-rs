@@ -52,7 +52,10 @@ def recover(ctx, number, expected=None):
     raw = (ctx.directory/WAL).read_bytes()
     require(len(raw) == LIMIT, "W4 incomplete ledger")
     prev, before, owner = "0"*64, None, None
+    closed, extensions = False, {}
+    applied = []
     for seq, line in enumerate(raw.rstrip(b"\0").splitlines(keepends=True), 1):
+        require(not closed, "operation after settlement")
         row = decode(line)
         op = row["operation"]
         require(line == encode(dict(version=VERSION, attempt=binding(ctx, number), seq=seq,
@@ -63,12 +66,28 @@ def recover(ctx, number, expected=None):
             init["caps"] = Caps(**init["caps"])
             owner = Storage(**init)
         elif op["op"] in ("intent", "complete", "failed", "settled"):
-            require(op["op"] != "failed" and op["inventory"] == owner.inventory.hexdigest(), "W4 failure")
+            require(op["op"] != "failed" and op["inventory"] == owner.inventory.hexdigest()
+                    and op["stage"] == owner.stage and op["charged"] == owner.charged
+                    and op["common"] == owner.used, "W4 failure")
+            if op["op"] == "settled":
+                closed = True
+                owner.settlement = op["roles"]
             if op["op"] == "intent":
                 require(not getattr(owner, "active", None), "W4 partial")
                 owner.active = op["action"]
             if op["op"] == "complete":
-                require(owner.active == op["action"], "W4 orphan completion")
+                require(getattr(owner, "active", None) == op["action"], "W4 orphan completion")
+                if owner.active["op"] == "extend":
+                    role = owner.active["role"]
+                    require(role in extensions and extensions[role] == owner.inventory.hexdigest()
+                            and owner.active["amount"] == owner.pending[role], "W4 extension result")
+                    applied.append(role)
+                elif owner.active["op"] == "archive":
+                    require(op["result"] == digest((ctx.directory/"archive.json").read_bytes()), "W4 archive digest")
+                elif owner.active["op"] == "quota":
+                    require(op["result"] == owner.operations[-1]["result"], "W4 quota result")
+                else:
+                    raise ValueError("W4 action")
                 owner.active = None
         else:
             if op["op"] == "quota":
@@ -83,7 +102,9 @@ def recover(ctx, number, expected=None):
                     if action == "reserve":
                         owner.reserve_native(role, data[2])
                     elif action == "extend":
+                        require(role not in extensions, "duplicate extension")
                         owner.extend_native(role, data[3])
+                        extensions[role] = owner.inventory.hexdigest()
                     else:
                         require(action == "cancel", "W4 native phase")
                         owner.cancel_native(role, data[3])
@@ -98,6 +119,14 @@ def recover(ctx, number, expected=None):
             require(encode(owner.operations[-1]) == encode(op), "W4 inventory mismatch")
         before, prev = op.get("inventory", before), digest(line)
     require(owner and not getattr(owner, "active", None) and (expected is None or expected == prev), "W4 partial")
+    require(applied == sorted(extensions), "incomplete extension history")
+    if closed and (ctx.directory/"release.json").is_file():
+        publication = load(ctx.directory/"release.json")
+        quotas = [op["result"] for op in owner.operations if op["op"] == "quota" and op["release"]]
+        require(quotas == [publication["quota"]], "release allocation")
+        for role, sha in extensions.items():
+            require(load(ctx.directory/(role+".extend"))["ledger"] ==
+                    load(ctx.directory/(role+".extended"))["ledger"] == sha, "extension receipt drift")
     return owner
 
 
@@ -249,7 +278,7 @@ def settle(owner, audit):
     immutable(path/"w4.settled", dict(version=VERSION, attempt=owner.history.identity, roles=results,
                                      head=owner.history.prev, inventory=storage.inventory.hexdigest()))
     recovered = recover(owner.ctx, owner.number, owner.history.prev)
-    require(not storage.pending and not storage.failed and not recovered.pending
+    require(recovered.settlement == results and not storage.pending and not storage.failed and not recovered.pending
             and recovered.inventory.hexdigest() == storage.inventory.hexdigest()
             and recovered.raw_inventory() == storage.raw_inventory(), "W4 settlement")
     storage.sink = None

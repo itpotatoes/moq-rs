@@ -49,8 +49,7 @@ class Attempts(unittest.TestCase):
             return base(ctx, number)
         number = kwargs.pop("number", 1)
         att, d, audit, end = live.attempt(directory, slot, number, s.RUN, prepare=prepare,
-                                          command=s.command, series_root=series, precheck=s.quota,
-                                          ports=(), **s.bound(series, number, slot=slot, **kwargs))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, number, slot=slot, **kwargs))
         return directory, att, d, audit, end
 
     def test_clean_entry(self):
@@ -159,8 +158,7 @@ class Attempts(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series, gauge=Lossy(directory)))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, gauge=Lossy(directory)))
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(end["stop"]["due"] == d.B+500_000)
         self.assertTrue((directory/"safety-stop.json").exists())
@@ -185,8 +183,7 @@ class Attempts(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series, gauge=Late(directory)))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series, gauge=Late(directory)))
         rows = journal(directory)
         terms = [r[1] for r in rows if r[2] == "signal" and r[4]["sig"] == int(signal.SIGTERM)]
         self.assertTrue(terms and all(t < d.t0 for t in terms))
@@ -245,8 +242,7 @@ class Gauges(unittest.TestCase):
         directory = series/"attempts"/s.RUN
         directory.parent.mkdir()
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=s.synthetic(behavior, series),
-                                          command=s.command, series_root=series, precheck=s.quota, ports=(),
-                                          **s.bound(series))
+                                          command=s.command, series_root=series, ports=(), **s.measured(series))
         rows = journal(directory)
         self.assertEqual(end["stop"]["reason"], "safety limit or coverage")
         self.assertTrue(d.B <= end["stop"]["due"] < d.publish_from)
@@ -493,7 +489,7 @@ class Launch(unittest.TestCase):
                 raise ValueError("preparation")
             return base(ctx, number)
         att, d, audit, end = live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command,
-                                          series_root=series, precheck=s.quota, ports=(), **s.bound(series))
+                                          series_root=series, ports=(), **s.measured(series))
         rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
         self.assertTrue(end["sampler"] is True and end["stop"] is None)
         self.assertEqual([r[0]["scheduled_us"]-d.B for r in rows], [0])
@@ -931,7 +927,7 @@ class Recompute(unittest.TestCase):
         with mock.patch.object(supervisor, "run", deadline), mock.patch.object(live, "RECOMPUTE_US", 300_000, create=True):
             try:
                 live.attempt(directory, s.LIFE, 1, s.RUN, prepare=prepare, command=s.command, series_root=series,
-                             precheck=s.quota, ports=(), **s.bound(series))
+                             ports=(), **s.measured(series))
             except (Sentinel, ValueError):
                 pass
         pids = [int(x) for x in calls.read_text().split()] if calls.exists() else []

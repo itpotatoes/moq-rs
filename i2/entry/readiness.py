@@ -625,7 +625,7 @@ class Ladder:
             doc = dict(kind="review", inputs=inputs_sha256, row=row, start=last["start"], run=last["run"], status=status,
                        evidence_sha256=last["evidence_sha256"], pending=pending, carried=carried,
                        review="0"*64, authorization=authorization_sha256, disposition=digest(d.dumps()),
-                       report=report, media_us=span.elapsed_us,
+                       report=report, media_us=span.elapsed_us, manifest=attempt.manifest_sha256,
                        verdict=d.verdict, next_action=d.next_action, permitted=d.permitted, at=clock())
             check_review(ledger, doc)
             a = self._review_spend(row, last["start"], authorization_sha256, inputs_sha256)
@@ -735,7 +735,7 @@ class Ladder:
 
     def handoff_document(self, profile):
         """The journaled handoff bytes for a media row of this profile, or refuse."""
-        rows = [r for r in self.records() if r["kind"] == "handoff" and r["profile"] == str(profile)]
+        rows = [r for r in self.ledger().handoffs.values() if r["profile"] == str(profile)]
         require(len(rows) == 1, "qualified handoff for "+str(profile))
         raw = (self.path/f"handoff-{profile}.json").read_bytes()
         require(digest(raw) == rows[0]["document"], "handoff document")

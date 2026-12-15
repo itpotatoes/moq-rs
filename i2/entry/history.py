@@ -1,6 +1,5 @@
 """Reconcile grant records and their durable consumption with a series history."""
 from collections import Counter
-from pathlib import Path
 
 from i1.common import digest, encode, integer, require
 from i1.launch import load
@@ -68,7 +67,14 @@ def ladder(ladder, rows, state):
             path = ladder.path/f"handoff-{row['profile']}.json"
             require(path.is_file() and digest(path.read_bytes()) == row["document"], "handoff document")
         elif kind == "review" and row["start"]:
+            from i2 import schema as c
+            from . import review
             number = row["start"]
+            att = c.Attempt(spec.slot, number, row["run"], row["manifest"])
+            path = ladder.path/f"row-{n}"/row["run"]
+            report = review.retained(path, row["report"], att, row["disposition"])
+            require(report["entry"] == row["evidence_sha256"] and report["actual_media_us"] == row["media_us"],
+                    "reviewed start drift")
         require(grant and grant.target == target and grant.action == action and grant.attempt == number
                 and grant.review_sha256 == row["review"] and grant.inputs_sha256 == row["inputs"]
                 and row["review"] not in reviews, "review or receipt drift")
@@ -95,3 +101,10 @@ def comparison(root, series_id, state, inputs, current):
         require(p and a.target == p.slot_id and a.attempt == p.number and a.inputs_sha256 == inputs
                 and boots.get(sha, p.run) == p.run, "comparison receipt drift")
     require(not by_review, "missing comparison spend")
+    from . import review
+    for result in state.results:
+        if result.disposition.entry == "yes" and result.safe:
+            path = root/"attempts"/result.attempt.run
+            doc = review.retained(path, result.evidence_sha256, result.attempt, digest(result.disposition.dumps()))
+            require(doc["actual_media_us"] == result.actual_media_us and doc["terminal"] ==
+                    (result.protocol_terminal.as_dict() if result.protocol_terminal else None), "comparison drift")

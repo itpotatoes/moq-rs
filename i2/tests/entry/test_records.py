@@ -28,7 +28,7 @@ class Attempted(unittest.TestCase):
         directory.parent.mkdir()
         cls.att, cls.d, cls.audit, cls.end = live.attempt(
             directory, s.LIFE, 1, s.RUN, prepare=s.synthetic({}, cls.series), command=s.command,
-            series_root=cls.series, precheck=s.quota, ports=(), **s.bound(cls.series))
+            series_root=cls.series, ports=(), **s.measured(cls.series))
         cls.dir = directory
         cls.time = plan.Context(s.LIFE, s.RUN, cls.d.B, directory).timeline
 
