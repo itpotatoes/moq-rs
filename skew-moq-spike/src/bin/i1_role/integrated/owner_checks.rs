@@ -104,7 +104,7 @@ async fn setup_task_panic() {
         let result=role.cancel_setup().await;
         assert_eq!(result.is_err(),panic);
         assert!(!ran.load(Ordering::Acquire));
-        let records=rows.lock().unwrap();
+        let records=rows.lock().unwrap().clone();
         assert_eq!(records.last().unwrap(),&json!({"kind":"setup_join","active":0,"leases":0,"panic":panic,"at":T-5}));
         assert_eq!(records.iter().filter(|r|r["kind"]=="task_end").count(),2+usize::from(panic));
     }
@@ -229,4 +229,27 @@ fn arm_serializes_with_release() {
     handle.join().unwrap();
     assert!(blocked && !visible);
     assert!(l.release_readback().is_ok());
+}
+
+#[test]
+fn last_anchor_picture() {
+    let rows=Rows::default();
+    let role=sample_role("relay","FILTER-FRESH",&rows);
+    let emit=|t,mut row:Value|{
+        row["connection"]=0.into();
+        row["session"]=14.into();
+        role.sink.record(t,row);
+    };
+    emit(T,json!({"kind":"i2_arm","since":T}));
+    emit(T,json!({"kind":"AnchorReader","active":true}));
+    emit(T,json!({"kind":"i2_monitor_start","established":T}));
+    let through=T+14_150_000;
+    for t in (T..=through).step_by(10_000) {
+        emit(t,json!({"kind":"i2_stats","actual":t,"scheduled":t,"duplicate":false,
+            "missed":0,"lost":0,"in_bin":true}));
+    }
+    TIME.set(through+1);
+    let proof=role.coverage();
+    assert_eq!(proof(2,419),Some(through));
+    assert_eq!(proof(2,420),None);
 }

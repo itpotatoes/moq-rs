@@ -146,7 +146,11 @@ fn endpoint_shutdown_and_disposal() {
         let rows=records.lock().unwrap();
         assert_eq!(rows.iter().any(|r|r["kind"]=="i2_disposals"),released && !live);
         assert_eq!(rows.iter().any(|r|r["kind"]=="settlement_end"),released && ok);
-        let journal=fs::read_to_string(dir.join("v0/00000.i1")).unwrap();
+        let shard=dir.join("v0/00000.i1");
+        let journal=if released && !live{
+            assert!(!shard.exists());
+            String::new()
+        }else{fs::read_to_string(shard).unwrap()};
         assert_eq!(journal.contains("i2_disposals"),!released || live);
         assert_eq!(log.lock().unwrap().iter().any(|s|s=="finish after D true"),released);
     }
