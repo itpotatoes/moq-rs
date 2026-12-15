@@ -380,7 +380,22 @@ impl Role {
     }
     async fn production(&mut self,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
-        media::CHILDREN.scope(self.children.clone(),self.run_producers(masks,covered)).await
+        let result=media::CHILDREN.scope(self.children.clone(),self.run_producers(masks,covered)).await;
+        self.schedule_close(result.is_ok());
+        result
+    }
+
+    fn schedule_close(&self,ok:bool){
+        // The loop return is independent of both the last Generation and
+        // the later transport shutdown. W5 checks each scheduled index.
+        let horizon=self.plan.due(self.plan.count());
+        let mut indices=self.made.indices.lock().unwrap().clone();
+        let scopes:&[&str]=if self.hub.is_some(){&[]}
+            else if self.role.starts_with('v'){&["report"]}else{&["picture","tick"]};
+        for name in scopes{indices.entry(name.to_string()).or_insert(Some(0));}
+        self.sink.record(self.sink.now(),json!({"kind":"ScheduleClose","version":"mv.i2.schedule.1",
+            "slot_id":self.plan.slot,"t0_us":self.plan.t0,"horizon_us":horizon,"indices":indices,
+            "reason":if ok{"returned"}else{"error"}}));
     }
     async fn run_producers(&mut self,masks:Option<Vec<u16>>,
         covered:impl Fn(u8,usize)->Option<u64>+Send+Sync+'static)->Result<()>{
@@ -538,10 +553,17 @@ impl Endpoint{
 // Read-only; no policy, gate, schedule or media behaviour changes.
 /// Generation records seen by this role's capture: count and last generation time.
 #[derive(Default)]
-pub struct Made{count:AtomicU64,last:AtomicU64}
+pub struct Made{count:AtomicU64,last:AtomicU64,indices:Mutex<BTreeMap<String,Option<u64>>>}
 impl Made{
     fn note(&self,row:&Value,at:u64){
-        if row["kind"]=="Generation"{self.count.fetch_add(1,Ordering::AcqRel);self.last.fetch_max(at,Ordering::AcqRel);}
+        if row["kind"]=="Generation"{
+            let key=&row["schedule"]["key"];
+            let mut indices=self.indices.lock().unwrap();
+            let n=indices.entry(key["media"].as_str().unwrap_or("").into()).or_insert(Some(0));
+            *n=n.filter(|v|Some(*v)==key["index"].as_u64()).map(|v|v+1);
+            self.count.fetch_add(1,Ordering::AcqRel);
+            self.last.fetch_max(at,Ordering::AcqRel);
+        }
     }
 }
 pub use crate::release::{Readback,Unready};

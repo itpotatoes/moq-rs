@@ -41,6 +41,52 @@ async fn w8_d2_schedule_close()->Result<()> {
     Ok(())
 }
 #[test]
+fn w8_d2_real_stamps()->Result<()>{
+    let dir=std::env::temp_dir().join(format!("w8-schedule-{}",uuid::Uuid::new_v4()));
+    fs::create_dir(&dir)?;
+    let j=JournalOwner::open(&dir.join("shared"),RUN,"shared",4<<20,&mut Budget(0))?;
+    let mut frames=[[[0usize;2];16];15];
+    for row in &mut frames{row[..4].fill([8,2]);}
+    let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"shared",
+        "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+        "phase":0,"rows":frames,"transport":{"max_request_id":8192}});
+    let role=Role::prepare(&config,"d".repeat(64),"shared",None,j.sink(),clock,None)?;
+    for tick in 0..1260{
+        let at=T+tick as u64*1_000_000/90;
+        TIME.set(at);
+        if tick%3==0{role.plan.generation(&role.sink,None,"picture",tick/3,at);}
+        role.plan.generation(&role.sink,None,"tick",tick,at);
+    }
+    assert_eq!(role.generated(),(1680,Some(T+13_988_888)));
+    TIME.set(T+14_450_000);
+    role.schedule_close(true);
+    assert_eq!(role.generated(),(1680,Some(T+13_988_888)));
+    drop(role);
+    j.seal(clock(),json!({}),"closed")?;
+    let file=fs::read_to_string(dir.join("shared/00000.i1"))?;
+    let lines:Vec<_>=file.lines().collect();
+    let at=|n:usize|serde_json::from_str::<Value>(lines[n]).unwrap();
+    assert_eq!(at(1677)[1],T+13_966_666);
+    assert_eq!(at(1681)[2],"ScheduleClose");
+    assert_eq!(at(1681)[4]["indices"],json!({"picture":420,"tick":1260}));
+    assert_eq!(at(1681)[4]["horizon_us"],T+14_000_000);
+    for (n,name) in [(1677,"picture.row"),(1680,"tick.row"),(1681,"schedule.row")]{
+        crate::release::golden(name,format!("{}\n",lines[n]).as_bytes());
+    }
+    let j=JournalOwner::open(&dir.join("relay"),RUN,"relay",4<<20,&mut Budget(0))?;
+    TIME.set(T-1);
+    let l=Observer::new(RUN,clock,j.sink()).link(true,None,"127.0.0.1:47801".parse()?,T+17_000_000)?;
+    l.enable_i2_meter()?;
+    TIME.set(T+5_000_000);
+    l.i2_accept_stop(clock(),"closed")?;
+    drop(l);
+    j.seal(clock(),json!({}),"closed")?;
+    let file=fs::read_to_string(dir.join("relay/00000.i1"))?;
+    let row=file.lines().find(|s|s.contains("i2_accept_stop")).unwrap();
+    crate::release::golden("terminal.row",format!("{row}\n").as_bytes());
+    Ok(())
+}
+#[test]
 fn w8_b08_actual_callback(){
     // This injection cannot reach a real endpoint in offline tests.
     let source=include_str!("../main.rs");
