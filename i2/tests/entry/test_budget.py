@@ -997,14 +997,13 @@ class GaugeRace(unittest.TestCase):
         gone = tmp/".v0.extended.tmp"
         gone.write_bytes(b"y"*100)
         expected = supervisor.allocated(tmp/"kept")
-        real = Path.is_file
+        real = supervisor.allocated
 
-        def is_file(path):
-            answer = real(path)
-            if answer and path.name == gone.name:
-                path.unlink()       # renamed away after the listing said it was a file
-            return answer
-        with mock.patch.object(Path, "is_file", is_file):
+        def vanish(path):
+            if path == gone:
+                path.unlink()       # vanished after listing, immediately before lstat
+            return real(path)
+        with mock.patch.object(supervisor, "allocated", vanish):
             try:
                 row = supervisor.Gauge(tmp).read()
             except FileNotFoundError:
@@ -1014,6 +1013,39 @@ class GaugeRace(unittest.TestCase):
 
 
 class SetupObservation(unittest.TestCase):
+    def test_one_metadata_read_per_file(self):
+        """An isolated safety bin with a fixed cost for each file stat."""
+        from i2.capture import safety
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        paths = {tmp/f"part-{i}" for i in range(40)}
+        for path in paths:
+            path.write_bytes(b"abc")
+        expected = sum(map(supervisor.allocated, paths))
+        clock = s.Clock(B)
+        gauge = supervisor.Gauge(tmp, clock=clock)
+        samples, stops = [], []
+
+        def charged(method):
+            def read(path):
+                if path in paths:
+                    clock.t += 900
+                return method(path)
+            return read
+
+        def emit(sample, row):
+            samples.append((sample.valid, row["output_B"], row["end_us"]-B))
+            return True
+
+        with (mock.patch.object(Path, "is_file", charged(Path.is_file)),
+              mock.patch.object(Path, "is_symlink", charged(Path.is_symlink)),
+              mock.patch.object(Path, "lstat", charged(Path.lstat))):
+            ok = safety.sample_loop(B, lambda: B if samples else None, gauge.read, emit,
+                                    lambda *reason: stops.append(reason), clock=clock)
+        self.assertTrue(ok, (samples, stops))
+        self.assertEqual(samples, [(True, expected, len(paths)*900)])
+        self.assertEqual(stops, [])
+
     def test_scans(self):
         tmp = s.root()
         self.addCleanup(shutil.rmtree, tmp)

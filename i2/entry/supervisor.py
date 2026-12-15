@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import select
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -341,8 +342,18 @@ def descendants(root):
         pid = todo.pop()
         kids = set()
         try:
-            for task in Path(f"/proc/{pid}/task").iterdir():
-                kids.update(map(int, (task/"children").read_text().split()))
+            tasks = f"/proc/{pid}/task"
+            for tid in os.listdir(tasks):
+                # One procfs file per thread, usually empty. Avoid building
+                # buffered text streams and querying each pseudo-file's size.
+                fd = os.open(f"{tasks}/{tid}/children", os.O_RDONLY)
+                try:
+                    raw = bytearray()
+                    while block := os.read(fd, 4096):
+                        raw.extend(block)
+                    kids.update(map(int, raw.split()))
+                finally:
+                    os.close(fd)
         except OSError:
             continue
         for k in sorted(kids):
@@ -415,7 +426,7 @@ def allocated(path):
         st = path.lstat()
     except FileNotFoundError:
         return 0
-    return max(st.st_size, st.st_blocks*512)
+    return max(st.st_size, st.st_blocks*512) if stat.S_ISREG(st.st_mode) else 0
 
 
 class Gauge:
@@ -438,14 +449,24 @@ class Gauge:
         The attempt-wide sum always includes all files, in both stages."""
         total = 0
         native = dict.fromkeys(MEDIA, 0) if self.setup_until is not None else {}
-        for p in self.dir.rglob("*"):
-            if p.is_file() and not p.is_symlink():
-                size = allocated(p)
-                total += size
-                if native:
-                    parts = p.relative_to(self.dir).parts
-                    if len(parts) > 1 and parts[0] in native:
-                        native[parts[0]] += size
+        pending = [(self.dir, None)]
+        while pending:
+            directory, role = pending.pop()
+            try:
+                entries = os.scandir(directory)
+            except FileNotFoundError:
+                continue
+            with entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append((entry.path, entry.name if directory == self.dir else role))
+                        continue
+                    # A single lstat proves regular type and both sizes. No
+                    # symlink following or size cached across safety bins.
+                    size = allocated(Path(entry.path))
+                    total += size
+                    if role in native:
+                        native[role] += size
         if native and self.clock() < self.setup_until:
             self.setup_samples += 1
             for role, size in native.items():
