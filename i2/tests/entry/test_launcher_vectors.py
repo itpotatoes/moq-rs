@@ -121,7 +121,7 @@ class Launch(TestCase):
         self.enterContext(patch.object(supervisor.ctypes, "CDLL")).return_value.prctl.return_value = 0
         child = self.folder/"child"
         child.mkdir()
-        # Mock a child branch without creating a process. Interrupt before _exit.
+        # Drive the child branch in process, including a simulated exit.
         with patch.object(os, "fork", return_value=0), patch.object(os, "close") as closed, \
                 patch.object(os, "_exit", side_effect=Complete), patch.object(supervisor.traceback, "print_exc"):
             with self.assertRaises(Complete):
@@ -186,7 +186,8 @@ class Launch(TestCase):
         audit = NS(hold=True, facts=EntryFacts("no", ordinary_cause=True), issues=MagicMock())
         with patch.object(supervisor, "run", supervise), patch.object(live.setup, "reconstruct", return_value=audit), \
                 patch.object(ledger, "settle") as settle, patch.object(retention, "check") as check, \
-                patch.object(live, "retain") as retain, patch.object(live, "recompute", return_value=(None, {"projected":b"saved"})):
+                patch.object(live, "retain") as retain, patch.object(live, "recompute",
+                return_value=(NS(manifest_sha256=s.INPUTS), {"projected":b"saved"})):
             live.attempt(self.folder, s.LIFE, 1, s.RUN, prepare=None, command=s.command,
                          series_root=self.root, precheck=s.quota, ports=(), material=lambda:None, **s.bound(self.root))
         self.assertFalse(audit.facts.ordinary_cause)
@@ -194,3 +195,33 @@ class Launch(TestCase):
         settle.assert_called_once()
         retain.assert_not_called()
         self.assertTrue(check.called)
+
+    def test_drain(self):
+        for hurry in (False, True):
+            launcher = self.launcher()
+            child = NS(status=None)
+            launcher.children = {"v0":child}
+            launcher.drain = MagicMock()
+            launcher.quiescent = MagicMock(return_value=True)
+            launcher.poll = MagicMock()
+            launcher.signal_all = MagicMock()
+            def tick(_):
+                self.clock.t += 1
+                if launcher.poll.call_count >= 2:
+                    child.status = 0
+            launcher.sleep = tick
+            launcher.finish(s.INPUTS, hurry=hurry)
+            self.assertEqual(launcher.drain.call_count, int(not hurry))
+            self.assertEqual(launcher.signal_all.call_count, int(hurry))
+
+    def test_unstarted(self):
+        launcher = self.launcher()
+        launcher.signal_all = MagicMock()
+        launcher.lock.withhold = MagicMock()
+        launcher.spawned = ["proxy"]
+        supervisor.Launcher.abort(launcher)
+        marker = self.folder/"proxy.unstarted"
+        self.assertTrue(marker.is_file())
+        self.assertEqual(marker.read_bytes(), encode(dict(version="mv.i2.unstarted.1",
+                                                         run=s.RUN, role="v0", at=self.clock())))
+        launcher.lock.withhold.assert_called_once()
