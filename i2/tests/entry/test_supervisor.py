@@ -122,6 +122,34 @@ class Attempts(unittest.TestCase):
         self.assertEqual(audit.cause, "Stop")
         self.assertFalse((directory/"release.staged").exists())
 
+    def test_stop_in_recorder_lock_entry(self):
+        """A signal after acquire must not strand the writer on its condition."""
+        import threading
+        from unittest.mock import patch
+        from i2.entry import decision
+        put, enter = supervisor.Launcher.put, threading.Condition.__enter__
+
+        def notify(launcher, kind, **fields):
+            if kind != "exit" or fields["role"] != "v1":
+                return put(launcher, kind, **fields)
+
+            def acquired(cv):
+                result = enter(cv)
+                if cv is launcher.log.cv and threading.current_thread() is threading.main_thread():
+                    # The writer needs this same lock to flush and seal.
+                    decision.inhibit(launcher.dir, s.RUN, "guard")
+                    signal.raise_signal(signal.SIGTERM)
+                return result
+
+            with patch.object(threading.Condition, "__enter__", acquired):
+                return put(launcher, kind, **fields)
+
+        with patch.object(supervisor.Launcher, "put", notify):
+            directory, _, _, audit, end = self.run_attempt({"v1": {"crash_after_ready": True}})
+        self.assertEqual((end["status"], audit.facts.entry, audit.cause), (1, "no", "Stop"))
+        self.assertTrue(audit.facts.withheld and audit.journal_intact and audit.hold)
+        self.assertFalse((directory/"release.staged").exists())
+
     def test_setup_cause(self):
         directory, att, d, audit, end = self.run_attempt({"v1": {"setup_exit": 0, "setup_cause": "bind"}})
         f = audit.facts
