@@ -1058,20 +1058,10 @@ mod i2_glue {
                 let r=run(&mut p,&mut w);
                 l.join().unwrap();
                 let produced=log.lock().unwrap().iter().any(|e|e=="produce");
+                assert_eq!((r.is_ok(),produced),(which!="missing_extension",which!="missing_extension"),"{which}: {r:?}");
+                let (generated,to)=match which{"extended"=>(7,MEDIA),"absent_media"=>(7,SETUP),_=>(0,SETUP)};
                 let end=load(&d.join("v0.end"));
-                let seal=sealed(&d);
-                match which{
-                    "missing_extension"=>{
-                        assert!(r.is_err() && !produced,"production without the extension: {r:?}");
-                        assert_eq!((end["generated"].as_u64(),seal["reserved_B"].as_u64()),(Some(0),Some(SETUP)));
-                    }
-                    _=>{
-                        r.unwrap();
-                        assert!(produced,"{which}");
-                        let to=if which=="extended"{MEDIA}else{SETUP};
-                        assert_eq!((end["generated"].as_u64(),seal["reserved_B"].as_u64()),(Some(7),Some(to)),"{which}: journal reservation");
-                    }
-                }
+                assert_eq!((end["generated"].as_u64(),sealed(&d)["reserved_B"].as_u64()),(Some(generated),Some(to)),"{which}: production count and journal reservation");
                 assert_eq!(d.join("v0.extended").exists(),which=="extended");
                 assert!(!d.join("v0.closed").exists());
             }
