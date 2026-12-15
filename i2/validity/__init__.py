@@ -181,7 +181,7 @@ PRIORITY = ("FAULT", "UNKNOWN", "SETUP_EXHAUSTED", "SETUP_RETRY", "OUTCOME", "CL
 
 
 def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(), completed=(),
-                   edges=None, registry=None, boundaries=None, certified=None):
+                   edges=None, registry=None, boundaries=None, certified=None, suppressed=frozenset()):
     """Map Ref→Check to Scope→Disposition, including unaffected scopes.
 
     W8 supplies independently proved EntryFacts and the sealed pre-entry dependency
@@ -225,8 +225,8 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
         if check.hook_id == "w5_link" and check.witness in TIMERS and source.through_us is not None:
             # A previously bad percentile recovered in the full series.
             # Only a certified earlier cut can select this interval.
-            audit_only = not (end and end.closed(end.at_us+1, certified or {})
-                              and source.start_us <= end.at_us <= source.through_us)
+            audit_only = (end is not None and end.closed(end.at_us+1, certified or {})
+                          and not source.start_us <= end.at_us <= source.through_us)
         if not audit_only and check.check_class in (C.TREATMENT, C.SAFETY):
             stop = True
         if check.check_class == C.ENGINEERING:
@@ -308,7 +308,7 @@ def reduce_attempt(attempt, facts, checks, endpoints, *, outcomes=(), required=(
                 verdict = "SETUP_RETRY" if retry else "SETUP_EXHAUSTED"
             else:
                 verdict = "UNKNOWN"
-        elif outcome or receipt == "absent":
+        elif outcome or receipt == "absent" and target not in suppressed:
             verdict = "OUTCOME"
         else:
             verdict = "CLEAN"

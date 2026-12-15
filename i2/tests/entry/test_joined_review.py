@@ -98,3 +98,53 @@ class Joined(TestCase):
                     replace(r, method="unknown", outstanding_B=None)):
             trace.by_ref[ref].record = row
             self.assertFalse(list(review.service_references(trace)))
+
+    def test_archive(self):
+        from i2 import plan
+        from i2.tests.entry import support as s
+        ctx = plan.Context(s.LIFE, s.RUN, 1000, self.path/s.RUN)
+        prepared = plan.prepare(ctx, 1, "a"*64, "b"*64, [])
+        path = self.path/"opportunities.json"
+        path.write_bytes(prepared.documents[path.name])
+        self.assertGreater(path.stat().st_size, 65536)
+        self.assertTrue(review.load(path)["catalogue"])
+
+    def test_prepared(self):
+        from i2 import plan
+        from i2.tests.entry import support as s
+        for slot in plan.order.MEDIA_READINESS:
+            directory = self.path/slot.stable_id/s.RUN
+            folder = directory/"archive"
+            folder.mkdir(parents=True)
+            ctx = plan.Context(slot, s.RUN, 1000, directory)
+            def prepare(context, n):
+                return plan.prepare(context, n, "a"*64, "b"*64, [])
+            prepared = prepare(ctx, 1)
+            for name, data in prepared.documents.items():
+                (folder/name).write_bytes(data)
+            h = c.Header.for_attempt(prepared.attempt, records.ROLE)
+            journal = records.seal(h, [])
+            records.persist(directory, records.ROLE, journal)
+            args = (directory, slot, 1, s.RUN, journal.seal_sha256, prepare)
+            source, endpoints = review.sources(*args)
+            self.assertEqual(source.attempt, prepared.attempt)
+            self.assertIsNone(endpoints)
+            with self.assertRaises(ValueError):
+                review.sources(*args[:4], "0"*64, prepare)
+            (folder/"truth.json").write_bytes(b"{}\n")
+            with self.assertRaises(ValueError):
+                review.sources(*args)
+
+    def test_suppressed(self):
+        from i2.validity import reduce_attempt
+        key = c.OpportunityKey(self.att.slot.stable_id, 0, "visual", 3, 1)
+        target = observation_scope(key, "D", 100)
+        row = reduce_attempt(self.att, self.facts, {}, {target:"absent"}, suppressed={target})[target]
+        self.assertEqual((row.verdict, row.l1), ("CLEAN", "absent"))
+
+    def test_missing_boundary(self):
+        a = Audit()
+        ref = c.Ref("link.media", 1)
+        a.check("link", False, "housekeeping", ref, affected=scope(start=101, through=200, boundary=ref))
+        _, d, _, _, _ = self.assess(tuple(a.checks), {scope():"valid"})
+        self.assertEqual((d.verdict, d.next_action), ("FAULT", "stop"))
