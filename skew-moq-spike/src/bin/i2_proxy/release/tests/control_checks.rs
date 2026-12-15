@@ -180,3 +180,70 @@ fn revocation_disappears() {
         }
     }
 }
+
+#[test]
+fn control_sync_outcomes() {
+    let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    for case in ["pass","inhibit","overdue","failure","panic","post","mismatch"] {
+        let at=T0-500_000;
+        let (dir,fence)=virtual_fence(at);
+        publish(&dir);
+        let decision=fence.p.decision.clone();
+        let (tx,rx)=mpsc::channel();
+        let (resume,gate)=mpsc::channel();
+        let gate=Mutex::new(gate);
+        let root=dir.clone();
+        let other=fresh();
+        OBSERVATION_PROBES.lock().unwrap().push((other.clone(),Arc::new(|_|bail!("wrong observer"))));
+        OBSERVATION_PROBES.lock().unwrap().push((dir.clone(),Arc::new(move|directory|{
+            tx.send((directory,root.join("proxy.observed").exists()))?;
+            if directory {
+                gate.lock().unwrap().recv_timeout(LIMIT)?;
+                match case {
+                    "failure"=>bail!("injected directory failure"),
+                    "panic"=>panic!("observation lost"),
+                    "post"|"mismatch"=>{
+                        let generation=if case=="post"{1}else{2};
+                        std::fs::write(root.join("proxy.revoked"),encode(&json!({
+                            "binding":"clock","generation":generation,"post":true,"at":at
+                        }))?)?;
+                    }
+                    _=>{}
+                }
+            }
+            Ok(())
+        })));
+        let mut c=Control::start(fence).unwrap();
+        let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
+        let first=rx.recv_timeout(LIMIT);
+        let second=rx.recv_timeout(LIMIT);
+        STEP.store(at+1_000,SeqCst);
+        let progressed=reached(||signal.facts().1==at+1_000 || c.stopped());
+        let during=c.sample(at+1_000).ok();
+        if case=="inhibit"{decision.inhibit("guard",virtual_now).unwrap();}
+        if case=="overdue"{STEP.store(T0-249_999,SeqCst);}
+        let early=matches!(case,"inhibit"|"overdue");
+        let stopped=early && reached(||c.stopped());
+        let before_join=signal.facts();
+        let _=resume.send(());
+        let ended=reached(||signal.facts().0==1 || c.stopped());
+        let terminal=c.finish();
+        OBSERVATION_PROBES.lock().unwrap().retain(|(p,_)|p!=&dir && p!=&other);
+        assert_eq!(first,Ok((false,false)));
+        assert_eq!(second,Ok((true,true)));
+        assert!(progressed);
+        assert_eq!(during,Some(0));
+        assert_eq!(stopped,early);
+        if early{assert_eq!((before_join.0,before_join.2),(4,true));}
+        assert!(ended);
+        let f=terminal.unwrap();
+        assert_eq!(f.grant.is_some(),matches!(case,"pass"|"post"),"{case}");
+        assert_eq!(signal.facts().0,if case=="pass"{1}else{4});
+        match case{
+            "pass"=>assert!(f.stop.is_none()),
+            "post"=>assert!(matches!(f.stop,Some(Stop::Revoked))),
+            _=>assert!(matches!(f.stop,Some(Stop::Fault(_)))),
+        }
+        assert!(matches!(rx.try_recv(),Err(mpsc::TryRecvError::Disconnected)));
+    }
+}
