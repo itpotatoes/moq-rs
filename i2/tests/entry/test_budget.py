@@ -954,5 +954,32 @@ class Adoption(unittest.TestCase):
                          "a closed storage check let an unadopted ladder spend a comparison")
 
 
+
+class GaugeRace(unittest.TestCase):
+    """A file that vanishes between the guard's listing and its lstat (a role's
+    temporary gauge or acknowledgement) counts 0; it never faults the sampler."""
+    def test_vanished_file(self):
+        tmp = s.root()
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp/"kept").write_bytes(b"x"*5000)
+        gone = tmp/".v0.extended.tmp"
+        gone.write_bytes(b"y"*100)
+        expected = supervisor.allocated(tmp/"kept")
+        real = Path.is_file
+
+        def is_file(path):
+            answer = real(path)
+            if answer and path.name == gone.name:
+                path.unlink()       # renamed away after the listing said it was a file
+            return answer
+        with mock.patch.object(Path, "is_file", is_file):
+            try:
+                row = supervisor.Gauge(tmp).read()
+            except FileNotFoundError:
+                row = None
+        self.assertEqual(None if row is None else (row["output_B"], gone.exists()), (expected, False),
+                         "a vanished temporary file faulted the guard's sample")
+
+
 if __name__ == "__main__":
     unittest.main()

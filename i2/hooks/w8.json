@@ -1100,7 +1100,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "miss the first safety interval from B",
-   "line": 521,
+   "line": 528,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1132,7 +1132,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "close the safety series before its first bin",
-   "line": 544,
+   "line": 551,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1164,7 +1164,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a reap of orphan descendants clean",
-   "line": 562,
+   "line": 569,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1196,7 +1196,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the launcher running after a safety stop",
-   "line": 514,
+   "line": 521,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1260,7 +1260,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the safety stop record that blocks publication",
-   "line": 510,
+   "line": 517,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2870,7 +2870,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop role journal loss from the sampled loss flag",
-   "line": 428,
+   "line": 435,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3931,7 +3931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fork the worker before the sample log exists",
-   "line": 481,
+   "line": 488,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3963,7 +3963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave no sealed guard end after a guard fault",
-   "line": 533,
+   "line": 540,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3995,7 +3995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker running after a guard fault",
-   "line": 535,
+   "line": 542,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4027,7 +4027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unsampled launcher child from the exit inventory",
-   "line": 589,
+   "line": 596,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4059,7 +4059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop a helper reaped inside the worker's subtree from the exit inventory",
-   "line": 609,
+   "line": 616,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4091,7 +4091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker's own wait4 out of the exit inventory",
-   "line": 600,
+   "line": 607,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4251,7 +4251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep an absent or stale gauge out of the safety row",
-   "line": 428,
+   "line": 435,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4283,7 +4283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep a Q13 cap breach out of the safety row",
-   "line": 428,
+   "line": 435,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4315,7 +4315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge a setup attempt against the media cap",
-   "line": 421,
+   "line": 428,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4347,7 +4347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge sparse output by allocated blocks only",
-   "line": 387,
+   "line": 394,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4379,7 +4379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a veto recorded during the attempt",
-   "line": 530,
+   "line": 537,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12624,6 +12624,32 @@
      "Tuples differ: ('ValueError', [(8, 'yes', 'pass')]) != (0, [(9, 'yes', 'hold')])"
     ]
    ]
+  },
+  {
+   "id": "w8bp_gauge_vanished",
+   "path": "i2/entry/supervisor.py",
+   "before": "    except FileNotFoundError:\n        return 0\n    return max(st.st_size",
+   "after": "    except FileNotFoundError:\n        raise\n    return max(st.st_size",
+   "assertion": "i2.tests.entry.test_budget.GaugeRace.test_vanished_file",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "fault the guard's sample on a temporary file renamed between its listing and its lstat",
+   "line": 392,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_budget.GaugeRace.test_vanished_file",
+    "input_or_action": "fault the guard's sample on a temporary file renamed between its listing and its lstat",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": []
   },
   {
    "id": "w8_rs_ready_deadline",

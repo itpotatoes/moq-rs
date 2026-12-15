@@ -382,8 +382,15 @@ def role_of(pid):
 
 
 def allocated(path):
-    """Charged bytes of one file: the larger of its logical and allocated size."""
-    st = path.lstat()
+    """Charged bytes of one file: the larger of its logical and allocated size.
+    A file renamed or removed between the directory listing and this lstat (a
+    role's temporary gauge or acknowledgement, a launcher's `.extend` temporary)
+    counts 0 here; its bytes are counted under its final name at the next 100 ms
+    sample. Any other error stays a guard fault."""
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return 0
     return max(st.st_size, st.st_blocks*512)
 
 
