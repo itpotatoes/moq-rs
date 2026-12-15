@@ -19,7 +19,7 @@ def tree(base):
     """A synthetic committed checkout with every top-level file, two
     participant executables, one preparation and the SUB lock review."""
     files = [("i2/a.py", b"x=1\n"), ("i2/sub/b.rs", b"fn f(){}\n"), ("i1/c.json", b"{}\n"),
-             ("i2/target/skip.py", b"skip\n"), (".gitignore", b"target/\n__pycache__/\n")]
+             ("i2/target/skip.py", b"skip\n"), (".gitignore", b"target/\n__pycache__/\nignored.json\n")]
     files += [(name, name.encode()+b"\n") for name in freeze.TOP]
     for rel, data in files:
         p = base/rel
@@ -53,14 +53,17 @@ class Freeze(unittest.TestCase):
         self.out = self.root/"freeze.json"
 
     def test_generate_verify(self):
-        sha = freeze.generate(self.root, self.out, **self.args)
+        try:
+            sha = freeze.generate(self.root, self.out, **self.args)
+        except ValueError as exc:
+            self.fail("a complete candidate was refused: "+str(exc).split(" ")[0])
         doc = decode(self.out.read_bytes())
         self.assertEqual(set(doc["files"]), {"i2/a.py", "i2/sub/b.rs", "i1/c.json", *freeze.TOP})
         self.assertNotIn(sha, self.out.read_text())
         self.assertEqual((self.root/"freeze.json.sha256").read_text(), sha+"\n")
         self.assertEqual(set(doc["executables"]), set(freeze.EXECUTABLES))
         self.assertEqual(sorted(doc["design"]), sorted(p.name for p in __import__("i2.pins").pins.FIXED))
-        self.assertEqual(len(doc["interpreter"]["sha256"]), 64)
+        self.assertEqual(len(doc["interpreter"].get("sha256", "")), 64, "the interpreter bytes are not bound")
         self.assertEqual(freeze.verify(self.out, sha, root=self.root, **self.args), sha)
 
     def test_verify_keeps_existing_files(self):
@@ -93,14 +96,15 @@ class Freeze(unittest.TestCase):
             freeze.verify(self.out, "0"*64, root=self.root, **self.args)
 
     def test_rejects(self):
-        os.symlink(self.root/"i2/a.py", self.root/"i2/link.py")
-        with self.assertRaisesRegex(ValueError, "linked source"):
-            freeze.generate(self.root, self.out, **self.args)
-        os.unlink(self.root/"i2/link.py")
+        # A linked directory is not followed by the scan; only the link check refuses it.
         os.symlink(self.root/"i2/sub", self.root/"i2/linked")
         with self.assertRaisesRegex(ValueError, "linked source"):
             freeze.generate(self.root, self.out, **self.args)
         os.unlink(self.root/"i2/linked")
+        os.symlink(self.root/"i2/a.py", self.root/"i2/link.py")
+        with self.assertRaisesRegex(ValueError, "linked source"):
+            freeze.generate(self.root, self.out, **self.args)
+        os.unlink(self.root/"i2/link.py")
         for inside in (self.root/"i2/freeze.json", self.root/"target/quinn/freeze.json"):
             with self.subTest(str(inside)), self.assertRaisesRegex(ValueError, "inventory inside a scanned folder"):
                 freeze.generate(self.root, inside, **self.args)
@@ -124,6 +128,14 @@ class Freeze(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "uncommitted or untracked source"):
             freeze.generate(self.root, self.out, **self.args)
         (self.root/"i2/scratch.json").unlink()
+        (self.root/"i2/ignored.json").write_text("{}")         # ignored by Git, still scanned
+        with self.assertRaises(ValueError):
+            freeze.generate(self.root, self.out, **self.args)
+        (self.root/"i2/ignored.json").unlink()
+        (self.root/"i2/a.py").write_bytes(b"x=2\n")            # modified, not committed
+        with self.assertRaises(ValueError):
+            freeze.generate(self.root, self.out, **self.args)
+        (self.root/"i2/a.py").write_bytes(b"x=1\n")
         git(self.root, "rm", "-q", "Cargo.lock")
         git(self.root, "commit", "-q", "-m", "drop lock")
         with self.assertRaisesRegex(ValueError, "top-level file Cargo.lock"):

@@ -97,7 +97,7 @@ class Ladder(Base):
         self.b.offline(1, 2)
         run = self.b.start(3)
         bad = dict(
-            entry_no=dict(entered(run), entry="no"),
+            entry_no=dict(entered(run), entry="no", facts=asdict(EntryFacts("no", True, True, True, True))),
             pass_=dict(entered(run), status="pass", pending=[]),
             evidence=dict(entered(run), evidence_sha256="x"*64),
             carried=dict(entered(run), carried=["M6"]),

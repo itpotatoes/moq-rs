@@ -215,7 +215,7 @@ def reservations_match(docs, slot, run, admission=None):
     admitted native budget of every media role of the slot."""
     admitted = (admission or admit)(slot)
     require(type(docs) is dict and set(docs) == set(admitted["native"]) and all(
-        docs[r] == dict(role=r, run=run, budget_B=x["reserved_B"], bound_B=x["bound_B"], rows=x["rows"])
+        docs.get(r) == dict(role=r, run=run, budget_B=x["reserved_B"], bound_B=x["bound_B"], rows=x["rows"])
         for r, x in admitted["native"].items()), "native reservations")
     return docs
 

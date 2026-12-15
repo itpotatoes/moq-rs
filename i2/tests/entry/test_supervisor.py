@@ -866,7 +866,8 @@ class Bootstrap(unittest.TestCase):
         kw = s.bound(series)
         docs = live.reserve(s.Ledger(), s.LIFE, s.RUN, live.admit(s.LIFE))
         for name, bad in (("other run", {r: dict(d, run="00000000000000ff") for r, d in docs.items()}),
-                          ("missing role", {r: d for r, d in docs.items() if r != "v2"})):
+                          ("missing role", {r: d for r, d in docs.items() if r != "v2"}),
+                          ("extra role", dict(docs, proxy=dict(docs["relay"], role="proxy")))):
             with self.subTest(name):
                 seen, error = self.call(directory, series, reservations=bad, **kw)
                 self.assertEqual((len(seen), error), (0, "native reservations"))

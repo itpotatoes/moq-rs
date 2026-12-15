@@ -216,7 +216,7 @@ class Dispatch(unittest.TestCase):
         self.assertTrue((attempt/"guard.end").exists() and (attempt/records.SEAL).exists())
         self.assertTrue((attempt/records.FACTS).exists(), "the audited entry facts were not made durable")
         quota = __import__("i1.launch", fromlist=["load"]).load(attempt/"release.json")["quota"]
-        self.assertEqual(quota["attempt_limit_B"], 12 << 30, "the release readback is not the W4 release quota")
+        self.assertEqual(quota.get("attempt_limit_B"), 12 << 30, "the release readback is not the W4 release quota")
         self.assertTrue(digest_of(attempt/records.SEAL) == result["evidence_sha256"], "evidence names the W8 seal")
         self.assertEqual(ladder.state()["next"], ("review", 3))
         # Spent: the same authorization refuses, and nothing new is created.

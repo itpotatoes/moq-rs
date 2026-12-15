@@ -252,7 +252,9 @@ def check_begin(ledger, r):
     if r["start"] > 1:
         require(r["inputs"] == ledger.begin_of(r["row"], 1)["inputs"], "retry inputs")
     if r["row"] == 4:
-        a = ledger.begins[3][0]
+        lifecycle = ledger.begins.get(3)
+        require(bool(lifecycle), "lifecycle order")
+        a = lifecycle[0]
         require(r["at"] >= a["at"] and r["at"]-a["at"]+planned_lifecycle_us() <= LIFECYCLE_WALL_US,
                 "lifecycle wall")
 

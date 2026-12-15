@@ -466,7 +466,8 @@ class Qualified(Base):
         cases = dict(
             minimal=minimal("I1-pressure"),
             extra_key=changed(lambda d: d.update(note="x")),
-            binding_key=changed(lambda d: d["binding"].pop("permission")),
+            binding_key=changed(lambda d: d["binding"].update(extra=1)),
+            event_profile=changed(lambda d: d["event"].update(profile="Ample")),
             review=changed(lambda d: d.update(review="E"*64)),
             evidence=changed(lambda d: d["event"].update(evidence_sha256="2"*64)),
             protocol=changed(lambda d: d["event"].update(protocol_sha256="0"*64)),
