@@ -302,7 +302,7 @@ class Spend(unittest.TestCase):
     def test_missing_record_creates_nothing(self):
         with self.assertRaises(OSError):
             authority.consume(self.root, "f"*64, clock=Clock(5), **self.scope)
-        self.assertEqual(list(self.root.iterdir()), [], "a refused spend created lock files")
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), [], "a refused spend created lock files")
 
 
 class Refusal(unittest.TestCase):
@@ -347,7 +347,7 @@ class Refusal(unittest.TestCase):
         inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
         before = self.snapshot(path)
         rc, err = self.call(Dispatch.argv(self, path, sha, attempt=2), bindings=inert)
-        self.assertEqual((rc, self.snapshot(path)), (2, before), "an out-of-scope authorization reached the ladder")
+        self.assertTrue(rc == 2 and self.snapshot(path) == before, "an out-of-scope authorization reached the ladder")
 
     def test_non_ladder_action_refuses(self):
         from i2.entry import runner
@@ -357,7 +357,7 @@ class Refusal(unittest.TestCase):
         inert = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), precheck=s.quota, ports=())
         before = self.snapshot(path)
         rc, err = self.call(Dispatch.argv(self, path, sha, action="comparison_step"), bindings=inert)
-        self.assertEqual((rc, self.snapshot(path)), (2, before), "a comparison step dispatched from the entry")
+        self.assertTrue(rc == 2 and self.snapshot(path) == before, "a comparison step dispatched from the entry")
 
 
 if __name__ == "__main__":

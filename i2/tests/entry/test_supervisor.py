@@ -352,7 +352,7 @@ class Paths(unittest.TestCase):
             series, directory = Bootstrap.series(self)
             seen, error = Bootstrap.call(self, directory, series, slot=slot, handoff=given, **s.bound(series))
             with self.subTest(slot.fixture):
-                self.assertEqual((seen, directory.exists()), ([], False), "supervised without the matching handoff")
+                self.assertTrue(seen == [] and not directory.exists(), "supervised without the matching handoff")
 
 
 class Tls(unittest.TestCase):
@@ -727,7 +727,7 @@ class Bootstrap(unittest.TestCase):
         series, directory = self.series()
         kw = {k: v for k, v in dict(storage=s.Ledger()).items() if k in inspect.signature(live.attempt).parameters}
         seen, error = self.call(directory, series, **kw)
-        self.assertEqual(seen, [], "bootstrap reached supervision without an authorized spend")
+        self.assertEqual(len(seen), 0, "bootstrap reached supervision without an authorized spend")
         self.assertEqual(error, "no authorized reservation for this bootstrap")
         self.assertFalse(directory.exists())
 
@@ -737,13 +737,13 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual(len(self.call(directory, series, storage=s.Ledger(), authorization=sha)[0]), 1)
         other = series/"again"/s.RUN
         seen, error = self.call(other, series, storage=s.Ledger(), authorization=sha)
-        self.assertEqual((seen, error, other.exists()), ([], "no authorized reservation for this bootstrap", False))
+        self.assertEqual((len(seen), error, other.exists()), (0, "no authorized reservation for this bootstrap", False))
 
     def test_reservation_before_spawn(self):
         series, directory = self.series()
         kw = s.bound(series)
         seen, error = self.call(directory, series, **kw)
-        self.assertTrue(seen and seen[0]["reserved"], "no native reservation before spawn")
+        self.assertTrue(bool(seen) and bool(seen[0]["reserved"]), "no native reservation before spawn")
         expected = live.budget(s.LIFE)["native"]
         self.assertEqual(seen[0]["reserved"], sorted(r+".reserved" for r in expected))
         for role, x in expected.items():
@@ -770,14 +770,14 @@ class Bootstrap(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "native budget exceeds the media attempt cap", live.admit, s.FULL)
         series, directory = self.series()
         seen, error = self.call(directory, series, slot=s.FULL, handoff=handoff(s.FULL.profile), **s.bound(series))
-        self.assertEqual((seen, error, directory.exists()), ([], "native budget exceeds the media attempt cap", False))
+        self.assertEqual((len(seen), error, directory.exists()), (0, "native budget exceeds the media attempt cap", False))
         self.assertLessEqual(live.budget(s.LIFE)["total_B"], live.budget(s.LIFE)["cap_B"])
         self.assertLessEqual(live.budget(s.PRESSURE)["total_B"], live.budget(s.PRESSURE)["cap_B"])
 
     def test_unbound_ledger_refuses(self):
         series, directory = self.series()
         seen, error = self.call(directory, series, authorization=s.authorize(series))
-        self.assertEqual((seen, error, directory.exists()), ([], "native reservation ledger not bound", False))
+        self.assertEqual((len(seen), error, directory.exists()), (0, "native reservation ledger not bound", False))
 
     def test_vetoed_bootstrap_refuses(self):
         from i2.entry import authority
@@ -785,7 +785,7 @@ class Bootstrap(unittest.TestCase):
         kw = s.bound(series)
         authority.veto(series, "halt", "student")
         seen, error = self.call(directory, series, **kw)
-        self.assertEqual((seen, error, directory.exists()), ([], "vetoed", False))
+        self.assertEqual((len(seen), error, directory.exists()), (0, "vetoed", False))
 
     def test_bootstrap_matches_try(self):
         series, directory = self.series()
@@ -803,7 +803,7 @@ class Bootstrap(unittest.TestCase):
         from i2.entry import authority
         series, directory = self.series()
         seen, error = self.call(directory, series, **s.bound(series))
-        self.assertTrue(seen and callable(seen[0]["vetoed"]), "the guard does not watch the series veto")
+        self.assertTrue(bool(seen) and callable(seen[0]["vetoed"]), "the guard does not watch the series veto")
         self.assertFalse(seen[0]["vetoed"]())
         authority.veto(series, "halt", "student")
         self.assertTrue(seen[0]["vetoed"]())
@@ -814,7 +814,7 @@ class Bootstrap(unittest.TestCase):
         storage = Storage()
         storage.quota(Remaining(), 400*GIB, 16*GIB, 0)
         seen, error = self.call(directory, series, **s.bound(series, storage=storage))
-        self.assertEqual((seen, error, directory.exists()), ([], "attempt quota", False))
+        self.assertEqual((len(seen), error, directory.exists()), (0, "attempt quota", False))
 
     def test_cursor_reserved_directory(self):
         import inspect
@@ -828,7 +828,7 @@ class Bootstrap(unittest.TestCase):
         other.mkdir(mode=0o700, parents=True)
         (other/"stray").touch()
         seen, error = self.call(other, series, **s.bound(series, reserved=True))
-        self.assertEqual((seen, error), ([], "reserved attempt directory"))
+        self.assertEqual((len(seen), error), (0, "reserved attempt directory"))
 
 
 class Recompute(unittest.TestCase):
