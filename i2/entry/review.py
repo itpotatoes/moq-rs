@@ -324,6 +324,7 @@ def record_gap(path, attempt, entry_sha, error):
 
 
 def assess(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, *, epoch=None):
+    require(path.is_dir() and path.resolve() == path, "retained W4 witnesses required")
     require(not (path/(ROLE+".gap")).exists(), "prior review gap")
     before = inventory(path, attempt)
     try:
