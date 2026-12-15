@@ -256,8 +256,11 @@ def reconstruct(lock, series_root, number=None, complete=False):
                 issues.add("proxy", None, "fault", "proxy loss")
             except BAD:
                 issues.add("proxy", None, "gap", "unresolved proxy loss")
-    if list(path.glob("*.loss")) or (path/"proxy.fault").exists():
-        issues.add("proxy", None, "fault", "journal loss")
+    lost = {p.stem for p in path.glob("*.loss")}
+    if (path/"proxy.fault").exists():
+        lost.add("proxy")
+    for role in sorted(lost):
+        issues.add(role if role in roles else "launcher", None, "fault", "journal loss")
     # A recorded deadline miss is a safety disposition, never an explained exit (PY F10).
     for at, pending in late:
         issues.add("launcher", at, "fault", "late join")

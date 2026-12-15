@@ -83,6 +83,15 @@ class Withheld(tr.Base):
 class Released(tr.Base):
     entered = tr.Entered.entered
 
+    def test_role_loss(self):
+        # i1_role/main.rs creates an empty sticky marker under the role name.
+        self.assertNotIn("proxy", self.lock.roles)
+        (self.dir/"v0.loss").touch(exist_ok=False)
+        audit = self.entered()
+        self.assertTrue(audit.hold)
+        self.assertEqual([role for role, _, level, why in audit.blocking
+                          if (level, why) == ("fault", "journal loss")], ["v0"])
+
     def test_contradiction(self):
         self.entered()
         immutable(self.dir/"v0.closed", dict(run=s.RUN, role="v0", released=False, at=self.d.ready+1,

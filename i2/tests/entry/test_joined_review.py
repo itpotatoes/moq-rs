@@ -100,14 +100,16 @@ class Joined(TestCase):
             self.assertFalse(list(review.service_references(trace)))
 
     def test_archive(self):
-        from i2 import plan
+        from i2 import order, plan
         from i2.tests.entry import support as s
-        ctx = plan.Context(s.LIFE, s.RUN, 1000, self.path/s.RUN)
-        prepared = plan.prepare(ctx, 1, "a"*64, "b"*64, [])
-        path = self.path/"opportunities.json"
-        path.write_bytes(prepared.documents[path.name])
-        self.assertGreater(path.stat().st_size, 65536)
-        self.assertTrue(review.load(path)["catalogue"])
+        for slot, size in ((s.LIFE, 449145), (order.comparison()[0].slot, 6426698)):
+            with self.subTest(fixture=slot.fixture):
+                ctx = plan.Context(slot, s.RUN, 10**11, self.path/s.RUN)
+                prepared = plan.prepare(ctx, 1, "a"*64, "b"*64, [])
+                path = self.path/"opportunities.json"
+                path.write_bytes(prepared.documents[path.name])
+                self.assertEqual(path.stat().st_size, size)
+                self.assertTrue(review.load(path)["catalogue"])
 
     def test_prepared(self):
         from i2 import plan
