@@ -7,8 +7,9 @@ use crate::{
     participant::{arm_watchdog, encode, sha256},
     probes::{collect, Endpoints, Observation},
 };
+use crate::socket::Arm;
 #[cfg(not(test))]
-use crate::socket::{Arm, Socket};
+use crate::socket::Socket;
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -115,20 +116,33 @@ fn request(args: &[String], dir: &Path, now: fn() -> u64) -> Result<Request> {
     Ok(Request { profile, stage, deadline, run: u64::from_str_radix(run, 16)?, header, pin: pin.clone() })
 }
 
-#[cfg(not(test))]
 type Finish = (u64, u64, u64);
 
 #[cfg(not(test))]
+impl AsRef<Arm> for Socket {
+    fn as_ref(&self) -> &Arm { &self.arm }
+}
+
+#[cfg(not(test))]
 fn open(plan: &Plan) -> Result<([Socket; 2], Socket, [Arm; 3])> {
-    let endpoints = [Socket::open(plan, 0)?, Socket::open(plan, 1)?];
-    let proxy = Socket::open(plan, 2)?;
-    let arms = [endpoints[0].arm.clone(), endpoints[1].arm.clone(), proxy.arm.clone()];
+    open_ordered(plan, Socket::open)
+}
+
+fn open_ordered<S: AsRef<Arm>>(plan: &Plan, mut make: impl FnMut(&Plan, usize) -> Result<S>)
+    -> Result<([S; 2], S, [Arm; 3])> {
+    let endpoints = [make(plan, 0)?, make(plan, 1)?];
+    let proxy = make(plan, 2)?;
+    let arms = [endpoints[0].as_ref().clone(), endpoints[1].as_ref().clone(), proxy.as_ref().clone()];
     Ok((endpoints, proxy, arms))
 }
 
 #[cfg(not(test))]
 fn finishes(endpoints: &[Socket; 2]) -> Result<[Finish; 2]> {
-    Ok([endpoints[0].finish()?, endpoints[1].finish()?])
+    finishes_ordered(endpoints, Socket::finish)
+}
+
+fn finishes_ordered<S>(endpoints: &[S; 2], mut finish: impl FnMut(&S) -> Result<Finish>) -> Result<[Finish; 2]> {
+    Ok([finish(&endpoints[0])?, finish(&endpoints[1])?])
 }
 
 // Only the test binary substitutes sockets. It runs the same two independent
@@ -257,4 +271,44 @@ pub(super) fn entry(args: &[String], now: fn() -> u64) -> Result<()> {
     // Only the parent knows the actual exit status, after waitpid.
     std::io::stdout().lock().write_all(&encode(&facts)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod factory_tests {
+    use super::*;
+
+    struct Endpoint(Arm);
+    impl AsRef<Arm> for Endpoint {
+        fn as_ref(&self) -> &Arm { &self.0 }
+    }
+
+    #[test]
+    fn production_socket_factory() {
+        let plan = Plan::new(Profile::Step, Stage::Light, 1_000_000);
+        for fail in 0..=3 {
+            let mut calls = Vec::new();
+            let result = open_ordered(&plan, |p, index| {
+                calls.push(index);
+                ensure!(index != fail, "arm refused");
+                Ok(Endpoint(Arm { port:p.ports[index], requested:4_194_304, readback:8_388_608,
+                    overflow:1, inode:11+index as u64, drops:0, at:123 }))
+            });
+            assert_eq!(calls, (0..=fail.min(2)).collect::<Vec<_>>());
+            assert_eq!(result.is_ok(), fail == 3);
+            if let Ok((endpoints, proxy, arms)) = result {
+                assert_eq!(arms.map(|a| a.port), plan.ports);
+                assert_eq!(proxy.0.inode, 13);
+                for error in [11, 12, 0] {
+                    let mut events = Vec::new();
+                    let cut = finishes_ordered(&endpoints, |s| {
+                        events.push(s.0.inode);
+                        ensure!(s.0.inode != error, "cut refused");
+                        Ok((s.0.inode, 0, 456))
+                    });
+                    assert_eq!(events, if error == 11 { vec![11] } else { vec![11, 12] });
+                    assert_eq!(cut.ok(), (error == 0).then_some([(11, 0, 456), (12, 0, 456)]));
+                }
+            }
+        }
+    }
 }
