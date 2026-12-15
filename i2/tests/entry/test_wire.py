@@ -47,7 +47,63 @@ def examples(root):
     # controller/barrier.rs Barrier::signal, run 26, first tier 7.
     for bit, name in enumerate(("visible.bin", "partial.bin"), 1):
         files[name] = (26).to_bytes(8, "little")+bytes((3, 7, bit))
+    files.update(generation_examples())
+    files.update(proxy_examples())
     return files
+
+
+def generation_examples():
+    # integrated/tests.rs w8_d2_real_stamps and Link::i2_accept_stop
+    t0, slot = 20_000_000, "d"*64
+    rows = {}
+    for seq, media, i, hz, event in ((1677, "picture", 419, 30, 420), (1680, "tick", 1259, 90, 0)):
+        pts = i*1_000_000//hz
+        key = dict(slot_id=slot, index=i, media=media, tier=None, viewer=None)
+        schedule = dict(key=key, event=event, pts_us=pts, t0_us=t0, scheduled_us=t0+pts, deadline_us=t0+pts+150000)
+        rows[media+".row"] = encode([seq, t0+pts, "Generation", "shared", dict(dispatch_seq=seq,
+                                     generated_us=t0+pts, reason="generated", schedule=schedule)])
+    rows["schedule.row"] = encode([1681, 34450000, "ScheduleClose", "shared", dict(version="mv.i2.schedule.1",
+        dispatch_seq=1681, reason="returned", slot_id=slot, t0_us=t0, horizon_us=t0+14000000,
+        indices=dict(picture=420, tick=1260))])
+    rows["terminal.row"] = encode([2, 25000000, "i2_accept_stop", "relay", dict(actual=25000000,
+        cause="closed", closed_observed=True, connection=0, peer=47801, session=1)])
+    return rows
+
+
+def proxy_examples():
+    # X/release.rs, journal.rs w8_b06_double_loss and proxy drive.
+    at, end, t0 = 2017500000, 2037010000, 2020000000
+    who = dict(run="00000000000000b2", role="proxy")
+    arm = dict(at=at, drops=0, inode=7, overflow=1, port=47805, readback=8 << 20, requested=4 << 20)
+    base = dict(**who, arm=arm, process="0011223344556677")
+    settings = dict(edges=[], limit=262144, ports=[47800, 47802, 47805], profile="Ample",
+                    rate=78290712, stage="media", t0=t0)
+    raw = []
+    for t in range(at, end, 10000):
+        if t == t0-10000:
+            raw.append(dict(input=[t, t, 0, 1, 100, 0, 100, t, False]))
+            raw.append(dict(debit=[t, 1, 100, 0, 31968000000, t, settings["rate"]]))
+        if t == t0:
+            raw.append(dict(send=[t, t, 0, 1, 100, t]))
+        raw.append(dict(poll=[t, t, t+10000, t, 10000, t+10000, "timer"]))
+    raw.append(dict(done=[end, end]))
+
+    def facts(status, stop, counts, size, discarded):
+        return encode(dict(version="mv.i2.proxy.facts.1", **base, start=at, stop=stop, through=stop,
+                           attempted=counts, persisted=counts, finish=[7, 0, stop], rows=sum(counts),
+                           status=status, bytes=size, discarded=discarded, eagain=True, shards=1,
+                           granted_sends_after_t0=int(status == "done"), lost=0, truncated=0))
+
+    return {"proxy.arm": encode(dict(version="mv.i2.proxy.arm.1", **base)),
+            "proxy.facts": facts("done", end, [3, 1952], 168993, [0]*4),
+            "withheld.facts": facts("withheld", at+10000, [2, 1], 342, [1, 100, 1, 100]),
+            "proxy.end": encode(dict(**who, generated=1, released=True, at=end)),
+            "proxy.closed": encode(dict(**who, generated=0, released=False, cause="withheld", at=at+10000)),
+            "proxy.ready": encode(dict(**who, at=at, manifest="cd"*32, t0=t0, grants=[], version="mv.i2.release.1",
+                generations=dict(armed=5, clock=at, qualified=6640110603313389549, recorder=34876066, resource=7))),
+            "proxy.loss": encode(["mv.i2.loss.1", "0000000000000004", "proxy", 11, [0, 1], [0, 0], 1, 1]),
+            "settings": encode(settings),
+            "proxy.0000": b"".join(encode([i, row]) for i, row in enumerate(raw, 1))}
 
 
 class Wire(unittest.TestCase):
