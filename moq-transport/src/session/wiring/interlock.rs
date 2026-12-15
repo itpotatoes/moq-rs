@@ -6,6 +6,32 @@ pub(super) struct Binding{
     directory:PathBuf,role:String,key:String,generation:u64,
 }
 impl Link{
+    // Keep the inherited I1 path unchanged. An I2 binding becomes visible to
+    // revoke only after the arm witness and its directory have been synced.
+    pub fn arm_release_i2(&self,directory:&Path,generation:u64)->Result<()>{
+        if !(1..1<<63).contains(&generation) || !self.live(){return Err(SessionError::RoleViolation);}
+        let role=if self.relay{"relay".to_string()}else{self.viewer.map_or("shared".into(),|v|format!("v{v}"))};
+        let leg=self.viewer.map_or("upload".to_string(),|v|v.to_string());
+        let key=self.viewer.map_or("upload".to_string(),|v|format!("{v}/session"));
+        let record=(||->io::Result<()>{
+            let lock=OpenOptions::new().create(true).append(true).open(directory.join("release.lock"))?;
+            lock.lock()?;
+            let path=directory.join(format!("{role}.arm.{leg}"));
+            let tmp=directory.join(format!(".{role}.arm.{leg}.tmp"));
+            let mut doc=json!({"version":"mv.i2.arm.1","run":format!("{:016x}",self.observer.run),
+                "role":role,"binding":key,"generation":generation,"at":self.now()});
+            doc.sort_all_objects();
+            let mut f=OpenOptions::new().create_new(true).write(true).mode(0o400).open(&tmp)?;
+            serde_json::to_writer(&mut f,&doc)?;
+            f.write_all(b"\n")?;
+            f.sync_all()?;
+            std::fs::hard_link(&tmp,&path)?;
+            std::fs::remove_file(tmp)?;
+            File::open(directory)?.sync_all()
+        })();
+        record.map_err(|_|SessionError::Internal)?;
+        self.arm_release(directory,generation)
+    }
     pub fn arm_release(&self,directory:&Path,generation:u64)->Result<()>{
         let role=if self.relay{"relay".to_string()}else{self.viewer.map_or("shared".into(),|v|format!("v{v}"))};
         let key=self.viewer.map_or("upload".into(),|v|format!("{v}/session"));

@@ -153,7 +153,7 @@ fn unwound(panic: Box<dyn std::any::Any + Send>) -> anyhow::Error {
 /// withholding seals zero production, after the finish.
 pub fn run(p: &mut Participant, s: &mut impl Stages) -> Result<()> {
     let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| stages(p, s))).unwrap_or_else(|x| End::Defect(unwound(x)));
-    let released = matches!(end, End::Released | End::Fault(_));
+    let released = p.observed.is_some();
     let finished = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.finish(released))).unwrap_or_else(|x| Err(unwound(x)));
     match (end, finished) {
         (End::Zero(cause, e), Ok(())) => {
@@ -293,33 +293,31 @@ impl Participant {
         lock.lock()?;
         f()
     }
-    fn immutable(&self, name: &str, doc: &Value) -> Result<String> {
-        let raw = encode(doc)?;
-        ensure!(raw.len() <= 65536, "control document");
-        let mut f = OpenOptions::new().write(true).create_new(true).mode(0o400).open(self.dir.join(name))?;
-        f.write_all(&raw)?;
-        f.sync_all()?;
-        File::open(&self.dir)?.sync_all()?;
-        Ok(sha256(&raw))
-    }
     fn exists(&self, name: &str) -> Result<bool> { Ok(self.dir.join(name).try_exists()?) }
 
     /// A control document written atomically: a synced temporary file, then a
     /// no-replace link to its name (a rename that never overwrites), then the
     /// directory sync. An existing document of that name is a refusal.
-    fn atomic(&self, name: &str, doc: &Value) -> Result<String> {
+    pub fn atomic(&self, name: &str, doc: &Value) -> Result<String> {
+        atomic(&self.dir, name, doc)
+    }
+}
+
+pub fn atomic(dir: &Path, name: &str, doc: &Value) -> Result<String> {
         let raw = encode(doc)?;
         ensure!(raw.len() <= 65536, "control document");
-        let tmp = self.dir.join(format!(".{name}.tmp"));
+        let tmp = dir.join(format!(".{name}.tmp"));
         let mut f = OpenOptions::new().write(true).create_new(true).mode(0o400).open(&tmp)?;
         f.write_all(&raw)?;
         f.sync_all()?;
-        let linked = std::fs::hard_link(&tmp, self.dir.join(name));
+        let linked = std::fs::hard_link(&tmp, dir.join(name));
         std::fs::remove_file(&tmp)?;
         linked?;
-        File::open(&self.dir)?.sync_all()?;
+        File::open(dir)?.sync_all()?;
         Ok(sha256(&raw))
-    }
+}
+
+impl Participant {
 
     /// The release lock for `poll`. A participant with a native reservation
     /// polls without blocking: a busy lock reads as `Pending`, so the role keeps
@@ -347,7 +345,7 @@ impl Participant {
         if self.extended.is_some() { return Ok(true); }
         let path = self.dir.join(format!("{}.extend", self.role));
         if !path.try_exists()? { return Ok(false); }
-        if self.exists("release.staged")? || self.exists("release.json")? { return Ok(false); }
+        if self.exists("withheld")? || self.exists("release.staged")? || self.exists("release.json")? { return Ok(false); }
         ensure!(native.media > native.budget, "extension for a role that needs none");
         let doc = canonical(&std::fs::read(&path)?)?;
         let body = doc.as_object().context("extension")?;
@@ -359,8 +357,16 @@ impl Participant {
         ensure!(body["from_B"].as_u64() == Some(native.budget), "extension from");
         ensure!(body["to_B"].as_u64() == Some(native.media), "extension to");
         let ledger = body["ledger"].as_str().filter(|l| hex64(l)).context("extension ledger")?.to_string();
+        let requested = (self.clock)();
+        let window = self.t0 - 1_500_000 ..= self.t0 - 1_150_000;
+        if !window.contains(&requested) || self.exists("withheld")? ||
+            self.exists("release.staged")? || self.exists("release.json")? { return Ok(false); }
         apply(native.media)?;
-        let ack = json!({"role": self.role, "run": self.run, "to_B": native.media, "ledger": ledger, "at": (self.clock)()});
+        let at = (self.clock)();
+        ensure!(at >= requested && window.contains(&at), "late extension application");
+        ensure!(!self.exists("withheld")? && !self.exists("release.staged")? &&
+            !self.exists("release.json")? && canonical(&std::fs::read(&path)?)? == doc, "extension superseded");
+        let ack = json!({"role": self.role, "run": self.run, "to_B": native.media, "ledger": ledger, "at": at});
         self.atomic(&format!("{}.extended", self.role), &ack)?;
         self.extended = Some(ledger);
         Ok(true)
@@ -385,7 +391,7 @@ impl Participant {
             doc.insert("at".into(), json!(at));
             doc.insert("generations".into(), json!(generations));
             doc.insert("grants".into(), json!(grants));
-            Ok(Some(self.immutable(&format!("{}.ready", self.role), &Value::Object(doc))?))
+            Ok(Some(self.atomic(&format!("{}.ready", self.role), &Value::Object(doc))?))
         })?;
         if let Some(sha) = &made {
             self.ready = Some(Ready { sha: sha.clone(), generations: generations.clone(), grants: grants.to_vec() });
@@ -444,7 +450,7 @@ impl Participant {
                 let (id, at) = self.verify_release(&std::fs::read(self.dir.join("release.json"))?)?;
                 let stamp = (self.clock)();
                 ensure!(at <= stamp && stamp <= self.t0 - 250_000, "release observation");
-                self.immutable(&format!("{}.observed", self.role), &json!({"at": stamp, "release": id}))?;
+                self.atomic(&format!("{}.observed", self.role), &json!({"at": stamp, "release": id}))?;
                 return Ok(Poll::Released(Grant { release: id, t0: self.t0 }));
             }
             if self.exists("withheld")? {
@@ -508,7 +514,8 @@ impl Participant {
         ensure!(["withheld", "bind", "handshake", "setup"].contains(&cause), "cause");
         self.locked(|| {
             ensure!(self.observed.is_none() && !self.exists(&format!("{}.observed", self.role))?, "already released");
-            self.immutable(&format!("{}.closed", self.role), &json!({"run": self.run, "role": self.role,
+            ensure!(!self.exists("release.json")? && !self.exists(&format!("{}.end", self.role))?, "contradictory close");
+            self.atomic(&format!("{}.closed", self.role), &json!({"run": self.run, "role": self.role,
                 "at": (self.clock)(), "generated": 0, "released": false, "cause": cause}))?;
             Ok(())
         })
@@ -517,10 +524,14 @@ impl Participant {
     /// Participant terminal record after an observed release.
     pub fn end(&self, grant: &Grant, generated: u64, through: Option<u64>) -> Result<()> {
         ensure!(self.observed.as_deref() == Some(grant.release()) && grant.t0 == self.t0, "unreleased end");
-        let mut doc = json!({"run": self.run, "role": self.role, "at": (self.clock)(), "released": true,
+        let at = (self.clock)();
+        ensure!(!self.exists(&format!("{}.closed",self.role))?, "already closed");
+        ensure!(through.is_some() == (self.role != "proxy" && generated > 0)
+            && through.is_none_or(|t| (self.t0..=at).contains(&t)), "generation timestamp");
+        let mut doc = json!({"run": self.run, "role": self.role, "at": at, "released": true,
             "generated": generated});
         if let Some(t) = through { doc["through_us"] = json!(t); }
-        self.immutable(&format!("{}.end", self.role), &doc)?;
+        self.atomic(&format!("{}.end", self.role), &doc)?;
         Ok(())
     }
 
@@ -785,7 +796,7 @@ mod tests {
         fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)> {
             assert!(grant.due(aclock()) && aclock() >= T0, "produce before t0");
             self.calls.push(format!("produce {}", &grant.release()[..8]));
-            Ok((5, Some(T0 + 1)))
+            Ok((5, Some(aclock())))
         }
         fn finish(&mut self, released: bool) -> Result<()> {
             self.calls.push(format!("finish {released}"));
@@ -849,7 +860,7 @@ mod tests {
             format!("produce {}", &id[..8]), "finish true".into()]);
         let end = load(&d.join("v0.end"));
         assert_eq!((end["generated"].as_u64(), end["through_us"].as_u64(), end["released"].as_bool()),
-            (Some(5), Some(T0 + 1), Some(true)));
+            (Some(5), Some(T0), Some(true)));
         assert!(!d.join("v0.closed").exists());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
 
@@ -905,7 +916,7 @@ mod tests {
             }
         }
         fn arm(&mut self, d: &Path) -> std::result::Result<(), Refusal> {
-            self.link.arm_release(d, 7).map_err(|e| (None, anyhow::anyhow!(e))).inspect(|_| if self.which == "pre_revoke" { self.link.revoke("setup") })
+            self.link.arm_release_i2(d, 7).map_err(|e| (None, anyhow::anyhow!(e))).inspect(|_| if self.which == "pre_revoke" { self.link.revoke("setup") })
         }
         fn readback(&mut self) -> std::result::Result<Readback, Unready> {
             if !self.link.live() || self.which == "unlive_no_record" { return Err(Unready::Unlive(anyhow::anyhow!("revoked"))); }
@@ -1117,6 +1128,46 @@ mod tests {
         a[2]="shared".into(); a[4]="lifecycle-A.v1".into();
         assert!(parse(&a).is_err());
     }
+    // Export actual serializer bytes only into the explicitly selected golden directory.
+    #[test]
+    fn w8_golden_release() {
+        let _serial=serial();
+        let d=dir();
+        let mut p=participant(&d,"v0");
+        p.native=Some(Native{budget:SETUP,media:MEDIA});
+        set(T0-3_000_000);
+        let mut g=BTreeMap::from([("clock".to_string(),clock()),("resource".into(),101),("recorder".into(),102)]);
+        for k in ["writer","0/session","0/publish_ok","0/sink"] {g.insert(k.into(),7);}
+        for id in (0..=64).step_by(2) {g.insert(format!("0/{id}"),7);}
+        p.ready(&g,&[GRANT]).unwrap();
+        set(T0-1_150_000);
+        put(&d,"v0.extend",&encode(&extend_body()).unwrap());
+        assert!(p.extension(|_|Ok(())).unwrap());
+        participant(&d,"relay").close_generator("bind").unwrap();
+        let other=dir();
+        aset(T0-3_000_000);
+        let (_,mut s)=check(&other,"pre_revoke");
+        s.arm(&other).unwrap();
+        for name in ["v0.ready","v0.extended","relay.closed"] {
+            golden(name,&std::fs::read(d.join(name)).unwrap());
+        }
+        for name in ["v0.arm.0","v0.revoked"] {
+            golden(name,&std::fs::read(other.join(name)).unwrap());
+        }
+        let d=dir();
+        set(T0-3_000_000);
+        let mut p=participant(&d,"v0");
+        p.ready(&g,&[GRANT]).unwrap();
+        participant(&d,"relay").ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]).unwrap();
+        publish(&d,T0-1_000_000,false);
+        set(T0-900_000);
+        let Poll::Released(grant)=p.poll().unwrap() else {panic!("grant")};
+        set(T0+1_450_000);
+        assert!(p.end(&grant,30,None).is_err());
+        assert!(p.end(&grant,30,Some(clock()+1)).is_err());
+        p.end(&grant,30,Some(T0+966_666)).unwrap();
+        for name in ["v0.observed","v0.end"] {golden(name,&std::fs::read(d.join(name)).unwrap());}
+    }
     fn load(p: &Path) -> Value { serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap() }
 
     /// The Grant definition, exactly as in this file.
@@ -1279,7 +1330,7 @@ mod tests {
         fn produce(&mut self, grant: &Grant) -> Result<(u64, Option<u64>)> {
             assert!(grant.due(aclock()));
             self.produced += 1;
-            Ok((5, Some(T0 + 1)))
+            Ok((5, Some(aclock())))
         }
         fn finish(&mut self, released: bool) -> Result<()> { self.calls.push(format!("finish {released}")); Ok(()) }
         fn native(&self) -> Option<Native> { Some(self.native) }
@@ -1293,7 +1344,7 @@ mod tests {
     fn native_launcher(d: PathBuf, extend: Option<Value>, publish_it: bool, done: std::sync::Arc<std::sync::atomic::AtomicBool>) -> std::thread::JoinHandle<()> {
         std::thread::spawn(move || {
             if !appear(&d.join("v0.ready"), 10, Some(&done)) { return; }
-            aset(T0 - 1_000_000);
+            aset(T0 - 1_200_000);
             let lock = hold(&d);
             // The commit's precheck under the lock: a role polling now meets a busy lock.
             std::thread::sleep(Duration::from_millis(100));
@@ -1307,6 +1358,7 @@ mod tests {
                 withhold(&d, aclock());
                 return;
             }
+            aset(T0 - 1_000_000);
             publish(&d, T0 - 1_000_000, false);
             drop(lock);
             if appear(&d.join("v0.observed"), 10, Some(&done)) {
@@ -1443,6 +1495,15 @@ mod tests {
             }
             std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+pub fn golden(name:&str,raw:&[u8]){
+    if let Some(root)=std::env::var_os("W8_GOLDEN_DIR"){
+        let path=PathBuf::from(root).join(name);
+        if path.exists(){assert_eq!(std::fs::read(path).unwrap(),raw);}
+        else {File::create_new(path).unwrap().write_all(raw).unwrap();}
     }
 }
 

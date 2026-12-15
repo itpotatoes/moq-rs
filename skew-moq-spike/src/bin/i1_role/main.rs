@@ -802,7 +802,7 @@ mod i2_glue {
                 self.note("produce".into());
                 Ok(())
             }
-            fn generated(&self)->(u64,Option<u64>){(7,Some(T0+5))}
+            fn generated(&self)->(u64,Option<u64>){(7,Some(T0))}
             fn finish(self,_:&tokio::runtime::Runtime)->Result<()>{
                 self.note(format!("finish after D {}",clock()>D));
                 Ok(())
@@ -852,7 +852,7 @@ mod i2_glue {
                 (Some(fs::metadata(d.join("v0")).unwrap().ino()),Some(77),Some(T0-3_000_000)));
             assert!(g["0/session"].as_u64().is_some_and(|x|x>0) && g["0/session"]==g["writer"]);
             let end:Value=serde_json::from_slice(&fs::read(d.join("v0.end")).unwrap()).unwrap();
-            assert_eq!((end["generated"].as_u64(),end["through_us"].as_u64()),(Some(7),Some(T0+5)),"production count accessor");
+            assert_eq!((end["generated"].as_u64(),end["through_us"].as_u64()),(Some(7),Some(T0)),"production count accessor");
             assert!(w.journal.is_none() && w.runtime.is_none() && w.owner.is_none(),"journal sealed, runtime joined");
         }
 
@@ -1013,7 +1013,7 @@ mod i2_glue {
                 let until=std::time::Instant::now()+Duration::from_secs(10);
                 let wait=|name:&str,limit:std::time::Instant|{while !d.join(name).exists() && std::time::Instant::now()<limit{std::thread::sleep(Duration::from_millis(1));} d.join(name).exists()};
                 if !wait("v0.ready",until){return;}
-                set(T0-1_000_000);
+                set(T0-1_200_000);
                 let lock=fs::OpenOptions::new().create(true).append(true).open(d.join("release.lock")).unwrap();
                 lock.lock().unwrap();
                 // The commit's precheck under the lock: a role polling now meets a busy lock.
@@ -1027,6 +1027,7 @@ mod i2_glue {
                         return;
                     }
                 }
+                set(T0-1_000_000);
                 let mut doc=meta;
                 doc["ready"]=json!({"v0":sha256(&fs::read(d.join("v0.ready")).unwrap())});
                 doc["at"]=json!(T0-1_000_000);

@@ -241,7 +241,7 @@ impl Role {
     pub fn arm_interlock(&self,dir:&Path,generation:u64)->Result<()>{
         let expected=if self.role=="relay" && self.hub.is_some(){4}else{1};
         ensure!(self.legs.len()==expected && self.legs.iter().all(|s|s.link.live()&&!s.io.is_finished()),"setup inventory");
-        for s in &self.legs{s.link.arm_release(dir,generation)?;}
+        for s in &self.legs{s.link.arm_release_i2(dir,generation)?;}
         Ok(())
     }
 
