@@ -65,6 +65,18 @@ def row_of(target):
     return readiness.ROWS[row-1]
 
 
+def verified(args, series):
+    """Re-verify the action's authorization read-only before anything can be
+    recorded, also for a direct `dispatch` caller: an unverified authorization
+    refuses with no ledger record."""
+    from .authority import verify
+    try:
+        verify(Path(series.root), args.authorization, action=args.action, target=args.target,
+               attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
+    except (ValueError, OSError) as exc:
+        raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
+
+
 def guard_ok(end):
     """The guard's own end record proves a safe, reaped, clean stop (LD F6)."""
     return (type(end) is dict and end.get("clean") is True and end.get("sampler") is True
@@ -147,6 +159,7 @@ def _begin(ladder, root, spec, args, run, clock):
 def media(args, series, bindings, clock=now):
     spec = row_of(args.target)
     require(spec.kind == "media" and args.action == "readiness_row", "media row")
+    verified(args, series)
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
     handoff = (ladder.handoff_document(spec.slot.profile) if "proxy" in plan.topology(spec.slot) else None)
@@ -191,6 +204,7 @@ def media(args, series, bindings, clock=now):
 def udp(args, series, bindings, clock=now):
     spec = row_of(args.target)
     require(spec.kind == "udp" and args.action == "udp_suite", "suite row")
+    verified(args, series)
     require(callable(bindings.capture) and bindings.protocol, "UDP capture not bound")
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
@@ -229,6 +243,7 @@ def review(args, series, bindings, clock=now):
     reviewed evidence through `Ladder.review`, not dispatched here."""
     spec = row_of(args.target)
     require(args.action == "readiness_review", "review action")
+    verified(args, series)
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
     led = ladder.ledger()

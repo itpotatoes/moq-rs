@@ -146,7 +146,7 @@ class Ledger:
                     and _hex(r["review"]) and _hex(r["document"]) and _hex(r["authorization"]), "handoff order")
             self.handoffs[r["row"]] = r
         elif kind == "refused":
-            require(r["row"] in range(1, 14) and type(r["reason"]) is str and r["reason"], "refusal record")
+            require(self.next() == ("start", r["row"], r["start"]) and type(r["reason"]) is str and r["reason"], "refusal record")
             self.refusals.append((r["row"], r["start"], r["reason"]))
         elif kind == "adopt":
             require(self.next()[0] == "submit" and _hex(r["inputs"]) and _hex(r["review"])

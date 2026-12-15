@@ -586,5 +586,23 @@ class Suites(Base):
         self.assertFalse((self.root/"udp"/"I1-pressure"/"2").exists())
 
 
+
+class Adoption(Base):
+    def test_veto_after_adoption(self):
+        """A veto recorded after the adoption halts comparison: `adopted` refuses (LD F4)."""
+        self.b.through(13)
+        self.b.adopt()
+        authority.veto(self.root, "halt the series", "student")
+        with self.assertRaisesRegex(ValueError, "readiness not adopted"):
+            readiness.adopted(self.root, self.series.stable_id)
+
+    def test_refusal_names_the_permitted_start(self):
+        """A retained pre-spend refusal must name the start its prefix permitted."""
+        self.b.offline(1, 2)
+        self.ladder.refused(3, 1, "native budget", self.b.clock)
+        rows = self.ladder.records()
+        with self.assertRaisesRegex(ValueError, "refusal record"):
+            readiness.decide(rows[:-1]+[dict(rows[-1], row=4)], False)
+
 if __name__ == "__main__":
     unittest.main()

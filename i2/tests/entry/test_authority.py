@@ -557,5 +557,27 @@ class Refusal(unittest.TestCase):
         self.assertTrue(rc == 2 and self.snapshot(path) == before, "a comparison step dispatched from the entry")
 
 
+
+class RunnerGate(unittest.TestCase):
+    """The runner re-verifies the authorization before anything can be recorded,
+    also for a direct `runner.dispatch` caller."""
+    series = Dispatch.series
+    snapshot = Refusal.snapshot
+
+    def test_unverified_authorization_records_nothing(self):
+        from types import SimpleNamespace
+        from i2.entry import runner
+        from i2.tests.entry import support as s
+        path, series, ladder = self.series()
+        sha = authority.record(path, grant(series_id=series.stable_id, not_after_us=2**63))
+        real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
+        before = self.snapshot(path)
+        for name, auth, inputs in (("inputs", sha, "66"*32), ("unrecorded", "f"*64, INPUTS)):
+            args = SimpleNamespace(action="readiness_row", target="row-3", attempt=1, authorization=auth, inputs=inputs)
+            with self.subTest(name):
+                with self.assertRaises(runner.Refused):
+                    runner.dispatch(args, series, real)
+                self.assertTrue(self.snapshot(path) == before, "an unverified authorization left a record")
+
 if __name__ == "__main__":
     unittest.main()
