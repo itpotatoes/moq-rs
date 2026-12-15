@@ -144,7 +144,7 @@ fn w8_b10_udp_binding() {
 
 #[test]
 fn w8_b10_udp_stages() {
-    let root = env::var_os("W8_UDP_GOLDEN").map(PathBuf::from).unwrap_or_else(fresh);
+    let root = fresh();
     for profile in ["Step","Ample","I1-pressure"] {
         let suite = controls(&root, profile, 1);
         let mut processes = std::collections::HashSet::new();
@@ -185,9 +185,132 @@ fn w8_b10_udp_stages() {
                 }
             }
             assert_eq!(dir.read_dir().unwrap().count(), files);
-            if env::var_os("W8_UDP_GOLDEN").is_some() {
-                fs::write(suite.join(format!("{stage}.stdout")),encode(&v).unwrap()).unwrap();
-            }
         }
     }
+}
+
+// Each simulated poll hands the sole virtual clock to the endpoint worker.
+// It advances to the earlier of the requested wake and next offer/drain,
+// returns any datagrams actually written, then waits for the next poll.
+// A channel close after Done unblocks the final two EAGAIN reads.
+use crate::{
+    link::{Plan, Port, Read, Wake},
+    probes::{offer, Endpoints},
+    socket::Arm,
+};
+use std::{collections::VecDeque, mem, sync::mpsc, time::Duration};
+use anyhow::{ensure, Result};
+
+type Packets = VecDeque<(usize,Vec<u8>,u64)>;
+struct Turn(u64, Packets);
+
+pub(crate) struct Proxy {
+    request: mpsc::Sender<Turn>,
+    answer: mpsc::Receiver<Turn>,
+    input: Packets,
+    output: Packets,
+    arm: Arm,
+}
+
+pub(crate) struct Probes {
+    request: mpsc::Receiver<Turn>,
+    answer: mpsc::Sender<Turn>,
+    input: Packets,
+    output: Packets,
+    ready: bool,
+    at: u64,
+    n: usize,
+    plan: Plan,
+    arms: [Arm;2],
+}
+
+pub(crate) fn open(plan:&Plan) -> Result<(Probes,Proxy,[Arm;3])> {
+    let arms = plan.ports.map(|port| Arm {
+        port, requested:4_194_304, readback:8_388_608, overflow:1,
+        inode:clock()+u64::from(port), drops:0, at:clock(),
+    });
+    let (request,requests) = mpsc::channel();
+    let (answer,answers) = mpsc::channel();
+    let endpoints = Probes {
+        request:requests, answer, input:Packets::new(), output:Packets::new(),
+        ready:false, at:clock(), n:0, plan:plan.clone(), arms:[arms[0].clone(), arms[1].clone()],
+    };
+    let proxy = Proxy {
+        request, answer:answers, input:Packets::new(), output:Packets::new(), arm:arms[2].clone(),
+    };
+    Ok((endpoints,proxy,arms))
+}
+
+impl Port for Proxy {
+    fn now(&self)->u64 { clock() }
+    fn receive(&mut self)->Result<Read> {
+        Ok(match self.input.pop_front() {
+            Some((side,data,at)) => Read::Packet(side,data,at),
+            None => Read::Empty,
+        })
+    }
+    fn send(&mut self,side:usize,data:&[u8])->Result<usize> {
+        self.output.push_back((side,data.to_vec(),clock()));
+        Ok(data.len())
+    }
+    fn poll(&mut self, request:u64)->Result<(u64,u64,u64,Wake)> {
+        let start = clock();
+        self.request.send(Turn(request,mem::take(&mut self.output)))?;
+        let Turn(at,input) = self.answer.recv_timeout(Duration::from_secs(3))?;
+        self.input = input;
+        let why = if at == request { Wake::Timer }
+            else if self.input.is_empty() { Wake::Interrupt } else { Wake::Input };
+        NOW.store(at,Ordering::SeqCst);
+        Ok((start,request-start,at,why))
+    }
+}
+
+impl Proxy {
+    pub(crate) fn finish(&self)->Result<(u64,u64,u64)> {
+        ensure!(self.input.is_empty() && self.output.is_empty(), "unread proxy data");
+        Ok((self.arm.inode,0,clock()))
+    }
+}
+
+impl Endpoints for Probes {
+    fn now(&self)->u64 { self.at }
+    fn write(&mut self,side:usize,data:&[u8])->Result<usize> {
+        self.output.push_back((side,data.to_vec(),self.at));
+        self.n += 1;
+        Ok(data.len())
+    }
+    fn read(&mut self,index:usize)->Result<Read> {
+        if let Some((side,_,_)) = self.input.front() {
+            if *side != index {
+                let (s,data,at) = self.input.pop_front().unwrap();
+                return Ok(Read::Packet(s,data,at));
+            }
+            return Ok(Read::Empty);
+        }
+        if index == 1 {
+            if self.ready {
+                self.answer.send(Turn(self.at,mem::take(&mut self.output)))?;
+                self.ready = false;
+            }
+            match self.request.recv_timeout(Duration::from_secs(3)) {
+                Ok(Turn(request,input)) => {
+                    self.ready = true;
+                    self.input = input;
+                    let next = match offer(&self.plan,self.n) {
+                        Some((offset,_,_)) => self.plan.t0+offset,
+                        None => self.plan.t0+offer(&self.plan,self.n-1).unwrap().0+160_000,
+                    };
+                    self.at = if next > self.at { request.min(next) } else { request };
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => (),
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(Read::Empty)
+    }
+}
+
+pub(crate) fn finishes(endpoints:&Probes)->Result<[(u64,u64,u64);2]> {
+    ensure!(endpoints.input.is_empty() && endpoints.output.is_empty(), "unread endpoint data");
+    Ok(endpoints.arms.each_ref().map(|arm| (arm.inode,0,clock())))
 }
