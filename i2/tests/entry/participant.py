@@ -15,7 +15,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from i1.common import decode, digest, now  # noqa: E402
+from i1.common import decode, digest, encode, now  # noqa: E402
 from i2 import plan, schema as c  # noqa: E402
 from i2.entry.release import GRANT, Interlock, keys, qualified, sessions  # noqa: E402
 from i2.entry.timeline import LEAD_US, deadlines  # noqa: E402
@@ -49,7 +49,39 @@ def main(argv):
     handoff = (here/"handoff.json").read_bytes() if "proxy" in plan.topology(slot) else None
     lock = Interlock(ctx, manifest, d, Path(doc["series_root"]), handoff=handoff)
 
+    native = reserved(here, role, run)
+
+    def extension():
+        """W8-BUDGET-RS interface §3, lock-free on every poll before the release."""
+        if native is None or native["media"] == native["budget"] or native["applied"]:
+            return
+        path = here/(role+".extend")
+        if not path.exists() or (here/"release.staged").exists() or (here/"release.json").exists():
+            return
+        raw = path.read_bytes()
+        doc = decode(raw)
+        if not (encode(doc) == raw and sorted(doc) == ["from_B", "ledger", "role", "run", "to_B"]
+                and doc["role"] == role and doc["run"] == run and doc["from_B"] == native["budget"]
+                and doc["to_B"] == native["media"] and type(doc["ledger"]) is str and len(doc["ledger"]) == 64):
+            os._exit(6)               # a defect: no acknowledgement, no seal
+        mode = b.get("extension")
+        if mode == "none":
+            return                    # never applies, never acknowledges
+        native["applied"] = True
+        if mode == "late":
+            time.sleep(b.get("ack_delay_us", 0)/1e6)
+        ledger = "0"*64 if mode == "mismatch" else doc["ledger"]
+        tmp = here/f".{role}.extended.tmp"
+        with tmp.open("xb") as f:
+            f.write(encode(dict(at=now(), ledger=ledger, role=role, run=run, to_B=doc["to_B"])))
+            os.fchmod(f.fileno(), 0o400)
+            os.fsync(f.fileno())
+        os.link(tmp, here/(role+".extended"))
+        tmp.unlink()
+        native["acknowledged"] = mode != "mismatch"
+
     def withheld():
+        extension()
         if (here/"withheld").exists():
             if b.get("no_seal"):
                 os._exit(0)
@@ -115,6 +147,10 @@ def main(argv):
     lock.observe(role)
     while not lock.due(role, d.t0):
         time.sleep(.001)
+    if native is not None and native["media"] > native["budget"] and not native.get("acknowledged"):
+        # Interface §4: no production without an applied, acknowledged extension.
+        end(here, lock, role, run, 0, None)
+        os._exit(7)
     if b.get("terminal"):
         lock.revoke(role, b["terminal"], generations[b["terminal"]])
         end(here, lock, role, run, 0, None)
@@ -133,6 +169,18 @@ def main(argv):
         time.sleep(.002)
     end(here, lock, role, run, b.get("generated", 1), now())
     return settle(here, role, run, d, b)
+
+
+def reserved(here, role, run):
+    """`<role>.reserved` as `Wired::bind` reads it (interface §1); None for the proxy."""
+    path = here/(role+".reserved")
+    if role == "proxy" or not path.exists():
+        return None
+    doc = decode(path.read_bytes())
+    assert doc["role"] == role and doc["run"] == run and type(doc["budget_B"]) is int
+    media = doc.get("media_B", doc["budget_B"])
+    assert type(media) is int and media >= doc["budget_B"]
+    return dict(budget=doc["budget_B"], media=media, applied=False)
 
 
 def settle(here, role, run, d, b):

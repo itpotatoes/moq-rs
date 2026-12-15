@@ -1,7 +1,8 @@
 """156-slot comparison runner over the W1 cursor. One authorized step per call.
 
 The runner never loops. A step requires the adopted readiness ladder of the
-same series root and its frozen inputs (LD F4, F9). Everything that can refuse
+same series root and its frozen inputs (LD F4, F9) and a closed rows 9-12
+storage check (RECORD 6 decision 3). Everything that can refuse
 does so before the step's authorization is spent: the Q13 storage quota of the
 whole remaining series with the actual common bytes (LD F10), the native
 budget admission and the W4 native reservations (PY F14). The attempt runs
@@ -156,6 +157,8 @@ class Runner:
         require(not permission.veto and not authority.vetoes(self.root), "vetoed")
         frozen = readiness.adopted(self.root, self.series.stable_id)
         require(inputs_sha256 == frozen, "inputs are not the adopted freeze")
+        # RECORD 6 decision 3: no comparison slot is spent while the rows 9-12 storage check is open.
+        readiness.storage_check(self.root, self.series.stable_id)
         scope_ = dict(action="comparison_step", target=permission.slot_id, attempt=permission.number,
                       series_id=self.series.stable_id, inputs_sha256=inputs_sha256)
         a = authority.verify(self.root, authorization_sha256, **scope_)

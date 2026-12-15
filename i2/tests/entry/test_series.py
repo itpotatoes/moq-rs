@@ -24,7 +24,7 @@ def small(slot):
     from i2 import plan
     from i2.entry.supervisor import MEDIA
     roles = [r for r in plan.topology(slot) if r in MEDIA]
-    return dict(native={r: dict(rows=1, bound_B=1 << 20, reserved_B=1 << 20) for r in roles}, other={},
+    return dict(native={r: dict(rows=1, bound_B=1 << 20, budget_B=1 << 20, media_B=1 << 20) for r in roles}, other={},
                 total_B=len(roles) << 20, cap_B=series.CAPS.media, headroom_B=0)
 
 
@@ -194,7 +194,7 @@ class Series(unittest.TestCase):
         self.adopt()
         runner = series.Runner(self.series)
         p, sha = self.permission(runner)
-        with self.assertRaisesRegex(ValueError, "native budget exceeds the media attempt cap"):
+        with self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap"):
             self.step(runner, p, sha, admission=None)
         self.assertFalse(self.spent(sha))
         self.assertEqual(runner.cursor.status().attempted, [])

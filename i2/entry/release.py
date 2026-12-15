@@ -6,6 +6,7 @@ Readiness by B+18 s, one durable exclusive publication in [B+18.5, B+19] s,
 observation by B+19.75 s and generation only after release and due time.
 """
 import os
+import time
 
 from i1.common import decode, digest, encode, integer, now, require
 from i1.launch import exclusive, immutable, load, sync
@@ -15,6 +16,51 @@ from . import authority
 VERSION = "mv.i2.release.1"
 GRANT = [16384]*4
 PROXY = ("armed", "clock", "qualified", "recorder", "resource")
+# RECORD 6 decision 1: every required native extension is acknowledged by
+# publish_to - EXTEND_RESERVE_US. The reserve covers the acknowledgement
+# recheck, the staged write and its fsync, the exclusive link and the
+# directory fsync before publish_to.
+EXTEND_RESERVE_US = 150_000
+EXTEND_POLL_S = .002
+EXTEND_KEYS = ["from_B", "ledger", "role", "run", "to_B"]
+EXTENDED_KEYS = ["at", "ledger", "role", "run", "to_B"]
+
+
+def atomic(path, raw):
+    """A complete file under its final name, never replaced: a temporary file
+    in the same directory, written and fsynced, hard-linked to `path` (no
+    replacement), unlinked, then the directory fsynced."""
+    tmp = path.parent/f".{path.name}.tmp"
+    with tmp.open("xb") as f:
+        f.write(raw)
+        f.flush()
+        os.fchmod(f.fileno(), 0o400)
+        os.fsync(f.fileno())
+    try:
+        os.link(tmp, path)
+    finally:
+        tmp.unlink()
+    sync(path.parent)
+
+
+def acknowledgement(path, sent):
+    """The role's `<role>.extended` for the `<role>.extend` document `sent`:
+    None while absent; its bytes when canonical {at, ledger, role, run, to_B}
+    names the same role, run, to_B and ledger with an integer `at`; any other
+    content refuses (interface §3.6, §7.3)."""
+    try:
+        raw = (path/(sent["role"]+".extended")).read_bytes()
+    except FileNotFoundError:
+        return None
+    try:
+        doc = decode(raw)
+        ok = (encode(doc) == raw and type(doc) is dict and sorted(doc) == EXTENDED_KEYS
+              and all(doc[k] == sent[k] for k in ("ledger", "role", "run", "to_B"))
+              and type(doc["at"]) is int and doc["at"] >= 0)
+    except (ValueError, TypeError):
+        ok = False
+    require(ok, "extension acknowledgement")
+    return raw
 
 
 def keys(slot, role):
@@ -167,8 +213,11 @@ class Interlock:
             refs[role] = digest(encode(doc))
         return refs
 
-    def commit(self, expected, alive, journal, precheck):
-        """Recheck under the common lock, then one exclusive durable publication."""
+    def commit(self, expected, alive, journal, precheck, extend=None):
+        """Recheck under the common lock, then one exclusive durable publication.
+        `extend()` runs after the release quota and before staging (RECORD 6
+        decision 1) and returns the acknowledgement digests rechecked right
+        before staging."""
         with exclusive(self.lock, True):
             require(not self.release.exists() and not self.staged.exists()
                     and not (self.path/"withheld").exists(), "settled")
@@ -182,12 +231,14 @@ class Interlock:
             with authority.veto_window(self.series_root) as vetoed:
                 require(not vetoed, "veto")
                 quota = precheck()
+                acks = extend() if extend is not None else {}
                 # A stop recorded during the final readback still precedes staging (PY F17).
                 require(not (self.path/"safety-stop.json").exists(), "safety stop")
                 t = self.clock()
                 require(self.deadlines.publish_from <= t <= self.deadlines.publish_to, "release window")
                 doc = dict(**self.meta, ready=expected, at=t, quota=quota)
                 doc["id"] = digest(encode(doc))
+                require(self.acknowledged(acks), "extension")
                 immutable(self.staged, doc)
                 # A staged document may already be a publication. Never retry from here.
                 require(all(alive(r) for r in self.roles) and expected == self.references()
@@ -203,6 +254,57 @@ class Interlock:
             # The publication is durable only after the directory sync (PY F9).
             require(t <= published <= synced <= self.deadlines.publish_to, "post-entry deadline breach")
             return doc["id"]
+
+    def extend(self, storage, reserved, note):
+        """RECORD 6 decision 1, under the release barrier after the release
+        quota: for each role whose media share exceeds its setup budget, charge
+        the delta through W4 `Storage.extend_native`, write `<role>.extend`
+        atomically with the W4 ledger digest after that charge, then wait until
+        publish_to - EXTEND_RESERVE_US for every matching acknowledgement.
+        Returns {role: digest of its acknowledgement}. A refused charge or a
+        missing, late or mismatched acknowledgement raises "extension"; the
+        caller withholds."""
+        due = {r: x for r, x in sorted(reserved.items()) if x["media_B"] > x["budget_B"]}
+        deadline = self.deadlines.publish_to-EXTEND_RESERVE_US
+        sent, acks, cause = {}, {}, None
+        try:
+            for role, x in due.items():
+                require(self.clock() < deadline, "late extension")
+                storage.extend_native(role, x["media_B"])
+                doc = dict(from_B=x["budget_B"], ledger=storage.inventory.hexdigest(), role=role,
+                           run=self.ctx.run, to_B=x["media_B"])
+                atomic(self.path/(role+".extend"), encode(doc))
+                sent[role] = doc
+                note("extend", **doc)
+            while len(acks) < len(sent):
+                for role, doc in sent.items():
+                    if role not in acks:
+                        raw = acknowledgement(self.path, doc)
+                        if raw is not None:
+                            acks[role] = digest(raw)
+                if len(acks) < len(sent):
+                    require(self.clock() < deadline, "late acknowledgement")
+                    time.sleep(EXTEND_POLL_S)
+        except (OSError, ValueError) as exc:
+            cause = str(exc)[:128] or type(exc).__name__
+        if cause is not None:
+            note("extension_withheld", cause=cause, missing=sorted(set(due)-set(acks)))
+            raise ValueError("extension")
+        if acks:
+            note("extended", roles=sorted(acks))
+        return acks
+
+    def acknowledged(self, acks):
+        """Recheck right before staging: every acknowledgement is still the
+        one accepted, and no role without a required extension has one."""
+        for role in self.roles:
+            try:
+                raw = (self.path/(role+".extended")).read_bytes()
+            except FileNotFoundError:
+                raw = None
+            if (raw is None) != (role not in acks) or (raw is not None and digest(raw) != acks[role]):
+                return False
+        return True
 
     def withhold(self):
         with exclusive(self.lock, True):

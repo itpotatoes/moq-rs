@@ -147,6 +147,20 @@ def admitted(ladder, spec, start, bindings, root, run, clock, *, suite=False):
     return storage, rest, host, reservations
 
 
+def storage_usage(spec, directory, entry):
+    """(record, unread) for RECORD 6 decision 3: rows 9-12 record each media
+    role's actual native bytes against its media share. An entered start whose
+    record cannot be read holds."""
+    if spec.number not in readiness.STORAGE_ROWS:
+        return None, False
+    try:
+        usage = readiness.native_usage(directory)
+        require(sorted(usage["roles"]) == readiness.media_roles(spec.slot), "native usage")
+        return usage, False
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, entry == "yes"
+
+
 def _begin(ladder, root, spec, args, run, clock):
     try:
         ladder.begin(spec.number, args.attempt, args.authorization, args.inputs, run, clock)
@@ -160,6 +174,9 @@ def media(args, series, bindings, clock=now):
     spec = row_of(args.target)
     require(spec.kind == "media" and args.action == "readiness_row", "media row")
     verified(args, series)
+    # Unusable participant bindings never reach a reservation, a spend or a port.
+    if not (callable(bindings.command) and callable(bindings.prepare)):
+        raise Refused("participant bindings")
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
     handoff = (ladder.handoff_document(spec.slot.profile) if "proxy" in plan.topology(spec.slot) else None)
@@ -185,6 +202,9 @@ def media(args, series, bindings, clock=now):
             facts=None, media_us=None, export=None), clock)
     status, pending = classify(spec, args.attempt, audit, end)
     elapsed = progression.media_us(audit.facts.entry, audit.ends, d.t0, d.duration, list(audit.spawned))
+    usage, unread = storage_usage(spec, parent/run, audit.facts.entry)
+    if unread:
+        status, pending = "hold", []
     try:
         journal = records.write(att, parent/run, root, authorization=args.authorization, facts=audit.facts)
         evidence, export = journal.seal_sha256, None
@@ -198,7 +218,7 @@ def media(args, series, bindings, clock=now):
     return ladder.settle(spec.number, args.attempt, dict(
         status=status, entry=audit.facts.entry, elapsed_us=clock()-began, pending=pending, carried=[],
         evidence_sha256=evidence, run=run, failure=None, facts=asdict(audit.facts), media_us=elapsed,
-        export=export), clock)
+        export=export, storage=usage), clock)
 
 
 def udp(args, series, bindings, clock=now):

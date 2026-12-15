@@ -28,7 +28,7 @@ from i2.validity import EntryFacts
 from . import authority
 
 S = c.Slot
-VERSION = "mv.i2.readiness.2"
+VERSION = "mv.i2.readiness.3"
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,11 @@ STATUS = ("pass", "pending", "fail", "retry", "exhausted", "hold")
 REVIEW_ITEMS = ["w5_replay", "review"]   # what an intact entered start awaits
 ADOPTION = "adoption"                    # readiness_review target of the student approval and freeze
 HEX = authority.HEX
+# RECORD 6 decision 3: rows 9-12 record each media role's actual native bytes
+# against its media share; a role above half of it keeps the comparison from
+# starting until a later recorded student decision (target STORAGE).
+STORAGE_ROWS = (9, 10, 11, 12)
+STORAGE = "storage"
 
 
 def check_rows():
@@ -108,6 +113,7 @@ class Ledger:
         self.open = None
         self.runs = set()
         self.adopted = None
+        self.storage = []          # later student storage decisions (RECORD 6 decision 3)
 
     def begin_of(self, row, start):
         return next(b for b in self.begins[row] if b["start"] == start)
@@ -152,6 +158,11 @@ class Ledger:
             require(self.next()[0] == "submit" and _hex(r["inputs"]) and _hex(r["review"])
                     and _hex(r["authorization"]), "adoption order")
             self.adopted = r["inputs"]
+        elif kind == STORAGE:
+            # Only after a storage check of every row 9-12 was recorded.
+            require(all(self.results.get(n) for n in STORAGE_ROWS) and _hex(r["decision"]) and _hex(r["review"])
+                    and _hex(r["authorization"]), "storage decision order")
+            self.storage.append(r)
         else:
             raise ValueError("ledger record kind")
 
@@ -288,6 +299,63 @@ def check_review(ledger, r):
     require(ok, "review status")
 
 
+def media_roles(slot):
+    """The media roles of a slot: those with a native journal and a `.reserved`."""
+    from .supervisor import MEDIA
+    from i2 import plan
+    return sorted(r for r in plan.topology(slot) if r in MEDIA)
+
+
+def native_usage(directory):
+    """RECORD 6 decision 3 from the attempt files: for every media role with a
+    `<role>.reserved`, its media share and the bytes its native journal
+    directory holds (each file at the larger of its logical and allocated
+    size); `over` when any role holds more than half of its share."""
+    roles = {}
+    for path in sorted(Path(directory).glob("*.reserved")):
+        doc = load(path)
+        native = Path(directory)/doc["role"]
+        held = sum(max(p.lstat().st_size, p.lstat().st_blocks*512) for p in native.rglob("*")
+                   if p.is_file() and not p.is_symlink()) if native.is_dir() else 0
+        media = integer(doc.get("media_B", doc["budget_B"]), 1)
+        roles[doc["role"]] = dict(media_B=media, native_B=held, over=2*held > media)
+    return dict(roles=roles, over=any(x["over"] for x in roles.values()))
+
+
+def check_storage(row, doc):
+    """Rows 9-12: an entered start carries its native storage record; other rows carry none."""
+    record = doc.get("storage")
+    if row.number not in STORAGE_ROWS:
+        require(record is None, "storage record")
+        return
+    if record is None:
+        require(doc["entry"] != "yes", "storage record")
+        return
+    require(type(record) is dict and sorted(record) == ["over", "roles"] and type(record["roles"]) is dict
+            and sorted(record["roles"]) == media_roles(row.slot) and all(
+                type(x) is dict and sorted(x) == ["media_B", "native_B", "over"] and type(x["media_B"]) is int
+                and x["media_B"] > 0 and type(x["native_B"]) is int and x["native_B"] >= 0
+                and x["over"] is (2*x["native_B"] > x["media_B"]) for x in record["roles"].values())
+            and record["over"] is any(x["over"] for x in record["roles"].values()), "storage record")
+
+
+def storage_open(ledger):
+    """What keeps the comparison from starting under RECORD 6 decision 3: a row
+    9-12 without an entered start, an entered start without its storage
+    record, or a role above half of its media share, unless a later student
+    storage decision is recorded."""
+    if ledger.storage:
+        return []
+    reasons = []
+    for n in STORAGE_ROWS:
+        entered = [r for r in ledger.results.get(n, ()) if r["entry"] == "yes"]
+        if not entered or any(r.get("storage") is None for r in entered):
+            reasons.append(f"row {n} storage unchecked")
+        elif any(r["storage"]["over"] for r in entered):
+            reasons.append(f"row {n} native bytes above half of the media share")
+    return reasons
+
+
 def validate(row, doc, begun):
     require(doc["status"] in STATUS and doc["entry"] in ("yes", "no", "unknown"), "result status")
     require(doc["run"] == begun["run"], "result names another start")
@@ -313,6 +381,7 @@ def validate(row, doc, begun):
                 "suite status")
         return
     require(row.kind == "media", "result row")
+    check_storage(row, doc)
     facts = doc["facts"]
     require(facts is None or (type(facts) is dict and EntryFacts(**facts).entry == doc["entry"]), "entry facts")
     require(doc["media_us"] is None or type(doc["media_us"]) is int and doc["media_us"] >= 0, "media time")
@@ -587,6 +656,21 @@ class Ladder:
             return ledger.state()
 
 
+    def storage_decision(self, authorization_sha256, inputs_sha256, decision_sha256, clock=now):
+        """RECORD 6 decision 3: a later student decision on the rows 9-12
+        storage check, under its own `readiness_review` authorization for
+        target `storage`, naming the digest of the recorded decision."""
+        with exclusive(self.path/"ledger.lock", True):
+            ledger = self.ledger()
+            doc = dict(kind=STORAGE, decision=decision_sha256, review="0"*64, authorization=authorization_sha256,
+                       at=clock())
+            ledger.apply(dict(doc))
+            a = self._review_spend(0, len(ledger.storage), authorization_sha256, inputs_sha256, target=STORAGE)
+            doc["review"] = a.review_sha256
+            self._append(doc)
+            return ledger.state()
+
+
 FREEZE = Path("freeze")/"inventory.json"
 
 
@@ -598,6 +682,12 @@ def frozen_inventory(root, inputs_sha256):
     raw = path.read_bytes()
     require(digest(raw) == inputs_sha256, "freeze inventory does not match the inputs")
     return raw
+
+
+def storage_check(root, series_id):
+    """Refuse while the rows 9-12 storage check is open (RECORD 6 decision 3)."""
+    reasons = storage_open(Ladder(root, series_id).ledger())
+    require(not reasons, "storage check open: "+"; ".join(reasons))
 
 
 def adopted(root, series_id):

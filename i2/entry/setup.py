@@ -13,13 +13,13 @@ kept as issues and surface through `Audit.hold`.
 from dataclasses import dataclass, field
 
 from i1.checker import Issues
-from i1.common import integer, require
+from i1.common import decode, digest, encode, integer, require
 from i1.launch import load
 from i1.records import replay
 from i2.validity import EntryFacts
 from . import authority
-from .release import GRANT, keys, publication, sessions
-from .supervisor import ORDINARY, ROLE_CAUSES
+from .release import EXTEND_KEYS, EXTENDED_KEYS, GRANT, keys, publication, sessions
+from .supervisor import EXTENSION, MEDIA, ORDINARY, ROLE_CAUSES
 
 BAD = (OSError, TypeError, KeyError, IndexError, ValueError, AttributeError)
 
@@ -53,9 +53,77 @@ def _doc(path):
         return False
 
 
-def reconstruct(lock, series_root, number=None):
+def _canonical(path, fields):
+    """A canonical document with exactly `fields`, or None (absent), or False."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return False
+    try:
+        doc = decode(raw)
+        return doc if encode(doc) == raw and type(doc) is dict and sorted(doc) == fields else False
+    except (ValueError, TypeError):
+        return False
+
+
+def extensions(lock, entry, issues, complete=False):
+    """RECORD 6 decision 1 from the attempt files: a published attempt carries,
+    for every media role whose `.reserved` media share exceeds its setup
+    budget, the launcher's `.extend` and the role's matching `.extended`
+    acknowledged no later than the release; no other role has either. With
+    `complete` (a live.attempt directory) every media role has its `.reserved`."""
+    path = lock.path
+    try:
+        release_at = load(lock.release)["at"] if entry else None
+    except BAD:
+        release_at = None
+    for role in lock.roles:
+        doc = _doc(path/(role+".reserved")) if role in MEDIA else None
+        if not doc:
+            if complete and entry and role in MEDIA:
+                issues.add(role, None, "fault", "native extension")
+            continue
+        try:
+            due = doc.get("media_B", doc["budget_B"]) > doc["budget_B"]
+            ext = _canonical(path/(role+".extend"), EXTEND_KEYS)
+            ack = _canonical(path/(role+".extended"), EXTENDED_KEYS)
+            if entry and due:
+                ok = (ext and ack and ext["role"] == ack["role"] == role and ext["run"] == ack["run"] == lock.ctx.run
+                      and ext["from_B"] == doc["budget_B"] and ext["to_B"] == ack["to_B"] == doc["media_B"]
+                      and ext["ledger"] == ack["ledger"] and type(ack["at"]) is int
+                      and release_at is not None and ack["at"] <= release_at)
+            elif entry:
+                ok = ext is None and ack is None
+            else:
+                continue
+        except BAD:
+            ok = False
+        if not ok:
+            issues.add(role, None, "fault", "native extension")
+
+
+def archived(path, issues):
+    """The private input archive record (Q13, RECORD 6): retained, inside its
+    bound, and every listed file present with its bytes and digest."""
+    try:
+        record = load(path/"archive.json")
+        ok = record["status"] == "retained" and record["bytes"] == sum(n for _, n, _ in record["files"]) <= record["bound_B"]
+        for name, n, sha in record["files"]:
+            raw = (path/"archive"/name).read_bytes()
+            ok &= len(raw) == n and digest(raw) == sha
+    except BAD:
+        ok = False
+    if not ok:
+        issues.add("launcher", None, "gap", "private archive")
+
+
+def reconstruct(lock, series_root, number=None, complete=False):
     """Return the Audit. Every unproved element stays unproved. `number` is
-    the authorized try the launch intent must name."""
+    the authorized try the launch intent must name; `complete` (a live.attempt
+    directory) requires the private input archive record and every media
+    role's `.reserved`."""
     d, path, roles = lock.deadlines, lock.path, lock.roles
     run = lock.ctx.run
     issues = Issues()
@@ -68,6 +136,8 @@ def reconstruct(lock, series_root, number=None):
         seal, intact = None, False
     if not intact:
         issues.add("launcher", None, "gap", "launcher continuity")
+    if complete:
+        archived(path, issues)
     spawned, failed, exits, stops, never, signals, begins, late = {}, set(), {}, [], set(), {}, [], []
     for _, at, kind, _, data in rows:
         try:
@@ -110,6 +180,10 @@ def reconstruct(lock, series_root, number=None):
         issues.add("launcher", None, "gap", "participant inventory")
     if set(exits) != set(spawned):
         issues.add("launcher", None, "fault", "unjoined participant")
+    if EXTENSION in stops:
+        # A withheld native extension is recorded, never an ordinary retry (RECORD 6).
+        issues.add("launcher", None, "gap", "unacknowledged extension")
+    extensions(lock, entry, issues, complete)
     # A recorded deadline miss is a safety disposition, never an explained exit (PY F10).
     for at, pending in late:
         issues.add("launcher", at, "fault", "late join")

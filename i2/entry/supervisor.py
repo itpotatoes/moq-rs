@@ -28,6 +28,10 @@ from i2.capture.storage import SLOTS, WIDTH, Caps
 from .release import Interlock
 
 ORDINARY = ("readiness", "revoked", "setup")
+# Recorded stop causes: the ordinary setup causes and a withheld native
+# extension (RECORD 6), which is recorded but never an ordinary retry.
+EXTENSION = "extension"
+RECORDED = (*ORDINARY, EXTENSION)
 ROLE_CAUSES = ("withheld", "bind", "handshake", "setup")
 GRACE_US = 1_500_000       # SIGTERM to SIGKILL after an unpublished stop
 # A withheld Rust role seals zero production only after its teardown: owner
@@ -80,8 +84,11 @@ class Child:
 class Launcher:
     """Runs in the guard's forked worker. All waits are absolute deadlines."""
     def __init__(self, prepared, deadlines, series_root, command, *, precheck, material=lambda: -1,
-                 clock=now, sleep=time.sleep, handoff=None):
+                 clock=now, sleep=time.sleep, handoff=None, storage=None, reserved=None):
         self.prepared, self.d = prepared, deadlines
+        # The worker's copy of the attempt's W4 ledger and the `<role>.reserved`
+        # documents: the release barrier extends each setup budget to its media share.
+        self.storage, self.reserved = storage, reserved
         self.ctx = prepared.context
         self.dir = self.ctx.directory
         self.command, self.precheck, self.material = command, precheck, material
@@ -172,6 +179,10 @@ class Launcher:
 
     def released(self):
         return self.lock.release.exists() or self.lock.staged.exists()
+
+    def extension(self):
+        """The release barrier's native extensions (RECORD 6 decision 1)."""
+        return self.lock.extend(self.storage, self.reserved, self.put) if self.reserved else {}
 
     def quiescent(self):
         """W2 settlement trigger (W8-FIXRS item 6): every media role has written
@@ -271,7 +282,7 @@ class Launcher:
             refs = self.lock.references()
             self.put("ready", roles=list(roles))
             self.until(self.d.publish_from)
-            release = self.lock.commit(refs, self.alive, self.log, self.precheck)
+            release = self.lock.commit(refs, self.alive, self.log, self.precheck, extend=self.extension)
             self.until(self.d.observe+1)
             for role in roles:
                 seen = load(self.dir/(role+".observed"))
@@ -279,7 +290,7 @@ class Launcher:
             self.put("observed", roles=list(roles))
             self.finish(release)
         except BaseException as exc:
-            failure = str(exc) if isinstance(exc, ValueError) and str(exc) in ORDINARY else type(exc).__name__
+            failure = str(exc) if isinstance(exc, ValueError) and str(exc) in RECORDED else type(exc).__name__
             try:
                 self.put("stop", error=failure)
             except ValueError:

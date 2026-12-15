@@ -52,20 +52,41 @@ def _storage():
 
 
 class Ledger(_storage()):
-    """A W4 Storage whose quota, capacity and release accounting are real but
-    whose native reservations are recorded instead of charged: the real W4
-    Storage refuses these budgets before release (setup cap S; the pending
-    budget decision). Test bindings only."""
+    """A W4 Storage whose quota, capacity, release and archive accounting are
+    real but whose native reservations and extensions are recorded instead of
+    charged, so that a test precheck need not promote it to the media stage.
+    The real W4 Storage is exercised in test_budget. Test bindings only."""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.reserved, self.quotas = [], []
+        self.reserved, self.quotas, self.extended = [], [], []
 
     def reserve_native(self, artifact, n):
         self.reserved.append((artifact, n))
 
+    def extend_native(self, artifact, n):
+        self.extended.append((artifact, n))
+
     def quota(self, remaining, free, available, rss, *, release=False, allocated_B=0):
         self.quotas.append((remaining, release))
         return super().quota(remaining, free, available, rss, release=release, allocated_B=allocated_B)
+
+
+def shares(slot):
+    """Test-only admission with a required extension: every media role has a
+    1 MiB setup budget and a 2 MiB media share. The real admission refuses the
+    shaped kinds at the setup cap S (RECORD 6, W4 category ceilings)."""
+    from i2.entry.supervisor import MEDIA
+    from i2.capture.storage import Caps
+    roles = [r for r in plan.topology(slot) if r in MEDIA]
+    native = {r: dict(rows=1, setup_rows=1, bound_B=1 << 20, budget_B=1 << 20, media_B=2 << 20) for r in roles}
+    return dict(native=native, other={}, total_B=(2 << 20)*len(roles), cap_B=Caps().media, headroom_B=0)
+
+
+def admitting(admission):
+    """Test-only: `live.admit` replaced for a runner call (the runner has no admission seam)."""
+    from unittest import mock
+    from i2.entry import live
+    return mock.patch.object(live, "admit", admission)
 
 
 def host():
@@ -120,7 +141,10 @@ def bound(series, number=1, slot=None, **kw):
     import inspect
     from i2.entry import live
     accepted = inspect.signature(live.attempt).parameters
-    out = dict(storage=Ledger(), authorization=authorize(series, number, slot=slot))
+    from i2.capture.storage import Remaining
+    ledger = Ledger()
+    ledger.quota(Remaining(), *host())
+    out = dict(storage=ledger, authorization=authorize(series, number, slot=slot))
     out.update(kw)
     return {k: v for k, v in out.items() if k in accepted}
 
@@ -201,6 +225,12 @@ def entered(run, elapsed=30_000_000, media_us=1_000_000, **kw):
     return doc
 
 
+def usage(native_B=0, media_B=1 << 30, roles=("relay", "shared", "v0", "v1", "v2")):
+    """A rows 9-12 native storage record (RECORD 6 decision 3)."""
+    over = 2*native_B > media_B
+    return dict(roles={r: dict(media_B=media_B, native_B=native_B, over=over) for r in roles}, over=over)
+
+
 def withheld(run, status="retry", **kw):
     """The ledger outcome of an ordinary withheld setup failure."""
     from dataclasses import asdict
@@ -268,8 +298,8 @@ class Builder:
 
     def media(self, row, outcome=None, start=1, review=True, **replay):
         run = self.start(row, start)
-        state = self.ladder.settle(row, start, outcome(run) if callable(outcome) else outcome or entered(run),
-                                   self.clock)
+        state = self.ladder.settle(row, start, outcome(run) if callable(outcome) else outcome or entered(
+            run, **({"storage": usage()} if row in (9, 10, 11, 12) else {})), self.clock)
         if review and state["next"] == ("review", row):
             state = self.assess(row, **replay)
         return state

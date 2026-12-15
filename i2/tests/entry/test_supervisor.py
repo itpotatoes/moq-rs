@@ -331,7 +331,7 @@ class Paths(unittest.TestCase):
 
     def test_proxy_process(self):
         raw = handoff(s.PRESSURE.profile)
-        directory, att, d, audit, end = Attempts.run_attempt(self, slot=s.PRESSURE, handoff=raw)
+        directory, att, d, audit, end = Attempts.run_attempt(self, slot=s.PRESSURE, handoff=raw, admission=small)
         rows = journal(directory)
         self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "proxy", "v0"])
         from i2.entry.release import qualified
@@ -704,7 +704,7 @@ def small(slot):
     """Test-only synthetic admission: every media role 1 MiB, far inside M."""
     from i2 import plan
     roles = [r for r in plan.topology(slot) if r in supervisor.MEDIA]
-    return dict(native={r: dict(rows=1, bound_B=1 << 20, reserved_B=1 << 20) for r in roles}, other={},
+    return dict(native={r: dict(rows=1, bound_B=1 << 20, budget_B=1 << 20, media_B=1 << 20) for r in roles}, other={},
                 total_B=len(roles) << 20, cap_B=live.Caps().media, headroom_B=0)
 
 
@@ -757,8 +757,8 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual(seen[0]["reserved"], sorted(r+".reserved" for r in expected))
         for role, x in expected.items():
             doc = __import__("i1.launch", fromlist=["load"]).load(directory/(role+".reserved"))
-            self.assertEqual((doc["role"], doc["budget_B"]), (role, x["reserved_B"]))
-        self.assertEqual(kw["storage"].reserved, [(r, x["reserved_B"]) for r, x in expected.items()])
+            self.assertEqual((doc["role"], doc["budget_B"]), (role, x["budget_B"]))
+        self.assertEqual(kw["storage"].reserved, [(r, x["budget_B"]) for r, x in expected.items()])
 
     def test_budget_refusal(self):
         from fractions import Fraction
@@ -779,16 +779,16 @@ class Bootstrap(unittest.TestCase):
                                         "the monitor's per-sample rows are not planned over the outer time")
         for slot in (s.LIFE, s.PRESSURE, s.FULL):
             for role, x in live.budget(slot)["native"].items():
-                # B_r covers W4 `native` (reserve + rows x WIDTH + both shard ends); R_r = ceil_MiB(B_r x 1.25).
+                # B_r covers W4 `native` (reserve + rows x WIDTH + both shard ends); media_B is the RECORD 6 share.
                 self.assertGreaterEqual(x["bound_B"], MIB+x["rows"]*WIDTH+2*WIDTH*ceil(x["rows"]/SHARD))
-                self.assertEqual(x["reserved_B"], ceil(Fraction(x["bound_B"])*Fraction(5, 4)/MIB)*MIB)
+                self.assertEqual(x["media_B"], Fraction(live.budget(slot)["media_avail_B"]*x["rows"], sum(y["rows"] for y in live.budget(slot)["native"].values()))//MIB*MIB)
         self.assertEqual(live.budget(s.PRESSURE)["other"]["proxy"], LIMITS["proxy"])
         b = live.budget(s.FULL)
-        self.assertGreater(b["total_B"], b["cap_B"])
-        self.assertRaisesRegex(ValueError, "native budget exceeds the media attempt cap", live.admit, s.FULL)
+        self.assertGreater(sum(b["setup_other"].values()), b["setup_cap_B"])
+        self.assertRaisesRegex(ValueError, "setup budget exceeds the setup attempt cap", live.admit, s.FULL)
         series, directory = self.series()
         seen, error = self.call(directory, series, slot=s.FULL, handoff=handoff(s.FULL.profile), **s.bound(series))
-        self.assertEqual((len(seen), error, directory.exists()), (0, "native budget exceeds the media attempt cap", False))
+        self.assertEqual((len(seen), error, directory.exists()), (0, "setup budget exceeds the setup attempt cap", False))
         self.assertLessEqual(live.budget(s.LIFE)["total_B"], live.budget(s.LIFE)["cap_B"])
         self.assertLessEqual(live.budget(s.PRESSURE)["total_B"], live.budget(s.PRESSURE)["cap_B"])
 
@@ -821,7 +821,7 @@ class Bootstrap(unittest.TestCase):
         import inspect
         series, directory = self.series()
         sha = s.authorize(series, 1)                 # row 3, lifecycle A
-        kw = {k: v for k, v in dict(storage=s.Ledger(), authorization=sha).items()
+        kw = {k: v for k, v in dict(storage=s.Ledger(), authorization=sha, admission=small).items()
               if k in inspect.signature(live.attempt).parameters}
         seen, error = self.call(directory, series, slot=s.PRESSURE, handoff=handoff(s.PRESSURE.profile), **kw)
         self.assertEqual(len(seen), 0, "a lifecycle authorization bootstrapped the pressure slot")
@@ -836,13 +836,13 @@ class Bootstrap(unittest.TestCase):
         authority.veto(series, "halt", "student")
         self.assertTrue(seen[0]["vetoed"]())
 
-    def test_w4_storage_refuses_before_spawn(self):
+    def test_w4_storage_accepts_setup_budgets(self):
         from i2.capture.storage import GIB, Remaining, Storage
         series, directory = self.series()
         storage = Storage()
         storage.quota(Remaining(), 400*GIB, 16*GIB, 0)
         seen, error = self.call(directory, series, **s.bound(series, storage=storage))
-        self.assertEqual((len(seen), error, directory.exists()), (0, "attempt quota", False))
+        self.assertEqual((len(seen), error, storage.stage, storage.pending), (1, None, "setup", {r: x["budget_B"] for r, x in live.admit(s.LIFE)["native"].items()}))
 
     def test_cursor_reserved_directory(self):
         import inspect
@@ -968,7 +968,7 @@ class Drain(unittest.TestCase):
         self.check(*seen)
 
     def test_pressure(self):
-        seen = self.observe(s.PRESSURE, handoff=handoff(s.PRESSURE.profile))
+        seen = self.observe(s.PRESSURE, handoff=handoff(s.PRESSURE.profile), admission=small)
         self.assertEqual(len(seen[-1]), 1, "no drain after the released roles went quiet")
         self.check(*seen)
 
@@ -1042,7 +1042,7 @@ class ProxyBind(unittest.TestCase):
     def test_proxy_bind_is_setup(self):
         directory, att, d, audit, end = Attempts.run_attempt(
             self, {"proxy": {"setup_exit": 0, "setup_cause": "bind"}}, slot=s.PRESSURE,
-            handoff=handoff(s.PRESSURE.profile))
+            handoff=handoff(s.PRESSURE.profile), admission=small)
         self.assertEqual(load(directory/"proxy.closed")["cause"], "bind")
         self.assertEqual((audit.facts.entry, audit.cause, audit.never_started), ("no", "setup", ("v0",)))
         self.assertTrue(audit.facts.retry_evidence, "the proxy bind refusal was not an ordinary setup cause")

@@ -10,7 +10,7 @@ from i1.common import encode
 from i2 import cursor, order
 from i2.entry import authority
 from i2.entry.authority import Authorization
-from i2.tests.entry.support import Clock, root
+from i2.tests.entry.support import Clock, admitting, root, shares
 
 REPO = Path(__file__).resolve().parents[3]
 INPUTS = "ee"*32
@@ -205,7 +205,7 @@ class Dispatch(unittest.TestCase):
         self.assertTrue((path/"authority"/"consumed"/sha).exists())
         [ledger_used] = self.ledgers
         expected = live.admit(readiness.ROWS[2].slot)["native"]
-        self.assertEqual(ledger_used.reserved, [(r, x["reserved_B"]) for r, x in expected.items()],
+        self.assertEqual(ledger_used.reserved, [(r, x["budget_B"]) for r, x in expected.items()],
                          "the pre-spend native reservations were not charged exactly once")
         self.assertEqual([release for _, release in ledger_used.quotas], [False],
                          "no pre-spend quota on the start's ledger")
@@ -263,21 +263,21 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(len(state["refusals"]), 1, "the pre-spend refusal was not recorded")
         self.assertEqual(state["next"], ("start", 9, 1))
         self.assertEqual(state["refusals"][-1][:2], (9, 1))
-        self.assertIn("native budget exceeds the media attempt cap", state["refusals"][-1][2])
+        self.assertIn("setup budget exceeds the setup attempt cap", state["refusals"][-1][2])
 
-    def test_w4_refuses_before_spend(self):
-        """The real W4 Storage refuses the pre-spawn native reservations above
-        the setup cap (the pending budget decision); it does so before the spend."""
+    def test_w4_accepts_lifecycle(self):
+        """RECORD 6: the real W4 Storage charges the lifecycle setup budgets within
+        S before the spend, and the start extends them at its release barrier."""
         import i2_run
         from i2.entry import runner
         from i2.tests.entry import support as s
         path, series, ladder = self.series()
         sha = self.grant(series)
         real = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
-        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=real), 2)
-        self.assertFalse((path/"authority"/"consumed"/sha).exists())
-        self.assertIn("attempt quota", ladder.state()["refusals"][-1][2])
-        self.assertFalse((path/"readiness"/"row-3").exists())
+        self.assertEqual(i2_run.main(self.argv(path, sha), bindings=real), 0)
+        self.assertEqual([(r["row"], r["entry"], r["status"]) for r in ladder.records() if r["kind"] == "result"], [(3, "yes", "pending")])
+        attempt = path/"readiness"/"row-3"/ladder.ledger().results[3][-1]["run"]
+        self.assertTrue(all((attempt/(r+".extended")).exists() for r in ("relay", "shared", "v0", "v1", "v2")))
 
     def test_capacity_refused_before_spend(self):
         """LD F10: the start's remaining-series quota is checked before the spend."""
@@ -298,8 +298,8 @@ class Dispatch(unittest.TestCase):
         sha = self.grant(series, target="row-6", attempt=2)
         changed = authority.record(path, grant(target="row-6", attempt=2, series_id=series.stable_id,
                                                not_after_us=2**63, inputs_sha256="66"*32))
-        rc, err = self.call(self.argv(path, changed, target="row-6", attempt=2, inputs="66"*32),
-                            bindings=self.inert(path))
+        with admitting(shares): rc, err = self.call(self.argv(path, changed, target="row-6", attempt=2, inputs="66"*32),
+                                                    bindings=self.inert(path))
         self.assertEqual(rc, 2, "a begin refusal escaped as an error")
         self.assertIn("retry inputs", err)
         self.assertFalse((path/"authority"/"consumed"/changed).exists())
@@ -311,7 +311,7 @@ class Dispatch(unittest.TestCase):
         path, series, ladder = self.series()
         self.b.through(5, first=3)
         sha = self.grant(series, target="row-6")
-        self.assertEqual(i2_run.main(self.argv(path, sha, target="row-6"), bindings=self.inert(path)), 0)
+        with admitting(shares): self.assertEqual(i2_run.main(self.argv(path, sha, target="row-6"), bindings=self.inert(path)), 0)
         result = [r for r in ladder.records() if r["kind"] == "result"][-1]
         self.assertEqual((result["row"], result["status"], result["entry"]), (6, "pending", "yes"),
                          "the pressure row did not run with its qualified handoff")
