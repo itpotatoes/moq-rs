@@ -219,3 +219,58 @@ fn relay_owner_dispatches_coverage() {
     assert_eq!(viewers,[(0,0),(1,0),(2,0)]);
     assert_eq!(log.iter().filter(|r|r["kind"]=="ScheduleClose" && r["reason"]=="returned").count(),1);
 }
+
+#[test]
+fn cancelled_endpoint_child() {
+    use std::os::unix::fs::symlink;
+    fn advance()->u64 { CLK.fetch_add(1,SeqCst) }
+    const CASE:&str="W8_CANCELLED_ENDPOINT_TEST";
+    if let Ok(case)=std::env::var(CASE) {
+        let dir=std::env::current_dir().unwrap();
+        let relay=case=="accept";
+        let name=if relay{"relay"}else{"v0"};
+        let (cert,key)=crate::tests::disposable().unwrap();
+        symlink(format!("/proc/self/fd/{}",cert.as_raw_fd()),dir.join("loopback.pem")).unwrap();
+        // This datagram sink never answers. A client may start a synthetic
+        // handshake but no transport session or media is established.
+        let sink=std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
+        let addr=sink.local_addr().unwrap();
+        let mut d=desc(name,"pressure.v1");
+        d.t0=now()+5_000_000;
+        d.watchdog=d.t0+8_000_000;
+        let mut doc=config(json!({addr.to_string():"v0"}));
+        doc["t0_us"]=json!(d.t0);
+        if relay {
+            d.tls=key.as_raw_fd();
+        } else {
+            doc["role"]=json!(name);
+            doc["ports"]=json!({"relay":addr.port(),"v0":0});
+            doc["peers"]=json!({});
+            doc["report_masks"]=json!(vec![7;120]);
+            doc["report_id"]=json!(66);
+        }
+        assert_eq!(doc["ports"][name],0);
+        reserved(&dir,name,None);
+        let mut w=Wired::bind(&d,doc,&dir).unwrap();
+        let p=Participant::new(&d,vec!["relay".into(),"v0".into()],&dir,advance).unwrap();
+        set(d.t0-2_000_000+u64::from(case=="unpolled"));
+        let result=w.setup(&p);
+        let before=w.sessions;
+        let opened=w.endpoint.is_some() && w.resource.is_some();
+        let cleanup=w.finish(false);
+        let ordinary=matches!(&result,Err((Some("setup"),_)));
+        assert!(ordinary && cleanup.is_ok(),"{result:?} {cleanup:?}");
+        fs::write(dir.join("observed.json"),json!([opened,before,dir.join("listen.ready").exists(),
+            dir.join("upload.ready").exists(),dir.join(format!("{name}.quiet")).exists()]).to_string()).unwrap();
+        return;
+    }
+    for case in ["accept","unpolled","poll"]{
+        let dir=fresh();
+        let output=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","i2_glue::tests::cancelled_endpoint_child","--test-threads=1"])
+            .env(CASE,case).current_dir(&dir).output().unwrap();
+        assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stdout));
+        assert_eq!(load(&dir.join("observed.json")),json!([true,u64::from(case=="poll"),case=="accept",false,false]));
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+}
