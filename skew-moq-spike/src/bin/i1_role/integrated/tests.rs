@@ -24,6 +24,29 @@ async fn wait(rows:&Rows,kind:&str,n:usize){
     }
 }
 
+#[tokio::test]
+async fn w8_d2_schedule_close()->Result<()> {
+    let rows=Rows::default();
+    let log=rows.clone();
+    let mut frames=[[[0usize;2];16];15];
+    for row in &mut frames{row[..4].fill([8,2]);}
+    let projection=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
+        "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+        "phase":0,"rows":frames,"transport":{"max_request_id":8192},"policy":"FULL"});
+    let mut role=Role::prepare(&projection,"d".repeat(64),"relay",None,Arc::new(move|v| log.lock().unwrap().push(v)),clock,None)?;
+    TIME.set(T+17_000_001);
+    role.production(None,|_,_|None).await?;
+    assert_eq!(role.generated(),(0,None));
+    assert_eq!(count(&rows,"ScheduleClose"),1,"no independent relay schedule fence");
+    Ok(())
+}
+#[test]
+fn w8_b08_actual_callback(){
+    // This injection cannot reach a real endpoint in offline tests.
+    let source=include_str!("../main.rs");
+    assert!(!source.contains("Role::produce(self,grant,masks,|_,_|None)"),"through-J proof always discarded");
+}
+
 struct Budget(u64);
 impl Reservations for Budget{
     fn reserve_native(&mut self,_:&str,n:u64)->Result<()>{ensure!(self.0==0,"duplicate");self.0=n;Ok(())}

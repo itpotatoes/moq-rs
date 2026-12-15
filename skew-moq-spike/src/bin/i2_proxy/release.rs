@@ -271,6 +271,60 @@ mod tests {
         let d = Descriptor::parse(&args, T0 - 20_000_000, &["proxy", "relay", "v0"]).unwrap();
         Participant::new(&d, vec!["proxy".into(), "relay".into(), "v0".into()], dir, clock).unwrap()
     }
+    #[test]
+    fn w8_b07_extension_busy() {
+        let (d,p)=setup();
+        let lock=std::fs::File::create(d.join("release.lock")).unwrap();
+        lock.lock().unwrap();
+        let release=std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_millis(40)); drop(lock)});
+        let mut f=Fence::new(p,T0+21_000_000);
+        let start=std::time::Instant::now();
+        assert!(!f.fenced(clock()).unwrap());
+        let elapsed=start.elapsed();
+        release.join().unwrap();
+        assert!(elapsed.as_millis()<20,"service paused {elapsed:?}");
+    }
+    #[test]
+    fn w8_a17_cutoff_before_close() {
+        let d=fresh(); proxy_only(&d);
+        set(T0-2_500_000);
+        let mut io=Memory::new(&d,u64::MAX);
+        io.publish=false;
+        io.withhold_on_input=true;
+        io.inputs=vec![(clock(),0),(clock()+1,1)];
+        let plan=Plan::new(Profile::Ample,Stage::Media,T0);
+        let mut io=forward(participant(&d,"proxy"),&plan,T0+21_000_000,io,&handoff("Ample"),(5,7),0xb2).unwrap();
+        assert!(d.join("proxy.closed").exists() && matches!(io.receive().unwrap(),Read::Empty),
+            "ordinary close precedes queued input");
+        assert!(io.sends.borrow().is_empty());
+    }
+    fn completed()->PathBuf {
+        let d=fresh(); proxy_only(&d);
+        set(T0-2_500_000);
+        let mut io=Memory::new(&d,T0+17_000_000);
+        io.inputs=vec![(T0-10_000,0)];
+        let plan=Plan::new(Profile::Ample,Stage::Media,T0);
+        forward(participant(&d,"proxy"),&plan,T0+21_000_000,io,&handoff("Ample"),(5,7),0xb2).unwrap();
+        d
+    }
+    #[test]
+    fn w8_a14_delayed_setup_send() {
+        let d=completed();
+        let read=|file:&str|serde_json::from_slice::<serde_json::Value>(&std::fs::read(d.join(file)).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(read("proxy.end")["generated"],1);
+        assert_eq!(read("proxy.facts")["granted_sends_after_t0"],1,"transport counter missing");
+    }
+    #[test]
+    fn w8_b05_capture_facts() {
+        let d=completed();
+        assert!(d.join("proxy.arm").exists() && d.join("proxy.facts").exists(),"arm, start and seal discarded");
+        let f:serde_json::Value=serde_json::from_slice(&std::fs::read(d.join("proxy.facts")).unwrap()).unwrap();
+        assert_eq!(f["start"],T0-2_500_000);
+        assert_eq!(f["status"],"done");
+        assert_eq!(f["attempted"],f["persisted"]);
+        assert_eq!(f["rows"],std::fs::read_to_string(d.join("proxy/proxy.0000")).unwrap().lines().count());
+        assert!(!d.join("proxy/finish").exists());
+    }
     fn descriptor() -> Descriptor {
         let args: Vec<String> = ["i2_proxy", "--i2", "proxy", RUN, "comparison.v1", "2020000000", "5", &"ab".repeat(32),
             &"cd".repeat(32), "-1", "2041000000", &"ef".repeat(32)].iter().map(|s| s.to_string()).collect();

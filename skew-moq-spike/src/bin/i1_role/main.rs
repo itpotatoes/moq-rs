@@ -702,7 +702,9 @@ mod i2_glue {
         fn set(t:u64){CLK.store(t,SeqCst)}
         fn fresh()->PathBuf{
             let d=std::env::temp_dir().join(format!("w8-glue-{}",uuid::Uuid::new_v4())).join(RUN);
-            fs::create_dir_all(&d).unwrap();d
+            fs::create_dir_all(&d).unwrap();
+            use std::os::unix::fs::OpenOptionsExt;
+            fs::OpenOptions::new().create_new(true).write(true).mode(0o600).open(d.join("decision.lock")).unwrap();d
         }
         fn desc(role:&str,fixture:&str)->Descriptor{Descriptor{role:role.into(),run:RUN.into(),fixture:fixture.into(),t0:T0,
             fd:5,projection:"a".repeat(64),manifest:"b".repeat(64),tls:if role=="relay"{6}else{-1},watchdog:T0+8_000_000,slot:"d".repeat(64)}}
@@ -1065,6 +1067,55 @@ mod i2_glue {
                 assert_eq!(d.join("v0.extended").exists(),which=="extended");
                 assert!(!d.join("v0.closed").exists());
             }
+        }
+        #[test]
+        fn w8_a01_sticky_before_gauge() {
+            let d=fresh();
+            reserved(&d,"v0",Some(SETUP));
+            let mut w=Wired::reserved(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+            let j=w.journal.as_ref().unwrap();
+            (j.sink())(json!({"kind":"malformed"}));
+            assert!(j.lost());
+            let data=fs::read(d.join("decision.lock")).unwrap_or_default();
+            let _=w.finish(false);
+            assert!(!data.is_empty(),"local journal lost, publication still OPEN");
+            assert_eq!(serde_json::from_slice::<Value>(&data).unwrap()["state"],"INHIBITED");
+        }
+        #[test]
+        fn w8_a05_missing_peer() {
+            // Baseline has no way to race any of these waits without binding a real endpoint.
+            let src=include_str!("main.rs").split("impl Owner for Role{").nth(1).unwrap().split("fn arm(").next().unwrap();
+            assert!(!src.contains("runtime.block_on("),"setup waits unconditionally for missing peer");
+        }
+        #[test]
+        fn w8_a16_runtime_stall() {
+            let d=fresh();
+            let mut w=Wired::offline(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+            let (tx,rx)=std::sync::mpsc::channel();
+            let done=Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let flag=done.clone();
+            w.runtime().unwrap().spawn_blocking(move||{
+                tx.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(850));
+                flag.store(true,SeqCst);
+            });
+            rx.recv().unwrap();
+            let r=w.finish(false);
+            assert!(done.load(SeqCst) || r.is_err(),"clean teardown before worker join");
+        }
+        #[test]
+        fn w8_b02_completion() {
+            let d=fresh();
+            reserved(&d,"v0",Some(MEDIA));
+            let mut w=Wired::reserved(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+            put(&d,"v0.extend",&extension("v0",MEDIA));
+            w.extend(MEDIA).unwrap();
+            w.finish(false).unwrap();
+            assert!(d.join("v0.completion").exists(),"native seal digest discarded");
+            let c=load(&d.join("v0.completion"));
+            assert_eq!(c["seal_sha256"],sha256(&fs::read(d.join("v0/seal")).unwrap()));
+            assert_eq!(c["reserved_B"],MEDIA);
+            assert_eq!(c["encoded_B"],sealed(&d)["encoded_B"]);
         }
         fn load(p:&Path)->Value{serde_json::from_slice(&fs::read(p).unwrap()).unwrap()}
     }

@@ -123,6 +123,27 @@ impl Writer {
 mod tests {
     use super::*;
 
+    #[test]
+    fn w8_b06_double_loss(){
+        use std::io::Read;
+        let d=tmp();
+        let (mut reader,writer)=std::io::pipe().unwrap();
+        let mut w=Writer::open(&d.join("proxy"),&d.join("proxy.loss"),BUDGET).unwrap();
+        w.emit(1,Op::Done(1,2)).unwrap();
+        let (file,buf)=w.file.take().unwrap().into_parts();
+        drop(file);
+        let mut f=BufWriter::new(File::open(d.join("proxy/proxy.0000")).unwrap());
+        f.write_all(&buf.unwrap()).unwrap();
+        w.file=Some(f);
+        std::fs::create_dir(d.join("proxy.loss")).unwrap();
+        assert!(w.seal(&Journal{attempted:[0,1],persisted:[0,1]},4,11).is_err());
+        drop(writer);
+        let mut raw=Vec::new();
+        reader.read_to_end(&mut raw).unwrap();
+        assert!(!raw.is_empty(),"loss scope only on stderr");
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&raw).unwrap(),
+            serde_json::json!(["mv.i2.loss.1","0000000000000004","proxy",11,[0,1],[0,0],1,1]));
+    }
     fn tmp() -> PathBuf {
         let d = std::env::temp_dir().join(format!("w8-pj-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&d).unwrap();

@@ -917,9 +917,11 @@ mod tests {
         fn produce(&mut self, g: &Grant) -> Result<(u64, Option<u64>)> {
             assert!(g.due(aclock()));
             self.produced += 1;
+            if self.which == "production_panic" { panic!("post observation"); }
             Ok((1, Some(aclock())))
         }
-        fn finish(&mut self, _: bool) -> Result<()> {
+        fn finish(&mut self, entered: bool) -> Result<()> {
+            if self.which == "production_panic" && !entered { bail!("lost observation"); }
             self.finished += 1;
             if self.which == "finish_fails" { bail!("synthetic finish failure") }
             Ok(())
@@ -1040,6 +1042,81 @@ mod tests {
         }
     }
 
+    #[test]
+    fn w8_a15_panic_after_observation() {
+        let _serial = serial();
+        let d = dir();
+        set(T0-3_000_000);
+        aset(clock());
+        let (mut p,mut s) = check(&d,"production_panic");
+        participant(&d,"relay").ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]).unwrap();
+        let l=launcher(d.clone(),true);
+        let e=run(&mut p,&mut s).unwrap_err();
+        l.join().unwrap();
+        assert!(format!("{e:#}").contains("post observation"));
+        assert_eq!((s.produced,s.finished),(1,1),"panic requires finish(true) once");
+        assert!(!d.join("v0.closed").exists() && !d.join("v0.end").exists());
+    }
+    #[test]
+    fn w8_a02_atomic_ready() {
+        let d=dir();
+        let mut p=participant(&d,"v0");
+        set(T0-2_000_000);
+        // Same exclusive staging name as extended. A staging collision must not expose ready.
+        File::create_new(d.join(".v0.ready.tmp")).unwrap();
+        let r=p.ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]);
+        assert!(r.is_err() && !d.join("v0.ready").exists(),"ready visible despite staging failure");
+    }
+    #[test]
+    fn w8_a03_ack_boundary() {
+        for (at,withheld,ok) in [(T0-1_149_999,false,false),(T0-1_150_000,false,true),
+            (T0-1_500_001,false,false),(T0-1_300_000,true,false)] {
+            let d=dir();
+            let mut p=participant(&d,"v0");
+            p.native=Some(Native{budget:SETUP,media:MEDIA});
+            set(T0-2_000_000);
+            p.ready(&BTreeMap::from([("clock".into(),1)]),&[GRANT]).unwrap();
+            set(at);
+            put(&d,"v0.extend",&encode(&extend_body()).unwrap());
+            if withheld {withhold(&d,at);}
+            let mut applied=false;
+            let _=p.extension(|_|{applied=true; Ok(())});
+            assert_eq!((applied,d.join("v0.extended").exists()),(ok,ok),"ack at {at}");
+        }
+    }
+    #[test]
+    fn w8_a04_arm_before_revoke() {
+        let _serial=serial();
+        let d=dir();
+        aset(T0-3_000_000);
+        let (_,mut s)=check(&d,"pre_revoke");
+        s.arm(&d).unwrap();
+        assert!(d.join("v0.arm.0").exists(),"pre-ready revoke has no arm");
+        let witness=load(&d.join("v0.arm.0"));
+        let rev=load(&d.join("v0.revoked"));
+        assert_eq!(witness,json!({"version":"mv.i2.arm.1","run":RUN,"role":"v0","generation":7,
+            "binding":"0/session","at":aclock()}));
+        assert_eq!(rev["post"],false);
+        assert_eq!(rev["generation"],witness["generation"]);
+        assert!(!d.join("v0.ready").exists());
+    }
+    #[test]
+    fn w8_b01_descriptor_scope() {
+        use std::os::{fd::AsRawFd,unix::net::UnixDatagram};
+        let (s,_peer)=UnixDatagram::pair().unwrap();
+        let mut a=base();
+        a[2]="shared".into(); a[4]="lifecycle-B.v1".into(); a[6]="300".into();
+        a.push(s.as_raw_fd().to_string());
+        let parse=|v:&[String]|Descriptor::parse(v,T0-LEAD,&["shared","relay","v0"]);
+        assert!(parse(&a).is_ok(),"B connected channel refused");
+        a[2]="relay".into(); a[9]="301".into();
+        assert!(parse(&a).is_ok());
+        assert!(parse(&a[..12]).is_err());
+        a[2]="v0".into(); a[9]="-1".into();
+        assert!(parse(&a).is_err());
+        a[2]="shared".into(); a[4]="lifecycle-A.v1".into();
+        assert!(parse(&a).is_err());
+    }
     fn load(p: &Path) -> Value { serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap() }
 
     /// The Grant definition, exactly as in this file.
