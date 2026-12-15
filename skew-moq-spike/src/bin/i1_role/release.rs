@@ -300,7 +300,7 @@ pub struct Participant {
     pub decision:Decision,
     pub dir: PathBuf, pub role: String, pub roles: Vec<String>, pub run: String, pub t0: u64,
     pub manifest: String, pub clock: fn() -> u64, ready: Option<Ready>, observed: Option<String>, withheld: bool,
-    native: Option<Native>, extended: Option<String>,
+    native: Option<Native>, extended: Option<(String,String)>, observed_sha: Option<String>,
 }
 
 impl Participant {
@@ -308,7 +308,7 @@ impl Participant {
         ensure!(dir.is_absolute() && dir.file_name().and_then(|n| n.to_str()) == Some(d.run.as_str()), "run directory");
         ensure!(roles.contains(&d.role), "roster");
         Ok(Self { decision: Decision::open(dir,&d.run)?, dir: dir.into(), role: d.role.clone(), roles, run: d.run.clone(), t0: d.t0,
-            manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false, native: None, extended: None })
+            manifest: d.manifest.clone(), clock, ready: None, observed: None, withheld: false, native: None, extended: None, observed_sha:None })
     }
     /// Cancellation is independent of release.lock. A partial or foreign
     /// withholding is never sufficient proof of ordinary teardown.
@@ -409,8 +409,8 @@ impl Participant {
         ensure!(!self.exists("withheld")? && !self.exists("release.staged")? &&
             !self.exists("release.json")? && canonical(&std::fs::read(&path)?)? == doc, "extension superseded");
         let ack = json!({"role": self.role, "run": self.run, "to_B": native.media, "ledger": ledger, "at": at});
-        self.atomic(&format!("{}.extended", self.role), &ack)?;
-        self.extended = Some(ledger);
+        let digest=self.atomic(&format!("{}.extended", self.role), &ack)?;
+        self.extended = Some((sha256(&encode(&doc)?),digest));
         Ok(true)
     }
 
@@ -485,6 +485,7 @@ impl Participant {
     pub fn poll(&mut self) -> Result<Poll> {
         ensure!(self.observed.is_none(), "observed twice");
         ensure!(!self.withheld, "observed after a withholding");
+        let mut observed_sha=None;
         let seen = self.polling(|| {
             ensure!(!self.exists(&format!("{}.closed", self.role))?, "sealed zero production");
             if self.exists("release.json")? {
@@ -494,7 +495,7 @@ impl Participant {
                 let stamp = (self.clock)();
                 ensure!(at <= stamp && stamp <= self.t0 - 250_000, "release observation");
                 self.decision.observed(at,stamp,self.t0-1_000_000)?;
-                self.atomic(&format!("{}.observed", self.role), &json!({"at": stamp, "release": id}))?;
+                observed_sha=Some(self.atomic(&format!("{}.observed", self.role), &json!({"at": stamp, "release": id}))?);
                 return Ok(Poll::Released(Grant { release: id, t0: self.t0 }));
             }
             if self.exists("withheld")? {
@@ -507,7 +508,7 @@ impl Participant {
             Ok(Poll::Pending)
         })?;
         match &seen {
-            Poll::Released(g) => self.observed = Some(g.release.clone()),
+            Poll::Released(g) => {self.observed = Some(g.release.clone()); self.observed_sha=observed_sha;}
             Poll::Withheld => self.withheld = true,
             Poll::Pending => {}
         }
@@ -538,7 +539,20 @@ impl Participant {
                 "production without an acknowledged native extension");
             ensure!(!self.exists("withheld")?, "release and withholding");
             let raw = std::fs::read(self.dir.join("release.json"))?;
-            ensure!(canonical(&raw)?["id"] == grant.release(), "release replaced");
+            self.staged()?;
+            ensure!(self.verify_release(&raw)?.0 == grant.release(), "release replaced");
+            let digest=|suffix:&str|->Result<String>{
+                let bytes=std::fs::read(self.dir.join(format!("{}.{suffix}",self.role)))?;
+                ensure!(bytes.len()<=65536,"oversize control document");
+                Ok(sha256(&bytes))
+            };
+            ensure!(self.observed_sha.as_ref()==Some(&digest("observed")?), "observation changed");
+            if let Some((request,ack))=&self.extended{
+                ensure!(digest("extend")?==*request && digest("extended")?==*ack, "extension changed");
+            }else{
+                ensure!(!self.exists(&format!("{}.extend",self.role))? &&
+                    !self.exists(&format!("{}.extended",self.role))?, "unexpected extension");
+            }
             if let Some(proved) = self.revocation()? {
                 ensure!(proved, "revocation does not match the ready generations");
                 return Ok(Start::Revoked);
@@ -1125,8 +1139,32 @@ mod tests {
         assert!(r.is_err() && !d.join("v0.ready").exists(),"ready visible despite staging failure");
     }
     #[test]
+    fn w8_a01_start_evidence(){
+        for file in ["v0.ready","v0.extend","v0.extended","v0.observed","release.json"]{
+            let d=dir();
+            let mut p=participant(&d,"v0");
+            p.native=Some(Native{budget:SETUP,media:MEDIA});
+            let g=BTreeMap::from([("clock".into(),1)]);
+            set(T0-3_000_000);
+            p.ready(&g,&[GRANT]).unwrap();
+            participant(&d,"relay").ready(&g,&[GRANT]).unwrap();
+            set(T0-1_200_000);
+            put(&d,"v0.extend",&encode(&extend_body()).unwrap());
+            assert!(p.extension(|_|Ok(())).unwrap());
+            set(T0-1_000_000);
+            publish(&d,clock(),false);
+            let Poll::Released(grant)=p.poll().unwrap() else{panic!("grant")};
+            set(T0);
+            let mut doc=load(&d.join(file));
+            doc["changed"]=json!(true);
+            std::fs::remove_file(d.join(file)).unwrap();
+            put(&d,file,&encode(&doc).unwrap());
+            assert!(p.start(&grant,||Ok((g,vec![GRANT]))).is_err(),"production after changed {file}");
+        }
+    }
+    #[test]
     fn w8_a03_ack_boundary() {
-        for (at,withheld,ok) in [(T0-1_149_999,false,false),(T0-1_150_000,false,true),
+        for (at,withheld,ok) in [(T0-1_149_999,false,false),(T0-1_150_000,false,true),(T0-1_150_001,false,true),
             (T0-1_500_001,false,false),(T0-1_300_000,true,false)] {
             let d=dir();
             let mut p=participant(&d,"v0");

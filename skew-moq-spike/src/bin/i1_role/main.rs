@@ -436,9 +436,9 @@ mod i2_glue {
             });
             Self{stop,thread:Some(thread)}
         }
-        fn end(&mut self){
+        fn end(&mut self)->Result<()>{
             self.stop.store(true,std::sync::atomic::Ordering::Release);
-            if let Some(t)=self.thread.take(){let _=t.join();}
+            self.thread.take().context("gauge already joined")?.join().map_err(|_|anyhow!("gauge panic"))
         }
     }
 
@@ -524,10 +524,10 @@ mod i2_glue {
                 Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
                     masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into(),native,charges}),
                 Err(e)=>{
-                    gauge.end();
+                    let joined=gauge.end();
                     let sealed=Arc::try_unwrap(journal).map_err(|_|anyhow!("journal still shared"))
                         .and_then(|j|j.seal(now(),json!({}),"failed"));
-                    Err(e.context(format!("role preparation after the journal opened; seal {:?}",sealed.err())))
+                    Err(e.context(format!("role preparation after the journal opened, gauge {:?}, seal {:?}",joined.err(),sealed.err())))
                 }
             }
         }
@@ -709,7 +709,7 @@ mod i2_glue {
                     (_,None)=>retain(&mut status,Err(anyhow!("no journal for disposal evidence"))),
                 }
             }
-            self.gauge.end();
+            retain(&mut status,self.gauge.end());
             if let Some(j)=self.journal.take(){
                 let ok=status.is_ok();
                 match Arc::try_unwrap(j){
@@ -1182,6 +1182,15 @@ mod i2_glue {
             assert!(!src.contains("runtime.block_on("),"setup waits unconditionally for missing peer");
         }
         #[test]
+        fn w8_a16_gauge_failure(){
+            let d=fresh();
+            let mut w=Wired::offline(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
+            w.gauge.stop.store(true,SeqCst);
+            w.gauge.thread.take().unwrap().join().unwrap();
+            w.gauge.thread=Some(std::thread::spawn(||panic!("gauge failed")));
+            assert!(w.finish(false).is_err(),"worker panic accepted as clean join");
+        }
+        #[test]
         fn w8_a16_runtime_stall() {
             let d=fresh();
             let mut w=Wired::offline(Fake::new(&Log::default()),&d,"v0",clock,D).unwrap();
@@ -1195,7 +1204,7 @@ mod i2_glue {
             });
             rx.recv().unwrap();
             let r=w.finish(false);
-            assert!(done.load(SeqCst) || r.is_err(),"clean teardown before worker join");
+            assert!(done.load(SeqCst) && r.is_err(),"require actual join and failure on timeout");
         }
         #[test]
         fn w8_b02_completion() {
