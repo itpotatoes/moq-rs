@@ -26,10 +26,11 @@ fn stage_child() -> anyhow::Result<()> {
     if inject("closed") {
         use std::os::fd::{AsFd,AsRawFd};
         let saved=std::io::stdout().as_fd().try_clone_to_owned()?;
-        let readonly=fs::File::open("../light.intent")?;
+        let (reader,broken)=std::io::pipe()?;
+        drop(reader);
         // SAFETY: this exact-test child owns stdout and restores it before
         // returning to the harness. Both file handles outlive dup2.
-        assert_eq!(unsafe{libc::dup2(readonly.as_raw_fd(),1)},1);
+        assert_eq!(unsafe{libc::dup2(broken.as_raw_fd(),1)},1);
         let result=crate::release::entry(&args,clock);
         assert_eq!(unsafe{libc::dup2(saved.as_raw_fd(),1)},1);
         return result;
