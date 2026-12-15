@@ -1,4 +1,6 @@
 use super::{link::*,probes::*};
+#[path="udp_tests.rs"]
+mod udp_tests;
 use anyhow::Result;
 use std::{collections::VecDeque,fs::File,io::{Write,BufWriter},path::Path};
 
