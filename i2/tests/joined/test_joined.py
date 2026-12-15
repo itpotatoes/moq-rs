@@ -76,10 +76,10 @@ class Joined(unittest.TestCase):
         [partial] = [x for _, _, k, x in relay if k == "JoinedPartial"]
         self.assertLess(32, partial["read"])
         self.assertEqual(partial["read"]+1, partial["size"])
-        for i, name in enumerate(("visible.bin", "partial.bin")):
-            # Barrier::hold accepts only the exact run, 3, tier and bit. Its
-            # release_chunk is evidence for receipt of both 11-byte datagrams.
-            self.assertEqual((driver.GOLD/name).read_bytes()[8:], bytes([3, signals[i][2]["tier"], i+1]))
+        packets = [bytes(x["packet"]) for _, _, k, x in native["shared"].rows if k == "JoinedPacket"]
+        expected = [int(r.attempt.run, 16).to_bytes(8, "little")+(driver.GOLD/name).read_bytes()[8:]
+                    for name in ("visible.bin", "partial.bin")]
+        self.assertEqual(packets, expected)
         key = signals[-1][2]
         self.assertEqual((key["viewer"], key["index"]), (1, 4))
         self.assertEqual(signals[-2][2], key)
@@ -303,11 +303,13 @@ class PythonDefects(unittest.TestCase):
         cap = Memory(r.attempt, r.ctx.timeline, native)
         self.sources = review.Sources(cap, inp, (), cap.links, {})
 
+    # A01, routed to the Python builder in ctx_772483a7ddbe (setup.py).
     @unittest.expectedFailure
     def test_A01_native_loss_attribution(self):
         faults = [x[0] for x in self.r.audit.blocking if x[2:] == ("fault", "journal loss")]
         self.assertEqual(faults, ["v0"])
 
+    # B04, routed to the Python builder in ctx_772483a7ddbe (review.py).
     @unittest.expectedFailure
     def test_B04_review_reads_real_W1_ledger(self):
         class ReachedDerive(Exception):

@@ -49,6 +49,10 @@ impl Barrier {
             let n=tokio::time::timeout(Duration::from_micros(left),socket.recv(&mut message)).await??;
             let bit=message[10];
             ensure!(n==11 && matches!(bit,1|2) && message[..11]==self.packet(bit) && mask&bit==0,"B signal");
+            #[cfg(all(test, feature = "i2-offline"))]
+            if crate::i2_glue::joined::active() {
+                self.sink.record(self.sink.now(), json!({"kind":"JoinedPacket","packet":&message[..n]}));
+            }
             mask|=bit;
         }
         ensure!(self.sink.now()<=self.plan.drain(),"late B");

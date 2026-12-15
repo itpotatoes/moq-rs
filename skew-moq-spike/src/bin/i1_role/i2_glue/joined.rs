@@ -1,20 +1,20 @@
 //! Only linked into the i2-offline libtest executable. No endpoint is opened.
 use super::*;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::cell::Cell;
 
 thread_local! {
-    static ACTIVE: AtomicBool = const { AtomicBool::new(false) };
-    static FUTURE: AtomicBool = const { AtomicBool::new(false) };
+    static ACTIVE: Cell<bool> = const { Cell::new(false) };
+    static FUTURE: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(super) fn active() -> bool {
-    ACTIVE.with(|x| x.load(Ordering::Relaxed))
+pub(crate) fn active() -> bool {
+    ACTIVE.get()
 }
 
 // Fault only the acknowledgement stamp, leaving deadlines, polling, the
 // launcher and every other native time on the shared monotonic epoch.
 fn stamp() -> u64 {
-    now() + if FUTURE.with(|x| x.swap(false, Ordering::Relaxed)) { 200_000 } else { 0 }
+    now() + if FUTURE.replace(false) { 200_000 } else { 0 }
 }
 
 fn wait_until(t: u64) {
@@ -143,7 +143,7 @@ impl Stages for Memory {
     fn extend(&mut self, to: u64) -> Result<()> {
         self.wired.extend(to)?;
         if self.case == "future" && self.wired.name == "v0" {
-            FUTURE.with(|x| x.store(true, Ordering::Relaxed));
+            FUTURE.set(true);
         }
         Ok(())
     }
@@ -193,7 +193,7 @@ impl Stages for Memory {
 #[test]
 #[ignore = "requires i2.tests.joined supervisor and sealed descriptors"]
 fn participant() -> Result<()> {
-    ACTIVE.with(|x| x.store(true, Ordering::Relaxed));
+    ACTIVE.set(true);
     let tail: Vec<_> = std::env::args().skip_while(|s| s != "--").skip(1).collect();
     let generation = tail[1].parse::<u64>()?;
     let result = release::role_entry(&tail[1..], now(), stamp, |d, config, dir| {

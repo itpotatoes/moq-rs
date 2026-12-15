@@ -731,7 +731,7 @@ mod i2_glue {
     }
 
     #[cfg(all(test, feature = "i2-offline"))]
-    mod joined;
+    pub(crate) mod joined;
 
     /// An inert binding over a real native journal: no socket, no session.
     #[cfg(test)]
