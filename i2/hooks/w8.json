@@ -12,7 +12,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a ready generation after B+18 s",
-   "line": 82,
+   "line": 100,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -44,7 +44,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the local and peer grant readback",
-   "line": 80,
+   "line": 98,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -76,7 +76,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a post-entry revocation as pre-entry",
-   "line": 96,
+   "line": 114,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -108,7 +108,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish over a revoked generation",
-   "line": 121,
+   "line": 141,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -140,7 +140,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish with an exited participant",
-   "line": 122,
+   "line": 142,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -172,7 +172,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish over a recorded veto",
-   "line": 124,
+   "line": 144,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -204,7 +204,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish after a safety stop",
-   "line": 125,
+   "line": 145,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -236,7 +236,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the resource readback before publication",
-   "line": 126,
+   "line": 146,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -268,7 +268,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish before B+18.5 s",
-   "line": 128,
+   "line": 148,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -300,7 +300,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish after B+19 s",
-   "line": 128,
+   "line": 148,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -332,7 +332,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish by copy instead of the exclusive staged inode",
-   "line": 136,
+   "line": 156,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -364,7 +364,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a lost publication journal row",
-   "line": 139,
+   "line": 159,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -396,7 +396,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the recheck between staging and exposure",
-   "line": 133,
+   "line": 153,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -428,7 +428,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "withhold over a staged possible publication",
-   "line": 146,
+   "line": 166,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -460,7 +460,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe after t0-250 ms",
-   "line": 162,
+   "line": 182,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -492,7 +492,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "generate without an observed release",
-   "line": 176,
+   "line": 196,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -524,7 +524,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the staged possible publication",
-   "line": 195,
+   "line": 215,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -556,7 +556,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a recorded post-entry terminal a fault",
-   "line": 236,
+   "line": 256,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -748,7 +748,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish after a precommit launcher recorder loss",
-   "line": 118,
+   "line": 138,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -780,7 +780,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start beside a conflicting proxy or role",
-   "line": 23,
+   "line": 51,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -812,7 +812,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn participants before B",
-   "line": 214,
+   "line": 224,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -844,7 +844,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a spawn before B",
-   "line": 89,
+   "line": 93,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -908,7 +908,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn before the listener is ready",
-   "line": 40,
+   "line": 42,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -940,7 +940,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn viewers before the namespace",
-   "line": 44,
+   "line": 46,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -972,7 +972,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "delay the watchdog SIGTERM to the stop deadline",
-   "line": 166,
+   "line": 170,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1004,7 +1004,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never kill a stalled child before hard reap",
-   "line": 166,
+   "line": 170,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1036,7 +1036,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop setup without a recorded withholding",
-   "line": 184,
+   "line": 188,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1068,7 +1068,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "wait for readiness past B+18 s",
-   "line": 219,
+   "line": 229,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1100,7 +1100,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "miss the first safety interval from B",
-   "line": 353,
+   "line": 392,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1132,7 +1132,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "close the safety series before its first bin",
-   "line": 377,
+   "line": 416,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1164,7 +1164,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a reap of orphan descendants clean",
-   "line": 389,
+   "line": 428,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1196,7 +1196,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the launcher running after a safety stop",
-   "line": 348,
+   "line": 387,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1228,7 +1228,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep released participants running after a safety stop",
-   "line": 239,
+   "line": 249,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1260,7 +1260,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the safety stop record that blocks publication",
-   "line": 344,
+   "line": 383,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1292,7 +1292,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the participant spawn record",
-   "line": 111,
+   "line": 115,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1324,7 +1324,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the never-started participant record",
-   "line": 243,
+   "line": 253,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1356,7 +1356,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a setup cause from the journal label alone",
-   "line": 137,
+   "line": 139,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1388,7 +1388,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "infer zero production without participant seals",
-   "line": 143,
+   "line": 145,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1452,7 +1452,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forget a possible publication",
-   "line": 146,
+   "line": 148,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1516,7 +1516,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "downgrade an unsealed participant",
-   "line": 119,
+   "line": 121,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1644,7 +1644,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "claim the full media duration",
-   "line": 66,
+   "line": 80,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1676,7 +1676,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report safe after a guard safety stop",
-   "line": 73,
+   "line": 87,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2060,7 +2060,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a third UDP suite",
-   "line": 196,
+   "line": 280,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2092,7 +2092,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry a lifecycle start",
-   "line": 137,
+   "line": 219,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2124,7 +2124,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "submit with a carried pressure item",
-   "line": 180,
+   "line": 262,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2156,7 +2156,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept the I1-LITE band",
-   "line": 133,
+   "line": 213,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2188,7 +2188,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite over 45 s",
-   "line": 134,
+   "line": 214,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2220,7 +2220,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "exceed the combined lifecycle wall",
-   "line": 206,
+   "line": 290,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2252,7 +2252,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite authorization for a media row",
-   "line": 96,
+   "line": 99,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2284,7 +2284,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue readiness after a veto",
-   "line": 165,
+   "line": 247,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2316,7 +2316,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop setup tries early",
-   "line": 199,
+   "line": 283,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2541,48 +2541,16 @@
    ]
   },
   {
-   "id": "w8_run_refuse",
-   "path": "i2_run.py",
-   "before": "\"(final freeze inventory and role release grant pending)\", file=sys.stderr)\n    return REFUSED",
-   "after": "\"(final freeze inventory and role release grant pending)\", file=sys.stderr)\n    return 0",
-   "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "dispatch from the default entry",
-   "line": 57,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "witness": "i2.tests.entry.test_authority.InProcess.test_refusals",
-    "input_or_action": "dispatch from the default entry",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_authority.InProcess.test_refusals",
-     "i2/tests/entry/test_authority.py:106",
-     "0 != 2"
-    ]
-   ]
-  },
-  {
    "id": "w8_run_gates",
    "path": "i2_run.py",
-   "before": "return authority.verify(root, args.authorization,",
-   "after": "return None and authority.verify(root, args.authorization,",
+   "before": "    authority.verify(root, args.authorization, action=args.action, target=args.target,",
+   "after": "    None and authority.verify(root, args.authorization, action=args.action, target=args.target,",
    "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the action-specific authorization",
-   "line": 38,
+   "line": 41,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2605,6 +2573,812 @@
    ]
   },
   {
+   "id": "w8b_run_ladder_action",
+   "path": "i2_run.py",
+   "before": "require(args.action in (\"readiness_row\", \"udp_suite\"), \"not a ladder action\")",
+   "after": "require(True, \"not a ladder action\")",
+   "assertion": "i2.tests.entry.test_authority.Dispatch.test_no_creation_paths",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "dispatch a non-ladder action from the entry",
+   "line": 40,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.Dispatch.test_no_creation_paths",
+    "input_or_action": "dispatch a non-ladder action from the entry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_run_frozen_absent",
+   "path": "i2/entry/runner.py",
+   "before": "require(path.is_file() and not path.is_symlink(), \"final freeze inventory absent\")",
+   "after": "require(True, \"final freeze inventory absent\")",
+   "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "dispatch without the final freeze inventory",
+   "line": 38,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.InProcess.test_refusals",
+    "input_or_action": "dispatch without the final freeze inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_run_frozen_inputs",
+   "path": "i2/entry/runner.py",
+   "before": "require(digest(path.read_bytes()) == inputs_sha256, \"freeze inventory does not match the inputs\")",
+   "after": "require(True, \"freeze inventory does not match the inputs\")",
+   "assertion": "i2.tests.entry.test_authority.InProcess.test_refusals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "bind a freeze inventory that is not the authorized inputs",
+   "line": 39,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_authority.InProcess.test_refusals",
+    "input_or_action": "bind a freeze inventory that is not the authorized inputs",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_runner_handoff_first",
+   "path": "i2/entry/runner.py",
+   "before": "handoff = (ladder.handoff_document(spec.slot.profile) if \"proxy\" in plan.topology(spec.slot) else None)",
+   "after": "handoff = None",
+   "assertion": "i2.tests.entry.test_authority.Dispatch.test_proxy_row_needs_handoff",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "spend a proxy-row authorization without its qualified handoff",
+   "line": 74,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Dispatch.test_proxy_row_needs_handoff",
+    "input_or_action": "spend a proxy-row authorization without its qualified handoff",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_runner_pending",
+   "path": "i2/entry/runner.py",
+   "before": "return \"pending\", [\"w5_replay\", \"review\"]",
+   "after": "return \"pass\", []",
+   "assertion": "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "pass a readiness row without W5 replay and review",
+   "line": 65,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+    "input_or_action": "pass a readiness row without W5 replay and review",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_runner_evidence",
+   "path": "i2/entry/runner.py",
+   "before": "evidence_sha256=journal.seal_sha256, run=run))",
+   "after": "evidence_sha256=\"0\"*64, run=run))",
+   "assertion": "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "record a row result without the sealed W8 records",
+   "line": 95,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_authority.Dispatch.test_dispatch",
+    "input_or_action": "record a row result without the sealed W8 records",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_descriptor_slot",
+   "path": "i2/entry/supervisor.py",
+   "before": "str(deadlines.watchdog), ctx.slot.stable_id]",
+   "after": "str(deadlines.watchdog), ctx.run]",
+   "assertion": "i2.tests.entry.test_supervisor.Projection.test_rust_descriptor_fields",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "pass a wrong slot identity to the role plan",
+   "line": 57,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Projection.test_rust_descriptor_fields",
+    "input_or_action": "pass a wrong slot identity to the role plan",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_gauge_markers",
+   "path": "i2/entry/supervisor.py",
+   "before": "lost = any(p.is_file() for p in directory.glob(\"*.loss\") if not p.name.startswith(\".\"))",
+   "after": "lost = False",
+   "assertion": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a role or proxy journal loss marker",
+   "line": 290,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+    "input_or_action": "ignore a role or proxy journal loss marker",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_gauge_over",
+   "path": "i2/entry/supervisor.py",
+   "before": "over |= role_peak > QUEUE_B or high > SLOTS",
+   "after": "over |= high > SLOTS",
+   "assertion": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a W4 queue peak over the native queue bound",
+   "line": 301,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+    "input_or_action": "accept a W4 queue peak over the native queue bound",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_gauge_malformed",
+   "path": "i2/entry/supervisor.py",
+   "before": "            over = True\n    return lost, peak, over",
+   "after": "            over = over\n    return lost, peak, over",
+   "assertion": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "treat an unreadable role gauge as safe",
+   "line": 304,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+    "input_or_action": "treat an unreadable role gauge as safe",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_gauge_loss",
+   "path": "i2/entry/supervisor.py",
+   "before": "output_B=size, loss=lost or over,",
+   "after": "output_B=size, loss=over,",
+   "assertion": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop role journal loss from the sampled loss flag",
+   "line": 337,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Gauges.test_journals",
+    "input_or_action": "drop role journal loss from the sampled loss flag",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_handoff_written",
+   "path": "i2/entry/supervisor.py",
+   "before": "                    f.write(self.handoff)",
+   "after": "                    f.write(b\"{}\\n\")",
+   "assertion": "i2.tests.entry.test_supervisor.Paths.test_proxy_process",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "give the proxy a document other than its qualified handoff",
+   "line": 222,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_supervisor.Paths.test_proxy_process",
+    "input_or_action": "give the proxy a document other than its qualified handoff",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_qualified_value",
+   "path": "i2/entry/release.py",
+   "before": "return (int.from_bytes(sha256(raw).digest()[:8], \"big\") >> 1) | 1",
+   "after": "return (int.from_bytes(sha256(raw).digest()[:8], \"big\") >> 2) | 1",
+   "assertion": "i2.tests.entry.test_release.Qualified.test_golden",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "derive a qualified generation the Rust proxy does not",
+   "line": 55,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Qualified.test_golden",
+    "input_or_action": "derive a qualified generation the Rust proxy does not",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_qualified_check",
+   "path": "i2/entry/release.py",
+   "before": "doc[\"generations\"][\"qualified\"] == self.qualified), \"qualified handoff\")",
+   "after": "True), \"qualified handoff\")",
+   "assertion": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish over a proxy that names another handoff",
+   "line": 128,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
+    "input_or_action": "publish over a proxy that names another handoff",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_qualified_profile",
+   "path": "i2/entry/release.py",
+   "before": "and doc[\"service\"][\"profile\"] == ctx.slot.profile",
+   "after": "and True",
+   "assertion": "i2.tests.entry.test_release.Qualified.test_profile",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a handoff of another profile",
+   "line": 84,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Qualified.test_profile",
+    "input_or_action": "accept a handoff of another profile",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_audit_qualified",
+   "path": "i2/entry/setup.py",
+   "before": "doc[\"generations\"][\"qualified\"] == lock.qualified)))",
+   "after": "True)))",
+   "assertion": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "audit a proxy readiness that names another handoff as valid",
+   "line": 97,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_release.Qualified.test_ready_names_handoff",
+    "input_or_action": "audit a proxy readiness that names another handoff as valid",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_tls_default",
+   "path": "i2/entry/live.py",
+   "before": "material = tls_material(directory) if material is None else material",
+   "after": "material = (lambda: -1) if material is None else material",
+   "assertion": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "spawn the relay without A6 session material",
+   "line": 52,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_supervisor.Attempts.test_clean_entry",
+    "input_or_action": "spawn the relay without A6 session material",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_tls_close",
+   "path": "i2/entry/live.py",
+   "before": "        except BaseException:\n            os.close(key)\n            raise",
+   "after": "        except BaseException:\n            raise",
+   "assertion": "i2.tests.entry.test_supervisor.Tls.test_material",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "leak the disposable key descriptor on a failed material",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_supervisor.Tls.test_material",
+    "input_or_action": "leak the disposable key descriptor on a failed material",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_handoff_required",
+   "path": "i2/entry/live.py",
+   "before": "require((\"proxy\" in plan.topology(slot)) == (handoff is not None), \"qualified handoff\")",
+   "after": "require(True, \"qualified handoff\")",
+   "assertion": "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "start a proxy topology without its qualified handoff",
+   "line": 50,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_supervisor.Paths.test_proxy_handoff_required",
+    "input_or_action": "start a proxy topology without its qualified handoff",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_records_publish",
+   "path": "i2/entry/records.py",
+   "before": "entry(\"publish\", \"launcher\", at, 0, release[\"id\"])",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_records.Attempted.test_entry_events",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose the publication entry",
+   "line": 60,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_records.Attempted.test_entry_events",
+    "input_or_action": "lose the publication entry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_records_safety_gate",
+   "path": "i2/entry/records.py",
+   "before": "guard[\"clean\"] is True and guard[\"sampler\"] is True",
+   "after": "guard[\"sampler\"] is True",
+   "assertion": "i2.tests.entry.test_records.Attempted.test_no_attestation_without_guard_proof",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "attest safety without a clean guard",
+   "line": 105,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_records.Attempted.test_no_attestation_without_guard_proof",
+    "input_or_action": "attest safety without a clean guard",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_records_stamp",
+   "path": "i2/entry/records.py",
+   "before": "return digest(encode([name, run, [digest(e.compact()) for e in events]]))",
+   "after": "return digest(encode([name, run, []]))",
+   "assertion": "i2.tests.entry.test_records.Attempted.test_w5_and_w7_accept",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "attest safety without committing to its samples",
+   "line": 32,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_records.Attempted.test_w5_and_w7_accept",
+    "input_or_action": "attest safety without committing to its samples",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_records_production",
+   "path": "i2/entry/records.py",
+   "before": "production = \"yes\" if any(d.get(\"generated\") for d in ends.values()) else \"no\"",
+   "after": "production = \"no\"",
+   "assertion": "i2.tests.entry.test_records.Attempted.test_entry_events",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "report zero production for a producing attempt",
+   "line": 122,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_records.Attempted.test_entry_events",
+    "input_or_action": "report zero production for a producing attempt",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_comparison_facts",
+   "path": "i2/entry/progression.py",
+   "before": "recommendations = replay.recommend(facts, endpoints, role=role, **options)",
+   "after": "recommendations = replay.recommend(EntryFacts(\"yes\"), endpoints, role=role, **options)",
+   "assertion": "i2.tests.entry.test_records.Comparison.test_recommend",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "recommend without the W8 entry facts",
+   "line": 65,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_records.Comparison.test_recommend",
+    "input_or_action": "recommend without the W8 entry facts",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_comparison_entered",
+   "path": "i2/entry/progression.py",
+   "before": "require(type(facts) is EntryFacts and facts.entry in (\"yes\", \"unknown\"), \"entered attempt\")",
+   "after": "require(type(facts) is EntryFacts, \"entered attempt\")",
+   "assertion": "i2.tests.entry.test_records.Comparison.test_entered_only",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "replay a not-entered attempt as a comparison",
+   "line": 63,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_records.Comparison.test_entered_only",
+    "input_or_action": "replay a not-entered attempt as a comparison",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_suite_stages",
+   "path": "i2/entry/readiness.py",
+   "before": "stages = [s for s in STAGES if outcome[\"controls\"][s+\".intent\"] is not None]",
+   "after": "stages = []",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_pass_and_handoff",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "record a suite without its started stages",
+   "line": 156,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_pass_and_handoff",
+    "input_or_action": "record a suite without its started stages",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_suite_reaped",
+   "path": "i2/entry/readiness.py",
+   "before": "reaped=not descendants(os.getpid())",
+   "after": "reaped=True",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal a suite with a live child as reaped",
+   "line": 151,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_unreaped_child",
+    "input_or_action": "seal a suite with a live child as reaped",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_suite_veto",
+   "path": "i2/entry/readiness.py",
+   "before": "no_veto=not authority.vetoes(self.root)",
+   "after": "no_veto=True",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_veto_during_suite",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal a suite over a recorded veto",
+   "line": 152,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_veto_during_suite",
+    "input_or_action": "seal a suite over a recorded veto",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_suite_previous",
+   "path": "i2/entry/readiness.py",
+   "before": "previous = first[0][\"signed\"]",
+   "after": "previous = None",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "retry a suite without the failed first outcome",
+   "line": 129,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
+    "input_or_action": "retry a suite without the failed first outcome",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_suite_pending",
+   "path": "i2/entry/readiness.py",
+   "before": "if last[\"status\"] == \"pending\":\n                return dict(state, next=(\"pending\", n))\n            if tries < 2:",
+   "after": "if tries < 2:",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_pending_grants_no_retry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "retry a suite with a pending exercise",
+   "line": 278,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_pending_grants_no_retry",
+    "input_or_action": "retry a suite with a pending exercise",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
+   "id": "w8b_handoff_digest",
+   "path": "i2/entry/readiness.py",
+   "before": "require(digest(raw) == rows[0][\"document\"], \"handoff document\")",
+   "after": "require(True, \"handoff document\")",
+   "assertion": "i2.tests.entry.test_readiness.Suites.test_pass_and_handoff",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "hand a changed handoff document to a media row",
+   "line": 191,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_readiness.Suites.test_pass_and_handoff",
+    "input_or_action": "hand a changed handoff document to a media row",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": null
+  },
+  {
    "id": "w8_rs_ready_deadline",
    "path": "skew-moq-spike/src/bin/i1_role/release.rs",
    "before": "at <= self.t0 - 2_000_000, \"late ready\"",
@@ -2614,7 +3388,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "participant ready after B+18 s",
-   "line": 165,
+   "line": 235,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2627,9 +3401,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:309:9",
-   "failure_reason": "assertion failed: p.ready(&g, &[GRANT]).is_err()"
+   }
   },
   {
    "id": "w8_rs_release_window",
@@ -2641,7 +3413,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release after B+19 s",
-   "line": 191,
+   "line": 261,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2654,9 +3426,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:370:13",
-   "failure_reason": "1019000001 false"
+   }
   },
   {
    "id": "w8_rs_release_id",
@@ -2668,7 +3438,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a forged release id",
-   "line": 189,
+   "line": 259,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2681,9 +3451,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:370:13",
-   "failure_reason": "1018800000 true"
+   }
   },
   {
    "id": "w8_rs_release_document",
@@ -2695,7 +3463,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept stale ready references",
-   "line": 197,
+   "line": 267,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2708,9 +3476,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:392:9",
-   "failure_reason": "assertion failed: v0.poll().is_err()"
+   }
   },
   {
    "id": "w8_rs_observe_deadline",
@@ -2722,7 +3488,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe after t0-250 ms",
-   "line": 208,
+   "line": 278,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2735,9 +3501,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:346:9",
-   "failure_reason": "assertion failed: v0.poll().is_err()"
+   }
   },
   {
    "id": "w8_rs_watchdog",
@@ -2762,9 +3526,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:285:9",
-   "failure_reason": "assertion failed: Descriptor::parse(&late, T0 - LEAD, &[\"v0\"]).is_err()"
+   }
   },
   {
    "id": "w8_rs_closed_after_release",
@@ -2776,7 +3538,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal zero production after an observed release",
-   "line": 227,
+   "line": 297,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2789,9 +3551,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:351:9",
-   "failure_reason": "assertion failed: v0.close_generator(\"withheld\").is_err()"
+   }
   },
   {
    "id": "w8_rs_due",
@@ -2803,7 +3563,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "generate before t0",
-   "line": 121,
+   "line": 190,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2816,9 +3576,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:350:9",
-   "failure_reason": "assertion failed: !grant.due(T0 - 1) && grant.due(T0)"
+   }
   },
   {
    "id": "w8_rs_withheld_identity",
@@ -2830,7 +3588,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a foreign withholding",
-   "line": 216,
+   "line": 286,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2843,9 +3601,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:411:9",
-   "failure_reason": "assertion failed: v0.poll().is_err()"
+   }
   },
   {
    "id": "w8_px_both_senders",
@@ -2857,7 +3613,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop forwarding before both senders end",
-   "line": 41,
+   "line": 46,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2870,9 +3626,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:119:9",
-   "failure_reason": "assertion failed: !f.fenced(T0 + 15_000_000).unwrap()"
+   }
   },
   {
    "id": "w8_px_withheld_seal",
@@ -2884,7 +3638,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the proxy zero-production seal",
-   "line": 31,
+   "line": 36,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2897,9 +3651,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:135:103",
-   "failure_reason": "called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }"
+   }
   },
   {
    "id": "w8_px_rate",
@@ -2911,7 +3663,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "poll the release lock on every proxy iteration",
-   "line": 25,
+   "line": 30,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2924,9 +3676,332 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:115:9",
-   "failure_reason": "assertion failed: f.released().is_none()"
+   }
+  },
+  {
+   "id": "w8b_rs_due_wait",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "while !grant.due((p.clock)()) {",
+   "after": "while false && !grant.due((p.clock)()) {",
+   "assertion": "release::tests::stage_driver",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "produce before t0 after an observed release",
+   "line": 138,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::stage_driver",
+    "input_or_action": "produce before t0 after an observed release",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_withheld_seal",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "                p.close_generator(\"withheld\")?;\n                return s.finish(false);",
+   "after": "                return s.finish(false);",
+   "assertion": "release::tests::stage_driver",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the zero-production seal on a withholding",
+   "line": 125,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::stage_driver",
+    "input_or_action": "skip the zero-production seal on a withholding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_refusal_cause",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "            p.close_generator(cause)?;",
+   "after": "            p.close_generator(\"setup\")?;",
+   "assertion": "release::tests::stage_driver",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal an ordinary refusal with the wrong cause",
+   "line": 106,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::stage_driver",
+    "input_or_action": "seal an ordinary refusal with the wrong cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_defect_unsealed",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "None => Err(e.context(\"defect\")),",
+   "after": "None => { p.close_generator(\"setup\")?; Err(e.context(\"defect\")) }",
+   "assertion": "release::tests::stage_driver",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal a defect as an ordinary setup cause",
+   "line": 110,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::stage_driver",
+    "input_or_action": "seal a defect as an ordinary setup cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_grant_fields",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "pub struct Grant { release: String, t0: u64 }",
+   "after": "pub struct Grant { pub release: String, pub t0: u64 }",
+   "assertion": "release::tests::grant_unforgeable",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "make the release grant constructible outside the release path",
+   "line": 186,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::grant_unforgeable",
+    "input_or_action": "make the release grant constructible outside the release path",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_grant_clone",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "#[derive(Debug, PartialEq, Eq)]\npub struct Grant",
+   "after": "#[derive(Debug, PartialEq, Eq, Clone)]\npub struct Grant",
+   "assertion": "release::tests::grant_unforgeable",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "duplicate a release grant",
+   "line": 185,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::grant_unforgeable",
+    "input_or_action": "duplicate a release grant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_rs_proxy_grants",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "ensure!(grants.is_empty() == (self.role == \"proxy\") && grants.iter().all(|g| *g == GRANT), \"grants\");",
+   "after": "ensure!(!grants.is_empty() && grants.iter().all(|g| *g == GRANT), \"grants\");",
+   "assertion": "release::tests::forward_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "require a session grant from the proxy",
+   "line": 233,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::forward_after_release",
+    "input_or_action": "require a session grant from the proxy",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_qualified",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "Ok((u64::from_be_bytes(h[..8].try_into()?) >> 1) | 1)",
+   "after": "Ok((u64::from_be_bytes(h[..8].try_into()?) >> 2) | 1)",
+   "assertion": "release::tests::forward_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "derive a qualified generation the launcher does not",
+   "line": 75,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::forward_after_release",
+    "input_or_action": "derive a qualified generation the launcher does not",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_profile",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "doc[\"version\"] == \"mv.i2.handoff.2\" && doc[\"service\"][\"profile\"] == profile",
+   "after": "doc[\"version\"] == \"mv.i2.handoff.2\"",
+   "assertion": "release::tests::forward_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "forward under another profile's handoff",
+   "line": 72,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::forward_after_release",
+    "input_or_action": "forward under another profile's handoff",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_end_count",
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "p.end(&g, journal.persisted[0] as u64, None)?",
+   "after": "p.end(&g, 1, None)?",
+   "assertion": "release::tests::forward_after_release",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "record forwarded datagrams the journal did not persist",
+   "line": 101,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::forward_after_release",
+    "input_or_action": "record forwarded datagrams the journal did not persist",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_budget",
+   "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
+   "before": "ensure!(self.bytes + line.len() as u64 <= self.budget, \"proxy journal budget\");",
+   "after": "ensure!(true, \"proxy journal budget\");",
+   "assertion": "journal::tests::bounded_emit",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "write proxy rows past the W4 proxy budget",
+   "line": 31,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "journal::tests::bounded_emit",
+    "input_or_action": "write proxy rows past the W4 proxy budget",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_sequence",
+   "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
+   "before": "ensure!(seq as u64 == self.rows + 1, \"proxy journal sequence\");",
+   "after": "ensure!(true, \"proxy journal sequence\");",
+   "assertion": "journal::tests::bounded_emit",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a proxy journal sequence break",
+   "line": 29,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "journal::tests::bounded_emit",
+    "input_or_action": "accept a proxy journal sequence break",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
+  },
+  {
+   "id": "w8b_px_loss_marker",
+   "path": "skew-moq-spike/src/bin/i2_proxy/journal.rs",
+   "before": "            let _ = File::create_new(&self.loss);",
+   "after": "            let _ = &self.loss;",
+   "assertion": "journal::tests::bounded_emit",
+   "control_keys": "i2_proxy",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "hide a proxy journal loss from the guard",
+   "line": 52,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "journal::tests::bounded_emit",
+    "input_or_action": "hide a proxy journal loss from the guard",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   }
   },
   {
    "id": "w8_rs_readback_live",
@@ -2951,9 +4026,7 @@
      "slot"
     ],
     "next_action": "stop"
-   },
-   "failure_at": "moq-transport/src/session/wiring/interlock.rs:87:5",
-   "failure_reason": "assertion failed: link.release_readback().is_err()"
+   }
   }
  ]
 }
