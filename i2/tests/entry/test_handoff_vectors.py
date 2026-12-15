@@ -439,3 +439,78 @@ class Shaped(tr.Base):
                 capture.assemble(*args)
             except ValueError:
                 self.fail("proxy refused at exact allocation limit")
+
+    def test_no_decision(self):
+        from i2.replay import Frame, Inputs, replay
+        f = Events("life")
+        inputs = Inputs(f.attempt, f.time, ("fixture",), (Frame({1:64,2:64},{0:2}),)*30,
+                        {v:(7,)*30 for v in range(3)})
+        try:
+            result = replay(inputs, {})
+        except (AttributeError, ValueError, KeyError, TypeError):
+            self.fail("missing choice did not yield an unresolved decision")
+        self.assertTrue(any(row.witness == "decision_evidence" for row in result.checks))
+        self.assertTrue(all(value == (None,None) for value in result.decisions.choices.values()))
+
+    def test_early_exit(self):
+        (self.dir/"handoff.json").write_bytes(self.raw)
+        from i2.link import capture
+        original = self.log.put
+        def rewrite(at, kind, who, **fields):
+            if kind == "spawn" and fields["role"] == "proxy":
+                fields["process"] = s.RUN
+                self.proxy = dict(pid=fields["pid"],start=fields["start"])
+            if kind == "drain":
+                original(at-1,"exit","launcher",role="proxy",status=0,cpu_us=1,rss_B=1,**self.proxy)
+                fields["exited"] = ["proxy"]
+            if kind == "exit" and fields["role"] == "proxy":
+                return True
+            return original(at,kind,who,**fields)
+        with patch.object(self.log, "put", rewrite), patch.object(capture, "assemble", return_value=s.EVIDENCE):
+            audit = tr.Entered.entered(self)
+        self.assertFalse(any(why == "drain order" for *_,why in audit.blocking))
+
+    def test_wait_deadline(self):
+        retry = []
+        def busy(fd, flags):
+            retry.append(flags)
+            if len(retry) == 1:
+                raise BlockingIOError()
+        with patch.object(decision,"now",side_effect=[0,25000]), patch.object(fcntl,"flock",busy):
+            with self.assertRaises(BlockingIOError):
+                with decision.turn(self.dir,s.RUN):
+                    pass
+        self.assertEqual(len(retry),1)
+
+    def test_handoff_replay(self):
+        from i2.entry import readiness
+        from i2.tests.entry.test_replay_vectors import Reconstruction
+        from i2.validity import EntryFacts
+        self.path, self.root = self.dir,self.series
+        self.seal,self.auth = s.INPUTS,s.EVIDENCE
+        self.facts = EntryFacts("yes",reaped=True,possible_release=True)
+        (self.path/"handoff.json").write_bytes(self.raw)
+        with patch.object(readiness,"series_of",return_value=NS(stable_id=s.INPUTS)), \
+                patch.object(readiness,"Ladder") as ladder:
+            ladder.return_value.handoff_document.return_value = self.raw
+            try:
+                Reconstruction.test_primary(self)
+            except AssertionError:
+                self.fail("matching archived handoff did not revalidate")
+            ladder.return_value.handoff_document.assert_called_once()
+
+    def test_explicit_history(self):
+        import shutil
+        from i2.entry import readiness
+        tmp, root, series = s.series()
+        self.addCleanup(shutil.rmtree,tmp)
+        ladder = readiness.Ladder(root,series.stable_id)
+        ladder.initialize()
+        with patch.object(ladder,"records",return_value=[]) as read:
+            try:
+                ladder.ledger([])
+                read.assert_not_called()
+                ladder.ledger()
+            except (KeyError,ValueError,TypeError):
+                self.fail("empty explicit or on-disk history rejected")
+            read.assert_called_once()
