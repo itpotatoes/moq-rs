@@ -50,7 +50,7 @@ class Attempts(unittest.TestCase):
         number = kwargs.pop("number", 1)
         att, d, audit, end = live.attempt(directory, slot, number, s.RUN, prepare=prepare,
                                           command=s.command, series_root=series, precheck=s.quota,
-                                          ports=(), **s.bound(series, number, **kwargs))
+                                          ports=(), **s.bound(series, number, slot=slot, **kwargs))
         return directory, att, d, audit, end
 
     def test_clean_entry(self):
@@ -758,7 +758,16 @@ class Bootstrap(unittest.TestCase):
         from i2.capture.storage import LIMITS, MIB, SHARD, WIDTH
         envelope = burst.bounded()
         for role in ("relay", "shared", "v0", "v1", "v2"):
-            self.assertEqual(live.planned_rows(s.FULL, role), envelope[role]["rows"])
+            self.assertEqual(live.census_rows(s.FULL, role), envelope[role]["rows"])
+        from i2.entry import release, timeline
+        for slot in (s.LIFE, s.PRESSURE, s.FULL):
+            d = timeline.deadlines(slot, 10**9)
+            grid = ceil((d.reap-d.B)/10_000)+1
+            for role in live.budget(slot)["native"]:
+                # Three rows per session on every 10 ms monitor slot from B through the hard reap.
+                self.assertGreaterEqual(live.planned_rows(slot, role),
+                                        live.census_rows(slot, role)+3*release.sessions(slot, role)*grid,
+                                        "the monitor's per-sample rows are not planned over the outer time")
         for slot in (s.LIFE, s.PRESSURE, s.FULL):
             for role, x in live.budget(slot)["native"].items():
                 # B_r covers W4 `native` (reserve + rows x WIDTH + both shard ends); R_r = ceil_MiB(B_r x 1.25).
@@ -797,6 +806,16 @@ class Bootstrap(unittest.TestCase):
                              series_root=series, precheck=s.quota, ports=(), storage=s.Ledger(), authorization=sha)
             except (Sentinel, ValueError) as exc:
                 error = str(exc)
+        self.assertEqual((error, directory.exists()), ("no authorized reservation for this bootstrap", False))
+
+    def test_bootstrap_matches_slot(self):
+        import inspect
+        series, directory = self.series()
+        sha = s.authorize(series, 1)                 # row 3, lifecycle A
+        kw = {k: v for k, v in dict(storage=s.Ledger(), authorization=sha).items()
+              if k in inspect.signature(live.attempt).parameters}
+        seen, error = self.call(directory, series, slot=s.PRESSURE, handoff=handoff(s.PRESSURE.profile), **kw)
+        self.assertEqual(len(seen), 0, "a lifecycle authorization bootstrapped the pressure slot")
         self.assertEqual((error, directory.exists()), ("no authorized reservation for this bootstrap", False))
 
     def test_guard_watches_veto(self):
@@ -858,7 +877,7 @@ class Recompute(unittest.TestCase):
             except (Sentinel, ValueError):
                 pass
         pids = [int(x) for x in calls.read_text().split()] if calls.exists() else []
-        self.assertNotIn(me, pids, "preparation repeated in the caller without a deadline")
+        self.assertFalse(me in pids, "preparation repeated in the caller without a deadline")
         from i1.launch import load
         doc = load(directory/"recompute.json")
         self.assertEqual((doc["killed"], doc["status"]), (True, -int(signal.SIGKILL)))

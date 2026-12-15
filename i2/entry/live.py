@@ -21,10 +21,13 @@ from i1.common import integer, now, require
 from i1 import guard as inherited
 from i1.launch import immutable
 from i2 import plan, schema as c
+from i1.schema import LIMITS as LIMITS_I1
 from i2.capture.storage import LIMITS, MIB, RESERVE, SHARD, WIDTH, Caps
 from . import authority, setup, supervisor
 from .release import Interlock, sessions
 from .timeline import READY_US, SAMPLE_US, deadlines
+
+TRANSPORT_US = LIMITS_I1["transport_sample_us"]   # I1/W1 10 ms transport grid
 
 MARGIN_US = 250_000       # guard and sampler armed before B
 TLS_TIMEOUT_S = 3         # i1/lite.py:353 passes the same A6 timeout
@@ -70,12 +73,11 @@ def _counts(slot):
                 viewers=viewers)
 
 
-def planned_rows(slot, role):
-    """Rows of one media role's native journal over the attempt's outer time
-    B..hard reap: the W4 producer census (i2/capture/burst.py `census`) with
-    its envelope counts replaced by the slot's planned visual objects, ticks,
-    reports, viewers and sessions, and its supervisor sample term by the
-    slot's own B..reap grid. At the concurrent envelope this equals
+def census_rows(slot, role):
+    """The W4 producer census (i2/capture/burst.py `census`) for one media role
+    with its envelope counts replaced by the slot's planned visual objects,
+    ticks, reports, viewers and sessions, and its socket sample term by the
+    slot's own B..reap 100 ms grid. At the concurrent envelope this equals
     `burst.bounded()` row for row."""
     require(role in supervisor.MEDIA and role in plan.topology(slot), "media role")
     n = _counts(slot)
@@ -100,6 +102,20 @@ def planned_rows(slot, role):
         generation_and_decision=s*64, admit_and_open=s*64, poll_and_permission=s*64,
         receive_and_validate=s*64, control=256, owners=s*128, shutdown=s*64+32)
     return sum(census.values())
+
+
+def planned_rows(slot, role):
+    """Planned rows of one media role's native journal over the attempt's outer
+    time B..hard reap: the census wave plus the transport monitor's rows on its
+    10 ms grid (moq-transport wiring/meter.rs `emit_sample`), per session and
+    per grid slot from B through the hard reap: `i2_counters`, `i2_stats` and
+    `writer_interval` always, and one `i2_pending` and one `i2_branches` chunk
+    while traffic flows; plus the monitor's start and end rows. Further chunks
+    of a slot under a stalled consumer are not bounded by the plan; they exceed
+    the reservation and surface as the producer's sticky loss (Q14 ii)."""
+    d = deadlines(slot, 0x10_0000_0000)
+    grid = ceil((d.reap-d.B)/TRANSPORT_US)+1
+    return census_rows(slot, role) + sessions(slot, role)*(5*grid+2)
 
 
 def _ceil_mib(x):
@@ -217,7 +233,7 @@ def attempt(directory, slot, number, run, *, prepare, command, series_root, prec
     admitted = admit(slot)
     require(storage is not None and callable(getattr(storage, "reserve_native", None)),
             "native reservation ledger not bound")
-    authority.bootstrap(series_root, number, run, authorization, clock)
+    authority.bootstrap(series_root, number, run, slot, authorization, clock)
     docs = reserve(storage, slot, run, admitted)
     if not reserved:
         directory.mkdir(mode=0o700)

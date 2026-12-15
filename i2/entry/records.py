@@ -55,15 +55,9 @@ def _authorized(attempt, series_root, sha):
     """The consumed authorization names this attempt's try and slot."""
     spent = load(authority.folder(series_root)/"consumed"/sha)
     a = authority.load(series_root, sha)
-    if a.target.startswith("row-"):
-        from .readiness import ROWS as LADDER
-        row = int(a.target[4:])
-        slot = LADDER[row-1].slot if 1 <= row <= len(LADDER) and a.target == f"row-{row}" else None
-    else:
-        slot = attempt.slot if a.target == attempt.slot.stable_id else None
     require(spent["authorization"] == sha and spent["attempt"] == a.attempt == attempt.number
-            and spent["action"] == a.action and spent["target"] == a.target and slot == attempt.slot,
-            "consumed authorization")
+            and spent["action"] == a.action and spent["target"] == a.target
+            and authority.names_slot(a, attempt.slot), "consumed authorization")
     return spent
 
 

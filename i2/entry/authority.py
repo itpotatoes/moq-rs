@@ -141,13 +141,23 @@ def consume(root, sha, clock=now, **scope):
 BOOT = ("readiness_row", "comparison_step")
 
 
-def bootstrap(root, number, run, sha=None, clock=now):
+def names_slot(a, slot):
+    """The authorization's target names this slot: a readiness row's planned
+    slot (`row-N`) or a comparison slot's stable ID."""
+    if a.target.startswith("row-"):
+        from .readiness import ROWS
+        row = int(a.target[4:]) if a.target[4:].isdigit() else 0
+        return 1 <= row <= len(ROWS) and a.target == f"row-{row}" and ROWS[row-1].slot == slot
+    return a.target == slot.stable_id
+
+
+def bootstrap(root, number, run, slot, sha=None, clock=now):
     """Proof for one media bootstrap (PY F13): a spent action-specific
-    authorization for this try, whose spend lies inside its window, never used
-    by another bootstrap, under no recorded veto. Marks it used, once, before
-    any attempt directory or process exists. `sha` names the spend; without it
-    the unique unused matching spend in the series is taken, and none or
-    several refuse."""
+    authorization for this try and this slot, whose spend lies inside its
+    window, never used by another bootstrap, under no recorded veto. Marks it
+    used, once, before any attempt directory or process exists. `sha` names the
+    spend; without it the unique unused matching spend in the series is taken,
+    and none or several refuse."""
     integer(number, 1, 3)
     require(type(run) is str and RUN.fullmatch(run), "run identity")
     require(sha is None or (type(sha) is str and HEX.fullmatch(sha)), "authorization digest")
@@ -162,7 +172,8 @@ def bootstrap(root, number, run, sha=None, clock=now):
                 continue
             doc, a = document(path), load(root, name)
             if (doc["authorization"] == name and doc["action"] == a.action in BOOT
-                    and doc["attempt"] == a.attempt == number and a.issued_us <= doc["at"] <= a.not_after_us):
+                    and doc["attempt"] == a.attempt == number and names_slot(a, slot)
+                    and a.issued_us <= doc["at"] <= a.not_after_us):
                 found.append(name)
         require(len(found) == 1, "no authorized reservation for this bootstrap")
         used.mkdir(mode=0o700, exist_ok=True)

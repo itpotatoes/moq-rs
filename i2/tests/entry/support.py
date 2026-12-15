@@ -57,10 +57,16 @@ class Ledger:
         self.reserved.append((artifact, n))
 
 
-def authorize(series, number=1, action="readiness_row", target="row-3"):
+def authorize(series, number=1, action=None, target=None, slot=None):
     """Record and spend one synthetic action-specific authorization in a
-    temporary series root. Returns its digest."""
-    from i2.entry import authority
+    temporary series root, naming `slot`'s readiness row (default lifecycle A)
+    or, for a comparison slot, its stable ID. Returns its digest."""
+    from i2.entry import authority, readiness
+    slot = slot or LIFE
+    if target is None:
+        rows = [r.number for r in readiness.ROWS if r.kind == "media" and r.slot == slot]
+        target = f"row-{rows[0]}" if rows else slot.stable_id
+    action = action or ("readiness_row" if target.startswith("row-") else "comparison_step")
     issued = len(list((series/"authority").glob("*.json"))) if (series/"authority").is_dir() else 0
     a = authority.Authorization(action, "aa"*32, target, number, "ee"*32, "bb"*32, "student", issued, 2**63)
     sha = authority.record(series, a)
@@ -69,14 +75,14 @@ def authorize(series, number=1, action="readiness_row", target="row-3"):
     return sha
 
 
-def bound(series, number=1, **kw):
+def bound(series, number=1, slot=None, **kw):
     """Keyword arguments binding a fresh test attempt to a spent authorization
     and a reservation ledger. Arguments a revision of live.attempt does not
     accept are left out, so the same test runs against the pre-fix revision."""
     import inspect
     from i2.entry import live
     accepted = inspect.signature(live.attempt).parameters
-    out = dict(storage=Ledger(), authorization=authorize(series, number))
+    out = dict(storage=Ledger(), authorization=authorize(series, number, slot=slot))
     out.update(kw)
     return {k: v for k, v in out.items() if k in accepted}
 
