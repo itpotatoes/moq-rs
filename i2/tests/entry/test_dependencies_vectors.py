@@ -170,3 +170,45 @@ class Dependencies(unittest.TestCase):
         self.assertEqual(permissions, {key:((),ref(item))})
         self.assertEqual(selected, [("v0",1,[(key,(),ref(item))])])
         self.assertEqual(pins, {(1,"relay_to_viewer"):"e"*64})
+
+    def test_terminal(self):
+        from i2.entry import records
+        from i2.replay import Inputs, Frame, replay
+        f = Events("life")
+        roles = ("shared", "relay", "v0", "v1", "v2", records.ROLE)
+        t = f.time.t0_us
+        evidence = c.Ref(records.ROLE, 1)
+        journals = {}
+        for role in roles:
+            h = c.Header.for_attempt(f.attempt, role)
+            rows = []
+            if role == records.ROLE:
+                rows.append(c.Event(h, 1, t, "W8", c.Entry("observe", "terminal", 0, "f"*64, ())))
+            journals[role] = records.seal(h, rows)
+        inputs = Inputs(f.attempt, f.time, roles, (Frame({1:64, 2:64}, {0:2}),)*30,
+                        {v:(7,)*30 for v in range(3)}, certified={"terminal":{evidence}},
+                        terminal_us={role:t for role in roles[:-1]})
+        try:
+            result = replay(inputs, journals)
+        except (ValueError, KeyError) as exc:
+            self.fail("verified zero-span evidence refused: "+str(exc))
+        self.assertEqual(len(result.planned), 690)
+        self.assertEqual(result.trace.terminal_us, inputs.terminal_us)
+        missing = [x.witness for x in result.checks if x.status not in ("verified", "NA")]
+        for name in ("fifo_evidence", "decision_evidence", "missing_join"):
+            self.assertFalse(name in missing, name)
+        with self.assertRaises(ValueError):
+            replay(replace(inputs, terminal_us={"relay": t+1000000}), journals)
+
+    def test_auxiliary(self):
+        from i2.capture.integrate import Capture
+        cap = object.__new__(Capture)
+        cap.dispatch = [("relay", i, 100+i, name, {"dispatch_seq":i})
+                        for i, name in enumerate(("ScheduleClose", "AnchorCoverage"), 1)]
+        with patch.object(cap, "put") as put:
+            try:
+                cap.decisions()
+            except (AttributeError, KeyError, ValueError) as exc:
+                self.fail("auxiliary dispatch witness refused: "+str(exc))
+        self.assertEqual(put.call_count, 2)
+        self.assertEqual([x.args[-2:] for x in put.call_args_list], [(1,"W4"), (2,"W4")])

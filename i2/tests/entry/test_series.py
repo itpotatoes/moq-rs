@@ -222,8 +222,13 @@ class Series(unittest.TestCase):
         self.adopt()
         runner = series.Runner(self.series, Caps(series.CAPS.setup, series.CAPS.media, series.CAPS.suite, 4096))
         p, sha = self.permission(runner)
+        calls = []
+        def host():
+            calls.append("capacity")
+            return HOST()
         with self.assertRaises(ValueError):
-            self.step(runner, p, sha)
+            self.step(runner, p, sha, host=host)
+        self.assertEqual(calls, [], "over-cap ledger reached a new quota calculation")
         self.assertFalse(self.spent(sha), "a common overrun was clamped and the step spent")
 
     def test_attempt_scoped_not_common(self):

@@ -175,7 +175,7 @@ class Protocol(tr.Base):
                 owned = load(self.dir/"barrier.json")
                 self.assertEqual(owned["slot"], slot.stable_id)
                 for name, sock in ends.items():
-                    self.assertEqual(os.fstat(sock.fileno()).st_ino, owned["owners"][name])
+                    self.assertTrue(os.fstat(sock.fileno()).st_ino == owned["owners"][name], "wrong barrier owner")
                     argv = supervisor.descriptor([], name, ctx, self.d, 400, "a"*64, "b"*64, -1, sock.fileno())
                     self.assertEqual(argv[-1], str(sock.fileno()))
                     with self.assertRaises(ValueError):

@@ -231,6 +231,9 @@ class Joined(TestCase):
         self.assertTrue(boundaries[timer].closed(d+10, certified))
         self.assertFalse(boundaries[timer].closed(d+9, certified))
         self.assertEqual(boundaries[timer].proofs["terminal"], fences[1])
+        a.check("coverage", None, "unknown_endpoint")
+        self.assertEqual(final(trace, a.checks, True), ({},{}))
+        a.checks.pop()
         del trace.by_ref[fences[1]]
         self.assertEqual(final(trace, a.checks, True), ({},{}))
 
