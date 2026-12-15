@@ -71,6 +71,10 @@ class Attempted(unittest.TestCase):
                          [self.d.B+100_000*i for i in range(len(samples))])
         self.assertTrue(samples[-1].record.scheduled_us+100_000 >= self.end["end"])
         self.assertEqual(len(safety), -(-len(samples)//records.ATTEST))
+        from i2.entry import review
+        certified = review.observations(journal, False)
+        self.assertEqual(set(certified), {"safety", *records.OBSERVATIONS} - {"link"})
+        self.assertEqual(len(certified["safety"]), len(safety))
         self.assertEqual([r for a in safety for r in a.evidence], [c.Ref(ROLE, e.seq) for e in samples])
         self.assertEqual(safety[0].permission_sha256, records.stamp("safety", self.att.run, samples[:records.ATTEST]))
         self.assertTrue(all(len(e.journal_row()) <= 2048 for e in journal.rows))

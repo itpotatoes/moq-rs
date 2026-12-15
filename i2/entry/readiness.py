@@ -602,6 +602,10 @@ class Ladder:
             last = ledger.results[row][-1]
             begun = ledger.begin_of(row, last["start"])
             require(inputs_sha256 == begun["inputs"], "review inputs")
+            grant = authority.verify(self.root, authorization_sha256, action="readiness_review",
+                target=f"row-{row}", attempt=last["start"], series_id=self.series_id, inputs_sha256=inputs_sha256)
+            require(all(r.get("review") != grant.review_sha256 for r in self.records()), "review reused")
+            freeze.candidate(self.root, inputs_sha256)
             facts = EntryFacts(**last["facts"])
             from . import review
             attempt = replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt

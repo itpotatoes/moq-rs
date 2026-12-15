@@ -56,7 +56,7 @@ class Attempts(unittest.TestCase):
         directory, att, d, audit, end = self.run_attempt(delay=.6)
         f = audit.facts
         self.assertEqual((f.entry, f.withheld, f.zero_production, f.reaped, f.possible_release),
-                         ("yes", False, False, True, False))
+                         ("yes", False, False, True, False), (audit.blocking, audit.cause, end.get("stop")))
         self.assertTrue(end["clean"])
         rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
         grid = [r[0]["scheduled_us"]-d.B for r in rows[:4]]
@@ -448,11 +448,16 @@ class Launch(unittest.TestCase):
     run_attempt = Attempts.run_attempt
 
     def test_spawn_after_b(self):
-        directory, att, d, audit, end = self.run_attempt()
+        from i1.common import now
+        # Exercise the early launcher even when the durable archive RPC takes
+        # longer than the default lead. All intervals relative to B are real.
+        epoch = now() + 2_000_000
+        directory, att, d, audit, end = self.run_attempt(B=epoch)
+        self.assertEqual(d.B, epoch)
         rows = journal(directory)
         begin = next(r for r in rows if r[2] == "begin")
         spawns = [r[1] for r in rows if r[2] == "spawn"]
-        self.assertTrue(begin[1] < d.B)
+        self.assertLess(begin[1], d.B, (audit.blocking, audit.cause, end.get("stop")))
         self.assertTrue(len(spawns) == 5 and all(d.B <= t for t in spawns))
         self.assertEqual(audit.facts.entry, "yes")
 
@@ -965,7 +970,8 @@ class Drain(unittest.TestCase):
 
     def test_lifecycle(self):
         seen = self.observe(s.LIFE)
-        self.assertEqual(len(seen[-1]), 1, "no drain after the released roles went quiet")
+        self.assertEqual(len(seen[-1]), 1, ("no drain after the released roles went quiet",
+                                           seen[2].blocking, seen[2].cause, seen[3].get("stop")))
         self.check(*seen)
 
     def test_pressure(self):

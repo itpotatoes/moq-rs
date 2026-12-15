@@ -1,13 +1,10 @@
-"""Ladder runner: one authorized readiness action per call, from i2_run.py.
+"""One authorized readiness or comparison action per call from i2_run.py.
 
 `dispatch` runs exactly one readiness row start, one UDP suite or one review
 against an existing series root and ladder, after i2_run.py verified the
 recorded, action-specific authorization. It never records an authorization,
-initializes a series root or ladder, or retries. Production bindings come only
-from the reviewed final freeze inventory whose digest is the authorization's
-inputs; that inventory is not part of this build, so a real root refuses
-before any authorization is spent. Tests pass inert bindings as a function
-argument.
+initializes a series root or ladder, or retries. Readiness uses the reviewed candidate. Comparison requires an adopted
+matching freeze and one explicit W1 permission.
 
 Everything that can refuse a start does so before its authorization is spent:
 the W4 storage ledger of the start and its remaining-series quota, the native
@@ -44,13 +41,18 @@ class Bindings:
     gauge: object = None
     replay: object = None         # (directory, slot, number, run, seal) -> (W5 replay, endpoints)
     barrier_sha256: str | None = None   # reviewed B-capable i1_role executable
-    platform: object = None       # W6 unbound platform preflight; None = i2.link.protocol.preflight
+    platform: object = None       # W6 unbound platform preflight
+    permission: object = None     # separately recorded comparison Permission
 
 
-def frozen(root, inputs_sha256):
-    """Production bindings from the final freeze inventory only (out of scope here)."""
-    readiness.frozen_inventory(root, inputs_sha256)
-    raise ValueError("binding executables from the final freeze inventory is pending (freeze out of scope)")
+def frozen(root, inputs_sha256, *, args=None, series=None):
+    """A digest alone supports inventory checking only, never an action."""
+    from .deployment import bind
+    if args is None:
+        readiness.frozen_inventory(root, inputs_sha256)
+        raise Refused("action-specific permission required")
+    require(series.root == str(root) == args.root and args.inputs == inputs_sha256, "action binding")
+    return bind(args, series)
 
 
 def fresh_run():
@@ -72,9 +74,16 @@ def verified(args, series):
     refuses with no ledger record."""
     from .authority import verify
     try:
-        verify(Path(series.root), args.authorization, action=args.action, target=args.target,
-               attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
-    except (ValueError, OSError) as exc:
+        root = Path(series.root)
+        grant = verify(root, args.authorization, action=args.action, target=args.target,
+                       attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
+        if args.action != "comparison_step":
+            from .freeze import candidate
+            ladder = readiness.Ladder(root, series.stable_id)
+            require(ladder.ledger().inputs == args.inputs, "retry inputs")
+            require(all(r.get("review") != grant.review_sha256 for r in ladder.records()), "review reused")
+            candidate(root, args.inputs)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
 
 
@@ -316,4 +325,12 @@ def dispatch(args, series, bindings):
         return udp(args, series, bindings)
     if args.action == "readiness_review":
         return review(args, series, bindings)
-    raise ValueError("not a ladder action: "+args.action)
+    if args.action == "comparison_step":
+        verified(args, series)
+        p = bindings.permission
+        require(p and p.slot_id == args.target and p.number == args.attempt, "comparison scope")
+        state = comparison.Runner(series).step(p, args.authorization, args.inputs,
+            comparison.media(bindings, bindings.host), bindings.host, bindings.replay)
+        return dict(next=(state.stopped or ("complete" if state.next_slot is None else "await_permission"),
+                          state.index, state.number))
+    raise Refused("unknown action")

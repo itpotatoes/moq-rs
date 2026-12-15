@@ -3,10 +3,9 @@
 Every action needs a separately recorded, action-specific authorization whose
 digest is given here, the canonical series root and the reviewed freeze
 inventory digest it binds. After those read-only gates it dispatches exactly one
-ladder action (a readiness row start, a UDP suite or a readiness review) to the
-ladder runner. A start the runner refuses before its spend returns REFUSED. Production bindings come only from the final
-freeze inventory matching --inputs, which this build does not contain, so a
-real root still refuses before anything is spent. This entry never records an
+readiness action on the reviewed candidate or a comparison step on the
+adopted freeze. A comparison also requires the digest of an existing W1
+Permission under permissions/<digest>.json. This entry never records an
 authorization and never creates a series root or ladder.
 """
 import argparse
@@ -25,6 +24,7 @@ def parse(argv):
     p.add_argument("--inputs", required=True)
     p.add_argument("--target", required=True)
     p.add_argument("--attempt", required=True, type=int)
+    p.add_argument("--permission", help="SHA-256 of the one W1 comparison permission")
     return p.parse_args(argv)
 
 
@@ -38,7 +38,7 @@ def gates(args):
     with (root/"history").open("rb") as f:
         series = cursor.Series.loads(f.readline())
     require(series.root == str(root), "series identity")
-    require(args.action in ("readiness_row", "udp_suite", "readiness_review"), "not a ladder action")
+    require((args.action == "comparison_step") == bool(args.permission), "comparison permission required")
     authority.verify(root, args.authorization, action=args.action, target=args.target,
                      attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
     return series
@@ -54,7 +54,16 @@ def main(argv=None, *, bindings=None):
         args = parse(argv)
         series = gates(args)
         from i2.entry import runner
-        bound = runner.frozen(args.root, args.inputs) if bindings is None else bindings
+        if bindings is not None:
+            from i1.common import require
+            require(args.action != "comparison_step", "no injected comparison binding")
+            from i2.entry import freeze, readiness
+            state = readiness.Ladder(Path(series.root), series.stable_id).ledger()
+            require(state.inputs == args.inputs, "retry inputs")
+            freeze.candidate(Path(series.root), args.inputs)
+            bound = bindings
+        else:
+            bound = runner.frozen(args.root, args.inputs, args=args, series=series)
     except SystemExit:
         print("i2_run.py: refused: incomplete authorization arguments", file=sys.stderr)
         return REFUSED
@@ -63,7 +72,10 @@ def main(argv=None, *, bindings=None):
         return REFUSED
     try:
         state = runner.dispatch(args, series, bound)
-    except runner.Refused as exc:
+    except (runner.Refused, OSError, ValueError, KeyError, TypeError) as exc:
+        if (Path(args.root)/"authority"/"consumed"/args.authorization).exists():
+            print(f"i2_run.py: spent action interrupted: {exc}", file=sys.stderr)
+            return 1
         # Refused before its authorization was spent; the ladder records the refusal.
         print(f"i2_run.py: refused: {exc}", file=sys.stderr)
         return REFUSED

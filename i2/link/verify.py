@@ -237,13 +237,25 @@ class Stage:
 
 def verify_stage(path, attempt, stage, pin, hashes, emit=None):
     """Verify against an externally frozen Attempt, protocol digest and raw file manifest."""
+    require(hashes and inventory(path) == hashes, "artifact integrity")
+    body = (path/"capture").read_bytes()
+    require(digest(body) == hashes["capture"], "capture digest")
+    return _stage(path, attempt, stage, pin, hashes, body, emit)
+
+
+def verify_output(path, attempt, stage, pin, capture):
+    """Validate the reaped UDP output before publishing the sole capture file."""
+    hashes = inventory(path)
+    require("capture" not in hashes and "settings" in hashes and stage in STAGES, "UDP output files")
+    body = encode(capture)
+    return _stage(path, attempt, stage, pin, dict(hashes, capture=digest(body)), body, None)
+
+
+def _stage(path, attempt, stage, pin, hashes, body, emit):
     profile = attempt.slot.profile
     udp = attempt.slot.fixture is c.Fixture.UDP
     require((udp and stage in STAGES) or (stage == "media" and attempt.slot.fixture in
             (c.Fixture.PRESSURE, c.Fixture.CONCURRENT, c.Fixture.COMPARISON)), "attempt type")
-    require(hashes and inventory(path) == hashes, "artifact integrity")
-    body = (path/"capture").read_bytes()
-    require(digest(body) == hashes["capture"], "capture digest")
     capture = decode(body)
     require(encode(capture) == body, "noncanonical capture")
     require(set(capture) == {"header", "pin", "start", "stop", "process", "sockets", "rows",
