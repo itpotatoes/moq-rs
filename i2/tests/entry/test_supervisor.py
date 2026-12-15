@@ -22,8 +22,12 @@ from i2.validity import reduce_attempt, scope
 
 
 def journal(directory):
+    """Surviving launcher rows, even from an unsealed journal."""
     rows = []
-    replay(directory/"launcher", directory.name, "launcher", rows.append)
+    try:
+        replay(directory/"launcher", directory.name, "launcher", rows.append)
+    except ValueError:
+        pass
     return rows
 
 

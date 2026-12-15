@@ -52,7 +52,7 @@ class Base(unittest.TestCase):
         return self.lock.commit(refs, alive, self.log, lambda: dict(quota=1))
 
 
-class Release(Base):
+class Offsets(unittest.TestCase):
     def test_offset_cross_check(self):
         with mock.patch.dict(timeline.TABLE, lifecycle=(1_450_000, 1_700_000, 4_000_000, 6_000_000,
                                                         8_000_000, 10_000_000, 12_000_001)):
@@ -69,10 +69,12 @@ class Release(Base):
             self.assertEqual((d.t0-B, d.ready-B, d.publish_from-B, d.publish_to-B, d.observe-B),
                              (20_000_000, 18_000_000, 18_500_000, 19_000_000, 19_750_000))
             self.assertEqual(tuple(getattr(d, f)-d.t0 for f in timeline.FIELDS), rel)
-            self.assertEqual(plan.Context(slot, RUN, B, self.dir).timeline.t0_us, d.t0)
+            self.assertEqual(plan.Context(slot, RUN, B, Path("/nonexistent")/RUN).timeline.t0_us, d.t0)
         self.assertEqual(timeline.TABLE["concurrent"],
                          (14_450_000, 14_700_000, 17_000_000, 19_000_000, 21_000_000, 23_000_000, 25_000_000))
 
+
+class Release(Base):
     def test_generation_keys(self):
         for role in ("relay", "shared", "v0", "v1", "v2"):
             self.assertIn("clock", keys(FULL, role))
@@ -242,11 +244,11 @@ class Release(Base):
         self.commit()
         self.clock.t = self.d.observe
         self.lock.observe("v0")
-        self.assertFalse(self.lock.due("v1", self.d.t0))
         self.clock.t = self.d.t0-1
         self.assertFalse(self.lock.due("v0", self.d.t0))
         self.clock.t = self.d.t0
         self.assertTrue(self.lock.due("v0", self.d.t0))
+        self.assertFalse(self.lock.due("v1", self.d.t0))
 
     def test_withheld(self):
         self.ready_all()
