@@ -353,9 +353,9 @@ async fn all_arms()->Result<()>{
                             wait(&logs[0],"ReportCommit",3*(i+1)).await;
                             wait(&logs[0],"GateInput",24*(i+1)).await;
                             wait(&logs[0],"Join",3*(i+1)).await;
-                            wait(&logs[2],"sub_validation",prefix_visuals(0,i)).await;
+                            wait(&logs[2],"sub_validation",prefix_validations(i)).await;
                             for (v,log) in logs[2..].iter().enumerate(){
-                                wait(log,"receipt",prefix_visuals(v,i)+3*i+1).await;
+                                wait(log,"receipt",prefix_receipts(v,i)).await;
                             }
                             if i>=4{wait(&logs[0],"sub_install",8+2*(i-3)).await;}
                         }
@@ -365,22 +365,22 @@ async fn all_arms()->Result<()>{
             super::super::TEST_SCHEDULE.set(None);
             assert_eq!(count(&logs[0],"production_start"),3,"three relay clocks");
             assert_eq!(count(&logs[0],"sub_admission"),42,"startup and changed SUB names");
-            let mut admitted=[[0usize;6];3];
-            for row in logs[0].lock().unwrap().iter(){
-                let (viewer,picture)=match row["kind"].as_str(){
-                    Some("sub_admission")=>(0,&row["key"][0]),
-                    Some("Admission")=>{
-                        let key=&row["work"]["logical"];
-                        (key["viewer"].as_u64().unwrap() as usize,&key["index"])
-                    }
-                    _=>continue,
-                };
-                admitted[viewer][picture.as_u64().unwrap() as usize]+=1;
-            }
-            assert_eq!(admitted,[[8,8,8,6,6,6],[8,8,8,7,7,7],[8,8,8,7,7,7]]);
-            for (v,log) in logs[2..].iter().enumerate(){
-                assert_eq!(count(log,"receipt"),admitted[v].iter().sum::<usize>()+16,
-                    "advance before v{v} writers drained");
+            let admitted = prefix_admissions(&logs[0].lock().unwrap());
+            assert_eq!(
+                admitted,
+                [
+                    [8, 8, 8, 6, 6, 6],
+                    [8, 8, 8, 7, 7, 7],
+                    [8, 8, 8, 7, 7, 7],
+                ]
+            );
+            for (v, log) in logs[2..].iter().enumerate() {
+                let received = count(log, "receipt");
+                assert_eq!(
+                    received,
+                    admitted_receipts(&admitted[v]),
+                    "advance before v{v} writers drained"
+                );
             }
             for client in clients.iter(){
                 assert_eq!(client.children.lock().unwrap().len(),1,"producer retained for join");
@@ -736,3 +736,4 @@ async fn readback_unlive()->Result<()>{
 }
 
 include!("owner_checks.rs");
+include!("prefix_checks.rs");
