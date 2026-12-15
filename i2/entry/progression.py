@@ -52,10 +52,13 @@ def overall(attempt, recommendations, facts):
                          completed, worst, worst, nxt, permitted)
 
 
-def media_us(entry, ends, t0, duration):
-    """Elapsed scheduled media proven by participant end records, from t0."""
+def media_us(entry, ends, t0, duration, roles):
+    """Elapsed scheduled media proven by participant end records, from t0.
+    None when a released media participant left no end record."""
     if entry != "yes":
         return 0
+    if any(r not in ends for r in roles):
+        return None
     producing = [e for e in ends.values() if e.get("generated")]
     if not producing:
         return 0
@@ -70,5 +73,6 @@ def result(permission, attempt, disposition, audit, guard_end, evidence_sha256, 
     safe = bool(guard_end) and guard_end["stop"] is None and guard_end["sampler"] is True
     return cursor.AttemptResult(permission.stable_id, attempt, disposition, evidence_sha256, safe,
                                 f.reaped, f.veto, f.withheld, f.zero_production, f.ordinary_cause,
-                                integer(finished_us), media_us(f.entry, audit.ends, t0, duration),
+                                integer(finished_us),
+                                media_us(f.entry, audit.ends, t0, duration, [r for r in audit.spawned if r != "proxy"]),
                                 tuple(deviations), protocol_terminal)

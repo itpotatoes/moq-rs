@@ -65,7 +65,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual([r[4]["role"] for r in rows if r[2] == "spawn"], ["relay", "shared", "v0", "v1", "v2"])
         begin = next(r for r in rows if r[2] == "begin")
         self.assertTrue(begin[1] > d.B+100_000)
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), d.duration)
+        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), d.duration)
         overall = progression.overall(att, recommend(att, f), f)
         self.assertEqual((overall.verdict, overall.next_action, overall.permitted), ("CLEAN", "review", True))
 
@@ -118,7 +118,7 @@ class Attempts(unittest.TestCase):
         f = audit.facts
         self.assertEqual((f.entry, f.zero_production, f.reaped), ("yes", True, True))
         self.assertTrue(all(load(directory/(r+".revoked"))["post"] for r in everyone))
-        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration), 0)
+        self.assertEqual(progression.media_us(f.entry, audit.ends, d.t0, d.duration, list(audit.spawned)), 0)
         self.assertIn("service", {x[2] for x in audit.issues.rows})
         self.assertFalse(f.retry_evidence)
 
@@ -126,6 +126,7 @@ class Attempts(unittest.TestCase):
         directory, att, d, audit, end = self.run_attempt(
             {"v1": {"stall": True}, "v2": {"stall": True, "ignore_term": True, "no_watchdog": True},
              "relay": {"orphan": True}})
+        self.assertEqual(end["reason"], "exit")
         rows = journal(directory)
         own = next((r for r in rows if r[2] == "exit" and r[4]["role"] == "v1"), [0, 0, 0, 0, {"status": None}])
         self.assertEqual(own[4]["status"], -int(signal.SIGALRM))
@@ -140,6 +141,7 @@ class Attempts(unittest.TestCase):
         self.assertFalse(end["clean"])
         self.assertEqual(len(end["reaped"]), 1)
         self.assertFalse(audit.facts.reaped)
+        self.assertIsNone(progression.media_us(audit.facts.entry, audit.ends, d.t0, d.duration, list(audit.spawned)))
 
     def test_safety_stop(self):
         class Lossy(supervisor.Gauge):

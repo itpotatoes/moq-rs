@@ -111,10 +111,12 @@ pub fn read_projection(d: &Descriptor) -> Result<(Value, Vec<u8>)> {
 
 pub enum Poll { Pending, Withheld, Released(Grant) }
 
-/// Proof of an observed, verified publication. Only `Participant::poll` makes one.
+/// Proof of an observed, verified publication. Private fields: only
+/// `Participant::poll` can make one.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Grant { pub release: String, pub t0: u64 }
+pub struct Grant { release: String, t0: u64 }
 impl Grant {
+    pub fn release(&self) -> &str { &self.release }
     /// Generation only after release and due time.
     pub fn due(&self, now: u64) -> bool { now >= self.t0 }
 }
@@ -344,7 +346,7 @@ mod tests {
         assert!(v0.poll().is_err());
         set(T0 - 250_000);
         let Poll::Released(grant) = v0.poll().unwrap() else { panic!("release") };
-        assert_eq!(grant.release, id);
+        assert_eq!(grant.release(), id);
         assert!(!grant.due(T0 - 1) && grant.due(T0));
         assert!(v0.close_generator("withheld").is_err());
         v0.end(&grant, 0, None).unwrap();

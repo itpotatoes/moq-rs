@@ -106,11 +106,12 @@ class Progression(unittest.TestCase):
     def test_media_us(self):
         t0, dur = 1_000_000, 14_000_000
         ends = {"relay": dict(generated=5, through_us=t0+dur), "v0": dict(generated=2, through_us=t0+dur+9)}
-        self.assertEqual(progression.media_us("yes", ends, t0, dur), dur)
+        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "v0"]), dur)
+        self.assertIsNone(progression.media_us("yes", ends, t0, dur, ["relay", "v0", "v1"]))
         ends["v1"] = dict(generated=1, through_us=t0+dur-1)
-        self.assertEqual(progression.media_us("yes", ends, t0, dur), dur-1)
-        self.assertEqual(progression.media_us("no", ends, t0, dur), 0)
-        self.assertEqual(progression.media_us("yes", {"v0": dict(generated=0)}, t0, dur), 0)
+        self.assertEqual(progression.media_us("yes", ends, t0, dur, ["relay", "v0", "v1"]), dur-1)
+        self.assertEqual(progression.media_us("no", ends, t0, dur, ["relay"]), 0)
+        self.assertEqual(progression.media_us("yes", {"v0": dict(generated=0)}, t0, dur, ["v0"]), 0)
 
     def test_result_safety(self):
         a = attempt(1)
@@ -138,7 +139,7 @@ class Progression(unittest.TestCase):
         from i2.tests.replay.compat import focused
         rows = csv_rows("dispositions")
         self.assertEqual(len(rows), 51)
-        seen = set()
+        seen, overridden = set(), []
         for row in rows:
             with self.subTest(row["case"]), TemporaryDirectory() as tmp:
                 expand(Path(tmp), row["signals"], row["release"])
@@ -146,6 +147,8 @@ class Progression(unittest.TestCase):
                 if facts.entry == "yes":
                     # The I1 fixture's generator count predates release. W8 media evidence
                     # (participant end records) is not encoded there: assume a full schedule.
+                    if facts.zero_production:
+                        overridden.append(row["case"])
                     facts = replace(facts, zero_production=False)
                 recs = out.recommend(facts, endpoints, role="audit", outcomes=outcomes)
                 a = replace(out.trace.attempt, slot=FIRST)
@@ -170,6 +173,8 @@ class Progression(unittest.TestCase):
                     self.assertIsNotNone(state.stopped)
                 seen.add(d.next_action)
         self.assertEqual(seen, {"retry", "advance", "stop"})
+        self.assertEqual(overridden, ["entered_no_media", "reset", "write_only", "disconnect", "loss",
+                                      "unexpected_expiry"])
 
 
 if __name__ == "__main__":
