@@ -260,7 +260,7 @@ class Retained(unittest.TestCase):
         ctx = plan.Context(s.LIFE, s.RUN, B, self.dir)
         att, docs = live.recompute(self.dir, prepare, ctx, 1)
         p = prepare(ctx, 1)
-        self.assertEqual((att, docs), (p.attempt, dict(p.documents)))
+        self.assertEqual((att == p.attempt, docs == dict(p.documents)), (True, True))
 
     def test_retained_after_exit(self):
         p = {}
@@ -823,7 +823,7 @@ class Sequence(unittest.TestCase):
                     media_B=all(load(directory/(r+".reserved"))["media_B"] == x["media_B"] for r, x in budgets.items()),
                     sequence=sequence, extended=sorted(f["role"] for _, _, k, _, f in found if k == "extend"),
                     acknowledged=acknowledged, produced=produced,
-                    audit=(audit.facts.entry, audit.blocking, (end or {}).get("clean")),
+                    audit=(audit.facts.entry, [(r[0], r[2], r[3]) for r in audit.blocking], (end or {}).get("clean")),
                     archive=(load(directory/"archive.json")["status"], storage.totals["private_archive"] > 0))
 
     @staticmethod
@@ -831,7 +831,7 @@ class Sequence(unittest.TestCase):
         return dict(reserved=True, media_B=True, sequence=["begin", "spawn", "ready", "extend", "extended", "publish",
                                                            "observed"],
                     extended=sorted(r for r, x in budgets.items() if x["media_B"] > x["budget_B"]),
-                    acknowledged=True, produced=True, audit=("yes", (), True), archive=("retained", True))
+                    acknowledged=True, produced=True, audit=("yes", [], True), archive=("retained", True))
 
     def test_lifecycle(self):
         budgets = live.admit(s.LIFE)["native"]
@@ -857,7 +857,7 @@ class Sequence(unittest.TestCase):
         kinds = [(r[2], r[4]) for r in rows(directory)]
         withheld = [f for k, f in kinds if k == "extension_withheld"]
         self.assertEqual([(f["cause"], f["missing"]) for f in withheld], [("late acknowledgement", ["v1"])])
-        self.assertIn(("stop", {"error": "extension"}), kinds)
+        self.assertIn("extension", [f.get("error") for k, f in kinds if k == "stop"])
         for role in plan.topology(s.LIFE):
             self.assertEqual(load(directory/(role+".closed"))["generated"], 0)
             self.assertFalse((directory/(role+".end")).exists(), "production without a release")

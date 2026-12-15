@@ -5065,7 +5065,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_admit_conditions",
+     "i2/tests/entry/test_budget.py:132",
+     "None != 'native budget exceeds the media attempt cap'"
+    ]
+   ]
   },
   {
    "id": "w8_ledger_bound",
@@ -5155,7 +5161,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_reservation_before_spawn",
+     "i2/tests/entry/test_supervisor.py:761",
+     "Lists differ: [] != [('relay', 26214400), ('shared', 6291456),[46 chars]456)]"
+    ]
+   ]
   },
   {
    "id": "w8_reserved_docs",
@@ -5213,7 +5225,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+     "i2/tests/entry/test_supervisor.py:783",
+     "370790144 not greater than or equal to 370804480"
+    ]
+   ]
   },
   {
    "id": "w8_planned_census",
@@ -5335,7 +5353,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Recompute.test_guard_timeout_no_inline_prepare",
+     "i2/tests/entry/test_supervisor.py:935",
+     "True is not false : preparation repeated in the caller without a deadline"
+    ]
+   ]
   },
   {
    "id": "w8_veto_to_guard",
@@ -9589,7 +9613,28 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_reservations_must_match",
+     "i2/tests/entry/test_supervisor.py:873",
+     "Tuples differ: (1, None) != (0, 'native reservations')"
+    ],
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_reservations_must_match",
+     "i2/tests/entry/test_supervisor.py:873",
+     "Tuples differ: (0, 'fresh attempt directory') != (0, 'native reservations')"
+    ],
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_reservations_must_match",
+     "i2/tests/entry/test_supervisor.py:873",
+     "Tuples differ: (0, 'fresh attempt directory') != (0, 'native reservations')"
+    ],
+    [
+     "i2.tests.entry.test_supervisor.Bootstrap.test_reservations_must_match",
+     "i2/tests/entry/test_supervisor.py:875",
+     "Tuples differ: (0, 'fresh attempt directory') != (1, None)"
+    ]
+   ]
   },
   {
    "id": "w8c_reservations_roles",
@@ -9960,7 +10005,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_media_share",
+     "i2/tests/entry/test_budget.py:66",
+     "252706816 != 620756992 : media share of relay"
+    ]
+   ]
   },
   {
    "id": "w8bp_media_avail",
@@ -9986,7 +10037,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_media_share",
+     "i2/tests/entry/test_budget.py:62",
+     "1610612736 != 1264701440"
+    ]
+   ]
   },
   {
    "id": "w8bp_media_archive",
@@ -10012,7 +10069,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_media_share",
+     "i2/tests/entry/test_budget.py:57",
+     "{'lau[32 chars]432, 'seal': 9437184, 'proxy': 0, 'private_archive': 921130} != {'lau[32 chars]432, 'seal': 9437184, 'proxy': 0, 'private_archive': 268435456}"
+    ]
+   ]
   },
   {
    "id": "w8bp_media_ledger",
@@ -10038,7 +10101,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_media_share",
+     "i2/tests/entry/test_budget.py:59",
+     "135168 != 155648 : the extension's ledger row is not allowed for in M"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_share",
@@ -10064,7 +10133,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_share",
+     "i2/tests/entry/test_budget.py:86",
+     "10485760 != 26214400 : setup share of relay"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_avail",
@@ -10090,7 +10165,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_share",
+     "i2/tests/entry/test_budget.py:82",
+     "134217728 != 55841238"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_archive",
@@ -10116,7 +10197,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_share",
+     "i2/tests/entry/test_budget.py:77",
+     "0 != 921130 : S is not charged the bounded archive"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_horizon",
@@ -10142,7 +10229,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_rows",
+     "i2/tests/entry/test_budget.py:97",
+     "181773 != 157773 : relay"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_census",
@@ -10168,7 +10261,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_rows",
+     "i2/tests/entry/test_budget.py:103",
+     "141821 != 117745"
+    ]
+   ]
   },
   {
    "id": "w8bp_setup_samples",
@@ -10194,7 +10293,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_setup_rows",
+     "i2/tests/entry/test_budget.py:103",
+     "118225 != 117745"
+    ]
+   ]
   },
   {
    "id": "w8bp_admit_avail",
@@ -10220,7 +10325,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_admit_conditions",
+     "i2/tests/entry/test_budget.py:131",
+     "None != 'setup budget exceeds the setup attempt cap'"
+    ]
+   ]
   },
   {
    "id": "w8bp_admit_setup_total",
@@ -10246,7 +10357,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_admit_conditions",
+     "i2/tests/entry/test_budget.py:129",
+     "None != 'setup budget exceeds the setup attempt cap'"
+    ]
+   ]
   },
   {
    "id": "w8bp_admit_min_budget",
@@ -10272,7 +10389,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_admit_conditions",
+     "i2/tests/entry/test_budget.py:127",
+     "None != 'setup budget exceeds the setup attempt cap'"
+    ]
+   ]
   },
   {
    "id": "w8bp_admit_media_floor",
@@ -10298,7 +10421,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_admit_conditions",
+     "i2/tests/entry/test_budget.py:134",
+     "None != 'media share below the setup budget'"
+    ]
+   ]
   },
   {
    "id": "w8bp_reserved_media",
@@ -10324,7 +10453,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_reserved_documents",
+     "i2/tests/entry/test_budget.py:155",
+     "{'rol[58 chars]00, 'bound_B': 370804480, 'rows': 206329} != {'rol[58 chars]00, 'media_B': 620756992, 'bound_B': 370804480, 'rows': 206329}"
+    ]
+   ]
   },
   {
    "id": "w8bp_archive_projections",
@@ -10350,7 +10485,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_archive_bound",
+     "i2/tests/entry/test_budget.py:148",
+     "907280 not less than or equal to 593450 : the archive bound misses a permitted document"
+    ]
+   ]
   },
   {
    "id": "w8bp_archive_widest",
@@ -10376,7 +10517,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Shares.test_archive_bound",
+     "i2/tests/entry/test_budget.py:148",
+     "907280 not less than or equal to 901433 : the archive bound misses a permitted document"
+    ]
+   ]
   },
   {
    "id": "w8bp_work_bound",
@@ -10402,7 +10549,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Retained.test_oversized_preparation_refused_before_spawn",
+     "i2/tests/entry/test_budget.py:297",
+     "Tuples differ: (True, 'refused', True) != (False, 'refused', True)"
+    ]
+   ]
   },
   {
    "id": "w8bp_work_reserved",
@@ -10428,7 +10581,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Sequence.test_lifecycle",
+     "i2/tests/entry/test_budget.py:838",
+     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[535 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
+    ]
+   ]
   },
   {
    "id": "w8bp_recompute_docs",
@@ -10454,7 +10613,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Retained.test_recompute_documents",
+     "i2/tests/entry/test_budget.py:263",
+     "Tuples differ: (Atte[290 chars]'), {}) != (Atte[290 chars]'), {'relay.json': b'{\"behavior\":{},\"role\":\"re[1924 chars]\\n'})"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_after",
@@ -10480,7 +10645,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Retained.test_retained_after_exit",
+     "i2/tests/entry/test_budget.py:275",
+     "None != 'retained' : no private input archive after exit"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_unprepared",
@@ -10506,7 +10677,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Retained.test_unprepared_recorded",
+     "i2/tests/entry/test_budget.py:285",
+     "None != 'unprepared' : a failed preparation left no archive record"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_bound",
@@ -10532,7 +10709,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_bound_refuses",
+     "i2/tests/entry/test_budget.py:212",
+     "Tuples differ: ('retained', [['master.json', 4, 'acc07b62f23[235 chars]True) != ('refused', [], False)"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_charge",
@@ -10558,7 +10741,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_retained",
+     "i2/tests/entry/test_budget.py:194",
+     "420 != 5427 : the archive was not charged"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_record",
@@ -10584,7 +10773,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_unprepared",
+     "i2/tests/entry/test_budget.py:204",
+     "0 != 164 : the record was not charged"
+    ]
+   ]
   },
   {
    "id": "w8bp_retain_refused",
@@ -10610,7 +10805,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_record_charge_refused",
+     "i2/tests/entry/test_budget.py:230",
+     "'retained' != 'refused'"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_archive",
@@ -10636,7 +10837,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Retained.test_oversized_preparation_refused_before_spawn",
+     "i2/tests/entry/test_budget.py:297",
+     "Tuples differ: (False, 'refused', False) != (False, 'refused', True)"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_charge",
@@ -10662,7 +10869,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+     "i2/tests/entry/test_budget.py:352",
+     "{'fro[22 chars]r': 'e2359ed48d7b0dfa7d69ab6a825a9e69d043455c2[83 chars]6992} != {'fro[22 chars]r': '35cb49c3d1b4a179b662fa8026fb24db8157f832a[83 chars]6992}"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_ledger",
@@ -10688,7 +10901,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+     "i2/tests/entry/test_budget.py:352",
+     "{'fro[22 chars]r': '00000000000000000000000000000000000000000[83 chars]6992} != {'fro[22 chars]r': '35cb49c3d1b4a179b662fa8026fb24db8157f832a[83 chars]6992}"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_atomic",
@@ -10714,7 +10933,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+     "i2/tests/entry/test_budget.py:355",
+     "436 != 256"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_deadline",
@@ -10740,7 +10965,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_missing_acknowledgement",
+     "i2/tests/entry/test_budget.py:370",
+     "1019000000 not less than or equal to 1018860000 : the wait ran past the acknowledgement deadline"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_late_start",
@@ -10766,7 +10997,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_late_start",
+     "i2/tests/entry/test_budget.py:396",
+     "ValueError not raised by extend"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_withheld_row",
@@ -10792,7 +11029,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_missing_acknowledgement",
+     "i2/tests/entry/test_budget.py:369",
+     "Lists differ: [] != [('late acknowledgement', ['v1'])]"
+    ]
+   ]
   },
   {
    "id": "w8bp_extend_raise",
@@ -10818,7 +11061,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_missing_acknowledgement",
+     "i2/tests/entry/test_budget.py:368",
+     "None != 'extension'"
+    ]
+   ]
   },
   {
    "id": "w8bp_extended_row",
@@ -10844,7 +11093,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+     "i2/tests/entry/test_budget.py:359",
+     "Lists differ: ['extend', 'extend', 'extend', 'extend', 'extend'] != ['extend', 'extend', 'extend', 'extend', 'extend', 'extended']"
+    ]
+   ]
   },
   {
    "id": "w8bp_ack_fields",
@@ -10870,7 +11125,28 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ],
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ],
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ],
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ]
+   ]
   },
   {
    "id": "w8bp_ack_canonical",
@@ -10896,7 +11172,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:390",
+     "ValueError not raised by acknowledgement"
+    ]
+   ]
   },
   {
    "id": "w8bp_ack_keys",
@@ -10922,7 +11204,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ]
+   ]
   },
   {
    "id": "w8bp_ack_at",
@@ -10948,7 +11236,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_acknowledgement_fields",
+     "i2/tests/entry/test_budget.py:388",
+     "ValueError not raised by acknowledgement"
+    ]
+   ]
   },
   {
    "id": "w8bp_ack_require",
@@ -10974,7 +11268,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_mismatched_acknowledgement",
+     "i2/tests/entry/test_budget.py:375",
+     "None != 'extension'"
+    ]
+   ]
   },
   {
    "id": "w8bp_recheck_presence",
@@ -11000,7 +11300,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_recheck",
+     "i2/tests/entry/test_budget.py:422",
+     "True is not false : a missing acknowledgement passed the recheck"
+    ]
+   ]
   },
   {
    "id": "w8bp_recheck_digest",
@@ -11026,7 +11332,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_recheck",
+     "i2/tests/entry/test_budget.py:420",
+     "True is not false : a changed acknowledgement passed the recheck"
+    ]
+   ]
   },
   {
    "id": "w8bp_atomic_mode",
@@ -11052,7 +11364,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_atomic",
+     "i2/tests/entry/test_budget.py:430",
+     "Tuples differ: (b'abc\\n', 436, []) != (b'abc\\n', 256, [])"
+    ]
+   ]
   },
   {
    "id": "w8bp_atomic_noreplace",
@@ -11078,7 +11396,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Extension.test_atomic",
+     "i2/tests/entry/test_budget.py:432",
+     "FileExistsError not raised by atomic"
+    ]
+   ]
   },
   {
    "id": "w8bp_commit_extend",
@@ -11104,7 +11428,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Commit.test_order",
+     "i2/tests/entry/test_budget.py:467",
+     "Lists differ: ['quota'] != ['quota', ('extend', False)]"
+    ]
+   ]
   },
   {
    "id": "w8bp_commit_recheck",
@@ -11130,7 +11460,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Commit.test_recheck_before_staging",
+     "i2/tests/entry/test_budget.py:474",
+     "ValueError not raised by commit"
+    ]
+   ]
   },
   {
    "id": "w8bp_launcher_extend",
@@ -11156,7 +11492,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Sequence.test_lifecycle",
+     "i2/tests/entry/test_budget.py:838",
+     "{'res[67 chars]y', 'publish', 'observed'], 'extended': [], 'a[535 chars]rue)} != {'res[67 chars]y', 'extend', 'extended', 'publish', 'observed[148 chars]rue)}"
+    ]
+   ]
   },
   {
    "id": "w8bp_recorded_cause",
@@ -11182,7 +11524,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Sequence.test_missing_acknowledgement_withholds",
+     "i2/tests/entry/test_budget.py:860",
+     "('stop', {'error': 'extension'}) not found in [('begin', {'B': 372111657827, 'manifest': '19d0460eec7ca2ead1df17ad36637fac858097643627ce6d58 ... sha256=bcdc6d811a14e1052d60f6f94dbe50627880b279402d5984bcd4a115ea617f1a"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_ack_ledger",
@@ -11208,7 +11556,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Audit.test_other_ledger",
+     "i2/tests/entry/test_budget.py:528",
+     "Lists differ: [] != [('v0', 'fault', 'native extension')]"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_ack_time",
@@ -11234,7 +11588,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Audit.test_acknowledged_after_release",
+     "i2/tests/entry/test_budget.py:523",
+     "Lists differ: [] != [('v2', 'fault', 'native extension')]"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_ext_size",
@@ -11260,7 +11620,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Audit.test_other_size",
+     "i2/tests/entry/test_budget.py:533",
+     "Lists differ: [] != [('shared', 'fault', 'native extension')]"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_unneeded",
@@ -11286,7 +11652,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Audit.test_unneeded_extension",
+     "i2/tests/entry/test_budget.py:539",
+     "Lists differ: [] != [('relay', 'fault', 'native extension')]"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_call",
@@ -11312,7 +11684,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Reconstructed.test_published",
+     "i2/tests/entry/test_budget.py:591",
+     "Tuples differ: ([], []) != (['v1'], [])"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_cause",
@@ -11338,7 +11716,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Reconstructed.test_withheld_extension_recorded",
+     "i2/tests/entry/test_budget.py:612",
+     "Tuples differ: ([], []) != ([], ['unacknowledged extension'])"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_archive_status",
@@ -11364,7 +11748,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_unprepared",
+     "i2/tests/entry/test_budget.py:207",
+     "Lists differ: [] != ['private archive']"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_archive_files",
@@ -11390,7 +11780,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Archive.test_archived_checks",
+     "i2/tests/entry/test_budget.py:241",
+     "Lists differ: [] != ['private archive']"
+    ]
+   ]
   },
   {
    "id": "w8bp_usage_flag",
@@ -11416,7 +11812,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_native_usage",
+     "i2/tests/entry/test_budget.py:655",
+     "False != True : a role above half its share was not flagged"
+    ]
+   ]
   },
   {
    "id": "w8bp_usage_allocated",
@@ -11442,7 +11844,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_native_usage",
+     "i2/tests/entry/test_budget.py:654",
+     "{'media_B': 4194304, 'native_B': 1048577, 'over': False} != {'media_B': 4194304, 'native_B': 1052672, 'over': False}"
+    ]
+   ]
   },
   {
    "id": "w8bp_usage_share",
@@ -11468,7 +11876,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_native_usage",
+     "i2/tests/entry/test_budget.py:654",
+     "{'media_B': 1048576, 'native_B': 1052672, 'over': True} != {'media_B': 4194304, 'native_B': 1052672, 'over': False}"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_required",
@@ -11494,7 +11908,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_other_rows",
@@ -11520,7 +11940,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:701",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_role_flag",
@@ -11546,7 +11972,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_row_flag",
@@ -11572,7 +12004,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_keys",
@@ -11598,7 +12036,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_validate_storage",
@@ -11624,7 +12068,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_ledger_requires_record",
+     "i2/tests/entry/test_budget.py:669",
+     "ValueError not raised by settle"
+    ]
+   ]
   },
   {
    "id": "w8bp_decision_order",
@@ -11650,7 +12100,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_decision_needs_rows",
+     "i2/tests/entry/test_budget.py:753",
+     "ValueError not raised by storage_decision"
+    ]
+   ]
   },
   {
    "id": "w8bp_decision_kept",
@@ -11676,7 +12132,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_over_half",
+     "i2/tests/entry/test_budget.py:731",
+     "Lists differ: ['row 11 native bytes above half of the media share'] != []"
+    ]
+   ]
   },
   {
    "id": "w8bp_decision_spend",
@@ -11702,7 +12164,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_over_half",
+     "i2/tests/entry/test_budget.py:732",
+     "False is not true"
+    ]
+   ]
   },
   {
    "id": "w8bp_open_decision",
@@ -11728,7 +12196,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_over_half",
+     "i2/tests/entry/test_budget.py:731",
+     "Lists differ: ['row 11 native bytes above half of the media share'] != []"
+    ]
+   ]
   },
   {
    "id": "w8bp_open_over",
@@ -11754,7 +12228,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_over_half",
+     "i2/tests/entry/test_budget.py:727",
+     "Lists differ: [] != ['row 11 native bytes above half of the media share']"
+    ]
+   ]
   },
   {
    "id": "w8bp_open_unchecked",
@@ -11780,7 +12260,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_unchecked",
+     "i2/tests/entry/test_budget.py:739",
+     "Lists differ: [] != ['row 9 storage unchecked', 'row 10 storag[64 chars]ked']"
+    ]
+   ]
   },
   {
    "id": "w8bp_check_require",
@@ -11806,7 +12292,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_over_half",
+     "i2/tests/entry/test_budget.py:728",
+     "ValueError not raised by storage_check"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_usage",
@@ -11832,7 +12324,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
+     "i2/tests/entry/test_budget.py:902",
+     "{'over': False, 'roles': {'relay': {'media_[275 chars]se}}} != {'roles': {'relay': {'media_B': 2097152, 'n[275 chars]alse}"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_unread",
@@ -11858,7 +12356,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_storage_usage",
+     "i2/tests/entry/test_budget.py:676",
+     "Tuples differ: (None, False) != (None, True)"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_rows",
@@ -11884,7 +12388,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_storage_usage",
+     "i2/tests/entry/test_budget.py:686",
+     "Tuples differ: ({'roles': {'relay': {'media_B': 2097152, [285 chars]alse) != (None, False)"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_hold",
@@ -11910,7 +12420,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
+     "i2/tests/entry/test_budget.py:926",
+     "Tuples differ: (0, [(3, 'yes', 'pending')]) != (0, [(3, 'yes', 'hold')])"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_bindings",
@@ -11936,7 +12452,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.RunnerBindings.test_unusable_bindings_refuse",
+     "i2/tests/entry/test_budget.py:637",
+     "Tuples differ: (None, False) != (('Refused', 'participant bindings'), True)"
+    ]
+   ]
   },
   {
    "id": "w8bp_runner_roleset",
@@ -11962,7 +12484,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_storage_usage",
+     "i2/tests/entry/test_budget.py:676",
+     "Tuples differ: ({'roles': {}, 'over': False}, False) != (None, True)"
+    ]
+   ]
   },
   {
    "id": "w8bp_record_roleset",
@@ -11988,7 +12516,18 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ],
+    [
+     "i2.tests.entry.test_budget.Usage.test_record_shape",
+     "i2/tests/entry/test_budget.py:698",
+     "ValueError not raised by check_storage"
+    ]
+   ]
   },
   {
    "id": "w8bp_audit_reserved",
@@ -12014,7 +12553,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Reconstructed.test_missing_reservation",
+     "i2/tests/entry/test_budget.py:604",
+     "Tuples differ: ([], []) != (['v2'], [])"
+    ]
+   ]
   },
   {
    "id": "w8bp_series_gate",
@@ -12040,7 +12585,13 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": []
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Gate.test_series_refuses_before_spend",
+     "i2/tests/entry/test_budget.py:773",
+     "Tuples differ: (True, 1, False) != (False, 0, True)"
+    ]
+   ]
   },
   {
    "id": "w8_rs_ready_deadline",
