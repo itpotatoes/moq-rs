@@ -177,3 +177,7 @@ fn w8_a01_both_orders(){
         super::golden(if first{"post.decision"}else{"pre.decision"},&bytes);
     }
 }
+
+#[cfg(test)]
+#[path="decision_checks.rs"]
+mod contract;
