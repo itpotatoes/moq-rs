@@ -70,26 +70,33 @@ def register(slot, time, scheduled):
                         if level in edges:
                             continue
                         target(level, viewer, h)
-                        combined = f"panel.all.{window}.{h}.{family}"
-                        edges[level].add(target(combined, h=h))
+                        # W7 levels(): individual, speed, pooled and extremal
+                        # groups retain separate pair and summary dependencies.
                         if slot.fixture != c.Fixture.COMPARISON:
+                            edges[level].add(target(f"panel.all.{window}.{h}.{family}", h=h))
                             continue
-                        cell, = [name for name, pair in CELLS.items() if pair == (slot.profile, slot.speed)]
-                        for arms in CONTRASTS:
-                            if slot.arm not in arms or (cell == "A" and c.Arm.BLIND in arms):
+                        extra = "aggregate" if family in ("down", "reverse") else "minimum"
+                        for panel in (f"v{viewer}", "slow" if viewer == 0 else "fast", "all", "maximum", extra):
+                            combined = f"panel.{panel}.{window}.{h}.{family}"
+                            edges[level].add(target(combined, h=h))
+                            if combined in edges:
                                 continue
-                            left, right = arms
-                            tail = f"{left.value}.{right.value}.{window}.{h}.{family}"
-                            block = target(f"pair.{slot.block}.{cell}.{tail}", h=h)
-                            edges[combined].add(block)
-                            edges[block].add(target(f"summary.{cell}.{tail}", h=h))
-                            if window == "middle":
-                                for contrast, include in (("B-A", c.Arm.BLIND not in arms),
-                                                          ("C-B", arms in CADENCE)):
-                                    if include and cell in contrast.split("-"):
-                                        pair = target(f"interaction.{slot.block}.{contrast}.{tail}", h=h)
-                                        edges[block].add(pair)
-                                        edges[pair].add(target(f"summary.{contrast}.{tail}", h=h))
+                            cell, = [name for name, pair in CELLS.items() if pair == (slot.profile, slot.speed)]
+                            for arms in CONTRASTS:
+                                if slot.arm not in arms or (cell == "A" and c.Arm.BLIND in arms):
+                                    continue
+                                left, right = arms
+                                tail = f"{left.value}.{right.value}.{window}.{h}.{family}.{panel}"
+                                block = target(f"pair.{slot.block}.{cell}.{tail}", h=h)
+                                edges[combined].add(block)
+                                edges[block].add(target(f"summary.{cell}.{tail}", h=h))
+                                if window == "middle":
+                                    for contrast, include in (("B-A", c.Arm.BLIND not in arms),
+                                                              ("C-B", arms in CADENCE)):
+                                        if include and cell in contrast.split("-"):
+                                            pair = target(f"interaction.{slot.block}.{contrast}.{tail}", h=h)
+                                            edges[block].add(pair)
+                                            edges[pair].add(target(f"summary.{contrast}.{tail}", h=h))
     return Graph(objects, aggregates, {k: tuple(sorted(v)) for k, v in sorted(edges.items())})
 
 

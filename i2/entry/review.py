@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field, replace
 import os
 from pathlib import Path
 
-from i1.common import decode, digest, encode, now, require
+from i1.common import decode, digest, encode, g, now, require
 from i1.launch import immutable, load as control, sync
 from i2 import integration, plan, schema as c
 from i2.analysis.adapter import Projection
@@ -166,6 +166,8 @@ def service_references(trace):
     for ref, event in trace.by_ref.items():
         value = event.record
         if (isinstance(value, c.ReportFailure)
+                or isinstance(value, c.ReportCommit) and value.index+3 < trace.spec.pictures
+                and value.order.at_us > trace.time.t0_us+g(value.index+3)
                 or isinstance(value, c.Control) and value.action == "error" and value.stage == "decode"
                 or isinstance(value, c.Intent) and value.version.basis == "actual"
                 and value.reason in ("missing", "stale", "first_base")
@@ -176,6 +178,13 @@ def service_references(trace):
                 or isinstance(value, c.Poll) and value.result in ("cancelled", "reset")
                 or isinstance(value, c.Datagram) and value.action == "drop"):
             yield ref
+
+
+def transport_outcome(log, grid):
+    """Use verified credit waits and QUIC packet/byte losses, including recovered losses."""
+    return not grid["missing"] and (
+        any(tag == 5 and mask & 3 for _, _, tag, _, _, _, mask, _ in log.rows)
+        or any(r.delta[11] or r.delta[12] for r in log.readings))
 
 
 def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpoints, *, epoch=None):
@@ -257,9 +266,7 @@ def verify(path, root, attempt, facts, entry_sha, authorization, evidence, endpo
     service = any(x[2] == "service" for x in audit.issues.rows)
     service_refs = list(service_references(trace))
     for log, _, grid, _ in cap.meters.values():
-        # The validated tag-5 transport stream marks connection and stream
-        # credit denials. An unverified grid cannot explain a service gap.
-        if not grid["missing"] and any(tag == 5 and mask & 3 for _, _, tag, _, _, _, mask, _ in log.rows):
+        if transport_outcome(log, grid):
             service_refs.extend(proof("transport"))
             break
     if service or service_refs:

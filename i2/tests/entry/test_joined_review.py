@@ -255,3 +255,45 @@ class Joined(TestCase):
         self.assertEqual((gap["attempt"], gap["entry"]), (self.att.as_dict(), "a"*64))
         self.assertIn("w8.entry.seal", gap["reason"])
         self.assertFalse((self.path/review.FILE).exists())
+
+    def test_ordinary_late_report(self):
+        # W5 Decisions.delays uses g(j+3), including ties, and excludes the tail.
+        from i1.common import g
+        at = 10**11
+        addr = c.Ref("relay", 4)
+        trace = SimpleNamespace(time=SimpleNamespace(t0_us=at), spec=SimpleNamespace(pictures=420))
+        for index, slip, late in ((416, 0, False), (416, 1, True), (417, 1, False)):
+            order = c.Order(at+g(index+3)+slip, 1, "relay")
+            row = c.ReportCommit(0, index, 7, c.Ref("v0",1), c.Ref("relay",2), c.Ref("relay",3), order, None)
+            trace.by_ref = {addr: SimpleNamespace(record=row)}
+            self.assertEqual(list(review.service_references(trace)), [addr] if late else [])
+
+    def test_ordinary_loss(self):
+        # MeterLog.commit decoded 16-counter deltas from wiring/meter.rs::emit_sample.
+        for packets, size, credit, missing, expected in (
+                (1, 1280, 0, False, True), (0, 0, 1, False, True), (0, 0, 2, False, True),
+                (0, 0, 0, False, False), (1, 1280, 0, True, False)):
+            delta = [0]*16
+            delta[11:13] = packets, size
+            if credit:
+                delta[credit-1] = delta[6] = 1
+            rows = [(1,1,5,0,0,0,credit,65536)] if credit else []
+            meter = SimpleNamespace(rows=rows, readings=[SimpleNamespace(delta=delta)])
+            self.assertEqual(review.transport_outcome(meter, {"missing":{1} if missing else set()}), expected)
+
+    def test_paired_viewers(self):
+        from i2.entry.dependencies import register
+        from i2.tests.replay.support import Events
+        from i2.validity import closure
+        event = Events(c.Arm.L1)
+        for viewer in range(3):
+            key = c.OpportunityKey(event.slot, viewer, "tick", 3*90)
+            scheduled = SimpleNamespace(rows=[SimpleNamespace(record=SimpleNamespace(
+                schedule=SimpleNamespace(key=key)))])
+            graph = register(event.attempt.slot, event.time, scheduled)
+            downstream = closure(graph.objects[key, "D"].dependents, graph.edges)
+            for prefix in ("pair.3.C.", "interaction.3.C-B.", "summary.C.", "summary.C-B."):
+                groups = {item.rsplit(".",1)[-1] for item in downstream
+                          if item.startswith(prefix) and ".middle.D.pictures." in item}
+                self.assertEqual(groups, {"all", "minimum", "maximum", f"v{viewer}",
+                                          "slow" if viewer == 0 else "fast"})
