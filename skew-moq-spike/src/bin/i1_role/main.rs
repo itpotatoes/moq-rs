@@ -305,7 +305,7 @@ async fn withheld(dir:&Path,run:&str,sink:&Sink){
 fn main()->Result<()>{
     let start=now();
     let args:Vec<_>=std::env::args().collect();
-    if args.get(1).is_some_and(|a|a=="--i2"){return release::role_entry(&args,start,now,i2_glue::Wired::bind);}
+    if let Some(i2)=i2_glue::route(&args,start){return i2;}
     ensure!(args.len()==6,"usage: i1_role ROLE PROJECTION_FD SHA256 TLS_FD WATCHDOG_US");
     let role= ["shared","relay","v0","v1","v2"].into_iter().find(|s|*s==args[1]).context("role")?;
     let deadline=args[5].parse::<u64>()?;
@@ -425,6 +425,12 @@ mod i2_glue {
             self.stop.store(true,std::sync::atomic::Ordering::Release);
             if let Some(t)=self.thread.take(){let _=t.join();}
         }
+    }
+
+    /// The `--i2` entry: the release driver over the W2 role owner. `None`
+    /// keeps the I1 command.
+    pub(crate) fn route(args:&[String],start:u64)->Option<Result<()>>{
+        args.get(1).is_some_and(|a|a=="--i2").then(||release::role_entry(args,start,now,Wired::bind))
     }
 
     /// What the stages need from the W2 role owner. `Role` is the production
@@ -622,7 +628,7 @@ mod i2_glue {
             if let Some(runtime)=self.runtime.take(){
                 {let _guard=runtime.enter();drop(endpoint);}
                 // Join the runtime before any quiescence or disposal record.
-                runtime.shutdown_timeout(Duration::from_secs(2));
+                runtime.shutdown_timeout(Duration::from_millis(500));
             }
             if let Some(owned)=owned{
                 let sink=self.journal.as_ref().map(|j|j.sink());
@@ -708,6 +714,15 @@ mod i2_glue {
             let gauge=fs::read(d.join("relay.gauge")).unwrap();
             std::thread::sleep(Duration::from_millis(150));
             assert_eq!(fs::read(d.join("relay.gauge")).unwrap(),gauge,"gauge stopped with the binding");
+        }
+
+        /// `--i2` routes to the release driver (which refuses this descriptor
+        /// before any watchdog or side effect); the I1 command keeps its path.
+        #[test]
+        fn entry_routing(){
+            let routed=route(&["i1_role".into(),"--i2".into(),"v0".into()],now());
+            assert!(matches!(routed,Some(Err(_))),"--i2 not routed to the release driver");
+            assert!(route(&["i1_role".into(),"v0".into(),"5".into()],now()).is_none(),"I1 command routed to I2");
         }
 
         /// F7: only a positively identified cause is ordinary.

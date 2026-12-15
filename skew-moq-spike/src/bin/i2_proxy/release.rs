@@ -388,12 +388,15 @@ mod tests {
     /// It publishes when the proxy is ready, and ends both senders once its
     /// clock passes `ends`.
     struct Memory {
-        dir: PathBuf, ends: u64, publish: bool, inputs: Vec<(u64, usize)>, sends: Vec<(u64, bool, bool)>,
+        dir: PathBuf, ends: u64, publish: bool, inputs: Vec<(u64, usize)>, sends: Sends,
         revoke_at: Option<u64>, withhold_on_input: bool,
     }
+    /// Recorded sends: (clock, proxy.closed present, proxy.revoked present). Shared,
+    /// so a test asserts on them even when `forward` fails.
+    type Sends = std::rc::Rc<std::cell::RefCell<Vec<(u64, bool, bool)>>>;
     impl Memory {
         fn new(dir: &Path, ends: u64) -> Self {
-            Self { dir: dir.into(), ends, publish: true, inputs: vec![], sends: vec![], revoke_at: None, withhold_on_input: false }
+            Self { dir: dir.into(), ends, publish: true, inputs: vec![], sends: Sends::default(), revoke_at: None, withhold_on_input: false }
         }
     }
     impl Port for Memory {
@@ -422,7 +425,7 @@ mod tests {
             Ok(Read::Empty)
         }
         fn send(&mut self, _: usize, data: &[u8]) -> Result<usize> {
-            self.sends.push((clock(), self.dir.join("proxy.closed").exists(), self.dir.join("proxy.revoked").exists()));
+            self.sends.borrow_mut().push((clock(), self.dir.join("proxy.closed").exists(), self.dir.join("proxy.revoked").exists()));
             Ok(data.len())
         }
         fn poll(&mut self, request: u64) -> Result<(u64, u64, u64, crate::link::Wake)> {
@@ -456,6 +459,9 @@ mod tests {
         assert_eq!(qualified(&handoff("Step"), &plan).unwrap(), generation(&handoff("Step")));
         assert!(qualified(&minimal("Step"), &plan).is_err(), "profile label alone");
         assert!(qualified(&handoff("Ample"), &plan).is_err(), "another profile");
+        let mut doc: serde_json::Value = serde_json::from_slice(&handoff("Step")).unwrap();
+        doc["event"]["profile"] = json!("Ample");
+        assert!(qualified(&encode(&doc).unwrap(), &plan).is_err(), "event of another profile");
         assert!(qualified(&[handoff("Step").as_slice(), b" "].concat(), &plan).is_err(), "noncanonical");
         let mut doc: serde_json::Value = serde_json::from_slice(&handoff("Step")).unwrap();
         doc["service"]["initial_bps"] = json!(1);
@@ -478,7 +484,8 @@ mod tests {
         assert!(!d.join("proxy.ready").exists() && !d.join("proxy").exists() && !d.join("link.ready").exists());
         let raw = handoff("Step");
         set(T0 - 2_500_000);
-        forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, Memory::new(&d, T0 + 1_000_000), &raw, (5, 7), 0xb2).unwrap();
+        let r = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, Memory::new(&d, T0 + 1_000_000), &raw, (5, 7), 0xb2);
+        assert!(r.is_ok(), "proxy ready without a session grant, then forwarding to both senders' end: {:?}", r.err());
         let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.ready")).unwrap()).unwrap();
         assert_eq!(doc["generations"]["qualified"], qualified(&raw, &plan).unwrap());
         assert_eq!((doc["generations"]["armed"].as_u64(), doc["generations"]["resource"].as_u64(), doc["grants"].as_array().map(|a| a.len())),
@@ -502,9 +509,11 @@ mod tests {
         let mut io = Memory::new(&d, T0 + 100_000);
         // Setup service before the release, then one downstream and one upstream datagram after t0.
         io.inputs = vec![(T0 - 2_400_000, 0), (T0 + 10_000, 0), (T0 + 20_000, 1)];
-        let io = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
-        let media = io.sends.iter().filter(|s| s.0 >= T0).count() as u64;
-        assert_eq!((io.sends.len(), media), (3, 2));
+        let sends = io.sends.clone();
+        forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
+        let sends = sends.borrow();
+        let media = sends.iter().filter(|s| s.0 >= T0).count() as u64;
+        assert_eq!((sends.len(), media), (3, 2));
         let end: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.end")).unwrap()).unwrap();
         assert_eq!(end["generated"].as_u64(), Some(media), "media sends only");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
@@ -524,8 +533,10 @@ mod tests {
             io.withhold_on_input = !early;
             if early { withhold(&d, T0 - 2_500_000); }
             io.inputs = vec![(T0 - 2_490_000, 0), (T0 - 2_489_000, 1)];
-            let io = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
-            assert!(io.sends.is_empty(), "sent after the withholding (early {early}): {:?}", io.sends);
+            let sends = io.sends.clone();
+            let r = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2);
+            assert!(sends.borrow().is_empty(), "sent after the withholding (early {early}): {:?}", sends.borrow());
+            r.unwrap();
             let closed: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.closed")).unwrap()).unwrap();
             assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")));
             assert!(!d.join("proxy.observed").exists() && !d.join("proxy.end").exists());
@@ -543,10 +554,12 @@ mod tests {
         let mut io = Memory::new(&d, T0 + 1_000_000);
         io.revoke_at = Some(T0 + 5_000);
         io.inputs = vec![(T0 + 1_000, 0), (T0 + 6_000, 0), (T0 + 7_000, 1)];
-        let io = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
-        assert!(io.sends.iter().all(|s| !s.2), "sent after the revocation: {:?}", io.sends);
+        let sends = io.sends.clone();
+        let r = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2);
+        assert!(sends.borrow().iter().all(|s| !s.2), "sent after the revocation: {:?}", sends.borrow());
+        r.unwrap();
         let end: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.end")).unwrap()).unwrap();
-        assert_eq!(end["generated"].as_u64(), Some(io.sends.len() as u64));
+        assert_eq!(end["generated"].as_u64(), Some(sends.borrow().len() as u64));
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 
@@ -559,7 +572,9 @@ mod tests {
         let plan = Plan::new(Profile::Ample, Stage::Media, T0);
         let mut io = Memory::new(&d, u64::MAX);
         io.inputs = vec![(T0 - 2_490_000, 0)];
+        let sends = io.sends.clone();
         let r = forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (0, 7), 0xb2);
+        assert!(sends.borrow().is_empty(), "forwarded after a ready defect");
         assert!(r.is_err() && !d.join("proxy.ready").exists() && !d.join("proxy.closed").exists());
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
         // Late but sound: setup service until the withholding, then a zero seal.
@@ -586,6 +601,7 @@ mod tests {
         let mut io = Memory::new(&d, u64::MAX);
         io.publish = false;
         forward(participant(&d, "proxy"), &plan, T0 + 21_000_000, io, &handoff("Ample"), (5, 7), 0xb2).unwrap();
+        assert!(d.join("proxy.closed").exists(), "proxy zero-production seal on a withholding");
         let closed: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.closed")).unwrap()).unwrap();
         assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")));
         assert!(!d.join("proxy.observed").exists() && !d.join("proxy.end").exists());
@@ -600,7 +616,8 @@ mod tests {
         set(T0 - 2_500_000);
         let plan = Plan::new(Profile::Ample, Stage::Media, T0);
         let in_use = |_: &Plan| -> Result<Socket> { Err(std::io::Error::from(std::io::ErrorKind::AddrInUse).into()) };
-        serve(participant(&d, "proxy"), &plan, &descriptor(), &handoff("Ample"), in_use).unwrap();
+        let r = serve(participant(&d, "proxy"), &plan, &descriptor(), &handoff("Ample"), in_use);
+        assert!(r.is_ok() && d.join("proxy.closed").exists(), "planned port in use not sealed as bind: {r:?}");
         let closed: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.closed")).unwrap()).unwrap();
         assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("bind")));
         assert!(!d.join("proxy").exists() && !d.join("proxy.ready").exists());

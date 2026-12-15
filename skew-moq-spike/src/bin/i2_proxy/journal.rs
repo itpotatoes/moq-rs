@@ -177,7 +177,8 @@ mod tests {
         let mut f = BufWriter::new(File::open(d.join("proxy/proxy.0000")).unwrap());
         f.write_all(&buf.unwrap()).unwrap();
         w.file = Some(f);
-        assert!(w.seal(&j, 4, 11).is_err());
+        assert!(w.seal(&j, 4, 11).is_err(), "a failed final flush sealed as intact");
+        assert!(d.join("proxy.loss").exists(), "no loss seal after a failed final flush");
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.loss")).unwrap()).unwrap();
         assert_eq!(v, serde_json::json!(["mv.i2.loss.1", "0000000000000004", "proxy", 11, [0, 1], [0, 0], 1, 1]));
         std::fs::remove_dir_all(&d).unwrap();

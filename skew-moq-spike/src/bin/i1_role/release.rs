@@ -559,7 +559,11 @@ mod tests {
         let Poll::Released(grant) = v0.poll().unwrap() else { panic!("release") };
         assert_eq!(grant.release(), id);
         assert!(!grant.due(T0 - 1) && grant.due(T0));
+        let live = || Ok((BTreeMap::from([("clock".to_string(), 1u64)]), vec![GRANT]));
+        assert!(v0.start(&grant, live).is_err(), "production start before t0");
         assert!(v0.close_generator("withheld").is_err());
+        set(T0);
+        assert_eq!(v0.start(&grant, live).unwrap(), Start::Go);
         v0.end(&grant, 0, None).unwrap();
         let seen = std::fs::read(d.join("v0.observed")).unwrap();
         assert_eq!(seen, encode(&json!({"at": T0 - 250_000, "release": id})).unwrap());
@@ -631,7 +635,7 @@ mod tests {
     /// publication and a consistent terminal state.
     #[test]
     fn poll_requires_local_ready() {
-        for which in ["fresh_instance", "empty", "no_staged", "different_inode", "closed", "withheld", "both_after_poll", "control"] {
+        for which in ["fresh_instance", "empty", "replaced", "no_staged", "different_inode", "closed", "withheld", "both_after_poll", "control"] {
             set(T0 - 3_000_000);
             let d = dir();
             let mut p = participant(&d, "v0");
@@ -642,6 +646,13 @@ mod tests {
                 participant(&d, "relay").ready(&g, &[GRANT]).unwrap().unwrap();
                 p.ready(&g, &[GRANT]).unwrap().unwrap();
                 if which == "fresh_instance" { p = participant(&d, "v0"); }
+                if which == "replaced" {
+                    // Another document under this role's name: not the ready it wrote.
+                    let mut doc: Value = serde_json::from_slice(&std::fs::read(d.join("v0.ready")).unwrap()).unwrap();
+                    doc["generations"]["0/session"] = json!(8);
+                    std::fs::remove_file(d.join("v0.ready")).unwrap();
+                    std::fs::write(d.join("v0.ready"), encode(&doc).unwrap()).unwrap();
+                }
             }
             if which == "closed" { p.close_generator("setup").unwrap(); }
             if which == "withheld" { withhold(&d, clock()); }
@@ -751,7 +762,7 @@ mod tests {
         let _serial = serial();
         // Released: setup, arm, readback, ready, observe, generation only when due and live, end, finish.
         let (r, calls, d) = driven(Fake::default(), true, T0 - 3_000_000);
-        r.unwrap();
+        assert!(r.is_ok(), "released run: {r:?}");
         let id = load(&d.join("release.json"))["id"].as_str().unwrap().to_string();
         assert_eq!(calls, vec!["setup".to_string(), "arm".into(), "readback".into(), "readback".into(),
             format!("produce {}", &id[..8]), "finish true".into()]);
@@ -765,6 +776,7 @@ mod tests {
         let (r, calls, d) = driven(Fake::default(), false, T0 - 3_000_000);
         r.unwrap();
         assert_eq!(calls, ["setup", "arm", "readback", "finish false"]);
+        assert!(d.join("v0.closed").exists(), "zero-production seal on a withholding");
         let closed = load(&d.join("v0.closed"));
         assert_eq!((closed["generated"].as_u64(), closed["cause"].as_str()), (Some(0), Some("withheld")));
         assert!(!d.join("v0.observed").exists() && !d.join("v0.end").exists());
@@ -776,6 +788,13 @@ mod tests {
         assert_eq!(calls, ["setup", "finish false"]);
         assert_eq!(load(&d.join("v0.closed"))["cause"], "handshake");
         assert!(!d.join("v0.ready").exists());
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
+
+        // A setup defect is unsealed.
+        let (r, calls, d) = driven(Fake { setup: Some(None), ..Fake::default() }, false, T0 - 3_000_000);
+        assert!(r.is_err());
+        assert_eq!(calls, ["setup", "finish false"]);
+        assert!(!d.join("v0.closed").exists(), "defect sealed as an ordinary cause");
         std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
 
         // A defect (no readback) is unsealed and never ready.
@@ -845,6 +864,7 @@ mod tests {
         let d = dir();
         let (mut p, mut s) = check(&d, "finish_fails");
         let r = run(&mut p, &mut s);
+        assert!(r.is_err(), "ordinary refusal with a failed finish returned success");
         let text = format!("{:#}", r.as_ref().unwrap_err());
         assert!(text.contains("synthetic finish failure") && text.contains("ordinary bind"), "both errors: {text}");
         assert!(!d.join("v0.closed").exists(), "ordinary seal after a failed finish");
@@ -868,9 +888,9 @@ mod tests {
                 withhold(&d, aclock());
                 std::fs::create_dir(d.join("v0.closed")).unwrap();
             }
-            let r = run(&mut p, &mut s);
-            assert!(r.is_err(), "{which}");
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut p, &mut s)));
             assert_eq!(s.finished, 1, "finish once after {which}");
+            assert!(matches!(r, Ok(Err(_))), "{which}: an error, not a panic or success");
             assert_eq!(s.produced, 0);
         }
     }
@@ -899,7 +919,7 @@ mod tests {
     #[test]
     fn production_start_recheck() {
         let _serial = serial();
-        for which in ["control", "post_revoke", "generation_change", "withhold_after_observe", "end_error"] {
+        for which in ["control", "post_revoke", "foreign_revoke", "generation_change", "withhold_after_observe", "end_error"] {
             let d = dir();
             let (mut p, mut s) = check(&d, which);
             set(T0 - 3_000_000);
@@ -917,6 +937,11 @@ mod tests {
                 if which == "post_revoke" {
                     link.revoke("end");
                     assert_eq!(load(&q.join("v0.revoked"))["post"], true);
+                }
+                if which == "foreign_revoke" {
+                    // A revocation record naming a generation this role never readied.
+                    let doc = json!({"at": aclock(), "binding": "0/session", "generation": 9, "post": true});
+                    std::fs::write(q.join("v0.revoked"), encode(&doc).unwrap()).unwrap();
                 }
                 if which == "withhold_after_observe" { withhold(&q, aclock()); }
                 aset(T0);

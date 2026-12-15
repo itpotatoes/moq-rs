@@ -522,7 +522,7 @@ impl Role {
         let mut armed=None;
         for leg in &self.legs{
             let l=&leg.link;
-            let (role,key,generation)=l.release_readback().map_err(|e|if l.live(){defect(anyhow!(e))}else{Unready::Unlive(anyhow!(e))})?;
+            let (role,key,generation)=l.release_readback().map_err(|e|defect(anyhow!(e)))?;
             let session=l.viewer.map_or("upload".to_string(),|v|format!("{v}/session"));
             if role!=self.role || key!=session || !(1..1<<63).contains(&generation){
                 return Err(defect(anyhow!("binding identity {role} {key}")));
