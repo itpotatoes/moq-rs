@@ -90,13 +90,13 @@ class Recorder(TestCase):
                        for v in range(3)}
             rows = replay.recommend(EntryFacts("yes"), targets, role="audit")
             self.assertEqual([x.verdict for x in rows.values()], ["UNKNOWN","UNKNOWN","UNKNOWN"])
+            self.assertTrue(engineering_hold(replay, rows, "audit"))
             self.assertTrue(all(x.next_action == "stop" for x in rows.values()))
             for bad in [dict(lost=1), dict(first_loss=[2,101,"v1","reservation"]),
                         dict(first_loss=[1,101,"v1","queue"]), dict(status="closed"),
                         dict(drained_B=1), dict(earliest_loss_us=102)]:
                 with self.assertRaises(ValueError):
                     run(**bad)
-
             raw = encode([dict(s, lost=1), digest(encode(dict(s, lost=1)))])
             (root/"seal").write_bytes(raw)
             with self.assertRaisesRegex(ValueError, "native loss"):
@@ -158,3 +158,25 @@ class Recorder(TestCase):
         for change in (dict(cursor=1<<32), dict(read=1), dict(extra=1)):
             packed, raw = price(**change)
             self.assertEqual(packed, raw)
+
+
+# The registered recorder-loss predicate: W5 integration family, recorder_loss
+# witness (i2/replay/loss.py, i2/validity WITNESSES["integration"]).
+RECORDER_LOSS = ("w5_integration", "integration", "recorder_loss")
+
+
+def engineering_hold(replay, rows, role):
+    """Q14 (iii) and spec §7.1: a recorder loss holds adoption as its own check.
+
+    True if one unresolved engineering-acceptance check with a slot-wide scope
+    is the recorder-loss predicate itself, carries the evidence of every loss,
+    and every disposition cites it. An unrelated engineering hold (pressure,
+    exercise, another integration witness) does not stand in for it. How a
+    disposition spells its diagnostic gaps is not part of the requirement.
+    """
+    lost = {loss.evidence for loss in replay.losses}
+    return any(x.check_class == c.CheckClass.ENGINEERING and x.status not in ("verified", "NA")
+               and (x.hook_id, x.input_or_action, x.witness) == RECORDER_LOSS
+               and x.scope.shared and lost <= set(x.evidence)
+               and all(c.Ref(role, n) in row.checks for row in rows.values())
+               for n, x in enumerate(replay.checks, 1))

@@ -167,7 +167,7 @@ class State:
                   (outcome.protocol_terminal is None or outcome.protocol_terminal not in d.checks))
               or (outcome.actual_media_us and
                   outcome.finished_us < p.launch_us + MEDIA_START_US + outcome.actual_media_us)
-              or (outcome.zero_production and (outcome.actual_media_us or d.verdict == "CLEAN"))):
+              or (outcome.zero_production and (outcome.actual_media_us or d.verdict == "CLEAN" or d.l1 == "valid"))):
             self.stopped = "inconsistent_release"
         elif (d.next_action == "advance" and d.verdict in ("CLEAN", "OUTCOME", "UNKNOWN")
               and d.worst_attempt == d.verdict

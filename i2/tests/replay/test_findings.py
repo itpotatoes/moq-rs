@@ -192,10 +192,10 @@ class Findings(unittest.TestCase):
 
     def test_writer(self):
         for case in ("reset", "duplicate_sample", "reset_clipped"):
-            out, row = scenario(case)
-            self.assertFalse(out.pressure[2]["exercise"], case)
-            self.assertNotIn("M6", row.completed_exercises)
-            self.assertEqual(row.next_action, "stop")
+            out, row = scenario(case); second = out.pressure[2]  # resets: no report wait in [2,3); duplicate: < 100 valid slots
+            self.assertFalse((second["transport"] or second["positive"] >= 100) if case == "duplicate_sample" else bool(second["witnesses"].get("report")), case)
+            self.assertFalse(second["exercise"], case); self.assertEqual(any(o is not None and o[0] < o[1] for _, _, o in second["witnesses"].get("report", ())), case == "duplicate_sample", case)  # live report writer: positive overlap of [2,3) apart from saturation
+            self.assertNotIn("M6", row.completed_exercises); self.assertEqual(row.next_action, "stop")
             self.assertEqual(any(x.witness == "writer_lifetime" for x in out.checks), case == "reset")
 
     def test_lags(self):

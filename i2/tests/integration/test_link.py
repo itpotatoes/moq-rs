@@ -16,6 +16,7 @@ class Bridge(TestCase):
     def test_caps(self):
         self.assertEqual((Caps(), Remaining().bound(Caps())), (Caps(320<<20, 1536<<20, 512<<20, 256<<20), 374064807936))
         self.assertRaises(ValueError, Caps, setup=335544321)
+        for over in (dict(media=1610612737), dict(suite=536870913), dict(common=268435457)): self.assertRaises(ValueError, Caps, **over)
 
     def test_carrier(self):
         sockets, cuts = self.carriers()
