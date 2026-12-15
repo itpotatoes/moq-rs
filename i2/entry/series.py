@@ -177,6 +177,11 @@ class Runner:
             require(reserved.pending == permission and remaining(reserved) == rest, "reservation drift")
             require(readiness.adopted(self.root, self.series.stable_id) == frozen, "freeze drift")
             readiness.storage_check(self.root, self.series.stable_id)
+            from . import history
+            ladder = readiness.Ladder(self.root, self.series.stable_id)
+            require(permission.run not in ladder.ledger().runs and not any(
+                row.get("review") == permission.review_sha256 for row in ladder.records()), "reused identity")
+            history.comparison(self.root, self.series.stable_id, reserved, frozen, permission)
             require(self.common_used()+COMMON_TAIL <= self.caps.common, "common reservation")
 
             def commit(grant, at):

@@ -43,6 +43,12 @@ def rows(directory):
     return out
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Shares(unittest.TestCase):
     """RECORD 6 decision 2 (media share) and decision 1 (setup share)."""
     def test_no_margin(self):

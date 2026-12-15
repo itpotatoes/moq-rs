@@ -16,6 +16,12 @@ from i2.tests.link.fixtures import mock_platform
 from i2.validity import Audit, scope
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Withheld(tr.Base):
     guard, withheld, journal = tr.Audit.guard, tr.Audit.withheld, tr.Audit.journal
 

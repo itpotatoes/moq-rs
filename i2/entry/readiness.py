@@ -25,7 +25,7 @@ from i1.launch import exclusive, immutable, load
 from i2 import cursor, order, schema as c
 from i2.link import protocol as w6_protocol, suite as w6
 from i2.validity import EntryFacts
-from . import authority
+from . import authority, freeze, history
 
 S = c.Slot
 VERSION = "mv.i2.readiness.3"
@@ -112,7 +112,7 @@ class Ledger:
         self.carried, self.failures, self.deviations, self.refusals = [], [], [], []
         self.open = None
         self.runs = set()
-        self.adopted = None
+        self.inputs = self.adopted = None
         self.storage = []          # later student storage decisions (RECORD 6 decision 3)
 
     def begin_of(self, row, start):
@@ -120,6 +120,12 @@ class Ledger:
 
     def apply(self, r, vetoed=False):
         kind = r.get("kind")
+        if kind in ("review", "begin", "handoff", STORAGE):
+            if self.inputs is None:
+                require(kind == "review" and _hex(r.get("inputs")), "candidate inventory")
+                self.inputs = r["inputs"]
+            if kind != "begin":
+                require(r["inputs"] == (self.adopted or self.inputs), "series inputs")
         if kind == "begin":
             require(self.next() == ("start", r["row"], r["start"]), "out of order")
             check_begin(self, r)
@@ -266,6 +272,7 @@ def check_begin(ledger, r):
             and _hex(r["inputs"]) and type(r["at"]) is int and r["at"] >= 0, "begin record")
     if r["start"] > 1:
         require(r["inputs"] == ledger.begin_of(r["row"], 1)["inputs"], "retry inputs")
+    require(r["inputs"] == ledger.inputs, "series inputs")
     if r["row"] == 4:
         lifecycle = ledger.begins.get(3)
         require(bool(lifecycle), "lifecycle order")
@@ -465,7 +472,9 @@ class Ladder:
         self.path.mkdir(mode=0o700)
         with (self.path/"ledger").open("xb") as f:
             f.write(encode(dict(version=VERSION, series=self.series_id)))
+            f.flush()
             os.fsync(f.fileno())
+        cursor.initialize_heads(self.path/"ledger")
 
     def records(self):
         with (self.path/"ledger").open("rb") as f:
@@ -474,13 +483,17 @@ class Ladder:
             return [decode(line) for line in f]
 
     def _append(self, doc):
-        with (self.path/"ledger").open("ab") as f:
-            f.write(encode(doc))
-            f.flush()
-            os.fsync(f.fileno())
+        cursor.append_pair(self.path/"ledger", encode(doc))
 
     def ledger(self, rows=None):
-        return replay(self.records() if rows is None else rows, False)
+        path = self.path/"ledger"
+        rows = self.records() if rows is None else rows
+        lines = [encode(dict(version=VERSION, series=self.series_id)), *map(encode, rows)]
+        require(not path.is_symlink() and path.read_bytes() == b"".join(lines), "history divergence")
+        cursor.check_heads(path, lines)
+        state = replay(rows, False)
+        history.ladder(self, rows, state)
+        return state
 
     def state(self, rows=None):
         vetoed = bool(authority.vetoes(self.root))
@@ -501,10 +514,14 @@ class Ladder:
             doc = dict(kind="begin", row=row, start=start, run=run, authorization=authorization_sha256,
                        review="0"*64, inputs=inputs_sha256, at=clock())
             check_begin(ledger, doc)                    # refuses before the spend
-            a = authority.consume(self.root, authorization_sha256, action=action, target=f"row-{row}",
-                                  attempt=start, series_id=self.series_id, inputs_sha256=inputs_sha256)
-            doc["review"] = a.review_sha256
-            self._add(ledger, doc)
+            freeze.candidate(self.root, inputs_sha256)
+
+            def record(grant, at):
+                doc.update(review=grant.review_sha256, at=at)
+                self._add(ledger, doc)
+
+            authority.consume(self.root, authorization_sha256, action=action, target=f"row-{row}", clock=clock,
+                              attempt=start, series_id=self.series_id, inputs_sha256=inputs_sha256, intent=record)
             return doc
 
     def refused(self, row, start, reason, clock=now):
@@ -521,10 +538,23 @@ class Ladder:
         with exclusive(self.path/"ledger.lock", True):
             ledger = self.ledger()
             require(ledger.open == (row, start), "no open start")
-            self._add(ledger, dict(kind="result", row=row, start=start, **outcome, at=clock()))
+            retained = {}
+            if ROWS[row-1].kind == "media":
+                path = self.path/f"row-{row}"/outcome["run"]
+                for name in ("w8.entry.seal", "w4.settled", "guard.end", "archive.json"):
+                    if (path/name).is_file():
+                        retained[name] = digest((path/name).read_bytes())
+            self._add(ledger, dict(kind="result", row=row, start=start, retained=retained, **outcome, at=clock()))
             return ledger.state(bool(authority.vetoes(self.root)))
 
     def _review_spend(self, row, attempt, authorization_sha256, inputs_sha256, target=None):
+        ledger = self.ledger()
+        if target == ADOPTION or ledger.adopted:
+            require(ledger.adopted in (None, inputs_sha256), "adopted inputs")
+            freeze.same_execution(self.root, ledger.inputs, inputs_sha256)
+        else:
+            require(ledger.inputs in (None, inputs_sha256), "series inputs")
+            freeze.candidate(self.root, inputs_sha256)
         return authority.consume(self.root, authorization_sha256, action="readiness_review",
                                  target=target or f"row-{row}", attempt=attempt, series_id=self.series_id,
                                  inputs_sha256=inputs_sha256)
@@ -536,7 +566,7 @@ class Ladder:
             ledger = self.ledger()
             require(ROWS[row-1].kind == "offline" and ledger.next(bool(authority.vetoes(self.root)))
                     in (("review", row), ("wait", row)), "offline order")
-            doc = dict(kind="review", row=row, start=0, status=status, evidence_sha256=evidence_sha256,
+            doc = dict(kind="review", inputs=inputs_sha256, row=row, start=0, status=status, evidence_sha256=evidence_sha256,
                        pending=sorted(pending), carried=[], review="0"*64, authorization=authorization_sha256,
                        at=clock())
             check_review(ledger, dict(doc, review="0"*64))
@@ -575,7 +605,7 @@ class Ladder:
                 status, pending, carried = "pending", missing, []
             else:
                 status, pending, carried = "fail", [], []
-            doc = dict(kind="review", row=row, start=last["start"], run=last["run"], status=status,
+            doc = dict(kind="review", inputs=inputs_sha256, row=row, start=last["start"], run=last["run"], status=status,
                        evidence_sha256=last["evidence_sha256"], pending=pending, carried=carried,
                        review="0"*64, authorization=authorization_sha256, disposition=digest(d.dumps()),
                        verdict=d.verdict, next_action=d.next_action, permitted=d.permitted, at=clock())
@@ -672,7 +702,7 @@ class Ladder:
             a = self._review_spend(row, last["start"], authorization_sha256, inputs_sha256)
             doc = w6.handoff(g, last["signed"], a.review_sha256)
             sha = immutable(self.path/f"handoff-{spec.slot.profile}.json", doc)
-            self._add(ledger, dict(kind="handoff", row=row, profile=str(spec.slot.profile), review=a.review_sha256,
+            self._add(ledger, dict(kind="handoff", inputs=inputs_sha256, row=row, profile=str(spec.slot.profile), review=a.review_sha256,
                                    authorization=authorization_sha256, document=sha, at=clock()))
             return encode(doc)
 
@@ -726,6 +756,7 @@ def frozen_inventory(root, inputs_sha256):
     require(path.is_file() and not path.is_symlink(), "final freeze inventory absent")
     raw = path.read_bytes()
     require(digest(raw) == inputs_sha256, "freeze inventory does not match the inputs")
+    freeze.revalidate(path, inputs_sha256)
     return raw
 
 
@@ -743,6 +774,7 @@ def adopted(root, series_id):
     state = ladder.state()
     require(state["next"][0] == "adopted", "readiness not adopted")
     frozen_inventory(root, state["adopted"])
+    freeze.same_execution(root, ladder.ledger().inputs, state["adopted"])
     return state["adopted"]
 
 

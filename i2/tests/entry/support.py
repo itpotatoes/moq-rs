@@ -403,3 +403,16 @@ class Builder:
         (freeze/"inventory.json").write_bytes(b"{}\n")
         inputs = inputs or digest(b"{}\n")
         return self.ladder.adopt(self.grant("readiness_review", "adoption", 1, inputs), inputs, self.clock), inputs
+
+
+def synthetic_inventory():
+    """Replace only the external freeze producer in ladder transition tests."""
+    import unittest
+    from unittest.mock import patch
+    from i2.entry import freeze
+
+    def regenerate(path, expected):
+        binary = Path(command("relay")[0]).resolve()
+        return dict(executables={"i1_role": dict(path=str(binary), sha256=freeze._file(binary))}, reviews={})
+
+    unittest.enterModuleContext(patch.object(freeze, "revalidate", regenerate))

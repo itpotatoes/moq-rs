@@ -146,3 +146,38 @@ def verify(out, expected, **kwargs):
     current = inventory(kwargs.pop("root"), out, **kwargs)
     require(current == raw, "freeze drift")
     return expected
+
+
+def revalidate(path, expected):
+    """Rebuild a reviewed candidate or freeze from its pinned recipe."""
+    from i1.common import decode
+    from i1.pins import PLAN
+    path = Path(path)
+    require(path.resolve() == path and path.is_file(), "execution inventory absent")
+    raw = path.read_bytes()
+    require(digest(raw) == expected, "execution inventory digest")
+    doc = decode(raw)
+    require(type(doc) is dict and doc.get("version") == VERSION and encode(doc) == raw, "inventory schema")
+    try:
+        paths = {k: {name: Path(v["path"]) for name, v in doc[k].items()}
+                 for k in ("executables", "reviews", "preparations")}
+        require(all(p.is_absolute() and p.resolve() == p for group in paths.values() for p in group.values()),
+                "execution path")
+        require(_file(PLAN/"I2/readiness/SUB_START_LOCK.md") == doc["reviews"]["sub_lock"]["sha256"],
+                "SUB lock drift")
+        verify(path, expected, root=doc["root"], commands=doc["commands"], features=doc["features"],
+               toolchain=doc["toolchain"], git_head=doc["git"]["commit"], **paths)
+    except (AttributeError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        raise ValueError("execution inventory") from exc
+    return doc
+
+
+def candidate(root, expected):
+    return revalidate(Path(root)/"candidate"/"inventory.json", expected)
+
+
+def same_execution(root, initial, adopted):
+    first = candidate(root, initial)
+    final = revalidate(Path(root)/"freeze"/"inventory.json", adopted)
+    require(all(final.get(k) == v for k, v in first.items() if k != "reviews") and
+            all(final["reviews"].get(k) == v for k, v in first["reviews"].items()), "execution changed")

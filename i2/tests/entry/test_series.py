@@ -51,6 +51,12 @@ def fake(facts=ENTERED, checks=None, through=True, guard=GUARD):
     return run, replay
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Series(unittest.TestCase):
     def setUp(self):
         tmp, self.root, self.series = s.series()

@@ -191,9 +191,12 @@ def media(args, series, bindings, clock=now):
     root = Path(series.root)
     ladder = readiness.Ladder(root, series.stable_id)
     if spec.number in (3, 4):
-        from .freeze import _file
+        from .freeze import _file, candidate
         try:
-            require(bindings.barrier_sha256 and all(_file(Path(bindings.command(role)[0]).resolve()) == bindings.barrier_sha256
+            binary = candidate(root, args.inputs)["executables"]["i1_role"]
+            require(bindings.barrier_sha256 == binary["sha256"] and all(
+                    Path(bindings.command(role)[0]).resolve() == Path(binary["path"]) and
+                    _file(Path(bindings.command(role)[0]).resolve()) == bindings.barrier_sha256
                     for role in ("relay", "shared")), "unverified B capability")
         except (OSError, ValueError, IndexError, TypeError) as exc:
             raise Refused("lifecycle B capability") from exc

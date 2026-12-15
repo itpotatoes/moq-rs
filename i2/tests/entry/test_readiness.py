@@ -15,6 +15,12 @@ from i2.tests.entry.support import EVIDENCE, INPUTS, PROTOCOL, entered, withheld
 from i2.validity import EntryFacts, scope
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         tmp, self.root, self.series = s.series()
@@ -322,7 +328,7 @@ class Ladder(Base):
         (freeze/"inventory.json").write_bytes(b"{}\n")
         with self.assertRaisesRegex(ValueError, "does not match the inputs"):
             readiness.frozen_inventory(self.root, "0"*64)
-        self.assertEqual(readiness.frozen_inventory(self.root, digest(b"{}\n")), b"{}\n")
+        # test_history.test_empty_freeze exercises regeneration without the mock.
 
 
 class Suites(Base):
@@ -430,14 +436,12 @@ class Suites(Base):
         self.assertEqual(self.next(), ("start", 5, 1))
 
     def test_unreserved_failure_holds(self):
-        """LD F7: a failure after the spend but before W6's reservation is
-        recorded as an unreserved start and never offers a retry."""
+        """An unexpected existing suite directory refuses before consumption."""
         (self.root/"udp"/"I1-pressure"/"9").mkdir(parents=True)
-        state = self.b.suite(5)
-        r = self.result(5)
-        self.assertEqual((r["status"], r["entry"], r["reserved"], r["signed"], r["stages"]),
-                         ("fail", "no", False, None, []))
-        self.assertEqual(state["next"], ("hold", 5), "a phantom start offered a second suite")
+        before = set((self.root/"authority"/"consumed").iterdir())
+        with self.assertRaisesRegex(ValueError, "suite directories"):
+            self.b.suite(5)
+        self.assertEqual(before, set((self.root/"authority"/"consumed").iterdir()))
 
     def test_unsafe_suite(self):
         """LD F7: an unsafe signed failure is a hold, not a retry."""

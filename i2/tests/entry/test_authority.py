@@ -24,6 +24,12 @@ def grant(action="readiness_row", target="row-3", attempt=1, **kw):
     return Authorization(**fields)
 
 
+
+def setUpModule():
+    from i2.tests.entry.support import synthetic_inventory
+    synthetic_inventory()
+
+
 class Authority(unittest.TestCase):
     def setUp(self):
         self.root = root()
@@ -195,7 +201,7 @@ class Dispatch(unittest.TestCase):
     def grant(self, series, target="row-3", attempt=1, action="readiness_row"):
         return authority.record(Path(series.root), grant(action=action, target=target, attempt=attempt,
                                                          series_id=series.stable_id, not_after_us=2**63,
-                                                         review_sha256=f"{len(self.b.ladder.records()):064x}"))
+                                                         review_sha256=f"{len(self.b.ladder.records())+9000:064x}"))
 
     def test_dispatch(self):
         import i2_run
