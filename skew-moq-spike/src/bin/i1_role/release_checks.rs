@@ -280,3 +280,13 @@ fn publication_window_only() {
     assert!(actor.close_generator("setup").is_err());
     assert!(!d.join("v0.closed").exists());
 }
+
+#[test]
+fn bind_decision_before_use() {
+    let root = dir();
+    let d = Descriptor::parse(&base(), T0 - LEAD, &["relay", "v0"]).unwrap();
+    let open = || Participant::new(&d, vec!["relay".into(), "v0".into()], &root, clock);
+    assert!(open().is_ok());
+    std::fs::remove_file(root.join("decision.lock")).unwrap();
+    assert!(open().is_err());
+}

@@ -387,3 +387,27 @@ fn media_entry_environment() {
         assert!(!d.join("proxy.arm").exists() && !d.join("proxy").exists());
     }
 }
+
+#[test]
+fn proxy_socket_readback() {
+    let plan = Plan::new(Profile::Ample,Stage::Media,T0);
+    let mut sock = Socket::empty_fixture(&plan).unwrap();
+    assert!(sock.finish().is_ok());
+    sock.arm.inode += 1;
+    assert!(sock.finish().is_err());
+}
+
+#[test]
+fn relay_last_sender() {
+    let (d,p) = setup();
+    let mut f = Fence::new(p,T0+21_000_000);
+    publish(&d);
+    set(T0-900_000);
+    assert!(!f.fenced(clock()).unwrap());
+    set(T0+15_000_000);
+    ended(&d,"v0",true);
+    assert!(!f.fenced(clock()).unwrap());
+    ended(&d,"relay",true);
+    set(clock()+2_000);
+    assert!(f.fenced(clock()).unwrap());
+}
