@@ -3755,11 +3755,11 @@
     {
       "id": "w4_loss_stop",
       "path": "moq-transport/src/i1/record.rs",
-      "line": 190,
+      "line": 61,
       "matches": 1,
       "occurrence": 0,
-      "before": "if failed{on_loss();}",
-      "after": "if false{on_loss();}",
+      "before": "if let Some(f)=&self.inhibit{f();}",
+      "after": "if let Some(_)=&self.inhibit{}",
       "control_keys": "rust",
       "assertion": "i1::record::w4_reservation",
       "reason": "loss stop",
@@ -3775,7 +3775,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/src/i1/record.rs:492:5",
+      "failure_reason": "assertion `left == right` failed"
     },
     {
       "id": "w4_monitor_epoch",

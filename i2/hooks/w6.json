@@ -1826,11 +1826,11 @@
     {
       "id": "w6_watchdog_send",
       "path": "skew-moq-spike/src/bin/i2_proxy/link.rs",
-      "line": 213,
+      "line": 219,
       "matches": 1,
       "occurrence": 0,
-      "before": "live(io.now(),watchdog)?;\n            let n=io.send",
-      "after": "let n=io.send",
+      "before": "let check=live(io.now(),watchdog)?;",
+      "after": "let check=io.now();",
       "control_keys": "i2_proxy",
       "assertion": "proxy_guard_boundaries",
       "reason": "watchdog send",
@@ -1848,7 +1848,9 @@
           "feedback"
         ],
         "next_action": "hold_affected_slot"
-      }
+      },
+      "failure_at": "skew-moq-spike/src/bin/i2_proxy/tests.rs:376:9",
+      "failure_reason": "assertion `left == right` failed"
     },
     {
       "id": "w6_watchdog_sent",
