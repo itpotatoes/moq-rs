@@ -574,6 +574,25 @@ class Guarded(unittest.TestCase):
         self.assertEqual(end["status"], -int(signal.SIGTERM))
         self.assertFalse((directory/"worker-finished").exists())
 
+    def test_worker_reaped_helper(self):
+        """A sampled helper the worker runs and reaps itself (as the A6 TLS helper)."""
+        import subprocess
+        from i1.common import now
+        from i2.entry import timeline
+        directory = self.directory()
+        d = timeline.deadlines(s.LIFE, now()+live.MARGIN_US)
+
+        def work():
+            while now() < d.B:
+                time.sleep(.01)
+            subprocess.run(["/bin/sleep", "0.35"], check=True)
+            return 0
+        code, end = supervisor.run(directory, d, work, ports=())
+        rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
+        names = {n for _, row in rows for n in row["processes"]} - {"guard"}
+        self.assertGreaterEqual(len(names), 2, "the helper was never sampled")       # the worker and its helper
+        self.assertEqual((end["sampler"], end["clean"]), (True, True), "a worker-reaped helper broke the exit inventory")
+
     def test_unsampled_child_in_inventory(self):
         from i1.records import Recorder
         from i2.capture import safety

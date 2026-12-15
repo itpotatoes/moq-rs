@@ -528,7 +528,8 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
     """Exit inventory for W4 `safety.exits`: every sampled identity, every
     launcher spawn row (even a child born and reaped between samples, PY F3) and
     the worker itself, each joined to an independent wait4 record: the
-    launcher's exit row or the guard's own reap."""
+    launcher's exit row, the guard's own reap, or for a process reaped inside
+    the worker's subtree the worker's own RUSAGE_BOTH wait4 record."""
     from i1.records import replay
     rows = []
     try:
@@ -550,17 +551,20 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
     waited = {f"p{pid}": used for pid, _, used in leftovers}
     if usage is not None:
         waited[f"p{worker}"] = usage
+    # The worker's wait4 record is RUSAGE_BOTH: it includes every descendant the
+    # worker's subtree waited for (cpu summed, maxrss maximal), e.g. the A6 TLS
+    # helper the launcher runs and reaps itself.
+    subtree = waited.get(f"p{worker}")
     reaped = {}
     for name, (pid, born) in spawned.items():
         if name in journaled:
             reaped[name] = journaled[name]
-        elif name in waited:
+        elif name in waited or subtree is not None:
             # The guard's own wait4 and its own samples bound the same process:
             # wait4 maxrss can read below a sampled VmHWM, so keep the larger.
-            prior = observed.get(name, {})
-            reaped[name] = dict(pid=pid, start=born,
-                                cpu_us=max(waited[name]["cpu_us"], prior.get("cpu_us", 0)),
-                                peak_B=max(waited[name]["peak_B"], prior.get("peak_B", 0)))
+            used, prior = waited.get(name, subtree), observed.get(name, {})
+            reaped[name] = dict(pid=pid, start=born, cpu_us=max(used["cpu_us"], prior.get("cpu_us", 0)),
+                                peak_B=max(used["peak_B"], prior.get("peak_B", 0)))
         else:
             raise ValueError("unreaped "+name)
     return spawned, reaped
