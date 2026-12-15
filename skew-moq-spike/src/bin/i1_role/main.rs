@@ -490,8 +490,11 @@ mod i2_glue {
         /// Every refusal here precedes the journal, the gauge and any socket.
         pub fn bind(d:&Descriptor,mut config:Value,dir:&Path)->Result<Self>{
             let name=["shared","relay","v0","v1","v2"].into_iter().find(|r|*r==d.role).context("role")?;
-            // Lifecycle B needs the pinned barrier channel, which the descriptor does not carry.
-            ensure!(d.fixture!="lifecycle-B.v1","lifecycle B barrier channel not bound");
+            ensure!(config["kind"]==d.fixture && config["run"]==d.run && config["t0_us"]==d.t0,"projection context");
+            d.validate_barrier()?;
+            // SAFETY: Python passes one owned connected endpoint to this role only.
+            // The detached prepare gets a duplicate dropped before any writer starts.
+            let barrier=d.barrier_fd.map(|fd|unsafe{std::os::unix::net::UnixDatagram::from_raw_fd(fd)});
             let masks=config.as_object_mut().context("projection")?.remove("report_masks")
                 .map(serde_json::from_value::<Vec<u16>>).transpose()?;
             ensure!(name.starts_with('v')==masks.is_some(),"private reports");
@@ -506,11 +509,12 @@ mod i2_glue {
             let peers=roster(name,&config)?;
             // The role owner's own projection checks, with a detached sink.
             let detached:Sink=Arc::new(|_|{});
-            Role::prepare(&config,d.slot.clone(),name,start,detached,now,None)?;
+            Role::prepare(&config,d.slot.clone(),name,start,detached,now,
+                barrier.as_ref().map(|s|s.try_clone()).transpose()?)?;
             let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
             let journal=Arc::new(JournalOwner::bound(&dir.join(name),run,name,native.budget,&mut charges,now)?);
             let mut gauge=Gauge::start(journal.clone(),dir.into(),name);
-            match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,None){
+            match Role::prepare(&config,d.slot.clone(),name,start,journal.sink(),now,barrier){
                 Ok(role)=>Ok(Self{runtime:Some(runtime),journal:Some(journal),gauge,owner:Some(role),endpoint:None,config,
                     masks,name,tls:d.tls.to_string(),drain,clock:now,peers,sessions:0,stamp:0,resource:None,dir:dir.into(),native,charges}),
                 Err(e)=>{
@@ -709,7 +713,28 @@ mod i2_glue {
             fs::OpenOptions::new().create_new(true).write(true).mode(0o600).open(d.join("decision.lock")).unwrap();d
         }
         fn desc(role:&str,fixture:&str)->Descriptor{Descriptor{role:role.into(),run:RUN.into(),fixture:fixture.into(),t0:T0,
-            fd:5,projection:"a".repeat(64),manifest:"b".repeat(64),tls:if role=="relay"{6}else{-1},watchdog:T0+8_000_000,slot:"d".repeat(64)}}
+            fd:5,barrier_fd:None,projection:"a".repeat(64),manifest:"b".repeat(64),tls:if role=="relay"{6}else{-1},watchdog:T0+8_000_000,slot:"d".repeat(64)}}
+        #[test]
+        fn w8_b01_real_owners(){
+            use std::os::{fd::IntoRawFd,unix::net::UnixDatagram};
+            let (relay,shared)=UnixDatagram::pair().unwrap();
+            let d=fresh();
+            for (name,socket) in [("relay",relay),("shared",shared)]{
+                reserved(&d,name,Some(SETUP));
+                let mut descriptor=desc(name,"lifecycle-B.v1");
+                descriptor.fd=300;
+                if name=="relay"{descriptor.tls=301;}
+                descriptor.barrier_fd=Some(socket.into_raw_fd());
+                let mut p=json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":name,
+                    "kind":"lifecycle-B.v1","t0_us":T0,"pictures":30,"policy":"FILTER-L1","phase":10,
+                    "ports":{"relay":47800,"shared":47801,"v0":47802,"v1":47803,"v2":47804},
+                    "rows":vec![[[101,7];16];15],"transport":{"max_request_id":100}});
+                if name=="relay"{p["peers"]=json!({"127.0.0.1:47801":"shared","127.0.0.1:47802":"v0",
+                    "127.0.0.1:47803":"v1","127.0.0.1:47804":"v2"});}
+                let mut w=Wired::bind(&descriptor,p,&d).unwrap();
+                w.finish(false).unwrap();
+            }
+        }
         fn config(peers:Value)->Value{json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":"relay","kind":"pressure.v1",
             "t0_us":T0,"pictures":120,"ports":{"relay":0},"transport":{"max_request_id":100},"profile":"I1-pressure","peers":peers})}
         fn reserve(d:&Path){fs::write(d.join("relay.reserved"),br#"{"role":"relay","run":"00000000000000c1","budget_B":2097152}"#).unwrap();}

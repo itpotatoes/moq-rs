@@ -29,7 +29,7 @@ pub fn watchdog_offset(fixture: &str) -> Result<u64> {
 /// Exactly the tail written by `i2.entry.supervisor.descriptor`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Descriptor {
-    pub role: String, pub run: String, pub fixture: String, pub t0: u64, pub fd: i32,
+    pub role: String, pub run: String, pub fixture: String, pub t0: u64, pub fd: i32, pub barrier_fd: Option<i32>,
     pub projection: String, pub manifest: String, pub tls: i32, pub watchdog: u64, pub slot: String,
 }
 
@@ -37,10 +37,10 @@ fn hex64(s: &str) -> bool { s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'.
 
 impl Descriptor {
     pub fn parse(args: &[String], start: u64, roles: &[&str]) -> Result<Self> {
-        ensure!(args.len() == 12 && args[1] == "--i2", "usage: --i2 ROLE RUN FIXTURE T0 FD SHA256 MANIFEST TLS WATCHDOG SLOT");
+        ensure!(matches!(args.len(),12|13) && args[1] == "--i2", "usage: --i2 ROLE RUN FIXTURE T0 FD SHA256 MANIFEST TLS WATCHDOG SLOT [BARRIER_FD]");
         let d = Descriptor {
             role: args[2].clone(), run: args[3].clone(), fixture: args[4].clone(), t0: args[5].parse()?,
-            fd: args[6].parse()?, projection: args[7].clone(), manifest: args[8].clone(),
+            fd: args[6].parse()?, barrier_fd: args.get(12).map(|s|s.parse()).transpose()?, projection: args[7].clone(), manifest: args[8].clone(),
             tls: args[9].parse()?, watchdog: args[10].parse()?, slot: args[11].clone(),
         };
         ensure!(roles.contains(&d.role.as_str()), "role");
@@ -48,10 +48,32 @@ impl Descriptor {
         ensure!(hex64(&d.projection) && hex64(&d.manifest) && hex64(&d.slot), "digests");
         ensure!(d.fd >= 3 && (d.tls == -1 || (d.tls >= 3 && d.tls != d.fd)), "descriptors");
         ensure!((d.role == "relay") == (d.tls >= 0), "session material");
+        d.validate_barrier()?;
+        if let Some(fd)=d.barrier_fd { ensure!(fd.to_string()==args[12],"barrier descriptor encoding"); }
         // Absolute: the watchdog is t0 plus the table offset, never relative to start.
         ensure!(d.watchdog == d.t0 + watchdog_offset(&d.fixture)? && start < d.t0 && d.t0 - start <= LEAD + 1_000_000,
             "watchdog");
         Ok(d)
+    }
+
+    pub fn validate_barrier(&self)->Result<()>{
+        let required=self.fixture=="lifecycle-B.v1" && matches!(self.role.as_str(),"shared"|"relay");
+        ensure!(self.barrier_fd.is_some()==required,"B channel scope");
+        if let Some(fd)=self.barrier_fd {
+            ensure!(fd>=3 && fd!=self.fd && fd!=self.tls,"B descriptor collision");
+            // No descriptor ownership or data consumption during validation.
+            let mut kind=0i32;
+            let mut size=std::mem::size_of_val(&kind) as libc::socklen_t;
+            let mut addr=std::mem::MaybeUninit::<libc::sockaddr_storage>::zeroed();
+            let mut len=std::mem::size_of_val(&addr) as libc::socklen_t;
+            // SAFETY: both kernel output buffers have the supplied sizes.
+            unsafe{
+                ensure!(libc::getsockopt(fd,libc::SOL_SOCKET,libc::SO_TYPE,(&mut kind as *mut i32).cast(),&mut size)==0
+                    && kind==libc::SOCK_DGRAM && libc::getpeername(fd,addr.as_mut_ptr().cast(),&mut len)==0
+                    && addr.assume_init().ss_family as i32==libc::AF_UNIX,"connected B datagram");
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1130,6 +1152,13 @@ mod tests {
         a.push(s.as_raw_fd().to_string());
         let parse=|v:&[String]|Descriptor::parse(v,T0-LEAD,&["shared","relay","v0"]);
         assert!(parse(&a).is_ok(),"B connected channel refused");
+        let (stream,_)=std::os::unix::net::UnixStream::pair().unwrap();
+        let unbound=UnixDatagram::unbound().unwrap();
+        for bad in [stream.as_raw_fd(),unbound.as_raw_fd(),300,2] {
+            a[12]=bad.to_string();
+            assert!(parse(&a).is_err());
+        }
+        a[12]=s.as_raw_fd().to_string();
         a[2]="relay".into(); a[9]="301".into();
         assert!(parse(&a).is_ok());
         assert!(parse(&a[..12]).is_err());

@@ -564,6 +564,20 @@ fn w2_topology(){
     assert_ne!(wire::i2_namespace(26,false),wire::i2_namespace(27,false));
     assert_eq!(Tracks::i2(26).unwrap().readers[1].namespace,wire::i2_namespace(26,false));
 }
+#[test]
+fn w8_golden_b_channel(){
+    let p=w2_plan(d::Fixture::LifeB,Some(d::Arm::L1));
+    let (a,b)=UnixDatagram::pair().unwrap();
+    let relay=controller::Barrier::new(p.clone(),Arc::new(W2Capture::default()),b).unwrap();
+    for (name,bit,partial) in [("visible.bin",1,None),("partial.bin",2,Some(p.table()[&(3,7)]-1))]{
+        relay.signal((3,7),partial).unwrap();
+        let mut bytes=[0;12];
+        assert_eq!(a.recv(&mut bytes).unwrap(),11);
+        assert_eq!(&bytes[..8],&p.run.to_le_bytes());
+        assert_eq!(&bytes[8..11],&[3,7,bit]);
+        release::golden(name,&bytes[..11]);
+    }
+}
 #[tokio::test]
 async fn w2_source_split_and_independent_ticks(){
     let p=w2_plan(d::Fixture::LifeB,Some(d::Arm::L1));
