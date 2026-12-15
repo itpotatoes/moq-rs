@@ -115,3 +115,30 @@ class Publication(tr.Base):
 
     def test_early(self):
         self.timing(-1, -1, True)
+
+    def test_guard_first(self):
+        refs = self.ready_all()
+        self.clock.t = self.d.publish_from
+        release.decision.inhibit(self.dir, s.RUN, "guard", self.clock)
+        with self.assertRaisesRegex(ValueError, "inhibited"):
+            self.lock.commit(refs, lambda _: True, self.log, lambda: {})
+        self.assertFalse(self.lock.release.exists())
+
+    def test_link_first(self):
+        self.commit()
+        release.decision.inhibit(self.dir, s.RUN, "proxy", self.clock)
+        release.decision.inhibit(self.dir, s.RUN, "guard", self.clock)
+        with release.decision.turn(self.dir, s.RUN) as (rows, _):
+            self.assertEqual([(x["state"], x["at"], x["source"]) for x in rows],
+                             [("PUBLISHED", self.clock(), "launcher"), ("INHIBITED", self.clock(), "proxy")])
+        self.assertTrue(self.lock.release.samefile(self.lock.staged))
+        with self.assertRaises(ValueError):
+            self.lock.withhold()
+
+    def test_queue_failure_trips_channel(self):
+        log = release.decision.LauncherLog(self.dir/"bounded", s.RUN, self.clock, cap=1)
+        self.addCleanup(lambda: log.close(self.clock(), {}))
+        self.assertTrue(log.put(self.clock(), "a", "launcher"))
+        self.assertFalse(log.put(self.clock(), "b", "launcher"))
+        with release.decision.turn(self.dir, s.RUN) as (rows, _):
+            self.assertEqual(rows[0]["state"], "INHIBITED")

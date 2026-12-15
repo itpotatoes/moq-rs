@@ -11,7 +11,7 @@ import time
 from i1.common import decode, digest, encode, integer, now, require
 from i1.launch import exclusive, immutable, load, sync
 from i2 import plan, schema as c
-from . import authority
+from . import authority, decision
 
 VERSION = "mv.i2.release.1"
 GRANT = [16384]*4
@@ -254,14 +254,24 @@ class Interlock:
                 doc = dict(**self.meta, ready=expected, at=t, quota=quota)
                 doc["id"] = digest(encode(doc))
                 require(self.acknowledged(acks), "extension")
+                require(journal.first_loss is None and journal.error is None, "recorder loss")
+                with decision.turn(self.path, self.ctx.run) as (rows, _):
+                    require(not rows, "inhibited")
                 immutable(self.staged, doc)
                 # A staged document may already be a publication. Never retry from here.
                 require(all(alive(r) for r in self.roles) and expected == self.references()
                         and not any((self.path/(r+".revoked")).exists() for r in self.roles)
                         and not (self.path/"safety-stop.json").exists() and self.handoff_intact()
                         and self.clock() <= self.deadlines.publish_to, "late commit")
-                os.link(self.staged, self.release)   # exclusive exposure, no overwrite
-                published = self.clock()
+                require(not (self.path/"safety-stop.json").exists(), "safety stop")
+                # No queue lock, IO readback, sync or veto acquisition in this turn.
+                with decision.turn(self.path, self.ctx.run) as (rows, append):
+                    require(not rows and journal.first_loss is None and journal.error is None
+                            and self.clock() <= self.deadlines.publish_to, "inhibited")
+                    os.link(self.staged, self.release)
+                    published = self.clock()
+                    append("PUBLISHED", "launcher", published)
+                decision.flush(self.path)
                 sync(self.path)
                 synced = self.clock()
             require(journal.put(published, "publish", "launcher", release=doc["id"], synced=synced),
@@ -390,6 +400,13 @@ def publication(lock, issues):
         seal = None
         issues.add("launcher", None, "gap", "launcher journal")
     commits = [row for row in events if row[2] == "publish"]
+    try:
+        with decision.turn(lock.path, lock.ctx.run) as (rows, _):
+            require(not rows or rows[-1]["state"] != "INHIBITED", "inhibited")
+            require(bool(rows) == lock.release.exists() and
+                    (not rows or len(commits) == 1 and commits[0][1] == rows[0]["at"]), "decision mismatch")
+    except (OSError, ValueError, TypeError, KeyError):
+        issues.add("launcher", None, "fault", "decision history")
     if not lock.release.exists():
         if commits or lock.staged.exists() or not seal:
             issues.add("launcher", None, "gap", "uncertain publication")

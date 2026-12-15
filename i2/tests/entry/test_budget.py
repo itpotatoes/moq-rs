@@ -310,6 +310,7 @@ class Extension(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.t = B
         self.d = timeline.deadlines(self.slot, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(self.slot, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         self.storage = ledger()
         self.reserved = live.reserve(self.storage, self.slot, s.RUN, live.admit(self.slot))
@@ -442,6 +443,7 @@ class Commit(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.clock = s.Clock(B)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         from i1.records import Recorder
         self.log = Recorder(self.dir/"launcher", s.RUN, "launcher")
@@ -493,6 +495,7 @@ class Audit(unittest.TestCase):
         self.dir = self.series/"attempts"/s.RUN
         self.dir.mkdir(parents=True)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, s.Clock(B))
         self.docs = live.reserve(s.Ledger(), s.LIFE, s.RUN, live.admit(s.LIFE))
         for role, doc in self.docs.items():
@@ -552,6 +555,7 @@ class Reconstructed(unittest.TestCase):
         self.dir.mkdir(parents=True)
         self.clock = s.Clock(B)
         self.d = timeline.deadlines(s.LIFE, B)
+        release.decision.create(self.dir)
         self.lock = Interlock(plan.Context(s.LIFE, s.RUN, B, self.dir), MANIFEST, self.d, self.series, self.clock)
         self.log = Recorder(self.dir/"launcher", s.RUN, "launcher")
         self.addCleanup(lambda: self.log.closing or self.log.close(self.clock(), {}))

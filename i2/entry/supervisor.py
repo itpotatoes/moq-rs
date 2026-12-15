@@ -21,7 +21,7 @@ import traceback
 from i1.common import digest, encode, integer, now, require
 from i1 import guard as inherited
 from i1.launch import immutable, load
-from i1.records import Recorder
+from . import decision
 from i2 import plan
 from i2.capture import safety
 from i2.capture.storage import SLOTS, WIDTH, Caps
@@ -95,7 +95,7 @@ class Launcher:
         self.clock, self.sleep = clock, sleep
         self.handoff = handoff
         self.lock = Interlock(self.ctx, prepared.attempt.manifest_sha256, deadlines, series_root, clock, handoff)
-        self.log = Recorder(self.dir/"launcher", self.ctx.run, "launcher")
+        self.log = decision.LauncherLog(self.dir/"launcher", self.ctx.run, clock)
         self.children = {}
         self.spawned = []
         self.failed = set()       # roles whose spawn raised: recorded once, never as never_started
@@ -535,6 +535,10 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
         with once:
             if stopped:
                 return
+            try:
+                decision.inhibit(directory, directory.name, "guard", clock)
+            except (OSError, ValueError):
+                why = "decision failure"
             stopped.update(due=due, reason=why, at=clock())
         try:
             immutable(directory/"safety-stop.json", dict(stopped))
@@ -655,6 +659,7 @@ def run(directory, deadlines, work, **kwargs):
     """Fork the guard from the caller and wait. Returns the guard's sealed end record."""
     sys.stdout.flush()
     sys.stderr.flush()
+    decision.create(directory)
     pid = os.fork()
     if not pid:
         try:
