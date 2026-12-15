@@ -125,9 +125,38 @@ class Deployment(TestCase):
 
     def test_udp(self):
         self.builder.through(4, first=3)
-        self.call("udp_suite", "row-5", ok=True)
+        grant = self.call("udp_suite", "row-5", ok=True)
         self.assertTrue(callable(self.bound.capture) and callable(self.bound.platform))
         self.assertEqual(len(self.bound.protocol), 64)
+        # Exercise the actual post-reservation callback with a dispatch
+        # sentinel. Only this synthetic valid history spends a test grant.
+        from i1.launch import immutable
+        from i2 import schema as c
+        from i2.link import suite
+        from i2.tests.link.fixtures import mock_platform
+        run = self.builder.run()
+        self.builder.ladder.begin(5, 1, grant, self.pin, run, self.builder.clock)
+        root = self.root/"udp"
+        root.mkdir()
+        att = c.Attempt(readiness.ROWS[4].slot, 1, run, self.pin)
+        g = suite.Grant(root, att, self.bound.protocol, grant, None, now())
+        suite.reserve(g, platform=mock_platform)
+        immutable(g.path/"started", dict(at=now(), event=g.event(None, "started")))
+        stage = "light"
+        path = g.path/stage
+        path.mkdir()
+        immutable(g.path/"light.intent", dict(at=now(), event=g.event(stage, "started")))
+        with patch("i2.entry.deployment.udp_stage") as sentinel:
+            self.bound.capture(stage, path, g.work_deadline)
+            sentinel.assert_called_once_with(self.recipe["executables"]["i2_proxy"], stage, path,
+                                             g.work_deadline, att, self.bound.protocol)
+            sentinel.reset_mock()
+            with self.assertRaises(ValueError):
+                self.bound.capture(stage, path, g.work_deadline+1)
+            authority.veto(self.root, "stop", "student")
+            with self.assertRaises(ValueError):
+                self.bound.capture(stage, path, g.work_deadline)
+            sentinel.assert_not_called()
 
     def test_comparison(self):
         # Only prior ladder transitions are synthetic. Use actual verification,
@@ -176,6 +205,18 @@ class Deployment(TestCase):
     def test_injected_candidate(self):
         (pins.REPO/"target/release/i2_proxy").write_bytes(b"drift")
         self.call(injected=runner.Bindings(s.command, s.synthetic(), ports=()))
+
+    def test_direct_drift(self):
+        from types import SimpleNamespace
+        self.builder.through(4, first=3)
+        sha = self.call("udp_suite", "row-5", ok=True)
+        args = SimpleNamespace(action="udp_suite", target="row-5", attempt=1, authorization=sha, inputs=self.pin)
+        self.recipe["executables"]["i2_proxy"].write_bytes(b"drift")
+        with patch.object(runner, "admitted", side_effect=AssertionError("reached storage")) as admitted, \
+                self.assertRaises(runner.Refused):
+            runner.dispatch(args, self.series, self.bound)
+        admitted.assert_not_called()
+        self.assertFalse((self.root/"authority"/"consumed"/sha).exists())
 
     def test_review_without_archive(self):
         self.builder.media(3, review=False)

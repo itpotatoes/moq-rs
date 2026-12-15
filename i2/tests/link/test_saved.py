@@ -41,6 +41,30 @@ class Saved(TestCase):
         capture(self.src, path, a, stage)
         return path, a
 
+    def test_reaped_capture(self):
+        # W6 virtual Rust operations, probes and settings via fixtures.capture.
+        # Split off the parent-owned exit field per i2_proxy/udp.rs.
+        from subprocess import CompletedProcess
+        from unittest.mock import patch
+        from i2.entry import deployment
+        stage = "light"
+        att = attempt()
+        path = self.path/stage
+        path.mkdir()
+        expected = {}
+        def reaped(*args, **kwargs):
+            capture(self.src, path, att, stage)
+            doc = path/"capture"
+            expected.update(read(doc))
+            doc.rename(self.path/"reference")
+            raw = encode({k:v for k,v in expected.items() if k != "exit"})
+            return CompletedProcess(args, expected["exit"], raw, b"")
+        with patch.object(deployment.subprocess, "run", side_effect=reaped), \
+                patch.object(deployment, "now", return_value=20_000_000):
+            deployment.udp_stage(Path("/inert/i2_proxy"), stage, path, 64_500_000, att, PIN)
+        self.assertEqual((path/"capture").read_bytes(), encode(expected))
+        self.assertFalse(verify_stage(path, att, stage, PIN, inventory(path)).trace.faults)
+
     def test_all_twelve_saved_stages(self):
         for profile in c.Profile:
             root = self.path/profile

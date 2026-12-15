@@ -74,9 +74,16 @@ def verified(args, series):
     refuses with no ledger record."""
     from .authority import verify
     try:
-        verify(Path(series.root), args.authorization, action=args.action, target=args.target,
-               attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
-    except (ValueError, OSError) as exc:
+        root = Path(series.root)
+        grant = verify(root, args.authorization, action=args.action, target=args.target,
+                       attempt=args.attempt, series_id=series.stable_id, inputs_sha256=args.inputs)
+        if args.action != "comparison_step":
+            from .freeze import candidate
+            ladder = readiness.Ladder(root, series.stable_id)
+            require(ladder.ledger().inputs == args.inputs, "retry inputs")
+            require(all(r.get("review") != grant.review_sha256 for r in ladder.records()), "review reused")
+            candidate(root, args.inputs)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         raise Refused(f"{type(exc).__name__}: {exc}"[:256]) from exc
 
 
