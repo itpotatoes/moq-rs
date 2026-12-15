@@ -323,13 +323,13 @@ def native_usage(directory):
 
 
 def check_storage(row, doc):
-    """Rows 9-12: an entered start carries its native storage record; other rows carry none."""
+    """Rows 9-12: an entered start carries its native storage record unless it holds; other rows carry none."""
     record = doc.get("storage")
     if row.number not in STORAGE_ROWS:
         require(record is None, "storage record")
         return
     if record is None:
-        require(doc["entry"] != "yes", "storage record")
+        require(doc["entry"] != "yes" or doc["status"] == "hold", "storage record")
         return
     require(type(record) is dict and sorted(record) == ["over", "roles"] and type(record["roles"]) is dict
             and sorted(record["roles"]) == media_roles(row.slot) and all(

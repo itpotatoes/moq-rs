@@ -11887,7 +11887,7 @@
   {
    "id": "w8bp_record_required",
    "path": "i2/entry/readiness.py",
-   "before": "        require(doc[\"entry\"] != \"yes\", \"storage record\")",
+   "before": "        require(doc[\"entry\"] != \"yes\" or doc[\"status\"] == \"hold\", \"storage record\")",
    "after": "        require(True, \"storage record\")",
    "assertion": "i2.tests.entry.test_budget.Usage.test_record_shape",
    "control_keys": "py",
@@ -11908,13 +11908,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_budget.Usage.test_record_shape",
-     "i2/tests/entry/test_budget.py:698",
-     "ValueError not raised by check_storage"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8bp_record_other_rows",
@@ -12420,13 +12414,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
-     "i2/tests/entry/test_budget.py:926",
-     "Tuples differ: (0, [(3, 'yes', 'pending')]) != (0, [(3, 'yes', 'hold')])"
-    ]
-   ]
+   "failure_sites": []
   },
   {
    "id": "w8bp_runner_bindings",
@@ -12592,6 +12580,32 @@
      "Tuples differ: (True, 1, False) != (False, 0, True)"
     ]
    ]
+  },
+  {
+   "id": "w8bp_record_hold",
+   "path": "i2/entry/readiness.py",
+   "before": "or doc[\"status\"] == \"hold\", \"storage record\")",
+   "after": "or False, \"storage record\")",
+   "assertion": "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "refuse to settle an entered rows 9-12 hold without a storage record (the start stays open after its spend)",
+   "line": 332,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_budget.RowStorage.test_unread_usage_holds",
+    "input_or_action": "refuse to settle an entered rows 9-12 hold without a storage record (the start stays open after its spend)",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": []
   },
   {
    "id": "w8_rs_ready_deadline",

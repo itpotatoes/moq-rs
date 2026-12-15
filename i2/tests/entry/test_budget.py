@@ -687,7 +687,7 @@ class Usage(unittest.TestCase):
 
     def test_record_shape(self):
         row = readiness.ROWS[8]
-        good = dict(entry="yes", storage=s.usage())
+        good = dict(entry="yes", status="pending", storage=s.usage())
         readiness.check_storage(row, good)
         for name, record in (("missing", None), ("flag", dict(s.usage(), over=True)),
                              ("role flag", dict(s.usage(), roles=dict(s.usage()["roles"],
@@ -912,18 +912,18 @@ class RowStorage(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         b = s.Builder(path, series.stable_id)
         b.ladder.initialize()
-        b.offline(1, 2)
-        sha = b.grant("readiness_row", "row-3", 1)
+        b.through(8)
+        sha = b.grant("readiness_row", "row-9", 1)
         bindings = runner.Bindings(command=s.command, prepare=s.synthetic({}, path), host=s.host, ports=())
         argv = ["readiness_row", "--root", str(path), "--authorization", sha, "--inputs", s.INPUTS,
-                "--target", "row-3", "--attempt", "1"]
-        with mock.patch.object(runner, "storage_usage", lambda spec, directory, entry: (None, entry == "yes")):
+                "--target", "row-9", "--attempt", "1"]
+        with s.admitting(shares), mock.patch.object(readiness, "native_usage", side_effect=OSError("unreadable")):
             try:
                 rc = i2_run.main(argv, bindings=bindings)
             except Exception as exc:
                 rc = type(exc).__name__
         result = [(r["row"], r["entry"], r["status"]) for r in b.ladder.records() if r["kind"] == "result"]
-        self.assertEqual((rc, result), (0, [(3, "yes", "hold")]), "an unread storage record did not hold")
+        self.assertEqual((rc, result[-1:]), (0, [(9, "yes", "hold")]), "an unread storage record did not hold")
 
 
 
