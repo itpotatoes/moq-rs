@@ -6139,7 +6139,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "participant ready after B+18 s",
-   "line": 303,
+   "line": 382,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6153,7 +6153,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:514:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:595:9",
    "failure_reason": "assertion `left == right` failed: late ready is ordinary: no document"
   },
   {
@@ -6166,7 +6166,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release after B+19 s",
-   "line": 333,
+   "line": 412,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6180,7 +6180,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:585:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:666:13",
    "failure_reason": "1019000001 false"
   },
   {
@@ -6193,7 +6193,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a forged release id",
-   "line": 331,
+   "line": 410,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6207,7 +6207,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:585:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:666:13",
    "failure_reason": "1018800000 true"
   },
   {
@@ -6220,7 +6220,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept stale ready references",
-   "line": 343,
+   "line": 422,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6234,7 +6234,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:607:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:688:9",
    "failure_reason": "assertion failed: v0.poll().is_err()"
   },
   {
@@ -6247,7 +6247,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe after t0-250 ms",
-   "line": 367,
+   "line": 446,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6261,7 +6261,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:557:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:638:9",
    "failure_reason": "assertion failed: v0.poll().is_err()"
   },
   {
@@ -6288,7 +6288,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:487:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:568:9",
    "failure_reason": "assertion failed: Descriptor::parse(&late, T0 - LEAD, &[\"v0\"]).is_err()"
   },
   {
@@ -6301,7 +6301,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal zero production after an observed release",
-   "line": 429,
+   "line": 510,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6315,7 +6315,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:564:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:645:9",
    "failure_reason": "assertion failed: v0.close_generator(\"withheld\").is_err()"
   },
   {
@@ -6328,7 +6328,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "generate before t0",
-   "line": 254,
+   "line": 270,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6342,7 +6342,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:561:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:642:9",
    "failure_reason": "assertion failed: !grant.due(T0 - 1) && grant.due(T0)"
   },
   {
@@ -6355,7 +6355,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a foreign withholding",
-   "line": 375,
+   "line": 454,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6369,7 +6369,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:619:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:700:9",
    "failure_reason": "assertion failed: v0.poll().is_err()"
   },
   {
@@ -6382,7 +6382,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start production before t0 after an observed release",
-   "line": 185,
+   "line": 201,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6396,7 +6396,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:765:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:846:9",
    "failure_reason": "released run: Err(defect"
   },
   {
@@ -6409,7 +6409,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the zero-production seal on a withholding",
-   "line": 148,
+   "line": 161,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6423,7 +6423,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:779:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:860:9",
    "failure_reason": "zero-production seal on a withholding"
   },
   {
@@ -6436,7 +6436,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal an ordinary stop with another cause",
-   "line": 148,
+   "line": 161,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6450,7 +6450,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:781:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:862:9",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -6463,7 +6463,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a defect as an ordinary setup cause",
-   "line": 128,
+   "line": 141,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6477,7 +6477,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:795:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:876:9",
    "failure_reason": "setup defect returned success"
   },
   {
@@ -6490,7 +6490,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "make the release grant constructible outside the release path",
-   "line": 250,
+   "line": 266,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6504,7 +6504,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:999:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1080:13",
    "failure_reason": "literal forged a Grant: "
   },
   {
@@ -6517,7 +6517,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "duplicate a release grant",
-   "line": 249,
+   "line": 265,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6531,7 +6531,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:999:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1080:13",
    "failure_reason": "cloned forged a Grant: "
   },
   {
@@ -6544,7 +6544,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "require a session grant from the proxy",
-   "line": 299,
+   "line": 378,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6571,7 +6571,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal an ordinary cause over a failed finish (F1)",
-   "line": 152,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6585,7 +6585,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:867:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:948:9",
    "failure_reason": "ordinary refusal with a failed finish returned success"
   },
   {
@@ -6598,7 +6598,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the single finish after a terminal write failure (F10)",
-   "line": 144,
+   "line": 157,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6612,7 +6612,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:892:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:973:13",
    "failure_reason": "assertion `left == right` failed: finish once after withheld_io"
   },
   {
@@ -6625,7 +6625,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "unwind a setup panic past the finish (F10)",
-   "line": 142,
+   "line": 155,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6639,7 +6639,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:892:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:973:13",
    "failure_reason": "assertion `left == right` failed: finish once after panic"
   },
   {
@@ -6652,7 +6652,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat a ready defect as a late participant (F14)",
-   "line": 174,
+   "line": 188,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6666,7 +6666,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:907:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:988:9",
    "failure_reason": "ready defect sealed as withheld: Ok(())"
   },
   {
@@ -6679,7 +6679,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release after a zero-production seal (F3)",
-   "line": 361,
+   "line": 440,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6693,7 +6693,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:673:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:754:13",
    "failure_reason": "assertion `left == right` failed: grant for closed"
   },
   {
@@ -6706,7 +6706,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release beside a withholding (F3)",
-   "line": 363,
+   "line": 442,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6720,7 +6720,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:673:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:754:13",
    "failure_reason": "assertion `left == right` failed: grant for withheld"
   },
   {
@@ -6733,7 +6733,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe an unstaged or other-inode publication (F3)",
-   "line": 364,
+   "line": 443,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6747,7 +6747,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:673:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:754:13",
    "failure_reason": "assertion `left == right` failed: grant for no_staged"
   },
   {
@@ -6760,7 +6760,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release of a ready document this participant did not write (F3)",
-   "line": 338,
+   "line": 417,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6774,7 +6774,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:673:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:754:13",
    "failure_reason": "assertion `left == right` failed: grant for replaced"
   },
   {
@@ -6787,7 +6787,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "observe a release after a withholding (F3)",
-   "line": 359,
+   "line": 438,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6801,7 +6801,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:673:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:754:13",
    "failure_reason": "assertion `left == right` failed: grant for both_after_poll"
   },
   {
@@ -6814,7 +6814,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start production before t0 (F2)",
-   "line": 406,
+   "line": 485,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6828,7 +6828,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:563:9",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:644:9",
    "failure_reason": "production start before t0"
   },
   {
@@ -6841,7 +6841,7 @@
    "occurrence": 1,
    "matches": 2,
    "reason": "produce after a withholding beside the observed release (F2)",
-   "line": 408,
+   "line": 489,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6855,7 +6855,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:952:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1033:13",
    "failure_reason": "assertion `left == right` failed: production for withhold_after_observe"
   },
   {
@@ -6868,7 +6868,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a recorded post-commit revocation (F2)",
-   "line": 411,
+   "line": 492,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6882,7 +6882,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:954:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1035:13",
    "failure_reason": "assertion `left == right` failed: post_revoke: Err(defect"
   },
   {
@@ -6895,7 +6895,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "produce after a generation change (F2)",
-   "line": 417,
+   "line": 498,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6909,7 +6909,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:952:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1033:13",
    "failure_reason": "assertion `left == right` failed: production for generation_change"
   },
   {
@@ -6922,7 +6922,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the production start recheck under the interlock (F2)",
-   "line": 187,
+   "line": 203,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6936,7 +6936,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:952:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1033:13",
    "failure_reason": "assertion `left == right` failed: production for post_revoke"
   },
   {
@@ -6949,7 +6949,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a revocation of another generation as a protocol terminal (F2)",
-   "line": 397,
+   "line": 476,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6963,7 +6963,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:954:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1035:13",
    "failure_reason": "assertion `left == right` failed: foreign_revoke: Ok(())"
   },
   {
@@ -6976,7 +6976,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat a session revoked before ready, with its record, as a defect",
-   "line": 167,
+   "line": 181,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6990,7 +6990,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1082:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1163:17",
    "failure_reason": "revoked before ready is an ordinary late participant: Err(defect"
   },
   {
@@ -7003,7 +7003,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat an unlive binding without a revocation record as an ordinary late participant",
-   "line": 168,
+   "line": 182,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7017,7 +7017,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1085:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1166:17",
    "failure_reason": "unlive without a record sealed as ordinary"
   },
   {
@@ -7030,7 +7030,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready after a publication that could not name it",
-   "line": 295,
+   "line": 374,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7044,7 +7044,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1032:22",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1113:22",
    "failure_reason": "ready defect accepted for published"
   },
   {
@@ -7057,7 +7057,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready beside a withholding or this role's revocation",
-   "line": 302,
+   "line": 381,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7071,7 +7071,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1031:43",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1112:43",
    "failure_reason": "assertion `left == right` failed: ordinary late for withheld"
   },
   {
@@ -7084,7 +7084,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "produce after the publication was replaced (F2)",
-   "line": 410,
+   "line": 491,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7098,7 +7098,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1064:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1145:13",
    "failure_reason": "production start for replaced: Ok(Go)"
   },
   {
@@ -7111,7 +7111,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "produce after a failed live readback at production start (F2)",
-   "line": 420,
+   "line": 501,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7125,7 +7125,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1064:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1145:13",
    "failure_reason": "production start for unlive: Ok(Go)"
   },
   {
@@ -7138,7 +7138,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the --i2 entry unrouted to the release driver",
-   "line": 433,
+   "line": 447,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7152,7 +7152,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:724:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:747:13",
    "failure_reason": "--i2 not routed to the release driver"
   },
   {
@@ -7165,7 +7165,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse a projection only after the journal and gauge start (F8)",
-   "line": 494,
+   "line": 508,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7179,7 +7179,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:709:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:732:13",
    "failure_reason": "journal or gauge before a refusal"
   },
   {
@@ -7192,7 +7192,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bind a relay with an incomplete or unplanned peer roster (F7)",
-   "line": 470,
+   "line": 484,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7206,7 +7206,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:706:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:729:13",
    "failure_reason": "empty roster"
   },
   {
@@ -7219,7 +7219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bind lifecycle B without its barrier channel",
-   "line": 479,
+   "line": 493,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7233,7 +7233,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:702:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:725:13",
    "failure_reason": "lifecycle B"
   },
   {
@@ -7246,7 +7246,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call any opening I/O error an ordinary bind (F7)",
-   "line": 527,
+   "line": 541,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7260,7 +7260,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:734:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:757:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -7273,7 +7273,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a session contract violation an ordinary handshake (F7)",
-   "line": 533,
+   "line": 547,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7287,7 +7287,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:740:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:763:17",
    "failure_reason": "assertion `left == right` failed: role violation"
   },
   {
@@ -7300,7 +7300,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call any arming failure an ordinary setup loss (F7)",
-   "line": 597,
+   "line": 611,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7314,7 +7314,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:858:28",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:881:28",
    "failure_reason": "defect sealed as ordinary"
   },
   {
@@ -7327,7 +7327,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "finish a released role before D (F9)",
-   "line": 617,
+   "line": 636,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7341,7 +7341,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:822:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:845:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -7354,7 +7354,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the refused role owner undisposed (F9)",
-   "line": 624,
+   "line": 643,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7368,7 +7368,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:850:17",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:873:17",
    "failure_reason": "refused owner not disposed without the released teardown: [\"connect\"]"
   },
   {
@@ -7381,7 +7381,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "end a released role without the production count readback",
-   "line": 609,
+   "line": 623,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7395,7 +7395,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:830:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:853:13",
    "failure_reason": "assertion `left == right` failed: production count accessor"
   },
   {
@@ -7408,7 +7408,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready a role with a recorder generation that is not its journal",
-   "line": 519,
+   "line": 533,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7422,7 +7422,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:826:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:849:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -7435,7 +7435,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready a role with a clock generation not read at arming",
-   "line": 591,
+   "line": 605,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7449,7 +7449,7 @@
     ],
     "next_action": "stop"
    },
-   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:826:13",
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:849:13",
    "failure_reason": "assertion `left == right` failed"
   },
   {
@@ -8423,6 +8423,762 @@
    },
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/journal.rs:213:9",
    "failure_reason": "final record over the reserve"
+  },
+  {
+   "id": "w8bud_native_bound",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "    p.native = s.native();",
+   "after": "    p.native = None;",
+   "assertion": "release::tests::release_without_extension_faults",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the role's native reservation from the participant",
+   "line": 173,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::release_without_extension_faults",
+    "input_or_action": "drop the role's native reservation from the participant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1279:9",
+   "failure_reason": "production without the extension: Ok(())"
+  },
+  {
+   "id": "w8bud_loop_defect",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if let Err(e) = p.extension(|to| s.extend(to)) { return End::Defect(e.context(\"native extension\")); }",
+   "after": "        let _ = p.extension(|to| s.extend(to));",
+   "assertion": "release::tests::mismatched_extension_defect",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "keep polling after a malformed or mismatched extension",
+   "line": 191,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::mismatched_extension_defect",
+    "input_or_action": "keep polling after a malformed or mismatched extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1294:9",
+   "failure_reason": "mismatched extension accepted: Ok(())"
+  },
+  {
+   "id": "w8bud_loop_skip",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if let Err(e) = p.extension(|to| s.extend(to)) { return End::Defect(e.context(\"native extension\")); }",
+   "after": "        let _ = &s;",
+   "assertion": "release::tests::extension_acknowledged_then_produced",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "never apply or acknowledge the launcher's extension",
+   "line": 191,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::extension_acknowledged_then_produced",
+    "input_or_action": "never apply or acknowledge the launcher's extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1264:9",
+   "failure_reason": "extension and production: Ok(()) [] 0"
+  },
+  {
+   "id": "w8bud_defect_unsealed",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if let Err(e) = p.extension(|to| s.extend(to)) { return End::Defect(e.context(\"native extension\")); }",
+   "after": "        if let Err(e) = p.extension(|to| s.extend(to)) { return End::Zero(\"setup\", e); }",
+   "assertion": "release::tests::mismatched_extension_defect",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal a mismatched extension as an ordinary setup loss",
+   "line": 191,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::mismatched_extension_defect",
+    "input_or_action": "seal a mismatched extension as an ordinary setup loss",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1294:9",
+   "failure_reason": "mismatched extension accepted: Ok(())"
+  },
+  {
+   "id": "w8bud_poll_nowait",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if self.native.is_none() { return self.locked(look); }",
+   "after": "        if true { return self.locked(look); }",
+   "assertion": "release::tests::extension_acknowledged_then_produced",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "block the role's poll on the release lock the launcher holds while it waits for the acknowledgement",
+   "line": 329,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::extension_acknowledged_then_produced",
+    "input_or_action": "block the role's poll on the release lock the launcher holds while it waits for the acknowledgement",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1264:9",
+   "failure_reason": "extension and production: Ok(()) [] 0"
+  },
+  {
+   "id": "w8bud_gate",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "            ensure!(self.native.is_none_or(|n| n.media == n.budget) || self.extended.is_some(),",
+   "after": "            ensure!(true || self.extended.is_some(),",
+   "assertion": "release::tests::release_without_extension_faults",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "produce without an acknowledged native extension",
+   "line": 487,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::release_without_extension_faults",
+    "input_or_action": "produce without an acknowledged native extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1279:9",
+   "failure_reason": "production without the extension: Ok(())"
+  },
+  {
+   "id": "w8bud_after_publication",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if self.exists(\"release.staged\")? || self.exists(\"release.json\")? { return Ok(false); }",
+   "after": "        if false { return Ok(false); }",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "acknowledge an extension after the publication",
+   "line": 350,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "acknowledge an extension after the publication",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1358:21",
+   "failure_reason": "extension after the publication: Ok(true)"
+  },
+  {
+   "id": "w8bud_ack_flag",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        self.extended = Some(ledger);",
+   "after": "        let _ = ledger;",
+   "assertion": "release::tests::extension_acknowledged_then_produced",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "forget an acknowledged extension at the production start",
+   "line": 365,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "release::tests::extension_acknowledged_then_produced",
+    "input_or_action": "forget an acknowledged extension at the production start",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1264:9",
+   "failure_reason": "extension and production: Err(defect"
+  },
+  {
+   "id": "w8bud_applied_once",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        if self.extended.is_some() { return Ok(true); }",
+   "after": "        if false { return Ok(true); }",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply an acknowledged extension again on a later poll",
+   "line": 347,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply an acknowledged extension again on a later poll",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1355:21",
+   "failure_reason": "applied once"
+  },
+  {
+   "id": "w8bud_unneeded",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(native.media > native.budget, \"extension for a role that needs none\");",
+   "after": "        ensure!(true, \"extension for a role that needs none\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply an extension to a role whose media share equals its setup budget",
+   "line": 351,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply an extension to a role whose media share equals its setup budget",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "unneeded accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_canonical",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        let doc = canonical(&std::fs::read(&path)?)?;",
+   "after": "        let doc: Value = serde_json::from_slice(&std::fs::read(&path)?)?;",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a noncanonical extension document",
+   "line": 352,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "accept a noncanonical extension document",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "noncanonical accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_fields",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(keys == [\"from_B\", \"ledger\", \"role\", \"run\", \"to_B\"], \"extension fields\");",
+   "after": "        ensure!(true, \"extension fields\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept an extension with other fields",
+   "line": 356,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "accept an extension with other fields",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "fields accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_role",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(body[\"role\"] == self.role.as_str(), \"extension role\");",
+   "after": "        ensure!(true, \"extension role\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply another role's extension",
+   "line": 357,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply another role's extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "role accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_run",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(body[\"run\"] == self.run.as_str(), \"extension run\");",
+   "after": "        ensure!(true, \"extension run\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply another run's extension",
+   "line": 358,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply another run's extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "run accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_from",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(body[\"from_B\"].as_u64() == Some(native.budget), \"extension from\");",
+   "after": "        ensure!(true, \"extension from\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply an extension from another reservation than the current one",
+   "line": 359,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply an extension from another reservation than the current one",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "from accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_to",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        ensure!(body[\"to_B\"].as_u64() == Some(native.media), \"extension to\");",
+   "after": "        ensure!(true, \"extension to\");",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply an extension to another size than the media share",
+   "line": 360,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "apply an extension to another size than the media share",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "to accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_ledger",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        let ledger = body[\"ledger\"].as_str().filter(|l| hex64(l)).context(\"extension ledger\")?.to_string();",
+   "after": "        let ledger = body[\"ledger\"].as_str().context(\"extension ledger\")?.to_string();",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "acknowledge an extension without a 64-hex ledger digest",
+   "line": 361,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "acknowledge an extension without a 64-hex ledger digest",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1365:22",
+   "failure_reason": "ledger accepted: Ok(true)"
+  },
+  {
+   "id": "w8bud_apply",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        apply(native.media)?;",
+   "after": "        let _ = &apply;",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "acknowledge an extension without applying it to the journal",
+   "line": 362,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "acknowledge an extension without applying it to the journal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1352:21",
+   "failure_reason": "control: Ok(true)"
+  },
+  {
+   "id": "w8bud_ack_size",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "\"to_B\": native.media, \"ledger\": ledger, \"at\": (self.clock)()});",
+   "after": "\"to_B\": native.budget, \"ledger\": ledger, \"at\": (self.clock)()});",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "acknowledge another size than the applied extension",
+   "line": 363,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "acknowledge another size than the applied extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1353:21",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8bud_ack_noreplace",
+   "path": "skew-moq-spike/src/bin/i1_role/release.rs",
+   "before": "        let linked = std::fs::hard_link(&tmp, self.dir.join(name));",
+   "after": "        let linked = std::fs::rename(&tmp, self.dir.join(name));",
+   "assertion": "release::tests::extension_refusals",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "overwrite an existing acknowledgement",
+   "line": 317,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "release::tests::extension_refusals",
+    "input_or_action": "overwrite an existing acknowledgement",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/release.rs:1363:35",
+   "failure_reason": "acknowledgement overwritten: Err(No such file or directory (os error 2))"
+  },
+  {
+   "id": "w8bud_reserved_run",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            ensure!(doc[\"run\"]==self.run.as_str(),\"reservation run\");",
+   "after": "            ensure!(true,\"reservation run\");",
+   "assertion": "i2_glue::tests::native_reservation_document",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "bind another run's native reservation",
+   "line": 393,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::native_reservation_document",
+    "input_or_action": "bind another run's native reservation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_reason": "assertion `left == right` failed: another run"
+  },
+  {
+   "id": "w8bud_media_default",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            let media=match doc.get(\"media_B\"){None=>budget,Some(m)=>m.as_u64().context(\"media reservation\")?};",
+   "after": "            let media=match doc.get(\"media_B\"){None=>2*budget,Some(m)=>m.as_u64().context(\"media reservation\")?};",
+   "assertion": "i2_glue::tests::native_reservation_document",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "require an extension when media_B is absent",
+   "line": 395,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::native_reservation_document",
+    "input_or_action": "require an extension when media_B is absent",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_reason": "assertion `left == right` failed: absent media_B"
+  },
+  {
+   "id": "w8bud_media_integer",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            let media=match doc.get(\"media_B\"){None=>budget,Some(m)=>m.as_u64().context(\"media reservation\")?};",
+   "after": "            let media=match doc.get(\"media_B\"){None=>budget,Some(m)=>m.as_u64().unwrap_or(budget)};",
+   "assertion": "i2_glue::tests::native_reservation_document",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "read a malformed media_B as no extension",
+   "line": 395,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::native_reservation_document",
+    "input_or_action": "read a malformed media_B as no extension",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_reason": "assertion `left == right` failed: media_B not an integer"
+  },
+  {
+   "id": "w8bud_media_below",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            ensure!(media>=budget,\"media reservation below the setup budget\");",
+   "after": "            ensure!(true,\"media reservation below the setup budget\");",
+   "assertion": "i2_glue::tests::native_reservation_document",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "bind a media share below the setup budget",
+   "line": 396,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::native_reservation_document",
+    "input_or_action": "bind a media share below the setup budget",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:925:17",
+   "failure_reason": "assertion `left == right` failed: media_B below budget_B"
+  },
+  {
+   "id": "w8bud_extend_charged",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            ensure!(doc[\"to_B\"].as_u64()==Some(bytes),\"extension not charged by the launcher\");",
+   "after": "            ensure!(true,\"extension not charged by the launcher\");",
+   "assertion": "i2_glue::tests::writer_budget_then_extension",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "extend the journal by a size the launcher did not charge",
+   "line": 409,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::writer_budget_then_extension",
+    "input_or_action": "extend the journal by a size the launcher did not charge",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:987:13",
+   "failure_reason": "extension the launcher did not charge"
+  },
+  {
+   "id": "w8bud_bind_native",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "dir:dir.into(),native,charges}),",
+   "after": "dir:dir.into(),native:Native{media:native.budget,..native},charges}),",
+   "assertion": "i2_glue::tests::native_reservation_document",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "bind a role without its media share",
+   "line": 514,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2_glue::tests::native_reservation_document",
+    "input_or_action": "bind a role without its media share",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:935:13",
+   "failure_reason": "assertion `left == right` failed: bound reservation"
+  },
+  {
+   "id": "w8bud_wired_native",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "        fn native(&self)->Option<Native>{Some(self.native)}",
+   "after": "        fn native(&self)->Option<Native>{Some(Native{media:self.native.budget,..self.native})}",
+   "assertion": "i2_glue::tests::extension_glue_sequence",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "hide the role's media share from the release driver",
+   "line": 625,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2_glue::tests::extension_glue_sequence",
+    "input_or_action": "hide the role's media share from the release driver",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1061:17",
+   "failure_reason": "assertion `left == right` failed: extended: Err(defect"
+  },
+  {
+   "id": "w8bud_wired_extend",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "            self.journal.as_ref().context(\"journal\")?.extend(to,&mut self.charges)",
+   "after": "            self.journal.as_ref().context(\"journal\").map(|_|())",
+   "assertion": "i2_glue::tests::extension_glue_sequence",
+   "control_keys": "i2_role",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "acknowledge an extension the journal writer never applied",
+   "line": 628,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2_glue::tests::extension_glue_sequence",
+    "input_or_action": "acknowledge an extension the journal writer never applied",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1064:17",
+   "failure_reason": "assertion `left == right` failed: extended: production count and journal reservation"
   },
   {
    "id": "w8_rs_readback_live",
