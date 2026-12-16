@@ -176,6 +176,14 @@ class Aggregate(unittest.TestCase):
             self.assertFalse(safety.safe(dict(row, processes=dict(row["processes"], owner=owner))),
                              "incomplete owner resource evidence")
 
+    def test_failed_scan_keeps_owner(self):
+        self.sizes[OWNER] = MIB
+        del self.sizes[105]
+        row = self.gauge.read()
+        self.assertFalse(safety.safe(row), "failed scan admitted")
+        self.assertEqual(row["processes"].get("owner"), self.one(OWNER), "owner lost on child read failure")
+        self.assertEqual(row["roster"].get("owner"), (OWNER, OWNER))
+
     def test_host(self):
         end = dict(B=100, end=100+safety.PERIOD, owner=[2, 1])
         (self.path/"guard.end").write_bytes(encode(end))
@@ -339,3 +347,33 @@ class RealProcesses(unittest.TestCase):
             row = self.gauge.read()
         self.assertTrue(safety.safe(row), "reread ran before teardown could be confirmed")
         self.assertLess(clock.t, safety.PERIOD)
+
+    def test_two_census_exits(self):
+        children = {}
+        for _ in range(2):
+            child = subprocess.Popen(["/bin/sleep", "30"])
+            self.addCleanup(child.wait)
+            self.addCleanup(child.kill)
+            children[Path(f"/proc/{child.pid}/stat")] = child
+        original = Path.read_text
+        def race(path, *args, **kw):
+            if path in children:
+                children[path].terminate()
+                children[path].wait(timeout=2)
+            return original(path, *args, **kw)
+        with patch.object(Path, "read_text", race):
+            row = self.gauge.read()
+        self.assertTrue(all(c.returncode is not None for c in children.values()))
+        self.assertTrue(safety.safe(row), "reaped children lost the census twice")
+
+    def test_vanished_task_file(self):
+        # Two different task files can vanish as a role tears down.
+        entries = os.listdir(f"/proc/{os.getpid()}/task")
+        with patch.object(os, "listdir", side_effect=[FileNotFoundError(), FileNotFoundError(), entries]):
+            row = self.gauge.read()
+        self.assertTrue(safety.safe(row), "did not complete the teardown census")
+        with patch.object(os, "listdir", side_effect=FileNotFoundError()) as listing:
+            row = self.gauge.read()
+        self.assertEqual(listing.call_count, 3)
+        self.assertFalse(safety.safe(row), "permanently missing task file accepted")
+        self.assertIn("owner", row["processes"])
