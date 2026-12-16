@@ -50,6 +50,14 @@ Q11_ORIGINS = {
     "w8py_deployment_bind_139_3": "bf9a4d2",
 }
 
+# RECORD 14 adds the comparison lead to the 3796d41 register.
+LEAD_BASE = "f68fcafb2d939dc5121039a771b40ff394498a20e86cb6a700c51cb1d724c68a"
+LEAD_ORIGINS = {
+    "w8py_deployment_permission_101": "bf9a4d2",
+    "w8py_deployment_permission_101_1": "bf9a4d2",
+    "w8py_series_commit_189": "bf9a4d2",
+}
+
 # Old and new row fingerprints include occurrence, test and exact failure
 # sites. The first generation's measurements are from cb7e7a7.
 MIGRATIONS = {
@@ -147,6 +155,16 @@ MIGRATIONS = {
     "w8py_deployment_bind_139_3": (
         "709de5a81f8323174444b5ef7230e1e371485d2828cc1c61e6d8ee05a4004fd8",
         None, "KILLED_NEWPIN"),
+    # RECORD 14
+    "w8py_deployment_permission_101": (
+        "0942d4cdfeee8da29d64d0037923ebf256e520cd5acd12d8558a10ebe0a5e487",
+        "cce74ae93889927bfe4a346e3554afb6799280696821a63f1c2cdfd71a3f2573", "KILLED_NEWPIN"),
+    "w8py_deployment_permission_101_1": (
+        "038e5badcb64db82cbb95729701d956ba24c668a99f71db6f9d4ffccb0a0ea7e",
+        "4cda8f74f1c9355fcba1bf3d5a06834e71ccc3b12ee0ec5fa27d103f54c9b9f4", "KILLED_NEWPIN"),
+    "w8py_series_commit_189": (
+        "9162baea9f477c3d54a00ad1de1f162ac016a924a2797bd2a79a22ef094586e1",
+        "c46bfdc964182babc12b0463c66dc2668185f8918613b8708d9a1e36dcba650e", "KILLED_NEWPIN"),
 }
 
 RETIREMENTS = {
@@ -180,7 +198,7 @@ def fingerprint(rows, deferred):
 
 
 def migrate(data, old, prior):
-    """Validate both generations, retaining the original rows outside kept."""
+    """Validate each transition, retaining the original rows outside kept."""
     first = "i2_migration_history" not in data
     if first:
         require(data.get("inventory_sha256") == BASE_INVENTORY, "unreviewed migration base")
@@ -189,13 +207,17 @@ def migrate(data, old, prior):
     current = {row["id"]: row for row in old} | prior
     history = data.setdefault("i2_migration_history", {})
     q11 = data.get("inventory_sha256") == Q11_BASE
+    lead = q11 or data.get("inventory_sha256") == LEAD_BASE
     if q11:
-        require(history.keys() == MIGRATIONS.keys() - Q11_ORIGINS.keys(), "Q11 migration history drift")
+        require(history.keys() == MIGRATIONS.keys() - Q11_ORIGINS.keys() - LEAD_ORIGINS.keys(),
+                "Q11 migration history drift")
+    elif lead:
+        require(history.keys() == MIGRATIONS.keys() - LEAD_ORIGINS.keys(), "lead migration history drift")
     elif not first:
         require(history.keys() == MIGRATIONS.keys(), "migration history drift")
     for key, (before, after, measured) in MIGRATIONS.items():
-        entering = q11 if key in Q11_ORIGINS else first
-        field = "measured_at_" + Q11_ORIGINS.get(key, "cb7e7a7")
+        entering = lead if key in LEAD_ORIGINS else q11 if key in Q11_ORIGINS else first
+        field = "measured_at_" + LEAD_ORIGINS.get(key, Q11_ORIGINS.get(key, "cb7e7a7"))
         if entering:
             require(key in current, "missing migration input "+key)
             history[key] = {"original": current[key].copy(), field: measured}
@@ -211,7 +233,7 @@ def migrate(data, old, prior):
             require(key in current and fingerprint([current[key]], []) == after, "migration drift "+key)
     require(fingerprint(old, data.get("deferred", [])) == MIGRATED_HISTORICAL,
             "historical migration drift")
-    return first or q11
+    return first or lead
 
 
 def test_method(root, assertion):

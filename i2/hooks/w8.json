@@ -780,7 +780,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start beside a conflicting proxy or role",
-   "line": 357,
+   "line": 358,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3062,7 +3062,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn the relay without A6 session material",
-   "line": 376,
+   "line": 377,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3094,7 +3094,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leak the disposable key descriptor on a failed material",
-   "line": 61,
+   "line": 62,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3126,7 +3126,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "supervise a topology without its matching qualified handoff",
-   "line": 356,
+   "line": 357,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -4987,7 +4987,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a non-empty reserved directory",
-   "line": 352,
+   "line": 353,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5019,7 +5019,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse the directory the W1 cursor reserved",
-   "line": 368,
+   "line": 369,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -5051,7 +5051,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit an attempt over the media cap",
-   "line": 217,
+   "line": 218,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5083,7 +5083,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bootstrap without a W4 reservation ledger",
-   "line": 362,
+   "line": 363,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5115,7 +5115,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "supervise without an authorized spend",
-   "line": 365,
+   "line": 366,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5147,7 +5147,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "write reservations not charged in W4",
-   "line": 227,
+   "line": 228,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5179,7 +5179,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn roles without reservation documents",
-   "line": 375,
+   "line": 376,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5211,7 +5211,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bound a journal without its shard framing",
-   "line": 198,
+   "line": 199,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5243,7 +5243,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "plan rows without the gate charge rows",
-   "line": 107,
+   "line": 108,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5275,7 +5275,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the proxy journal out of the Q13 total",
-   "line": 188,
+   "line": 189,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5307,7 +5307,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "let a stalled recomputation outlive its deadline",
-   "line": 266,
+   "line": 267,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5339,7 +5339,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "repeat preparation in the caller without a deadline",
-   "line": 404,
+   "line": 405,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5371,7 +5371,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start a guard that does not watch the series veto",
-   "line": 396,
+   "line": 397,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6043,7 +6043,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "plan a journal without the monitor's per-sample rows over the outer time",
-   "line": 124,
+   "line": 125,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9503,7 +9503,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the cursor reservation of a reserved directory",
-   "line": 366,
+   "line": 367,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9535,7 +9535,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept reservations of another run or budget",
-   "line": 329,
+   "line": 330,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9582,7 +9582,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept reservations for roles outside the plan",
-   "line": 328,
+   "line": 329,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9619,7 +9619,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore the pre-spend reservations",
-   "line": 364,
+   "line": 365,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9666,7 +9666,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge the native reservations twice",
-   "line": 367,
+   "line": 368,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9922,7 +9922,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "split M_avail equally instead of by planned rows (RECORD 6 decision 2)",
-   "line": 200,
+   "line": 201,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9954,7 +9954,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "share all of M without the other Q13 items",
-   "line": 194,
+   "line": 195,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9986,7 +9986,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count the archive subset instead of its 256 MiB ceiling in M (the ~1,168 B shown to the student)",
-   "line": 190,
+   "line": 191,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10018,7 +10018,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the extension's W4 ledger row out of M",
-   "line": 190,
+   "line": 191,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10050,7 +10050,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "split S_avail equally instead of by setup rows (RECORD 6 decision 1)",
-   "line": 201,
+   "line": 202,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10082,7 +10082,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "share all of S without the other setup items",
-   "line": 195,
+   "line": 196,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10114,7 +10114,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the retained private inputs out of S",
-   "line": 191,
+   "line": 192,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10146,7 +10146,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "plan the setup monitor rows past t0",
-   "line": 135,
+   "line": 136,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10178,7 +10178,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count planned media objects in the setup rows",
-   "line": 89,
+   "line": 90,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10210,7 +10210,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "plan the setup socket samples past t0",
-   "line": 91,
+   "line": 92,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -10242,7 +10242,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit an attempt whose other setup items leave nothing of S",
-   "line": 214,
+   "line": 215,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10274,7 +10274,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit setup budgets above S",
-   "line": 214,
+   "line": 215,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10306,7 +10306,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit a setup budget below the 1 MiB Journal::start_i2 needs",
-   "line": 215,
+   "line": 216,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10338,7 +10338,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit a media share below its setup budget",
-   "line": 218,
+   "line": 219,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10370,7 +10370,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the media share from <role>.reserved",
-   "line": 235,
+   "line": 236,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10402,7 +10402,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bound the archive without the role projections",
-   "line": 151,
+   "line": 152,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10434,7 +10434,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "bound the opportunity ledger at a narrow t0",
-   "line": 149,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10466,7 +10466,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn with private inputs above the archive bound",
-   "line": 384,
+   "line": 385,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10498,7 +10498,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "release without extending the setup budgets",
-   "line": 389,
+   "line": 390,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10530,7 +10530,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "recompute the manifest without the private documents",
-   "line": 252,
+   "line": 253,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10562,7 +10562,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the post-exit unprepared record when no private archive was received",
-   "line": 409,
+   "line": 410,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10594,7 +10594,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave no archive record when the preparation cannot be recomputed",
-   "line": 407,
+   "line": 408,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10626,7 +10626,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retain private inputs above their bound",
-   "line": 305,
+   "line": 306,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10658,7 +10658,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "write the archive without charging it",
-   "line": 309,
+   "line": 310,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10690,7 +10690,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "write the archive record without charging it",
-   "line": 316,
+   "line": 317,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10722,7 +10722,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a refused archive charge as retained",
-   "line": 319,
+   "line": 320,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -10754,7 +10754,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "audit an attempt without its private input archive record",
-   "line": 412,
+   "line": 413,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12598,7 +12598,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit setup sampling on concurrent readiness attempts",
-   "line": 393,
+   "line": 394,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -24497,8 +24497,8 @@
     "input_or_action": "i2/entry/deployment.py:101 invert comparison permission predicate not p.veto"
    },
    "path": "i2/entry/deployment.py",
-   "before": "and not p.veto and p.launch_us >= now()+live.MARGIN_US, \"comparison permission\")",
-   "after": "and (p.veto) and p.launch_us >= now()+live.MARGIN_US, \"comparison permission\")",
+   "before": "and not p.veto and p.launch_us >= now()+live.COMPARISON_LEAD_US, \"comparison permission\")",
+   "after": "and (p.veto) and p.launch_us >= now()+live.COMPARISON_LEAD_US, \"comparison permission\")",
    "assertion": "i2.tests.entry.test_action_vectors.Actions.test_comparison",
    "reason": "invert comparison permission predicate not p.veto",
    "occurrence": 0,
@@ -24526,13 +24526,13 @@
     ],
     "next_action": "hold_readiness",
     "witness": "i2.tests.entry.test_action_vectors.Actions.test_comparison",
-    "input_or_action": "i2/entry/deployment.py:101 reverse comparison permission comparison p.launch_us >= now()+live.MARGIN_US"
+    "input_or_action": "i2/entry/deployment.py:101 reverse comparison permission comparison p.launch_us >= now()+live.COMPARISON_LEAD_US"
    },
    "path": "i2/entry/deployment.py",
-   "before": "and not p.veto and p.launch_us >= now()+live.MARGIN_US, \"comparison permission\")",
-   "after": "and not p.veto and p.launch_us < now()+live.MARGIN_US, \"comparison permission\")",
+   "before": "and not p.veto and p.launch_us >= now()+live.COMPARISON_LEAD_US, \"comparison permission\")",
+   "after": "and not p.veto and p.launch_us < now()+live.COMPARISON_LEAD_US, \"comparison permission\")",
    "assertion": "i2.tests.entry.test_action_vectors.Actions.test_comparison",
-   "reason": "reverse comparison permission comparison p.launch_us >= now()+live.MARGIN_US",
+   "reason": "reverse comparison permission comparison p.launch_us >= now()+live.COMPARISON_LEAD_US",
    "occurrence": 0,
    "matches": 1,
    "line": 101,
@@ -33015,7 +33015,7 @@
    "reason": "alter if handoff",
    "occurrence": 0,
    "matches": 1,
-   "line": 378,
+   "line": 379,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_unshaped_pipe",
@@ -33047,7 +33047,7 @@
    "reason": "invert readback predicate supervisor.channels.FailurePipe(directory) if handoff else None",
    "occurrence": 0,
    "matches": 1,
-   "line": 378,
+   "line": 379,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
@@ -33079,7 +33079,7 @@
    "reason": "invert branch predicate handoff",
    "occurrence": 0,
    "matches": 1,
-   "line": 378,
+   "line": 379,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
@@ -33111,7 +33111,7 @@
    "reason": "alter if handoff",
    "occurrence": 0,
    "matches": 1,
-   "line": 378,
+   "line": 379,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
@@ -33143,7 +33143,7 @@
    "reason": "alter if failure",
    "occurrence": 0,
    "matches": 1,
-   "line": 398,
+   "line": 399,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
@@ -33175,7 +33175,7 @@
    "reason": "alter if failure",
    "occurrence": 0,
    "matches": 1,
-   "line": 398,
+   "line": 399,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
@@ -33207,7 +33207,7 @@
    "reason": "invert branch predicate not (directory/\"archive.json\").exists()",
    "occurrence": 0,
    "matches": 2,
-   "line": 406,
+   "line": 407,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_recomputed_failure",
@@ -33239,7 +33239,7 @@
    "reason": "alter if not",
    "occurrence": 1,
    "matches": 2,
-   "line": 409,
+   "line": 410,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -33271,7 +33271,7 @@
    "reason": "invert private archive predicate owner.archived",
    "occurrence": 0,
    "matches": 1,
-   "line": 414,
+   "line": 415,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -33303,7 +33303,7 @@
    "reason": "reverse private archive comparison (directory/ARCHIVE/name).read_bytes() == data",
    "occurrence": 0,
    "matches": 1,
-   "line": 414,
+   "line": 415,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -33335,7 +33335,7 @@
    "reason": "alter ledger.settle(",
    "occurrence": 0,
    "matches": 1,
-   "line": 416,
+   "line": 417,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -33367,7 +33367,7 @@
    "reason": "alter retention.check(",
    "occurrence": 0,
    "matches": 1,
-   "line": 422,
+   "line": 423,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -33399,7 +33399,7 @@
    "reason": "alter if audit.hold",
    "occurrence": 0,
    "matches": 1,
-   "line": 425,
+   "line": 426,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_settlement",
@@ -47270,13 +47270,13 @@
     ],
     "next_action": "stop",
     "witness": "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
-    "input_or_action": "i2/entry/series.py:189 reverse insufficient bootstrap lead comparison permission.launch_us >= at+live.MARGIN_US"
+    "input_or_action": "i2/entry/series.py:189 reverse insufficient bootstrap lead comparison permission.launch_us >= at+live.COMPARISON_LEAD_US"
    },
    "path": "i2/entry/series.py",
-   "before": "require(permission.launch_us >= at+live.MARGIN_US, \"insufficient bootstrap lead\")",
-   "after": "require(permission.launch_us < at+live.MARGIN_US, \"insufficient bootstrap lead\")",
+   "before": "require(permission.launch_us >= at+live.COMPARISON_LEAD_US, \"insufficient bootstrap lead\")",
+   "after": "require(permission.launch_us < at+live.COMPARISON_LEAD_US, \"insufficient bootstrap lead\")",
    "assertion": "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
-   "reason": "reverse insufficient bootstrap lead comparison permission.launch_us >= at+live.MARGIN_US",
+   "reason": "reverse insufficient bootstrap lead comparison permission.launch_us >= at+live.COMPARISON_LEAD_US",
    "occurrence": 0,
    "matches": 1,
    "line": 189,
@@ -105478,6 +105478,166 @@
      "i2.tests.entry.test_q11_operator.Sequence.test_expired",
      "i2/tests/entry/test_q11_operator.py:222",
      "'expired' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8lead_inspect_short",
+   "path": "i2/entry/deployment.py",
+   "before": "p.launch_us >= now()+live.COMPARISON_LEAD_US",
+   "after": "p.launch_us >= now()+live.MARGIN_US",
+   "assertion": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the comparison allowance at inspect",
+   "line": 101,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+    "input_or_action": "omit the comparison allowance at inspect",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+     "i2/tests/entry/test_action_vectors.py:402",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8lead_inspect_equal",
+   "path": "i2/entry/deployment.py",
+   "before": "p.launch_us >= now()+live.COMPARISON_LEAD_US",
+   "after": "p.launch_us > now()+live.COMPARISON_LEAD_US",
+   "assertion": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reject exact comparison lead at inspect",
+   "line": 101,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+    "input_or_action": "reject exact comparison lead at inspect",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+     "i2/tests/entry/test_action_vectors.py:400",
+     "exact inspection refused comparison permission"
+    ]
+   ]
+  },
+  {
+   "id": "w8lead_commit_short",
+   "path": "i2/entry/series.py",
+   "before": "permission.launch_us >= at+live.COMPARISON_LEAD_US",
+   "after": "permission.launch_us >= at+live.MARGIN_US",
+   "assertion": "i2.tests.entry.test_action_vectors.SpendLead.test_lost_lead",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the comparison allowance at commit",
+   "line": 189,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_action_vectors.SpendLead.test_lost_lead",
+    "input_or_action": "omit the comparison allowance at commit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_action_vectors.SpendLead.test_lost_lead",
+     "i2/tests/entry/test_action_vectors.py:409",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8lead_commit_equal",
+   "path": "i2/entry/series.py",
+   "before": "permission.launch_us >= at+live.COMPARISON_LEAD_US",
+   "after": "permission.launch_us > at+live.COMPARISON_LEAD_US",
+   "assertion": "i2.tests.entry.test_action_vectors.SpendLead.test_commit_at_floor",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reject exact comparison lead at commit",
+   "line": 189,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_action_vectors.SpendLead.test_commit_at_floor",
+    "input_or_action": "reject exact comparison lead at commit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_action_vectors.SpendLead.test_commit_at_floor",
+     "i2/tests/entry/test_action_vectors.py:421",
+     "exact locked spend refused insufficient bootstrap lead"
+    ]
+   ]
+  },
+  {
+   "id": "w8lead_allowance",
+   "path": "i2/entry/live.py",
+   "before": "MARGIN_US + 60_000_000",
+   "after": "MARGIN_US + 59_999_999",
+   "assertion": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reduce the comparison allowance by one microsecond",
+   "line": 33,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+    "input_or_action": "reduce the comparison allowance by one microsecond",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_action_vectors.SpendLead.test_inspection",
+     "i2/tests/entry/test_action_vectors.py:402",
+     "ValueError not raised"
     ]
    ]
   }
