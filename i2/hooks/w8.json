@@ -2060,7 +2060,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a third UDP suite",
-   "line": 246,
+   "line": 248,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2092,7 +2092,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "grant lifecycle a setup retry",
-   "line": 451,
+   "line": 444,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2124,7 +2124,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass final review with a carried pressure item",
-   "line": 305,
+   "line": 298,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2156,7 +2156,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a LITE band record",
-   "line": 429,
+   "line": 422,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2188,7 +2188,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite over 45 s without recording the overrun",
-   "line": 434,
+   "line": 427,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2213,14 +2213,14 @@
   {
    "id": "w8_lifecycle_wall",
    "path": "i2/entry/readiness.py",
-   "before": "active > LIFECYCLE_WALL_US or wall is None",
-   "after": "False or wall is None",
+   "before": "sum(self.lifecycle_spans(n)) > LIFECYCLE_WALL_US",
+   "after": "sum(self.lifecycle_spans(n)) > LIFECYCLE_WALL_US+1",
    "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "accept excessive combined active lifecycle time",
-   "line": 264,
+   "line": 261,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2252,7 +2252,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite authorization for a media row",
-   "line": 532,
+   "line": 525,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2284,7 +2284,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue readiness after a veto",
-   "line": 210,
+   "line": 212,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2316,7 +2316,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse the third eligible setup try",
-   "line": 251,
+   "line": 253,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2582,7 +2582,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a linked freeze inventory",
-   "line": 801,
+   "line": 794,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2614,7 +2614,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a freeze inventory other than the reviewed inputs",
-   "line": 803,
+   "line": 796,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3355,7 +3355,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the started stage prefix (LD F7)",
-   "line": 573,
+   "line": 566,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3387,7 +3387,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a suite with a live child as reaped",
-   "line": 707,
+   "line": 700,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3419,7 +3419,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a suite over a recorded veto",
-   "line": 708,
+   "line": 701,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3451,7 +3451,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry a suite without the failed first outcome",
-   "line": 674,
+   "line": 667,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3483,7 +3483,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat a pending suite as a failure",
-   "line": 243,
+   "line": 245,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3515,7 +3515,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hand a changed handoff document to a media row",
-   "line": 759,
+   "line": 752,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7252,7 +7252,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an unsigned failure (LD F7)",
-   "line": 246,
+   "line": 248,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7284,7 +7284,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an unsafe failure (LD F7)",
-   "line": 247,
+   "line": 249,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7316,7 +7316,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an overrun of the 45 s wall (LD F7)",
-   "line": 247,
+   "line": 249,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7348,7 +7348,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a retry without the audited ordinary setup facts (LD F2)",
-   "line": 451,
+   "line": 444,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7385,7 +7385,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept stages out of order",
-   "line": 429,
+   "line": 422,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7408,70 +7408,6 @@
    ]
   },
   {
-   "id": "w8c_lifecycle_interval",
-   "path": "i2/entry/readiness.py",
-   "before": "not 0 <= wall <= LIFECYCLE_WALL_US",
-   "after": "False",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "accept a lifecycle interval over 120 s from A's begin (LD F3)",
-   "line": 264,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-    "input_or_action": "accept a lifecycle interval over 120 s from A's begin (LD F3)",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-     "i2/tests/entry/test_readiness.py:169",
-     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
-    ]
-   ]
-  },
-  {
-   "id": "w8c_lifecycle_remaining",
-   "path": "i2/entry/readiness.py",
-   "before": "r[\"at\"]-a[\"at\"]+planned_lifecycle_us() <= LIFECYCLE_WALL_US",
-   "after": "True",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "begin B without its planned wall left (LD F3)",
-   "line": 292,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-    "input_or_action": "begin B without its planned wall left (LD F3)",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
-     "i2/tests/entry/test_readiness.py:161",
-     "ValueError not raised"
-    ]
-   ]
-  },
-  {
    "id": "w8c_handoff_gate",
    "path": "i2/entry/readiness.py",
    "before": "if n not in self.handoffs:\n                        return (\"handoff\", n)",
@@ -7481,7 +7417,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "permit the next row before the journaled handoff (LD F8)",
-   "line": 240,
+   "line": 242,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7513,7 +7449,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit a suite pass without all four stages (LD F8)",
-   "line": 439,
+   "line": 432,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7545,7 +7481,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit an unsigned suite pass (LD F8)",
-   "line": 438,
+   "line": 431,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7577,7 +7513,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit an unsafe suite pass (LD F8)",
-   "line": 438,
+   "line": 431,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7609,7 +7545,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a suite before the unbound platform check (LD F7)",
-   "line": 669,
+   "line": 662,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7641,7 +7577,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "run stage captures without an independent stop (LD F22)",
-   "line": 697,
+   "line": 690,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7673,7 +7609,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never stop a stalled stage at its work deadline (LD F22)",
-   "line": 890,
+   "line": 883,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7705,7 +7641,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose an orphaned stage descendant from the inventory",
-   "line": 692,
+   "line": 685,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7737,7 +7673,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "leave an adopted stage descendant running",
-   "line": 717,
+   "line": 710,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7769,7 +7705,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record an unreserved suite as a counted start (LD F7)",
-   "line": 572,
+   "line": 565,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7801,7 +7737,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave a suite over its wall open (LD F7)",
-   "line": 723,
+   "line": 716,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7833,7 +7769,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry with inputs other than the first start's (LD F9)",
-   "line": 286,
+   "line": 283,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7865,7 +7801,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reuse a run identity across starts (LD F9)",
-   "line": 283,
+   "line": 280,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7897,7 +7833,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "settle a result naming another run (LD F2)",
-   "line": 420,
+   "line": 413,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7929,7 +7865,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a non-digest as evidence (LD F2)",
-   "line": 426,
+   "line": 419,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7961,7 +7897,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "carry items at settlement without review (LD F2)",
-   "line": 424,
+   "line": 417,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7993,7 +7929,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "await review for a start without entry (LD F2)",
-   "line": 455,
+   "line": 448,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8025,7 +7961,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "await other than W5 replay and review (LD F2)",
-   "line": 455,
+   "line": 448,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8057,7 +7993,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass a media start at settlement (LD F2)",
-   "line": 458,
+   "line": 451,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8089,7 +8025,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass an offline row with pending items (LD F2)",
-   "line": 304,
+   "line": 297,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8121,7 +8057,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "no review of an entered media start (LD F1)",
-   "line": 255,
+   "line": 257,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8153,7 +8089,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "a passed review does not permit the next row (LD F1)",
-   "line": 258,
+   "line": 260,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8185,7 +8121,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass a review over a W5 fault",
-   "line": 644,
+   "line": 637,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8217,7 +8153,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hold row 12 on a missing exercise instead of finishing collection",
-   "line": 641,
+   "line": 634,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8249,7 +8185,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "review a replay of another start (LD F1)",
-   "line": 629,
+   "line": 622,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8281,7 +8217,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "review under other inputs (LD F9)",
-   "line": 621,
+   "line": 614,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8313,7 +8249,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a review without a readiness_review authorization (LD F2, F21)",
-   "line": 588,
+   "line": 581,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8345,7 +8281,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open a ladder under another series identity (LD F21)",
-   "line": 479,
+   "line": 472,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8377,7 +8313,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open a ladder over a series history of another root (LD F21)",
-   "line": 99,
+   "line": 90,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8409,7 +8345,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a start the prefix did not permit (LD F19)",
-   "line": 131,
+   "line": 122,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8441,7 +8377,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore an unrecognized ledger record (LD F2)",
-   "line": 176,
+   "line": 167,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8473,7 +8409,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report no lifecycle connection slots (LD F3)",
-   "line": 186,
+   "line": 177,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8505,7 +8441,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend an adoption before submission",
-   "line": 769,
+   "line": 762,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8537,7 +8473,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "adopt inputs other than the freeze inventory",
-   "line": 770,
+   "line": 763,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8569,7 +8505,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a changed freeze inventory",
-   "line": 821,
+   "line": 814,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9922,7 +9858,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a refusal of a start its prefix did not permit",
-   "line": 163,
+   "line": 154,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9954,7 +9890,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a veto recorded after it (LD F4)",
-   "line": 820,
+   "line": 813,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -11793,7 +11729,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never flag a role above half of its media share",
-   "line": 344,
+   "line": 337,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11857,7 +11793,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "compare native bytes with the setup budget instead of the media share",
-   "line": 343,
+   "line": 336,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11889,7 +11825,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an entered row 9-12 start without its storage record",
-   "line": 372,
+   "line": 365,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11921,7 +11857,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record outside rows 9-12",
-   "line": 369,
+   "line": 362,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -11953,7 +11889,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a role flag that contradicts its bytes",
-   "line": 380,
+   "line": 373,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11985,7 +11921,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a row flag that contradicts its roles",
-   "line": 381,
+   "line": 374,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12017,7 +11953,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record with other keys",
-   "line": 375,
+   "line": 368,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12049,7 +11985,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "settle an entered row 9-12 start without its storage record",
-   "line": 444,
+   "line": 437,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12081,7 +12017,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision before the rows 9-12 check",
-   "line": 386,
+   "line": 379,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12113,7 +12049,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a storage decision without it",
-   "line": 174,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12145,7 +12081,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision without spending its authorization",
-   "line": 788,
+   "line": 781,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12177,7 +12113,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep the check open after a later student decision",
-   "line": 402,
+   "line": 395,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12209,7 +12145,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start the comparison with a role above half of its share",
-   "line": 413,
+   "line": 406,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12241,7 +12177,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start the comparison without a rows 9-12 storage check",
-   "line": 411,
+   "line": 404,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12273,7 +12209,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass an open storage check",
-   "line": 811,
+   "line": 804,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12497,7 +12433,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record of only some media roles",
-   "line": 377,
+   "line": 370,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12598,7 +12534,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse to settle an entered rows 9-12 hold without a storage record (the start stays open after its spend)",
-   "line": 372,
+   "line": 365,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12822,7 +12758,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report the media share as the setup reservation",
-   "line": 356,
+   "line": 349,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12854,7 +12790,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard observed setup bytes",
-   "line": 356,
+   "line": 349,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12886,7 +12822,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "present an absent setup sample as measured zero",
-   "line": 356,
+   "line": 349,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12918,7 +12854,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attribute setup bytes to the final directory",
-   "line": 358,
+   "line": 351,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12950,7 +12886,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "misreport the setup sampling interval",
-   "line": 358,
+   "line": 351,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12982,7 +12918,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the limits field from the setup observation",
-   "line": 360,
+   "line": 353,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -13014,7 +12950,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open the comparison check on a setup observation",
-   "line": 413,
+   "line": 406,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -22748,7 +22684,7 @@
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_lifecycle_order",
      "i2/tests/entry/test_handoff_vectors.py:205",
-     "lifecycle cutoff did not separate adjacent start times"
+     "lifecycle order rejected a long gap or allowed a reversed clock"
     ]
    ]
   },
@@ -22766,45 +22702,13 @@
     ],
     "next_action": "hold_readiness",
     "witness": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-    "input_or_action": "i2/entry/deployment.py:139 reverse lifecycle wall comparison begin <= now()"
+    "input_or_action": "alter inclusive lifecycle clock order to >"
    },
    "path": "i2/entry/deployment.py",
-   "before": "require(begin <= now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "after": "require(begin > now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
+   "before": "begin <= now()",
+   "after": "begin > now()",
    "assertion": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-   "reason": "reverse lifecycle wall comparison begin <= now()",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 139,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-     "i2/tests/entry/test_action_vectors.py:340",
-     "eligible action refused"
-    ]
-   ]
-  },
-  {
-   "id": "w8py_deployment_bind_139_1",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "hold_readiness",
-    "witness": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-    "input_or_action": "i2/entry/deployment.py:139 reverse lifecycle wall comparison now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us()"
-   },
-   "path": "i2/entry/deployment.py",
-   "before": "require(begin <= now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "after": "require(begin <= now() > begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "assertion": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-   "reason": "reverse lifecycle wall comparison now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us()",
+   "reason": "alter inclusive lifecycle clock order to >",
    "occurrence": 0,
    "matches": 1,
    "line": 139,
@@ -22830,13 +22734,13 @@
     ],
     "next_action": "hold_readiness",
     "witness": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-    "input_or_action": "i2/entry/deployment.py:139 alter begin <="
+    "input_or_action": "alter inclusive lifecycle clock order to <"
    },
    "path": "i2/entry/deployment.py",
-   "before": "require(begin <= now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "after": "require(begin < now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
+   "before": "begin <= now()",
+   "after": "begin < now()",
    "assertion": "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
-   "reason": "alter begin <=",
+   "reason": "alter inclusive lifecycle clock order to <",
    "occurrence": 0,
    "matches": 1,
    "line": 139,
@@ -22845,38 +22749,6 @@
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
      "i2/tests/entry/test_action_vectors.py:340",
      "eligible action refused"
-    ]
-   ]
-  },
-  {
-   "id": "w8py_deployment_bind_139_3",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "hold_readiness",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_lifecycle_order",
-    "input_or_action": "i2/entry/deployment.py:139 alter now() <="
-   },
-   "path": "i2/entry/deployment.py",
-   "before": "require(begin <= now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "after": "require(begin <= now() < begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_lifecycle_order",
-   "reason": "alter now() <=",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 139,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_lifecycle_order",
-     "i2/tests/entry/test_handoff_vectors.py:205",
-     "lifecycle cutoff did not separate adjacent start times"
     ]
    ]
   },
@@ -22903,7 +22775,7 @@
    "reason": "alter freeze.candidate(root, args.inputs)",
    "occurrence": 0,
    "matches": 1,
-   "line": 141,
+   "line": 140,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -22935,7 +22807,7 @@
    "reason": "reverse production inventory comparison doc[\"root\"] == str(pins.REPO)",
    "occurrence": 0,
    "matches": 1,
-   "line": 142,
+   "line": 141,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
@@ -22967,7 +22839,7 @@
    "reason": "reverse production inventory comparison doc[\"features\"] == [\"i1\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 142,
+   "line": 141,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
@@ -22999,7 +22871,7 @@
    "reason": "reverse production inventory comparison doc[\"reviews\"][\"sub_lock\"][\"sha256\"] == SUB_LOCK",
    "occurrence": 0,
    "matches": 1,
-   "line": 143,
+   "line": 142,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
@@ -23031,7 +22903,7 @@
    "reason": "reverse production inventory comparison \"quinn\" in doc[\"preparations\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 144,
+   "line": 143,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
@@ -23063,7 +22935,7 @@
    "reason": "invert participant alias predicate not role.samefile(proxy)",
    "occurrence": 0,
    "matches": 1,
-   "line": 147,
+   "line": 146,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_binding_dispatch",
@@ -23095,7 +22967,7 @@
    "reason": "invert readback predicate protocol_pin(slot.profile, proxy) if slot.profile else None",
    "occurrence": 0,
    "matches": 1,
-   "line": 148,
+   "line": 147,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23127,7 +22999,7 @@
    "reason": "invert branch predicate slot.profile",
    "occurrence": 0,
    "matches": 1,
-   "line": 148,
+   "line": 147,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23159,7 +23031,7 @@
    "reason": "alter if slot.profile",
    "occurrence": 0,
    "matches": 1,
-   "line": 148,
+   "line": 147,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23191,7 +23063,7 @@
    "reason": "invert branch predicate spec",
    "occurrence": 0,
    "matches": 1,
-   "line": 150,
+   "line": 149,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23223,7 +23095,7 @@
    "reason": "reverse branch comparison spec.kind == \"udp\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 150,
+   "line": 149,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23255,7 +23127,7 @@
    "reason": "reverse branch comparison args.action == \"readiness_review\"",
    "occurrence": 1,
    "matches": 2,
-   "line": 151,
+   "line": 150,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23287,7 +23159,7 @@
    "reason": "alter checked_handoff(",
    "occurrence": 0,
    "matches": 1,
-   "line": 152,
+   "line": 151,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23319,7 +23191,7 @@
    "reason": "alter capture = stage_callback",
    "occurrence": 0,
    "matches": 1,
-   "line": 154,
+   "line": 153,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23351,7 +23223,7 @@
    "reason": "invert branch predicate pin",
    "occurrence": 0,
    "matches": 1,
-   "line": 155,
+   "line": 154,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23383,7 +23255,7 @@
    "reason": "alter checked_handoff(",
    "occurrence": 0,
    "matches": 1,
-   "line": 156,
+   "line": 155,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23415,7 +23287,7 @@
    "reason": "invert branch predicate spec",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 169,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_review_route",
@@ -23447,7 +23319,7 @@
    "reason": "reverse branch comparison args.action == \"readiness_review\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 169,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_review_route",
@@ -23479,7 +23351,7 @@
    "reason": "reverse branch comparison spec.kind == \"media\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 169,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_review_route",
@@ -23511,7 +23383,7 @@
    "reason": "alter replay(ladder.path",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 171,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23543,7 +23415,7 @@
    "reason": "invert branch predicate comparison",
    "occurrence": 1,
    "matches": 2,
-   "line": 174,
+   "line": 173,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23575,7 +23447,7 @@
    "reason": "alter if comparison",
    "occurrence": 1,
    "matches": 2,
-   "line": 174,
+   "line": 173,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23607,7 +23479,7 @@
    "reason": "alter runner.verified(",
    "occurrence": 0,
    "matches": 1,
-   "line": 178,
+   "line": 177,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -23639,7 +23511,7 @@
    "reason": "alter if comparison",
    "occurrence": 0,
    "matches": 1,
-   "line": 180,
+   "line": 179,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24279,7 +24151,7 @@
    "reason": "reverse unplanned role comparison name in plan.topology(slot)",
    "occurrence": 0,
    "matches": 1,
-   "line": 159,
+   "line": 158,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24311,7 +24183,7 @@
    "reason": "alter name == \"proxy\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 160,
+   "line": 159,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24343,7 +24215,7 @@
    "reason": "alter == \"proxy\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 160,
+   "line": 159,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24919,7 +24791,7 @@
    "reason": "reverse preparation scope comparison ctx.slot == slot",
    "occurrence": 0,
    "matches": 1,
-   "line": 163,
+   "line": 162,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24951,7 +24823,7 @@
    "reason": "reverse preparation scope comparison number == args.attempt",
    "occurrence": 0,
    "matches": 1,
-   "line": 163,
+   "line": 162,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -24983,7 +24855,7 @@
    "reason": "alter return plan.prepare",
    "occurrence": 0,
    "matches": 1,
-   "line": 164,
+   "line": 163,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -25015,7 +24887,7 @@
    "reason": "reverse review slot comparison actual == slot",
    "occurrence": 0,
    "matches": 1,
-   "line": 167,
+   "line": 166,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_review_route",
@@ -25047,7 +24919,7 @@
    "reason": "reverse review slot comparison number == args.attempt",
    "occurrence": 0,
    "matches": 1,
-   "line": 167,
+   "line": 166,
    "failure_sites": [
     [
      "i2.tests.entry.test_deployment.Deployment.test_review_route",
@@ -25079,7 +24951,7 @@
    "reason": "alter return review.sources",
    "occurrence": 0,
    "matches": 1,
-   "line": 168,
+   "line": 167,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -25111,7 +24983,7 @@
    "reason": "alter return replay",
    "occurrence": 0,
    "matches": 1,
-   "line": 176,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_adapter_selection",
@@ -33687,7 +33559,7 @@
    "reason": "reverse common ledger cap comparison series.common_used(self.root)+len(raw)+8192 <= series.CAPS.common",
    "occurrence": 0,
    "matches": 1,
-   "line": 501,
+   "line": 494,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33719,7 +33591,7 @@
    "reason": "reverse common retained cap comparison series.common_used(self.root) <= series.CAPS.common",
    "occurrence": 0,
    "matches": 2,
-   "line": 503,
+   "line": 496,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33751,7 +33623,7 @@
    "reason": "reverse branch comparison kind in (\"review\", \"begin\", \"handoff\", STORAGE)",
    "occurrence": 0,
    "matches": 1,
-   "line": 124,
+   "line": 115,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33783,7 +33655,7 @@
    "reason": "reverse branch comparison self.inputs is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 125,
+   "line": 116,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33815,7 +33687,7 @@
    "reason": "reverse candidate inventory comparison kind == \"review\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 126,
+   "line": 117,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33847,7 +33719,7 @@
    "reason": "invert candidate inventory predicate _hex(r.get(\"inputs\"))",
    "occurrence": 0,
    "matches": 1,
-   "line": 126,
+   "line": 117,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33879,7 +33751,7 @@
    "reason": "reverse branch comparison kind != \"begin\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 128,
+   "line": 119,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_unequal_inputs",
@@ -33911,7 +33783,7 @@
    "reason": "reverse series inputs comparison r[\"inputs\"] == (self.adopted or self.inputs",
    "occurrence": 0,
    "matches": 1,
-   "line": 129,
+   "line": 120,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33943,7 +33815,7 @@
    "reason": "reverse storage decision order comparison r[\"snapshot\"] == storage_snapshot(self)",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 162,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -33975,7 +33847,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"decision\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 162,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34007,7 +33879,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"review\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 162,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34039,7 +33911,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"authorization\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 163,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34071,7 +33943,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"inputs\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 163,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34103,7 +33975,7 @@
    "reason": "reverse storage decision order comparison r[\"at\"] >= self.results[n][-1][\"at\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 173,
+   "line": 164,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34135,7 +34007,7 @@
    "reason": "alter authority.verify(",
    "occurrence": 0,
    "matches": 1,
-   "line": 622,
+   "line": 615,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34167,7 +34039,7 @@
    "reason": "reverse review reused comparison r.get(\"review\") != grant.review_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 624,
+   "line": 617,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34199,7 +34071,7 @@
    "reason": "alter freeze.candidate(",
    "occurrence": 2,
    "matches": 3,
-   "line": 625,
+   "line": 618,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34231,7 +34103,7 @@
    "reason": "invert readback predicate replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt",
    "occurrence": 0,
    "matches": 1,
-   "line": 628,
+   "line": 621,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34263,7 +34135,7 @@
    "reason": "invert branch predicate isinstance(replayed, review.Sources)",
    "occurrence": 0,
    "matches": 1,
-   "line": 628,
+   "line": 621,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34295,7 +34167,7 @@
    "reason": "invert review options must be evidenced predicate not options",
    "occurrence": 0,
    "matches": 1,
-   "line": 631,
+   "line": 624,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34327,7 +34199,7 @@
    "reason": "reverse acceptance comparison ledger.next(bool(authority.vetoes(self.root))) == (\"start\", row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 529,
+   "line": 522,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34359,7 +34231,7 @@
    "reason": "reverse common reservation comparison series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common",
    "occurrence": 0,
    "matches": 2,
-   "line": 538,
+   "line": 531,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34391,7 +34263,7 @@
    "reason": "alter == ledger.inputs",
    "occurrence": 0,
    "matches": 1,
-   "line": 287,
+   "line": 284,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34423,7 +34295,7 @@
    "reason": "alter freeze.revalidate(path, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 804,
+   "line": 797,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_frozen_paths",
@@ -34455,7 +34327,7 @@
    "reason": "alter == str",
    "occurrence": 0,
    "matches": 1,
-   "line": 756,
+   "line": 749,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_handoff",
@@ -34487,7 +34359,7 @@
    "reason": "alter if rows is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 507,
+   "line": 500,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34519,7 +34391,7 @@
    "reason": "alter if rows is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 507,
+   "line": 500,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34551,7 +34423,7 @@
    "reason": "invert readback predicate self.records() if rows is None else rows",
    "occurrence": 0,
    "matches": 1,
-   "line": 507,
+   "line": 500,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34583,7 +34455,7 @@
    "reason": "invert history divergence predicate not path.is_symlink()",
    "occurrence": 0,
    "matches": 1,
-   "line": 509,
+   "line": 502,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34615,7 +34487,7 @@
    "reason": "reverse history divergence comparison path.read_bytes() == b\"\".join(lines)",
    "occurrence": 0,
    "matches": 1,
-   "line": 509,
+   "line": 502,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34647,7 +34519,7 @@
    "reason": "reverse common retained cap comparison series.common_used(self.root) <= series.CAPS.common",
    "occurrence": 1,
    "matches": 2,
-   "line": 513,
+   "line": 506,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34679,7 +34551,7 @@
    "reason": "alter now() < end",
    "occurrence": 0,
    "matches": 1,
-   "line": 837,
+   "line": 830,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34711,7 +34583,7 @@
    "reason": "invert branch predicate not children",
    "occurrence": 0,
    "matches": 1,
-   "line": 839,
+   "line": 832,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34743,7 +34615,7 @@
    "reason": "alter if not children",
    "occurrence": 0,
    "matches": 1,
-   "line": 839,
+   "line": 832,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34775,7 +34647,7 @@
    "reason": "invert unreaped suite predicate not set(inherited.children())-before",
    "occurrence": 0,
    "matches": 1,
-   "line": 853,
+   "line": 846,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34807,7 +34679,7 @@
    "reason": "alter in r}",
    "occurrence": 0,
    "matches": 1,
-   "line": 204,
+   "line": 206,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -34839,7 +34711,7 @@
    "reason": "alter == \"media\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 206,
+   "line": 208,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -34871,7 +34743,7 @@
    "reason": "reverse native role comparison path.name == doc[\"role\"]+\".reserved\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 341,
+   "line": 334,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_native_share",
@@ -34903,7 +34775,7 @@
    "reason": "alter 2*held > media",
    "occurrence": 0,
    "matches": 1,
-   "line": 344,
+   "line": 337,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_half",
@@ -34935,7 +34807,7 @@
    "reason": "reverse out of order comparison ledger.next() == (\"start\", row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 552,
+   "line": 545,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34967,7 +34839,7 @@
    "reason": "reverse branch comparison target == ADOPTION",
    "occurrence": 0,
    "matches": 1,
-   "line": 580,
+   "line": 573,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -34999,7 +34871,7 @@
    "reason": "invert branch predicate ledger.adopted",
    "occurrence": 0,
    "matches": 1,
-   "line": 580,
+   "line": 573,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -35031,7 +34903,7 @@
    "reason": "reverse adopted inputs comparison ledger.adopted in (None, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 581,
+   "line": 574,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -35063,7 +34935,7 @@
    "reason": "reverse series inputs comparison ledger.inputs in (None, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 584,
+   "line": 577,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -35095,7 +34967,7 @@
    "reason": "reverse common reservation comparison series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common",
    "occurrence": 1,
    "matches": 2,
-   "line": 587,
+   "line": 580,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -35127,7 +34999,7 @@
    "reason": "invert branch predicate not allowed",
    "occurrence": 0,
    "matches": 1,
-   "line": 893,
+   "line": 886,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35159,7 +35031,7 @@
    "reason": "invert branch predicate killed",
    "occurrence": 1,
    "matches": 3,
-   "line": 910,
+   "line": 903,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35191,7 +35063,7 @@
    "reason": "alter if killed",
    "occurrence": 1,
    "matches": 3,
-   "line": 910,
+   "line": 903,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35223,7 +35095,7 @@
    "reason": "alter supplied_safe()",
    "occurrence": 0,
    "matches": 1,
-   "line": 685,
+   "line": 678,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -35255,7 +35127,7 @@
    "reason": "alter not authority.vetoes",
    "occurrence": 0,
    "matches": 1,
-   "line": 685,
+   "line": 678,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -35287,7 +35159,7 @@
    "reason": "reverse no open start comparison ledger.open == (row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 561,
+   "line": 554,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35319,7 +35191,7 @@
    "reason": "reverse branch comparison ROWS[row-1].kind == \"media\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 563,
+   "line": 556,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35351,7 +35223,7 @@
    "reason": "invert branch predicate (path/name).is_file()",
    "occurrence": 0,
    "matches": 1,
-   "line": 566,
+   "line": 559,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35383,7 +35255,7 @@
    "reason": "alter if (path",
    "occurrence": 0,
    "matches": 1,
-   "line": 566,
+   "line": 559,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35415,7 +35287,7 @@
    "reason": "alter != \"udp\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 182,
+   "line": 173,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35447,7 +35319,7 @@
    "reason": "alter == b",
    "occurrence": 0,
    "matches": 1,
-   "line": 184,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35479,7 +35351,7 @@
    "reason": "alter and x[\"reserved\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 184,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35511,7 +35383,7 @@
    "reason": "reverse branch comparison ledger.storage[-1][\"snapshot\"] == storage_snapshot(ledger)",
    "occurrence": 0,
    "matches": 1,
-   "line": 404,
+   "line": 397,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_storage_snapshot",
@@ -35543,7 +35415,7 @@
    "reason": "invert storage decision order predicate records",
    "occurrence": 0,
    "matches": 1,
-   "line": 388,
+   "line": 381,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_storage_snapshot",
@@ -35575,7 +35447,7 @@
    "reason": "reverse storage decision order comparison records[-1][\"entry\"] == \"yes\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 388,
+   "line": 381,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35607,7 +35479,7 @@
    "reason": "invert storage decision order predicate records[-1].get(\"storage\")",
    "occurrence": 0,
    "matches": 1,
-   "line": 388,
+   "line": 381,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35639,7 +35511,7 @@
    "reason": "reverse storage decision order comparison records[-1][\"status\"] == \"pending\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 389,
+   "line": 382,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35671,7 +35543,7 @@
    "reason": "alter if v[\"over\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 393,
+   "line": 386,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35703,7 +35575,7 @@
    "reason": "alter not safe()",
    "occurrence": 0,
    "matches": 1,
-   "line": 719,
+   "line": 712,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -98067,7 +97939,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report an unreserved UDP begin as an open spend",
-   "line": 183,
+   "line": 174,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98131,7 +98003,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "require a reserved marker before recording an exclusive mkdir",
-   "line": 571,
+   "line": 564,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98163,7 +98035,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mark an unreserved failed intent as a consumed suite at settlement",
-   "line": 571,
+   "line": 564,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98259,7 +98131,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "display only completed UDP results despite a reconciled open directory",
-   "line": 183,
+   "line": 174,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98355,7 +98227,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the second reserved try from the retry ceiling check",
-   "line": 234,
+   "line": 236,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98387,7 +98259,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a signed retry claim without a reserved try",
-   "line": 432,
+   "line": 425,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100787,7 +100659,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow negative wall time",
-   "line": 24,
+   "line": 23,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -100805,70 +100677,6 @@
     [
      "i2.tests.entry.test_q11.Gate.test_clock",
      "i2/tests/entry/test_q11.py:40",
-     "ValueError not raised"
-    ]
-   ]
-  },
-  {
-   "id": "w8_q11_begin",
-   "path": "i2/entry/q11.py",
-   "before": "left >= 0",
-   "after": "left >= -1",
-   "assertion": "i2.tests.entry.test_q11.Gate.test_timeout",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "accept the first microsecond past B begin",
-   "line": 24,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_q11.Gate.test_timeout",
-    "input_or_action": "accept the first microsecond past B begin",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_q11.Gate.test_timeout",
-     "i2/tests/entry/test_q11.py:31",
-     "\"begin deadline\" does not match \"insufficient B settlement margin\""
-    ]
-   ]
-  },
-  {
-   "id": "w8_q11_margin",
-   "path": "i2/entry/q11.py",
-   "before": "spare >= 0",
-   "after": "spare >= -1",
-   "assertion": "i2.tests.entry.test_q11.Gate.test_budget",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "ignore a one microsecond settlement deficit",
-   "line": 26,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_q11.Gate.test_budget",
-    "input_or_action": "ignore a one microsecond settlement deficit",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_q11.Gate.test_budget",
-     "i2/tests/entry/test_q11.py:35",
      "ValueError not raised"
     ]
    ]
@@ -101267,7 +101075,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a failed guard exit",
-   "line": 61,
+   "line": 58,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101299,7 +101107,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a killed recomputation",
-   "line": 62,
+   "line": 59,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101331,7 +101139,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a nonzero participant exit",
-   "line": 63,
+   "line": 60,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101363,7 +101171,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a different W5 journal body",
-   "line": 115,
+   "line": 112,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101395,7 +101203,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore extra bytes beyond the W5 rows",
-   "line": 118,
+   "line": 115,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101427,7 +101235,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a late native seal",
-   "line": 74,
+   "line": 71,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101459,7 +101267,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore native loss",
-   "line": 78,
+   "line": 75,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101491,7 +101299,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept unknown media time",
-   "line": 85,
+   "line": 82,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101523,7 +101331,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore receiver failure",
-   "line": 100,
+   "line": 97,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101555,7 +101363,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an unmetered peer",
-   "line": 101,
+   "line": 98,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101587,7 +101395,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore missing meter bins",
-   "line": 104,
+   "line": 101,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101619,7 +101427,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a changed W5 replay bit",
-   "line": 126,
+   "line": 123,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101651,7 +101459,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a foreign source seal",
-   "line": 127,
+   "line": 124,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101683,7 +101491,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a review deviation",
-   "line": 128,
+   "line": 125,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101715,7 +101523,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the dependency comparison",
-   "line": 135,
+   "line": 132,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101747,7 +101555,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept extra service outcomes",
-   "line": 144,
+   "line": 141,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101779,7 +101587,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept missing dispositions",
-   "line": 154,
+   "line": 151,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101811,7 +101619,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the overall review comparison",
-   "line": 157,
+   "line": 154,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101843,7 +101651,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept the wrong ledger path",
-   "line": 33,
+   "line": 30,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101875,7 +101683,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a different attempt directory",
-   "line": 40,
+   "line": 37,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101907,7 +101715,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore prior comparison usage",
-   "line": 36,
+   "line": 33,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101939,7 +101747,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a changed candidate",
-   "line": 51,
+   "line": 48,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -101971,7 +101779,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore spend timestamp divergence",
-   "line": 49,
+   "line": 46,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102003,7 +101811,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept mismatched master commands",
-   "line": 53,
+   "line": 50,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102035,7 +101843,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "consider B despite a pending A",
-   "line": 41,
+   "line": 38,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102067,7 +101875,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a missing connection charge",
-   "line": 41,
+   "line": 38,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102099,7 +101907,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow an outstanding A link",
-   "line": 46,
+   "line": 43,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102131,7 +101939,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "ignore the durable gap marker",
-   "line": 35,
+   "line": 32,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102163,7 +101971,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "ignore an existing veto",
-   "line": 34,
+   "line": 31,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102195,7 +102003,7 @@
    "occurrence": 1,
    "matches": 2,
    "reason": "ignore a new veto during replay",
-   "line": 182,
+   "line": 179,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102227,7 +102035,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "permit ledger movement during replay",
-   "line": 180,
+   "line": 177,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102252,14 +102060,14 @@
   {
    "id": "w8_q11_recheck",
    "path": "i2/entry/q11.py",
-   "before": "packet[\"spare_us\"] = remaining(begin[\"at\"], clock(), pre, post, margin)",
-   "after": "packet[\"spare_us\"] = 0",
+   "before": "packet[\"elapsed_us\"] = elapsed(begin[\"at\"], clock())",
+   "after": "packet[\"elapsed_us\"] = 0",
    "assertion": "i2.tests.entry.test_q11.Series.test_final_gate",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the post-replay clock",
-   "line": 183,
+   "line": 180,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102277,7 +102085,7 @@
     [
      "i2.tests.entry.test_q11.Series.test_final_gate",
      "i2/tests/entry/test_q11.py:248",
-     "'PASS' != 'HOLD'"
+     "Tuples differ: ('PASS', 10, 0) != ('PASS', 10, 240000000)"
     ]
    ]
   },
@@ -102291,7 +102099,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip W5 reconciliation",
-   "line": 178,
+   "line": 175,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102355,7 +102163,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count down outside the handoff",
-   "line": 30,
+   "line": 26,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102630,38 +102438,6 @@
      "i2.tests.entry.test_q11_operator.Sequence.test_sequence",
      "i2/tests/entry/test_q11_operator.py:92",
      "Lists differ: ['a', 'r', 'b'] != ['a', 'r', 'b', 'a', 'r', 'b']"
-    ]
-   ]
-  },
-  {
-   "id": "w8_q11op_timeout",
-   "path": "i2/entry/q11_operator.py",
-   "before": "q11.remaining(begin, clock())",
-   "after": "pass",
-   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "ignore the clock before B",
-   "line": 65,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
-    "input_or_action": "ignore the clock before B",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
-     "i2/tests/entry/test_q11_operator.py:173",
-     "'deadline' not found in ''"
     ]
    ]
   },
@@ -103315,7 +103091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a different B grant",
-   "line": 104,
+   "line": 107,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103340,19 +103116,19 @@
   {
    "id": "w8_q11op_b_begin",
    "path": "i2/entry/q11_operator.py",
-   "before": "q11.remaining(a[\"at\"], b[\"at\"])",
-   "after": "pass",
+   "before": "a_result <= b[\"at\"]",
+   "after": "True",
    "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "ignore the actual locked B spend time",
-   "line": 105,
+   "reason": "accept B before the durable A result",
+   "line": 108,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
     "witness": "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
-    "input_or_action": "ignore the actual locked B spend time",
+    "input_or_action": "accept B before the durable A result",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -103365,7 +103141,7 @@
     [
      "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
      "i2/tests/entry/test_q11_operator.py:178",
-     "'deadline' not found in ''"
+     "'order' not found in 'ValueError active wall exceeded'"
     ]
    ]
   },
@@ -103379,7 +103155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a result before B spend",
-   "line": 106,
+   "line": 109,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103402,38 +103178,6 @@
    ]
   },
   {
-   "id": "w8_q11op_b_wall",
-   "path": "i2/entry/q11_operator.py",
-   "before": "wall <= readiness.LIFECYCLE_WALL_US",
-   "after": "wall <= readiness.LIFECYCLE_WALL_US+1",
-   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_result",
-   "control_keys": "py",
-   "occurrence": 0,
-   "matches": 1,
-   "reason": "extend the wall by one microsecond",
-   "line": 106,
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_result",
-    "input_or_action": "extend the wall by one microsecond",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop"
-   },
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_q11_operator.Sequence.test_result",
-     "i2/tests/entry/test_q11_operator.py:182",
-     "'settlement' not found in ''"
-    ]
-   ]
-  },
-  {
    "id": "w8_q11op_active",
    "path": "i2/entry/q11_operator.py",
    "before": "active <= readiness.LIFECYCLE_WALL_US",
@@ -103443,7 +103187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "extend the active sum limit",
-   "line": 107,
+   "line": 110,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103475,7 +103219,7 @@
    "occurrence": 1,
    "matches": 2,
    "reason": "ignore a veto during B",
-   "line": 108,
+   "line": 111,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103507,7 +103251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit explicit live go-ahead",
-   "line": 147,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103539,7 +103283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept incomplete live inputs",
-   "line": 147,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103571,7 +103315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mix live and rehearsal paths",
-   "line": 147,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103603,7 +103347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mix live and synthetic cases",
-   "line": 147,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103635,7 +103379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept live confirmation in rehearsal",
-   "line": 144,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103667,7 +103411,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a real series as a rehearsal input",
-   "line": 144,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103699,7 +103443,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept live arguments for rehearsal",
-   "line": 144,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103731,7 +103475,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a bind attempt in rehearsal",
-   "line": 126,
+   "line": 129,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103748,7 +103492,7 @@
    "failure_sites": [
     [
      "i2.tests.entry.test_q11_operator.Rehearsal.test_trace",
-     "i2/tests/entry/test_q11_operator.py:221",
+     "i2/tests/entry/test_q11_operator.py:240",
      "ValueError not raised"
     ]
    ]
@@ -103859,7 +103603,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the invoking operator on the rehearsal subprocess",
-   "line": 124,
+   "line": 127,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104998,6 +104742,742 @@
      "i2.tests.entry.test_controller.Accounting.test_export",
      "i2/tests/entry/test_controller.py:138",
      "False is not true : controller export missing or incorrect threads"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_sum_equal",
+   "path": "i2/entry/readiness.py",
+   "before": "sum(self.lifecycle_spans(n)) >",
+   "after": "sum(self.lifecycle_spans(n)) >=",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reject the inclusive combined limit",
+   "line": 261,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+    "input_or_action": "reject the inclusive combined limit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:165",
+     "Tuples differ: ('hold', 4) != ('start', 5, 1)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_a",
+   "path": "i2/entry/readiness.py",
+   "before": "if n in (3, 4) and sum",
+   "after": "if n == 4 and sum",
+   "assertion": "i2.tests.entry.test_readiness.ActiveSpans.test_a_over",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the row 3 active limit",
+   "line": 261,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.ActiveSpans.test_a_over",
+    "input_or_action": "omit the row 3 active limit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.ActiveSpans.test_a_over",
+     "i2/tests/entry/test_readiness.py:652",
+     "Tuples differ: ('start', 4, 1) != ('hold', 3)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_b",
+   "path": "i2/entry/readiness.py",
+   "before": "if n in (3, 4) and sum",
+   "after": "if n == 3 and sum",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the row 4 active limit",
+   "line": 261,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+    "input_or_action": "omit the row 4 active limit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:148",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_durable",
+   "path": "i2/entry/readiness.py",
+   "before": "r[\"at\"] - self.begin_of(n, 1)[\"at\"]",
+   "after": "r[\"elapsed_us\"]",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge only the inner runner timer",
+   "line": 189,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+    "input_or_action": "charge only the inner runner timer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:148",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_prefix",
+   "path": "i2/entry/readiness.py",
+   "before": "sum(self.lifecycle_spans(n))",
+   "after": "sum(self.lifecycle_spans())",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "attribute B overrun to A on replay",
+   "line": 261,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+    "input_or_action": "attribute B overrun to A on replay",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:148",
+     "Tuples differ: ('hold', 3) != ('hold', 4)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_through",
+   "path": "i2/entry/readiness.py",
+   "before": "range(3, through+1)",
+   "after": "range(4, through+1)",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit A from the active sum",
+   "line": 190,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+    "input_or_action": "omit A from the active sum",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_wall",
+     "i2/tests/entry/test_readiness.py:148",
+     "Tuples differ: ('start', 5, 1) != ('hold', 4)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_order",
+   "path": "i2/entry/readiness.py",
+   "before": "r[\"at\"] >= ledger.results[3][0][\"at\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow overlap before spending B",
+   "line": 286,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+    "input_or_action": "allow overlap before spending B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+     "i2/tests/entry/test_readiness.py:661",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_order_equal",
+   "path": "i2/entry/readiness.py",
+   "before": "r[\"at\"] >= ledger.results[3][0][\"at\"]",
+   "after": "r[\"at\"] >= ledger.results[3][0][\"at\"]-1",
+   "assertion": "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow B one microsecond before A settlement",
+   "line": 286,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+    "input_or_action": "allow B one microsecond before A settlement",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.ActiveSpans.test_zero_gap",
+     "i2/tests/entry/test_readiness.py:661",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_gap_when",
+   "path": "i2/entry/readiness.py",
+   "before": "if not self.begins.get(4):",
+   "after": "if True:",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the gap after B starts",
+   "line": 193,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+    "input_or_action": "omit the gap after B starts",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:160",
+     "None != 120000000"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_gap_value",
+   "path": "i2/entry/readiness.py",
+   "before": "self.begin_of(4, 1)[\"at\"] - self.results[3][0][\"at\"]",
+   "after": "self.begin_of(4, 1)[\"at\"] - self.begin_of(3, 1)[\"at\"]",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge A as part of the reported gap",
+   "line": 195,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+    "input_or_action": "charge A as part of the reported gap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:160",
+     "180000000 != 120000000"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_spans",
+   "path": "i2/entry/readiness.py",
+   "before": "lifecycle_spans_us=self.lifecycle_spans()",
+   "after": "lifecycle_spans_us=[]",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose durable spans from state",
+   "line": 183,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+    "input_or_action": "lose durable spans from state",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:161",
+     "Lists differ: [] != [60000000]"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_wall",
+   "path": "i2/entry/readiness.py",
+   "before": "self.results[4][-1][\"at\"] - self.begins[3][0][\"at\"]",
+   "after": "sum(self.lifecycle_spans())",
+   "assertion": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "replace historical wall with active time",
+   "line": 201,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+    "input_or_action": "replace historical wall with active time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_readiness.Ladder.test_lifecycle_interval",
+     "i2/tests/entry/test_readiness.py:166",
+     "120000000 != 240000000"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_entry",
+   "path": "i2/entry/q11.py",
+   "before": "        elapsed(begin[\"at\"], clock())",
+   "after": "        pass",
+   "assertion": "i2.tests.entry.test_q11.Series.test_final_gate",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit initial checker clock order",
+   "line": 167,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11.Series.test_final_gate",
+    "input_or_action": "omit initial checker clock order",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11.Series.test_final_gate",
+     "i2/tests/entry/test_q11.py:248",
+     "Tuples differ: ('PASS', 10, 90) != ('PASS', 10, 240000000)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_check",
+   "path": "i2/entry/q11.py",
+   "before": "active_us=result[\"at\"]-begin[\"at\"]",
+   "after": "active_us=result[\"elapsed_us\"]",
+   "assertion": "i2.tests.entry.test_q11.Series.test_final_gate",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "report the inner timer for A",
+   "line": 165,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11.Series.test_final_gate",
+    "input_or_action": "report the inner timer for A",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11.Series.test_final_gate",
+     "i2/tests/entry/test_q11.py:248",
+     "Tuples differ: ('PASS', 9, 240000000) != ('PASS', 10, 240000000)"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_dry",
+   "path": "i2/entry/q11_dry.py",
+   "before": "elapsed_us={elapsed(begin, current)}",
+   "after": "elapsed_us={0}",
+   "assertion": "i2.tests.entry.test_q11.Series.test_dry",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "erase elapsed diagnostic",
+   "line": 27,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11.Series.test_dry",
+    "input_or_action": "erase elapsed diagnostic",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11.Series.test_dry",
+     "i2/tests/entry/test_q11.py:237",
+     "'elapsed_us=240000000' not found in \"next=('start', 4, 1) A_begin_us=10 now_us=240000010 elapsed_us=0\\nElapsed time is diagnostic only. Check individual grant windows. This grants no start.\\n\""
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_epoch",
+   "path": "i2/entry/q11_operator.py",
+   "before": "q11.elapsed(begin, clock())",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_reversed_clock",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the B epoch check",
+   "line": 65,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_reversed_clock",
+    "input_or_action": "omit the B epoch check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_reversed_clock",
+     "i2/tests/entry/test_q11_operator.py:227",
+     "'clock' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_gap",
+   "path": "i2/entry/q11_operator.py",
+   "before": "gap_us=b[\"at\"]-a_result",
+   "after": "gap_us=0",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "erase the handoff gap",
+   "line": 106,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+    "input_or_action": "erase the handoff gap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+     "i2/tests/entry/test_q11_operator.py:214",
+     "0 != 57750000"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_parts",
+   "path": "i2/entry/q11_operator.py",
+   "before": "spans_us=spans",
+   "after": "spans_us=[]",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the two active spans",
+   "line": 106,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+    "input_or_action": "omit the two active spans",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_spans",
+     "i2/tests/entry/test_q11_operator.py:215",
+     "Lists differ: [] != [30000000, 32250000]"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_a_span",
+   "path": "i2/entry/q11_operator.py",
+   "before": "a_result-a[\"at\"]",
+   "after": "0",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the durable A span",
+   "line": 103,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+    "input_or_action": "omit the durable A span",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_active",
+     "i2/tests/entry/test_q11_operator.py:188",
+     "'active' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_b_span",
+   "path": "i2/entry/q11_operator.py",
+   "before": "result[\"at\"]-b[\"at\"]",
+   "after": "result[\"elapsed_us\"]",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "undercount the durable B span",
+   "line": 103,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+    "input_or_action": "undercount the durable B span",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_active",
+     "i2/tests/entry/test_q11_operator.py:188",
+     "'active' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_inclusive",
+   "path": "i2/entry/q11_operator.py",
+   "before": "active <= readiness.LIFECYCLE_WALL_US",
+   "after": "active < readiness.LIFECYCLE_WALL_US",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "exclude the operator boundary",
+   "line": 110,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+    "input_or_action": "exclude the operator boundary",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+     "i2/tests/entry/test_q11_operator.py:173",
+     "'HOLD' != 'B_SETTLED'"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_wall",
+   "path": "i2/entry/q11_operator.py",
+   "before": "active = sum(spans)",
+   "after": "active = wall",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge the entire gap",
+   "line": 104,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+    "input_or_action": "charge the entire gap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_long_gap",
+     "i2/tests/entry/test_q11_operator.py:173",
+     "'HOLD' != 'B_SETTLED'"
+    ]
+   ]
+  },
+  {
+   "id": "w8wall_op_expiry",
+   "path": "i2/entry/q11_operator.py",
+   "before": "            verify(step)",
+   "after": "            if index != 2: verify(step)",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_expired",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip renewed B grant verification",
+   "line": 63,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_expired",
+    "input_or_action": "skip renewed B grant verification",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_expired",
+     "i2/tests/entry/test_q11_operator.py:222",
+     "'expired' not found in ''"
     ]
    ]
   }

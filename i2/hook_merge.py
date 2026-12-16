@@ -29,8 +29,29 @@ OWNED = "a366ef6018f935611cde228c4afe8e57348aeae0502548244d836addbdd36466"
 BASE_INVENTORY = "d2c6eac39c29c3dfd3ee31551805b5d85a7560cb047fbdbe29a15c7b02d6ba62"
 MIGRATED_HISTORICAL = "630c25e848e061eac920397c60ba1a7e8a79bbc265ccb14115cc250052d1ebe9"
 
+# RECORD 13 is a second, disjoint transition from the complete 777bb04
+# register. Preserve the commit of the last official measurement for each ID.
+Q11_BASE = "084c4ea1e436e749a41db0553682259c79da7f67a31d8971b07d5cd5917466b0"
+Q11_ORIGINS = {
+    "w8_lifecycle_wall": "916a898",
+    "w8_q11_begin": "d4d45a2",
+    "w8_q11_margin": "d4d45a2",
+    "w8_q11_recheck": "d4d45a2",
+    "w8_q11op_b_begin": "777bb04",
+    "w8_q11op_b_wall": "777bb04",
+    "w8_q11op_bind": "777bb04",
+    "w8_q11op_timeout": "777bb04",
+    "w8c_lifecycle_interval": "916a898",
+    "w8c_lifecycle_remaining": "916a898",
+    "w8py_deployment_bind_137": "bf9a4d2",
+    "w8py_deployment_bind_139": "bf9a4d2",
+    "w8py_deployment_bind_139_1": "bf9a4d2",
+    "w8py_deployment_bind_139_2": "bf9a4d2",
+    "w8py_deployment_bind_139_3": "bf9a4d2",
+}
+
 # Old and new row fingerprints include occurrence, test and exact failure
-# sites. The class is the measurement at cb7e7a7, kept for provenance.
+# sites. The first generation's measurements are from cb7e7a7.
 MIGRATIONS = {
     "int2a_caps": (
         "e724485597642536e2aba78c6fe9c075987640d23ff27684d6485dc56a170348",
@@ -80,6 +101,52 @@ MIGRATIONS = {
     "w7_control_count": (
         "51c272983d8b72a20bb51fe5e5be2fecb365b55703d1b1af45b74a03e31fff0a",
         None, "SURVIVED"),
+    # RECORD 13
+    "w8_lifecycle_wall": (
+        "a82acd50198f71864b08f852a0b72003909297e2d871b21c4edbf46d69f5f450",
+        "c920e1e1036eae20206c5e599b19a745769457368954a1579e2fe2c8e5ce8dd5", "KILLED_NEWPIN"),
+    "w8_q11_begin": (
+        "5c226cc3d8c1a392c36cd15ae01ac36ae977416247742fe180789b97b826d7a4",
+        None, "KILLED_NEWPIN"),
+    "w8_q11_margin": (
+        "0cd240c88621c92923ee9c08890c8aaedeb6483c684892a31a76a579ced9743b",
+        None, "KILLED_NEWPIN"),
+    "w8_q11_recheck": (
+        "5e76af7af565931f2ae7e92625618148c4938da198f4918a770d1cc4b0d0fbac",
+        "736fe15b1315344ae2bae50acdeeeb8ce888d785d145d0480ec9cde67e6d4d90", "KILLED_NEWPIN"),
+    "w8_q11op_b_begin": (
+        "e3d2d92697d54f3541b858cdd9e19119c6b714dddbf9a3518774bb41bf357636",
+        "85b9db6d9d65aa36460becde9d18910e772c5b7fdbebd84ece34ed2ad8bf0399", "KILLED_NEWPIN"),
+    "w8_q11op_b_wall": (
+        "4fef9fadb3f06f49de9974b5164a7a04873a94fa8917a0dfdb3e5e0c29d975e9",
+        None, "KILLED_NEWPIN"),
+    "w8_q11op_bind": (
+        "faf1ffb82ec1c993789a5b36923412cc5f7357b469ecaf3a4faf0d9be09086a7",
+        "918e6eff25f2e886e270ed4a0a3a0bb2103f0b6530a321a69891a7fa3c9a2531", "KILLED_NEWPIN"),
+    "w8_q11op_timeout": (
+        "204c689b91d164b7b3f83c6b4c7fd4d99265d282a635c08eb2cf618681c0522f",
+        None, "KILLED_NEWPIN"),
+    "w8c_lifecycle_interval": (
+        "32c97e3406f5b9cf614f08fdba4dc979b6951f21b1da672dad2f9d7128ffc6b8",
+        None, "KILLED_NEWPIN"),
+    "w8c_lifecycle_remaining": (
+        "cff1e995e5f0a74d631a63b4fd60ee2b9291fc01388d7db3ff936193414c4b35",
+        None, "KILLED_NEWPIN"),
+    "w8py_deployment_bind_137": (
+        "64471ec662119718231701d0c890bb3383534c3ce0abfdde88df1d98e0dc7c37",
+        "ad56a34d1f9f1d9cc6d1f191f46cdf01805c6b0da485c6125859277ba53551f6", "KILLED_NEWPIN"),
+    "w8py_deployment_bind_139": (
+        "540d4a8d7476b07bce8addc4d5b10902c86d2a7e679329be6efca2324cea5ac4",
+        "3061c062e883fb2e80bb2a71422ac6f0fcb05fab45db1d37218a9582a054f131", "KILLED_NEWPIN"),
+    "w8py_deployment_bind_139_1": (
+        "d3751deda4c0bdbaebb7da3b0f9a702122584b7acea227cbdf0200bbabb363aa",
+        None, "KILLED_NEWPIN"),
+    "w8py_deployment_bind_139_2": (
+        "1301af81198aebfca4c35aaf817255fb71fb2229dfb17d405c44dae85e3304b6",
+        "234bb30ea80c31fb1676da80217917983faeece982bced7885a408787dad53f1", "KILLED_NEWPIN"),
+    "w8py_deployment_bind_139_3": (
+        "709de5a81f8323174444b5ef7230e1e371485d2828cc1c61e6d8ee05a4004fd8",
+        None, "KILLED_NEWPIN"),
 }
 
 RETIREMENTS = {
@@ -87,6 +154,14 @@ RETIREMENTS = {
     "w5_closing": "The checked binding equates closing_batch_valid and the separately required event validity.",
     "w7_control_bytes": "The final wire charge replaces this initial value before use.",
     "w7_control_count": "The final object count replaces this initial value before use.",
+    "w8_q11_begin": "RECORD 13 removes the checker B begin countdown.",
+    "w8_q11_margin": "RECORD 13 removes the checker settlement forecast.",
+    "w8_q11op_b_wall": "RECORD 13 removes the continuous operator settlement maximum.",
+    "w8_q11op_timeout": "RECORD 13 removes the pre-dispatch B timeout. The grant window and epoch check remain.",
+    "w8c_lifecycle_interval": "RECORD 13 removes the A begin to B result maximum. The interval remains diagnostic.",
+    "w8c_lifecycle_remaining": "RECORD 13 removes the planned B allowance at the locked spend.",
+    "w8py_deployment_bind_139_1": "RECORD 13 removes the preliminary B begin cutoff.",
+    "w8py_deployment_bind_139_3": "RECORD 13 removes the upper equality boundary for preliminary B begin.",
 }
 
 # Only historical rows have no fragment from which to read their new form.
@@ -113,24 +188,30 @@ def migrate(data, old, prior):
     require(fingerprint(old, data.get("deferred", [])) == historical, "historical registry drift")
     current = {row["id"]: row for row in old} | prior
     history = data.setdefault("i2_migration_history", {})
-    if not first:
+    q11 = data.get("inventory_sha256") == Q11_BASE
+    if q11:
+        require(history.keys() == MIGRATIONS.keys() - Q11_ORIGINS.keys(), "Q11 migration history drift")
+    elif not first:
         require(history.keys() == MIGRATIONS.keys(), "migration history drift")
     for key, (before, after, measured) in MIGRATIONS.items():
-        if first:
+        entering = q11 if key in Q11_ORIGINS else first
+        field = "measured_at_" + Q11_ORIGINS.get(key, "cb7e7a7")
+        if entering:
             require(key in current, "missing migration input "+key)
-            history[key] = dict(original=current[key].copy(), measured_at_cb7e7a7=measured)
+            history[key] = {"original": current[key].copy(), field: measured}
             if key in HISTORICAL_UPDATES:
                 current[key].update(HISTORICAL_UPDATES[key])
+        require(key in history, "missing migration history "+key)
         record = history[key]
-        require(record["original"]["id"] == key and record["measured_at_cb7e7a7"] == measured
+        require(record["original"]["id"] == key and record.get(field) == measured
                 and fingerprint([record["original"]], []) == before, "migration history drift "+key)
         if after is None:
-            require(key in RETIREMENTS and (first or key not in current), "retired ID "+key)
-        elif not first or key in HISTORICAL_UPDATES:
+            require(key in RETIREMENTS and (entering or key not in current), "retired ID "+key)
+        elif not entering or key in HISTORICAL_UPDATES:
             require(key in current and fingerprint([current[key]], []) == after, "migration drift "+key)
     require(fingerprint(old, data.get("deferred", [])) == MIGRATED_HISTORICAL,
             "historical migration drift")
-    return first
+    return first or q11
 
 
 def test_method(root, assertion):
@@ -265,8 +346,8 @@ def merge(root=ROOT, check=False):
         lines.append(f'| `{h["id"]}` | {h["owner"]} | {h["path"]}:{h["line"]} | '
                      f'{h["dependency"]["check_class"]} | `{h["assertion"]}` |')
     if "i2_migration_history" in data:
-        lines.extend(["", "### Retired equivalent edits", "",
-                      "Original rows and cb7e7a7 measurements remain in `i2_migration_history`.", ""])
+        lines.extend(["", "### Retired edits", "",
+                      "Original rows and their dated measurements remain in `i2_migration_history`.", ""])
         lines.extend(f"- `{key}` — {why}" for key, why in RETIREMENTS.items())
     outputs = {index: json.dumps(data, indent=2, ensure_ascii=False)+"\n",
                manual: manual.read_text().partition(MARK)[0].rstrip()+"\n\n"+"\n".join(lines)+"\n"}
