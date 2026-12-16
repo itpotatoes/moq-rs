@@ -44,12 +44,16 @@ class Recovery(test_readiness.Base):
     def test_begin_only(self):
         with patch.object(suite, "reserve", side_effect=LostParent), self.assertRaises(LostParent):
             self.b.suite(5)
+        self.assertEqual(self.ladder.state()["starts"][5], [])
+        self.assertEqual(runner.remaining(self.ladder, readiness.ROWS[5], 1).suites, 6)
         self.check(0, ("wait", (5, 1)))
 
     def test_failed_before_mkdir(self):
         with patch.object(suite, "reserve", side_effect=OSError("before mkdir")):
             self.b.suite(5)
         self.assertFalse(self.result(5)["reserved"])
+        with self.assertRaisesRegex(ValueError, "start order"):
+            runner.remaining(self.ladder, self.spec, 2)
         self.check(0, ("hold", 5), settled=True)
 
     def test_mkdir(self):
@@ -63,6 +67,7 @@ class Recovery(test_readiness.Base):
         with patch.object(Path, "mkdir", interrupt), self.assertRaises(LostParent):
             self.b.suite(5)
         self.assertEqual(list((self.profile/"1").iterdir()), [])
+        self.assertEqual(self.ladder.state()["starts"][5], [1])
         self.check(1, ("wait", (5, 1)))
 
     def test_after_sync(self):
@@ -103,6 +108,7 @@ class Recovery(test_readiness.Base):
         self.b.suite(5, fault="light")
         with patch.object(suite, "reserve", side_effect=LostParent), self.assertRaises(LostParent):
             self.b.suite(5, start=2)
+        self.assertEqual(self.ladder.state()["starts"][5], [1])
         self.check(1, ("wait", (5, 2)))
 
     def test_caught_between_mkdir_and_callback(self):
@@ -122,6 +128,7 @@ class Recovery(test_readiness.Base):
     def test_two_results(self):
         self.b.suite(5, fault="light")
         self.b.suite(5, start=2, fault="light")
+        self.assertEqual(self.ladder.state()["next"], ("hold", 5))
         self.check(2, ("hold", 5), settled=True)
 
     def test_directory_disagreement(self):

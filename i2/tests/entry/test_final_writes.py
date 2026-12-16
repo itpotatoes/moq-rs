@@ -46,23 +46,29 @@ class Settlement(test_readiness.Base):
                 patch.object(verify, "file_sha", return_value="f"*64), patch.object(suite, "settle", filled):
             return self.b.suite(5, capture=capture)
 
-    def refused(self, blocks, extra=0):
-        state = self.settle(blocks*4096+1, extra)
-        names = ("outcome", "completion", "observed")
-        self.assertEqual([n for n in names if (self.path/n).exists()], list(names[:blocks]))
+    def prefix(self):
+        return [n for n in ("outcome", "completion", "observed") if (self.path/n).exists()]
+
+    def refused(self, state):
         self.assertEqual(series.size(self.path), Caps().suite-1)
         result = self.result(5)
         self.assertIn("retained attempt cap", result["failure"])
         self.assertEqual((result["signed"], result["safe"], state["next"]), (None, False, ("hold", 5)))
 
     def test_outcome(self):
-        self.refused(0)
+        state = self.settle(1)
+        self.assertEqual(self.prefix(), [])
+        self.refused(state)
 
     def test_completion(self):
-        self.refused(1)
+        state = self.settle(4097)
+        self.assertEqual(self.prefix(), ["outcome"])
+        self.refused(state)
 
     def test_observed(self):
-        self.refused(2)
+        state = self.settle(8193)
+        self.assertEqual(self.prefix(), ["outcome", "completion"])
+        self.refused(state)
 
     def test_large_outcome(self):
         state = self.settle(4096, extra=64)
@@ -79,7 +85,7 @@ class Settlement(test_readiness.Base):
 class FinalRecords(unittest.TestCase):
     B = test_records.Synthetic.B
 
-    def guard(self, target, name="v0/pad"):
+    def guard(self, target, name="v0/pad", orphans=()):
         path = s.root()
         self.addCleanup(shutil.rmtree, path)
         self.path = path
@@ -88,7 +94,7 @@ class FinalRecords(unittest.TestCase):
         with patch.object(os, "setsid"), patch.object(signal, "signal"), \
                 patch.object(supervisor.ctypes, "CDLL") as libc, patch.object(os, "fork", return_value=101), \
                 patch.object(supervisor.inherited, "clear"), patch.object(supervisor, "identity", return_value=(101, 17)), \
-                patch.object(os, "wait4", return_value=(101, 0, None)), patch.object(supervisor, "reap_all", return_value=[]), \
+                patch.object(os, "wait4", return_value=(101, 0, None)), patch.object(supervisor, "reap_all", return_value=orphans), \
                 patch.object(supervisor, "resources", return_value={}), patch.object(supervisor, "exits", return_value=({}, {})), \
                 patch.object(supervisor.safety, "Sampler") as sampler:
             libc.return_value.prctl.return_value = 0
@@ -104,6 +110,11 @@ class FinalRecords(unittest.TestCase):
     def test_guard_category(self):
         with self.assertRaisesRegex(ValueError, "retained category cap"):
             self.guard(LIMITS["guard"]-1, "guard.pad")
+        self.assertFalse((self.path/"guard.end").exists())
+
+    def test_guard_large(self):
+        with self.assertRaisesRegex(ValueError, "retained attempt cap"):
+            self.guard(Caps().setup-4096, orphans=[(i, 0, {}) for i in range(1000, 1512)])
         self.assertFalse((self.path/"guard.end").exists())
 
     def test_guard_exact(self):
