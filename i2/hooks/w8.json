@@ -36231,6 +36231,38 @@
    ]
   },
   {
+   "id": "w8py_live_attempt_378",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_handoff_vectors.Withheld.test_unshaped_pipe",
+    "input_or_action": "i2/entry/live.py:378 alter if handoff"
+   },
+   "path": "i2/entry/live.py",
+   "before": "failure = supervisor.channels.FailurePipe(directory) if handoff else None",
+   "after": "failure = supervisor.channels.FailurePipe(directory) if True else None",
+   "assertion": "i2.tests.entry.test_handoff_vectors.Withheld.test_unshaped_pipe",
+   "reason": "alter if handoff",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 378,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_handoff_vectors.Withheld.test_unshaped_pipe",
+     "i2/tests/entry/test_handoff_vectors.py:768",
+     "False is not true : unexpected loss pipe"
+    ]
+   ]
+  },
+  {
    "id": "w8py_live_attempt_378_1",
    "control_keys": "py",
    "result": "pending_merge",
