@@ -30,6 +30,7 @@ class Aggregate(unittest.TestCase):
         self.enterContext(patch.object(s.os, "getpid", return_value=GUARD))
         self.enterContext(patch.object(s.os, "getppid", return_value=OWNER))
         self.enterContext(patch.object(s, "identity", side_effect=lambda pid: (pid, pid)))
+        self.enterContext(patch.object(s, "exited", return_value=False))
         self.enterContext(patch.object(s, "descendants", side_effect=self.tree))
         self.roles = self.enterContext(patch.object(s, "role_of", side_effect=ROLES.get))
         self.read = self.enterContext(patch.object(safety, "process", side_effect=self.one))
@@ -115,14 +116,12 @@ class Aggregate(unittest.TestCase):
         self.sizes[OWNER] = MIB
         self.assertTrue(safety.safe(self.gauge.read()))
         self.children.remove(105)
-        with patch.object(s, "exited", return_value=False):
-            self.assertFalse(safety.safe(self.gauge.read()), "incomplete census lost a known live PID")
+        self.assertFalse(safety.safe(self.gauge.read()), "incomplete census lost a known live PID")
 
     def test_missing_worker(self):
         self.sizes[OWNER] = MIB
         self.children.remove(LAUNCHER)
-        with patch.object(s, "exited", return_value=False):
-            self.assertFalse(safety.safe(self.gauge.read()), "unreadable launcher omitted at B")
+        self.assertFalse(safety.safe(self.gauge.read()), "unreadable launcher omitted at B")
 
     def test_changed_role_generation(self):
         self.sizes[OWNER] = MIB
@@ -303,3 +302,22 @@ class RealProcesses(unittest.TestCase):
             self.assertGreater(row["processes"]["owner"]["cpu_us"], 0)
             self.assertGreaterEqual(row["processes"]["owner"]["peak_B"], row["processes"]["owner"]["rss_B"])
         self.assertEqual(set(samples[-1][1]["processes"]), {"guard", "owner"})
+
+    def test_two_exits(self):
+        children = {}
+        for _ in range(2):
+            child = subprocess.Popen(["/bin/sleep", "30"])
+            self.addCleanup(child.wait)
+            self.addCleanup(child.kill)
+            children[child.pid] = child
+        process = safety.process
+        def race(pid):
+            if pid in children:
+                children[pid].terminate()
+                children[pid].wait(timeout=2)
+            return process(pid)
+        with patch.object(safety, "process", side_effect=race):
+            row = self.gauge.read()
+        self.assertTrue(all(c.returncode is not None for c in children.values()))
+        self.assertTrue(safety.safe(row), "two confirmed exits exhausted the whole-tree retry")
+        self.assertEqual(set(row["processes"]), {"guard", "owner"})
