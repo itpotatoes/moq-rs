@@ -136,8 +136,7 @@ def bind(args, identity):
                     and ledger.next() == ("start", n, args.attempt), "row order")
             if n == 4:
                 begin = ledger.begin_of(3, 1)["at"]
-                require(begin <= now() <= begin+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us(),
-                        "lifecycle wall")
+                require(begin <= now(), "lifecycle order")
         doc = freeze.candidate(root, args.inputs)
     require(doc["root"] == str(pins.REPO) and doc["features"] == ["i1"]
             and doc["reviews"]["sub_lock"]["sha256"] == SUB_LOCK

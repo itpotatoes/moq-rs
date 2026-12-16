@@ -17,14 +17,11 @@ A = readiness.ROWS[2].slot
 ROLES = frozenset(plan.topology(A))
 
 
-def remaining(begin, current, pre=0, post=0, margin=0):
-    """Slack in integer µs from durable begin. No time is reserved."""
+def elapsed(begin, current):
+    """Diagnostic wall time only. RECORD 13 excludes the handoff from active time."""
     elapsed = integer(current)-integer(begin)
-    left = readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us()-elapsed
-    require(elapsed >= 0 and left >= 0, "clock epoch or B begin deadline")
-    spare = left-integer(pre)-integer(post)-integer(margin)
-    require(spare >= 0, "insufficient B settlement margin")
-    return spare
+    require(elapsed >= 0, "clock epoch")
+    return elapsed
 
 
 def load_state(root, directory, journal):
@@ -157,17 +154,17 @@ def reconcile(doc, directory, replay, cap, audit, graph, span):
             aggregate.dumps() == encode(doc["aggregate"]), "aggregate disposition")
 
 
-def check(root, directory, journal, *, clock=now, pre=0, post=0, margin=0):
-    packet = dict(attempt=str(directory), ledger=str(journal), raw="role/shard.i1:line@monotonic_us",
+def check(root, directory, journal, *, clock=now):
+    packet = dict(version="mv.i2.q11.2", attempt=str(directory), ledger=str(journal), raw="role/shard.i1:line@monotonic_us",
                   references=["archive/master.json", "archive/opportunities.json", "guard.end", "w4.settled",
                               records.SEAL, "w8.review.rows", "w8.review.seal", review.FILE])
     try:
         identity, state, begin, result, decision, snapshot = load_state(root, directory, journal)
         att = c.Attempt(A, 1, begin["run"], decision["manifest"])
         packet.update(series=identity.stable_id, run=att.run, candidate=state.inputs, manifest=att.manifest_sha256,
-                      begin_us=begin["at"], active_us=result["elapsed_us"], report=decision["report"],
+                      begin_us=begin["at"], active_us=result["at"]-begin["at"], report=decision["report"],
                       next=state.next(), pending=decision["pending"])
-        remaining(begin["at"], clock(), pre, post, margin)
+        elapsed(begin["at"], clock())
         doc = review.retained(directory, decision["report"], att, decision["disposition"])
         facts = EntryFacts(**result["facts"])
         replay, cap, audit, graph, frames, phase, span = rebuild(
@@ -180,7 +177,7 @@ def check(root, directory, journal, *, clock=now, pre=0, post=0, margin=0):
         require(journal.read_bytes() == snapshot and not os.path.lexists(directory/"w8.review.gap"),
                 "ledger or gap changed")
         require(not authority.vetoes(root), "series veto during check")
-        packet["spare_us"] = remaining(begin["at"], clock(), pre, post, margin)
+        packet["elapsed_us"] = elapsed(begin["at"], clock())
         return dict(packet, verdict="PASS", reasons=[])
     except Exception as exc:
         return dict(packet, verdict="HOLD", reasons=[f"{type(exc).__name__} {exc}"[:300]])

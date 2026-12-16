@@ -1,4 +1,4 @@
-"""RECORD 11. One conditional handoff, with three independently recorded grants."""
+"""RECORD 11 and RECORD 13. One conditional handoff, with three independently recorded grants."""
 import argparse
 from dataclasses import dataclass
 import json
@@ -39,7 +39,7 @@ def invoke(job, action, row, grant):
 
 def chain(job, dispatch, checker, *, clock=now):
     """The harness checks authority, veto and durable begin under lock at the actual spend."""
-    out = dict(status="HOLD", phase="advance", durations_us={})
+    out = dict(version="mv.i2.q11.operator.2", status="HOLD", phase="advance", durations_us={})
     root = job.root
     try:
         identity = readiness.series_of(root)
@@ -62,7 +62,7 @@ def chain(job, dispatch, checker, *, clock=now):
             step = job.steps[index]
             verify(step)
             if begin is not None:
-                q11.remaining(begin, clock())
+                q11.elapsed(begin, clock())
             require(not authority.vetoes(root), "veto before dispatch")
             start = now()
             rc = dispatch(job, *step)
@@ -90,7 +90,7 @@ def chain(job, dispatch, checker, *, clock=now):
         require(packet["verdict"] == "PASS" and not packet["reasons"], "A checker HOLD")
         require((packet["series"], packet["candidate"], packet["run"], packet["begin_us"], packet["report"])
                 == (series, job.inputs, a["run"], a["at"], decision["report"]), "A packet binding")
-        # Reopen after the independent replay. No preliminary check reserves time.
+        # Reopen after the independent replay. No preliminary check reserves the grant.
         current = state(("start", 4, 1))
         require(current.begin_of(3, 1) == a and current.reviews[3] == [decision], "A changed during check")
         spend(2, "B", a["at"])
@@ -99,11 +99,14 @@ def chain(job, dispatch, checker, *, clock=now):
         b = led.begin_of(4, 1)
         result, = led.results[4]
         wall = result["at"]-a["at"]
-        active = led.results[3][0]["elapsed_us"]+result["elapsed_us"]
-        out.update(b_run=b["run"], b_begin_us=b["at"]-a["at"], b_result_us=wall, active_us=active)
+        a_result = led.results[3][0]["at"]
+        spans = [a_result-a["at"], result["at"]-b["at"]]
+        active = sum(spans)
+        out.update(b_run=b["run"], b_begin_us=b["at"]-a["at"], b_result_us=wall,
+                   spans_us=spans, gap_us=b["at"]-a_result, active_us=active)
         require(b["authorization"] == job.b_start, "B authorization")
-        q11.remaining(a["at"], b["at"])
-        require(b["at"] <= result["at"] and wall <= readiness.LIFECYCLE_WALL_US, "late or reversed settlement")
+        require(a_result <= b["at"], "lifecycle order")
+        require(b["at"] <= result["at"], "reversed settlement")
         require(active <= readiness.LIFECYCLE_WALL_US, "active wall exceeded")
         require(not authority.vetoes(root), "veto during B")
         out.update(status="B_SETTLED", next=led.next())

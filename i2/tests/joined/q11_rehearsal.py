@@ -137,7 +137,7 @@ def run(folder, case):
     job, identity, ladder, binary = setup(folder)
     normalized_dir = folder/"normalized"
     stats = dict(case=case, cpus=len(os.sched_getaffinity(0)), load_before=os.getloadavg(), phases=[])
-    expiry = None
+    expired = False
 
     def action(job, name, row, sha):
         stats["phases"].append([name, row, now(), os.getloadavg()])
@@ -172,7 +172,7 @@ def run(folder, case):
         return rc
 
     def checker(root, directory, journal):
-        nonlocal expiry
+        nonlocal expired
         if case == "checker":
             (directory/"w8.review.gap").touch(exist_ok=False)
         with normalized(normalized_dir):
@@ -180,10 +180,19 @@ def run(folder, case):
         if case == "veto":
             authority.veto(root, "synthetic after A checker", "offline_fixture")
         if case == "timeout":
-            expiry = packet["begin_us"]+87_750_001
+            expired = True
         return packet
 
-    result = chain(job, action, checker, clock=lambda: expiry if expiry is not None else now())
+    verify = authority.verify
+
+    def window(root, sha, **scope):
+        if expired and sha == job.b_start:
+            # Exercise the real grant check one microsecond past this fixture's window.
+            scope["clock"] = lambda: authority.load(root, sha).not_after_us+1
+        return verify(root, sha, **scope)
+
+    with patch.object(authority, "verify", window):
+        result = chain(job, action, checker)
     state = ladder.ledger()
     stats.update(load_after=os.getloadavg(), connections=state.counts()["connections"],
                  next=state.next(bool(authority.vetoes(job.root))), veto=bool(authority.vetoes(job.root)),

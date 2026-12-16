@@ -59,7 +59,7 @@ ROWS = (
 )
 STAGES = w6.STAGES
 UDP_PORTS = (47810, 47811, 47812)     # W6 Plan ports for the UDP-only stages
-LIFECYCLE_WALL_US = 120_000_000
+LIFECYCLE_WALL_US = 120_000_000  # RECORD 13, sum of durable active spans only
 CONNECTIONS = 8                        # four connection slots per lifecycle start, partial or not
 SLOT_CONNECTIONS = 4
 STATUS = ("pass", "pending", "fail", "retry", "exhausted", "hold")
@@ -80,15 +80,6 @@ def check_rows():
     require(R[3].profile == R[4].profile == c.Profile.AMPLE and R[5].profile == R[6].profile == c.Profile.STEP
             and (R[3].arm, R[4].arm, R[5].arm, R[6].arm) == (c.Arm.FULL, c.Arm.SUB)*2, "concurrent rows")
     return ROWS
-
-
-def planned_lifecycle_us():
-    """Planned outer wall of one lifecycle start: the guard margin before B, the
-    20 s lead and the lifecycle hard reap (I2 §7.1 offsets, no allowance)."""
-    from . import live
-    from .timeline import deadlines
-    d = deadlines(ROWS[3].slot, 1)
-    return live.MARGIN_US + d.reap - d.B
 
 
 def series_of(root):
@@ -189,11 +180,22 @@ class Ledger:
         return dict(**self.counts(),
                     carried=list(self.carried), failures=list(self.failures), open=self.open,
                     deviations=list(self.deviations), refusals=list(self.refusals),
-                    lifecycle_wall_us=self.lifecycle_wall(), media_us=self.media_us(),
+                    lifecycle_wall_us=self.lifecycle_wall(), lifecycle_spans_us=self.lifecycle_spans(),
+                    lifecycle_gap_us=self.lifecycle_gap(), media_us=self.media_us(),
                     adopted=self.adopted, next=self.next(vetoed))
 
+    def lifecycle_spans(self, through=4):
+        """Settled spans in ladder order. Runner elapsed_us omits part of each spend."""
+        return [r["at"] - self.begin_of(n, 1)["at"]
+                for n in range(3, through+1) for r in self.results.get(n, ())]
+
+    def lifecycle_gap(self):
+        if not self.begins.get(4):
+            return None
+        return self.begin_of(4, 1)["at"] - self.results[3][0]["at"]
+
     def lifecycle_wall(self):
-        """One continuous wall from lifecycle A's begin through B's settlement (Q11)."""
+        """Continuous A begin to B result retained for diagnostics only (RECORD 13)."""
         if not self.begins.get(3) or not self.results.get(4):
             return None
         return self.results[4][-1]["at"] - self.begins[3][0]["at"]
@@ -256,13 +258,8 @@ class Ledger:
                 return ("review", n)
             verdict = reviewed[-1]
             if verdict["status"] == "pass":
-                if n in (3, 4):
-                    first = sum(r["elapsed_us"] for r in self.results.get(3, ()))
-                    active = first + sum(r["elapsed_us"] for r in self.results.get(4, ()))
-                    wall = self.lifecycle_wall()
-                    if (n == 3 and first > LIFECYCLE_WALL_US) or (n == 4 and (
-                            active > LIFECYCLE_WALL_US or wall is None or not 0 <= wall <= LIFECYCLE_WALL_US)):
-                        return ("hold", n)
+                if n in (3, 4) and sum(self.lifecycle_spans(n)) > LIFECYCLE_WALL_US:
+                    return ("hold", n)
                 continue
             if verdict["status"] == "pending" and n == 6 and verdict["carried"]:
                 continue     # carried pressure exercise or diagnostic item, never adoption
@@ -276,8 +273,8 @@ class Ledger:
 
 def check_begin(ledger, r):
     """A start names a fresh run, its own authorization and the reviewed inputs;
-    a retry keeps the first start's inputs (LD F9); lifecycle B begins only
-    with its planned wall still inside the 120 s lifecycle budget (LD F3)."""
+    a retry keeps the first start's inputs (LD F9). The gap after A's
+    settlement must be nonnegative and has no upper bound (RECORD 13)."""
     row = ROWS[r["row"]-1]
     require(row.kind in ("media", "udp") and type(r["run"]) is str and RUN.fullmatch(r["run"])
             and r["run"] not in ledger.runs and _hex(r["authorization"]) and _hex(r["review"])
@@ -286,11 +283,7 @@ def check_begin(ledger, r):
         require(r["inputs"] == ledger.begin_of(r["row"], 1)["inputs"], "retry inputs")
     require(r["inputs"] == ledger.inputs, "series inputs")
     if r["row"] == 4:
-        lifecycle = ledger.begins.get(3)
-        require(bool(lifecycle), "lifecycle order")
-        a = lifecycle[0]
-        require(r["at"] >= a["at"] and r["at"]-a["at"]+planned_lifecycle_us() <= LIFECYCLE_WALL_US,
-                "lifecycle wall")
+        require(r["at"] >= ledger.results[3][0]["at"], "lifecycle order")
 
 
 def check_review(ledger, r):
