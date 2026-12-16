@@ -589,3 +589,51 @@ class Withheld(tr.Base):
         audit = setup.reconstruct(self.lock, self.series)
         self.assertTrue(audit.facts.retry_evidence)
         self.assertFalse(audit.issues.rows)
+
+    def test_complete_decisions(self):
+        from i2.tests.replay.test_paths import dispatch
+        trace, decisions, _, _ = dispatch(c.Arm.FULL)
+        self.assertFalse(any(check.witness == "decision_evidence" for check in trace.checks))
+        for viewer in range(3):
+            expected, logged = decisions.choices[viewer, 3]
+            self.assertIsNotNone(expected)
+            self.assertIsNotNone(logged)
+
+    def test_adoption_receipt(self):
+        from i2.entry import readiness
+        ladder = NS(root=self.series, path=self.dir, series_id=s.INPUTS)
+        rows = [dict(kind="adopt", authorization="a", review=s.EVIDENCE, inputs=s.INPUTS)]
+        grant = NS(action="readiness_review", target=readiness.ADOPTION, attempt=1,
+                   review_sha256=s.EVIDENCE, inputs_sha256=s.INPUTS)
+        def receipts(*_):
+            return {"a":grant, "b":NS(action="comparison_step")}, {"b":s.RUN}
+        with patch.object(history, "receipts", receipts):
+            try:
+                history.ladder(ladder, rows, NS(open=None))
+            except (ValueError, KeyError):
+                self.fail("adoption receipt was not distinguished from comparison bootstrap")
+
+    def test_extension_result(self):
+        from i1.common import decode
+        with patch.object(ledger, "validate", wraps=ledger.validate) as checked:
+            owner, _ = test_round.Publication.extension_owner(self)
+            checked.assert_called_once()
+        owner.request(dict(op="quota"))
+        first = owner.due[0]
+        owner.request(dict(op="extend", role=first, amount=owner.docs[first]["media_B"]))
+        rows = owner.history.path.read_bytes().rstrip(b"\0").splitlines()
+        self.assertEqual(decode(rows[-1])["operation"]["result"], None)
+
+    def test_derivative_seal(self):
+        from i2.entry import records
+        att = c.Attempt(s.LIFE, 1, s.RUN, "cd"*32)
+        header = c.Header.for_attempt(att, records.ROLE)
+        event = c.Event(header, 1, 100, "W8", c.Sample("safety", 100, None, True, "cd"*32, None))
+        journal = records.seal(header, [event])
+        records.persist(self.dir, records.ROLE, journal)
+        with self.assertRaises(ValueError):
+            records.read(att, self.dir, "f"*64)
+        try:
+            self.assertEqual(records.read(att, self.dir).seal_sha256, journal.seal_sha256)
+        except ValueError:
+            self.fail("valid self-contained derivative refused")
