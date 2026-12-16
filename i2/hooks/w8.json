@@ -29543,38 +29543,6 @@
    ]
   },
   {
-   "id": "w8py_history_comparison_110_2",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "hold_readiness",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
-    "input_or_action": "i2/entry/history.py:110 alter and result.safe"
-   },
-   "path": "i2/entry/history.py",
-   "before": "and result.safe",
-   "after": "and not result.safe",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
-   "reason": "alter and result.safe",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 110,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
-     "i2/tests/entry/test_handoff_vectors.py:183",
-     "Expected 'retained' to have been called once. Called 0 times."
-    ]
-   ]
-  },
-  {
    "id": "w8py_history_comparison_113",
    "control_keys": "py",
    "result": "pending_merge",
@@ -34183,38 +34151,6 @@
    ]
   },
   {
-   "id": "w8py_ledger_recover_148_2",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_release_recovery",
-    "input_or_action": "i2/entry/ledger.py:148 alter if closed"
-   },
-   "path": "i2/entry/ledger.py",
-   "before": "if closed and (ctx.directory/\"release.json\").is_file():",
-   "after": "if not closed and (ctx.directory/\"release.json\").is_file():",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_release_recovery",
-   "reason": "alter if closed",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 148,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_release_recovery",
-     "i2/tests/entry/test_handoff_vectors.py:266",
-     "ValueError not raised"
-    ]
-   ]
-  },
-  {
    "id": "w8py_ledger_recover_150",
    "control_keys": "py",
    "result": "pending_merge",
@@ -35783,6 +35719,38 @@
    ]
   },
   {
+   "id": "w8py_ledger_settle_304_1",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
+    "input_or_action": "i2/entry/ledger.py:304 discard every role from the durable settlement record"
+   },
+   "path": "i2/entry/ledger.py",
+   "before": "storage.record(\"settled\", roles=results)",
+   "after": "storage.record(\"settled\", roles={})",
+   "assertion": "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
+   "reason": "discard every role from the durable settlement record",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 304,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_protocol_vectors.Protocol.test_settled",
+     "i2/tests/entry/test_protocol_vectors.py:41",
+     "complete W4 charge history was not recoverable: W4 settlement"
+    ]
+   ]
+  },
+  {
    "id": "w8py_ledger_settle_308",
    "control_keys": "py",
    "result": "pending_merge",
@@ -36379,38 +36347,6 @@
    "after": "if not failure:",
    "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
    "reason": "alter if failure",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 398,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
-     "i2/tests/entry/test_handoff_vectors.py:224",
-     "Expected 'close' to have been called once. Called 0 times."
-    ]
-   ]
-  },
-  {
-   "id": "w8py_live_attempt_398_1",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
-    "input_or_action": "i2/entry/live.py:398 invert branch predicate failure"
-   },
-   "path": "i2/entry/live.py",
-   "before": "if failure:",
-   "after": "if (not (failure)):",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_proxy_pipe",
-   "reason": "invert branch predicate failure",
    "occurrence": 0,
    "matches": 1,
    "line": 398,
@@ -37403,38 +37339,6 @@
    "after": "(not (isinstance(replayed, review.Sources)))",
    "assertion": "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
    "reason": "invert branch predicate isinstance(replayed, review.Sources)",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 611,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
-     "i2/tests/entry/test_gate_vectors.py:132",
-     "eligible review refused 'Sources' object has no attribute 'trace'"
-    ]
-   ]
-  },
-  {
-   "id": "w8py_readiness_assess_611_2",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "engineering_acceptance",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "series",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "hold_readiness",
-    "witness": "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
-    "input_or_action": "i2/entry/readiness.py:611 alter if isinstance"
-   },
-   "path": "i2/entry/readiness.py",
-   "before": "attempt = replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt",
-   "after": "attempt = replayed.attempt if not isinstance(replayed, review.Sources) else replayed.trace.attempt",
-   "assertion": "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
-   "reason": "alter if isinstance",
    "occurrence": 0,
    "matches": 1,
    "line": 611,
@@ -51359,38 +51263,6 @@
    ]
   },
   {
-   "id": "w8py_setup_doc_52_1",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-    "input_or_action": "i2/entry/setup.py:52 invert branch predicate not path.exists()"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "not path.exists()",
-   "after": "(path.exists())",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-   "reason": "invert branch predicate not path.exists()",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 52,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-     "i2/tests/entry/test_handoff_vectors.py:109",
-     "False is not None"
-    ]
-   ]
-  },
-  {
    "id": "w8py_setup_doc_55",
    "control_keys": "py",
    "result": "pending_merge",
@@ -51487,38 +51359,6 @@
    ]
   },
   {
-   "id": "w8py_setup_doc_55_3",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-    "input_or_action": "i2/entry/setup.py:55 invert branch predicate not path.is_symlink()"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "not path.is_symlink()",
-   "after": "(path.is_symlink())",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-   "reason": "invert branch predicate not path.is_symlink()",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 55,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_doc",
-     "i2/tests/entry/test_handoff_vectors.py:111",
-     "False != {'origin': 'reviewed'}"
-    ]
-   ]
-  },
-  {
    "id": "w8py_setup_extensions_101",
    "control_keys": "py",
    "result": "pending_merge",
@@ -51571,38 +51411,6 @@
    "after": "if entry and (ext is not None or ack is not None or role in requests or role in accepted):",
    "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_withheld_extension",
    "reason": "alter not entry",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 108,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_withheld_extension",
-     "i2/tests/entry/test_handoff_vectors.py:307",
-     "False is not true"
-    ]
-   ]
-  },
-  {
-   "id": "w8py_setup_extensions_108_1",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_withheld_extension",
-    "input_or_action": "i2/entry/setup.py:108 invert branch predicate not entry"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "if not entry and (ext is not None or ack is not None or role in requests or role in accepted):",
-   "after": "if (entry) and (ext is not None or ack is not None or role in requests or role in accepted):",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_withheld_extension",
-   "reason": "invert branch predicate not entry",
    "occurrence": 0,
    "matches": 1,
    "line": 108,
@@ -55071,38 +54879,6 @@
    ]
   },
   {
-   "id": "w8py_setup_reconstruct_368_2",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "safety_stop",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "series"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_after_exit",
-    "input_or_action": "i2/entry/setup.py:368 alter if entry"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "issues.add(role, None, \"fault\" if entry else \"gap\", \"unexplained exit\")",
-   "after": "issues.add(role, None, \"fault\" if not entry else \"gap\", \"unexplained exit\")",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_after_exit",
-   "reason": "alter if entry",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 368,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_after_exit",
-     "i2/tests/entry/test_handoff_vectors.py:272",
-     "False is not true"
-    ]
-   ]
-  },
-  {
    "id": "w8py_setup_reconstruct_371",
    "control_keys": "py",
    "result": "pending_merge",
@@ -55487,6 +55263,38 @@
    ]
   },
   {
+   "id": "w8py_setup_reconstruct_376_2",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_protocol_vectors.Protocol.test_valid_entry",
+    "input_or_action": "i2/entry/setup.py:376 require a through time even for a zero-production end"
+   },
+   "path": "i2/entry/setup.py",
+   "before": "\"through_us\" not in e or type",
+   "after": "\"through_us\" in e and type",
+   "assertion": "i2.tests.entry.test_protocol_vectors.Protocol.test_valid_entry",
+   "reason": "require a through time even for a zero-production end",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 376,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_protocol_vectors.Protocol.test_valid_entry",
+     "i2/tests/entry/test_protocol_vectors.py:78",
+     "True is not false : sealed release with timely drain and complete child exits held"
+    ]
+   ]
+  },
+  {
    "id": "w8py_setup_reconstruct_377",
    "control_keys": "py",
    "result": "pending_merge",
@@ -55579,6 +55387,38 @@
      "i2.tests.entry.test_protocol_vectors.Protocol.test_valid_entry",
      "i2/tests/entry/test_protocol_vectors.py:78",
      "True is not false : sealed release with timely drain and complete child exits held"
+    ]
+   ]
+  },
+  {
+   "id": "w8py_setup_reconstruct_378_1",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_budget.Sequence.test_pressure",
+    "input_or_action": "i2/entry/setup.py:378 reverse branch comparison len(roles) == 3"
+   },
+   "path": "i2/entry/setup.py",
+   "before": "and (role != \"relay\" or len(roles) == 3 or e[\"generated\"] == 0)):",
+   "after": "and (role != \"relay\" or len(roles) != 3 or e[\"generated\"] == 0)):",
+   "assertion": "i2.tests.entry.test_budget.Sequence.test_pressure",
+   "reason": "reverse branch comparison len(roles) == 3",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 378,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.Sequence.test_pressure",
+     "i2/tests/entry/test_budget.py:867",
+     "{'res[201 chars], [('relay', 'fault', 'end record'), ('proxy',[59 chars]rue)} != {'res[201 chars], [('proxy', 'gap', 'proxy capture')], True), [25 chars]rue)}"
     ]
    ]
   },
@@ -56511,38 +56351,6 @@
    ]
   },
   {
-   "id": "w8py_setup_reconstruct_427_4",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_history_vectors.Revocation.test_revoke_ready",
-    "input_or_action": "i2/entry/setup.py:427 alter if pre"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "if pre and stops != [\"readiness\"] and (not early or stops == [\"revoked\"]):",
-   "after": "if not pre and stops != [\"readiness\"] and (not early or stops == [\"revoked\"]):",
-   "assertion": "i2.tests.entry.test_history_vectors.Revocation.test_revoke_ready",
-   "reason": "alter if pre",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 427,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_history_vectors.Revocation.test_revoke_ready",
-     "i2/tests/entry/test_history_vectors.py:155",
-     "False is not true : ready generation did not prove pre-release revocation"
-    ]
-   ]
-  },
-  {
    "id": "w8py_setup_reconstruct_427_6",
    "control_keys": "py",
    "result": "pending_merge",
@@ -56703,38 +56511,6 @@
    ]
   },
   {
-   "id": "w8py_setup_reconstruct_438_3",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-    "input_or_action": "i2/entry/setup.py:438 alter bool(entry)"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "zero = (bool(entry) and bool(valid_ends) and set(valid_ends) == set(ends)",
-   "after": "zero = (not bool(entry) and bool(valid_ends) and set(valid_ends) == set(ends)",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-   "reason": "alter bool(entry)",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 438,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-     "i2/tests/entry/test_handoff_vectors.py:278",
-     "False is not true"
-    ]
-   ]
-  },
-  {
    "id": "w8py_setup_reconstruct_439",
    "control_keys": "py",
    "result": "pending_merge",
@@ -56795,38 +56571,6 @@
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
      "i2/tests/entry/test_handoff_vectors.py:278",
      "False is not true"
-    ]
-   ]
-  },
-  {
-   "id": "w8py_setup_reconstruct_439_2",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-    "input_or_action": "i2/entry/setup.py:439 alter not closed"
-   },
-   "path": "i2/entry/setup.py",
-   "before": "and not closed and all(valid_ends.get(r, {}).get(\"generated\") == 0 for r in roles if r != \"proxy\"))",
-   "after": "and closed and all(valid_ends.get(r, {}).get(\"generated\") == 0 for r in roles if r != \"proxy\"))",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-   "reason": "alter not closed",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 439,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_entry",
-     "i2/tests/entry/test_handoff_vectors.py:278",
-     "{} is not true"
     ]
    ]
   },
@@ -59743,38 +59487,6 @@
    ]
   },
   {
-   "id": "w8py_timing_init_271_1",
-   "control_keys": "py",
-   "result": "pending_merge",
-   "dependency": {
-    "check_class": "treatment_validity",
-    "direction": "all",
-    "viewer": "all",
-    "interval": "attempt",
-    "dependents": [
-     "slot"
-    ],
-    "next_action": "stop",
-    "witness": "i2.tests.entry.test_handoff_vectors.Shaped.test_no_decision",
-    "input_or_action": "i2/replay/timing.py:271 invert branch predicate not t.check(\"decision\", True if expected and row and trigger else None, \"decision_evidence\", ref(row"
-   },
-   "path": "i2/replay/timing.py",
-   "before": "not t.check(\"decision\", True if expected and row and trigger else None,\n                               \"decision_evidence\", ref(row) if row else None)",
-   "after": "(t.check(\"decision\", True if expected and row and trigger else None,\n                               \"decision_evidence\", ref(row) if row else None))",
-   "assertion": "i2.tests.entry.test_handoff_vectors.Shaped.test_no_decision",
-   "reason": "invert branch predicate not t.check(\"decision\", True if expected and row and trigger else None, \"decision_evidence\", ref(row",
-   "occurrence": 0,
-   "matches": 1,
-   "line": 271,
-   "failure_sites": [
-    [
-     "i2.tests.entry.test_handoff_vectors.Shaped.test_no_decision",
-     "i2/tests/entry/test_handoff_vectors.py:476",
-     "missing choice did not yield an unresolved decision"
-    ]
-   ]
-  },
-  {
    "id": "w8py_timing_init_271_2",
    "control_keys": "py",
    "result": "pending_merge",
@@ -62323,6 +62035,70 @@
    "after": "normal &= any(balances.values()) and not by[\"reset\"] and not by[\"rx_aborted\"]",
    "assertion": "i2.tests.entry.test_attestations.Attestations.test_meters",
    "reason": "alter not any",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 195,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_attestations.Attestations.test_meters",
+     "i2/tests/entry/test_attestations.py:177",
+     "Items in the second set but not the first:"
+    ]
+   ]
+  },
+  {
+   "id": "w8py_witnesses_meters_195_3",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_attestations.Attestations.test_meters",
+    "input_or_action": "i2/entry/witnesses.py:195 require a reset for an otherwise normal close"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "not by[\"reset\"]",
+   "after": "bool(by[\"reset\"])",
+   "assertion": "i2.tests.entry.test_attestations.Attestations.test_meters",
+   "reason": "require a reset for an otherwise normal close",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 195,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_attestations.Attestations.test_meters",
+     "i2/tests/entry/test_attestations.py:177",
+     "Items in the second set but not the first:"
+    ]
+   ]
+  },
+  {
+   "id": "w8py_witnesses_meters_195_4",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop",
+    "witness": "i2.tests.entry.test_attestations.Attestations.test_meters",
+    "input_or_action": "i2/entry/witnesses.py:195 require an aborted receiver for an otherwise normal close"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "not by[\"rx_aborted\"]",
+   "after": "bool(by[\"rx_aborted\"])",
+   "assertion": "i2.tests.entry.test_attestations.Attestations.test_meters",
+   "reason": "require an aborted receiver for an otherwise normal close",
    "occurrence": 0,
    "matches": 1,
    "line": 195,
