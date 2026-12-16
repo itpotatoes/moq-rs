@@ -111,6 +111,7 @@ class Ledger:
         self.begins, self.results, self.reviews, self.handoffs = {}, {}, {}, {}
         self.carried, self.failures, self.deviations, self.refusals = [], [], [], []
         self.open = None
+        self.open_suite = None     # (row, start) only after history reconciles the exclusive mkdir
         self.runs = set()
         self.inputs = self.adopted = None
         self.storage = []          # later student storage decisions (RECORD 6 decision 3)
@@ -137,6 +138,7 @@ class Ledger:
             begun = self.begin_of(r["row"], r["start"])
             validate(ROWS[r["row"]-1], r, begun)
             self.open = None
+            self.open_suite = None
             self.results.setdefault(r["row"], []).append(r)
             if r["status"] in ("fail", "hold", "exhausted"):
                 self.failures.append((r["row"], r["start"], r["status"]))
@@ -173,14 +175,20 @@ class Ledger:
         else:
             raise ValueError("ledger record kind")
 
-    def state(self, vetoed=False):
-        # UDP begin is an intent. Only a successful exclusive mkdir counts.
+    def counts(self):
+        """Q8 counts an open directory or a reconciled reserved result once.
+        Media starts still count on begin. Replay without disk can only see
+        closed UDP results and always waits on an open intent."""
         return dict(starts={n: [b["start"] for b in bs if ROWS[n-1].kind != "udp" or
+                               self.open_suite == (n, b["start"]) or
                                any(x["start"] == b["start"] and x["reserved"] for x in self.results.get(n, ()))]
                             for n, bs in self.begins.items()},
+                    connections=SLOT_CONNECTIONS*sum(len(self.begins.get(n, ())) for n in (3, 4)))
+
+    def state(self, vetoed=False):
+        return dict(**self.counts(),
                     carried=list(self.carried), failures=list(self.failures), open=self.open,
                     deviations=list(self.deviations), refusals=list(self.refusals),
-                    connections=SLOT_CONNECTIONS*sum(len(self.begins.get(n, ())) for n in (3, 4)),
                     lifecycle_wall_us=self.lifecycle_wall(), media_us=self.media_us(),
                     adopted=self.adopted, next=self.next(vetoed))
 
@@ -203,6 +211,7 @@ class Ledger:
             return ("halt", "veto")
         if self.open:
             return ("wait", self.open)
+        starts = self.counts()["starts"]
         for row in ROWS:
             n = row.number
             if row.kind == "offline":
@@ -222,7 +231,7 @@ class Ledger:
                     return ("review", n)
                 continue
             made = self.results.get(n, [])
-            tries = len(self.begins.get(n, []))
+            tries = len(starts.get(n, ()))
             last = made[-1] if made else None
             if last is None:
                 return ("start", n, 1)
@@ -420,6 +429,7 @@ def validate(row, doc, begun):
         require(doc.get("banded") is False and doc["stages"] == list(STAGES)[:len(doc["stages"])]
                 and type(doc["reserved"]) is bool and type(doc["overrun"]) is bool and type(doc["safe"]) is bool
                 and (doc["signed"] is None or _hex(doc["signed"]))
+                and (doc["reserved"] or doc["signed"] is None)
                 and doc["entry"] == ("yes" if doc["reserved"] else "no")
                 and doc["overrun"] == (doc["elapsed_us"] > row.wall_us), "suite record")
         # A pass is a signed, safe, complete suite inside its wall (LD F8); a
@@ -544,7 +554,7 @@ class Ladder:
             self._add(ledger, doc)
             return doc
 
-    def settle(self, row, start, outcome, clock=now):
+    def settle(self, row, start, outcome, clock=now, *, g=None):
         """outcome: status, entry, elapsed_us, pending, carried, evidence_sha256, run and the row detail."""
         with exclusive(self.path/"ledger.lock", True):
             ledger = self.ledger()
@@ -555,6 +565,13 @@ class Ladder:
                 for name in ("w8.entry.seal", "w4.settled", "guard.end", "archive.json"):
                     if (path/name).is_file():
                         retained[name] = digest((path/name).read_bytes())
+            else:
+                # Bind the result to the same on-disk spend used by state and
+                # admission, even if reserve raised before returning to us.
+                reservations = ledger.open_suite
+                reserved = bool(reservations)
+                stages = [s for s in STAGES if (g.path/(s+".intent")).is_file()] if reserved else []
+                outcome = dict(outcome, entry="yes" if reserved else "no", reserved=reserved, stages=stages)
             self._add(ledger, dict(kind="result", row=row, start=start, retained=retained, **outcome, at=clock()))
             return ledger.state(bool(authority.vetoes(self.root)))
 
@@ -669,13 +686,12 @@ class Ladder:
             except (ValueError, OSError):
                 return False
 
-        reservations = []
         signed = failure = None
         status, pending, safe_flag = "fail", [], False
         before = set(inherited.children())
         subreaper(True)
         try:
-            w6.reserve(g, clock=clock, platform=lambda: actual, entered=lambda: reservations.append(g.path))
+            w6.reserve(g, clock=clock, platform=lambda: actual)
             exit_ = 0
             try:
                 w6.conduct(g, bounded(capture, clock, safe), safe, clock=clock)
@@ -700,19 +716,17 @@ class Ladder:
         finally:
             leftovers(before)
             subreaper(False)
-        reserved = bool(reservations)
         if not safe():
             status, pending, safe_flag = "fail", [], False
-        stages = [s for s in STAGES if (g.path/(s+".intent")).is_file()] if reserved else []
         elapsed = max(0, clock()-began)
         overrun = elapsed > spec.wall_us
         if overrun:
             status, pending = "fail", []
         evidence = signed or digest(encode(dict(blocked=failure, run=run)))
-        return self.settle(row, start, dict(status=status, entry="yes" if reserved else "no", elapsed_us=elapsed,
+        return self.settle(row, start, dict(status=status, elapsed_us=elapsed,
                                             pending=pending, carried=[], evidence_sha256=evidence, run=run,
-                                            banded=False, stages=stages, signed=signed, safe=safe_flag,
-                                            reserved=reserved, overrun=overrun, failure=failure), clock)
+                                            banded=False, signed=signed, safe=safe_flag,
+                                            overrun=overrun, failure=failure), clock, g=g)
 
     def handoff(self, row, authorization_sha256, inputs_sha256, *, protocol, clock=now):
         """After independent review of the passed suite, under its own

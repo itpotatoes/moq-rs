@@ -4536,7 +4536,7 @@
     {
       "id": "w6_suite_try",
       "path": "i2/link/suite.py",
-      "line": 41,
+      "line": 42,
       "matches": 1,
       "occurrence": 0,
       "before": "self.attempt.number in (1, 2)",
@@ -4562,7 +4562,7 @@
     {
       "id": "w6_platform_block",
       "path": "i2/link/suite.py",
-      "line": 83,
+      "line": 85,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(actual) == encode([REQUEST, READBACK])",
@@ -4588,7 +4588,7 @@
     {
       "id": "w6_pre_spawn_wall",
       "path": "i2/link/suite.py",
-      "line": 89,
+      "line": 91,
       "matches": 1,
       "occurrence": 0,
       "before": "grant.start <= at < grant.deadline",
@@ -4614,7 +4614,7 @@
     {
       "id": "w6_unstarted_stages",
       "path": "i2/link/suite.py",
-      "line": 95,
+      "line": 99,
       "matches": 2,
       "occurrence": 0,
       "before": "grant.event(s, \"unstarted\") for s in STAGES",
@@ -4640,7 +4640,7 @@
     {
       "id": "w6_retain_previous",
       "path": "i2/link/suite.py",
-      "line": 167,
+      "line": 171,
       "matches": 1,
       "occurrence": 0,
       "before": "completion[\"outcome\"] == digest(encode(outcome))",
@@ -4666,7 +4666,7 @@
     {
       "id": "w6_same_profile",
       "path": "i2/link/suite.py",
-      "line": 65,
+      "line": 66,
       "matches": 1,
       "occurrence": 0,
       "before": "binding[\"protocol\"] == grant.protocol",
@@ -4692,7 +4692,7 @@
     {
       "id": "w6_fresh_review",
       "path": "i2/link/suite.py",
-      "line": 66,
+      "line": 68,
       "matches": 1,
       "occurrence": 0,
       "before": "binding[\"permission\"] != grant.permission",
@@ -4718,7 +4718,7 @@
     {
       "id": "w6_no_resume",
       "path": "i2/link/suite.py",
-      "line": 219,
+      "line": 227,
       "matches": 2,
       "occurrence": 0,
       "before": "and not (path/\"outcome\").exists()",
@@ -4744,7 +4744,7 @@
     {
       "id": "w6_interrupt",
       "path": "i2/link/suite.py",
-      "line": 202,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "\"failed\" if finished else \"interrupted\"",
@@ -4770,7 +4770,7 @@
     {
       "id": "w6_veto",
       "path": "i2/link/suite.py",
-      "line": 62,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome[\"safe\"] is True",
@@ -4796,7 +4796,7 @@
     {
       "id": "w6_pending",
       "path": "i2/link/suite.py",
-      "line": 210,
+      "line": 218,
       "matches": 1,
       "occurrence": 0,
       "before": "return \"pending\" if \"pending\" in states else \"passed\"",
@@ -4822,7 +4822,7 @@
     {
       "id": "w6_wall_cap",
       "path": "i2/link/suite.py",
-      "line": 296,
+      "line": 304,
       "matches": 1,
       "occurrence": 0,
       "before": "cursor <= stop <= grant.deadline",
@@ -4848,7 +4848,7 @@
     {
       "id": "w6_review_required",
       "path": "i2/link/suite.py",
-      "line": 315,
+      "line": 331,
       "matches": 1,
       "occurrence": 0,
       "before": "re.fullmatch(\"[a-f0-9]{64}\", review_sha256)",
@@ -4874,7 +4874,7 @@
     {
       "id": "w6_signed_handoff",
       "path": "i2/link/suite.py",
-      "line": 173,
+      "line": 177,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(encode(observed)) == signed",
@@ -4900,7 +4900,7 @@
     {
       "id": "w6_retry_only_on_failure",
       "path": "i2/link/suite.py",
-      "line": 61,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome[\"status\"] == \"failed\"",
@@ -4926,7 +4926,7 @@
     {
       "id": "w6_pinned_binding",
       "path": "i2/link/suite.py",
-      "line": 134,
+      "line": 138,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(reserved) == encode(expected)",
@@ -4952,7 +4952,7 @@
     {
       "id": "w6_artifact_hashes",
       "path": "i2/link/suite.py",
-      "line": 335,
+      "line": 351,
       "matches": 1,
       "occurrence": 0,
       "before": "files == checked[\"artifacts\"] == result[\"artifacts\"]",
@@ -4978,7 +4978,7 @@
     {
       "id": "w6_independent_replay",
       "path": "i2/link/suite.py",
-      "line": 334,
+      "line": 350,
       "matches": 1,
       "occurrence": 0,
       "before": "grades = evaluate(grant, files, started[\"at\"])",
@@ -5004,7 +5004,7 @@
     {
       "id": "w6_handoff_event",
       "path": "i2/link/suite.py",
-      "line": 340,
+      "line": 356,
       "matches": 1,
       "occurrence": 0,
       "before": "grant.event(None, \"handoff\", signed_outcome)",
@@ -5030,7 +5030,7 @@
     {
       "id": "w6_capture_stages",
       "path": "i2/link/suite.py",
-      "line": 241,
+      "line": 249,
       "matches": 1,
       "occurrence": 0,
       "before": "capture(stage, path/stage, grant.work_deadline)",
@@ -5056,7 +5056,7 @@
     {
       "id": "w6_stage_errors",
       "path": "i2/link/suite.py",
-      "line": 243,
+      "line": 251,
       "matches": 1,
       "occurrence": 0,
       "before": "failures[stage] = str(exc)[:256]",
@@ -5082,7 +5082,7 @@
     {
       "id": "w6_run_all",
       "path": "i2/link/suite.py",
-      "line": 202,
+      "line": 210,
       "matches": 1,
       "occurrence": 0,
       "before": "results[stage] = dict(status=\"failed\" if finished else \"interrupted\", error=str(exc)[:256])",
@@ -5108,7 +5108,7 @@
     {
       "id": "w6_guard_action",
       "path": "i2/link/suite.py",
-      "line": 274,
+      "line": 282,
       "matches": 1,
       "occurrence": 0,
       "before": "guard[\"action\"] == grant.permission",
@@ -5930,7 +5930,7 @@
     {
       "id": "w6_inventory_error",
       "path": "i2/link/suite.py",
-      "line": 296,
+      "line": 304,
       "matches": 1,
       "occurrence": 0,
       "before": "safe and inventory_ok and",
@@ -6890,7 +6890,7 @@
     {
       "id": "w6_control_seal",
       "path": "i2/link/suite.py",
-      "line": 169,
+      "line": 173,
       "matches": 1,
       "occurrence": 0,
       "before": "outcome[\"controls\"] == controls(path)",
@@ -6916,7 +6916,7 @@
     {
       "id": "w6_control_names",
       "path": "i2/link/suite.py",
-      "line": 117,
+      "line": 121,
       "matches": 1,
       "occurrence": 0,
       "before": "{p.name for p in path.iterdir()} <=",
@@ -6942,7 +6942,7 @@
     {
       "id": "w6_control_absence",
       "path": "i2/link/suite.py",
-      "line": 123,
+      "line": 127,
       "matches": 1,
       "occurrence": 0,
       "before": "if p.exists() else None",
@@ -6968,7 +6968,7 @@
     {
       "id": "w6_stage_return",
       "path": "i2/link/suite.py",
-      "line": 245,
+      "line": 253,
       "matches": 1,
       "occurrence": 0,
       "before": "immutable(path/(stage+\".return\"), dict(at=returned, error=failures.get(stage)))",
@@ -6994,7 +6994,7 @@
     {
       "id": "w6_control_identity",
       "path": "i2/link/suite.py",
-      "line": 140,
+      "line": 144,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(began) == encode(dict(at=cursor, event=grant.event(None, \"started\")))",
@@ -7020,7 +7020,7 @@
     {
       "id": "w6_ordered_intent",
       "path": "i2/link/suite.py",
-      "line": 147,
+      "line": 151,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(intent[\"at\"], cursor, grant.work_deadline-1)",
@@ -7046,7 +7046,7 @@
     {
       "id": "w6_intent_event",
       "path": "i2/link/suite.py",
-      "line": 148,
+      "line": 152,
       "matches": 1,
       "occurrence": 0,
       "before": "encode(intent) == encode(dict(at=cursor, event=grant.event(stage, \"started\")))",
@@ -7072,7 +7072,7 @@
     {
       "id": "w6_return_order",
       "path": "i2/link/suite.py",
-      "line": 153,
+      "line": 157,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(returned[\"at\"], cursor, grant.deadline)",
@@ -7098,7 +7098,7 @@
     {
       "id": "w6_checked_order",
       "path": "i2/link/suite.py",
-      "line": 158,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "integer(read(path/\"checked\")[\"at\"], cursor, grant.deadline)",
@@ -7124,7 +7124,7 @@
     {
       "id": "w6_checked_controls",
       "path": "i2/link/suite.py",
-      "line": 279,
+      "line": 287,
       "matches": 1,
       "occurrence": 0,
       "before": "dict(journal, checked=None) == checked[\"controls\"]",
@@ -7150,7 +7150,7 @@
     {
       "id": "w6_intent_arm",
       "path": "i2/link/suite.py",
-      "line": 190,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "<= data.first_arm <= data.trace.start",
@@ -7176,7 +7176,7 @@
     {
       "id": "w6_previous_stop",
       "path": "i2/link/suite.py",
-      "line": 190,
+      "line": 198,
       "matches": 1,
       "occurrence": 0,
       "before": "start <= integer(intent[\"at\"])",
@@ -7202,7 +7202,7 @@
     {
       "id": "w6_reap_time",
       "path": "i2/link/suite.py",
-      "line": 191,
+      "line": 199,
       "matches": 1,
       "occurrence": 0,
       "before": "data.stopped <= stop <= grant.deadline",
@@ -7228,7 +7228,7 @@
     {
       "id": "w6_interrupted_grades",
       "path": "i2/link/suite.py",
-      "line": 284,
+      "line": 292,
       "matches": 1,
       "occurrence": 0,
       "before": "grades = evaluate(grant, hashes, reserved[\"at\"])",
@@ -7254,7 +7254,7 @@
     {
       "id": "w6_retain_failure",
       "path": "i2/link/suite.py",
-      "line": 289,
+      "line": 297,
       "matches": 1,
       "occurrence": 0,
       "before": "failures[s] = error",
@@ -7280,7 +7280,7 @@
     {
       "id": "w6_return_guard",
       "path": "i2/link/suite.py",
-      "line": 246,
+      "line": 254,
       "matches": 1,
       "occurrence": 0,
       "before": "if returned >= grant.work_deadline:",
@@ -7306,7 +7306,7 @@
     {
       "id": "w6_stage_guard",
       "path": "i2/link/suite.py",
-      "line": 228,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
       "before": "if clock() >= grant.work_deadline:",
@@ -7332,7 +7332,7 @@
     {
       "id": "w6_intent_guard",
       "path": "i2/link/suite.py",
-      "line": 233,
+      "line": 241,
       "matches": 1,
       "occurrence": 0,
       "before": "if intent >= grant.work_deadline:",
@@ -7358,7 +7358,7 @@
     {
       "id": "w6_cleanup_reserve",
       "path": "i2/link/suite.py",
-      "line": 33,
+      "line": 34,
       "matches": 1,
       "occurrence": 0,
       "before": "self.deadline-REAP_US",
@@ -7384,7 +7384,7 @@
     {
       "id": "w6_spawn_veto",
       "path": "i2/link/suite.py",
-      "line": 237,
+      "line": 245,
       "matches": 1,
       "occurrence": 0,
       "before": "if not safe() or clock() >= grant.work_deadline:",
@@ -7410,7 +7410,7 @@
     {
       "id": "w6_spawn_wall",
       "path": "i2/link/suite.py",
-      "line": 237,
+      "line": 245,
       "matches": 1,
       "occurrence": 0,
       "before": "if not safe() or clock() >= grant.work_deadline:",
@@ -7436,7 +7436,7 @@
     {
       "id": "w6_outcome_fsync",
       "path": "i2/link/suite.py",
-      "line": 307,
+      "line": 322,
       "matches": 1,
       "occurrence": 0,
       "before": "stop <= completed <= grant.deadline",
@@ -7462,7 +7462,7 @@
     {
       "id": "w6_completion_fsync",
       "path": "i2/link/suite.py",
-      "line": 314,
+      "line": 325,
       "matches": 1,
       "occurrence": 0,
       "before": "completed <= observed <= grant.deadline",
@@ -7488,7 +7488,7 @@
     {
       "id": "w6_completion_clock",
       "path": "i2/link/suite.py",
-      "line": 312,
+      "line": 323,
       "matches": 1,
       "occurrence": 0,
       "before": "dict(outcome=outcome, at=completed)",
@@ -7514,7 +7514,7 @@
     {
       "id": "w6_prior_completion",
       "path": "i2/link/suite.py",
-      "line": 61,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "completed <= grant.start",
@@ -7540,7 +7540,7 @@
     {
       "id": "w6_orphan_evidence",
       "path": "i2/link/suite.py",
-      "line": 270,
+      "line": 278,
       "matches": 1,
       "occurrence": 0,
       "before": "if hashes[s] and journal[s+\".intent\"] is None:",
@@ -7566,7 +7566,7 @@
     {
       "id": "w6_interrupted_overrun",
       "path": "i2/link/suite.py",
-      "line": 272,
+      "line": 280,
       "matches": 1,
       "occurrence": 0,
       "before": "if journal[s+\".return\"] and read(path/(s+\".return\"))[\"at\"] >= grant.work_deadline:",

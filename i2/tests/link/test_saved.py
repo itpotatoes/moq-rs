@@ -226,3 +226,116 @@ class Saved(TestCase):
         retry = grant(self.path, number=2, previous=first, start=37_000_000)
         (g.path/"saturated"/"extra").touch()
         self.assertRaises(ValueError, suite.reserve, retry, clock=lambda: retry.start, platform=mock_platform)
+
+    def test_conduct_one_byte_margin(self):
+        """Measure both real publications against a reduced, test-only limit."""
+        from unittest.mock import patch
+        from i2.capture.storage import Caps
+        from i2.entry import retention
+
+        g = grant(self.path)
+        suite.reserve(g, clock=lambda: g.start, platform=mock_platform)
+        publish = suite.immutable
+        writes = []
+
+        def collect(stage, path, deadline):
+            capture(self.src, path, g.attempt, stage)
+
+        def observe(path, doc):
+            if path.name not in ("peak.return", "checked"):
+                return publish(path, doc)
+            before = retention.check(g.path, suite=True)
+            reduced = Caps(suite=before+1)
+            self.assertEqual(retention.check(g.path, suite=True, caps=reduced), before)
+            result = publish(path, doc)
+            after = retention.check(g.path, suite=True)
+            self.assertEqual(after-before, retention.charge(path))
+            with self.assertRaisesRegex(ValueError, "retained attempt cap"):
+                retention.check(g.path, suite=True, caps=reduced)
+            writes.append(path.name)
+            return result
+
+        with patch.object(suite, "immutable", observe):
+            suite.conduct(g, collect, lambda: True, clock=stage_clock().__next__)
+        self.assertFalse(read(g.path/"checked")["failures"])
+        self.assertEqual(writes, ["peak.return", "checked"])
+
+
+class ConductBudget(TestCase):
+    def native(self, module, name):
+        """Read the producer's integer or shifted integer constant without eval."""
+        import re
+        from i1.pins import REPO
+        source = (REPO/"skew-moq-spike/src/bin/i2_proxy"/(module+".rs")).read_text()
+        value = re.search(rf"^(?:pub )?const {name}:\s*\w+\s*=\s*([\d_]+)(?:\s*<<\s*(\d+))?;", source, re.M)
+        self.assertIsNotNone(value, (module, name))
+        return int(value[1]) << int(value[2] or 0)
+
+    def stage_bound(self, block):
+        from math import ceil
+        from i2.capture.storage import LIMITS
+        from i2.link.protocol import PROBE_PORTS
+        from i2.link.verify import SHARD
+
+        budget = self.native("journal", "BUDGET")
+        self.assertEqual(budget, LIMITS["proxy"])
+        self.assertEqual(self.native("journal", "SHARD"), SHARD)
+        # One Writer::udp shares its byte budget across settings and all shards.
+        proxy = ceil(2*self.native("link", "LIMIT")/SHARD)
+        endpoints = 2*ceil(self.native("udp", "MAX_OFFERS")/SHARD)
+        native = budget - self.native("journal", "RESERVE")
+        # One full block of rounding per file, plus both loss and capture.
+        stage_bound = native + (1+proxy+endpoints+2)*block
+        self.assertLessEqual(stage_bound, budget)
+
+        # Maximal widths for wire.2 UDP capture, even for fixed or narrower numbers.
+        u = (1 << 64)-1
+        arm = dict(port=u, requested=u, readback=u, overflow=u, inode=u, drops=u, at=u)
+        for stage in STAGES:
+            doc = dict(header=c.Header.for_attempt(attempt(), "proxy."+stage).as_dict(),
+                       pin=PIN, process="f"*16, start=u, through=u, stop=u,
+                       rows=dict(proxy=u, tx=u, rx=u), sockets=[[arm, [u]*3] for _ in PROBE_PORTS],
+                       lost=u, truncated=u, exit=u, eagain=True)
+            self.assertLessEqual(len(encode(doc)), block)
+        return stage_bound
+
+    def test_all_retained_tries(self):
+        """Even both complete tries of a profile together fit inside one U."""
+        from math import ceil
+        from i1.schema import LIMITS as controls
+        from i2.capture.storage import Caps, MIB, Remaining, Storage
+        from i2.entry import readiness, retention
+        from i2.link.protocol import WALL
+
+        rows = [row for row in readiness.ROWS if row.kind == "udp"]
+        self.assertEqual([r.starts for r in rows], [2, 2, 2])
+        self.assertEqual(sum(r.starts for r in rows), Remaining().suites)
+        self.assertEqual(Caps().suite, 512*MIB)
+        block = Storage(suite=True).block
+        stage_bound = self.stage_bound(block)
+
+        def failed(stage, path, deadline):
+            raise OSError("\0"*1024)  # Every retained character needs six JSON bytes.
+
+        # Exercise the largest clock widths and error returns, keeping try 1.
+        u = (1 << 64)-1
+        large = {"reserved", "checked", "outcome", "completion", "observed"}
+        small = set(suite.CONTROLS)-large
+        control_bound = (len(large)*ceil(controls["roles_B"]/block) + len(small))*block
+        for row in rows:
+            with self.subTest(profile=row.slot.profile), TemporaryDirectory() as root:
+                self.assertLess(row.starts*(len(STAGES)*stage_bound+control_bound), Caps().suite)
+                previous = None
+                for n in range(1, row.starts+1):
+                    g = grant(Path(root), row.slot.profile, n, previous, start=u-(row.starts+1-n)*WALL)
+
+                    def clock():
+                        return g.start
+
+                    suite.reserve(g, clock=clock, platform=mock_platform)
+                    suite.conduct(g, failed, lambda: True, clock=clock)
+                    previous = suite.settle(g, guard(g), clock=clock)
+                    self.assertEqual({p.name for p in g.path.iterdir()}, large | small | set(STAGES))
+                    for name in small:
+                        self.assertLessEqual(retention.charge(g.path/name), block)
+                self.assertEqual(len(list(g.path.parent.iterdir())), row.starts)

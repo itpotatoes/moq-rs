@@ -9,6 +9,7 @@ from i1.common import digest, encode, integer, now, require
 from i1.guard import REAP_US
 from i1.launch import exclusive, immutable, sync
 from i2 import schema as c
+from i2.entry import retention
 from .protocol import STAGES, WALL, READBACK, REQUEST, preflight
 from .verify import inventory, read, verify_stage
 
@@ -307,15 +308,22 @@ def settle(grant, guard, *, clock=now):
         state = "failed" if s in failures else grades[s]["status"]
         events.append(grant.event(s, "started" if state in ("pending", "interrupted") else state,
                                   digest(encode(hashes[s]))))
-    outcome = immutable(path/"outcome", dict(status=status, safe=safe, stop=stop, guard=guard,
-                        reservation=digest(encode(reserved)), controls=journal, artifacts=hashes,
-                        grades=grades, failures=failures, stages=events))
+
+    def write(name, doc):
+        # After reap the sealer is the sole writer. Charge each new inode
+        # against the synced prefix, including any multiblock inventory.
+        retention.check(path, suite=True, reserve=((name, len(encode(doc))),))
+        return immutable(path/name, doc)
+
+    outcome = write("outcome", dict(status=status, safe=safe, stop=stop, guard=guard,
+                    reservation=digest(encode(reserved)), controls=journal, artifacts=hashes,
+                    grades=grades, failures=failures, stages=events))
     completed = clock()
     require(stop <= completed <= grant.deadline, "outcome seal wall")
-    signed = immutable(path/"completion", dict(outcome=outcome, at=completed))
+    signed = write("completion", dict(outcome=outcome, at=completed))
     observed = clock()
     require(completed <= observed <= grant.deadline, "completion seal wall")
-    return immutable(path/"observed", dict(completion=signed, at=observed))
+    return write("observed", dict(completion=signed, at=observed))
 
 
 def handoff(grant, signed_outcome, review_sha256):

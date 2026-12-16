@@ -2060,7 +2060,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a third UDP suite",
-   "line": 237,
+   "line": 246,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2092,7 +2092,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "grant lifecycle a setup retry",
-   "line": 441,
+   "line": 451,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2124,7 +2124,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass final review with a carried pressure item",
-   "line": 296,
+   "line": 305,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2156,7 +2156,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a LITE band record",
-   "line": 420,
+   "line": 429,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2188,7 +2188,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite over 45 s without recording the overrun",
-   "line": 424,
+   "line": 434,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2220,7 +2220,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept excessive combined active lifecycle time",
-   "line": 255,
+   "line": 264,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2252,7 +2252,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a suite authorization for a media row",
-   "line": 522,
+   "line": 532,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2284,7 +2284,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue readiness after a veto",
-   "line": 202,
+   "line": 210,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2316,7 +2316,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse the third eligible setup try",
-   "line": 242,
+   "line": 251,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2582,7 +2582,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a linked freeze inventory",
-   "line": 787,
+   "line": 801,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2614,7 +2614,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a freeze inventory other than the reviewed inputs",
-   "line": 789,
+   "line": 803,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -2646,7 +2646,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "run a proxy row without the journaled handoff",
-   "line": 212,
+   "line": 213,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2710,7 +2710,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record evidence other than the W8 seal",
-   "line": 242,
+   "line": 243,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3355,7 +3355,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the started stage prefix (LD F7)",
-   "line": 706,
+   "line": 573,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3387,7 +3387,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a suite with a live child as reaped",
-   "line": 691,
+   "line": 707,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3419,7 +3419,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a suite over a recorded veto",
-   "line": 692,
+   "line": 708,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3451,7 +3451,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry a suite without the failed first outcome",
-   "line": 657,
+   "line": 674,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3483,7 +3483,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat a pending suite as a failure",
-   "line": 234,
+   "line": 243,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -3515,7 +3515,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hand a changed handoff document to a media row",
-   "line": 745,
+   "line": 759,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -4027,7 +4027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unsampled launcher child from the exit inventory",
-   "line": 685,
+   "line": 687,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4059,7 +4059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop a helper reaped inside the worker's subtree from the exit inventory",
-   "line": 705,
+   "line": 707,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4091,7 +4091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker's own wait4 out of the exit inventory",
-   "line": 696,
+   "line": 698,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5883,7 +5883,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the entry fact with a failed export",
-   "line": 273,
+   "line": 274,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5915,7 +5915,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report a failed export as an unknown entry",
-   "line": 279,
+   "line": 280,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5947,7 +5947,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reload a derivative seal other than the retained one",
-   "line": 304,
+   "line": 305,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6804,7 +6804,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a start before the native budget admission (PY F14)",
-   "line": 149,
+   "line": 150,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6836,7 +6836,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a start without the remaining-series quota (LD F10)",
-   "line": 146,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -6868,7 +6868,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the record of a pre-spend refusal",
-   "line": 153,
+   "line": 154,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -6900,7 +6900,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report a pre-spend begin refusal as a failure",
-   "line": 189,
+   "line": 190,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -6932,7 +6932,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "export without the durable entry facts (LD F16)",
-   "line": 241,
+   "line": 242,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6964,7 +6964,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the export gap beside the proved entry (LD F16)",
-   "line": 248,
+   "line": 249,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -6996,7 +6996,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge the native reservations twice",
-   "line": 225,
+   "line": 226,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7028,7 +7028,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish without the W4 release quota of the start's ledger (LD F10)",
-   "line": 222,
+   "line": 223,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7060,7 +7060,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue a suite without fresh host capacity (LD F10)",
-   "line": 275,
+   "line": 276,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7092,7 +7092,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue a suite try over its Q13 cap (LD F10)",
-   "line": 272,
+   "line": 273,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7124,7 +7124,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "no runner path for a media review (LD F1)",
-   "line": 326,
+   "line": 327,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7156,7 +7156,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a start other than its sealed W8 evidence",
-   "line": 308,
+   "line": 309,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7252,7 +7252,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an unsigned failure (LD F7)",
-   "line": 237,
+   "line": 246,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7284,7 +7284,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an unsafe failure (LD F7)",
-   "line": 238,
+   "line": 247,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7316,7 +7316,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "offer a suite retry after an overrun of the 45 s wall (LD F7)",
-   "line": 238,
+   "line": 247,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7348,7 +7348,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a retry without the audited ordinary setup facts (LD F2)",
-   "line": 441,
+   "line": 451,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7385,7 +7385,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept stages out of order",
-   "line": 420,
+   "line": 429,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7417,7 +7417,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a lifecycle interval over 120 s from A's begin (LD F3)",
-   "line": 255,
+   "line": 264,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7449,7 +7449,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "begin B without its planned wall left (LD F3)",
-   "line": 283,
+   "line": 292,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7481,7 +7481,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "permit the next row before the journaled handoff (LD F8)",
-   "line": 231,
+   "line": 240,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7513,7 +7513,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit a suite pass without all four stages (LD F8)",
-   "line": 429,
+   "line": 439,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7545,7 +7545,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit an unsigned suite pass (LD F8)",
-   "line": 428,
+   "line": 438,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7577,7 +7577,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "credit an unsafe suite pass (LD F8)",
-   "line": 428,
+   "line": 438,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7609,7 +7609,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend a suite before the unbound platform check (LD F7)",
-   "line": 652,
+   "line": 669,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7641,7 +7641,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "run stage captures without an independent stop (LD F22)",
-   "line": 681,
+   "line": 697,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7673,7 +7673,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never stop a stalled stage at its work deadline (LD F22)",
-   "line": 876,
+   "line": 890,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7705,7 +7705,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose an orphaned stage descendant from the inventory",
-   "line": 676,
+   "line": 692,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7737,7 +7737,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "leave an adopted stage descendant running",
-   "line": 701,
+   "line": 717,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7769,7 +7769,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record an unreserved suite as a counted start (LD F7)",
-   "line": 703,
+   "line": 572,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7801,7 +7801,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave a suite over its wall open (LD F7)",
-   "line": 709,
+   "line": 723,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -7833,7 +7833,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry with inputs other than the first start's (LD F9)",
-   "line": 277,
+   "line": 286,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7865,7 +7865,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reuse a run identity across starts (LD F9)",
-   "line": 274,
+   "line": 283,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7897,7 +7897,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "settle a result naming another run (LD F2)",
-   "line": 411,
+   "line": 420,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7929,7 +7929,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a non-digest as evidence (LD F2)",
-   "line": 417,
+   "line": 426,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -7961,7 +7961,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "carry items at settlement without review (LD F2)",
-   "line": 415,
+   "line": 424,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -7993,7 +7993,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "await review for a start without entry (LD F2)",
-   "line": 445,
+   "line": 455,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8025,7 +8025,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "await other than W5 replay and review (LD F2)",
-   "line": 445,
+   "line": 455,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8057,7 +8057,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass a media start at settlement (LD F2)",
-   "line": 448,
+   "line": 458,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8089,7 +8089,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass an offline row with pending items (LD F2)",
-   "line": 295,
+   "line": 304,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8121,7 +8121,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "no review of an entered media start (LD F1)",
-   "line": 246,
+   "line": 255,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8153,7 +8153,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "a passed review does not permit the next row (LD F1)",
-   "line": 249,
+   "line": 258,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8185,7 +8185,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass a review over a W5 fault",
-   "line": 627,
+   "line": 644,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8217,7 +8217,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "hold row 12 on a missing exercise instead of finishing collection",
-   "line": 624,
+   "line": 641,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8249,7 +8249,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "review a replay of another start (LD F1)",
-   "line": 612,
+   "line": 629,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8281,7 +8281,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "review under other inputs (LD F9)",
-   "line": 604,
+   "line": 621,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -8313,7 +8313,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a review without a readiness_review authorization (LD F2, F21)",
-   "line": 571,
+   "line": 588,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8345,7 +8345,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open a ladder under another series identity (LD F21)",
-   "line": 469,
+   "line": 479,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8409,7 +8409,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a start the prefix did not permit (LD F19)",
-   "line": 130,
+   "line": 131,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8441,7 +8441,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore an unrecognized ledger record (LD F2)",
-   "line": 174,
+   "line": 176,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8473,7 +8473,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report no lifecycle connection slots (LD F3)",
-   "line": 183,
+   "line": 186,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8505,7 +8505,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spend an adoption before submission",
-   "line": 755,
+   "line": 769,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8537,7 +8537,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "adopt inputs other than the freeze inventory",
-   "line": 756,
+   "line": 770,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -8569,7 +8569,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a changed freeze inventory",
-   "line": 807,
+   "line": 821,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9922,7 +9922,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a refusal of a start its prefix did not permit",
-   "line": 161,
+   "line": 163,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -9954,7 +9954,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report adoption over a veto recorded after it (LD F4)",
-   "line": 806,
+   "line": 820,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -11793,7 +11793,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never flag a role above half of its media share",
-   "line": 335,
+   "line": 344,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11857,7 +11857,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "compare native bytes with the setup budget instead of the media share",
-   "line": 334,
+   "line": 343,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11889,7 +11889,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an entered row 9-12 start without its storage record",
-   "line": 363,
+   "line": 372,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11921,7 +11921,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record outside rows 9-12",
-   "line": 360,
+   "line": 369,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -11953,7 +11953,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a role flag that contradicts its bytes",
-   "line": 371,
+   "line": 380,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11985,7 +11985,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a row flag that contradicts its roles",
-   "line": 372,
+   "line": 381,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12017,7 +12017,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record with other keys",
-   "line": 366,
+   "line": 375,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12049,7 +12049,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "settle an entered row 9-12 start without its storage record",
-   "line": 434,
+   "line": 444,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12081,7 +12081,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision before the rows 9-12 check",
-   "line": 377,
+   "line": 386,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12113,7 +12113,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replay a storage decision without it",
-   "line": 172,
+   "line": 174,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12145,7 +12145,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage decision without spending its authorization",
-   "line": 774,
+   "line": 788,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12177,7 +12177,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep the check open after a later student decision",
-   "line": 393,
+   "line": 402,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12209,7 +12209,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start the comparison with a role above half of its share",
-   "line": 404,
+   "line": 413,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12241,7 +12241,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "start the comparison without a rows 9-12 storage check",
-   "line": 402,
+   "line": 411,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12273,7 +12273,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pass an open storage check",
-   "line": 797,
+   "line": 811,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12305,7 +12305,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage check not read from the attempt",
-   "line": 169,
+   "line": 170,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12337,7 +12337,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "settle an entered row 9-12 start whose storage record cannot be read",
-   "line": 181,
+   "line": 182,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12369,7 +12369,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage check outside rows 9-12",
-   "line": 164,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12401,7 +12401,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep an unread storage record pending",
-   "line": 236,
+   "line": 237,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12433,7 +12433,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reach a reservation and a spend with unusable participant bindings",
-   "line": 199,
+   "line": 200,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12465,7 +12465,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a storage check of only some media roles",
-   "line": 178,
+   "line": 179,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12497,7 +12497,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a storage record of only some media roles",
-   "line": 368,
+   "line": 377,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12598,7 +12598,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "refuse to settle an entered rows 9-12 hold without a storage record (the start stays open after its spend)",
-   "line": 363,
+   "line": 372,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12694,7 +12694,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the setup observation at settlement",
-   "line": 239,
+   "line": 240,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12822,7 +12822,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report the media share as the setup reservation",
-   "line": 347,
+   "line": 356,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12854,7 +12854,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard observed setup bytes",
-   "line": 347,
+   "line": 356,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12886,7 +12886,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "present an absent setup sample as measured zero",
-   "line": 347,
+   "line": 356,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12918,7 +12918,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attribute setup bytes to the final directory",
-   "line": 349,
+   "line": 358,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12950,7 +12950,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "misreport the setup sampling interval",
-   "line": 349,
+   "line": 358,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12982,7 +12982,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the limits field from the setup observation",
-   "line": 351,
+   "line": 360,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -13014,7 +13014,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open the comparison check on a setup observation",
-   "line": 404,
+   "line": 413,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -26135,7 +26135,7 @@
    "reason": "reverse branch comparison a.action != \"comparison_step\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 100,
+   "line": 103,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
@@ -26167,7 +26167,7 @@
    "reason": "invert comparison receipt drift predicate p",
    "occurrence": 0,
    "matches": 1,
-   "line": 103,
+   "line": 106,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26199,7 +26199,7 @@
    "reason": "reverse comparison receipt drift comparison a.target == p.slot_id",
    "occurrence": 0,
    "matches": 1,
-   "line": 103,
+   "line": 106,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26231,7 +26231,7 @@
    "reason": "reverse comparison receipt drift comparison a.attempt == p.number",
    "occurrence": 0,
    "matches": 1,
-   "line": 103,
+   "line": 106,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26263,7 +26263,7 @@
    "reason": "reverse comparison receipt drift comparison a.inputs_sha256 == inputs",
    "occurrence": 0,
    "matches": 1,
-   "line": 103,
+   "line": 106,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26295,7 +26295,7 @@
    "reason": "reverse comparison receipt drift comparison boots.get(sha, p.run) == p.run",
    "occurrence": 0,
    "matches": 1,
-   "line": 104,
+   "line": 107,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26327,7 +26327,7 @@
    "reason": "alter if (root",
    "occurrence": 0,
    "matches": 1,
-   "line": 105,
+   "line": 108,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Receipt.test_comparison_receipts",
@@ -26359,7 +26359,7 @@
    "reason": "reverse comparison bootstrap comparison boots.get(sha) == p.run",
    "occurrence": 0,
    "matches": 1,
-   "line": 106,
+   "line": 109,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Receipt.test_comparison_receipts",
@@ -26391,7 +26391,7 @@
    "reason": "invert missing comparison spend predicate not by_review",
    "occurrence": 0,
    "matches": 1,
-   "line": 107,
+   "line": 110,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26423,7 +26423,7 @@
    "reason": "reverse branch comparison result.disposition.entry == \"yes\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 110,
+   "line": 113,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
@@ -26455,7 +26455,7 @@
    "reason": "invert branch predicate result.safe",
    "occurrence": 0,
    "matches": 1,
-   "line": 110,
+   "line": 113,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
@@ -26487,7 +26487,7 @@
    "reason": "reverse comparison drift comparison doc[\"actual_media_us\"] == result.actual_media_us",
    "occurrence": 0,
    "matches": 1,
-   "line": 113,
+   "line": 116,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26519,7 +26519,7 @@
    "reason": "reverse comparison drift comparison doc[\"terminal\"] == (result.protocol_terminal.as_dict() if result.protocol_terminal else None",
    "occurrence": 0,
    "matches": 1,
-   "line": 113,
+   "line": 116,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_series_transaction",
@@ -26551,7 +26551,7 @@
    "reason": "invert branch predicate result.protocol_terminal",
    "occurrence": 0,
    "matches": 1,
-   "line": 114,
+   "line": 117,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
@@ -26583,7 +26583,7 @@
    "reason": "alter if result.protocol_terminal",
    "occurrence": 0,
    "matches": 1,
-   "line": 114,
+   "line": 117,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_comparison",
@@ -26615,7 +26615,7 @@
    "reason": "alter if p != current",
    "occurrence": 0,
    "matches": 1,
-   "line": 98,
+   "line": 101,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Receipt.test_comparison_receipts",
@@ -27959,7 +27959,7 @@
    "reason": "reverse suite directories comparison {p for p in (root/\"udp\").glob(\"*/*\") if p.name.isdigit()} == suites",
    "occurrence": 0,
    "matches": 1,
-   "line": 92,
+   "line": 94,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -27991,7 +27991,7 @@
    "reason": "reverse unexpected media attempt comparison set(ladder.path.glob(\"row-*/*\")) <= attempts",
    "occurrence": 0,
    "matches": 1,
-   "line": 93,
+   "line": 96,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33687,7 +33687,7 @@
    "reason": "reverse common ledger cap comparison series.common_used(self.root)+len(raw)+8192 <= series.CAPS.common",
    "occurrence": 0,
    "matches": 1,
-   "line": 491,
+   "line": 501,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33719,7 +33719,7 @@
    "reason": "reverse common retained cap comparison series.common_used(self.root) <= series.CAPS.common",
    "occurrence": 0,
    "matches": 2,
-   "line": 493,
+   "line": 503,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33751,7 +33751,7 @@
    "reason": "reverse branch comparison kind in (\"review\", \"begin\", \"handoff\", STORAGE)",
    "occurrence": 0,
    "matches": 1,
-   "line": 123,
+   "line": 124,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33783,7 +33783,7 @@
    "reason": "reverse branch comparison self.inputs is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 124,
+   "line": 125,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33815,7 +33815,7 @@
    "reason": "reverse candidate inventory comparison kind == \"review\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 125,
+   "line": 126,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33847,7 +33847,7 @@
    "reason": "invert candidate inventory predicate _hex(r.get(\"inputs\"))",
    "occurrence": 0,
    "matches": 1,
-   "line": 125,
+   "line": 126,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33879,7 +33879,7 @@
    "reason": "reverse branch comparison kind != \"begin\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 127,
+   "line": 128,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_unequal_inputs",
@@ -33911,7 +33911,7 @@
    "reason": "reverse series inputs comparison r[\"inputs\"] == (self.adopted or self.inputs",
    "occurrence": 0,
    "matches": 1,
-   "line": 128,
+   "line": 129,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -33943,7 +33943,7 @@
    "reason": "reverse storage decision order comparison r[\"snapshot\"] == storage_snapshot(self)",
    "occurrence": 0,
    "matches": 1,
-   "line": 169,
+   "line": 171,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -33975,7 +33975,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"decision\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 169,
+   "line": 171,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34007,7 +34007,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"review\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 169,
+   "line": 171,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34039,7 +34039,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"authorization\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 172,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34071,7 +34071,7 @@
    "reason": "invert storage decision order predicate _hex(r[\"inputs\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 172,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34103,7 +34103,7 @@
    "reason": "reverse storage decision order comparison r[\"at\"] >= self.results[n][-1][\"at\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 173,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage_decision",
@@ -34135,7 +34135,7 @@
    "reason": "alter authority.verify(",
    "occurrence": 0,
    "matches": 1,
-   "line": 605,
+   "line": 622,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34167,7 +34167,7 @@
    "reason": "reverse review reused comparison r.get(\"review\") != grant.review_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 607,
+   "line": 624,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34199,7 +34199,7 @@
    "reason": "alter freeze.candidate(",
    "occurrence": 2,
    "matches": 3,
-   "line": 608,
+   "line": 625,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34231,7 +34231,7 @@
    "reason": "invert readback predicate replayed.attempt if isinstance(replayed, review.Sources) else replayed.trace.attempt",
    "occurrence": 0,
    "matches": 1,
-   "line": 611,
+   "line": 628,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34263,7 +34263,7 @@
    "reason": "invert branch predicate isinstance(replayed, review.Sources)",
    "occurrence": 0,
    "matches": 1,
-   "line": 611,
+   "line": 628,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34295,7 +34295,7 @@
    "reason": "invert review options must be evidenced predicate not options",
    "occurrence": 0,
    "matches": 1,
-   "line": 614,
+   "line": 631,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_assessment",
@@ -34327,7 +34327,7 @@
    "reason": "reverse acceptance comparison ledger.next(bool(authority.vetoes(self.root))) == (\"start\", row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 519,
+   "line": 529,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34359,7 +34359,7 @@
    "reason": "reverse common reservation comparison series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common",
    "occurrence": 0,
    "matches": 2,
-   "line": 528,
+   "line": 538,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34391,7 +34391,7 @@
    "reason": "alter == ledger.inputs",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 287,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34423,7 +34423,7 @@
    "reason": "alter freeze.revalidate(path, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 790,
+   "line": 804,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_frozen_paths",
@@ -34455,7 +34455,7 @@
    "reason": "alter == str",
    "occurrence": 0,
    "matches": 1,
-   "line": 742,
+   "line": 756,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_handoff",
@@ -34487,7 +34487,7 @@
    "reason": "alter if rows is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 497,
+   "line": 507,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34519,7 +34519,7 @@
    "reason": "alter if rows is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 497,
+   "line": 507,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34551,7 +34551,7 @@
    "reason": "invert readback predicate self.records() if rows is None else rows",
    "occurrence": 0,
    "matches": 1,
-   "line": 497,
+   "line": 507,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Shaped.test_explicit_history",
@@ -34583,7 +34583,7 @@
    "reason": "invert history divergence predicate not path.is_symlink()",
    "occurrence": 0,
    "matches": 1,
-   "line": 499,
+   "line": 509,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34615,7 +34615,7 @@
    "reason": "reverse history divergence comparison path.read_bytes() == b\"\".join(lines)",
    "occurrence": 0,
    "matches": 1,
-   "line": 499,
+   "line": 509,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34647,7 +34647,7 @@
    "reason": "reverse common retained cap comparison series.common_used(self.root) <= series.CAPS.common",
    "occurrence": 1,
    "matches": 2,
-   "line": 503,
+   "line": 513,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34679,7 +34679,7 @@
    "reason": "alter now() < end",
    "occurrence": 0,
    "matches": 1,
-   "line": 823,
+   "line": 837,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34711,7 +34711,7 @@
    "reason": "invert branch predicate not children",
    "occurrence": 0,
    "matches": 1,
-   "line": 825,
+   "line": 839,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34743,7 +34743,7 @@
    "reason": "alter if not children",
    "occurrence": 0,
    "matches": 1,
-   "line": 825,
+   "line": 839,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34775,7 +34775,7 @@
    "reason": "invert unreaped suite predicate not set(inherited.children())-before",
    "occurrence": 0,
    "matches": 1,
-   "line": 839,
+   "line": 853,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_leftovers",
@@ -34807,7 +34807,7 @@
    "reason": "alter in r}",
    "occurrence": 0,
    "matches": 1,
-   "line": 196,
+   "line": 204,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -34839,7 +34839,7 @@
    "reason": "alter == \"media\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 198,
+   "line": 206,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -34871,7 +34871,7 @@
    "reason": "reverse native role comparison path.name == doc[\"role\"]+\".reserved\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 332,
+   "line": 341,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_native_share",
@@ -34903,7 +34903,7 @@
    "reason": "alter 2*held > media",
    "occurrence": 0,
    "matches": 1,
-   "line": 335,
+   "line": 344,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_half",
@@ -34935,7 +34935,7 @@
    "reason": "reverse out of order comparison ledger.next() == (\"start\", row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 542,
+   "line": 552,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -34967,7 +34967,7 @@
    "reason": "reverse branch comparison target == ADOPTION",
    "occurrence": 0,
    "matches": 1,
-   "line": 563,
+   "line": 580,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -34999,7 +34999,7 @@
    "reason": "invert branch predicate ledger.adopted",
    "occurrence": 0,
    "matches": 1,
-   "line": 563,
+   "line": 580,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -35031,7 +35031,7 @@
    "reason": "reverse adopted inputs comparison ledger.adopted in (None, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 564,
+   "line": 581,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_review_spend",
@@ -35063,7 +35063,7 @@
    "reason": "reverse series inputs comparison ledger.inputs in (None, inputs_sha256)",
    "occurrence": 0,
    "matches": 1,
-   "line": 567,
+   "line": 584,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -35095,7 +35095,7 @@
    "reason": "reverse common reservation comparison series.common_used(self.root)+series.COMMON_TAIL <= series.CAPS.common",
    "occurrence": 1,
    "matches": 2,
-   "line": 570,
+   "line": 587,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_ledger_receipts",
@@ -35127,7 +35127,7 @@
    "reason": "invert branch predicate not allowed",
    "occurrence": 0,
    "matches": 1,
-   "line": 879,
+   "line": 893,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35159,7 +35159,7 @@
    "reason": "invert branch predicate killed",
    "occurrence": 1,
    "matches": 3,
-   "line": 896,
+   "line": 910,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35191,7 +35191,7 @@
    "reason": "alter if killed",
    "occurrence": 1,
    "matches": 3,
-   "line": 896,
+   "line": 910,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_time_limit",
@@ -35223,7 +35223,7 @@
    "reason": "alter supplied_safe()",
    "occurrence": 0,
    "matches": 1,
-   "line": 668,
+   "line": 685,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -35255,7 +35255,7 @@
    "reason": "alter not authority.vetoes",
    "occurrence": 0,
    "matches": 1,
-   "line": 668,
+   "line": 685,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -35287,7 +35287,7 @@
    "reason": "reverse no open start comparison ledger.open == (row, start)",
    "occurrence": 0,
    "matches": 1,
-   "line": 551,
+   "line": 561,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35319,7 +35319,7 @@
    "reason": "reverse branch comparison ROWS[row-1].kind == \"media\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 553,
+   "line": 563,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35351,7 +35351,7 @@
    "reason": "invert branch predicate (path/name).is_file()",
    "occurrence": 0,
    "matches": 1,
-   "line": 556,
+   "line": 566,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35383,7 +35383,7 @@
    "reason": "alter if (path",
    "occurrence": 0,
    "matches": 1,
-   "line": 556,
+   "line": 566,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_settle",
@@ -35415,7 +35415,7 @@
    "reason": "alter != \"udp\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 178,
+   "line": 182,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35447,7 +35447,7 @@
    "reason": "alter == b",
    "occurrence": 0,
    "matches": 1,
-   "line": 179,
+   "line": 184,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35479,7 +35479,7 @@
    "reason": "alter and x[\"reserved\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 179,
+   "line": 184,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_counts",
@@ -35511,7 +35511,7 @@
    "reason": "reverse branch comparison ledger.storage[-1][\"snapshot\"] == storage_snapshot(ledger)",
    "occurrence": 0,
    "matches": 1,
-   "line": 395,
+   "line": 404,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_storage_snapshot",
@@ -35543,7 +35543,7 @@
    "reason": "invert storage decision order predicate records",
    "occurrence": 0,
    "matches": 1,
-   "line": 379,
+   "line": 388,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_storage_snapshot",
@@ -35575,7 +35575,7 @@
    "reason": "reverse storage decision order comparison records[-1][\"entry\"] == \"yes\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 379,
+   "line": 388,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35607,7 +35607,7 @@
    "reason": "invert storage decision order predicate records[-1].get(\"storage\")",
    "occurrence": 0,
    "matches": 1,
-   "line": 379,
+   "line": 388,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35639,7 +35639,7 @@
    "reason": "reverse storage decision order comparison records[-1][\"status\"] == \"pending\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 380,
+   "line": 389,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35671,7 +35671,7 @@
    "reason": "alter if v[\"over\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 384,
+   "line": 393,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_snapshot",
@@ -35703,7 +35703,7 @@
    "reason": "alter not safe()",
    "occurrence": 0,
    "matches": 1,
-   "line": 704,
+   "line": 719,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Transitions.test_stage_process",
@@ -36311,7 +36311,7 @@
    "reason": "invert derivative sequence predicate journal.seal.verify(journal.rows)",
    "occurrence": 0,
    "matches": 1,
-   "line": 283,
+   "line": 284,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36343,7 +36343,7 @@
    "reason": "alter retention.check(",
    "occurrence": 0,
    "matches": 1,
-   "line": 284,
+   "line": 285,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36375,7 +36375,7 @@
    "reason": "omit f.write(event.journal_row())",
    "occurrence": 0,
    "matches": 1,
-   "line": 288,
+   "line": 289,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36407,7 +36407,7 @@
    "reason": "omit f.flush()",
    "occurrence": 0,
    "matches": 2,
-   "line": 289,
+   "line": 290,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36439,7 +36439,7 @@
    "reason": "omit os.fsync(f.fileno())",
    "occurrence": 0,
    "matches": 2,
-   "line": 290,
+   "line": 291,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36471,7 +36471,7 @@
    "reason": "omit f.write(journal.seal.dumps())",
    "occurrence": 0,
    "matches": 1,
-   "line": 292,
+   "line": 293,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36503,7 +36503,7 @@
    "reason": "omit f.flush()",
    "occurrence": 1,
    "matches": 2,
-   "line": 293,
+   "line": 294,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36535,7 +36535,7 @@
    "reason": "omit os.fsync(f.fileno())",
    "occurrence": 1,
    "matches": 2,
-   "line": 294,
+   "line": 295,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36567,7 +36567,7 @@
    "reason": "omit sync(directory)",
    "occurrence": 0,
    "matches": 1,
-   "line": 295,
+   "line": 296,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36599,7 +36599,7 @@
    "reason": "omit retention.check(directory)",
    "occurrence": 0,
    "matches": 1,
-   "line": 296,
+   "line": 297,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36631,7 +36631,7 @@
    "reason": "reverse derivative seal digest comparison seal_sha256 is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 304,
+   "line": 305,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_derivative_seal",
@@ -36663,7 +36663,7 @@
    "reason": "reverse derivative seal digest comparison digest(raw) == seal_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 304,
+   "line": 305,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36695,7 +36695,7 @@
    "reason": "reverse derivative header comparison s.header == header",
    "occurrence": 0,
    "matches": 1,
-   "line": 306,
+   "line": 307,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36727,7 +36727,7 @@
    "reason": "invert derivative coverage predicate s.verify(rows)",
    "occurrence": 0,
    "matches": 1,
-   "line": 308,
+   "line": 309,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36759,7 +36759,7 @@
    "reason": "reverse derivative coverage comparison s.dumps() == raw",
    "occurrence": 0,
    "matches": 1,
-   "line": 308,
+   "line": 309,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36887,7 +36887,7 @@
    "reason": "alter persist(",
    "occurrence": 0,
    "matches": 1,
-   "line": 276,
+   "line": 277,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -46063,7 +46063,7 @@
    "reason": "reverse branch comparison args.action == \"comparison_step\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 328,
+   "line": 329,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46095,7 +46095,7 @@
    "reason": "alter verified(args, series)",
    "occurrence": 4,
    "matches": 5,
-   "line": 329,
+   "line": 330,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_comparison_check",
@@ -46127,7 +46127,7 @@
    "reason": "invert comparison scope predicate p",
    "occurrence": 0,
    "matches": 1,
-   "line": 331,
+   "line": 332,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46159,7 +46159,7 @@
    "reason": "reverse comparison scope comparison p.slot_id == args.target",
    "occurrence": 0,
    "matches": 1,
-   "line": 331,
+   "line": 332,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46191,7 +46191,7 @@
    "reason": "reverse comparison scope comparison p.number == args.attempt",
    "occurrence": 0,
    "matches": 1,
-   "line": 331,
+   "line": 332,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46223,7 +46223,7 @@
    "reason": "change retained action comparison.Runner(series).step(p, args.authorization, args.inputs,",
    "occurrence": 0,
    "matches": 1,
-   "line": 332,
+   "line": 333,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46255,7 +46255,7 @@
    "reason": "alter state.next_slot is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 334,
+   "line": 335,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_comparison",
@@ -46511,7 +46511,7 @@
    "reason": "reverse branch comparison spec.number in (3, 4)",
    "occurrence": 0,
    "matches": 1,
-   "line": 202,
+   "line": 203,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_barrier_binding",
@@ -46543,7 +46543,7 @@
    "reason": "reverse unverified B capability comparison bindings.barrier_sha256 == binary[\"sha256\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 206,
+   "line": 207,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_barrier_binding",
@@ -46575,7 +46575,7 @@
    "reason": "reverse unverified B capability comparison Path(bindings.command(role)[0]).resolve() == Path(binary[\"path\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 207,
+   "line": 208,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_barrier_binding",
@@ -46607,7 +46607,7 @@
    "reason": "reverse unverified B capability comparison _file(Path(bindings.command(role)[0]).resolve()) == bindings.barrier_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 208,
+   "line": 209,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_barrier_binding",
@@ -46639,7 +46639,7 @@
    "reason": "alter raise Refused(\"lifecycle B capability\") from exc",
    "occurrence": 0,
    "matches": 1,
-   "line": 211,
+   "line": 212,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_barrier_binding",
@@ -46671,7 +46671,7 @@
    "reason": "reverse branch comparison entry == \"yes\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 170,
+   "line": 171,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -46703,7 +46703,7 @@
    "reason": "reverse settled attempt comparison settled[\"attempt\"][\"run\"] == directory.name",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 173,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -46735,7 +46735,7 @@
    "reason": "reverse settled attempt comparison settled[\"attempt\"][\"slot\"] == spec.slot.stable_id",
    "occurrence": 0,
    "matches": 1,
-   "line": 173,
+   "line": 174,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -46767,7 +46767,7 @@
    "reason": "reverse settled share comparison native_inventory(directory, role) == settled[\"roles\"][role]",
    "occurrence": 0,
    "matches": 1,
-   "line": 175,
+   "line": 176,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -46799,7 +46799,7 @@
    "reason": "reverse settled share comparison load(directory/(role+\".reserved\")) == live.reserved_doc( role, directory.name, live.admit(spec.s…",
    "occurrence": 0,
    "matches": 1,
-   "line": 176,
+   "line": 177,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -46831,7 +46831,7 @@
    "reason": "reverse native usage comparison sorted(usage[\"roles\"]) == readiness.media_roles(spec.slot)",
    "occurrence": 0,
    "matches": 1,
-   "line": 178,
+   "line": 179,
    "failure_sites": [
     [
      "i2.tests.entry.test_action_vectors.Actions.test_storage",
@@ -53839,7 +53839,7 @@
    "reason": "reverse retry identity comparison outcome[\"reservation\"] == digest(encode(reserved))",
    "occurrence": 0,
    "matches": 1,
-   "line": 64,
+   "line": 65,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -53871,7 +53871,7 @@
    "reason": "reverse retry identity comparison binding[\"root\"] == str(grant.root)",
    "occurrence": 0,
    "matches": 1,
-   "line": 64,
+   "line": 65,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -53903,7 +53903,7 @@
    "reason": "reverse retry identity comparison binding[\"protocol\"] == grant.protocol",
    "occurrence": 0,
    "matches": 1,
-   "line": 65,
+   "line": 66,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -53935,7 +53935,7 @@
    "reason": "reverse retry identity comparison binding[\"attempt\"][\"slot\"] == grant.attempt.slot.as_dict()",
    "occurrence": 0,
    "matches": 1,
-   "line": 65,
+   "line": 66,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -53967,7 +53967,7 @@
    "reason": "reverse retry identity comparison binding[\"attempt\"][\"manifest_sha256\"] == grant.attempt.manifest_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 66,
+   "line": 67,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -53999,7 +53999,7 @@
    "reason": "reverse retry identity comparison binding[\"attempt\"][\"number\"] == 1",
    "occurrence": 0,
    "matches": 1,
-   "line": 67,
+   "line": 68,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -54031,7 +54031,7 @@
    "reason": "reverse retry identity comparison binding[\"permission\"] != grant.permission",
    "occurrence": 0,
    "matches": 1,
-   "line": 67,
+   "line": 68,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -54063,7 +54063,7 @@
    "reason": "reverse retry identity comparison binding[\"attempt\"][\"run\"] != grant.attempt.run",
    "occurrence": 0,
    "matches": 1,
-   "line": 68,
+   "line": 69,
    "failure_sites": [
     [
      "i2.tests.entry.test_readiness.Suites.test_failed_first_then_retry",
@@ -54095,7 +54095,7 @@
    "reason": "alter is not None",
    "occurrence": 0,
    "matches": 1,
-   "line": 94,
+   "line": 95,
    "failure_sites": [
     [
      "i2.tests.entry.test_gate_vectors.Gates.test_udp_reserve",
@@ -55407,7 +55407,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 0,
    "matches": 2,
-   "line": 724,
+   "line": 726,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -55439,7 +55439,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 1,
    "matches": 2,
-   "line": 731,
+   "line": 733,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -96040,6 +96040,774 @@
    "line": 342,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:566:9",
    "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8close_a22_facts",
+   "path": "i2/entry/records.py",
+   "before": "retention.check(directory, reserve=((FACTS, len(encode(asdict(facts)))),))",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the entry facts reservation at M minus one byte",
+   "line": 273,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+    "input_or_action": "omit the entry facts reservation at M minus one byte",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+     "i2/tests/entry/test_final_writes.py:148",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_facts_order",
+   "path": "i2/entry/records.py",
+   "before": "retention.check(directory, reserve=((FACTS, len(encode(asdict(facts)))),))\n            immutable(directory/FACTS, asdict(facts))",
+   "after": "immutable(directory/FACTS, asdict(facts))\n            retention.check(directory, reserve=((FACTS, len(encode(asdict(facts)))),))",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish facts before checking their allocation",
+   "line": 273,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+    "input_or_action": "publish facts before checking their allocation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_facts",
+     "i2/tests/entry/test_final_writes.py:148",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_guard_scope",
+   "path": "i2/entry/supervisor.py",
+   "before": "retention.check(directory, reserve=((\"guard.end\", len(encode(record))),))",
+   "after": "retention.check(directory, reserve=((\"end\", len(encode(record))),))",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_category",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge guard.end outside the guard category",
+   "line": 667,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_category",
+    "input_or_action": "charge guard.end outside the guard category",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_guard_category",
+     "i2/tests/entry/test_final_writes.py:115",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_guard",
+   "path": "i2/entry/supervisor.py",
+   "before": "retention.check(directory, reserve=((\"guard.end\", len(encode(record))),))",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the guard.end reservation at S minus one byte",
+   "line": 667,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+    "input_or_action": "omit the guard.end reservation at S minus one byte",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+     "i2/tests/entry/test_final_writes.py:109",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_guard_order",
+   "path": "i2/entry/supervisor.py",
+   "before": "retention.check(directory, reserve=((\"guard.end\", len(encode(record))),))\n    immutable(directory/\"guard.end\", record)",
+   "after": "immutable(directory/\"guard.end\", record)\n    retention.check(directory, reserve=((\"guard.end\", len(encode(record))),))",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge guard.end only after linking the final record",
+   "line": 667,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+    "input_or_action": "charge guard.end only after linking the final record",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_guard_end",
+     "i2/tests/entry/test_final_writes.py:111",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_guard_length",
+   "path": "i2/entry/supervisor.py",
+   "before": "retention.check(directory, reserve=((\"guard.end\", len(encode(record))),))",
+   "after": "retention.check(directory, reserve=((\"guard.end\", 1),))",
+   "assertion": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_large",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "undercharge the multiblock guard.end reap inventory",
+   "line": 667,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.FinalRecords.test_guard_large",
+    "input_or_action": "undercharge the multiblock guard.end reap inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.FinalRecords.test_guard_large",
+     "i2/tests/entry/test_final_writes.py:126",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_completion",
+   "path": "i2/link/suite.py",
+   "before": "write(\"completion\", dict(",
+   "after": "immutable(path/\"completion\", dict(",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_completion",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish UDP completion outside its U reservation",
+   "line": 323,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_completion",
+    "input_or_action": "publish UDP completion outside its U reservation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_completion",
+     "i2/tests/entry/test_final_writes.py:65",
+     "Lists differ: ['outcome', 'completion'] != ['outcome']"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_udp_scope",
+   "path": "i2/link/suite.py",
+   "before": "retention.check(path, suite=True, reserve=((name, len(encode(doc))),))",
+   "after": "retention.check(path, suite=False, reserve=((name, len(encode(doc))),))",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_full_suite",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "apply setup limits to a UDP settlement that fits U exactly",
+   "line": 315,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_full_suite",
+    "input_or_action": "apply setup limits to a UDP settlement that fits U exactly",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_full_suite",
+     "i2/tests/entry/test_final_writes.py:80",
+     "Tuples differ: ('hold', 5) != ('handoff', 5)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_udp_length",
+   "path": "i2/link/suite.py",
+   "before": "retention.check(path, suite=True, reserve=((name, len(encode(doc))),))",
+   "after": "retention.check(path, suite=True, reserve=((name, 1),))",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_large_outcome",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "charge one block for a multiblock UDP outcome inventory",
+   "line": 315,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_large_outcome",
+    "input_or_action": "charge one block for a multiblock UDP outcome inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_large_outcome",
+     "i2/tests/entry/test_final_writes.py:75",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_observed",
+   "path": "i2/link/suite.py",
+   "before": "write(\"observed\", dict(",
+   "after": "immutable(path/\"observed\", dict(",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_observed",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish UDP observed outside its U reservation",
+   "line": 326,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_observed",
+    "input_or_action": "publish UDP observed outside its U reservation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_observed",
+     "i2/tests/entry/test_final_writes.py:70",
+     "Lists differ: ['outcome', 'completion', 'observed'] != ['outcome', 'completion']"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_outcome",
+   "path": "i2/link/suite.py",
+   "before": "write(\"outcome\", dict(",
+   "after": "immutable(path/\"outcome\", dict(",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish UDP outcome outside its U reservation",
+   "line": 318,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+    "input_or_action": "publish UDP outcome outside its U reservation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+     "i2/tests/entry/test_final_writes.py:60",
+     "Lists differ: ['outcome'] != []"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a22_udp_order",
+   "path": "i2/link/suite.py",
+   "before": "retention.check(path, suite=True, reserve=((name, len(encode(doc))),))\n        return immutable(path/name, doc)",
+   "after": "sha = immutable(path/name, doc)\n        retention.check(path, suite=True, reserve=((name, len(encode(doc))),))\n        return sha",
+   "assertion": "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "publish UDP evidence before checking the synced prefix and next allocation",
+   "line": 315,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+    "input_or_action": "publish UDP evidence before checking the synced prefix and next allocation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_final_writes.Settlement.test_outcome",
+     "i2/tests/entry/test_final_writes.py:60",
+     "Lists differ: ['outcome'] != []"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_alias",
+   "path": "i2/entry/history.py",
+   "before": "p.is_dir() and p.resolve() == p for p in suites",
+   "after": "p.is_dir() for p in suites",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_alias",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a substituted directory alias for the exclusive UDP spend",
+   "line": 95,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_alias",
+    "input_or_action": "accept a substituted directory alias for the exclusive UDP spend",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_alias",
+     "i2/tests/entry/test_suite_recovery.py:180",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_intent",
+   "path": "i2/entry/readiness.py",
+   "before": "self.open_suite == (n, b[\"start\"])",
+   "after": "self.open == (n, b[\"start\"])",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "report an unreserved UDP begin as an open spend",
+   "line": 183,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+    "input_or_action": "report an unreserved UDP begin as an open spend",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+     "i2/tests/entry/test_suite_recovery.py:47",
+     "Lists differ: [1] != []"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_budget",
+   "path": "i2/entry/runner.py",
+   "before": "used = len(starts.get(row.number, ()))",
+   "after": "used = len(led.begins.get(row.number, ()))",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "subtract unreserved UDP intents from the remaining U budget",
+   "line": 127,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+    "input_or_action": "subtract unreserved UDP intents from the remaining U budget",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_begin_only",
+     "i2/tests/entry/test_suite_recovery.py:48",
+     "5 != 6"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_callback",
+   "path": "i2/entry/readiness.py",
+   "before": "reservations = ledger.open_suite",
+   "after": "reservations = ledger.open_suite and (g.path/\"reserved\").is_file()",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_caught_between_mkdir_and_callback",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "require a reserved marker before recording an exclusive mkdir",
+   "line": 571,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_caught_between_mkdir_and_callback",
+    "input_or_action": "require a reserved marker before recording an exclusive mkdir",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_caught_between_mkdir_and_callback",
+     "i2/tests/entry/test_suite_recovery.py:139",
+     "Lists differ: [] != [1]"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_result",
+   "path": "i2/entry/readiness.py",
+   "before": "reservations = ledger.open_suite",
+   "after": "reservations = ledger.open",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "mark an unreserved failed intent as a consumed suite at settlement",
+   "line": 571,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+    "input_or_action": "mark an unreserved failed intent as a consumed suite at settlement",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+     "i2/tests/entry/test_suite_recovery.py:61",
+     "True is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_order",
+   "path": "i2/entry/runner.py",
+   "before": "start == len(starts.get(spec.number, ()))+1",
+   "after": "start == len(led.begins.get(spec.number, ()))+1",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "advance the UDP quota ordinal on a failed intent before mkdir",
+   "line": 123,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+    "input_or_action": "advance the UDP quota ordinal on a failed intent before mkdir",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_failed_before_mkdir",
+     "i2/tests/entry/test_suite_recovery.py:62",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_open",
+   "path": "i2/entry/history.py",
+   "before": "state.open_suite = state.open",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the open UDP spend between exclusive mkdir and callback",
+   "line": 93,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+    "input_or_action": "drop the open UDP spend between exclusive mkdir and callback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+     "i2/tests/entry/test_suite_recovery.py:77",
+     "Lists differ: [] != [1]"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_report",
+   "path": "i2/entry/readiness.py",
+   "before": "self.open_suite == (n, b[\"start\"]) or",
+   "after": "False or",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "display only completed UDP results despite a reconciled open directory",
+   "line": 183,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+    "input_or_action": "display only completed UDP results despite a reconciled open directory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+     "i2/tests/entry/test_suite_recovery.py:77",
+     "Lists differ: [] != [1]"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_open_budget",
+   "path": "i2/entry/runner.py",
+   "before": "used = len(starts.get(row.number, ()))",
+   "after": "used = len(led.results.get(row.number, ()))",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a directory without a closed result in remaining storage",
+   "line": 127,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+    "input_or_action": "ignore a directory without a closed result in remaining storage",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_mkdir",
+     "i2/tests/entry/test_suite_recovery.py:78",
+     "6 != 5"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_dir",
+   "path": "i2/entry/history.py",
+   "before": "p.is_dir() and p.resolve() == p for p in suites",
+   "after": "p.resolve() == p for p in suites",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_non_directory",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "let a regular file stand in for the UDP directory",
+   "line": 95,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_non_directory",
+    "input_or_action": "let a regular file stand in for the UDP directory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_non_directory",
+     "i2/tests/entry/test_suite_recovery.py:172",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_try",
+   "path": "i2/entry/readiness.py",
+   "before": "tries = len(starts.get(n, ()))",
+   "after": "tries = len(starts.get(n, ())[:1])",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_two_results",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the second reserved try from the retry ceiling check",
+   "line": 234,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_two_results",
+    "input_or_action": "drop the second reserved try from the retry ceiling check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_two_results",
+     "i2/tests/entry/test_suite_recovery.py:146",
+     "Tuples differ: ('start', 5, 2) != ('hold', 5)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_a23_signed",
+   "path": "i2/entry/readiness.py",
+   "before": "and (doc[\"reserved\"] or doc[\"signed\"] is None)",
+   "after": "and True",
+   "assertion": "i2.tests.entry.test_suite_recovery.Recovery.test_unsigned_intent_only",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a signed retry claim without a reserved try",
+   "line": 432,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_suite_recovery.Recovery.test_unsigned_intent_only",
+    "input_or_action": "allow a signed retry claim without a reserved try",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "series",
+    "dependents": [
+     "series"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_suite_recovery.Recovery.test_unsigned_intent_only",
+     "i2/tests/entry/test_suite_recovery.py:164",
+     "ValueError not raised"
+    ]
+   ]
   }
  ]
 }

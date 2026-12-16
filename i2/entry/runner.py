@@ -119,11 +119,12 @@ def remaining(ladder, spec, start):
     from i2 import order
     from i2.capture.storage import Remaining
     led = ladder.ledger()
-    require(start == len(led.begins.get(spec.number, ()))+1, "start order")
+    starts = led.counts()["starts"]
+    require(start == len(starts.get(spec.number, ()))+1, "start order")
     lifecycle = sum(1 for n in (3, 4) if not led.begins.get(n))
     suites, buckets = 0, [len(order.comparison()), 0, 0]
     for row in readiness.ROWS:
-        used = len(led.begins.get(row.number, ()))
+        used = len(starts.get(row.number, ()))
         results = led.results.get(row.number, [])
         last = results[-1]["status"] if results else None
         if row.kind == "udp" and last in (None, "fail"):

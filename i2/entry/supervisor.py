@@ -22,7 +22,7 @@ import traceback
 from i1.common import digest, encode, integer, now, require
 from i1 import guard as inherited
 from i1.launch import immutable, load
-from . import channels, decision
+from . import channels, decision, retention
 from i2 import plan, schema as c
 from i2.capture import safety
 from i2.capture.storage import SLOTS, WIDTH, Caps
@@ -543,8 +543,8 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     Everything that can fail before supervision exists (the sample log and the
     gauge) is prepared before the worker is forked, so such a failure leaves no
     worker at all. After the fork every path ends in a wait4 reap of the worker
-    and every descendant and in a sealed guard.end, even when the guard itself
-    faults (PY F1). `vetoed()` is polled with the worker: a recorded veto stops
+    and every descendant. A failed guard.end reservation or write leaves the
+    stop unproved. `vetoed()` is polled with the worker: a recorded veto stops
     the attempt safely like any other safety stop (§7.1).
     """
     require(clock() < deadlines.B, "guard after B")
@@ -661,9 +661,11 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     if isinstance(gauge, Gauge) and gauge.setup_until is not None:
         observation["setup"] = dict(peak_B=gauge.setup_peak_B, samples=gauge.setup_samples,
                                     before_us=gauge.setup_until)
-    immutable(directory/"guard.end", dict(reason=reason, status=status, reaped=[list(x) for x in orphans],
-              clean=clean, sampler=sampled, stop=stopped or None, B=deadlines.B, end=end,
-              reap=deadlines.reap, fault=fault, worker=[worker, start], **observation))
+    record = dict(reason=reason, status=status, reaped=[list(x) for x in orphans],
+                  clean=clean, sampler=sampled, stop=stopped or None, B=deadlines.B, end=end,
+                  reap=deadlines.reap, fault=fault, worker=[worker, start], **observation)
+    retention.check(directory, reserve=(("guard.end", len(encode(record))),))
+    immutable(directory/"guard.end", record)
     return GuardResult(reason, status, orphans, clean, sampled, stopped or None)
 
 
