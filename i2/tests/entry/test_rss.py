@@ -322,3 +322,20 @@ class RealProcesses(unittest.TestCase):
         self.assertTrue(all(c.returncode is not None for c in children.values()))
         self.assertTrue(safety.safe(row), "two confirmed exits exhausted the whole-tree retry")
         self.assertEqual(set(row["processes"]), {"guard", "owner"})
+
+    def test_teardown_window(self):
+        # The watchdog fixture recorded an unresolved scan at bin +1,923 us.
+        # Model a child still exiting until 2 ms, then reap it.
+        child = subprocess.Popen(["/bin/sleep", "30"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        clock = support.Clock(0)
+        def wait(seconds):
+            clock.t += round(seconds*1_000_000)
+            if clock.t >= 2000:
+                child.terminate()
+                child.wait()
+        with patch.object(s.time, "sleep", side_effect=wait), patch.object(s, "role_of", side_effect=ValueError()):
+            row = self.gauge.read()
+        self.assertTrue(safety.safe(row), "reread ran before teardown could be confirmed")
+        self.assertLess(clock.t, safety.PERIOD)
