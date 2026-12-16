@@ -266,10 +266,11 @@ def seal(header, rows):
 def write(attempt, directory, series_root, *, authorization=None, facts=None):
     """Emit the sealed derivative journal into the attempt directory, once.
 
-    `facts` are the independently audited EntryFacts. They are made durable
-    first; any later failure raises ExportGap carrying `facts.entry`."""
+    Reserve and persist the independently audited EntryFacts first. Even a
+    refusal of this first reservation carries `facts.entry` in ExportGap."""
     try:
         if facts is not None:
+            retention.check(directory, reserve=((FACTS, len(encode(asdict(facts)))),))
             immutable(directory/FACTS, asdict(facts))
         header, rows = events(attempt, directory, series_root, authorization=authorization)
         journal = seal(header, rows)
