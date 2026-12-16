@@ -169,14 +169,14 @@ class Synthetic(unittest.TestCase):
         log.put(self.B+1, "spawn", "launcher", role="v0", pid=11, start=1, argv="0"*64)
         log.close(self.B+250_000, {})
         (path/"guard.end").write_bytes(encode(dict(B=self.B, end=self.B+250_000, reaped=[], clean=True, sampler=True,
-                                                   stop=None, reason="exit", status=0)))
+                                                   stop=None, reason="exit", status=0, owner=[2, 1])))
         lines = []
         for n in bins:
             due = self.B+n*100_000
-            row = dict(actual_us=due, skipped=0, slip_us=0, end_us=due+7, first_missing_us=None, loss=n == unsafe,
-                       processes={"guard": dict(pid=1, start=1, threads=1, cpu_us=1, peak_B=16, rss_B=16)},
-                       roster={"guard": [1, 1]}, output_B=0, free_B=10**12, available_B=10**10, load_milli=0,
-                       tasks=1, task_peak=1, queue_peak_B=0)
+            row = dict(s.safety_row(due), slip_us=0, end_us=due+7,
+                       first_missing_us=None, loss=n == unsafe,
+                       output_B=0, free_B=10**12, available_B=10**10,
+                       tasks=1, task_peak=1)
             lines.append(encode([c.Sample("safety", due, None, True, digest(encode(row)), None).as_dict(), row]))
         (path/"guard.samples").write_bytes(b"".join(lines))
         return att, tmp, path

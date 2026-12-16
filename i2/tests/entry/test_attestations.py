@@ -92,20 +92,20 @@ class Attestations(unittest.TestCase):
             review.sources(*args, "ff"*32, prepare)
 
     def test_host(self):
-        samples, rows = [], []
-        for n, at in enumerate((100, 200), 1):
-            doc = dict(actual_us=at, available_B=100, free_B=110, output_B=3, processes={"relay": dict(rss_B=4)})
-            sample = c.Sample("safety", at, None, True, digest(encode(doc)), None)
-            samples.append(encode([sample.as_dict(), doc]))
+        end = dict(B=100, end=100+records.PERIOD, owner=[2, 1])
+        (self.path/"guard.end").write_bytes(encode(end))
+        s.safety_bins(self.path, end["B"], end["end"])
+        rows = []
+        for n, at in enumerate((100, end["end"]), 1):
+            sample = c.Sample("safety", at, None, True, digest(encode(s.safety_row(at))), None)
             rows.append(c.Event(self.header, n, at, "W8", sample))
-        (self.path/"guard.samples").write_bytes(b"".join(samples))
         cap = NS(sources={"relay": NS(seal=dict(through=100))}, rows={"relay": []}, native_ref={},
                  put=lambda *a, **kw: c.Ref("relay", 1))
         try:
             account = witnesses.host(cap, self.path, NS(rows=rows))
         except ValueError as exc:
             self.fail("valid safety sample was lost: "+str(exc))
-        self.assertEqual(len(account.readings), 4)
+        self.assertEqual(sum(not r.name.startswith("owner_") for r in account.readings), 4)
         self.assertEqual(cap.native_ref, {c.Ref("relay", 1): c.Ref(records.ROLE, 1)})
 
     def test_barriers(self):

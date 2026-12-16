@@ -43,6 +43,8 @@ def safe(data):
     try:
         processes, roster = data["processes"], data["roster"]
         require(processes and processes.keys() == roster.keys(), "live roster")
+        if "owner" in data:  # W8 pins the serving parent before the guard fork.
+            require("guard" in roster and tuple(roster["owner"]) == tuple(data["owner"]), "owner generation")
         pids = set()
         for name, r in processes.items():
             pid = integer(r["pid"], 1)

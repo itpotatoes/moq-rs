@@ -30,14 +30,28 @@ def root():
     return path
 
 
+def gauge(path, **kwargs):
+    """A standalone guard fixture with the test runner as its pinned parent."""
+    import os
+    from i2.entry import supervisor
+    result = supervisor.Gauge(path, **kwargs)
+    result.owner = supervisor.identity(os.getppid())
+    return result
+
+
+def safety_row(at):
+    return dict(actual_us=at, end_us=at, skipped=0, available_B=100, free_B=1<<30, output_B=3,
+                owner=[2, 1], roster={"guard": [1, 1], "owner": [2, 1]},
+                processes={"guard": dict(pid=1, start=1, threads=1, cpu_us=1, peak_B=4, rss_B=4),
+                           "owner": dict(pid=2, start=1, threads=1, cpu_us=7, peak_B=6, rss_B=5)},
+                load_milli=0, tasks=0, task_peak=0, queue_peak_B=0, loss=False)
+
+
 def safety_bins(path, start, end):
     """Complete synthetic W4 grid for primary-audit unit fixtures."""
     with (path/"guard.samples").open("xb") as f:
         for t in range(start, end+1, 100_000):
-            row = dict(actual_us=t, end_us=t, skipped=0, free_B=10**15, available_B=8 << 30,
-                       load_milli=0, tasks=0, task_peak=0, queue_peak_B=0, output_B=0, loss=False,
-                       roster={"guard": [10, 1]}, processes={"guard": dict(pid=10, start=1, threads=1,
-                                                                          peak_B=1, rss_B=1, cpu_us=0)})
+            row = safety_row(t)
             sample = c.Sample("safety", t, None, True, digest(encode(row)), None)
             f.write(encode([sample.as_dict(), row]))
 

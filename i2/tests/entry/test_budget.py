@@ -1008,7 +1008,7 @@ class GaugeRace(unittest.TestCase):
             return real(path)
         with mock.patch.object(supervisor, "allocated", vanish):
             try:
-                row = supervisor.Gauge(tmp).read()
+                row = s.gauge(tmp).read()
             except FileNotFoundError:
                 row = None
         self.assertEqual(None if row is None else (row["output_B"], gone.exists()), (expected, False),
@@ -1026,7 +1026,7 @@ class SetupObservation(unittest.TestCase):
             path.write_bytes(b"abc")
         expected = sum(map(supervisor.allocated, paths))
         clock = s.Clock(B)
-        gauge = supervisor.Gauge(tmp, clock=clock)
+        gauge = s.gauge(tmp, clock=clock)
         samples, stops = [], []
 
         def charged(method):
@@ -1053,7 +1053,7 @@ class SetupObservation(unittest.TestCase):
         tmp = s.root()
         self.addCleanup(shutil.rmtree, tmp)
         clock = s.Clock(B)
-        gauge = supervisor.Gauge(tmp, clock=clock, setup_until=B+2)
+        gauge = s.gauge(tmp, clock=clock, setup_until=B+2)
         (tmp/"relay"/"nested").mkdir(parents=True)
         (tmp/"relay"/"nested"/"shard").write_bytes(b"x")
         (tmp/"relay"/"seal").write_bytes(b"x"*4100)

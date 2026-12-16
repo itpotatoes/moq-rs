@@ -292,7 +292,7 @@ class Gauges(unittest.TestCase):
         (tmp/"v1.gauge").unlink()
         (tmp/"proxy.loss").touch()
         self.assertEqual(supervisor.journals(tmp, lambda: at), (True, supervisor.QUEUE_B, False, []))
-        g = supervisor.Gauge(tmp).read()
+        g = s.gauge(tmp).read()
         self.assertEqual((g["loss"], g["journal_loss"], g["queue_over"], g["queue_peak_B"]),
                          (True, True, False, supervisor.QUEUE_B))
 
@@ -363,7 +363,7 @@ class Paths(unittest.TestCase):
         # The launcher's unsealed journal may lose its rows; the guard's own
         # samples name every live participant generation independently.
         samples = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
-        seen = {r["pid"] for _, row in samples for name, r in row["processes"].items() if name != "guard"}
+        seen = {r["pid"] for _, row in samples for name, r in row["processes"].items() if name.startswith("p")}
         self.assertTrue((directory/"v2.ready").exists())        # v2, spawned last, killed the launcher
         self.assertEqual(end["reason"], "exit")
         self.assertEqual(end["status"], -int(signal.SIGKILL))
@@ -674,7 +674,7 @@ class Guarded(unittest.TestCase):
             return 0
         code, end = supervisor.run(directory, d, work, ports=())
         rows = [json.loads(x) for x in (directory/"guard.samples").read_text().splitlines()]
-        names = {n for _, row in rows for n in row["processes"]} - {"guard"}
+        names = {n for _, row in rows for n in row["processes"]} - {"guard", "owner"}
         self.assertGreaterEqual(len(names), 2, "the helper was never sampled")       # the worker and its helper
         self.assertEqual((end["sampler"], end["clean"]), (True, True), "a worker-reaped helper broke the exit inventory")
 
@@ -754,17 +754,17 @@ class Freshness(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         self.live_relay()
         (tmp/"relay.ready").write_bytes(encode(dict(role="relay", at=now())))
-        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "a ready relay without a gauge looked healthy")
+        self.assertTrue(s.gauge(tmp).read()["loss"], "a ready relay without a gauge looked healthy")
         (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False,
                                                        at=now()-20_000_000)))
-        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "a 20 s old gauge looked healthy")
+        self.assertTrue(s.gauge(tmp).read()["loss"], "a 20 s old gauge looked healthy")
         (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False, at=now())))
-        row = supervisor.Gauge(tmp).read()
+        row = s.gauge(tmp).read()
         self.assertEqual((row["loss"], row["gauge_stale"]), (False, []))
         (tmp/"relay.gauge").write_text(json.dumps(dict(role="relay", peak_B=10, high=1, lost=False,
                                                        at=now()-20_000_000)))
         (tmp/"relay.end").write_bytes(b"{}")      # a finished role need not keep its gauge fresh
-        self.assertFalse(supervisor.Gauge(tmp).read()["loss"])
+        self.assertFalse(s.gauge(tmp).read()["loss"])
         (tmp/"relay.end").unlink()
         self.assertEqual(supervisor.journals(tmp, now, alive=set())[3], [], "a dead role must keep no gauge fresh")
 
@@ -774,12 +774,12 @@ class Freshness(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         with (tmp/"sparse").open("wb") as f:
             f.truncate(Caps().setup+1)
-        self.assertTrue(supervisor.Gauge(tmp).read()["loss"], "setup attempt over its Q13 cap looked healthy")
+        self.assertTrue(s.gauge(tmp).read()["loss"], "setup attempt over its Q13 cap looked healthy")
         (tmp/"release.staged").write_bytes(b"{}")
-        self.assertFalse(supervisor.Gauge(tmp).read()["loss"])
+        self.assertFalse(s.gauge(tmp).read()["loss"])
         with (tmp/"sparse").open("r+b") as f:
             f.truncate(Caps().media+1)
-        row = supervisor.Gauge(tmp).read()
+        row = s.gauge(tmp).read()
         self.assertTrue(row["loss"], "media attempt over its Q13 cap looked healthy")
         self.assertEqual((row["storage_over"], row["storage_cap_B"]), (True, Caps().media))
 
@@ -1198,7 +1198,7 @@ class SetupBoundary(unittest.TestCase):
             for extra in (0, 1):
                 with (tmp/"sparse").open("wb") as f:
                     f.truncate(Caps().setup+extra)
-                row = supervisor.Gauge(tmp).read()
+                row = s.gauge(tmp).read()
                 self.assertEqual(row["storage_cap_B"], Caps().media if staged else Caps().setup)
                 self.assertEqual(row["storage_over"], bool(extra) and not staged)
 

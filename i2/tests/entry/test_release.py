@@ -299,7 +299,7 @@ class Audit(Base):
 
     def guard(self, **kw):
         doc = dict(reason="exit", status=1, reaped=[], clean=True, sampler=True, stop=None, B=B,
-                   end=self.d.reap, reap=self.d.reap)
+                   end=self.d.reap, reap=self.d.reap, owner=[2, 1])
         doc.update(kw)
         safety_bins(self.dir, B, self.d.reap)
         immutable(self.dir/"guard.end", doc)
@@ -668,7 +668,7 @@ class Entered(Base):
                          status=code, cpu_us=1, rss_B=1)
         self.log.close(self.d.watchdog+100, {"children": 0})
         immutable(self.dir/"guard.end", dict(reason="exit", status=launcher, reaped=[], clean=True, sampler=True,
-                                             stop=None, B=B, end=self.d.reap, reap=self.d.reap))
+                                             stop=None, B=B, end=self.d.reap, reap=self.d.reap, owner=[2, 1]))
         return setup.reconstruct(self.lock, self.series)
 
     def test_intact_entry(self):
