@@ -327,10 +327,11 @@ class RealProcesses(unittest.TestCase):
                 children[pid].terminate()
                 children[pid].wait(timeout=2)
             return process(pid)
-        with patch.object(safety, "process", side_effect=race):
+        with patch.object(safety, "process", side_effect=race), patch.object(s, "descendants", wraps=s.descendants) as scan:
             row = self.gauge.read()
         self.assertTrue(all(c.returncode is not None for c in children.values()))
         self.assertTrue(safety.safe(row), "two confirmed exits exhausted the whole-tree retry")
+        self.assertEqual(scan.call_count, 1, "confirmed resource exit forced a rescan")
         self.assertEqual(set(row["processes"]), {"guard", "owner"})
 
     def test_teardown_window(self):
