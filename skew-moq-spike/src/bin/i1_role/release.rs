@@ -695,7 +695,7 @@ mod tests {
     }
     fn withhold(d: &Path, at: u64) {
         let w = json!({"run": RUN, "t0": T0, "manifest": "cd".repeat(32), "version": VERSION, "at": at});
-        std::fs::write(d.join("withheld"), encode(&w).unwrap()).unwrap();
+        atomic(d, "withheld", &w).unwrap();
     }
 
     #[test]
