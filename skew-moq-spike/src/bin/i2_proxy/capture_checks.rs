@@ -459,3 +459,80 @@ fn fence_at_each_media_send() {
         assert_eq!(done,!error);
     }
 }
+
+#[test]
+fn discard_until_empty() {
+    use crate::socket::Arm;
+    struct Pending<'a> { case:&'a str, count:&'a std::cell::Cell<usize>, dir:PathBuf, at:u64, deadline:u64 }
+    impl Port for Pending<'_> {
+        fn now(&self)->u64 {
+            if self.case=="watchdog" && self.count.get()>=1 {self.deadline}else{self.at}
+        }
+        fn receive(&mut self)->Result<Read>{
+            self.count.set(self.count.get()+1);
+            match self.count.get() {
+                1=>Ok(Read::Interrupted),
+                2 if self.case=="overflow"=>bail!("socket overflow"),
+                2=>Ok(Read::Packet(0,vec![0;13],self.at)),
+                3=>{
+                    std::fs::rename(self.dir.join("pending"),self.dir.join("v0.closed"))?;
+                    if self.case=="sender"{set(self.deadline);}
+                    Ok(Read::Empty)
+                }
+                4=>Ok(Read::Packet(1,vec![0;17],self.at)),
+                5=>Ok(Read::Empty),
+                _=>bail!("read beyond empty"),
+            }
+        }
+        fn poll(&mut self,_:u64)->Result<(u64,u64,u64,crate::link::Wake)>{bail!("poll")}
+        fn send(&mut self,_:usize,_:&[u8])->Result<usize>{bail!("send")}
+    }
+    for (case,expected) in [("pass",5),("overflow",2),("watchdog",1),("sender",3)] {
+        let dir=fresh();
+        proxy_only(&dir);
+        let at=T0-2_500_000;
+        let deadline=T0+21_000_000;
+        set(at);
+        withhold(&dir,at);
+        std::fs::rename(dir.join("v0.closed"),dir.join("pending")).unwrap();
+        let plan=Plan::new(Profile::Ample,Stage::Media,T0);
+        let arm=Arm{port:plan.ports[2],inode:7,at,requested:4_194_304,readback:8_388_608,overflow:1,drops:0};
+        let count=std::cell::Cell::new(0);
+        let io=Pending{case,count:&count,dir:dir.clone(),at,deadline};
+        let p=participant(&dir,"proxy");
+        let result=capture::forward(p,&plan,deadline,io,&handoff("Ample"),5,arm,
+            capture::Environment::fixture(),|_|Ok(((),(7,0,at))));
+        assert_eq!(count.get(),expected,"{case}");
+        assert_eq!(result.is_ok(),case=="pass","{case}");
+        assert_eq!(dir.join("proxy.closed").exists(),case=="pass");
+        assert_eq!(dir.join("proxy.facts").exists(),case=="pass");
+        assert!(!dir.join("proxy.end").exists());
+        if case=="pass"{
+            let f=document(&dir.join("proxy.facts"));
+            assert_eq!(f["discarded"],json!([0,0,2,30]));
+            assert_eq!(f["status"],"withheld");
+            assert_eq!(f["eagain"],true);
+            assert_eq!(document(&dir.join("proxy.closed"))["cause"],"withheld");
+        }
+    }
+}
+
+#[test]
+fn retained_revoked_discard() {
+    let dir=fresh();
+    proxy_only(&dir);
+    set(T0-2_500_000);
+    let at=T0-100_000;
+    let mut port=Memory::new(&dir,u64::MAX);
+    port.revoke_at=Some(at);
+    port.inputs=vec![(at,0),(at+1,1)];
+    let plan=Plan::new(Profile::Ample,Stage::Media,T0);
+    let result=forward(participant(&dir,"proxy"),&plan,T0+21_000_000,port,&handoff("Ample"),(5,7),0xb2);
+    assert!(result.is_ok());
+    let f=document(&dir.join("proxy.facts"));
+    assert_eq!(f["status"],"revoked");
+    assert_eq!(f["discarded"],json!([1,100,1,100]));
+    assert_eq!(f["granted_sends_after_t0"],0);
+    assert_eq!(document(&dir.join("proxy.end"))["generated"],0);
+    assert!(!dir.join("proxy.closed").exists());
+}
