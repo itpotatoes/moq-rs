@@ -40,7 +40,7 @@ def native(path, role, rows):
     return Native.load(root, B, role, pin)
 
 
-def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=False,
+def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=False, finish=False,
             missing=None, shown=10, payload_at=14, size=SIZE, opportunity=KEY):
     """Normalize just the barrier and reader inputs to W8, with one known W4 writer."""
     def barrier(i, name, key=KEY):
@@ -64,6 +64,10 @@ def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=
         relay[0] = raw
     else:
         relay.insert(5 if late_sequence else 4, raw)
+    if finish:
+        relay[-2:-2] = [(15, *link("i2_raw", cursor=START+count, action="read",
+                                   length=SIZE-count, actual=15, result="ok")),
+                        (15, *link("payload", object=0, bytes=SIZE, remaining=0, read=15))]
     cap = object.__new__(witnesses.RetainedCapture)
     cap.attempt, cap.time, cap.losses = B, NS(drain_us=16, fixture=B.slot.fixture), ()
     cap.sessions, cap.native_ref, cap.complete, cap.receipts = {0: SESSION}, {}, {}, {}
@@ -106,7 +110,7 @@ class Partial(TestCase):
         # The callback precedes payload emission. The actual read can be
         # buffered before visibility or tied with the signal and release.
         try:
-            for cap in (capture(), capture(buffered=True, read=9, count=SIZE-1)):
+            for cap in (capture(finish=True), capture(buffered=True, read=9, count=SIZE-1, finish=True)):
                 refs = witnesses.barriers(cap)
                 self.assertEqual(len(refs), 5)
                 self.assertIn(c.Ref("relay", 2), refs)
@@ -129,7 +133,7 @@ class Partial(TestCase):
             witnesses.barriers(cap)
 
     def test_header_only(self):
-        cap = capture(count=32)
+        cap = capture(count=32, finish=True)
         with self.assertRaises(ValueError):
             witnesses.barriers(cap)
 
