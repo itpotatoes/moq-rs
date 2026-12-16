@@ -637,3 +637,98 @@ class Withheld(tr.Base):
             self.assertEqual(records.read(att, self.dir).seal_sha256, journal.seal_sha256)
         except ValueError:
             self.fail("valid self-contained derivative refused")
+
+    def test_wrong_archive(self):
+        test_round.Publication.extension_owner(self)
+        issues = Issues()
+        setup.archived(self.dir, issues, self.lock, 2)
+        self.assertTrue(issues.rows)
+
+    def test_disconnected_barrier(self):
+        from i2 import order
+        from i2.entry import channels
+        import socket
+        ctx = plan.Context(order.MEDIA_READINESS[1], s.RUN, tr.B, self.dir)
+        with contextlib.ExitStack() as stack:
+            sockets = tuple(stack.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)) for _ in range(2))
+            with patch.object(socket, "socketpair", return_value=sockets), self.assertRaises(OSError):
+                with channels.barrier(ctx):
+                    self.fail("unconnected endpoints admitted to the B barrier")
+        self.assertFalse((self.dir/"barrier.json").exists())
+
+    def test_flush_order(self):
+        from i2.entry import channels
+        from pathlib import Path
+        import os
+        pipe = channels.FailurePipe(self.dir)
+        self.addCleanup(pipe.close)
+        raw = encode(["mv.i2.loss.1", s.RUN, "proxy", 11, [1, 2], [0, 1], 2, 2])
+        os.write(pipe.w, raw)
+        start = self.dir/"guard.failure"
+        order = []
+        real_open, sync = Path.open, os.fsync
+        def open_file(path, *args, **kwargs):
+            f = real_open(path, *args, **kwargs)
+            if path == start:
+                flush = f.flush
+                def on_flush():
+                    order.append("flush")
+                    flush()
+                f.flush = on_flush
+            return f
+        def fsync(fd):
+            order.append("fsync")
+            sync(fd)
+        with patch.object(Path, "open", open_file), patch.object(os, "fsync", fsync):
+            pipe.read(lambda *_:None, self.clock)
+        self.assertEqual(order[:2], ["flush", "fsync"])
+
+    def test_shared_hold(self):
+        from i2.tests.replay.test_validity import Audit, reduce
+        audit = Audit()
+        audit.check("history", None, "missing_eligibility")
+        self.assertEqual(reduce(audit).next_action, "stop")
+
+    def test_frozen_paths(self):
+        from i2.entry import freeze, readiness
+        doc = dict(reviews=dict(a="b"), commands=["checked"])
+        raw = encode(doc)
+        pin = digest(raw)
+        target = self.dir/readiness.FREEZE
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(raw)
+        with patch.object(freeze, "revalidate", return_value=doc) as check:
+            self.assertEqual(readiness.frozen_inventory(self.dir, pin), raw)
+            check.assert_called_once_with(target, pin)
+            check.reset_mock()
+            try:
+                freeze.same_execution(self.dir, s.INPUTS, pin)
+            except (AttributeError, TypeError, KeyError, ValueError):
+                self.fail("matching final and candidate execution rejected")
+            self.assertEqual([call.args for call in check.call_args_list],
+                             [(self.dir/"candidate"/"inventory.json", s.INPUTS), (target, pin)])
+
+    def test_cli_check(self):
+        from i2.entry import freeze, readiness
+        argv = ["readiness_row", "--root", str(self.series), "--inputs", s.INPUTS,
+                "--authorization", "a"*64, "--target", "row-3", "--attempt", "1"]
+        with patch.object(readiness,"series_of",return_value=NS(root=str(self.series),stable_id=s.EVIDENCE)), \
+                patch.object(readiness.Ladder,"ledger",return_value=NS(inputs=s.INPUTS)), \
+                patch.object(authority,"verify") as verify, patch.object(freeze,"candidate") as check, \
+                patch.object(runner,"dispatch",side_effect=ValueError("no dispatch")) as dispatch, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(i2_run.main(argv, bindings=runner.Bindings(None,None)), i2_run.REFUSED)
+            verify.assert_called_once()
+            check.assert_called_once()
+            dispatch.assert_called_once()
+
+    def test_comparison_check(self):
+        from i2.entry import series
+        grant = NS(slot_id="a"*64, number=1)
+        args = NS(action="comparison_step", target=grant.slot_id, attempt=1,
+                  authorization="b"*64, inputs=s.INPUTS)
+        bound = runner.Bindings(None,None,permission=grant,host=s.host)
+        with patch.object(runner,"verified",side_effect=runner.Refused("unverified")), \
+                patch.object(series,"Runner") as run, self.assertRaises(runner.Refused):
+            runner.dispatch(args, NS(), bound)
+        run.assert_not_called()
