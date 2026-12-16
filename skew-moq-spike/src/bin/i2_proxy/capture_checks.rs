@@ -535,6 +535,7 @@ fn retained_revoked_discard() {
     assert_eq!(f["discarded"],json!([1,100,1,100]));
     assert_eq!(f["granted_sends_after_t0"],0);
     assert_eq!(document(&dir.join("proxy.end"))["generated"],0);
+    assert!(!std::fs::read_to_string(dir.join("decision.lock")).unwrap().contains("INHIBITED"));
     assert!(!dir.join("proxy.closed").exists());
 }
 
