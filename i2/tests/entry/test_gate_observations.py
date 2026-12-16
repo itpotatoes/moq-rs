@@ -39,7 +39,7 @@ class BeforeAdmission(TestCase):
 
         def capacity():
             calls.append("capacity")
-            return support.host()
+            raise ValueError("capacity reached")
 
         with patch.object(readiness, "adopted", return_value=self.inputs), \
                 patch.object(readiness, "storage_check"), self.assertRaises(ValueError):
