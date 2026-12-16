@@ -60,6 +60,10 @@ class Publication(TestCase):
         samples = self.at_write(lambda: lite.Children.withhold(child, ValueError("barrier timeout v0"), RUN))
         self.assertEqual(samples, [None])
         self.assertEqual(self.path.read_bytes(), RUN.encode())
+        reference = self.path.with_name("reference")
+        with reference.open("x"):
+            pass
+        self.assertEqual(self.path.stat().st_mode, reference.stat().st_mode)
 
     def test_synced_before_link(self):
         raw = encode(DOC)
@@ -72,7 +76,7 @@ class Publication(TestCase):
                 phases.append(("directory", os.path.samestat(s, self.path.parent.stat()), self.path.exists()))
             else:
                 phases.append(("file", s.st_nlink, s.st_size, stat.S_IMODE(s.st_mode),
-                               list(self.path.parent.iterdir())))
+                               sorted(p.name for p in self.path.parent.iterdir())))
             fsync(fd)
 
         with patch.object(os, "fsync", record):
@@ -93,4 +97,21 @@ class Publication(TestCase):
     def test_sync_failure(self):
         with patch.object(os, "fsync", side_effect=OSError("failed file sync")), self.assertRaises(OSError):
             launch.immutable(self.path, DOC)
-        self.assertEqual(list(self.path.parent.iterdir()), [])
+        self.assertEqual(sorted(p.name for p in self.path.parent.iterdir()), [])
+
+    def test_directory_sync_failure(self):
+        fsync = os.fsync
+        synced = []
+
+        def fail_directory(fd):
+            synced.append(fd)
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("directory sync")
+            fsync(fd)
+
+        with patch.object(os, "fsync", fail_directory), self.assertRaises(OSError):
+            launch.immutable(self.path, DOC)
+        self.assertEqual(self.path.read_bytes(), encode(DOC))
+        for fd in synced:
+            with self.assertRaises(OSError):
+                os.fstat(fd)
