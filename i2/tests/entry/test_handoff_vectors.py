@@ -765,5 +765,5 @@ class Withheld(tr.Base):
                 live.attempt(root/s.RUN, self.slot, 1, s.RUN, prepare=None, command=s.command,
                              series_root=root, precheck=s.quota, material=lambda:None,
                              ports=(), **s.bound(root))
-            self.assertIsNone(observe.call_args.kwargs["failure"])
+            self.assertTrue(observe.call_args.kwargs["failure"] is None, "unexpected loss pipe")
             pipe.assert_not_called()
