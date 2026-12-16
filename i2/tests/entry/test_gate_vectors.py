@@ -65,8 +65,8 @@ class Gates(TestCase):
 
     def test_counts(self):
         state = readiness.Ledger()
-        state.begins = {3:[dict(start=1)], 5:[dict(start=1), dict(start=2)]}
-        state.results = {3:[dict(start=1, media_us=None)],
+        state.begins = {3:[dict(start=1, at=100)], 5:[dict(start=1), dict(start=2)]}
+        state.results = {3:[dict(start=1, at=223, media_us=None)],
                          5:[dict(start=1, reserved=False), dict(start=2, reserved=True)]}
         state.reviews = {3:[dict(start=1, media_us=123)]}
         with patch.object(state, "next", return_value=("hold",)):
