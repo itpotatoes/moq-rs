@@ -86,7 +86,7 @@ class Actions(TestCase):
         auth = self.builder.grant("comparison_step", target)
         grant = authority.load(self.root, auth)
         p = cursor.Permission(self.series.stable_id, state.head, target, 1, s.RUN,
-                              self.clock()+live.MARGIN_US, grant.review_sha256, False)
+                              self.clock()+60_250_000, grant.review_sha256, False)
         args = NS(action="comparison_step", target=target, attempt=1, authorization=auth,
                   inputs=s.INPUTS, permission=p.stable_id)
         folder = self.root/"permissions"
@@ -361,3 +361,64 @@ class Actions(TestCase):
                 runner.frozen(self.root, s.INPUTS)
             inventory.assert_called_once_with(self.root, s.INPUTS)
             bind.assert_not_called()
+
+
+class SpendLead(TestCase):
+    """RECORD 14. Use real permission, locked cursor and authority writes in scratch."""
+    def setUp(self):
+        tmp, self.root, self.series = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.action = series.Runner(self.series)
+        self.n = 0
+        self.p, self.sha = ts.Series.permission(self, self.action)
+        self.grant = authority.load(self.root, self.sha)
+        self.edge = self.p.launch_us - 60_250_000
+        self.args = NS(permission=self.p.stable_id, target=self.p.slot_id, attempt=1, inputs=s.INPUTS)
+        folder = self.root/"permissions"
+        folder.mkdir()
+        (folder/(self.p.stable_id+".json")).write_bytes(self.p.dumps())
+        self.previous = (self.root/"history").read_bytes()
+        self.attempt = self.root/"attempts"/self.p.run
+        self.receipt = self.root/"authority/consumed"/self.sha
+
+    def inspect(self, at):
+        with patch.object(deployment, "now", return_value=at):
+            return deployment.permission(self.args, self.series, self.grant, NS(runs=set()))[0]
+
+    def commit(self, at):
+        run, replay = ts.fake(ts.RETRY)
+        clock = iter((self.edge, at, self.p.launch_us+40_000_000)).__next__
+        with patch.object(readiness, "adopted", return_value=s.INPUTS), patch.object(readiness, "storage_check"), \
+                patch.object(readiness.Ladder, "ledger", return_value=NS(runs=set())), \
+                patch.object(readiness.Ladder, "records", return_value=[]):
+            return self.action.step(self.p, self.sha, s.INPUTS, run, ts.HOST, replay, clock=clock, admission=ts.small)
+
+    def test_inspection(self):
+        try:
+            accepted = self.inspect(self.edge)
+        except ValueError as exc:
+            self.fail("exact inspection refused "+str(exc))
+        self.assertEqual(accepted, self.p)
+        with self.assertRaisesRegex(ValueError, "comparison permission"):
+            self.inspect(self.edge+1)
+        self.assertEqual((self.root/"history").read_bytes(), self.previous)
+        self.assertFalse(self.receipt.exists() or self.attempt.exists())
+
+    def test_lost_lead(self):
+        self.assertEqual(self.inspect(self.edge), self.p)
+        with self.assertRaisesRegex(ValueError, "insufficient bootstrap lead"):
+            self.commit(self.edge+1)
+        self.assertEqual((self.root/"history").read_bytes(), self.previous)
+        self.assertFalse(self.receipt.exists())
+        self.assertFalse(self.attempt.exists())
+        self.assertEqual(self.action.cursor.status().attempted, [])
+
+    def test_commit_at_floor(self):
+        self.assertEqual(self.inspect(self.edge), self.p)
+        try:
+            result = self.commit(self.edge)
+        except ValueError as exc:
+            self.fail("exact locked spend refused "+str(exc))
+        self.assertEqual(result.attempted, [self.p])
+        self.assertTrue((self.root/"history").read_bytes().startswith(self.previous+b"P "+self.p.dumps()))
+        self.assertTrue(self.receipt.is_file() and self.attempt.is_dir())

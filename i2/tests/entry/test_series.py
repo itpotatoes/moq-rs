@@ -76,7 +76,7 @@ class Series(unittest.TestCase):
         slot = order.comparison()[state.index].slot
         review = f"{self.n+1000:064x}"
         p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, state.number,
-                              f"{self.n+1000:016x}", 1_000+self.n*100_000_000, review, veto)
+                              f"{self.n+1000:016x}", 1_000+self.n*110_000_000, review, veto)
         sha = authority.record(self.root, Authorization("comparison_step", self.series.stable_id, slot.stable_id,
                                                         state.number, inputs or getattr(self, "inputs", s.INPUTS),
                                                         review, "coordinator", 0, 2**63))
@@ -84,7 +84,7 @@ class Series(unittest.TestCase):
 
     def step(self, runner, p, sha, attempt=None, replay=None, host=HOST, inputs=None, **kw):
         run, rep = fake() if attempt is None else (attempt, replay)
-        clock = s.Clock(p.launch_us-1_000_000)
+        clock = s.Clock(p.launch_us-60_250_000)
 
         def measured(*args):
             value = run(*args)
@@ -282,7 +282,7 @@ class Series(unittest.TestCase):
         state = runner.cursor.status()
         self.n += 1
         slot = order.comparison()[0].slot
-        p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, 1, f"{self.n+1000:016x}", now()+3_000_000,
+        p = cursor.Permission(self.series.stable_id, state.head, slot.stable_id, 1, f"{self.n+1000:016x}", now()+65_000_000,
                               f"{self.n+1000:064x}", False)
         sha = authority.record(self.root, Authorization("comparison_step", self.series.stable_id, slot.stable_id,
                                                         1, self.inputs, p.review_sha256, "coordinator", 0, 2**63))

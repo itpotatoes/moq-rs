@@ -209,7 +209,7 @@ class Deployment(TestCase):
         args = ("comparison_step", slot.stable_id)
         auth = call(*args, 1, final)
         review = authority.load(self.root, auth).review_sha256
-        p = cursor.Permission(self.series.stable_id, cur.head, slot.stable_id, 1, s.RUN, now()+60_000_000,
+        p = cursor.Permission(self.series.stable_id, cur.head, slot.stable_id, 1, s.RUN, now()+120_000_000,
                               review, False)
         folder = self.root/"permissions"
         folder.mkdir()
