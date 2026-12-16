@@ -241,11 +241,17 @@ def host(cap, directory, journal):
     from i2.analysis import cost
     samples = records.read_samples(directory)
     events = [e for e in journal.rows if isinstance(e.record, c.Sample)]
+    pairs = list(zip(events, samples, strict=True))
+    guard = load(directory/"guard.end")
+    require(records.complete(guard, samples, guard["B"]), "host safety coverage")
     result = []
-    for event, (sample, row) in zip(events, samples, strict=True):
+    for event, (sample, row) in pairs:
         require(event.record == sample and event.at_us == row["actual_us"] and sample.valid, "host sample")
         values = [("host", key, "B", row[key], True) for key in ("available_B", "free_B", "output_B")]
         values.append(("host", "rss", "B", sum(p["rss_B"] for p in row["processes"].values()), True))
+        owner = row["processes"]["owner"]
+        values.extend(("host", "owner_"+key, unit, owner[key], True)
+                      for key, unit in (("rss_B", "B"), ("peak_B", "B"), ("cpu_us", "us")))
         # The guard continues after role shutdown. Only original guard
         # evidence covers that suffix. Never extend a native seal to fit it.
         if event.at_us <= cap.sources["relay"].seal["through"]:

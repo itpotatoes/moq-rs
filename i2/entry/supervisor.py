@@ -335,36 +335,53 @@ class Launcher:
         return 0 if failure is None else 1
 
 
-def descendants(root):
-    """Live, non-zombie descendants of root by walking task children lists."""
+def descendants(root, *, generations=None):
+    """Walk every task. Preserve discovered PIDs even across an incomplete scan."""
     out, todo = [], [root]
     while todo:
         pid = todo.pop()
         kids = set()
-        try:
-            tasks = f"/proc/{pid}/task"
-            for tid in os.listdir(tasks):
-                # One procfs file per thread, usually empty. Avoid building
-                # buffered text streams and querying each pseudo-file's size.
-                fd = os.open(f"{tasks}/{tid}/children", os.O_RDONLY)
-                try:
-                    raw = bytearray()
-                    while block := os.read(fd, 4096):
-                        raw.extend(block)
-                    kids.update(map(int, raw.split()))
-                finally:
-                    os.close(fd)
-        except OSError:
-            continue
+        tasks = f"/proc/{pid}/task"
+        tids = os.listdir(tasks)
+        if generations is not None:
+            require(str(pid) in tids, "incomplete task list")
+        for tid in tids:
+            # One procfs file per thread, usually empty.
+            fd = os.open(f"{tasks}/{tid}/children", os.O_RDONLY)
+            try:
+                raw = bytearray()
+                while block := os.read(fd, 4096):
+                    raw.extend(block)
+                kids.update(map(int, raw.split()))
+                if generations is not None and raw:
+                    for child in kids:
+                        generations.setdefault(child, None)
+            finally:
+                os.close(fd)
         for k in sorted(kids):
             try:
-                state = Path(f"/proc/{k}/stat").read_text().rsplit(")", 1)[1].split()[0]
-            except OSError:
-                continue
-            if state != "Z":
+                fields = Path(f"/proc/{k}/stat").read_text().rsplit(")", 1)[1].split()
+            except FileNotFoundError:
+                if exited(k):
+                    continue
+                raise
+            if fields[0] != "Z":
+                if generations is not None:
+                    start = int(fields[19])
+                    require(generations[k] in (None, start), "child generation")
+                    generations[k] = start
                 out.append(k)
-            todo.append(k)
+                todo.append(k)
     return out
+
+
+def exited(pid):
+    """An unreadable procfs file alone cannot establish exit."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
 
 
 QUEUE_B = SLOTS*WIDTH       # W4 native queue bound per role journal
@@ -408,12 +425,14 @@ def journals(directory, clock, alive=None):
 
 
 def role_of(pid):
-    """The participant role named by a live process's descriptor (`--i2 <role>`), if any."""
-    try:
-        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-        return args[args.index(b"--i2")+1].decode()
-    except (OSError, ValueError, IndexError, UnicodeDecodeError):
-        return None
+    """Resolve a participant or a known helper (TLS or inert test sleeper)."""
+    args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    if b"--i2" not in args and os.path.basename(args[0]) in (b"openssl", b"sleep"):
+        return "helper"
+    require(args.count(b"--i2") == 1, "role descriptor")
+    role = args[args.index(b"--i2")+1].decode()
+    require(role in (*MEDIA, "proxy"), "participant role")
+    return role
 
 
 def allocated(path):
@@ -439,6 +458,7 @@ class Gauge:
         self.peak = 0
         self.queue = 0
         self.names = {}
+        self.owner = self.worker = None
         self.setup_until = setup_until
         self.setup_peak_B = {}
         self.setup_samples = 0
@@ -473,20 +493,59 @@ class Gauge:
                 self.setup_peak_B[role] = max(self.setup_peak_B.get(role, 0), size)
         return total
 
-    def read(self):
+    def snapshot(self, generations, supervisors):
+        """Bind RSS, CPU and high water to the same scan and role generation."""
         me = os.getpid()
-        roster, processes, alive = {}, {}, set()
-        for pid in [me, *descendants(me)]:
+        require(self.owner and self.owner[0] == os.getppid(), "ledger owner")
+        roster = {"owner": self.owner, "guard": identity(me)}
+        processes = {name: safety.process(pid) for name, (pid, _) in roster.items()}
+        # Keep independently verified supervisor readings even if the child
+        # scan fails. They must never be accepted as a complete aggregate.
+        for name, r in processes.items():
+            require((r["pid"], r["start"]) == roster[name], "supervisor generation")
+            supervisors[name] = r
+        children = descendants(me, generations=generations)
+        for pid in generations.keys() - set(children):
+            require(exited(pid), "missing live child")
+        names = {}
+        for pid in children:
+            born = generations[pid]
             try:
-                r = safety.process(pid)
+                role = "launcher" if self.worker == (pid, born) else role_of(pid)
+                reading = safety.process(pid)
             except (OSError, KeyError, ValueError, IndexError):
-                continue        # exited between listing and reading: not live
-            name = "guard" if pid == me else f"p{pid}"
-            roster[name] = (pid, r["start"])
-            processes[name] = r
-            if pid != me:
-                alive.add(role_of(pid))
-        live = len(roster)-1
+                # Several children can exit in one bin. Only independently
+                # confirmed exits can leave the roster without a new census.
+                if exited(pid):
+                    continue
+                raise
+            require(role is not None, "unknown role")
+            require(pid not in self.names or self.names[pid] == (born, role), "role changed")
+            require((reading["pid"], reading["start"]) == (pid, born), "sample generation")
+            names[pid] = born, role
+            roster[f"p{pid}"] = pid, born
+            processes[f"p{pid}"] = reading
+        self.names = names
+        return roster, processes, {role for _, role in names.values()}
+
+    def read(self):
+        generations = {pid: born for pid, (born, _) in self.names.items()}
+        if self.worker:
+            generations[self.worker[0]] = self.worker[1]
+        # Retry once, with one extra census for disappearing procfs entries
+        # during concurrent teardown. All reads share the original 100 ms bin.
+        for attempt in range(3):
+            supervisors = {}
+            try:
+                roster, processes, alive = self.snapshot(generations, supervisors)
+                break
+            except (OSError, KeyError, ValueError, IndexError) as exc:
+                if attempt and (attempt == 2 or not isinstance(exc, FileNotFoundError)):
+                    pins = {name: (r["pid"], r["start"]) for name, r in supervisors.items()}
+                    return dict(owner=self.owner, processes=supervisors, roster=pins, loss=True,
+                                process_error=type(exc).__name__)
+                time.sleep(.010)  # allow teardown to finish within the same bin
+        live = len(self.names)
         self.peak = max(self.peak, live)
         fs = os.statvfs(self.dir)
         available = next(int(s.split()[1])*1024 for s in Path("/proc/meminfo").read_text().splitlines()
@@ -497,7 +556,7 @@ class Gauge:
         lost, queue, over, stale = journals(self.dir, self.clock, alive)
         self.queue = max(self.queue, queue)
         storage = size > cap
-        return dict(processes=processes, roster=roster, free_B=fs.f_bavail*fs.f_frsize,
+        return dict(owner=self.owner, processes=processes, roster=roster, free_B=fs.f_bavail*fs.f_frsize,
                     available_B=available, load_milli=round(os.getloadavg()[0]*1000), tasks=live,
                     task_peak=self.peak, queue_peak_B=self.queue, output_B=size,
                     loss=lost or over or storage or bool(stale), journal_loss=lost, queue_over=over,
@@ -537,7 +596,8 @@ def reap_all():
             time.sleep(.002)
 
 
-def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None, failure=None):
+def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None, failure=None,
+          owner_id=None):
     """Run in a fresh forked process. Never restarts the worker.
 
     Everything that can fail before supervision exists (the sample log and the
@@ -553,6 +613,7 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     inherited.clear(ports)
     gauge = gauge or Gauge(directory)
+    gauge.owner = owner_id
     log = (directory/"guard.samples").open("xb")
     sys.stdout.flush()
     sys.stderr.flush()
@@ -602,6 +663,7 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
 
     try:
         start = identity(worker)[1]
+        gauge.worker = worker, start
         try:
             sampler = safety.Sampler(deadlines.B, gauge.read, emit, stop, clock=clock)
         except ValueError:
@@ -663,7 +725,7 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
                                     before_us=gauge.setup_until)
     record = dict(reason=reason, status=status, reaped=[list(x) for x in orphans],
                   clean=clean, sampler=sampled, stop=stopped or None, B=deadlines.B, end=end,
-                  reap=deadlines.reap, fault=fault, worker=[worker, start], **observation)
+                  reap=deadlines.reap, fault=fault, worker=[worker, start], owner=owner_id, **observation)
     retention.check(directory, reserve=(("guard.end", len(encode(record))),))
     immutable(directory/"guard.end", record)
     return GuardResult(reason, status, orphans, clean, sampled, stopped or None)
@@ -689,7 +751,7 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
             journaled[f"p{data['pid']}"] = dict(pid=data["pid"], start=data["start"], cpu_us=data["cpu_us"],
                                                 peak_B=data["rss_B"])
     for name, r in observed.items():
-        if name != "guard":
+        if name not in ("guard", "owner"):
             spawned.setdefault(name, (r["pid"], r["start"]))
     if start is not None:
         spawned.setdefault(f"p{worker}", (worker, start))
@@ -720,12 +782,13 @@ def run(directory, deadlines, work, *, owner=None, **kwargs):
     sys.stdout.flush()
     sys.stderr.flush()
     decision.create(directory)
+    owner_id = identity(os.getpid())
     pid = os.fork()
     if not pid:
         try:
             if owner is not None:
                 owner.server.close()
-            result = guard(directory, deadlines, work, **kwargs)
+            result = guard(directory, deadlines, work, owner_id=owner_id, **kwargs)
             os._exit(0 if result.clean else 3)
         except BaseException:
             traceback.print_exc()

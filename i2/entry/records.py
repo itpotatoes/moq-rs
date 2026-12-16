@@ -95,6 +95,7 @@ def complete(guard, samples, B):
         seen = {}
         for s, row in samples:
             due, at, done = s.scheduled_us, integer(row["actual_us"]), integer(row["end_us"])
+            require(tuple(row["owner"]) == tuple(guard["owner"]), "ledger owner pin")
             ok = (row["skipped"] == 0 and due <= at <= done < due+PERIOD and done <= end
                   and safety.safe(row))
             if ok:
