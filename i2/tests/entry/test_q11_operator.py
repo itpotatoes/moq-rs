@@ -17,7 +17,9 @@ class Arguments(unittest.TestCase):
             live = ["--live", "--student-go", "--root", "/series", "--inputs", "i",
                     "--a-start", "a", "--a-review", "r", "--b-start", "b"]
             for args in ([], live[1:], live[:1]+live[2:], live[:-2], live+["--rehearse"],
-                         live+["--scratch", "/tmp"], ["--rehearse", "--root", "/series"]):
+                         live+["--scratch", "/tmp"], live+["--case", "positive"],
+                         ["--rehearse"], ["--rehearse", "--scratch", "/tmp", "--student-go"],
+                         ["--rehearse", "--scratch", "/tmp", "--root", "/series"]):
                 with self.assertRaises(SystemExit):
                     op.main(args)
             self.assertFalse(chain.called or rehearsal.called)
@@ -47,7 +49,7 @@ class Sequence(unittest.TestCase):
         self.b = dict(authorization="b", run="bbbb", at=87750010)
         self.results = {3: [dict(at=30000010, elapsed_us=30000000)], 4: [dict(at=120000010, elapsed_us=32250000)]}
         self.next = [("start", 3, 1), ("review", 3), ("start", 4, 1), ("review", 4)]
-        self.now, self.stop, self.fail = 87000010, None, None
+        self.now, self.stop, self.fault = 87000010, None, None
         self.digests = dict(a="one", r="two", b="three")
         self.packet = dict(verdict="PASS", reasons=[], run="aaaa", report="digest", begin_us=10,
                            candidate="i", series="series")
@@ -58,7 +60,7 @@ class Sequence(unittest.TestCase):
         self.ladder = NS(path=self.job.root/"readiness", ledger=lambda: self.state, records=lambda: self.history)
         def verify(root, sha, **scope):
             self.verified.append(sha)
-            if sha == self.fail:
+            if sha == self.fault:
                 raise ValueError("expired")
             return NS(review_sha256=self.digests[sha])
         for module, name, value in (
@@ -71,7 +73,7 @@ class Sequence(unittest.TestCase):
 
     def action(self, job, action, n, auth):
         self.calls.append((action, n, auth))
-        return int(len(self.calls) == self.fail)
+        return int(len(self.calls) == self.fault)
 
     def checker(self, root, directory, journal):
         self.checked = (root, directory, journal)
@@ -92,10 +94,11 @@ class Sequence(unittest.TestCase):
         self.assertEqual((result["b_begin_us"], result["b_result_us"]), (87750000, 120000000))
 
     def test_grants(self):
-        self.fail = "b"
+        self.fault = "b"
         self.assertEqual(self.execute()["status"], "HOLD")
         self.assertEqual(self.calls, [])
-        self.fail = None
+        self.assertEqual(self.verified, list("arb"))
+        self.fault = None
         for value in ("one", "past"):
             self.digests["b"] = value
             self.assertIn("review digest", self.execute().get("reason", ""))
@@ -117,14 +120,16 @@ class Sequence(unittest.TestCase):
 
     def test_order(self):
         for i in range(4):
+            self.checked = None
             old, self.next[i] = self.next[i], ("hold", 3)
             self.assertIn("ladder", self.execute().get("reason", ""))
             self.assertEqual(len(self.calls), i)
+            self.assertEqual(self.checked is not None, i == 3)
             self.next[i] = old
 
     def test_refusal(self):
         for i in (1, 2, 3):
-            self.fail = i
+            self.fault = i
             self.assertIn("dispatch", self.execute().get("reason", ""))
             self.assertEqual(len(self.calls), i)
 
@@ -181,6 +186,14 @@ class Sequence(unittest.TestCase):
     def test_active(self):
         self.results[4][0]["elapsed_us"] = 90000001
         self.assertIn("active", self.execute().get("reason", ""))
+
+    def test_begin_changed(self):
+        def change(*args):
+            self.state.begin_of = lambda n, _: dict(self.start, at=11) if n == 3 else self.b
+            return self.packet
+        self.checker = change
+        self.assertIn("changed during", self.execute().get("reason", ""))
+        self.assertEqual(len(self.calls), 2)
 
     def test_replaced(self):
         count = 0
