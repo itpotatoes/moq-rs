@@ -188,6 +188,8 @@ class Series(unittest.TestCase):
 
     def test_identity(self):
         q11.load_state(*self.args)
+        (self.root/"ledger").symlink_to(self.journal)
+        (self.directory.parent/"archive").symlink_to(self.directory/"archive", target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "wrong readiness"):
             q11.load_state(self.root, self.directory, self.root/"ledger")
         with self.assertRaisesRegex(ValueError, "wrong row"):
