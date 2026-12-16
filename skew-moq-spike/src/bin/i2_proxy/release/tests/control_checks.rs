@@ -86,7 +86,7 @@ fn manual_release_bounds() {
 fn promotion_and_drain() {
     let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let deadline=T0-250_000;
-    let (dir,fence)=virtual_fence(deadline);
+    let (dir,fence)=handoff_fence(deadline);
     publish(&dir);
     let lock=File::open(dir.join("release.lock")).unwrap();
     lock.lock().unwrap();
@@ -94,14 +94,14 @@ fn promotion_and_drain() {
     let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
     assert_eq!(c.heartbeat(),deadline);
     assert_eq!(c.sample(deadline).ok(),Some(0));
-    drop(lock);
+    lock.unlock().unwrap();
     assert!(reached(||signal.facts().0==1 || c.stopped()));
     assert_eq!(c.sample(deadline).ok(),Some(1));
     assert_eq!(super::document(&dir.join("proxy.observed"))["at"],deadline);
     set(T0);
     ended(&dir,"relay",true);
     ended(&dir,"v0",true);
-    STEP.store(T0,SeqCst);
+    advance_after_grant(&dir);
     assert!(reached(||signal.facts().1==T0 || c.stopped()));
     assert_eq!(c.sample(T0).ok(),Some(3));
     STEP.store(T0+999,SeqCst);
@@ -142,7 +142,7 @@ fn revocation_disappears() {
     let _guard=STEP_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for case in ["removed","changed","revoked","watchdog","ordinary_busy"] {
         let at=T0-900_000;
-        let (dir,fence)=virtual_fence(at);
+        let (dir,fence)=handoff_fence(at);
         publish(&dir);
         let mut c=Control::start(fence).unwrap();
         let signal=match &c {Control::Worker(s,_)=>s.clone(),_=>unreachable!()};
@@ -164,7 +164,7 @@ fn revocation_disappears() {
             let Control::Worker(_,h)=&c else{unreachable!()};
             assert!(reached(||h.is_finished()));
         }
-        drop(lock);
+        lock.unlock().unwrap();
         if case!="watchdog"{STEP.store(at+2_000,SeqCst);}
         if case!="ordinary_busy" {
             let Control::Worker(_,h)=&c else{unreachable!()};
@@ -415,4 +415,41 @@ fn stop_before_join() {
     assert!(cancelled && pending);
     assert_eq!((before.0,before.2),(4,true));
     assert!(result.grant.is_none() && matches!(result.stop,Some(Stop::Fault(_))));
+}
+
+// A parallel fork can retain a flock past the owner's drop. A Busy check
+// consumes the next 1 ms tick, but promotion at the inclusive observation
+// deadline cannot advance even 1 us. Synchronize the two handoffs instead.
+// Test-owned locks use explicit unlock, which also releases inherited copies.
+fn release_barrier(dir: &Path) {
+    let lock = File::open(dir.join("release.lock")).unwrap();
+    lock.lock().unwrap();
+    lock.unlock().unwrap();
+}
+
+fn handoff_fence(at: u64) -> (PathBuf, Fence) {
+    // STEP_LOCK serializes the fixtures. Only the controller waits, once,
+    // after the observation appears and before its first nonblocking check.
+    static PENDING: Mutex<Option<PathBuf>> = Mutex::new(None);
+    fn clock() -> u64 {
+        if thread::current().name() == Some("proxy-release") {
+            let mut pending = PENDING.lock().unwrap();
+            if let Some(dir) = pending.as_ref().filter(|p| p.join("proxy.observed").exists()) {
+                release_barrier(dir);
+                *pending = None;
+            }
+        }
+        virtual_now()
+    }
+    let (dir, mut fence) = virtual_fence(at);
+    *PENDING.lock().unwrap() = Some(dir.clone());
+    fence.p.clock = clock;
+    (dir, fence)
+}
+
+fn advance_after_grant(dir: &Path) {
+    // The grant check relinquished the lock before publishing GRANTED.
+    // Do not spend the drain tick while a fork can still hold that lock.
+    release_barrier(dir);
+    STEP.store(T0, SeqCst);
 }
