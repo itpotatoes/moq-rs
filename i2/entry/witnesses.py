@@ -2,7 +2,7 @@
 from collections import defaultdict
 from dataclasses import replace
 
-from i1.common import decode, digest, encode, require
+from i1.common import decode, digest, encode, integer, require
 from i1.launch import load
 from i2 import integration, plan, schema as c
 from i2.capture import receiver
@@ -145,9 +145,43 @@ def barriers(cap):
         require(signals["visible"].seq < signals["partial"].seq
                 and signals["visible"].at_us <= signals["partial"].at_us <= signals["release_chunk"].at_us,
                 "barrier order")
+        partial_read(cap, signals["visible"], signals["partial"])
     if {"open_before_prefix", "cancel_v1"} <= signals.keys():
         require(signals["open_before_prefix"].seq < signals["cancel_v1"].seq, "cancel order")
     return {ref(e) for e in signals.values()}
+
+
+def partial_read(cap, visible, partial):
+    """Bind the W2 callbacks to the first body read of the same W4 upload.
+
+    subscriber.rs calls each barrier before recording visible or payload.
+    The raw span can already be buffered when the header is parsed. Compare
+    native ordinals within relay, and use read return time across roles.
+    """
+    key = partial.record.opportunity
+    job, = [j for j in cap.jobs["shared", 0] if j.work.logical == key]
+    stream, = [sid for (_, sid, _, _), work in cap.physical.items() if work == job.work]
+    rows = defaultdict(list)
+    for seq, at, kind, x in cap.links["relay", 0]:
+        if x.get("stream") == stream:
+            rows[kind].append((seq, at, x))
+    (hseq, hat, header), = rows["header"]
+    (vseq, vat, shown), = rows["visible"]
+    require(rows["payload"], "missing barrier payload")
+    pseq, pat, payload = rows["payload"][0]
+    require(header["object"] == shown["object"] == payload["object"] == 0
+            and header["length"] == job.size, "barrier object")
+    first = cap.native_ref[ref(visible)].seq
+    signal = cap.native_ref[ref(partial)].seq
+    require(hseq < first < vseq < signal < pseq
+            and hat <= visible.at_us <= vat <= partial.at_us <= pat, "barrier callback order")
+    start = integer(header["body_start"], 1)
+    (seq, at, read), = [(i, t, r) for i, t, r in rows["i2_raw"]
+                         if r["action"] == "read" and r["cursor"] <= start < r["cursor"]+r["length"]]
+    require(seq < signal and read["actual"] == payload["read"] <= at <= partial.at_us, "barrier read order")
+    # The visual's 32-byte application header alone does not prove payload.
+    count = read["cursor"]+read["length"]-start
+    require(32 < count < job.size and payload["bytes"] == count, "barrier partial bytes")
 
 
 def meters(cap, peers, link, normal):

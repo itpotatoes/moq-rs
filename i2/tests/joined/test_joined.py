@@ -51,8 +51,8 @@ class Joined(unittest.TestCase):
         owners = {x["role"]: x["barrier_inode"] for _, _, k, _, x in e.launcher(r)
                   if k == "spawn" and "barrier_inode" in x}
         if b:
-            self.assertEqual(set(owners), {"shared", "relay"})
-            self.assertEqual(len(set(owners.values())), 2)
+            self.assertIn("barrier.json", review.inventory(r.path, r.attempt))
+            self.assertEqual((set(owners), len(set(owners.values()))), ({"shared", "relay"}, 2))
             self.assertEqual(e.document(r, "barrier.json"), dict(version="mv.i2.barrier.1",
                              run=r.attempt.run, slot=slot.stable_id, owners=owners))
         else:

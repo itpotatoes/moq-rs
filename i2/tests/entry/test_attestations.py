@@ -109,23 +109,23 @@ class Attestations(unittest.TestCase):
         self.assertEqual(cap.native_ref, {c.Ref("relay", 1): c.Ref(records.ROLE, 1)})
 
     def test_barriers(self):
-        key = c.OpportunityKey(s.LIFE.stable_id, 0, "tick", 0)
-        def event(name, seq, at, role="relay"):
-            return NS(header=NS(role=role), record=c.Barrier(key, name), seq=seq, at_us=at)
-        rows = dict(relay=[event("visible", 1, 10), event("partial", 2, 11),
-                           event("open_before_prefix", 3, 10), event("cancel_v1", 4, 11)],
-                    shared=[event("release_chunk", 1, 11, "shared")])
-        cap = NS(rows=rows, time=NS(drain_us=11))
+        from dataclasses import replace
+        from i2.tests.entry.test_barrier_evidence import capture
+
+        cap = capture()
+        rows = cap.rows
+        # Isolate the five dispatch signals for the existing order controls.
+        rows["relay"] = [e for e in rows["relay"] if isinstance(e.record, c.Barrier)]
         try:
             refs = witnesses.barriers(cap)
         except ValueError as exc:
             self.fail("ordered barrier evidence rejected: "+str(exc))
         self.assertEqual(len(refs), 5)
-        rows["relay"][1].at_us = 9
+        rows["relay"][1] = replace(rows["relay"][1], at_us=9)
         with self.assertRaises(ValueError):
             witnesses.barriers(cap)
-        rows["relay"][1].at_us = 11
-        rows["relay"][3].seq = 2
+        rows["relay"][1] = replace(rows["relay"][1], at_us=11)
+        rows["relay"][3] = replace(rows["relay"][3], seq=2)
         with self.assertRaises(ValueError):
             witnesses.barriers(cap)
 
