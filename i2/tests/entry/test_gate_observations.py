@@ -65,7 +65,7 @@ class BeforeAdmission(TestCase):
         ladder.initialize()
         state = readiness.Ledger()
         state.inputs = support.INPUTS
-        state.begins = {3: [dict(start=1, inputs=support.INPUTS)]}
+        state.begins = {3: [dict(start=1, inputs=support.INPUTS, authorization="a"*64)]}
         state.results = {3: [dict(start=1, facts=asdict(EntryFacts("yes", reaped=True)),
                                   evidence_sha256=support.EVIDENCE, run=support.RUN)]}
         att = schema.Attempt(readiness.ROWS[2].slot, 1, support.RUN, support.INPUTS)
