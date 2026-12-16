@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 from i1.common import RUN, decode, digest, encode, now, require
-from i1.launch import exclusive, immutable, inventory, load, preflight, sample
+from i1.launch import exclusive, immutable, inventory, load, preflight, publish_once, sample
 from i1.pins import REPO
 from i1.plan import create, read_master
 from i1.records import Recorder, AUX
@@ -264,7 +264,7 @@ class Children:
                 or (self.d/"go").exists() or (self.d/"go.staged").exists()
                 or self.log.first_loss or not self.children or any(self.status(r) is not None for r in self.children)):
             return None
-        with (self.d/"withheld").open("x") as marker:
+        with publish_once(self.d/"withheld", "w") as marker:
             marker.write(run)
         self.log.put(now(),"setup_withheld","launcher",run=run)
         if "proxy" in self.children:

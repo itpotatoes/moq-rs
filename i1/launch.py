@@ -38,15 +38,30 @@ def sync(path):
         os.close(fd)
 
 
+@contextmanager
+def publish_once(path, mode):
+    """Publish once on Linux. No directory entry exists during the write."""
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o666, dir_fd=directory)
+        with os.fdopen(fd, mode) as handle:
+            yield handle
+            handle.flush()
+            os.fsync(fd)
+            # dst_dir_fd selects linkat, following the procfs link to the
+            # anonymous inode. An existing destination always fails.
+            os.link(f"/proc/self/fd/{fd}", path.name, dst_dir_fd=directory, follow_symlinks=True)
+            os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
 def immutable(path, doc):
     data = encode(doc)
     require(len(data) <= L["roles_B"], "control document")
-    with path.open("xb") as handle:
+    with publish_once(path, "wb") as handle:
         handle.write(data)
-        handle.flush()
         os.fchmod(handle.fileno(), 0o400)
-        os.fsync(handle.fileno())
-    sync(path.parent)
     return digest(data)
 
 
