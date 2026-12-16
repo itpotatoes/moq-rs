@@ -533,7 +533,7 @@ class Gauge:
                 if attempt:
                     return dict(owner=self.owner, processes={}, roster={}, loss=True,
                                 process_error=type(exc).__name__)
-                time.sleep(.001)
+                time.sleep(.010)  # allow teardown to finish within the same bin
         live = len(self.names)
         self.peak = max(self.peak, live)
         fs = os.statvfs(self.dir)
