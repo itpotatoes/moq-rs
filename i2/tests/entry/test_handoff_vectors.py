@@ -502,9 +502,12 @@ class Shaped(tr.Base):
             if len(retry) == 1:
                 raise BlockingIOError()
         with patch.object(decision,"now",side_effect=[0,25000]), patch.object(fcntl,"flock",busy):
-            with self.assertRaises(BlockingIOError):
-                with decision.turn(self.dir,s.RUN):
-                    pass
+            try:
+                with self.assertRaises(BlockingIOError):
+                    with decision.turn(self.dir,s.RUN):
+                        pass
+            except ValueError:
+                self.fail("continued to read the decision file after lock timeout")
         self.assertEqual(len(retry),1)
 
     def test_handoff_replay(self):
@@ -539,3 +542,48 @@ class Shaped(tr.Base):
             except (KeyError,ValueError,TypeError):
                 self.fail("empty explicit or on-disk history rejected")
             read.assert_called_once()
+
+    def test_no_extension(self):
+        immutable(self.dir/"relay.reserved", dict(budget_B=1, media_B=2))
+        issues = Issues()
+        setup.extensions(self.lock, False, issues, False, [])
+        self.assertFalse(issues.rows)
+
+    def test_double_inhibition(self):
+        raw = b"".join(encode(dict(version=decision.VERSION, run=s.RUN, at=self.clock(),
+                                   order=n, source="guard", state="INHIBITED")) for n in (1, 2))
+        with self.assertRaises(ValueError):
+            decision.history(raw, s.RUN)
+
+    def test_inclusive_interval(self):
+        from i2.validity import Audit, Boundary, FINAL, scope
+        from i2.tests.entry.test_joined_review import Joined
+        item = Joined()
+        item.setUp()
+        self.addCleanup(item.doCleanups)
+        audit = Audit()
+        timer = c.Ref("link.media", 1)
+        audit.check("link", False, "housekeeping", timer, affected=scope(start=99, through=100, boundary=timer))
+        named = {n:c.Ref("w8.final",i) for i,n in enumerate(sorted(FINAL),1)}
+        _, verdict, _, _, _ = item.assess(tuple(audit.checks), {scope():"valid"},
+            boundaries={timer: Boundary(100,named)}, certified={(n,r):100 for n,r in named.items()})
+        self.assertEqual(verdict.next_action, "stop")
+
+    def test_stop_once(self):
+        log = decision.LauncherLog(self.dir/"other", s.RUN, self.clock)
+        self.addCleanup(log.close, self.clock(), {})
+        def signal(*args, **kw):
+            log.interrupt(supervisor.Stop())
+            return True
+        with patch.object(decision.Recorder, "put", signal), self.assertRaises(supervisor.Stop):
+            log.put(self.clock(), "begin", "launcher")
+        self.assertIsNone(log._interrupt)
+
+    def test_withheld_clean_participants(self):
+        tr.Audit.withheld(self, missing=("v2",))
+        tr.Audit.journal(self, "readiness")
+        self.log.close(self.d.ready+100, {"children":0})
+        tr.Audit.guard(self)
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertTrue(audit.facts.retry_evidence)
+        self.assertFalse(audit.issues.rows)
