@@ -479,15 +479,16 @@ fn discard_until_empty() {
                     if self.case=="sender"{set(self.deadline);}
                     Ok(Read::Empty)
                 }
-                4=>Ok(Read::Packet(1,vec![0;17],self.at)),
-                5=>Ok(Read::Empty),
+                4=>Ok(Read::Interrupted),
+                5=>Ok(Read::Packet(1,vec![0;17],self.at)),
+                6=>Ok(Read::Empty),
                 _=>bail!("read beyond empty"),
             }
         }
         fn poll(&mut self,_:u64)->Result<(u64,u64,u64,crate::link::Wake)>{bail!("poll")}
         fn send(&mut self,_:usize,_:&[u8])->Result<usize>{bail!("send")}
     }
-    for (case,expected) in [("pass",5),("overflow",2),("watchdog",1),("sender",3)] {
+    for (case,expected) in [("pass",6),("overflow",2),("watchdog",1),("sender",3)] {
         let dir=fresh();
         proxy_only(&dir);
         let at=T0-2_500_000;
@@ -535,4 +536,37 @@ fn retained_revoked_discard() {
     assert_eq!(f["granted_sends_after_t0"],0);
     assert_eq!(document(&dir.join("proxy.end"))["generated"],0);
     assert!(!dir.join("proxy.closed").exists());
+}
+
+#[test]
+fn failed_proxy_terminal() {
+    for case in ["drive","facts","close","ok"] {
+        let d=fresh();
+        proxy_only(&d);
+        set(T0-2_500_000);
+        let mut io=Memory::new(&d,u64::MAX);
+        io.publish=false;
+        if case=="drive" { io.inputs.push((clock(),2)); }
+        else { withhold(&d,clock()); }
+        if case=="facts" { std::fs::create_dir(d.join("proxy.facts")).unwrap(); }
+        // Collide with the late close, after the zero-production observation.
+        let p=participant(&d,"proxy");
+        let plan=Plan::new(Profile::Ample,Stage::Media,T0);
+        let arm=crate::socket::Arm{port:plan.ports[2],inode:7,at:clock(),requested:4_194_304,
+            readback:8_388_608,overflow:1,drops:0};
+        let mut cut=false;
+        let result=capture::forward(p,&plan,T0+21_000_000,io,&handoff("Ample"),5,arm,
+            capture::Environment::fixture(),|_|{
+                cut=true;
+                if case=="close"{std::fs::create_dir(d.join("proxy.closed"))?;}
+                Ok(((),(7,0,clock())))
+            });
+        assert_eq!(cut,case!="drive");
+        assert_eq!(result.is_ok(),case=="ok");
+        assert_eq!(d.join("proxy.facts").is_file(),matches!(case,"ok"|"close"));
+        assert_eq!(d.join("proxy.closed").is_file(),case=="ok");
+        assert!(!d.join("proxy.end").exists());
+        let veto=std::fs::read_to_string(d.join("decision.lock")).unwrap();
+        assert_eq!(veto.contains("INHIBITED"),case=="drive");
+    }
 }
