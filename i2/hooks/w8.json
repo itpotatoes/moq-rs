@@ -100595,7 +100595,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count down outside the handoff",
-   "line": 13,
+   "line": 30,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
