@@ -63,7 +63,7 @@ class Publication(TestCase):
         reference = self.path.with_name("reference")
         with reference.open("x"):
             pass
-        self.assertEqual(self.path.stat().st_mode, reference.stat().st_mode)
+        self.assertTrue(self.path.stat().st_mode == reference.stat().st_mode, "Lite marker permissions")
 
     def test_synced_before_link(self):
         raw = encode(DOC)
