@@ -190,9 +190,9 @@ class Boundaries(tr.Base):
                   permission=None)
         identity = NS(root=str(self.series), stable_id="a"*64)
         state = NS(inputs=s.INPUTS, next=lambda:("start",4,1), begin_of=lambda *_:dict(at=1))
-        wall = 1+readiness.LIFECYCLE_WALL_US-readiness.planned_lifecycle_us()
+        times = [240_000_001, 0]
         with patch.object(authority,"verify",return_value=NS(review_sha256=s.EVIDENCE)), \
-                patch.object(readiness,"Ladder") as ladder, patch.object(deployment,"now",side_effect=[wall,wall+1]), \
+                patch.object(readiness,"Ladder") as ladder, patch.object(deployment,"now",side_effect=times), \
                 patch.object(freeze,"candidate",side_effect=Candidate) as candidate:
             ladder.return_value.ledger.return_value = state
             ladder.return_value.records.return_value = []
@@ -202,7 +202,7 @@ class Boundaries(tr.Base):
                 with self.assertRaises(ValueError):
                     deployment.bind(args, identity)
             except (Candidate, KeyError, ValueError):
-                self.fail("lifecycle cutoff did not separate adjacent start times")
+                self.fail("lifecycle order rejected a long gap or allowed a reversed clock")
             candidate.assert_called_once()
 
     def test_proxy_pipe(self):

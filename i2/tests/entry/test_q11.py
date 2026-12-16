@@ -1,4 +1,4 @@
-"""Lifecycle A acceptance and the two Q11 boundaries, never an entry point."""
+"""Lifecycle A acceptance and the RECORD 13 clock, never an entry point."""
 from contextlib import ExitStack, redirect_stdout
 from dataclasses import replace
 from io import StringIO
@@ -26,20 +26,20 @@ def rejection(fn, *args):
 
 
 class Gate(unittest.TestCase):
-    def test_timeout(self):
-        self.assertEqual(q11.remaining(1000, 87751000), 0)
-        with self.assertRaisesRegex(ValueError, "begin deadline"):
-            q11.remaining(1000, 87751001)
+    def test_long_gap(self):
+        self.assertEqual(q11.elapsed(1000, 240001000), 240000000)
+        self.assertEqual(q11.elapsed(1000, 1000), 0)
 
-    def test_budget(self):
-        with self.assertRaisesRegex(ValueError, "settlement margin"):
-            q11.remaining(1000, 69751001, 0, 18000000)
+    def test_clock_epoch(self):
+        for args in ((-1, 0), (True, 10), (2.0, 3)):
+            with self.assertRaises(ValueError):
+                q11.elapsed(*args)
 
     def test_clock(self):
-        for args in ((100, 99), (0, 1, -1), (0, True), (0, 1.0)):
+        for args in ((100, 99), (0, True), (0, 1.0)):
             with self.assertRaises(ValueError):
-                q11.remaining(*args)
-        self.assertEqual(q11.remaining(0, 10, 11, 12, 13), 87749954)
+                q11.elapsed(*args)
+        self.assertEqual(q11.elapsed(0, 10), 10)
 
     def test_bits(self):
         self.assertEqual(len(paths.BITS), 25)
@@ -174,7 +174,7 @@ class Series(unittest.TestCase):
         self.begin = dict(run=RUN, at=10, authorization="test")
         self.decision = dict(at=30, status="pass", pending=[], carried=[], manifest="c"*64,
                              report="d"*64, disposition="e"*64)
-        result = dict(at=20, elapsed_us=10, evidence_sha256="f"*64, facts=dict(entry="yes"))
+        result = dict(at=20, elapsed_us=9, evidence_sha256="f"*64, facts=dict(entry="yes"))
         self.state = NS(begin_of=lambda *_: self.begin, results={3:[result]}, reviews={3:[self.decision]},
                         next=lambda: ("start", 4, 1), counts=lambda: dict(connections=4), failures=[],
                         deviations=[], carried=[], inputs=digest(raw))
@@ -227,25 +227,25 @@ class Series(unittest.TestCase):
     def test_dry(self):
         out = StringIO()
         with redirect_stdout(out):
-            q11_dry.countdown(self.root, 1, 2, 3, lambda: 20)
+            q11_dry.snapshot(self.root, lambda: 240000010)
             with patch.object(self.state, "next", lambda: ("start", 5, 1)):
                 with self.assertRaisesRegex(ValueError, "outside"):
-                    q11_dry.countdown(self.root, 1, 2, 3, lambda: 20)
+                    q11_dry.snapshot(self.root, lambda: 240000010)
             with patch.object(q11.authority, "vetoes", return_value=("stop",)):
                 with self.assertRaisesRegex(ValueError, "veto"):
-                    q11_dry.countdown(self.root, 1, 2, 3, lambda: 20)
-        self.assertIn("unallocated_us=87749984", out.getvalue())
+                    q11_dry.snapshot(self.root, lambda: 240000010)
+        self.assertIn("elapsed_us=240000000", out.getvalue())
 
     def test_final_gate(self):
         doc = dict(exercises={}, dependency_sha256="a", scoped=[])
         value = NS(checks=[], proofs=[]), NS(native_ref={}), None, None, [], 10, NS(elapsed_us=1000000)
         with (patch.object(review, "retained", return_value=doc), patch.object(q11, "rebuild", return_value=value),
               patch.object(q11, "offer"), patch.object(q11, "worksheet", return_value={}), patch.object(q11, "reconcile")):
-            self.assertEqual(q11.check(*self.args, clock=lambda: 100)["verdict"], "PASS")
+            self.assertEqual(q11.check(*self.args, clock=iter((9, 100)).__next__)["verdict"], "HOLD")
             with patch.object(q11, "reconcile", side_effect=ValueError("replay mismatch")):
                 self.assertIn("replay mismatch", " ".join(q11.check(*self.args, clock=lambda: 100)["reasons"]))
-            clock = iter((100, 87750011))
-            self.assertEqual(q11.check(*self.args, clock=lambda: next(clock))["verdict"], "HOLD")
+            info = q11.check(*self.args, clock=iter((100, 240000010)).__next__)
+            self.assertEqual((info["verdict"], info["active_us"], info.get("elapsed_us")), ("PASS", 10, 240000000))
             with patch.object(q11.authority, "vetoes", side_effect=[(), ("stop",)]):
                 self.assertIn("veto during", " ".join(q11.check(*self.args, clock=lambda: 100)["reasons"]))
             with patch.object(q11, "worksheet", side_effect=lambda *_: self.journal.write_bytes(b"x") and {}):

@@ -142,32 +142,32 @@ class Ladder(Base):
 
     def test_lifecycle_wall(self):
         self.b.offline(1, 2)
-        self.b.media(3, lambda run: entered(run, elapsed=60_000_000))
-        self.assertEqual(self.next(), ("start", 4, 1))
-        self.b.media(4, lambda run: entered(run, elapsed=60_000_001))
+        self.b.clock = iter((0, 0, 60_000_000, 60_000_000, 60_000_000, 60_000_000, 120_000_001, 120_000_001)).__next__
+        self.b.media(3)
+        self.b.media(4)
         self.assertEqual(self.next(), ("hold", 4))
 
     def test_lifecycle_interval(self):
-        """LD F3: one continuous wall from A's begin through B's settlement,
-        checked before B begins and again at its settlement."""
-        times = iter((0, 0, 30_000_000, 30_000_001, 91_000_000))
+        """RECORD 13 includes both durable spans, excluding the gap."""
         self.b.offline(1, 2)
-        self.b.clock = lambda: next(times)
-        self.b.media(3, review=False)
-        self.b.t = iter(range(30_000_001, 30_100_000, 1000))
-        self.b.clock = lambda: next(self.b.t)
-        self.b.assess(3)
+        self.b.clock = iter((0, 0, 60_000_000, 90_000_000)).__next__
+        self.b.media(3)
+        self.assertEqual(self.next(), ("start", 4, 1))
         grant = self.b.grant("readiness_row", "row-4")
-        with self.assertRaisesRegex(ValueError, "lifecycle wall"):
-            self.ladder.begin(4, 1, grant, INPUTS, "00000000000000b4", clock=lambda: 88_000_000)
-        self.assertFalse(self.spent(grant), "B began with less than its planned wall left")
-        # Replay: B begins at 61 s and settles at 121.000001 s with 30 s active each.
-        b = self.ladder.begin(4, 1, grant, INPUTS, "00000000000000b4", clock=lambda: 61_000_000)
-        state = self.ladder.settle(4, 1, entered(b["run"]), clock=lambda: 120_000_001)
-        self.assertEqual(state["lifecycle_wall_us"], 120_000_001)
-        self.b.clock = lambda: 120_000_002
-        self.assertEqual(self.b.assess(4)["next"], ("hold", 4), "a 121 s lifecycle interval was accepted")
-        self.assertEqual(self.ladder.state()["connections"], 8)
+        run = "00000000000000b4"
+        self.ladder.begin(4, 1, grant, INPUTS, run, clock=lambda: 180_000_000)
+        self.assertTrue(self.spent(grant))
+        self.assertEqual(self.ladder.state()["lifecycle_gap_us"], 120_000_000)
+        self.assertEqual(self.ladder.state()["lifecycle_spans_us"], [60_000_000])
+        state = self.ladder.settle(4, 1, entered(run), clock=lambda: 240_000_000)
+        self.assertEqual(state["next"], ("review", 4))
+        self.b.clock = lambda: 240_000_001
+        self.assertEqual(self.b.assess(4)["next"], ("start", 5, 1))
+        self.assertEqual(state["lifecycle_wall_us"], 240_000_000)
+        self.assertEqual(state["lifecycle_spans_us"], [60_000_000, 60_000_000])
+        self.assertEqual(state["lifecycle_gap_us"], 120_000_000)
+        self.assertEqual(state["connections"], 8)
+        self.assertEqual(self.ladder.state()["next"], ("start", 5, 1))
 
     def test_replay_rejects_illegal_history(self):
         """LD F19: a retained ledger is replayed against the action its prefix
@@ -642,3 +642,24 @@ class Transitions(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActiveSpans(Base):
+    def test_a_over(self):
+        self.b.offline(1, 2)
+        self.b.clock = iter((0, 0, 120_000_001, 120_000_002)).__next__
+        self.b.media(3)
+        self.assertEqual(self.next(), ("hold", 3))
+
+    def test_zero_gap(self):
+        self.b.offline(1, 2)
+        self.b.clock = iter((0, 0, 120_000_000, 120_000_000)).__next__
+        self.b.media(3)
+        self.assertEqual(self.next(), ("start", 4, 1))
+        self.assertIsNone(self.ladder.state()["lifecycle_gap_us"])
+        grant = self.b.grant("readiness_row", "row-4")
+        with self.assertRaisesRegex(ValueError, "lifecycle order"):
+            self.ladder.begin(4, 1, grant, INPUTS, s.RUN, clock=lambda: 119_999_999)
+        self.assertFalse(self.spent(grant))
+        self.ladder.begin(4, 1, grant, INPUTS, s.RUN, clock=lambda: 120_000_000)
+        self.assertEqual(self.ladder.state()["lifecycle_gap_us"], 0)

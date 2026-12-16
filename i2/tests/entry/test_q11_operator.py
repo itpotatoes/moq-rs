@@ -166,25 +166,25 @@ class Sequence(unittest.TestCase):
         self.assertIn("ladder", self.execute().get("reason", ""))
         self.assertEqual(len(self.calls), 2)
 
-    def test_timeout(self):
-        self.now = 87750010
+    def test_long_gap(self):
+        self.now = 180000010
+        self.b["at"] = self.now
+        self.results[4][0]["at"] = self.now+90000000
         self.assertEqual(self.execute()["status"], "B_SETTLED")
-        self.now += 1
-        self.assertIn("deadline", self.execute().get("reason", ""))
-        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(len(self.calls), 3)
 
     def test_recorded(self):
-        self.b["at"] += 1
-        self.assertIn("deadline", self.execute().get("reason", ""))
+        self.b["at"] = self.results[3][0]["at"]-1
+        self.assertIn("order", self.execute().get("reason", ""))
 
     def test_result(self):
         self.results[4][0]["at"] += 1
-        self.assertIn("settlement", self.execute().get("reason", ""))
+        self.assertEqual(self.execute()["status"], "B_SETTLED")
         self.results[4][0]["at"] = self.b["at"]-1
         self.assertIn("settlement", self.execute().get("reason", ""))
 
     def test_active(self):
-        self.results[4][0]["elapsed_us"] = 90000001
+        self.results[4][0]["at"] = self.b["at"]+90000001
         self.assertIn("active", self.execute().get("reason", ""))
 
     def test_begin_changed(self):
@@ -206,6 +206,25 @@ class Sequence(unittest.TestCase):
             return self.state
         self.ladder.ledger = read
         self.assertIn("changed during", self.execute().get("reason", ""))
+        self.assertEqual(len(self.calls), 2)
+
+    def test_spans(self):
+        result = self.execute()
+        self.assertEqual(result["active_us"], 62250000)
+        self.assertEqual(result["gap_us"], 57750000)
+        self.assertEqual(result["spans_us"], [30000000, 32250000])
+
+    def test_expired(self):
+        def expire(*args):
+            self.fault = "b"
+            return self.packet
+        self.checker = expire
+        self.assertIn("expired", self.execute().get("reason", ""))
+        self.assertEqual(len(self.calls), 2)
+
+    def test_reversed_clock(self):
+        self.now = 9
+        self.assertIn("clock", self.execute().get("reason", ""))
         self.assertEqual(len(self.calls), 2)
 
 
