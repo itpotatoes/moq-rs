@@ -155,12 +155,14 @@ class DispatchPin(unittest.TestCase):
                                 "dispatch omitted actual controller identity")
 
     def test_rehearse(self):
+        seen = []
         def child(cmd, **kw):
             Path(cmd[cmd.index("-o")+1]).touch()
-            self.assertTrue(kw["env"].get("I2_CONTROLLER") == self.token, "rehearsal omitted controller")
+            seen.append(kw["env"].get("I2_CONTROLLER"))
             return NS(returncode=0)
         with patch.object(op.subprocess, "run", child):
             op.rehearse(self.path, "positive")
+        self.assertTrue(seen == [self.token], "rehearsal omitted controller")
 
     def test_parent(self):
         self.enterContext(patch.object(s.decision, "create"))
