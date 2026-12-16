@@ -173927,7 +173927,7 @@
     "i2/tests/entry/test_final_writes.py": "66e18a1c02775184f1bf49521ca74b03f08c56646b064a2225a3292261015785",
     "i2/tests/entry/test_freeze.py": "e2f09b4c9579c8db4618167c327a9d5a54338d1da0267bae04dfbf135b4e4e61",
     "i2/tests/entry/test_gate_observations.py": "49099d96226ec25752eb0a0aea17c655c2e0e3a3696186b7284bf325e252bb4a",
-    "i2/tests/entry/test_gate_vectors.py": "98b957c67403be17d6b6457d7fc7aef872dc51d5ead2eef584c3e9330eaaa6a4",
+    "i2/tests/entry/test_gate_vectors.py": "3322bf4653fa8592fd5105aa8069ce313a25e58a7cf74d517127c0d6eb38d9a8",
     "i2/tests/entry/test_handoff_vectors.py": "ee5e30f899c200bfe4e44c149d5dc891be0047a446028cc8d3270074cdbdaa6a",
     "i2/tests/entry/test_history.py": "6d5c1d4ed5c5734b1022db051b0b2422a1be26525824020b813fd71b3421d374",
     "i2/tests/entry/test_history_vectors.py": "3e89fbf623f3b4ac165fc3a542390b30b3fd2c57f93650cded85899c16b28161",
