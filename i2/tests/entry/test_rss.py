@@ -134,7 +134,7 @@ class Aggregate(unittest.TestCase):
     def test_owner_not_reaped(self):
         observed = {"owner": self.one(OWNER), "guard": self.one(GUARD), "p102": self.one(LAUNCHER)}
         spawned, reaped = s.exits(self.path, LAUNCHER, [], observed, start=LAUNCHER, usage=self.one(LAUNCHER))
-        self.assertEqual((set(spawned), set(reaped)), ({"p102"}, {"p102"}), "owner joined to child wait4")
+        self.assertEqual((sorted(spawned), sorted(reaped)), (["p102"], ["p102"]), "owner joined to child wait4")
 
     def test_replay_edges(self):
         self.sizes[OWNER] = MIB
@@ -292,7 +292,8 @@ class RealProcesses(unittest.TestCase):
             time.sleep(.42)
             return 0
         code, end = s.run(self.path, d, work, ports=())
-        self.assertTrue(code == 0 and end.get("owner") == list(pin), "guard omitted the pre-fork pin")
+        self.assertTrue(end.get("owner") == list(pin), "guard omitted the pre-fork pin")
+        self.assertEqual(code, 0, "guard rejected a complete live grid")
         samples = records.read_samples(self.path)
         self.assertTrue(records.complete(end, samples, d.B))
         self.assertGreaterEqual(len(samples), 2)
