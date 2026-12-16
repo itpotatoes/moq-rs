@@ -496,15 +496,24 @@ class Gauge:
         for pid in generations.keys() - set(children):
             require(exited(pid), "missing live child")
         roster = {"owner": self.owner, "guard": identity(me)}
+        processes = {name: safety.process(pid) for name, (pid, _) in roster.items()}
         names = {}
         for pid in children:
             born = generations[pid]
-            role = "launcher" if self.worker == (pid, born) else role_of(pid)
+            try:
+                role = "launcher" if self.worker == (pid, born) else role_of(pid)
+                reading = safety.process(pid)
+            except (OSError, KeyError, ValueError, IndexError):
+                # Several children can exit in one bin. Only independently
+                # confirmed exits can leave the roster without a new census.
+                if exited(pid):
+                    continue
+                raise
             require(role is not None, "unknown role")
             require(pid not in self.names or self.names[pid] == (born, role), "role changed")
             names[pid] = born, role
             roster[f"p{pid}"] = pid, born
-        processes = {name: safety.process(pid) for name, (pid, _) in roster.items()}
+            processes[f"p{pid}"] = reading
         for name, r in processes.items():
             require((r["pid"], r["start"]) == roster[name], "sample generation")
         self.names = names
