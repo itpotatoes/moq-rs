@@ -229,6 +229,7 @@ class RealProcesses(unittest.TestCase):
         self.addCleanup(child.wait)
         os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
         self.assertTrue(s.exited(child.pid), "zombie not recognized")
+        self.assertFalse(child.pid in s.descendants(os.getpid()), "zombie classified as a live child")
         self.assertTrue(safety.safe(self.gauge.read()), "zombie required an RSS sample")
         self.assertFalse(s.exited(os.getpid()), "live PID treated as exited")
 
