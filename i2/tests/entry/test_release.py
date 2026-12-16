@@ -443,7 +443,7 @@ class Qualified(Base):
         self.assertRaisesRegex(ValueError, "qualified handoff", unbound.references)
         from i2.entry import setup
         audit = setup.reconstruct(lock, self.series)
-        self.assertIn(("proxy", None, "fault", "invalid readiness"), audit.issues.rows)
+        self.assertTrue(("proxy", None, "fault", "invalid readiness") in audit.issues.rows, "foreign handoff")
 
     def test_profile(self):
         from i1.common import decode
@@ -687,7 +687,8 @@ class Entered(Base):
 
     def test_late_join_fault(self):
         audit = self.entered(late_join=True)
-        self.assertIn(("launcher", self.d.join+1, "fault", "late join"), audit.issues.rows)
+        self.assertTrue(("launcher", self.d.join+1, "fault", "late join") in audit.issues.rows,
+                        "missing launcher late-join fault")
         self.assertTrue(audit.hold, "late join without a disposition")
 
     def test_foreign_end(self):
@@ -699,7 +700,7 @@ class Entered(Base):
 
     def test_watchdog_termination_fault(self):
         audit = self.entered(skip_end=("v2",), signal_role="v2")
-        self.assertIn(("v2", None, "fault", "signalled participant"), audit.issues.rows)
+        self.assertTrue(("v2", None, "fault", "signalled participant") in audit.issues.rows, "missing signal fault")
         self.assertTrue(audit.hold, "watchdog termination without a disposition")
 
 
@@ -720,7 +721,7 @@ class Durable(Base):
         self.log.close(self.clock(), {})
         issues = Issues()
         self.assertIs(release.publication(self.lock, issues), True)
-        self.assertIn(("launcher", self.d.publish_to, "fault", "publication mismatch"), issues.rows)
+        self.assertTrue(("launcher", self.d.publish_to, "fault", "publication mismatch") in issues.rows)
 
     def test_stop_during_readback(self):
         refs = self.ready_all()

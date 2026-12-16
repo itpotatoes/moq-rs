@@ -1762,31 +1762,6 @@
       }
     },
     {
-      "id": "w5_closing",
-      "path": "i2/replay/meter.py",
-      "line": 98,
-      "matches": 1,
-      "occurrence": 0,
-      "before": "and row.closing_batch_valid",
-      "after": "and True",
-      "control_keys": "py",
-      "assertion": "i2.tests.replay.test_meter.Meter.test_m6",
-      "reason": "closing / m6",
-      "result": "pending_merge",
-      "dependency": {
-        "check_class": "engineering_acceptance",
-        "witness": "i2.tests.replay.test_meter.Meter.test_m6",
-        "input_or_action": "closing / m6",
-        "direction": "all",
-        "viewer": "all",
-        "interval": "attempt",
-        "dependents": [
-          "slot"
-        ],
-        "next_action": "hold_readiness"
-      }
-    },
-    {
       "id": "w5_exposure",
       "path": "i2/replay/meter.py",
       "line": 131,
@@ -2166,10 +2141,10 @@
     {
       "id": "w5_outcome",
       "path": "i2/validity/__init__.py",
-      "line": 309,
+      "line": 319,
       "matches": 1,
       "occurrence": 0,
-      "before": "elif outcome or receipt == \"absent\":",
+      "before": "elif outcome or receipt == \"absent\" and target not in suppressed:",
       "after": "elif False:",
       "control_keys": "py",
       "assertion": "i2.tests.replay.test_validity.Validity.test_priority",
@@ -4000,7 +3975,7 @@
       "id": "w5_service",
       "path": "i2/validity/__init__.py",
       "line": 216,
-      "matches": 1,
+      "matches": 2,
       "occurrence": 0,
       "before": "comparison and check.hook_id == \"w5_exercise\"",
       "after": "False and check.hook_id == \"w5_exercise\"",

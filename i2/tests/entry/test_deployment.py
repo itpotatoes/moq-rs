@@ -88,6 +88,33 @@ class Deployment(TestCase):
             self.series.build_sha256, self.recipe["commands"]))
         self.assertEqual(b.barrier_sha256, freeze._file(self.recipe["executables"]["i1_role"]))
 
+    def test_binding_dispatch(self):
+        # Exercise both production routes with a real candidate. Even a
+        # dispatch that refuses with exactly the normal status must be seen.
+        for action, target in (("udp_suite", "row-3"), ("readiness_row", "row-4"),
+                               ("readiness_row", "row-3")):
+            valid = (action, target) == ("readiness_row", "row-3")
+            auth = self.builder.grant(action, target, 1, self.pin)
+            argv = [action, "--root", str(self.root), "--inputs", self.pin,
+                    "--authorization", auth, "--target", target, "--attempt", "1"]
+            def snapshot():
+                return {p.relative_to(self.root): p.read_bytes() if p.is_file() else None
+                        for p in self.root.rglob("*")}
+            before = snapshot()
+            with patch.object(runner, "dispatch", side_effect=runner.Refused("row order")) as dispatch, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                status = i2_run.main(argv)
+            self.assertEqual(status, i2_run.REFUSED)
+            self.assertEqual(snapshot(), before)
+            self.assertFalse((self.root/"authority"/"consumed"/auth).exists())
+            self.assertEqual(dispatch.call_count, int(valid))
+            if valid:
+                bound = dispatch.call_args.args[2]
+                self.assertIsInstance(bound, runner.Bindings)
+                self.assertEqual(bound.command("v0"), [str(self.recipe["executables"]["i1_role"])])
+                self.assertTrue(callable(bound.prepare) and callable(bound.replay))
+                self.assertIsNone(bound.capture)
+
     def test_refuse(self):
         self.call(auth="0"*64)
         self.call(pin="0"*64)
@@ -235,6 +262,42 @@ class Deployment(TestCase):
         with patch.object(review, "verify", s.synthetic_review), self.assertRaises((ValueError, OSError)):
             ladder.assess(3, "e"*64, self.pin, s.Replayed(att), {scope():"valid"}, self.builder.clock)
         self.assertFalse(list(path.iterdir()), "invalid permission spent review storage")
+
+    def test_injected_dispatch(self):
+        from types import SimpleNamespace
+        from i2.entry import deployment
+        for action, target in (("comparison_step", cursor.Cursor(self.series).status().next_slot.stable_id),
+                               ("readiness_row", "row-3")):
+            auth = self.builder.grant(action, target, 1, self.pin)
+            argv = [action, "--root", str(self.root), "--inputs", self.pin,
+                    "--authorization", auth, "--target", target, "--attempt", "1"]
+            if action == "comparison_step":
+                argv += ["--permission", "a"*64]
+            bound = runner.Bindings(s.command, s.synthetic(), ports=())
+            with patch.object(runner, "dispatch", return_value=dict(next=())) as dispatch, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                rc = i2_run.main(argv, bindings=bound)
+            valid = action == "readiness_row"
+            self.assertEqual((dispatch.call_count, rc), (int(valid), 0 if valid else i2_run.REFUSED))
+            if valid:
+                self.assertTrue(dispatch.call_args.args[2] is bound, "injected adapter changed")
+            self.assertFalse((self.root/"authority"/"consumed"/auth).exists())
+        args = SimpleNamespace(action=action, target=target, inputs=self.pin, attempt=1, authorization="e"*64)
+        with self.assertRaises(runner.Refused):
+            runner.verified(args, self.series)
+
+    def test_review_route(self):
+        from i2.entry import review
+        self.builder.media(3, review=False)
+        auth = self.builder.grant("readiness_review", "row-3", 1, self.pin)
+        args = ["readiness_review", "--root", str(self.root), "--inputs", self.pin,
+                "--authorization", auth, "--target", "row-3", "--attempt", "1"]
+        with patch.object(review, "sources") as sources, patch.object(runner, "dispatch",
+                return_value=dict(next=())) as dispatch, contextlib.redirect_stderr(io.StringIO()):
+            rc = i2_run.main(args)
+        self.assertEqual((rc, sources.call_count, dispatch.call_count), (0, 1, 1))
+        self.assertEqual(sources.call_args.args[1:3], (s.LIFE, 1))
+        self.assertFalse((self.root/"authority"/"consumed"/auth).exists())
 
 
 class UDP(TestCase):

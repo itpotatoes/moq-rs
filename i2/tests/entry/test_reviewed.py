@@ -183,7 +183,9 @@ class History(unittest.TestCase):
             audit.issues.add("launcher", d.join+1, "fault", "late join")
             return a, d, audit, end, journal
 
-        self.assertEqual(self.step(r, p, sha, fault, replay).index, 0)
+        state = self.step(r, p, sha, fault, replay)
+        self.assertEqual(state.index, 0)
+        self.assertIn("audit_hold", state.results[-1].deviations)
 
     def test_elapsed_unproved(self):
         t0 = 20_000_000

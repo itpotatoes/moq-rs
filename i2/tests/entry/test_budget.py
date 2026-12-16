@@ -771,8 +771,11 @@ class Gate(unittest.TestCase):
         sha = record(path, Authorization("comparison_step", series.stable_id, slot.stable_id, state.number, inputs,
                                          "bb"*32, "coordinator", 0, 2**63))
         called, error = [], None
+        def capacity():
+            called.append("admission")
+            return s.host()
         try:
-            runner.step(p, sha, inputs, lambda *a: called.append(a), s.host, None, admission=shares)
+            runner.step(p, sha, inputs, lambda *a: called.append(a), capacity, None, admission=shares)
         except Exception as exc:
             error = str(exc)
         self.assertEqual(((path/"authority"/"consumed"/sha).exists(), len(called), str(error).startswith(

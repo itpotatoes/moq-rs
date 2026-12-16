@@ -105,3 +105,31 @@ class Merge(unittest.TestCase):
         rows = json.loads((ROOT/"i2/hooks/w5.json").read_text())["kept"]
         classes = {row["id"]: row["dependency"]["check_class"] for row in rows}
         self.assertEqual({key: classes.get(key) for key in FAMILIES}, FAMILIES)
+
+    def test_reviewed_changes(self):
+        from i2.hook_merge import MIGRATIONS, RETIREMENTS, fingerprint, migrate
+        data = json.loads((ROOT/"i1/hooks.json").read_text())
+        old = [h for h in data["kept"] if "owner" not in h]
+        prior = {h["id"]: h for h in data["kept"] if "owner" in h}
+        first = migrate(data, old, prior)
+        history = data["i2_migration_history"]
+        self.assertEqual(set(history), set(MIGRATIONS))
+        for key, (before, after, _) in MIGRATIONS.items():
+            original = history[key]["original"]
+            self.assertEqual(fingerprint([original], []), before)
+            if first:
+                self.assertEqual(original.get("owner"), prior.get(key, {}).get("owner"))
+            elif key in prior:
+                self.assertEqual(fingerprint([prior[key]], []), after)
+                bad = dict(prior, **{key: dict(prior[key], occurrence=999)})
+                self.assertRaises(ValueError, migrate, data, old, bad)
+            elif key in RETIREMENTS:
+                self.assertRaises(ValueError, migrate, data, old, dict(prior, **{key: original}))
+        if first:
+            # A second merge needs the reviewed replacement rows from both branches.
+            self.assertRaises(ValueError, migrate, data, old, prior)
+            return
+        self.assertTrue(RETIREMENTS.keys().isdisjoint(prior))
+        self.assertFalse(migrate(data, old, prior))
+        prior["int2a_caps"]["failure_sites"][0][1] = "unreviewed:1"
+        self.assertRaises(ValueError, migrate, data, old, prior)

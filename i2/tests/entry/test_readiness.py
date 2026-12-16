@@ -608,5 +608,37 @@ class Adoption(Base):
         with self.assertRaisesRegex(ValueError, "refusal record"):
             readiness.decide(rows[:-1]+[dict(rows[-1], row=4)], False)
 
+class Transitions(Base):
+    def test_ledger_receipts(self):
+        try:
+            self.b.offline(1, 2)
+            self.ladder.refused(3, 1, "capacity", self.b.clock)
+            self.b.start(3)
+            ledger = self.ladder.ledger()
+        except (OSError, ValueError, KeyError) as exc:
+            self.fail("valid prefix rejected: "+str(exc))
+        self.assertEqual(ledger.inputs, INPUTS)
+        self.assertEqual(ledger.open, (3, 1))
+        self.assertEqual([r["kind"] for r in self.ladder.records()][-2:], ["refused", "begin"])
+
+    def test_unreserved(self):
+        self.b.through(4)
+        with patch.object(w6, "reserve", side_effect=OSError("no reservation")):
+            self.b.suite(5)
+        row = self.result(5)
+        self.assertEqual((row["reserved"], row["entry"], row["stages"]), (False, "no", []))
+
+    def test_stage_process(self):
+        self.b.through(4)
+        marker = self.root/"stage.pid"
+        def capture(stage, path, deadline):
+            marker.write_text(str(os.getpid()))
+            return s.capture(stage, path, deadline)
+        self.b.suite(5, capture=capture)
+        self.assertTrue(marker.is_file())
+        self.assertFalse(int(marker.read_text()) == os.getpid(), "suite capture ran in the owner")
+        self.assertEqual(self.result(5)["status"], "pass")
+
+
 if __name__ == "__main__":
     unittest.main()

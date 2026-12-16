@@ -223,10 +223,17 @@ class Joined(TestCase):
             trace.seals[e.header.role] = records.seal(e.header, [x for x in rows if x.header == e.header]).seal
         a = Audit()
         a.check("link",False,"housekeeping",timer,affected=scope(start=d+10,boundary=timer))
-        boundaries, certified = final(trace, a.checks, True)
+        try:
+            boundaries, certified = final(trace, a.checks, True)
+        except ValueError as exc:
+            self.fail("complete terminal fences were refused: "+str(exc))
+        self.assertTrue(timer in boundaries, "missing verified time boundary")
         self.assertTrue(boundaries[timer].closed(d+10, certified))
         self.assertFalse(boundaries[timer].closed(d+9, certified))
         self.assertEqual(boundaries[timer].proofs["terminal"], fences[1])
+        a.check("coverage", None, "unknown_endpoint")
+        self.assertEqual(final(trace, a.checks, True), ({},{}))
+        a.checks.pop()
         del trace.by_ref[fences[1]]
         self.assertEqual(final(trace, a.checks, True), ({},{}))
 
@@ -251,6 +258,7 @@ class Joined(TestCase):
         args = self.path, self.path.parent, self.att, self.facts, "a"*64, "b"*64, evidence, None
         with self.assertRaises((OSError, ValueError)):
             review.assess(*args)
+        self.assertTrue((self.path/"w8.review.gap").is_file())
         gap = load(self.path/"w8.review.gap")
         self.assertEqual((gap["attempt"], gap["entry"]), (self.att.as_dict(), "a"*64))
         self.assertIn("w8.entry.seal", gap["reason"])
