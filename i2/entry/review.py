@@ -417,7 +417,7 @@ def inventory(path, attempt):
             require(source.resolve() == source, "linked evidence")
             with source.open("rb") as f:
                 pins[name] = file_digest(f, "sha256").hexdigest()
-    if attempt.slot.fixture == c.Fixture.LIFE_B:
+    if attempt.slot.fixture is c.Fixture.LIFE_B:
         rows, owners = [], {}
         records.launcher_rows(path/"launcher", attempt.run, "launcher", rows.append)
         for _, _, kind, scope, fields in rows:
