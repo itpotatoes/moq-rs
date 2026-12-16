@@ -371,6 +371,15 @@ class Builder:
         from unittest.mock import patch
         directory = self.ladder.path/f"row-{row}"/last["run"]
         directory.mkdir(parents=True, exist_ok=True)
+        if att.slot.fixture == c.Fixture.LIFE_B:
+            import os
+            from i2.entry import channels, decision
+            # W8 inventory replays the launcher even with a synthetic W5 join.
+            with channels.barrier(plan.Context(att.slot, att.run, 1, directory)) as pair:
+                log = decision.LauncherLog(directory/"launcher", att.run)
+                for role, socket in pair.items():
+                    log.put(1, "spawn", "launcher", role=role, barrier_inode=os.fstat(socket.fileno()).st_ino)
+                log.close(2, {})
         with patch("i2.entry.review.verify", synthetic_review):
             return self.ladder.assess(row, self.grant("readiness_review", f"row-{row}", last["start"]), INPUTS,
                                       Replayed(att, checks, required, completed), endpoints or {scope(): "valid"},

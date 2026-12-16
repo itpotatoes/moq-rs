@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field, replace
 import os
 from pathlib import Path
 
-from i1.common import decode, digest, encode, g, now, require
+from i1.common import decode, digest, encode, g, integer, now, require
 from i1.launch import immutable, load as control, sync
 from i2 import integration, plan, schema as c
 from i2.analysis.adapter import Projection
@@ -402,7 +402,7 @@ def inventory(path, attempt):
     """Pin review dependencies, excluding transient TLS material and later reviews."""
     pins = {}
     names = {ROLE+".rows", records.ROWS, records.SEAL, records.FACTS, "guard.end", "guard.samples",
-             "decision.lock", "handoff.json", "w4.settled", "w4.ledger", "archive.json", "release.json",
+             "decision.lock", "handoff.json", "w4.settled", "w4.ledger", "archive.json", "release.json", "barrier.json",
              "release.staged", "drain", "withheld", "proxy.inventory", "safety-stop.json", "guard.failure", "release.lock"}
     names.update(p.name for p in path.iterdir() if p.is_file() and p.name.endswith(
         (".ready", ".observed", ".end", ".revoked", ".closed", ".completion", ".facts", ".reserved",
@@ -417,4 +417,15 @@ def inventory(path, attempt):
             require(source.resolve() == source, "linked evidence")
             with source.open("rb") as f:
                 pins[name] = file_digest(f, "sha256").hexdigest()
+    if attempt.slot.fixture == c.Fixture.LIFE_B:
+        rows, owners = [], {}
+        records.launcher_rows(path/"launcher", attempt.run, "launcher", rows.append)
+        for _, _, kind, scope, fields in rows:
+            if "barrier_inode" in fields:
+                role = fields["role"]
+                require((kind, scope) == ("spawn", "launcher") and role not in owners, "barrier spawn")
+                owners[role] = integer(fields["barrier_inode"], 1)
+        require(set(owners) == {"shared", "relay"} and owners["shared"] != owners["relay"], "barrier owners")
+        expected = dict(version="mv.i2.barrier.1", run=attempt.run, slot=attempt.slot.stable_id, owners=owners)
+        require(pins.get("barrier.json") == digest(encode(expected)), "barrier endpoint binding")
     return pins

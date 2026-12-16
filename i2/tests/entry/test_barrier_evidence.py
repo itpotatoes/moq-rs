@@ -11,6 +11,7 @@ from i2 import schema as c
 from i2.capture import storage, transport
 from i2.capture.integrate import Native
 from i2.entry import decision, review, witnesses
+from i2.replay import Frame, Trace, exercises
 from i2.tests.replay.support import attempt
 
 B = attempt("barrier")
@@ -64,7 +65,7 @@ def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=
     else:
         relay.insert(5 if late_sequence else 4, raw)
     cap = object.__new__(witnesses.RetainedCapture)
-    cap.attempt, cap.time = B, NS(drain_us=16)
+    cap.attempt, cap.time, cap.losses = B, NS(drain_us=16, fixture=B.slot.fixture), ()
     cap.sessions, cap.native_ref, cap.complete, cap.receipts = {0: SESSION}, {}, {}, {}
     cap.jobs = {("shared", 0): (transport.Job(WORK, 1, size, ()),)}
     cap.physical = {(0, STREAM, 0, "source_to_relay"): WORK}
@@ -85,6 +86,22 @@ def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=
 
 
 class Partial(TestCase):
+    def test_w5_refs(self):
+        cap = capture()
+        trace = Trace(B, cap.time, cap.rows, cap.journals())
+        self.assertEqual(trace.seals.keys(), cap.rows.keys())
+        refs = witnesses.barriers(cap)
+        frame = Frame({7: SIZE, 8: SIZE}, {3: 1})
+        work = NS(rx=NS(positive={}), opens={}, physical={})
+
+        def accepted():
+            return exercises(trace, [frame]*30, NS(sub=False), work, NS(choices={}), [], True,
+                             {"barrier": refs})["partial_barrier"]
+
+        self.assertTrue(accepted())
+        refs.remove(c.Ref("relay", 2))
+        self.assertFalse(accepted())
+
     def test_actual_read(self):
         # The callback precedes payload emission. The actual read can be
         # buffered before visibility or tied with the signal and release.
@@ -150,7 +167,7 @@ class Partial(TestCase):
 
 
 class Endpoints(TestCase):
-    def make(self, *, document=True, owners=None, spawn=None):
+    def make(self, *, document=True, owners=None, spawn=None, kind="spawn", scope="launcher"):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         path = Path(temp.name)/B.run
@@ -161,7 +178,7 @@ class Endpoints(TestCase):
                       run=B.run, owners=pair if owners is None else owners))
         log = decision.LauncherLog(path/"launcher", B.run)
         for role, inode in (pair.items() if spawn is None else spawn):
-            log.put(1, "spawn", "launcher", role=role, barrier_inode=inode)
+            log.put(1, kind, scope, role=role, barrier_inode=inode)
         log.put(1, "spawn", "launcher", role="v0")
         log.close(2, {})
         return path
@@ -184,6 +201,12 @@ class Endpoints(TestCase):
         path = self.make(document=False)
         with self.assertRaises(ValueError):
             review.inventory(path, B)
+
+    def test_non_spawn(self):
+        for change in (dict(kind="exit"), dict(scope="relay")):
+            path = self.make(**change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                review.inventory(path, B)
 
     def test_unbound(self):
         for spawn in [[("shared", 31)], [("shared", 31), ("relay", 37), ("v1", 41)],
