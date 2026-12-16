@@ -98,10 +98,10 @@ fn promotion_and_drain() {
     assert!(reached(||signal.facts().0==1 || c.stopped()));
     assert_eq!(c.sample(deadline).ok(),Some(1));
     assert_eq!(super::document(&dir.join("proxy.observed"))["at"],deadline);
-    set(T0);
-    ended(&dir,"relay",true);
-    ended(&dir,"v0",true);
-    advance_after_grant(&dir);
+    advance_after_grant(&dir, || {
+        ended(&dir, "relay", true);
+        ended(&dir, "v0", true);
+    });
     assert!(reached(||signal.facts().1==T0 || c.stopped()));
     assert_eq!(c.sample(T0).ok(),Some(3));
     STEP.store(T0+999,SeqCst);
@@ -427,13 +427,14 @@ fn release_barrier(dir: &Path) {
     lock.unlock().unwrap();
 }
 
+static HANDOFF: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 fn handoff_fence(at: u64) -> (PathBuf, Fence) {
     // STEP_LOCK serializes the fixtures. Only the controller waits, once,
     // after the observation appears and before its first nonblocking check.
-    static PENDING: Mutex<Option<PathBuf>> = Mutex::new(None);
     fn clock() -> u64 {
         if thread::current().name() == Some("proxy-release") {
-            let mut pending = PENDING.lock().unwrap();
+            let mut pending = HANDOFF.lock().unwrap();
             if let Some(dir) = pending.as_ref().filter(|p| p.join("proxy.observed").exists()) {
                 release_barrier(dir);
                 *pending = None;
@@ -442,14 +443,17 @@ fn handoff_fence(at: u64) -> (PathBuf, Fence) {
         virtual_now()
     }
     let (dir, mut fence) = virtual_fence(at);
-    *PENDING.lock().unwrap() = Some(dir.clone());
+    *HANDOFF.lock().unwrap() = Some(dir.clone());
     fence.p.clock = clock;
     (dir, fence)
 }
 
-fn advance_after_grant(dir: &Path) {
-    // The grant check relinquished the lock before publishing GRANTED.
-    // Do not spend the drain tick while a fork can still hold that lock.
+fn advance_after_grant(dir: &Path, end_senders: impl FnOnce()) {
+    // A controller polling too often must still see the T0 records and
+    // their clock tick together, so the cadence assertion diagnoses it.
+    let _clock = HANDOFF.lock().unwrap();
     release_barrier(dir);
+    set(T0);
+    end_senders();
     STEP.store(T0, SeqCst);
 }
