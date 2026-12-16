@@ -734,3 +734,36 @@ class Withheld(tr.Base):
                 patch.object(series,"Runner") as run, self.assertRaises(runner.Refused):
             runner.dispatch(args, NS(), bound)
         run.assert_not_called()
+
+    def test_early_readiness(self):
+        # A missing role with a confirmed pre-release revocation may also
+        # account for the launcher's recorded readiness stop.
+        self.clock.t = self.d.ready-1
+        immutable(self.dir/"v2.arm.2", dict(version="mv.i2.arm.1", role="v2", binding="2/session",
+                                             generation=7, at=self.clock(), run=s.RUN))
+        self.lock.revoke("v2", "2/session", 7)
+        self.clock.t = self.d.ready
+        for role in self.lock.roles:
+            if role != "v2":
+                self.lock.ready(role, dict.fromkeys(tr.keys(self.slot, role), 1), [tr.GRANT]*tr.sessions(self.slot, role))
+        self.clock.t += 10
+        self.lock.withhold()
+        for role in self.lock.roles:
+            self.lock.close_generator(role, "setup" if role == "v2" else "withheld", 0)
+        tr.Audit.journal(self, "readiness")
+        self.log.close(self.d.ready+100, {"children":0})
+        tr.Audit.guard(self)
+        audit = setup.reconstruct(self.lock, self.series)
+        self.assertTrue(audit.facts.retry_evidence)
+
+    def test_unshaped_pipe(self):
+        root = self.series/"unshaped"
+        root.mkdir()
+        with patch.object(supervisor.channels, "FailurePipe") as pipe, \
+                patch.object(supervisor, "run", side_effect=supervisor.Stop()) as observe:
+            with self.assertRaises(supervisor.Stop):
+                live.attempt(root/s.RUN, self.slot, 1, s.RUN, prepare=None, command=s.command,
+                             series_root=root, precheck=s.quota, material=lambda:None,
+                             ports=(), **s.bound(root))
+            self.assertIsNone(observe.call_args.kwargs["failure"])
+            pipe.assert_not_called()
