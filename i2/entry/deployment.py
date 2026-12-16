@@ -98,7 +98,7 @@ def permission(args, identity, grant, ledger):
     p = cursor.Permission.loads(raw)
     require(p.dumps() == raw and p.stable_id == args.permission and p.review_sha256 == grant.review_sha256
             and p.slot_id == args.target and p.number == args.attempt and p.run not in ledger.runs
-            and not p.veto and p.launch_us >= now()+live.MARGIN_US, "comparison permission")
+            and not p.veto and p.launch_us >= now()+live.COMPARISON_LEAD_US, "comparison permission")
     state = cursor.Cursor(identity).status(p.previous)
     slot = state.next_slot
     state.reserve(p, identity.stable_id)  # validate on this transient snapshot only

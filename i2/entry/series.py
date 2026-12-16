@@ -186,7 +186,7 @@ class Runner:
 
             def commit(grant, at):
                 require(grant.review_sha256 == permission.review_sha256, "review drift")
-                require(permission.launch_us >= at+live.MARGIN_US, "insufficient bootstrap lead")
+                require(permission.launch_us >= at+live.COMPARISON_LEAD_US, "insufficient bootstrap lead")
                 intent()
 
             authority.consume(self.root, authorization_sha256, clock=clock, intent=commit, **scope_)

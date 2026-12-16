@@ -30,6 +30,7 @@ from .timeline import LEAD_US, READY_US, SAMPLE_US, deadlines
 TRANSPORT_US = LIMITS_I1["transport_sample_us"]   # I1/W1 10 ms transport grid
 
 MARGIN_US = 250_000       # guard and sampler armed before B
+COMPARISON_LEAD_US = MARGIN_US + 60_000_000  # RECORD 14, post-spend allowance for comparison only
 TLS_TIMEOUT_S = 3         # i1/lite.py:353 passes the same A6 timeout
 EXPORT_ROW_B = 2048       # W8 derivative rows (records.py) stay inside the 2,048 B native slot
 RECOMPUTE_US = READY_US   # the preparation budget a worker has before the ready deadline
