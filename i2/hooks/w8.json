@@ -5,19 +5,19 @@
   {
    "id": "w8_ready_deadline",
    "path": "i2/entry/release.py",
-   "before": "self.deadlines.B <= stamp <= self.deadlines.ready, \"late ready\"",
-   "after": "self.deadlines.B <= stamp <= self.deadlines.publish_to, \"late ready\"",
-   "assertion": "i2.tests.entry.test_release.Release.test_ready_deadline",
+   "before": "self.deadlines.B <= doc[\"at\"] <= self.deadlines.ready",
+   "after": "self.deadlines.B <= doc[\"at\"] <= self.deadlines.publish_to",
+   "assertion": "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "accept a ready generation after B+18 s",
-   "line": 186,
+   "reason": "accept a persisted ready generation after B+18 s",
+   "line": 211,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_release.Release.test_ready_deadline",
-    "input_or_action": "accept a ready generation after B+18 s",
+    "witness": "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
+    "input_or_action": "accept a persisted ready generation after B+18 s",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -28,28 +28,28 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_release.Release.test_ready_deadline",
-     "i2/tests/entry/test_release.py:122",
-     "\"late ready\" does not match \"stale ready\""
+     "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
+     "i2/tests/entry/test_gate_observations.py:22",
+     "ValueError not raised"
     ]
    ]
   },
   {
    "id": "w8_ready_grants",
    "path": "i2/entry/release.py",
-   "before": "require(grants == [GRANT for _ in range(sessions(self.ctx.slot, role))], \"grants\")",
-   "after": "require(True, \"grants\")",
-   "assertion": "i2.tests.entry.test_release.Release.test_ready_deadline",
+   "before": "encode(doc[\"grants\"]) == encode([GRANT]*sessions(self.ctx.slot, role))",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "skip the local and peer grant readback",
-   "line": 184,
+   "reason": "skip the persisted local and peer grant readback",
+   "line": 216,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_release.Release.test_ready_deadline",
-    "input_or_action": "skip the local and peer grant readback",
+    "witness": "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
+    "input_or_action": "skip the persisted local and peer grant readback",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -60,9 +60,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_release.Release.test_ready_deadline",
-     "i2/tests/entry/test_release.py:129",
-     "\"grants\" does not match \"stale ready\""
+     "i2.tests.entry.test_gate_observations.Published.test_ready_readback",
+     "i2/tests/entry/test_gate_observations.py:22",
+     "ValueError not raised"
     ]
    ]
   },
@@ -1735,7 +1735,7 @@
    "path": "i2/entry/series.py",
    "before": "require(a.review_sha256 == permission.review_sha256, \"review binding\")",
    "after": "require(True, \"review binding\")",
-   "assertion": "i2.tests.entry.test_series.Series.test_review_binding",
+   "assertion": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_review_before_capacity",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -1744,7 +1744,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_series.Series.test_review_binding",
+    "witness": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_review_before_capacity",
     "input_or_action": "spend a step whose authorization names another review",
     "direction": "all",
     "viewer": "all",
@@ -1756,9 +1756,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_series.Series.test_review_binding",
-     "i2/tests/entry/test_series.py:192",
-     "\"review binding\" does not match \"review drift\""
+     "i2.tests.entry.test_gate_observations.BeforeAdmission.test_review_before_capacity",
+     "i2/tests/entry/test_gate_observations.py:47",
+     "Lists differ: ['capacity'] != []"
     ]
    ]
   },
@@ -7828,7 +7828,7 @@
    "path": "i2/entry/readiness.py",
    "before": "require(r[\"inputs\"] == ledger.begin_of(r[\"row\"], 1)[\"inputs\"], \"retry inputs\")",
    "after": "require(True, \"retry inputs\")",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_retry_keeps_inputs",
+   "assertion": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_retry_prefix",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -7837,7 +7837,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_retry_keeps_inputs",
+    "witness": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_retry_prefix",
     "input_or_action": "retry with inputs other than the first start's (LD F9)",
     "direction": "all",
     "viewer": "all",
@@ -7849,9 +7849,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Ladder.test_retry_keeps_inputs",
-     "i2/tests/entry/test_readiness.py:194",
-     "\"retry inputs\" does not match \"series inputs\""
+     "i2.tests.entry.test_gate_observations.BeforeAdmission.test_retry_prefix",
+     "i2/tests/entry/test_gate_observations.py:60",
+     "ValueError not raised"
     ]
    ]
   },
@@ -8244,7 +8244,7 @@
    "path": "i2/entry/readiness.py",
    "before": "require(attempt.slot == spec.slot and attempt.number == last[\"start\"] and attempt.run == last[\"run\"],",
    "after": "require(True,",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+   "assertion": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -8253,7 +8253,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+    "witness": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
     "input_or_action": "review a replay of another start (LD F1)",
     "direction": "all",
     "viewer": "all",
@@ -8265,9 +8265,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
-     "i2/tests/entry/test_readiness.py:88",
-     "\"replayed attempt\" does not match \"retained W4 witnesses required\""
+     "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
+     "i2/tests/entry/test_gate_observations.py:82",
+     "1 != 0"
     ]
    ]
   },
@@ -8276,7 +8276,7 @@
    "path": "i2/entry/readiness.py",
    "before": "require(inputs_sha256 == begun[\"inputs\"], \"review inputs\")",
    "after": "require(True, \"review inputs\")",
-   "assertion": "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+   "assertion": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
@@ -8285,7 +8285,7 @@
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
-    "witness": "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
+    "witness": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
     "input_or_action": "review under other inputs (LD F9)",
     "direction": "all",
     "viewer": "all",
@@ -8297,9 +8297,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_readiness.Ladder.test_review_names_the_start",
-     "i2/tests/entry/test_readiness.py:92",
-     "\"review inputs\" does not match \"retained W4 witnesses required\""
+     "i2.tests.entry.test_gate_observations.BeforeAdmission.test_wrong_review",
+     "i2/tests/entry/test_gate_observations.py:82",
+     "1 != 0"
     ]
    ]
   },
@@ -16053,19 +16053,19 @@
   {
    "id": "w8s_limits",
    "path": "i2/entry/readiness.py",
-   "before": "\"and unplanned withheld teardown may be missed.\"",
-   "after": "\"only.\"",
-   "assertion": "i2.tests.entry.test_budget.SetupObservation.test_provenance",
+   "before": "limits=\"Peak of per-role file sums",
+   "after": "other=\"Peak of per-role file sums",
+   "assertion": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_observation_fields",
    "control_keys": "py",
    "occurrence": 0,
    "matches": 1,
-   "reason": "omit the unplanned teardown limitation",
-   "line": 353,
+   "reason": "omit the limits field from the setup observation",
+   "line": 351,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
-    "witness": "i2.tests.entry.test_budget.SetupObservation.test_provenance",
-    "input_or_action": "omit the unplanned teardown limitation",
+    "witness": "i2.tests.entry.test_gate_observations.BeforeAdmission.test_observation_fields",
+    "input_or_action": "omit the limits field from the setup observation",
     "direction": "all",
     "viewer": "all",
     "interval": "attempt",
@@ -16076,9 +16076,9 @@
    },
    "failure_sites": [
     [
-     "i2.tests.entry.test_budget.SetupObservation.test_provenance",
-     "i2/tests/entry/test_budget.py:1086",
-     "'unplanned withheld teardown' not found in 'Peak of per-role file sums at max(logical, allocated) bytes, not encoded bytes. Scans completed before publish_from only. Between-scan writes, the gap to extension only.'"
+     "i2.tests.entry.test_gate_observations.BeforeAdmission.test_observation_fields",
+     "i2/tests/entry/test_gate_observations.py:93",
+     "False is not true"
     ]
    ]
   },
