@@ -898,7 +898,7 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 ## I2 readiness hooks
 
-Retained 756 historical I1 sites. The 4822 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
+Retained 756 historical I1 sites. The 4837 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
 
 Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. Run named Python IDs with `python -I -B i1/hooks.py NEW_DIRECTORY ID ...`. The JSON register carries the complete dependency table.
 
@@ -2680,6 +2680,21 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w8_port_preflight` | W8 | i2/entry/live.py:357 | safety_stop | `i2.tests.entry.test_supervisor.Conflict.test_conflicting_port` |
 | `w8_post_terminal` | W8 | i2/entry/release.py:461 | treatment_validity | `i2.tests.entry.test_release.Release.test_commit_first` |
 | `w8_proxy_item` | W8 | i2/entry/live.py:188 | safety_stop | `i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal` |
+| `w8_pub_bytes` | W8 | i1/launch.py:63 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_withheld` |
+| `w8_pub_close` | W8 | i1/launch.py:56 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_directory_sync_failure` |
+| `w8_pub_collision` | W8 | i1/launch.py:53 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_no_replace` |
+| `w8_pub_directory_order` | W8 | i1/launch.py:53 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_directory_sync` | W8 | i1/launch.py:54 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_directory_sync_failure` |
+| `w8_pub_file_order` | W8 | i1/launch.py:50 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_file_sync` | W8 | i1/launch.py:50 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_flush` | W8 | i1/launch.py:49 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_immutable` | W8 | i1/launch.py:62 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_withheld` |
+| `w8_pub_link` | W8 | i1/launch.py:53 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_lite` | W8 | i1/lite.py:267 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_lite_marker` |
+| `w8_pub_lite_mode` | W8 | i1/launch.py:46 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_lite_marker` |
+| `w8_pub_local` | W8 | i1/launch.py:46 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_mode` | W8 | i1/launch.py:64 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_synced_before_link` |
+| `w8_pub_unnamed` | W8 | i1/launch.py:46 | treatment_validity | `i2.tests.entry.test_immutable.Publication.test_sync_failure` |
 | `w8_publish_row` | W8 | i2/entry/release.py:277 | treatment_validity | `i2.tests.entry.test_release.Release.test_lost_publication_row` |
 | `w8_px_both_senders` | W8 | skew-moq-spike/src/bin/i2_proxy/release.rs:105 | treatment_validity | `release::tests::fence_after_both_senders` |
 | `w8_px_rate` | W8 | skew-moq-spike/src/bin/i2_proxy/release.rs:47 | treatment_validity | `release::tests::fence_after_both_senders` |

@@ -2292,7 +2292,7 @@
     {
       "id": "sync_order",
       "path": "i1/launch.py",
-      "line": 432,
+      "line": 447,
       "before": "commits[0][4].get(\"synced\",doc[\"at\"])",
       "after": "doc[\"at\"]",
       "matches": 1,
@@ -3402,7 +3402,7 @@
     {
       "id": "prelaunch_reserve",
       "path": "i1/launch.py",
-      "line": 309,
+      "line": 324,
       "before": "        reserve(root,archive,number,series,slot,attempt,kind,profile,review_pin)",
       "after": "        pass",
       "matches": 1,
@@ -3417,7 +3417,7 @@
     {
       "id": "ready_limit",
       "path": "i1/launch.py",
-      "line": 96,
+      "line": 111,
       "before": "<= stamp <= self.ctx.t0_us-2000000",
       "after": "<= stamp",
       "matches": 1,
@@ -3432,7 +3432,7 @@
     {
       "id": "absolute_watchdog",
       "path": "i1/launch.py",
-      "line": 208,
+      "line": 223,
       "before": "remaining/1000000",
       "after": "remaining/100000",
       "matches": 1,
@@ -3447,7 +3447,7 @@
     {
       "id": "atomic_release",
       "path": "i1/launch.py",
-      "line": 139,
+      "line": 154,
       "before": "os.link(stage, self.release)",
       "after": "pass",
       "matches": 1,
@@ -3462,7 +3462,7 @@
     {
       "id": "due_time",
       "path": "i1/launch.py",
-      "line": 171,
+      "line": 186,
       "before": "self.clock() >= integer(when, self.ctx.t0_us)",
       "after": "True",
       "matches": 1,
@@ -3477,7 +3477,7 @@
     {
       "id": "observed_only",
       "path": "i1/launch.py",
-      "line": 171,
+      "line": 186,
       "before": "role in self.observed and ",
       "after": "",
       "matches": 1,
@@ -3492,7 +3492,7 @@
     {
       "id": "observe_limit",
       "path": "i1/launch.py",
-      "line": 159,
+      "line": 174,
       "before": "stamp <= self.ctx.t0_us-250000",
       "after": "stamp <= self.ctx.t0_us",
       "matches": 1,
@@ -3507,7 +3507,7 @@
     {
       "id": "revocation",
       "path": "i1/launch.py",
-      "line": 130,
+      "line": 145,
       "before": "not (self.path/(role+\".revoked\")).exists() and alive(role)",
       "after": "alive(role)",
       "matches": 1,
@@ -3522,7 +3522,7 @@
     {
       "id": "release_window",
       "path": "i1/launch.py",
-      "line": 132,
+      "line": 147,
       "before": "self.ctx.t0_us-1500000 <= t <= self.ctx.t0_us-1000000",
       "after": "True",
       "matches": 1,
@@ -3537,7 +3537,7 @@
     {
       "id": "hard_reap",
       "path": "i1/launch.py",
-      "line": 274,
+      "line": 289,
       "before": "at <= self.ctx.t0_us+self.limits[\"reap_us\"]",
       "after": "True",
       "matches": 1,
@@ -4392,7 +4392,7 @@
     {
       "id": "launcher_loss",
       "path": "i1/launch.py",
-      "line": 249,
+      "line": 264,
       "before": "not self.log.first_loss and ",
       "after": "",
       "matches": 1,
@@ -68193,6 +68193,501 @@
           "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
           "i2/tests/entry/test_supervisor.py:916",
           "0 != 67108864"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_bytes",
+      "path": "i1/launch.py",
+      "before": "handle.write(data)",
+      "after": "handle.write(data[:-1])",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_withheld",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "omit the canonical line terminator",
+      "line": 63,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_withheld",
+        "input_or_action": "omit the canonical line terminator",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_withheld",
+          "i2/tests/entry/test_immutable.py:53",
+          "b'{\"a[95 chars]0123456789abcdef\",\"t0\":20000000,\"version\":\"mv.i2.release.1\"}' != b'{\"a[95 chars]0123456789abcdef\",\"t0\":20000000,\"version\":\"mv.i2.release.1\"}\\n'"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_close",
+      "path": "i1/launch.py",
+      "before": "os.close(directory)",
+      "after": "pass",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "leak the directory descriptor on failed directory sync",
+      "line": 56,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+        "input_or_action": "leak the directory descriptor on failed directory sync",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+          "i2/tests/entry/test_immutable.py:117",
+          "OSError not raised"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_collision",
+      "path": "i1/launch.py",
+      "before": "os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)",
+      "after": "if not path.exists(): os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_no_replace",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "silently accept an occupied name",
+      "line": 53,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_no_replace",
+        "input_or_action": "silently accept an occupied name",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_no_replace",
+          "i2/tests/entry/test_immutable.py:93",
+          "FileExistsError not raised"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_directory_order",
+      "path": "i1/launch.py",
+      "before": "os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)\n            os.fsync(directory)",
+      "after": "os.fsync(directory)\n            os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "sync the directory before publishing the new name",
+      "line": 53,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "sync the directory before publishing the new name",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', True, 0, 159, 256, []), ('directory', True, False)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_directory_sync",
+      "path": "i1/launch.py",
+      "before": "os.fsync(directory)",
+      "after": "pass",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "skip the directory sync and conceal the durability failure",
+      "line": 54,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+        "input_or_action": "skip the directory sync and conceal the durability failure",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_directory_sync_failure",
+          "i2/tests/entry/test_immutable.py:113",
+          "OSError not raised"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_file_order",
+      "path": "i1/launch.py",
+      "before": "os.fsync(fd)\n            # dst_dir_fd selects linkat, following the procfs link to the\n            # anonymous inode. An existing destination always fails.\n            os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)",
+      "after": "os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)\n            os.fsync(fd)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "link the file before its sync",
+      "line": 50,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "link the file before its sync",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', True, 1, 159, 256, ['withheld']), ('directory', True, True)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_file_sync",
+      "path": "i1/launch.py",
+      "before": "os.fsync(fd)",
+      "after": "pass",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 1,
+      "matches": 2,
+      "reason": "omit the file durability barrier",
+      "line": 50,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "omit the file durability barrier",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('directory', True, True)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_flush",
+      "path": "i1/launch.py",
+      "before": "handle.flush()",
+      "after": "pass",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "sync and link before buffered data reaches the inode",
+      "line": 49,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "sync and link before buffered data reaches the inode",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', True, 0, 0, 256, []), ('directory', True, True)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_immutable",
+      "path": "i1/launch.py",
+      "before": "with publish_once(path, \"wb\") as handle:",
+      "after": "with path.open(\"xb\") as handle:",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_withheld",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "open the final control document before writing",
+      "line": 62,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_withheld",
+        "input_or_action": "open the final control document before writing",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_withheld",
+          "i2/tests/entry/test_immutable.py:52",
+          "Lists differ: [b''] != [None]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_link",
+      "path": "i1/launch.py",
+      "before": "os.link(f\"/proc/self/fd/{fd}\", path.name, dst_dir_fd=directory, follow_symlinks=True)",
+      "after": "pass",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "report success without linking the document",
+      "line": 53,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "report success without linking the document",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', True, 0, 159, 256, []), ('directory', True, False)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_lite",
+      "path": "i1/lite.py",
+      "before": "with publish_once(self.d/\"withheld\", \"w\") as marker:",
+      "after": "with (self.d/\"withheld\").open(\"x\") as marker:",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "expose the raw Lite withholding before its run ID is complete",
+      "line": 267,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+        "input_or_action": "expose the raw Lite withholding before its run ID is complete",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+          "i2/tests/entry/test_immutable.py:61",
+          "Lists differ: [b''] != [None]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_lite_mode",
+      "path": "i1/launch.py",
+      "before": "0o666, dir_fd=directory",
+      "after": "0o400, dir_fd=directory",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "apply JSON permissions to the ordinary Lite marker",
+      "line": 46,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+        "input_or_action": "apply JSON permissions to the ordinary Lite marker",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_lite_marker",
+          "i2/tests/entry/test_immutable.py:66",
+          "False is not true : Lite marker permissions"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_local",
+      "path": "i1/launch.py",
+      "before": ", 0o666, dir_fd=directory)",
+      "after": ", 0o666)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "allocate in the working directory instead of the pinned target directory",
+      "line": 46,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "allocate in the working directory instead of the pinned target directory",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', False, 0, 159, 256, []), ('directory', True, True)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_mode",
+      "path": "i1/launch.py",
+      "before": "os.fchmod(handle.fileno(), 0o400)",
+      "after": "os.fchmod(handle.fileno(), 0o600)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "leave a writable document at publication",
+      "line": 64,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+        "input_or_action": "leave a writable document at publication",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_synced_before_link",
+          "i2/tests/entry/test_immutable.py:85",
+          "Lists differ: [('file', True, 0, 159, 384, []), ('directory', True, True)] != [('file', True, 0, 159, 256, []), ('directory', True, True)]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_pub_unnamed",
+      "path": "i1/launch.py",
+      "before": "os.open(\".\", os.O_TMPFILE | os.O_WRONLY, 0o666, dir_fd=directory)",
+      "after": "os.open(path.name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666, dir_fd=directory)",
+      "assertion": "i2.tests.entry.test_immutable.Publication.test_sync_failure",
+      "control_keys": "py",
+      "occurrence": 0,
+      "matches": 1,
+      "reason": "leave the final name on failed file sync",
+      "line": 46,
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "treatment_validity",
+        "witness": "i2.tests.entry.test_immutable.Publication.test_sync_failure",
+        "input_or_action": "leave the final name on failed file sync",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "stop"
+      },
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_immutable.Publication.test_sync_failure",
+          "i2/tests/entry/test_immutable.py:101",
+          "Lists differ: ['withheld'] != []"
         ]
       ],
       "owner": "W8"
@@ -163592,9 +164087,11 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "c5f47e9da1708faca861ac8c637a98665a673a7d828280254b3d06355b211f4e",
+  "inventory_sha256": "01562e10161f4d2610972e98fb605fbe00efc71420c8118d9b21bcb1a0fe4ff2",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
+    "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
+    "i1/lite.py": "dc05b953d12d7b12671943f03b702e495257b04748f96c2fab09357e6c78a135",
     "i2/analysis/adapter.py": "6db927d45ae8b2bb53ff36cef2659eab93f4bb5ddc8468a1aa117f4c94264d5c",
     "i2/analysis/audit.py": "2d7bf93f090c951ad799b16664e7b089c951e6eafd7c97a4f501dae25beffa94",
     "i2/analysis/cost.py": "0586f1d98cd2f3c975205dd3e79ba47da3cacec37072440b741d7004f7c1e4db",
@@ -163691,6 +164188,7 @@
     "i2/tests/entry/test_handoff_vectors.py": "511934d35a96498aa557e299c655acea39c9d7861d80443611c3b70c47c1eb94",
     "i2/tests/entry/test_history.py": "6d5c1d4ed5c5734b1022db051b0b2422a1be26525824020b813fd71b3421d374",
     "i2/tests/entry/test_history_vectors.py": "3e89fbf623f3b4ac165fc3a542390b30b3fd2c57f93650cded85899c16b28161",
+    "i2/tests/entry/test_immutable.py": "390a8ef4eaff964d1e4193eb5858a7a032048923dbdf17a56add2f40cdea9a6e",
     "i2/tests/entry/test_joined_review.py": "2fa0958368bff8862ecd73ca1412c4fb5a2ff3e9c195e77f30eb9a1b3cef1b33",
     "i2/tests/entry/test_launcher_vectors.py": "29395b2c7e603c3d95fe0ec20c2aa3dfaf3005c9733fdfa244ad274de81b00af",
     "i2/tests/entry/test_persistence_vectors.py": "8a34c08ad20ea24acb67f6e8ec3b7eab31db3429c6969775108a42212cb75f51",
@@ -163911,7 +164409,7 @@
     "skew-moq-spike/src/bin/i2_proxy/main.rs": "226757298d355e031312252b2bed18ce8a14c2f1fc80e7cef23d820f012002d9",
     "skew-moq-spike/src/bin/i2_proxy/probes.rs": "3d1c4a57df682d7ed32de405b1b4ce40f413a008d3b15ff1aaa0b45acba18ec2",
     "skew-moq-spike/src/bin/i2_proxy/release/joined.rs": "4d05839f44e2c8b15fc87e27b0dc61a1ffc9cbf365b93110a4eb41fabd92c452",
-    "skew-moq-spike/src/bin/i2_proxy/release/tests/control_checks.rs": "0fc029f78ca4820652f797e4bd54da1e7e0b1802f3ee819f2096b791192cdb73",
+    "skew-moq-spike/src/bin/i2_proxy/release/tests/control_checks.rs": "4ddfa4be920663619a769425f129329c0d4acf20596190fcd8930b16873361df",
     "skew-moq-spike/src/bin/i2_proxy/release/tests/progress.rs": "5277054cae0c1e159f8e3b50cb91c98782a5a9987422f32adc4cc80f57207481",
     "skew-moq-spike/src/bin/i2_proxy/release.rs": "ab7b6c90b25ea776bbf8a948e171e8d1b9cf1e4904c3d99df52dea5f42bc8189",
     "skew-moq-spike/src/bin/i2_proxy/socket.rs": "56a7d7defa5de5c0616901eeae0a4391bc5bce10c0c533a6dc60f058a192e8e4",
