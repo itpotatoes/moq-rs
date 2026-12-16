@@ -579,6 +579,8 @@ class Shaped(tr.Base):
             log.put(self.clock(), "begin", "launcher")
         self.assertIsNone(log._interrupt)
 
+
+class Withheld(tr.Base):
     def test_withheld_clean_participants(self):
         tr.Audit.withheld(self, missing=("v2",))
         tr.Audit.journal(self, "readiness")
