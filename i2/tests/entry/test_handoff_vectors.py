@@ -710,10 +710,12 @@ class Withheld(tr.Base):
 
     def test_cli_check(self):
         from i2.entry import freeze, readiness
-        argv = ["readiness_row", "--root", str(self.series), "--inputs", s.INPUTS,
+        import shutil
+        tmp, root, _ = s.series()
+        self.addCleanup(shutil.rmtree, tmp)
+        argv = ["readiness_row", "--root", str(root), "--inputs", s.INPUTS,
                 "--authorization", "a"*64, "--target", "row-3", "--attempt", "1"]
-        with patch.object(readiness,"series_of",return_value=NS(root=str(self.series),stable_id=s.EVIDENCE)), \
-                patch.object(readiness.Ladder,"ledger",return_value=NS(inputs=s.INPUTS)), \
+        with patch.object(readiness.Ladder,"ledger",return_value=NS(inputs=s.INPUTS)), \
                 patch.object(authority,"verify") as verify, patch.object(freeze,"candidate") as check, \
                 patch.object(runner,"dispatch",side_effect=ValueError("no dispatch")) as dispatch, \
                 contextlib.redirect_stderr(io.StringIO()):
