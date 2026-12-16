@@ -252,6 +252,10 @@ def host(cap, directory, journal):
         owner = row["processes"]["owner"]
         values.extend(("host", "owner_"+key, unit, owner[key], True)
                       for key, unit in (("rss_B", "B"), ("peak_B", "B"), ("cpu_us", "us")))
+        if "controller" in row["processes"]:
+            controller = row["processes"]["controller"]
+            values.extend(("host", "controller_"+key, unit, controller[key], True)
+                          for key, unit in (("rss_B", "B"), ("peak_B", "B"), ("cpu_us", "us"), ("threads", "count")))
         # The guard continues after role shutdown. Only original guard
         # evidence covers that suffix. Never extend a native seal to fit it.
         if event.at_us <= cap.sources["relay"].seal["through"]:

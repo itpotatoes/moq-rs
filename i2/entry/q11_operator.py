@@ -11,7 +11,7 @@ import tempfile
 from i1.common import now, require
 from i1.pins import REPO
 from i2 import cursor
-from . import authority, q11, readiness
+from . import authority, q11, readiness, supervisor
 
 
 @dataclass(frozen=True)
@@ -33,7 +33,8 @@ def invoke(job, action, row, grant):
     cmd = [sys.executable, "-B", str(REPO/"i2_run.py"), action, "--root", str(job.root),
            "--authorization", grant, "--inputs", job.inputs, "--target", f"row-{row}", "--attempt", "1"]
     return subprocess.run(cmd, cwd=REPO, check=False, stdin=subprocess.DEVNULL,
-                          env=dict(os.environ, PYTHONPYCACHEPREFIX=str(job.root/("cache-"+grant)))).returncode
+                          env=dict(os.environ, I2_CONTROLLER=supervisor.controller_token(),
+                                   PYTHONPYCACHEPREFIX=str(job.root/("cache-"+grant)))).returncode
 
 
 def chain(job, dispatch, checker, *, clock=now):
@@ -120,7 +121,8 @@ def rehearse(scratch, case):
            "-e", "inject=bind:error=EACCES", "-o", str(trace), sys.executable, "-B", "-m",
            "i2.tests.joined.q11_rehearsal", str(folder), case]
     result = subprocess.run(cmd, cwd=REPO, check=False,
-                            env=dict(os.environ, TMPDIR=str(folder), PYTHONPYCACHEPREFIX=str(folder/"cache")))
+                            env=dict(os.environ, I2_CONTROLLER=supervisor.controller_token(),
+                                     TMPDIR=str(folder), PYTHONPYCACHEPREFIX=str(folder/"cache")))
     require(not trace.read_bytes(), "attempted bind in rehearsal")
     return result.returncode
 

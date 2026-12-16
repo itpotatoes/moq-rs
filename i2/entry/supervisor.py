@@ -78,6 +78,21 @@ def identity(pid):
     return pid, int(fields[19])
 
 
+def controller_token():
+    """Set I2_CONTROLLER to this value on each directly dispatched child."""
+    return "%d:%d" % identity(os.getpid())
+
+
+def controller_pin():
+    """A standalone owner has no dispatching controller. Empty is invalid."""
+    token = os.environ.get("I2_CONTROLLER")
+    if token is None:
+        return None
+    parent = identity(os.getppid())
+    require(token == "%d:%d" % parent, "controller parent generation")
+    return parent
+
+
 @dataclass
 class Child:
     role: str
@@ -459,6 +474,7 @@ class Gauge:
         self.queue = 0
         self.names = {}
         self.owner = self.worker = None
+        self.controller = None
         self.setup_until = setup_until
         self.setup_peak_B = {}
         self.setup_samples = 0
@@ -529,6 +545,22 @@ class Gauge:
         return roster, processes, {role for _, role in names.values()}
 
     def read(self):
+        row = self._tree()
+        if self.controller is not None:
+            # A waiting parent cannot legitimately exit during a child scan.
+            # Sample it exactly once, outside the descendant teardown retries.
+            row["controller"] = self.controller
+            try:
+                reading = safety.process(self.controller[0])
+            except (OSError, KeyError, ValueError, IndexError) as exc:
+                row["loss"] = True
+                row["process_error"] = type(exc).__name__
+            else:
+                row["roster"]["controller"] = self.controller
+                row["processes"]["controller"] = reading
+        return row
+
+    def _tree(self):
         generations = {pid: born for pid, (born, _) in self.names.items()}
         if self.worker:
             generations[self.worker[0]] = self.worker[1]
@@ -597,7 +629,7 @@ def reap_all():
 
 
 def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge=None, vetoed=None, failure=None,
-          owner_id=None):
+          owner_id=None, controller=None):
     """Run in a fresh forked process. Never restarts the worker.
 
     Everything that can fail before supervision exists (the sample log and the
@@ -614,6 +646,7 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     inherited.clear(ports)
     gauge = gauge or Gauge(directory)
     gauge.owner = owner_id
+    gauge.controller = controller
     log = (directory/"guard.samples").open("xb")
     sys.stdout.flush()
     sys.stderr.flush()
@@ -720,6 +753,9 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     except (OSError, ValueError):
         clean = False
     observation = {}
+    if controller is not None:
+        observation["controller"] = controller
+        observation["controller_last"] = sampler.observed.get("controller") if sampler else None
     if isinstance(gauge, Gauge) and gauge.setup_until is not None:
         observation["setup"] = dict(peak_B=gauge.setup_peak_B, samples=gauge.setup_samples,
                                     before_us=gauge.setup_until)
@@ -751,6 +787,8 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
             journaled[f"p{data['pid']}"] = dict(pid=data["pid"], start=data["start"], cpu_us=data["cpu_us"],
                                                 peak_B=data["rss_B"])
     for name, r in observed.items():
+        if name == "controller":
+            continue
         if name not in ("guard", "owner"):
             spawned.setdefault(name, (r["pid"], r["start"]))
     if start is not None:
@@ -781,6 +819,7 @@ def run(directory, deadlines, work, *, owner=None, **kwargs):
     """Fork the guard from the caller and wait. Returns the guard's sealed end record."""
     sys.stdout.flush()
     sys.stderr.flush()
+    controller = controller_pin()
     decision.create(directory)
     owner_id = identity(os.getpid())
     pid = os.fork()
@@ -788,7 +827,7 @@ def run(directory, deadlines, work, *, owner=None, **kwargs):
         try:
             if owner is not None:
                 owner.server.close()
-            result = guard(directory, deadlines, work, owner_id=owner_id, **kwargs)
+            result = guard(directory, deadlines, work, controller=controller, owner_id=owner_id, **kwargs)
             os._exit(0 if result.clean else 3)
         except BaseException:
             traceback.print_exc()
@@ -802,4 +841,7 @@ def run(directory, deadlines, work, *, owner=None, **kwargs):
     _, raw = os.waitpid(pid, 0)
     code = os.waitstatus_to_exitcode(raw)
     end = load(directory/"guard.end") if (directory/"guard.end").exists() else None
+    if controller is not None:
+        require(identity(os.getppid()) == controller, "controller changed through reap")
+        require(end and end.get("controller") == list(controller), "controller seal")
     return code, end

@@ -173,11 +173,20 @@ class DispatchPin(unittest.TestCase):
                 self.assertFalse(fork.called, "forked before verifying parent")
 
     def test_through_wait(self):
+        (self.path/"guard.end").write_bytes(encode(dict(controller=list(s.identity(os.getppid())))))
         token = "%d:%d" % s.identity(os.getppid())
         with patch.dict(os.environ, I2_CONTROLLER=token), patch.object(os, "fork", return_value=123), \
                 patch.object(os, "waitpid", return_value=(123, 0)), \
                 patch.object(os, "getppid", side_effect=[os.getppid(), os.getpid()]):
             with self.assertRaisesRegex(ValueError, "controller"):
+                s.run(self.path, None, None, ports=())
+
+    def test_seal(self):
+        token = "%d:%d" % s.identity(os.getppid())
+        with patch.dict(os.environ, I2_CONTROLLER=token), patch.object(os, "fork", return_value=123), \
+                patch.object(os, "waitpid", return_value=(123, 0)):
+            (self.path/"guard.end").write_bytes(encode(dict(controller=[1, 0])))
+            with self.assertRaisesRegex(ValueError, "controller seal"):
                 s.run(self.path, None, None, ports=())
 
     def test_real_grid(self):

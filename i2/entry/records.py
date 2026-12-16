@@ -96,6 +96,7 @@ def complete(guard, samples, B):
         for s, row in samples:
             due, at, done = s.scheduled_us, integer(row["actual_us"]), integer(row["end_us"])
             require(tuple(row["owner"]) == tuple(guard["owner"]), "ledger owner pin")
+            require(tuple(row.get("controller", ())) == tuple(guard.get("controller", ())), "dispatcher pin")
             ok = (row["skipped"] == 0 and due <= at <= done < due+PERIOD and done <= end
                   and safety.safe(row))
             if ok:
@@ -103,6 +104,8 @@ def complete(guard, samples, B):
                     identity = r["pid"], r["start"]
                     ok &= seen.setdefault(name, identity) == identity
             require(s.valid is True and ok is True, "sample validity")
+        if guard.get("controller") is not None:
+            require(guard["controller_last"] == row["processes"]["controller"], "dispatcher tail")
         return True
     except BAD:
         return False

@@ -19,6 +19,7 @@ from i2 import cursor, integration, order, pins, plan, schema as c
 from i2.capture.integrate import Native
 from i2.entry import authority, deployment, freeze, ledger, q11, readiness, records, review, runner, witnesses
 from i2.entry.q11_operator import Job, chain
+from i2.entry.supervisor import controller_token
 from i2.replay import Inputs
 from i2.replay.evidence import path
 from i2.tests.entry.q11_media import media
@@ -153,8 +154,10 @@ def run(folder, case):
         prefix = [str(binary), "--ignored", "--exact", TESTS["i1_role"], "--",
                   "a" if row == 3 else "b", str(generation)]
         inert = replace(bound, command=lambda role: prefix, ports=(), material=lambda: os.memfd_create("joined-empty"))
+        controller = controller_token()
         pid = os.fork()
         if not pid:
+            os.environ["I2_CONTROLLER"] = controller
             try:
                 runner.media(args, identity, inert)
             except BaseException:
