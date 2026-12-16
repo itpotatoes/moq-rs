@@ -3,7 +3,7 @@ import os
 import shutil
 import signal
 import unittest
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from i1.launch import immutable, load
 from i2.capture.storage import Caps, LIMITS
@@ -85,10 +85,12 @@ class Settlement(test_readiness.Base):
 class FinalRecords(unittest.TestCase):
     B = test_records.Synthetic.B
 
-    def guard(self, target, name="v0/pad", orphans=()):
+    def guard(self, target, name="v0/pad", orphans=(), published=False):
         path = s.root()
         self.addCleanup(shutil.rmtree, path)
         self.path = path
+        if published:
+            immutable(path/"release.json", dict(at=self.B+18_500_000, id="a"*64))
         fill(path, target, name)
         # End a deterministic guard with no OS child or scheduled sampling.
         with patch.object(os, "setsid"), patch.object(signal, "signal"), \
@@ -98,8 +100,10 @@ class FinalRecords(unittest.TestCase):
                 patch.object(supervisor, "resources", return_value={}), patch.object(supervisor, "exits", return_value=({}, {})), \
                 patch.object(supervisor.safety, "Sampler") as sampler:
             libc.return_value.prctl.return_value = 0
-            sampler.return_value.failed.is_set.return_value = True
-            return supervisor.guard(path, timeline.deadlines(s.LIFE, self.B), None, ports=(), clock=s.Clock(self.B-1))
+            end = self.B + (21_000_000 if published else 100_000)
+            type(sampler.return_value).last = PropertyMock(side_effect=[end-100_000, end])
+            times = iter((self.B-1, self.B, end, end+1))
+            return supervisor.guard(path, timeline.deadlines(s.LIFE, self.B), None, ports=(), clock=lambda: next(times))
 
     def test_guard_end(self):
         with self.assertRaisesRegex(ValueError, "retained attempt cap"):
@@ -111,6 +115,12 @@ class FinalRecords(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "retained category cap"):
             self.guard(LIMITS["guard"]-1, "guard.pad")
         self.assertFalse((self.path/"guard.end").exists())
+
+    def test_guard_media(self):
+        with self.assertRaisesRegex(ValueError, "retained attempt cap"):
+            self.guard(Caps().media-1, published=True)
+        self.assertFalse((self.path/"guard.end").exists())
+        self.assertEqual(series.size(self.path), Caps().media-1)
 
     def test_guard_large(self):
         with self.assertRaisesRegex(ValueError, "retained attempt cap"):
@@ -137,6 +147,15 @@ class FinalRecords(unittest.TestCase):
         self.facts(path, tmp, attempt, 1)
         self.assertFalse((path/records.FACTS).exists())
         self.assertEqual(series.size(path), Caps().media-1)
+
+    def test_facts_setup(self):
+        attempt, tmp, path = test_records.Synthetic.make(self)
+        fill(path, Caps().setup-1)
+        with self.assertRaisesRegex(records.ExportGap, "retained attempt cap") as raised:
+            records.write(attempt, path, tmp, facts=EntryFacts("no", reaped=True))
+        self.assertEqual(raised.exception.entry, "no")
+        self.assertFalse((path/records.FACTS).exists())
+        self.assertEqual(series.size(path), Caps().setup-1)
 
     def test_facts_before_derivatives(self):
         attempt, tmp, path = test_records.Synthetic.make(self)

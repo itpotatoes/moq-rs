@@ -48,6 +48,13 @@ class Recovery(test_readiness.Base):
         self.assertEqual(runner.remaining(self.ladder, readiness.ROWS[5], 1).suites, 6)
         self.check(0, ("wait", (5, 1)))
 
+    def test_preflight(self):
+        with self.assertRaisesRegex(ValueError, "unbound buffer"):
+            self.b.suite(5, platform=lambda: [])
+        self.assertNotIn(5, self.ladder.state()["starts"])
+        self.assertEqual(self.ladder.state()["next"], ("start", 5, 1))
+        self.assertEqual(runner.remaining(self.ladder, self.spec, 1), self.initial)
+
     def test_failed_before_mkdir(self):
         with patch.object(suite, "reserve", side_effect=OSError("before mkdir")):
             self.b.suite(5)
@@ -68,6 +75,7 @@ class Recovery(test_readiness.Base):
             self.b.suite(5)
         self.assertEqual(list((self.profile/"1").iterdir()), [])
         self.assertEqual(self.ladder.state()["starts"][5], [1])
+        self.assertEqual(runner.remaining(self.ladder, readiness.ROWS[5], 1).suites, 5)
         self.check(1, ("wait", (5, 1)))
 
     def test_after_sync(self):
@@ -96,6 +104,13 @@ class Recovery(test_readiness.Base):
             self.b.suite(5)
         self.assertTrue((self.profile/"1"/"observed").is_file())
         self.check(1, ("wait", (5, 1)))
+
+    def test_passed_result(self):
+        self.b.suite(5)
+        report = self.ladder.state()
+        self.assertEqual((report["starts"][5], report["next"]), ([1], ("handoff", 5)))
+        # The unused retry expires on pass. Four suites remain for rows 7 and 8.
+        self.assertEqual(runner.remaining(self.ladder, readiness.ROWS[5], 1).suites, 4)
 
     def test_second_mkdir(self):
         self.b.suite(5, fault="light")
