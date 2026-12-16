@@ -359,7 +359,12 @@ def descendants(root, *, generations=None):
             finally:
                 os.close(fd)
         for k in sorted(kids):
-            fields = Path(f"/proc/{k}/stat").read_text().rsplit(")", 1)[1].split()
+            try:
+                fields = Path(f"/proc/{k}/stat").read_text().rsplit(")", 1)[1].split()
+            except FileNotFoundError:
+                if exited(k):
+                    continue
+                raise
             if fields[0] != "Z":
                 if generations is not None:
                     start = int(fields[19])
@@ -488,15 +493,20 @@ class Gauge:
                 self.setup_peak_B[role] = max(self.setup_peak_B.get(role, 0), size)
         return total
 
-    def snapshot(self, generations):
+    def snapshot(self, generations, supervisors):
         """Bind RSS, CPU and high water to the same scan and role generation."""
         me = os.getpid()
         require(self.owner and self.owner[0] == os.getppid(), "ledger owner")
+        roster = {"owner": self.owner, "guard": identity(me)}
+        processes = {name: safety.process(pid) for name, (pid, _) in roster.items()}
+        # Keep independently verified supervisor readings even if the child
+        # scan fails. They must never be accepted as a complete aggregate.
+        for name, r in processes.items():
+            require((r["pid"], r["start"]) == roster[name], "supervisor generation")
+            supervisors[name] = r
         children = descendants(me, generations=generations)
         for pid in generations.keys() - set(children):
             require(exited(pid), "missing live child")
-        roster = {"owner": self.owner, "guard": identity(me)}
-        processes = {name: safety.process(pid) for name, (pid, _) in roster.items()}
         names = {}
         for pid in children:
             born = generations[pid]
@@ -511,11 +521,10 @@ class Gauge:
                 raise
             require(role is not None, "unknown role")
             require(pid not in self.names or self.names[pid] == (born, role), "role changed")
+            require((reading["pid"], reading["start"]) == (pid, born), "sample generation")
             names[pid] = born, role
             roster[f"p{pid}"] = pid, born
             processes[f"p{pid}"] = reading
-        for name, r in processes.items():
-            require((r["pid"], r["start"]) == roster[name], "sample generation")
         self.names = names
         return roster, processes, {role for _, role in names.values()}
 
@@ -523,15 +532,17 @@ class Gauge:
         generations = {pid: born for pid, (born, _) in self.names.items()}
         if self.worker:
             generations[self.worker[0]] = self.worker[1]
-        # Retry the whole tree once, including the owner and any process seen
-        # before a thread exited. Both reads share the original 100 ms bin.
-        for attempt in range(2):
+        # Retry once, with one extra census for disappearing procfs entries
+        # during concurrent teardown. All reads share the original 100 ms bin.
+        for attempt in range(3):
+            supervisors = {}
             try:
-                roster, processes, alive = self.snapshot(generations)
+                roster, processes, alive = self.snapshot(generations, supervisors)
                 break
             except (OSError, KeyError, ValueError, IndexError) as exc:
-                if attempt:
-                    return dict(owner=self.owner, processes={}, roster={}, loss=True,
+                if attempt and (attempt == 2 or not isinstance(exc, FileNotFoundError)):
+                    pins = {name: (r["pid"], r["start"]) for name, r in supervisors.items()}
+                    return dict(owner=self.owner, processes=supervisors, roster=pins, loss=True,
                                 process_error=type(exc).__name__)
                 time.sleep(.010)  # allow teardown to finish within the same bin
         live = len(self.names)

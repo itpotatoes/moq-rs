@@ -99,7 +99,9 @@ class Aggregate(unittest.TestCase):
     def test_changed_owner(self):
         self.sizes[OWNER] = MIB
         self.gauge.owner = OWNER, OWNER+1
-        self.assertFalse(safety.safe(self.gauge.read()), "accepted a different owner generation")
+        row = self.gauge.read()
+        self.assertFalse(safety.safe(row), "accepted a different owner generation")
+        self.assertEqual(row.get("process_error"), "ValueError", "owner generation not checked during scan")
 
     def test_parent_lost(self):
         self.sizes[OWNER] = MIB
@@ -361,10 +363,11 @@ class RealProcesses(unittest.TestCase):
                 children[path].terminate()
                 children[path].wait(timeout=2)
             return original(path, *args, **kw)
-        with patch.object(Path, "read_text", race):
+        with patch.object(Path, "read_text", race), patch.object(s, "descendants", wraps=s.descendants) as scan:
             row = self.gauge.read()
         self.assertTrue(all(c.returncode is not None for c in children.values()))
         self.assertTrue(safety.safe(row), "reaped children lost the census twice")
+        self.assertEqual(scan.call_count, 1, "confirmed census exit forced a rescan")
 
     def test_vanished_task_file(self):
         # Two different task files can vanish as a role tears down.
