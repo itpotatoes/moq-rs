@@ -133,3 +133,27 @@ class Recovery(test_readiness.Base):
             self.ladder.state()
         with self.assertRaisesRegex(ValueError, "suite directories"):
             runner.remaining(self.ladder, self.spec, 2)
+
+    def test_unsigned_intent_only(self):
+        with patch.object(suite, "reserve", side_effect=OSError("before mkdir")):
+            self.b.suite(5)
+        rows = self.ladder.records()
+        rows[-1].update(signed="d"*64, safe=True)
+        with self.assertRaisesRegex(ValueError, "suite record"):
+            readiness.decide(rows, False)
+
+    def test_non_directory(self):
+        with patch.object(suite, "sync", side_effect=OSError("sync")):
+            self.b.suite(5)
+        (self.profile/"1").rename(self.profile/"lost")
+        (self.profile/"1").touch()
+        with self.assertRaisesRegex(ValueError, "suite directories"):
+            self.ladder.state()
+
+    def test_alias(self):
+        with patch.object(suite, "sync", side_effect=OSError("sync")):
+            self.b.suite(5)
+        (self.profile/"1").rename(self.profile/"lost")
+        (self.profile/"1").symlink_to("lost", target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "suite directories"):
+            self.ladder.state()
