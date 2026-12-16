@@ -6,15 +6,15 @@ from i1.common import now, require
 from . import authority, readiness
 from .q11 import remaining
 
-SEQUENCE = """Prospective steps only. Each grant and command is separate.
-1. Confirm rows 1 and 2 passed, host exclusive, no veto, all reviewers present.
-2. Obtain student A decision. Record A grant. Operator starts readiness_row row-3 try 1 once.
-3. Read durable begin.at. Reconcile settlement. Record a separate A review grant.
-4. Operator requests readiness_review row-3 try 1. Run q11 and independently inspect raw references.
-5. Only after an actual pass, ask the student for a fresh B decision. Silence or delay means stop.
-6. Only after explicit yes, record a unique B grant. Recheck clocks, host, capacity, ports and veto.
-7. Operator starts readiness_row row-4 try 1 once. Reconcile B settlement and obtain separate B review.
-On any failure or veto stop and preserve the whole series. See i2/entry/Q11.md."""
+SEQUENCE = """RECORD 11. Print only. B is conditional on an actual A pass.
+1. Require reviewed RSS repair and candidate, rows 1 and 2 passed, host exclusive, student watching with live go-ahead.
+2. Record three advance grants with individual review digests and windows for A start, A review and B start.
+3. Recheck veto before every spend. Start readiness_row row-3 try 1 once. Read durable begin.at.
+4. Require readiness_review row-3 try 1 pass, then pinned q11 PASS and fresh next ("start", 4, 1).
+5. Only within both Q11 clocks and with no veto, start readiness_row row-4 try 1 once.
+6. Verify B settlement within 120 s. Obtain B review separately.
+7. Any HOLD, veto or missed window stops. Preserve evidence. Never retry, shorten review or extend time.
+See i2/entry/Q11.md for the conditional operator command."""
 
 
 def countdown(root, pre, post, margin, clock=now):
