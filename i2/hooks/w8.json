@@ -57679,7 +57679,7 @@
    "reason": "reverse branch comparison {\"open_before_prefix\", \"cancel_v1\"} <= signals.keys()",
    "occurrence": 0,
    "matches": 1,
-   "line": 148,
+   "line": 149,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_barriers",
@@ -57711,12 +57711,1612 @@
    "reason": "reverse cancel order comparison signals[\"open_before_prefix\"].seq < signals[\"cancel_v1\"].seq",
    "occurrence": 0,
    "matches": 1,
-   "line": 149,
+   "line": 150,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_barriers",
      "i2/tests/entry/test_attestations.py:122",
      "ordered barrier evidence rejected: cancel order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_certification",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_read_after_release",
+    "input_or_action": "Issue references without checking the actual read",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "partial_read(cap, signals[\"visible\"], signals[\"partial\"])",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_read_after_release",
+   "reason": "Issue references without checking the actual read",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 148,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_read_after_release",
+     "i2/tests/entry/test_barrier_evidence.py:122",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_writer",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Select a different source offer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "if j.work.logical == key",
+   "after": "if j.work.logical != key",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Select a different source offer",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 162,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_stream",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Select the wrong physical upload",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "if work == job.work",
+   "after": "if work != job.work",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Select the wrong physical upload",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 163,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_connection",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Use a viewer link for ingress",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "in cap.links[\"relay\", 0]:",
+   "after": "in cap.links[\"relay\", 1]:",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Use a viewer link for ingress",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 165,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: ('relay', 1)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_reader",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Join another stream to the callbacks",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "if x.get(\"stream\") == stream:",
+   "after": "if x.get(\"stream\") != stream:",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Join another stream to the callbacks",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 166,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_header",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Lose the declared body offset",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "(hseq, hat, header), = rows[\"header\"]",
+   "after": "(hseq, hat, header), = rows[\"header\"][:0]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Lose the declared body offset",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 168,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visible",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Lose native visibility",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "(vseq, vat, shown), = rows[\"visible\"]",
+   "after": "(vseq, vat, shown), = rows[\"visible\"][:0]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Lose native visibility",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 169,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_payload",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reverse first payload presence",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "require(rows[\"payload\"], \"missing barrier payload\")",
+   "after": "require(not rows[\"payload\"], \"missing barrier payload\")",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reverse first payload presence",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 170,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: missing barrier payload"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_first_payload",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Skip the first payload event",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "pseq, pat, payload = rows[\"payload\"][0]",
+   "after": "pseq, pat, payload = rows[\"payload\"][1]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Skip the first payload event",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 171,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier read order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_declared_object",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Disconnect the header from visibility",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "header[\"object\"] == shown[\"object\"]",
+   "after": "header[\"object\"] != shown[\"object\"]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Disconnect the header from visibility",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 172,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier object"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visible_object",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Disconnect visibility from the parsed object",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "shown[\"object\"] == payload[\"object\"]",
+   "after": "shown[\"object\"] != payload[\"object\"]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Disconnect visibility from the parsed object",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 172,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier object"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visual_zero",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Use a nonzero object on a one-object visual",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "payload[\"object\"] == 0",
+   "after": "payload[\"object\"] != 0",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Use a nonzero object on a one-object visual",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 172,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier object"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_size",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_writer_length",
+    "input_or_action": "Ignore a mismatched source length",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "header[\"length\"] == job.size",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_writer_length",
+   "reason": "Ignore a mismatched source length",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 173,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_writer_length",
+     "i2/tests/entry/test_barrier_evidence.py:152",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visible_ref",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Confuse dispatch and native visibility ordinals",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "cap.native_ref[ref(visible)].seq",
+   "after": "visible.seq",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Confuse dispatch and native visibility ordinals",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 174,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_partial_ref",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Confuse dispatch and native partial ordinals",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "cap.native_ref[ref(partial)].seq",
+   "after": "partial.seq",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Confuse dispatch and native partial ordinals",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 175,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_header_seq",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reverse header and visibility callback order",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "hseq < first",
+   "after": "hseq > first",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reverse header and visibility callback order",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 176,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visible_seq",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reverse visibility callback and native event",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "first < vseq",
+   "after": "first > vseq",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reverse visibility callback and native event",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 176,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_shown_seq",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Allow the partial callback before reader visibility",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "vseq < signal",
+   "after": "vseq > signal",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Allow the partial callback before reader visibility",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 176,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_payload_seq",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Expect payload emission before the callback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "signal < pseq",
+   "after": "signal > pseq",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Expect payload emission before the callback",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 176,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_header_clock",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reverse header and visibility times",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "hat <= visible.at_us",
+   "after": "hat > visible.at_us",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reverse header and visibility times",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 177,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_visible_clock",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reject equal visibility timestamps",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "visible.at_us <= vat",
+   "after": "visible.at_us < vat",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reject equal visibility timestamps",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 177,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_shown_clock",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reverse visibility and partial times",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "vat <= partial.at_us",
+   "after": "vat > partial.at_us",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reverse visibility and partial times",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 177,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_payload_clock",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Misdate payload emission before the callback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "partial.at_us <= pat",
+   "after": "partial.at_us > pat",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Misdate payload emission before the callback",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 177,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier callback order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_body_start",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Count framing as application bytes",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "integer(header[\"body_start\"], 1)",
+   "after": "0",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Count framing as application bytes",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 178,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier read order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_raw_action",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Choose a non-read span",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "if r[\"action\"] == \"read\" and r[\"cursor\"]",
+   "after": "if r[\"action\"] != \"read\" and r[\"cursor\"]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Choose a non-read span",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 180,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_raw_begin",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reject a body starting at the next raw read",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "r[\"cursor\"] <= start",
+   "after": "r[\"cursor\"] < start",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reject a body starting at the next raw read",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 180,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: not enough values to unpack (expected 1, got 0)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_raw_end",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Count a span ending on the header boundary",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "start < r[\"cursor\"]+r[\"length\"]",
+   "after": "start <= r[\"cursor\"]+r[\"length\"]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Count a span ending on the header boundary",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 180,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: too many values to unpack (expected 1, got 2)"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_raw_seq",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_same_time_wrong_order",
+    "input_or_action": "Allow a later read on a clock tie",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "require(seq < signal and",
+   "after": "require(True and",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_same_time_wrong_order",
+   "reason": "Allow a later read on a clock tie",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 181,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_same_time_wrong_order",
+     "i2/tests/entry/test_barrier_evidence.py:127",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_read_return",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Disconnect the raw read-return clock",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "read[\"actual\"] == payload[\"read\"]",
+   "after": "read[\"actual\"] != payload[\"read\"]",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Disconnect the raw read-return clock",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 181,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier read order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_read_emission",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Reject a read recorded at return",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "payload[\"read\"] <= at",
+   "after": "payload[\"read\"] < at",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Reject a read recorded at return",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 181,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier read order"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_read_clock",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_read_clock",
+    "input_or_action": "Allow a read stamp after release",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "<= at <= partial.at_us, \"barrier read order\"",
+   "after": "<= at, \"barrier read order\"",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_read_clock",
+   "reason": "Allow a read stamp after release",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 181,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_read_clock",
+     "i2/tests/entry/test_barrier_evidence.py:132",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_offset",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+    "input_or_action": "Drop the cursor on a split header",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "count = read[\"cursor\"]+read[\"length\"]-start",
+   "after": "count = read[\"length\"]-start",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+   "reason": "Drop the cursor on a split header",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 183,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
+     "i2/tests/entry/test_barrier_evidence.py:118",
+     "valid sealed B read refused: barrier partial bytes"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_positive",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_header_only",
+    "input_or_action": "Accept only the 32-byte application header",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "32 < count < job.size",
+   "after": "32 <= count < job.size",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_header_only",
+   "reason": "Accept only the 32-byte application header",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 184,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_header_only",
+     "i2/tests/entry/test_barrier_evidence.py:137",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_strict",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_full",
+    "input_or_action": "Accept a full payload as partial",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "32 < count < job.size",
+   "after": "32 < count <= job.size",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_full",
+   "reason": "Accept a full payload as partial",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 184,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_full",
+     "i2/tests/entry/test_barrier_evidence.py:142",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_exact",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_byte_disagreement",
+    "input_or_action": "Ignore unaccounted bytes on the first span",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "payload[\"bytes\"] == count",
+   "after": "payload[\"bytes\"] <= count",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_byte_disagreement",
+   "reason": "Ignore unaccounted bytes on the first span",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 184,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_byte_disagreement",
+     "i2/tests/entry/test_barrier_evidence.py:147",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_pin",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Omit the barrier document from the review inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": ", \"release.json\", \"barrier.json\",",
+   "after": ", \"release.json\",",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Omit the barrier document from the review inventory",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 405,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier endpoint binding"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_scope",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+    "input_or_action": "Skip B endpoint reconstruction",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "if attempt.slot.fixture is c.Fixture.LIFE_B:",
+   "after": "if attempt.slot.fixture is not c.Fixture.LIFE_B:",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+   "reason": "Skip B endpoint reconstruction",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 420,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+     "i2/tests/entry/test_barrier_evidence.py:201",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_launcher",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Skip the sealed launcher journal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "records.launcher_rows(path/\"launcher\", attempt.run, \"launcher\", rows.append)",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Skip the sealed launcher journal",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 422,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier owners"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_inode",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Omit the inherited endpoints",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "if \"barrier_inode\" in fields:",
+   "after": "if False:",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Omit the inherited endpoints",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 424,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier owners"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_spawn",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+    "input_or_action": "Accept an inode from a non-spawn event",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "(kind, scope) == (\"spawn\", \"launcher\")",
+   "after": "scope == \"launcher\"",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+   "reason": "Accept an inode from a non-spawn event",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 426,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+     "i2/tests/entry/test_barrier_evidence.py:212",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_origin",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+    "input_or_action": "Accept a foreign spawn scope",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "(kind, scope) == (\"spawn\", \"launcher\")",
+   "after": "kind == \"spawn\"",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+   "reason": "Accept a foreign spawn scope",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 426,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_non_spawn",
+     "i2/tests/entry/test_barrier_evidence.py:212",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_duplicate",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+    "input_or_action": "Collapse duplicate launcher ownership",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "and role not in owners",
+   "after": "and True",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+   "reason": "Collapse duplicate launcher ownership",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 426,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+     "i2/tests/entry/test_barrier_evidence.py:220",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_positive_inode",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+    "input_or_action": "Accept an invalid zero socket inode",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "integer(fields[\"barrier_inode\"], 1)",
+   "after": "integer(fields[\"barrier_inode\"], 0)",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+   "reason": "Accept an invalid zero socket inode",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 427,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+     "i2/tests/entry/test_barrier_evidence.py:220",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_owners",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+    "input_or_action": "Accept a viewer endpoint",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "set(owners) == {\"shared\", \"relay\"}",
+   "after": "set(owners) >= {\"shared\", \"relay\"}",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+   "reason": "Accept a viewer endpoint",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 428,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+     "i2/tests/entry/test_barrier_evidence.py:220",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_distinct",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+    "input_or_action": "Accept the same endpoint for both owners",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "owners[\"shared\"] != owners[\"relay\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+   "reason": "Accept the same endpoint for both owners",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 428,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_unbound",
+     "i2/tests/entry/test_barrier_evidence.py:220",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_version",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Reconstruct a different barrier version",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "dict(version=\"mv.i2.barrier.1\", run=attempt.run",
+   "after": "dict(version=\"mv.i2.barrier.2\", run=attempt.run",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Reconstruct a different barrier version",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 429,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier endpoint binding"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_run",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Lose the launcher run binding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "run=attempt.run, slot=attempt.slot.stable_id, owners=owners",
+   "after": "run=\"0\"*16, slot=attempt.slot.stable_id, owners=owners",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Lose the launcher run binding",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 429,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier endpoint binding"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_slot",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+    "input_or_action": "Lose the B slot binding",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "slot=attempt.slot.stable_id, owners=owners",
+   "after": "slot=\"0\"*64, owners=owners",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+   "reason": "Lose the B slot binding",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 429,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_pinned",
+     "i2/tests/entry/test_barrier_evidence.py:195",
+     "matching sealed B endpoints refused: barrier endpoint binding"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_role_map",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+    "input_or_action": "Transpose the two inherited descriptors",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "slot=attempt.slot.stable_id, owners=owners",
+   "after": "slot=attempt.slot.stable_id, owners=dict(shared=owners[\"relay\"], relay=owners[\"shared\"])",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+   "reason": "Transpose the two inherited descriptors",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 429,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_substitution",
+     "i2/tests/entry/test_barrier_evidence.py:201",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8close_b01_binding",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Endpoints.test_missing",
+    "input_or_action": "Skip the canonical endpoint digest comparison",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/review.py",
+   "before": "pins.get(\"barrier.json\") == digest(encode(expected))",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Endpoints.test_missing",
+   "reason": "Skip the canonical endpoint digest comparison",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 430,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Endpoints.test_missing",
+     "i2/tests/entry/test_barrier_evidence.py:206",
+     "ValueError not raised"
     ]
    ]
   },
@@ -57903,7 +59503,7 @@
    "reason": "reverse host sample comparison event.record == sample",
    "occurrence": 0,
    "matches": 1,
-   "line": 212,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -57935,7 +59535,7 @@
    "reason": "reverse host sample comparison event.at_us == row[\"actual_us\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 212,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -57967,7 +59567,7 @@
    "reason": "invert host sample predicate sample.valid",
    "occurrence": 0,
    "matches": 1,
-   "line": 212,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -57999,7 +59599,7 @@
    "reason": "reverse branch comparison event.at_us <= cap.sources[\"relay\"].seal[\"through\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 217,
+   "line": 251,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -58031,7 +59631,7 @@
    "reason": "reverse host address comparison addr == cap.put(\"relay\", event.seq, event.at_us, row, producer=\"W4\")",
    "occurrence": 0,
    "matches": 1,
-   "line": 221,
+   "line": 255,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -58063,7 +59663,7 @@
    "reason": "alter cap.native_ref[addr] = ref(event)",
    "occurrence": 0,
    "matches": 1,
-   "line": 222,
+   "line": 256,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -58095,7 +59695,7 @@
    "reason": "alter result.extend(readings)",
    "occurrence": 0,
    "matches": 1,
-   "line": 223,
+   "line": 257,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -58415,7 +60015,7 @@
    "reason": "reverse meter roster comparison cap.links.keys() == peers.keys()",
    "occurrence": 0,
    "matches": 1,
-   "line": 157,
+   "line": 191,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58447,7 +60047,7 @@
    "reason": "reverse meter roster comparison peers.keys() == cap.lifecycle.keys()",
    "occurrence": 0,
    "matches": 1,
-   "line": 157,
+   "line": 191,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58479,7 +60079,7 @@
    "reason": "alter == \"final\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 163,
+   "line": 197,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58511,7 +60111,7 @@
    "reason": "alter == \"socket_counts\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 163,
+   "line": 197,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58543,7 +60143,7 @@
    "reason": "reverse terminal clock comparison closed[\"closed\"] is True",
    "occurrence": 0,
    "matches": 1,
-   "line": 167,
+   "line": 201,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58575,7 +60175,7 @@
    "reason": "reverse terminal clock comparison inventory[\"clock\"] == \"CLOCK_MONOTONIC\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 167,
+   "line": 201,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58607,7 +60207,7 @@
    "reason": "invert acceptance predicate items",
    "occurrence": 0,
    "matches": 1,
-   "line": 174,
+   "line": 208,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58639,7 +60239,7 @@
    "reason": "invert acceptance predicate by[keys[-1] if name in (\"child_joins\", \"producer_close\") else keys[0]]",
    "occurrence": 0,
    "matches": 1,
-   "line": 174,
+   "line": 208,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58671,7 +60271,7 @@
    "reason": "alter and n == 1",
    "occurrence": 0,
    "matches": 1,
-   "line": 182,
+   "line": 216,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58703,7 +60303,7 @@
    "reason": "alter is not None",
    "occurrence": 0,
    "matches": 1,
-   "line": 182,
+   "line": 216,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58735,7 +60335,7 @@
    "reason": "invert branch predicate proxied",
    "occurrence": 0,
    "matches": 1,
-   "line": 183,
+   "line": 217,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58767,7 +60367,7 @@
    "reason": "invert proxy closure predicate isinstance(event.record, c.Sample)",
    "occurrence": 0,
    "matches": 1,
-   "line": 185,
+   "line": 219,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58799,7 +60399,7 @@
    "reason": "reverse proxy closure comparison event.record.series == \"resource\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 185,
+   "line": 219,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58831,7 +60431,7 @@
    "reason": "invert proxy closure predicate event.record.valid",
    "occurrence": 0,
    "matches": 1,
-   "line": 186,
+   "line": 220,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58863,7 +60463,7 @@
    "reason": "invert proxy closure predicate not link.trace.pending",
    "occurrence": 0,
    "matches": 1,
-   "line": 186,
+   "line": 220,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58895,7 +60495,7 @@
    "reason": "alter == \"birth\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 193,
+   "line": 227,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58927,7 +60527,7 @@
    "reason": "alter if x[\"add\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 194,
+   "line": 228,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58959,7 +60559,7 @@
    "reason": "alter not any",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 229,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -58991,7 +60591,7 @@
    "reason": "require a reset for an otherwise normal close",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 229,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59023,7 +60623,7 @@
    "reason": "require an aborted receiver for an otherwise normal close",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 229,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59055,7 +60655,7 @@
    "reason": "alter if role ==",
    "occurrence": 0,
    "matches": 1,
-   "line": 197,
+   "line": 231,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59087,7 +60687,7 @@
    "reason": "invert branch predicate normal",
    "occurrence": 0,
    "matches": 1,
-   "line": 199,
+   "line": 233,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59119,7 +60719,7 @@
    "reason": "invert branch predicate not cap.issues",
    "occurrence": 0,
    "matches": 1,
-   "line": 199,
+   "line": 233,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59151,7 +60751,7 @@
    "reason": "alter cap.cert[\"normal_close\"].update(cap.cert[\"terminal_fence\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 200,
+   "line": 234,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
