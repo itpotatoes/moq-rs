@@ -127,7 +127,9 @@ class Aggregate(unittest.TestCase):
     def test_changed_role_generation(self):
         self.sizes[OWNER] = MIB
         self.read.side_effect = lambda pid: dict(self.one(pid), start=pid+(pid == 105))
-        self.assertFalse(safety.safe(self.gauge.read()), "role generation changed inside a bin")
+        row = self.gauge.read()
+        self.assertFalse(safety.safe(row), "role generation changed inside a bin")
+        self.assertEqual(row.get("process_error"), "ValueError", "changed PID not rejected during scan")
 
     def test_owner_not_reaped(self):
         observed = {"owner": self.one(OWNER), "guard": self.one(GUARD), "p102": self.one(LAUNCHER)}
@@ -158,6 +160,22 @@ class Aggregate(unittest.TestCase):
         for name in ("roster", "processes"):
             del row[name]["guard"]
         self.assertFalse(safety.safe(row), "owner alone substituted for guard")
+
+    def test_bad_read_evidence(self):
+        self.sizes[OWNER] = MIB
+        self.read.side_effect = IndexError("truncated stat")
+        row = self.gauge.read()
+        self.assertEqual((row.get("loss"), row.get("process_error"), row["processes"]),
+                         (True, "IndexError", {}), "failed read must leave an invalid bin")
+
+    def test_owner_usage(self):
+        self.sizes[OWNER] = MIB
+        row = self.gauge.read()
+        for key in ("cpu_us", "peak_B", "rss_B"):
+            owner = row["processes"]["owner"].copy()
+            del owner[key]
+            self.assertFalse(safety.safe(dict(row, processes=dict(row["processes"], owner=owner))),
+                             "incomplete owner resource evidence")
 
     def test_host(self):
         end = dict(B=100, end=100+safety.PERIOD, owner=[2, 1])
@@ -216,12 +234,18 @@ class RealProcesses(unittest.TestCase):
         self.assertFalse(s.exited(os.getpid()), "live PID treated as exited")
 
     def test_descriptor(self):
-        for data in (b"", b"role\0--i2\0relay\0--i2\0v2\0", b"role\0--i2\0helper\0"):
+        for data in (b"role\0--i2\0relay\0--i2\0v2\0", b"role\0--i2\0helper\0", b""):
             with patch.object(Path, "read_bytes", return_value=data):
                 with self.assertRaises(ValueError):
                     s.role_of(123)
         with patch.object(Path, "read_bytes", return_value=b"role\0--i2\0v1\0"):
             self.assertEqual(s.role_of(123), "v1")
+        with patch.object(Path, "read_bytes", return_value=b"openssl\0req\0"):
+            try:
+                helper = s.role_of(123)
+            except ValueError:
+                helper = None
+            self.assertEqual(helper, "helper", "known helper not resolved")
         with patch.object(Path, "read_bytes", side_effect=PermissionError()):
             with self.assertRaises(PermissionError):
                 s.role_of(123)
