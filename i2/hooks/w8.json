@@ -100595,7 +100595,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count down outside the handoff",
-   "line": 30,
+   "line": 13,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -100614,6 +100614,1414 @@
      "i2.tests.entry.test_q11.Series.test_dry",
      "i2/tests/entry/test_q11.py:232",
      "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_inputs",
+   "path": "i2/entry/q11_operator.py",
+   "before": "led.inputs == job.inputs",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_series",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a different ladder candidate",
+   "line": 50,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_series",
+    "input_or_action": "ignore a different ladder candidate",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_series",
+     "i2/tests/entry/test_q11_operator.py:112",
+     "'candidate' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_ladder",
+   "path": "i2/entry/q11_operator.py",
+   "before": "led.next() == expected",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept any next state",
+   "line": 51,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+    "input_or_action": "accept any next state",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_order",
+     "i2/tests/entry/test_q11_operator.py:125",
+     "'ladder' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_initial",
+   "path": "i2/entry/q11_operator.py",
+   "before": "state((\"start\", 3, 1))",
+   "after": "None",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip initial eligibility",
+   "line": 71,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+    "input_or_action": "skip initial eligibility",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_order",
+     "i2/tests/entry/test_q11_operator.py:125",
+     "'ladder' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_a_result",
+   "path": "i2/entry/q11_operator.py",
+   "before": "state((\"review\", 3)).begin_of",
+   "after": "ladder.ledger().begin_of",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip A settlement eligibility",
+   "line": 77,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+    "input_or_action": "skip A settlement eligibility",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_order",
+     "i2/tests/entry/test_q11_operator.py:125",
+     "'ladder' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_a_review",
+   "path": "i2/entry/q11_operator.py",
+   "before": "state((\"start\", 4, 1)).reviews",
+   "after": "ladder.ledger().reviews",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore the ladder immediately after review",
+   "line": 81,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+    "input_or_action": "ignore the ladder immediately after review",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_order",
+     "i2/tests/entry/test_q11_operator.py:127",
+     "True != False"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_b_ready",
+   "path": "i2/entry/q11_operator.py",
+   "before": "current = state((\"start\", 4, 1))",
+   "after": "current = ladder.ledger()",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_after_check",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the final B eligibility test",
+   "line": 93,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_after_check",
+    "input_or_action": "skip the final B eligibility test",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_after_check",
+     "i2/tests/entry/test_q11_operator.py:166",
+     "'ladder' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_b_result",
+   "path": "i2/entry/q11_operator.py",
+   "before": "led = state((\"review\", 4))",
+   "after": "led = ladder.ledger()",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore the B result state",
+   "line": 97,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_order",
+    "input_or_action": "ignore the B result state",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_order",
+     "i2/tests/entry/test_q11_operator.py:125",
+     "'ladder' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_renew",
+   "path": "i2/entry/q11_operator.py",
+   "before": "            verify(step)",
+   "after": "            pass",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_sequence",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit grant reverification before dispatch",
+   "line": 62,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_sequence",
+    "input_or_action": "omit grant reverification before dispatch",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_sequence",
+     "i2/tests/entry/test_q11_operator.py:92",
+     "Lists differ: ['a', 'r', 'b'] != ['a', 'r', 'b', 'a', 'r', 'b']"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_timeout",
+   "path": "i2/entry/q11_operator.py",
+   "before": "q11.remaining(begin, clock())",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore the clock before B",
+   "line": 64,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
+    "input_or_action": "ignore the clock before B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_timeout",
+     "i2/tests/entry/test_q11_operator.py:173",
+     "'deadline' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_veto",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not authority.vetoes(root)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 2,
+   "reason": "ignore a veto before a spend",
+   "line": 65,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+    "input_or_action": "ignore a veto before a spend",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+     "i2/tests/entry/test_q11_operator.py:118",
+     "'veto' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_rc",
+   "path": "i2/entry/q11_operator.py",
+   "before": "rc == 0",
+   "after": "rc <= 1",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_refusal",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "continue after dispatch interruption",
+   "line": 69,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_refusal",
+    "input_or_action": "continue after dispatch interruption",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_refusal",
+     "i2/tests/entry/test_q11_operator.py:133",
+     "'dispatch' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_cursor",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not cursor.Cursor(identity).status().used",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_series",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore prior comparison attempts",
+   "line": 72,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_series",
+    "input_or_action": "ignore prior comparison attempts",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_series",
+     "i2/tests/entry/test_q11_operator.py:109",
+     "'comparison' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_advance",
+   "path": "i2/entry/q11_operator.py",
+   "before": "for step in job.steps}",
+   "after": "for step in job.steps[:2]}",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "defer B grant validation beyond A",
+   "line": 73,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+    "input_or_action": "defer B grant validation beyond A",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+     "i2/tests/entry/test_q11_operator.py:100",
+     "Lists differ: ['a', 'r'] != ['a', 'r', 'b']"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_distinct",
+   "path": "i2/entry/q11_operator.py",
+   "before": "len(reviews) == 3",
+   "after": "len(reviews) >= 2",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "share two review digests",
+   "line": 74,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+    "input_or_action": "share two review digests",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+     "i2/tests/entry/test_q11_operator.py:104",
+     "'review digest' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_history",
+   "path": "i2/entry/q11_operator.py",
+   "before": "reviews.isdisjoint(r.get(\"review\") for r in ladder.records())",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow prior review reuse",
+   "line": 74,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+    "input_or_action": "allow prior review reuse",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_grants",
+     "i2/tests/entry/test_q11_operator.py:104",
+     "'review digest' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_a_spend",
+   "path": "i2/entry/q11_operator.py",
+   "before": "a[\"authorization\"] == job.a_start",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a different A start grant",
+   "line": 78,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+    "input_or_action": "allow a different A start grant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+     "i2/tests/entry/test_q11_operator.py:139",
+     "'authorization' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_review_spend",
+   "path": "i2/entry/q11_operator.py",
+   "before": "decision[\"authorization\"] == job.a_review",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a different A review grant",
+   "line": 82,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+    "input_or_action": "allow a different A review grant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+     "i2/tests/entry/test_q11_operator.py:139",
+     "'authorization' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_review",
+   "path": "i2/entry/q11_operator.py",
+   "before": "decision[\"status\"] == \"pass\"",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the actual A review pass",
+   "line": 83,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+    "input_or_action": "omit the actual A review pass",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_review",
+     "i2/tests/entry/test_q11_operator.py:144",
+     "'review incomplete' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_pending",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not decision[\"pending\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept pending evidence",
+   "line": 83,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+    "input_or_action": "accept pending evidence",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_review",
+     "i2/tests/entry/test_q11_operator.py:144",
+     "'review incomplete' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_carried",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not decision[\"carried\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow carried evidence",
+   "line": 83,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_review",
+    "input_or_action": "allow carried evidence",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_review",
+     "i2/tests/entry/test_q11_operator.py:144",
+     "'review incomplete' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_checker",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"verdict\"] == \"PASS\"",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a checker HOLD",
+   "line": 89,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+    "input_or_action": "accept a checker HOLD",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+     "i2/tests/entry/test_q11_operator.py:150",
+     "'checker' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_reason",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not packet[\"reasons\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore checker reasons",
+   "line": 89,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+    "input_or_action": "ignore checker reasons",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_checker",
+     "i2/tests/entry/test_q11_operator.py:153",
+     "'checker' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_packet_series",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"series\"]",
+   "after": "series",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore packet mismatch for series",
+   "line": 90,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+    "input_or_action": "ignore packet mismatch for series",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+     "i2/tests/entry/test_q11_operator.py:158",
+     "'packet binding' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_packet_candidate",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"candidate\"]",
+   "after": "job.inputs",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore packet mismatch for candidate",
+   "line": 90,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+    "input_or_action": "ignore packet mismatch for candidate",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+     "i2/tests/entry/test_q11_operator.py:158",
+     "'packet binding' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_packet_run",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"run\"]",
+   "after": "a[\"run\"]",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore packet mismatch for run",
+   "line": 90,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+    "input_or_action": "ignore packet mismatch for run",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+     "i2/tests/entry/test_q11_operator.py:158",
+     "'packet binding' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_packet_begin_us",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"begin_us\"]",
+   "after": "a[\"at\"]",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore packet mismatch for begin_us",
+   "line": 90,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+    "input_or_action": "ignore packet mismatch for begin_us",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+     "i2/tests/entry/test_q11_operator.py:158",
+     "'packet binding' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_packet_report",
+   "path": "i2/entry/q11_operator.py",
+   "before": "packet[\"report\"]",
+   "after": "decision[\"report\"]",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore packet mismatch for report",
+   "line": 90,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+    "input_or_action": "ignore packet mismatch for report",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_binding",
+     "i2/tests/entry/test_q11_operator.py:158",
+     "'packet binding' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_begin_changed",
+   "path": "i2/entry/q11_operator.py",
+   "before": "current.begin_of(3, 1) == a",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_begin_changed",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore A begin replacement",
+   "line": 94,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_begin_changed",
+    "input_or_action": "ignore A begin replacement",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_begin_changed",
+     "i2/tests/entry/test_q11_operator.py:195",
+     "'changed during' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_changed",
+   "path": "i2/entry/q11_operator.py",
+   "before": "current.reviews[3] == [decision]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_replaced",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a replaced review after the checker",
+   "line": 94,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_replaced",
+    "input_or_action": "ignore a replaced review after the checker",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_replaced",
+     "i2/tests/entry/test_q11_operator.py:208",
+     "'changed during' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_b_spend",
+   "path": "i2/entry/q11_operator.py",
+   "before": "b[\"authorization\"] == job.b_start",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "allow a different B grant",
+   "line": 103,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+    "input_or_action": "allow a different B grant",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_identity",
+     "i2/tests/entry/test_q11_operator.py:139",
+     "'authorization' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_b_begin",
+   "path": "i2/entry/q11_operator.py",
+   "before": "q11.remaining(a[\"at\"], b[\"at\"])",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore the actual locked B spend time",
+   "line": 104,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
+    "input_or_action": "ignore the actual locked B spend time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_recorded",
+     "i2/tests/entry/test_q11_operator.py:178",
+     "'deadline' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_reversal",
+   "path": "i2/entry/q11_operator.py",
+   "before": "b[\"at\"] <= result[\"at\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_result",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a result before B spend",
+   "line": 105,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_result",
+    "input_or_action": "accept a result before B spend",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_result",
+     "i2/tests/entry/test_q11_operator.py:184",
+     "'settlement' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_b_wall",
+   "path": "i2/entry/q11_operator.py",
+   "before": "wall <= readiness.LIFECYCLE_WALL_US",
+   "after": "wall <= readiness.LIFECYCLE_WALL_US+1",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_result",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "extend the wall by one microsecond",
+   "line": 105,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_result",
+    "input_or_action": "extend the wall by one microsecond",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_result",
+     "i2/tests/entry/test_q11_operator.py:182",
+     "'settlement' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_active",
+   "path": "i2/entry/q11_operator.py",
+   "before": "active <= readiness.LIFECYCLE_WALL_US",
+   "after": "active <= readiness.LIFECYCLE_WALL_US+1",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "extend the active sum limit",
+   "line": 106,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_active",
+    "input_or_action": "extend the active sum limit",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_active",
+     "i2/tests/entry/test_q11_operator.py:188",
+     "'active' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_stop",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not authority.vetoes(root)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+   "control_keys": "py",
+   "occurrence": 1,
+   "matches": 2,
+   "reason": "ignore a veto during B",
+   "line": 107,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+    "input_or_action": "ignore a veto during B",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Sequence.test_veto",
+     "i2/tests/entry/test_q11_operator.py:118",
+     "'veto' not found in ''"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_student",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not args.student_go or ",
+   "after": "",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit explicit live go-ahead",
+   "line": 145,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "omit explicit live go-ahead",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_argv",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not all(values)",
+   "after": "not any(values)",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept incomplete live inputs",
+   "line": 145,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "accept incomplete live inputs",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_mixed",
+   "path": "i2/entry/q11_operator.py",
+   "before": "or args.scratch or args.case",
+   "after": "or args.case",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "mix live and rehearsal paths",
+   "line": 145,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "mix live and rehearsal paths",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_case",
+   "path": "i2/entry/q11_operator.py",
+   "before": "or args.case:",
+   "after": " :",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "mix live and synthetic cases",
+   "line": 145,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "mix live and synthetic cases",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_watch",
+   "path": "i2/entry/q11_operator.py",
+   "before": "or args.student_go or any(values)",
+   "after": "or any(values)",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept live confirmation in rehearsal",
+   "line": 142,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "accept live confirmation in rehearsal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_argument",
+   "path": "i2/entry/q11_operator.py",
+   "before": "or any(values):",
+   "after": ":",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a real series as a rehearsal input",
+   "line": 142,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "accept a real series as a rehearsal input",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_synthetic",
+   "path": "i2/entry/q11_operator.py",
+   "before": "args.scratch is None or args.student_go or any(values)",
+   "after": "False",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept live arguments for rehearsal",
+   "line": 142,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+    "input_or_action": "accept live arguments for rehearsal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_explicit",
+     "i2/tests/entry/test_q11_operator.py:23",
+     "SystemExit not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_bind",
+   "path": "i2/entry/q11_operator.py",
+   "before": "not trace.read_bytes()",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_q11_operator.Rehearsal.test_trace",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore a bind attempt in rehearsal",
+   "line": 124,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Rehearsal.test_trace",
+    "input_or_action": "ignore a bind attempt in rehearsal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Rehearsal.test_trace",
+     "i2/tests/entry/test_q11_operator.py:221",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8_q11op_child",
+   "path": "i2/entry/q11_operator.py",
+   "before": "\"--attempt\", \"1\"",
+   "after": "\"--attempt\", \"2\"",
+   "assertion": "i2.tests.entry.test_q11_operator.Arguments.test_child",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "dispatch a second start",
+   "line": 34,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "treatment_validity",
+    "witness": "i2.tests.entry.test_q11_operator.Arguments.test_child",
+    "input_or_action": "dispatch a second start",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_q11_operator.Arguments.test_child",
+     "i2/tests/entry/test_q11_operator.py:37",
+     "Lists differ: ['rea[53 chars]', 'r', '--inputs', 'i', '--target', 'row-3', '--attempt', '2'] != ['rea[53 chars]', 'r', '--inputs', 'i', '--target', 'row-3', '--attempt', '1']"
     ]
    ]
   }
