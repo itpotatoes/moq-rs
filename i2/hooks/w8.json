@@ -812,7 +812,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn participants before B",
-   "line": 300,
+   "line": 315,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -844,7 +844,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a spawn before B",
-   "line": 114,
+   "line": 129,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -972,7 +972,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "delay the watchdog SIGTERM to the stop deadline",
-   "line": 240,
+   "line": 255,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1004,7 +1004,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never kill a stalled child before hard reap",
-   "line": 240,
+   "line": 255,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1036,7 +1036,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop setup without a recorded withholding",
-   "line": 264,
+   "line": 279,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1068,7 +1068,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "wait for readiness past B+18 s",
-   "line": 306,
+   "line": 321,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1100,7 +1100,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "miss the first safety interval from B",
-   "line": 668,
+   "line": 701,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1132,7 +1132,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "close the safety series before its first bin",
-   "line": 698,
+   "line": 731,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1164,7 +1164,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a reap of orphan descendants clean",
-   "line": 716,
+   "line": 749,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1196,7 +1196,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the launcher running after a safety stop",
-   "line": 660,
+   "line": 693,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1228,7 +1228,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep released participants running after a safety stop",
-   "line": 326,
+   "line": 341,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1260,7 +1260,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the safety stop record that blocks publication",
-   "line": 656,
+   "line": 689,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1292,7 +1292,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the participant spawn record",
-   "line": 150,
+   "line": 165,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1324,7 +1324,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the never-started participant record",
-   "line": 330,
+   "line": 345,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2774,7 +2774,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a role or proxy journal loss marker",
-   "line": 404,
+   "line": 419,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2806,7 +2806,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a W4 queue peak over the native queue bound",
-   "line": 415,
+   "line": 430,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2838,7 +2838,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat an unreadable role gauge as safe",
-   "line": 418,
+   "line": 433,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2870,7 +2870,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop role journal loss from the sampled loss flag",
-   "line": 562,
+   "line": 594,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2902,7 +2902,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "give the proxy a document other than its qualified handoff",
-   "line": 298,
+   "line": 313,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3158,7 +3158,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the publication entry",
-   "line": 154,
+   "line": 157,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3190,7 +3190,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attest safety without a clean guard",
-   "line": 196,
+   "line": 199,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3254,7 +3254,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report zero production for a producing attempt",
-   "line": 220,
+   "line": 223,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3931,7 +3931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fork the worker before the sample log exists",
-   "line": 617,
+   "line": 650,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3963,7 +3963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave no sealed guard end after a guard fault",
-   "line": 682,
+   "line": 715,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3995,7 +3995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker running after a guard fault",
-   "line": 684,
+   "line": 717,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4027,7 +4027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unsampled launcher child from the exit inventory",
-   "line": 749,
+   "line": 785,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4059,7 +4059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop a helper reaped inside the worker's subtree from the exit inventory",
-   "line": 769,
+   "line": 807,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4091,7 +4091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker's own wait4 out of the exit inventory",
-   "line": 760,
+   "line": 798,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4123,7 +4123,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "open session material outside the block that closes the projection",
-   "line": 116,
+   "line": 131,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4155,7 +4155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a failed spawn also as never started",
-   "line": 329,
+   "line": 344,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -4187,7 +4187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a stale gauge as fresh",
-   "line": 421,
+   "line": 436,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4219,7 +4219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "require no gauge for a ready media role",
-   "line": 422,
+   "line": 437,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4251,7 +4251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep an absent or stale gauge out of the safety row",
-   "line": 562,
+   "line": 594,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4283,7 +4283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep a Q13 cap breach out of the safety row",
-   "line": 562,
+   "line": 594,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4315,7 +4315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge a setup attempt against the media cap",
-   "line": 555,
+   "line": 587,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4347,7 +4347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge sparse output by allocated blocks only",
-   "line": 448,
+   "line": 463,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4379,7 +4379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a veto recorded during the attempt",
-   "line": 679,
+   "line": 712,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5627,7 +5627,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "certify another start's launch intent",
-   "line": 130,
+   "line": 133,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5755,7 +5755,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attest a sample whose W4 validity does not recompute",
-   "line": 105,
+   "line": 106,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -5787,7 +5787,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a foreign seal as zero production",
-   "line": 172,
+   "line": 175,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5819,7 +5819,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "certify production over an unverified release",
-   "line": 218,
+   "line": 221,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5851,7 +5851,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a foreign end record as production",
-   "line": 211,
+   "line": 214,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5883,7 +5883,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the entry fact with a failed export",
-   "line": 275,
+   "line": 278,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5915,7 +5915,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "report a failed export as an unknown entry",
-   "line": 281,
+   "line": 284,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -5947,7 +5947,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reload a derivative seal other than the retained one",
-   "line": 306,
+   "line": 309,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9074,7 +9074,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never create drain after the released roles went quiet (W8-FIXRS 6)",
-   "line": 244,
+   "line": 259,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9106,7 +9106,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drain during a hurried safety stop",
-   "line": 244,
+   "line": 259,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9138,7 +9138,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drain while the proxy lives (W8-FIXRS 6)",
-   "line": 214,
+   "line": 229,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9170,7 +9170,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drain before a live sender is quiet (W8-FIXRS 6)",
-   "line": 216,
+   "line": 231,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9202,7 +9202,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "create drain without its launcher record",
-   "line": 231,
+   "line": 246,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -11473,7 +11473,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "commit without the release-barrier extension",
-   "line": 310,
+   "line": 325,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11505,7 +11505,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a withheld extension under an anonymous error",
-   "line": 318,
+   "line": 333,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12630,7 +12630,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fault the guard's sample on a temporary file renamed between its listing and its lstat",
-   "line": 446,
+   "line": 461,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12726,7 +12726,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count logical size alone for the setup observation",
-   "line": 489,
+   "line": 505,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12758,7 +12758,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep the last scan instead of the peak",
-   "line": 493,
+   "line": 509,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12790,7 +12790,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a scan at the first possible extension",
-   "line": 490,
+   "line": 506,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -35735,7 +35735,7 @@
    "reason": "reverse branch comparison release is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 174,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35767,7 +35767,7 @@
    "reason": "invert branch predicate not (directory/f\"{role}.observed\").exists()",
    "occurrence": 0,
    "matches": 1,
-   "line": 171,
+   "line": 174,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35799,7 +35799,7 @@
    "reason": "invert branch predicate not (directory/f\"{role}.end\").exists()",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35831,7 +35831,7 @@
    "reason": "reverse branch comparison doc.get(\"run\") == run",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35863,7 +35863,7 @@
    "reason": "reverse branch comparison doc.get(\"role\") == role",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35895,7 +35895,7 @@
    "reason": "reverse branch comparison doc.get(\"released\") is False",
    "occurrence": 0,
    "matches": 1,
-   "line": 172,
+   "line": 175,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35927,7 +35927,7 @@
    "reason": "reverse branch comparison doc.get(\"generated\") == 0",
    "occurrence": 0,
    "matches": 1,
-   "line": 173,
+   "line": 176,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Boundaries.test_zero_seal",
@@ -35959,7 +35959,7 @@
    "reason": "invert readback predicate read_samples(directory) if guard and (directory/\"guard.samples\").is_file() else []",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 198,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -35991,7 +35991,7 @@
    "reason": "invert branch predicate guard",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 198,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36023,7 +36023,7 @@
    "reason": "invert branch predicate (directory/\"guard.samples\").is_file()",
    "occurrence": 0,
    "matches": 1,
-   "line": 195,
+   "line": 198,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36055,7 +36055,7 @@
    "reason": "invert branch predicate path.is_file()",
    "occurrence": 0,
    "matches": 2,
-   "line": 228,
+   "line": 231,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36087,7 +36087,7 @@
    "reason": "invert branch predicate guard",
    "occurrence": 0,
    "matches": 1,
-   "line": 230,
+   "line": 233,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36119,7 +36119,7 @@
    "reason": "invert branch predicate ok",
    "occurrence": 0,
    "matches": 1,
-   "line": 233,
+   "line": 236,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36151,7 +36151,7 @@
    "reason": "invert branch predicate release",
    "occurrence": 0,
    "matches": 1,
-   "line": 233,
+   "line": 236,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36183,7 +36183,7 @@
    "reason": "invert branch predicate (directory/\"w4.settled\").is_file()",
    "occurrence": 0,
    "matches": 1,
-   "line": 233,
+   "line": 236,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36215,7 +36215,7 @@
    "reason": "invert branch predicate path.is_file()",
    "occurrence": 1,
    "matches": 2,
-   "line": 239,
+   "line": 242,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36247,7 +36247,7 @@
    "reason": "reverse branch comparison name == \"link\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 244,
+   "line": 247,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36279,7 +36279,7 @@
    "reason": "invert branch predicate all(sources)",
    "occurrence": 0,
    "matches": 1,
-   "line": 247,
+   "line": 250,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -36311,7 +36311,7 @@
    "reason": "invert derivative sequence predicate journal.seal.verify(journal.rows)",
    "occurrence": 0,
    "matches": 1,
-   "line": 285,
+   "line": 288,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36343,7 +36343,7 @@
    "reason": "alter retention.check(",
    "occurrence": 0,
    "matches": 1,
-   "line": 286,
+   "line": 289,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36375,7 +36375,7 @@
    "reason": "omit f.write(event.journal_row())",
    "occurrence": 0,
    "matches": 1,
-   "line": 290,
+   "line": 293,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36407,7 +36407,7 @@
    "reason": "omit f.flush()",
    "occurrence": 0,
    "matches": 2,
-   "line": 291,
+   "line": 294,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36439,7 +36439,7 @@
    "reason": "omit os.fsync(f.fileno())",
    "occurrence": 0,
    "matches": 2,
-   "line": 292,
+   "line": 295,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36471,7 +36471,7 @@
    "reason": "omit f.write(journal.seal.dumps())",
    "occurrence": 0,
    "matches": 1,
-   "line": 294,
+   "line": 297,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36503,7 +36503,7 @@
    "reason": "omit f.flush()",
    "occurrence": 1,
    "matches": 2,
-   "line": 295,
+   "line": 298,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36535,7 +36535,7 @@
    "reason": "omit os.fsync(f.fileno())",
    "occurrence": 1,
    "matches": 2,
-   "line": 296,
+   "line": 299,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36567,7 +36567,7 @@
    "reason": "omit sync(directory)",
    "occurrence": 0,
    "matches": 1,
-   "line": 297,
+   "line": 300,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36599,7 +36599,7 @@
    "reason": "omit retention.check(directory)",
    "occurrence": 0,
    "matches": 1,
-   "line": 298,
+   "line": 301,
    "failure_sites": [
     [
      "i2.tests.entry.test_persistence_vectors.Durability.test_entry_sync",
@@ -36631,7 +36631,7 @@
    "reason": "reverse derivative seal digest comparison seal_sha256 is None",
    "occurrence": 0,
    "matches": 1,
-   "line": 306,
+   "line": 309,
    "failure_sites": [
     [
      "i2.tests.entry.test_handoff_vectors.Withheld.test_derivative_seal",
@@ -36663,7 +36663,7 @@
    "reason": "reverse derivative seal digest comparison digest(raw) == seal_sha256",
    "occurrence": 0,
    "matches": 1,
-   "line": 306,
+   "line": 309,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36695,7 +36695,7 @@
    "reason": "reverse derivative header comparison s.header == header",
    "occurrence": 0,
    "matches": 1,
-   "line": 308,
+   "line": 311,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36727,7 +36727,7 @@
    "reason": "invert derivative coverage predicate s.verify(rows)",
    "occurrence": 0,
    "matches": 1,
-   "line": 310,
+   "line": 313,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36759,7 +36759,7 @@
    "reason": "reverse derivative coverage comparison s.dumps() == raw",
    "occurrence": 0,
    "matches": 1,
-   "line": 310,
+   "line": 313,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_observations",
@@ -36887,7 +36887,7 @@
    "reason": "alter persist(",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 281,
    "failure_sites": [
     [
      "i2.tests.entry.test_history_vectors.Revocation.test_origins",
@@ -54127,7 +54127,7 @@
    "reason": "reverse branch comparison \"proxy\" in self.spawned",
    "occurrence": 0,
    "matches": 1,
-   "line": 261,
+   "line": 276,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_unstarted",
@@ -54159,7 +54159,7 @@
    "reason": "reverse branch comparison \"v0\" not in self.spawned",
    "occurrence": 0,
    "matches": 1,
-   "line": 261,
+   "line": 276,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_unstarted",
@@ -54191,7 +54191,7 @@
    "reason": "alter return 0",
    "occurrence": 1,
    "matches": 2,
-   "line": 447,
+   "line": 462,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.GaugeRace.test_vanished_file",
@@ -54223,7 +54223,7 @@
    "reason": "alter max(st.st_size, st.st_blocks*512)",
    "occurrence": 0,
    "matches": 1,
-   "line": 448,
+   "line": 463,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54255,7 +54255,7 @@
    "reason": "alter if stat.S_ISREG(st.st_mode)",
    "occurrence": 0,
    "matches": 1,
-   "line": 448,
+   "line": 463,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54287,7 +54287,7 @@
    "reason": "alter os.listdir(tasks)",
    "occurrence": 0,
    "matches": 1,
-   "line": 345,
+   "line": 360,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54319,7 +54319,7 @@
    "reason": "alter while block",
    "occurrence": 0,
    "matches": 1,
-   "line": 353,
+   "line": 368,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54351,7 +54351,7 @@
    "reason": "omit raw.extend(block)",
    "occurrence": 0,
    "matches": 1,
-   "line": 354,
+   "line": 369,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54383,7 +54383,7 @@
    "reason": "alter kids.update",
    "occurrence": 0,
    "matches": 1,
-   "line": 355,
+   "line": 370,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54415,7 +54415,7 @@
    "reason": "alter os.close(fd)",
    "occurrence": 1,
    "matches": 2,
-   "line": 360,
+   "line": 375,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54639,7 +54639,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 0,
    "matches": 4,
-   "line": 624,
+   "line": 657,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54671,7 +54671,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 1,
    "matches": 4,
-   "line": 631,
+   "line": 664,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54703,7 +54703,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 2,
    "matches": 4,
-   "line": 673,
+   "line": 706,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54735,7 +54735,7 @@
    "reason": "alter failure.read(",
    "occurrence": 0,
    "matches": 2,
-   "line": 674,
+   "line": 707,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54767,7 +54767,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 3,
    "matches": 4,
-   "line": 686,
+   "line": 719,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54799,7 +54799,7 @@
    "reason": "alter failure.read(",
    "occurrence": 1,
    "matches": 2,
-   "line": 688,
+   "line": 721,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54831,7 +54831,7 @@
    "reason": "alter while pending",
    "occurrence": 0,
    "matches": 1,
-   "line": 473,
+   "line": 489,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54863,7 +54863,7 @@
    "reason": "alter follow_symlinks=False",
    "occurrence": 0,
    "matches": 1,
-   "line": 481,
+   "line": 497,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54895,7 +54895,7 @@
    "reason": "alter else role",
    "occurrence": 0,
    "matches": 1,
-   "line": 482,
+   "line": 498,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54927,7 +54927,7 @@
    "reason": "alter allocated(Path(entry.path))",
    "occurrence": 0,
    "matches": 1,
-   "line": 486,
+   "line": 502,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54959,7 +54959,7 @@
    "reason": "omit total += size",
    "occurrence": 0,
    "matches": 1,
-   "line": 487,
+   "line": 503,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54991,7 +54991,7 @@
    "reason": "alter if role in native",
    "occurrence": 0,
    "matches": 1,
-   "line": 488,
+   "line": 504,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -55023,7 +55023,7 @@
    "reason": "alter if role in native",
    "occurrence": 0,
    "matches": 1,
-   "line": 488,
+   "line": 504,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -55055,7 +55055,7 @@
    "reason": "alter += size",
    "occurrence": 0,
    "matches": 1,
-   "line": 489,
+   "line": 505,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55087,7 +55087,7 @@
    "reason": "invert branch predicate native",
    "occurrence": 0,
    "matches": 1,
-   "line": 490,
+   "line": 506,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55119,7 +55119,7 @@
    "reason": "reverse branch comparison self.clock() < self.setup_until",
    "occurrence": 0,
    "matches": 1,
-   "line": 490,
+   "line": 506,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55151,7 +55151,7 @@
    "reason": "omit self.setup_samples += 1",
    "occurrence": 0,
    "matches": 1,
-   "line": 491,
+   "line": 507,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55183,7 +55183,7 @@
    "reason": "alter signal.signal(",
    "occurrence": 0,
    "matches": 1,
-   "line": 290,
+   "line": 305,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55215,7 +55215,7 @@
    "reason": "alter self.put(",
    "occurrence": 0,
    "matches": 1,
-   "line": 292,
+   "line": 307,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55247,7 +55247,7 @@
    "reason": "alter os.fsync(",
    "occurrence": 1,
    "matches": 2,
-   "line": 299,
+   "line": 314,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55279,7 +55279,7 @@
    "reason": "alter order(self.ctx.slot)",
    "occurrence": 0,
    "matches": 1,
-   "line": 302,
+   "line": 317,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55311,7 +55311,7 @@
    "reason": "alter self.spawn(role)",
    "occurrence": 0,
    "matches": 1,
-   "line": 303,
+   "line": 318,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55343,7 +55343,7 @@
    "reason": "invert branch predicate marker",
    "occurrence": 0,
    "matches": 1,
-   "line": 304,
+   "line": 319,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55375,7 +55375,7 @@
    "reason": "alter if marker",
    "occurrence": 0,
    "matches": 1,
-   "line": 304,
+   "line": 319,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55407,7 +55407,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 0,
    "matches": 2,
-   "line": 789,
+   "line": 828,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -55439,7 +55439,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 1,
    "matches": 2,
-   "line": 796,
+   "line": 835,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -55471,7 +55471,7 @@
    "reason": "invert branch predicate not self.stopping",
    "occurrence": 0,
    "matches": 1,
-   "line": 287,
+   "line": 302,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55503,7 +55503,7 @@
    "reason": "alter True",
    "occurrence": 0,
    "matches": 1,
-   "line": 288,
+   "line": 303,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55535,7 +55535,7 @@
    "reason": "alter self.log.interrupt(",
    "occurrence": 0,
    "matches": 1,
-   "line": 289,
+   "line": 304,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55567,7 +55567,7 @@
    "reason": "reverse setup comparison role not in self.children",
    "occurrence": 0,
    "matches": 1,
-   "line": 114,
+   "line": 129,
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
@@ -55599,7 +55599,7 @@
    "reason": "reverse setup comparison self.d.B <= self.clock()",
    "occurrence": 0,
    "matches": 1,
-   "line": 114,
+   "line": 129,
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
@@ -55631,7 +55631,7 @@
    "reason": "reverse setup comparison self.clock() < self.d.ready",
    "occurrence": 0,
    "matches": 1,
-   "line": 114,
+   "line": 129,
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Launch.test_spawn_guard",
@@ -55663,7 +55663,7 @@
    "reason": "invert branch predicate barrier",
    "occurrence": 0,
    "matches": 1,
-   "line": 123,
+   "line": 138,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55695,7 +55695,7 @@
    "reason": "alter if barrier",
    "occurrence": 0,
    "matches": 1,
-   "line": 123,
+   "line": 138,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55727,7 +55727,7 @@
    "reason": "invert branch predicate barrier",
    "occurrence": 0,
    "matches": 2,
-   "line": 127,
+   "line": 142,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55759,7 +55759,7 @@
    "reason": "alter if barrier",
    "occurrence": 0,
    "matches": 2,
-   "line": 127,
+   "line": 142,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55791,7 +55791,7 @@
    "reason": "reverse branch comparison role == \"proxy\"",
    "occurrence": 0,
    "matches": 2,
-   "line": 130,
+   "line": 145,
    "failure_sites": [
     [
      "i2.tests.entry.test_supervisor.Fds.test_spawn_failure_inventory",
@@ -55823,7 +55823,7 @@
    "reason": "reverse proxy failure pipe comparison self.failure.w >= 3",
    "occurrence": 0,
    "matches": 1,
-   "line": 131,
+   "line": 146,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55855,7 +55855,7 @@
    "reason": "reverse proxy failure pipe comparison self.failure.w not in fds",
    "occurrence": 0,
    "matches": 1,
-   "line": 131,
+   "line": 146,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55887,7 +55887,7 @@
    "reason": "alter self.failure and",
    "occurrence": 0,
    "matches": 1,
-   "line": 131,
+   "line": 146,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55919,7 +55919,7 @@
    "reason": "invert branch predicate barrier",
    "occurrence": 1,
    "matches": 2,
-   "line": 152,
+   "line": 167,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55951,7 +55951,7 @@
    "reason": "alter if barrier",
    "occurrence": 1,
    "matches": 2,
-   "line": 152,
+   "line": 167,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -55983,7 +55983,7 @@
    "reason": "reverse branch comparison role == \"proxy\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 154,
+   "line": 169,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -56015,7 +56015,7 @@
    "reason": "invert branch predicate self.failure",
    "occurrence": 0,
    "matches": 1,
-   "line": 154,
+   "line": 169,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_transfer",
@@ -56047,7 +56047,7 @@
    "reason": "alter decision.inhibit(",
    "occurrence": 0,
    "matches": 1,
-   "line": 651,
+   "line": 684,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -59599,7 +59599,7 @@
    "reason": "reverse branch comparison event.at_us <= cap.sources[\"relay\"].seal[\"through\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 257,
+   "line": 261,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59631,7 +59631,7 @@
    "reason": "reverse host address comparison addr == cap.put(\"relay\", event.seq, event.at_us, row, producer=\"W4\")",
    "occurrence": 0,
    "matches": 1,
-   "line": 261,
+   "line": 265,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59663,7 +59663,7 @@
    "reason": "alter cap.native_ref[addr] = ref(event)",
    "occurrence": 0,
    "matches": 1,
-   "line": 262,
+   "line": 266,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59695,7 +59695,7 @@
    "reason": "alter result.extend(readings)",
    "occurrence": 0,
    "matches": 1,
-   "line": 263,
+   "line": 267,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -97651,7 +97651,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the entry facts reservation at M minus one byte",
-   "line": 274,
+   "line": 277,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97683,7 +97683,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "publish facts before checking their allocation",
-   "line": 274,
+   "line": 277,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97715,7 +97715,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge guard.end outside the guard category",
-   "line": 729,
+   "line": 765,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97747,7 +97747,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the guard.end reservation at S minus one byte",
-   "line": 729,
+   "line": 765,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97779,7 +97779,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge guard.end only after linking the final record",
-   "line": 729,
+   "line": 765,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97811,7 +97811,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "undercharge the multiblock guard.end reap inventory",
-   "line": 729,
+   "line": 765,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98419,7 +98419,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pin a different process before the guard fork",
-   "line": 785,
+   "line": 824,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98451,7 +98451,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "move owner identity lookup after the fork",
-   "line": 785,
+   "line": 824,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98483,7 +98483,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the pin at the guard boundary",
-   "line": 791,
+   "line": 830,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98515,7 +98515,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the guard gauge without an owner",
-   "line": 616,
+   "line": 648,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98547,7 +98547,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the launcher identity before starting the sampler",
-   "line": 666,
+   "line": 699,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98579,7 +98579,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the independent owner pin in guard.end",
-   "line": 728,
+   "line": 764,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98611,7 +98611,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute a child wait4 for the serving parent",
-   "line": 754,
+   "line": 792,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98643,7 +98643,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a scan with no leader task",
-   "line": 347,
+   "line": 362,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98675,7 +98675,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forget discovered children when another thread fails",
-   "line": 358,
+   "line": 373,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98707,7 +98707,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "demand live resources from a zombie",
-   "line": 368,
+   "line": 383,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98739,7 +98739,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replace a known generation with a reused PID",
-   "line": 371,
+   "line": 386,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98771,7 +98771,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record an incorrect process birth in the task census",
-   "line": 372,
+   "line": 387,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98803,7 +98803,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reject a confirmed child exit during a scan",
-   "line": 382,
+   "line": 397,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98835,7 +98835,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "invert zombie evidence on a missing child",
-   "line": 384,
+   "line": 399,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98867,7 +98867,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "misclassify the descriptor-free TLS helper as a role",
-   "line": 430,
+   "line": 445,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98899,7 +98899,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an ambiguous descriptor with two role flags",
-   "line": 432,
+   "line": 447,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98931,7 +98931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a fabricated participant name",
-   "line": 434,
+   "line": 449,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98963,7 +98963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute a fixed participant for the observed descriptor",
-   "line": 433,
+   "line": 448,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98995,7 +98995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore guard reparenting",
-   "line": 499,
+   "line": 515,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99027,7 +99027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat omission from the new scan as proof of exit",
-   "line": 509,
+   "line": 525,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99059,7 +99059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the serving parent from the resource roster",
-   "line": 500,
+   "line": 516,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99091,7 +99091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow an unresolved role to escape gauge freshness",
-   "line": 522,
+   "line": 538,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99123,7 +99123,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the prior role of a live generation",
-   "line": 523,
+   "line": 539,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99155,7 +99155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the live role inventory between bins",
-   "line": 528,
+   "line": 544,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99187,7 +99187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit a descendant generation from the resource roster",
-   "line": 526,
+   "line": 542,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99219,7 +99219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the owner reading from a complete roster",
-   "line": 501,
+   "line": 517,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99251,7 +99251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a generation change between the census and RSS",
-   "line": 524,
+   "line": 540,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99283,7 +99283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a generation change on the owner read",
-   "line": 505,
+   "line": 521,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99315,7 +99315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge a proven exit during stat to the whole census retry",
-   "line": 365,
+   "line": 380,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99347,7 +99347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose verified owner measurements while enumerating children",
-   "line": 506,
+   "line": 522,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99379,7 +99379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard supervisor readings on a failed child scan",
-   "line": 545,
+   "line": 577,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99411,7 +99411,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the supervisor roster on a failed child scan",
-   "line": 544,
+   "line": 576,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99443,7 +99443,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the bounded final read when two task files disappear",
-   "line": 543,
+   "line": 575,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99475,7 +99475,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard ready roles on a recovered read",
-   "line": 529,
+   "line": 545,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99507,7 +99507,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard prior census before checking missing children",
-   "line": 532,
+   "line": 564,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99539,7 +99539,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forget the launcher before the first census",
-   "line": 534,
+   "line": 566,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99571,7 +99571,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the bounded retry on a task list error",
-   "line": 543,
+   "line": 575,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99603,7 +99603,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "suppress the failed-read loss marker",
-   "line": 545,
+   "line": 577,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99635,7 +99635,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the failed read classification",
-   "line": 546,
+   "line": 578,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99667,7 +99667,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge the owner as an additional live child",
-   "line": 548,
+   "line": 580,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99699,7 +99699,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the owner identity from the sample",
-   "line": 559,
+   "line": 591,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100019,7 +100019,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge confirmed exits against the whole-tree retry",
-   "line": 519,
+   "line": 535,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100051,7 +100051,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unreadable live PID without independent exit evidence",
-   "line": 519,
+   "line": 535,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100083,7 +100083,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop child RSS after its generation has been verified",
-   "line": 527,
+   "line": 543,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100115,7 +100115,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute guard measurements for live child resource reads",
-   "line": 515,
+   "line": 531,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100147,7 +100147,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry inside a still unresolved teardown interval",
-   "line": 547,
+   "line": 579,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -102387,7 +102387,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a different ladder candidate",
-   "line": 50,
+   "line": 51,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102419,7 +102419,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept any next state",
-   "line": 51,
+   "line": 52,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102451,7 +102451,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip initial eligibility",
-   "line": 71,
+   "line": 72,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102483,7 +102483,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip A settlement eligibility",
-   "line": 77,
+   "line": 78,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102515,7 +102515,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore the ladder immediately after review",
-   "line": 81,
+   "line": 82,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102547,7 +102547,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the final B eligibility test",
-   "line": 93,
+   "line": 94,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102579,7 +102579,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore the B result state",
-   "line": 97,
+   "line": 98,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102611,7 +102611,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit grant reverification before dispatch",
-   "line": 62,
+   "line": 63,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102643,7 +102643,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore the clock before B",
-   "line": 64,
+   "line": 65,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102675,7 +102675,7 @@
    "occurrence": 0,
    "matches": 2,
    "reason": "ignore a veto before a spend",
-   "line": 65,
+   "line": 66,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102707,7 +102707,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "continue after dispatch interruption",
-   "line": 69,
+   "line": 70,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102739,7 +102739,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore prior comparison attempts",
-   "line": 72,
+   "line": 73,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102771,7 +102771,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "defer B grant validation beyond A",
-   "line": 73,
+   "line": 74,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102803,7 +102803,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "share two review digests",
-   "line": 74,
+   "line": 75,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102835,7 +102835,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow prior review reuse",
-   "line": 74,
+   "line": 75,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102867,7 +102867,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a different A start grant",
-   "line": 78,
+   "line": 79,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102899,7 +102899,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a different A review grant",
-   "line": 82,
+   "line": 83,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102931,7 +102931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the actual A review pass",
-   "line": 83,
+   "line": 84,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102963,7 +102963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept pending evidence",
-   "line": 83,
+   "line": 84,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -102995,7 +102995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow carried evidence",
-   "line": 83,
+   "line": 84,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103027,7 +103027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a checker HOLD",
-   "line": 89,
+   "line": 90,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103059,7 +103059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore checker reasons",
-   "line": 89,
+   "line": 90,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103091,7 +103091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore packet mismatch for series",
-   "line": 90,
+   "line": 91,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103123,7 +103123,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore packet mismatch for candidate",
-   "line": 90,
+   "line": 91,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103155,7 +103155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore packet mismatch for run",
-   "line": 90,
+   "line": 91,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103187,7 +103187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore packet mismatch for begin_us",
-   "line": 90,
+   "line": 91,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103219,7 +103219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore packet mismatch for report",
-   "line": 90,
+   "line": 91,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103251,7 +103251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore A begin replacement",
-   "line": 94,
+   "line": 95,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103283,7 +103283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a replaced review after the checker",
-   "line": 94,
+   "line": 95,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103315,7 +103315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow a different B grant",
-   "line": 103,
+   "line": 104,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103347,7 +103347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore the actual locked B spend time",
-   "line": 104,
+   "line": 105,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103379,7 +103379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a result before B spend",
-   "line": 105,
+   "line": 106,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103411,7 +103411,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "extend the wall by one microsecond",
-   "line": 105,
+   "line": 106,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103443,7 +103443,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "extend the active sum limit",
-   "line": 106,
+   "line": 107,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103475,7 +103475,7 @@
    "occurrence": 1,
    "matches": 2,
    "reason": "ignore a veto during B",
-   "line": 107,
+   "line": 108,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103507,7 +103507,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit explicit live go-ahead",
-   "line": 145,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103539,7 +103539,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept incomplete live inputs",
-   "line": 145,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103571,7 +103571,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mix live and rehearsal paths",
-   "line": 145,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103603,7 +103603,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mix live and synthetic cases",
-   "line": 145,
+   "line": 147,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103635,7 +103635,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept live confirmation in rehearsal",
-   "line": 142,
+   "line": 144,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103667,7 +103667,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a real series as a rehearsal input",
-   "line": 142,
+   "line": 144,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103699,7 +103699,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept live arguments for rehearsal",
-   "line": 142,
+   "line": 144,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103731,7 +103731,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a bind attempt in rehearsal",
-   "line": 124,
+   "line": 126,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -103782,6 +103782,1222 @@
      "i2.tests.entry.test_q11_operator.Arguments.test_child",
      "i2/tests/entry/test_q11_operator.py:37",
      "Lists differ: ['rea[53 chars]', 'r', '--inputs', 'i', '--target', 'row-3', '--attempt', '2'] != ['rea[53 chars]', 'r', '--inputs', 'i', '--target', 'row-3', '--attempt', '1']"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_self",
+   "path": "i2/entry/supervisor.py",
+   "before": "return \"%d:%d\" % identity(os.getpid())",
+   "after": "return \"%d:%d\" % identity(os.getppid())",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_children",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "transmit the wrong process identity",
+   "line": 83,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_children",
+    "input_or_action": "transmit the wrong process identity",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_children",
+     "i2/tests/entry/test_controller.py:154",
+     "False is not true : dispatch omitted actual controller identity"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_dispatch",
+   "path": "i2/entry/q11_operator.py",
+   "before": "I2_CONTROLLER=supervisor.controller_token(),\n                                   PYTHONPYCACHEPREFIX",
+   "after": "PYTHONPYCACHEPREFIX",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_children",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "dispatch without a controller pin",
+   "line": 36,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_children",
+    "input_or_action": "dispatch without a controller pin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_children",
+     "i2/tests/entry/test_controller.py:154",
+     "False is not true : dispatch omitted actual controller identity"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_rehearse",
+   "path": "i2/entry/q11_operator.py",
+   "before": "I2_CONTROLLER=supervisor.controller_token(),\n                                     TMPDIR",
+   "after": "TMPDIR",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_rehearse",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the invoking operator on the rehearsal subprocess",
+   "line": 124,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_rehearse",
+    "input_or_action": "omit the invoking operator on the rehearsal subprocess",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_rehearse",
+     "i2/tests/entry/test_controller.py:165",
+     "False is not true : rehearsal omitted controller"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_input",
+   "path": "i2/entry/supervisor.py",
+   "before": "os.environ.get(\"I2_CONTROLLER\")",
+   "after": "None",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "ignore dispatcher identity on entry",
+   "line": 88,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+    "input_or_action": "ignore dispatcher identity on entry",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_parent",
+     "i2/tests/entry/test_controller.py:173",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_empty",
+   "path": "i2/entry/supervisor.py",
+   "before": "if token is None:",
+   "after": "if not token:",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "confuse an empty controller declaration with standalone operation",
+   "line": 89,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+    "input_or_action": "confuse an empty controller declaration with standalone operation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_parent",
+     "i2/tests/entry/test_controller.py:173",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_ppid",
+   "path": "i2/entry/supervisor.py",
+   "before": "parent = identity(os.getppid())",
+   "after": "parent = identity(os.getpid())",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "verify the owner instead of its parent",
+   "line": 91,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+    "input_or_action": "verify the owner instead of its parent",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_parent",
+     "i2/tests/entry/test_controller.py:175",
+     "True is not false : forked before verifying parent"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_start",
+   "path": "i2/entry/supervisor.py",
+   "before": "token == \"%d:%d\" % parent",
+   "after": "token.startswith(str(parent[0])+\":\")",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept a replaced parent at guard fork",
+   "line": 92,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+    "input_or_action": "accept a replaced parent at guard fork",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_parent",
+     "i2/tests/entry/test_controller.py:175",
+     "True is not false : forked before verifying parent"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_pre",
+   "path": "i2/entry/supervisor.py",
+   "before": "controller = controller_pin()",
+   "after": "controller = None",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "fork without checking the declared controller",
+   "line": 822,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_parent",
+    "input_or_action": "fork without checking the declared controller",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_parent",
+     "i2/tests/entry/test_controller.py:173",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_forward",
+   "path": "i2/entry/supervisor.py",
+   "before": "work, controller=controller, owner_id=owner_id",
+   "after": "work, controller=None, owner_id=owner_id",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the controller when passing the guard pins",
+   "line": 830,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+    "input_or_action": "omit the controller when passing the guard pins",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+     "i2/tests/entry/test_controller.py:207",
+     "125 != 0 : controller grid failed"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_gauge",
+   "path": "i2/entry/supervisor.py",
+   "before": "gauge.controller = controller",
+   "after": "gauge.controller = None",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the pre-fork dispatcher at gauge installation",
+   "line": 649,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+    "input_or_action": "drop the pre-fork dispatcher at gauge installation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+     "i2/tests/entry/test_controller.py:214",
+     "False is not true : guard dropped controller"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_omit",
+   "path": "i2/entry/supervisor.py",
+   "before": "if self.controller is not None:",
+   "after": "if False:",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_omission",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "drop the waiting parent from every aggregate RSS bin",
+   "line": 549,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_omission",
+    "input_or_action": "drop the waiting parent from every aggregate RSS bin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_omission",
+     "i2/tests/entry/test_controller.py:34",
+     "True is not false : accepted 4112 MiB by dropping the waiting controller"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_row",
+   "path": "i2/entry/supervisor.py",
+   "before": "row[\"controller\"] = self.controller",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_boundary",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit the independent controller identity in a safety bin",
+   "line": 552,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_boundary",
+    "input_or_action": "omit the independent controller identity in a safety bin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_boundary",
+     "i2/tests/entry/test_controller.py:39",
+     "False is not true : refused inclusive controller boundary"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_read",
+   "path": "i2/entry/supervisor.py",
+   "before": "reading = safety.process(self.controller[0])",
+   "after": "reading = safety.process(self.owner[0])",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_boundary",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "reuse ledger owner counters for the dispatching controller",
+   "line": 554,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_boundary",
+    "input_or_action": "reuse ledger owner counters for the dispatching controller",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_boundary",
+     "i2/tests/entry/test_controller.py:39",
+     "False is not true : refused inclusive controller boundary"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_loss",
+   "path": "i2/entry/supervisor.py",
+   "before": "row[\"loss\"] = True",
+   "after": "row[\"loss\"] = False",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_unreadable",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "discard the controller read loss marker",
+   "line": 556,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_unreadable",
+    "input_or_action": "discard the controller read loss marker",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_unreadable",
+     "i2/tests/entry/test_controller.py:60",
+     "False is not true : unreadable controller left no loss evidence"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_error",
+   "path": "i2/entry/supervisor.py",
+   "before": "row[\"process_error\"] = type(exc).__name__",
+   "after": "row[\"process_error\"] = None",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_unreadable",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "lose controller read failure classification",
+   "line": 557,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_unreadable",
+    "input_or_action": "lose controller read failure classification",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_unreadable",
+     "i2/tests/entry/test_controller.py:60",
+     "False is not true : unreadable controller left no loss evidence"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_roster",
+   "path": "i2/entry/supervisor.py",
+   "before": "row[\"roster\"][\"controller\"] = self.controller",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_boundary",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "exclude controller from independent roster",
+   "line": 559,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_boundary",
+    "input_or_action": "exclude controller from independent roster",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_boundary",
+     "i2/tests/entry/test_controller.py:39",
+     "False is not true : refused inclusive controller boundary"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_usage",
+   "path": "i2/entry/supervisor.py",
+   "before": "row[\"processes\"][\"controller\"] = reading",
+   "after": "pass",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_boundary",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit controller resources",
+   "line": 560,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_boundary",
+    "input_or_action": "omit controller resources",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_boundary",
+     "i2/tests/entry/test_controller.py:39",
+     "False is not true : refused inclusive controller boundary"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_joins",
+   "path": "i2/entry/supervisor.py",
+   "before": "if name == \"controller\":",
+   "after": "if False:",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_joins",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "attach a waiting controller to child wait4 usage",
+   "line": 790,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_joins",
+    "input_or_action": "attach a waiting controller to child wait4 usage",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_joins",
+     "i2/tests/entry/test_controller.py:92",
+     "Tuples differ: (['controller', 'p102'], ['controller', 'p102']) != (['p102'], ['p102'])"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_seal",
+   "path": "i2/entry/supervisor.py",
+   "before": "if controller is not None:\n        observation",
+   "after": "if False:\n        observation",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip guard controller evidence",
+   "line": 756,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+    "input_or_action": "skip guard controller evidence",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+     "i2/tests/entry/test_controller.py:207",
+     "125 != 0 : controller grid failed"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_seal_pin",
+   "path": "i2/entry/supervisor.py",
+   "before": "observation[\"controller\"] = controller",
+   "after": "observation[\"controller\"] = owner_id",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "seal a different controller generation",
+   "line": 757,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+    "input_or_action": "seal a different controller generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+     "i2/tests/entry/test_controller.py:207",
+     "125 != 0 : controller grid failed"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_tail",
+   "path": "i2/entry/supervisor.py",
+   "before": "sampler.observed.get(\"controller\") if sampler else None",
+   "after": "None",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit final controller usage from guard end",
+   "line": 758,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+    "input_or_action": "omit final controller usage from guard end",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_real_grid",
+     "i2/tests/entry/test_controller.py:216",
+     "False is not true : guard lost last controller resources"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_post",
+   "path": "i2/entry/supervisor.py",
+   "before": "if controller is not None:\n        require(identity",
+   "after": "if False:\n        require(identity",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip controller checks after guard wait",
+   "line": 844,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+    "input_or_action": "skip controller checks after guard wait",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+     "i2/tests/entry/test_controller.py:183",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_wait",
+   "path": "i2/entry/supervisor.py",
+   "before": "identity(os.getppid()) == controller",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "admit owner reparenting at guard reap",
+   "line": 845,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+    "input_or_action": "admit owner reparenting at guard reap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_through_wait",
+     "i2/tests/entry/test_controller.py:183",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_sealed",
+   "path": "i2/entry/supervisor.py",
+   "before": "end and end.get(\"controller\") == list(controller)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.DispatchPin.test_seal",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "admit mismatched guard seal after wait",
+   "line": 846,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.DispatchPin.test_seal",
+    "input_or_action": "admit mismatched guard seal after wait",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.DispatchPin.test_seal",
+     "i2/tests/entry/test_controller.py:191",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_coverage",
+   "path": "i2/capture/safety.py",
+   "before": "(\"controller\" in roster) == (controller is not None)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_invalid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "admit unpinned controller readings",
+   "line": 49,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_invalid",
+    "input_or_action": "admit unpinned controller readings",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_invalid",
+     "i2/tests/entry/test_controller.py:72",
+     "True is not false : unbound controller accepted"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_pin",
+   "path": "i2/capture/safety.py",
+   "before": "tuple(roster[\"controller\"]) == tuple(controller)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_invalid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept substituted controller identity",
+   "line": 51,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_invalid",
+    "input_or_action": "accept substituted controller identity",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_invalid",
+     "i2/tests/entry/test_controller.py:70",
+     "True is not false : wrong controller pin accepted"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_generation",
+   "path": "i2/capture/safety.py",
+   "before": "tuple(roster[\"controller\"]) == tuple(controller)",
+   "after": "roster[\"controller\"][0] == controller[0]",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_invalid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "match controller PID without start time",
+   "line": 51,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_invalid",
+    "input_or_action": "match controller PID without start time",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_invalid",
+     "i2/tests/entry/test_controller.py:70",
+     "True is not false : wrong controller pin accepted"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_replay",
+   "path": "i2/entry/records.py",
+   "before": "tuple(row.get(\"controller\", ())) == tuple(guard.get(\"controller\", ()))",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_grid",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "replay the grid without matching the controller pin",
+   "line": 99,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_grid",
+    "input_or_action": "replay the grid without matching the controller pin",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_grid",
+     "i2/tests/entry/test_controller.py:113",
+     "True is not false : missing controller pin admitted"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_replay_present",
+   "path": "i2/entry/records.py",
+   "before": "if guard.get(\"controller\") is not None:",
+   "after": "if False:",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_seal",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "skip the controller tail check",
+   "line": 107,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_seal",
+    "input_or_action": "skip the controller tail check",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_seal",
+     "i2/tests/entry/test_controller.py:123",
+     "True is not false : guard controller tail changed"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_replay_tail",
+   "path": "i2/entry/records.py",
+   "before": "guard[\"controller_last\"] == row[\"processes\"][\"controller\"]",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_seal",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "accept inconsistent controller usage at reap",
+   "line": 108,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_seal",
+    "input_or_action": "accept inconsistent controller usage at reap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_seal",
+     "i2/tests/entry/test_controller.py:123",
+     "True is not false : guard controller tail changed"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_host",
+   "path": "i2/entry/witnesses.py",
+   "before": "if \"controller\" in row[\"processes\"]:",
+   "after": "if False:",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "omit controller host readings",
+   "line": 255,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "omit controller host readings",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect rss_B"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_source",
+   "path": "i2/entry/witnesses.py",
+   "before": "controller = row[\"processes\"][\"controller\"]",
+   "after": "controller = owner",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "substitute owner host usage for dispatcher",
+   "line": 256,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "substitute owner host usage for dispatcher",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect cpu_us"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_label",
+   "path": "i2/entry/witnesses.py",
+   "before": "\"controller_\"+key",
+   "after": "\"parent_\"+key",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "mislabel dispatcher readings",
+   "line": 257,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "mislabel dispatcher readings",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect rss_B"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_rss_B",
+   "path": "i2/entry/witnesses.py",
+   "before": "unit, controller[key], True",
+   "after": "unit, 0 if key == \"rss_B\" else controller[key], True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "discard the controller rss_B value",
+   "line": 257,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "discard the controller rss_B value",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect rss_B"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_peak_B",
+   "path": "i2/entry/witnesses.py",
+   "before": "unit, controller[key], True",
+   "after": "unit, 0 if key == \"peak_B\" else controller[key], True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "discard the controller peak_B value",
+   "line": 257,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "discard the controller peak_B value",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect peak_B"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_cpu_us",
+   "path": "i2/entry/witnesses.py",
+   "before": "unit, controller[key], True",
+   "after": "unit, 0 if key == \"cpu_us\" else controller[key], True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "discard the controller cpu_us value",
+   "line": 257,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "discard the controller cpu_us value",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect cpu_us"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_threads",
+   "path": "i2/entry/witnesses.py",
+   "before": "unit, controller[key], True",
+   "after": "unit, 0 if key == \"threads\" else controller[key], True",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "discard the controller threads value",
+   "line": 257,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "discard the controller threads value",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect threads"
+    ]
+   ]
+  },
+  {
+   "id": "w8ctrl_unit",
+   "path": "i2/entry/witnesses.py",
+   "before": "(\"threads\", \"count\")",
+   "after": "(\"threads\", \"B\")",
+   "assertion": "i2.tests.entry.test_controller.Accounting.test_export",
+   "control_keys": "py",
+   "occurrence": 0,
+   "matches": 1,
+   "reason": "corrupt dispatcher thread units",
+   "line": 258,
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_controller.Accounting.test_export",
+    "input_or_action": "corrupt dispatcher thread units",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "B through reap",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_controller.Accounting.test_export",
+     "i2/tests/entry/test_controller.py:138",
+     "False is not true : controller export missing or incorrect threads"
     ]
    ]
   }
