@@ -89,7 +89,10 @@ def ladder(ladder, rows, state):
             path = root/"udp"/ROWS[n-1].slot.profile/str(start)
             if path.is_dir():
                 suites.add(path)
+                # A lost parent can leave only the directory, even before sync.
+                state.open_suite = state.open
     require({p for p in (root/"udp").glob("*/*") if p.name.isdigit()} == suites, "suite directories")
+    require(all(p.is_dir() and p.resolve() == p for p in suites), "suite directories")
     require(set(ladder.path.glob("row-*/*")) <= attempts, "unexpected media attempt")
 
 
