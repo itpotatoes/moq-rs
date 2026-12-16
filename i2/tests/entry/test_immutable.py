@@ -75,13 +75,14 @@ class Publication(TestCase):
             if stat.S_ISDIR(s.st_mode):
                 phases.append(("directory", os.path.samestat(s, self.path.parent.stat()), self.path.exists()))
             else:
-                phases.append(("file", s.st_nlink, s.st_size, stat.S_IMODE(s.st_mode),
+                local = Path(os.readlink(f"/proc/self/fd/{fd}")).parent == self.path.parent
+                phases.append(("file", local, s.st_nlink, s.st_size, stat.S_IMODE(s.st_mode),
                                sorted(p.name for p in self.path.parent.iterdir())))
             fsync(fd)
 
         with patch.object(os, "fsync", record):
             result = launch.immutable(self.path, DOC)
-        self.assertEqual(phases, [("file", 0, len(raw), 0o400, []), ("directory", True, True)])
+        self.assertEqual(phases, [("file", True, 0, len(raw), 0o400, []), ("directory", True, True)])
         self.assertEqual(result, digest(raw))
         self.assertEqual(self.path.stat().st_nlink, 1)
         self.assertEqual(self.path.read_bytes(), raw)
