@@ -20,7 +20,12 @@ def checkout(path):
         raise ValueError("checkout import mismatch")
     # The tool may live outside the checkout under test. All production
     # imports (including the Q11 chain) must come from that checkout.
-    i2.__path__.insert(0, str(Path(__file__).resolve().parents[1]))
+    if "i2.rehearse" not in sys.modules:
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location("i2.rehearse", Path(__file__).resolve().with_name("__init__.py"))
+        module = module_from_spec(spec)
+        sys.modules[spec.name] = i2.rehearse = module
+        spec.loader.exec_module(module)
 
 
 def main(argv=None):

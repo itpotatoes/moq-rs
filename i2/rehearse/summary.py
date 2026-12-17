@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 import json
 import os
+import re
 from unittest.mock import patch
 
 from i1 import guard
@@ -54,7 +55,7 @@ def settlement(ctx, audit, out):
                 "W4 settlement")
     except setup.BAD as exc:
         out["settlement_error"] = error(exc)
-    # Keep insertion order of actual reservations, including a failed seal.
+    # Include failures recorded before the settlement writer's final check.
     out["native_failures"] = {k: v["failed"] for k, v in roles.items() if "failed" in v}
     for role in out["native_failures"]:
         audit.issues.add(role, None, "gap", "native settlement")
@@ -219,6 +220,10 @@ def suite_result(root, n, result):
         if start and stop:
             item["duration_us"] = stop["at"]-start["at"]
             item["work_margin_us"] = out["work_deadline_us"]-stop["at"]
+            # deployment.udp_stage raises before storing capture on nonzero exit.
+            failed = re.search(r"stage exit (-?\d+) ", stop.get("error") or "")
+            if failed:
+                item["exit"] = int(failed.group(1))
         if (path/stage/"capture").exists():
             cap = verify.read(path/stage/"capture")
             item.update(exit=cap["exit"], start_us=cap["start"], stop_us=cap["stop"])
@@ -273,8 +278,13 @@ def collect(root, case, out):
     for n in case.rows:
         if n == 14:
             for p in state.attempted:
-                out["attempts"].append(dict(row="comparison", permission=p.as_dict(),
-                    **media(root/"attempts"/p.run, root, n)))
+                item = dict(row="comparison", permission=p.as_dict(), **media(root/"attempts"/p.run, root, n))
+                result = next((x for x in state.results if x.permission_id == p.stable_id), None)
+                if result:
+                    item["span_from_B_us"] = result.finished_us-p.launch_us
+                    item["result"] = dict(status=result.disposition.verdict, media_us=result.actual_media_us,
+                                          safe=result.safe, deviations=result.deviations)
+                out["attempts"].append(item)
             continue
         if not led.begins.get(n):
             continue
@@ -330,6 +340,15 @@ def write(home, out):
              f"Disk before reports `{out['disk_before_summaries_B']}` B", ""]
     for reason in out.get("errors", []):
         lines.append(f"- {reason}")
+    if out.get("dispatches"):
+        lines += ["", "## Production actions", "",
+                  "| Action | Target | Exit | Elapsed µs | Grant margin µs |",
+                  "| --- | --- | ---: | ---: | ---: |"]
+        for call in out["dispatches"]:
+            lines.append(f"| {call['action']} | {call['target']} | {call['exit']} | "
+                         f"{call.get('elapsed_us')} | {call.get('grant_margin_us')} |")
+        lines += ["", f"Driver peak {out.get('driver_peak_B')} B · Child peak {out.get('child_peak_B')} B · "
+                  f"Q11 {out.get('q11', {}).get('verdict', 'unavailable')}"]
     for item in out.get("attempts", []):
         lines += ["", f"## Row {item['row']}", "",
                   f"Result `{(item.get('result') or {}).get('status')}` · "
@@ -340,9 +359,25 @@ def write(home, out):
             lines.append(f"- {level} · {issue['actor']} · {issue['kind']} · {issue['message']}")
         for role, row in item.get("role_exits", {}).items():
             lines.append(f"- {role} exit `{(row or {}).get('status')}`")
+        for name, row in item.get("stages", {}).items():
+            lines.append(f"- {name} exit `{row['exit']}` · work margin `{row.get('work_margin_us')}` µs")
+        if item.get("margins_us"):
+            lines += ["", "| Deadline | Margin µs |", "| --- | ---: |"]
+            for name, margin in item["margins_us"].items():
+                lines.append(f"| {name} | {margin} |")
+        checks = item.get("w5", {}).get("nonpassing_checks", [])
+        if isinstance(checks, list) and checks:
+            lines += ["", "### W5 checks needing attention", ""]
+            for row in checks[:100]:
+                check = row["check"]
+                lines.append(f"- Row {row['seq']} · {check['status']} · {check['hook_id']} · "
+                             f"{check.get('witness')} · {check.get('input_or_action')}")
+            if len(checks) > 100:
+                lines.append(f"- All {len(checks)} checks appear below.")
     lines += ["", "## Complete diagnostics", "", "Times and margins use monotonic microseconds. "
               "A negative margin means the deadline passed. Null means unavailable.", "", "```json"]
     with (home/"summary.md").open("xb") as f:
         f.write(("\n".join(lines)+"\n").encode())
-        f.write(payload)
+        pretty = json.dumps(out, ensure_ascii=False, indent=2).encode()
+        f.write(pretty+b"\n" if len(pretty) <= EXTRA//2 else payload)
         f.write(b"```\n")
