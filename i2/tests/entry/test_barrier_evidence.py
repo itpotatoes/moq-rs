@@ -130,7 +130,10 @@ class Partial(TestCase):
     def test_first_crossing(self):
         for fragments in ((), (32,), (1, 15, 32)):
             with self.subTest(fragments=fragments):
-                self.assertEqual(len(witnesses.barriers(capture(fragments=fragments, finish=True))), 5)
+                try:
+                    self.assertEqual(len(witnesses.barriers(capture(fragments=fragments, finish=True))), 5)
+                except ValueError as exc:
+                    self.fail("first payload byte refused "+str(exc))
         for kwargs in (dict(count=32), dict(count=SIZE), dict(count=34, fragments=(33,)),
                        dict(opportunity=CANCEL), dict(count=SIZE, fragments=(32,))):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
