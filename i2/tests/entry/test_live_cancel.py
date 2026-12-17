@@ -143,9 +143,11 @@ class Cancellation(TestCase):
             sid = 11 if variant=="reset_stream" else 7
             end = dict(action="abort",cursor=0,result="read_error",actual=9 if variant=="reset_before" else 10)
             span = dict(stream=sid,cursor=0,read_at=end["actual"],reset_code=0x10c,error=True)
+            if variant == "reset_read":
+                span["reset_code"] = 0x10e
             return integrate.prove_v1_reset(cap,sid,end,[span])
         self.assertEqual(prove("reset"),(7,0,10))
-        for variant in ("absent","other","stream","object","inc","code","before"):
+        for variant in ("absent","other","stream","object","inc","code","before","read"):
             with self.subTest(variant=variant), self.assertRaises(ValueError):
                 prove("reset_"+variant)
 

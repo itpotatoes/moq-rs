@@ -141,13 +141,19 @@ class Partial(TestCase):
 
     def test_split_provenance(self):
         for kind, occurrence, field, value in (
-                ("payload", 0, "object", 1), ("payload", 0, "bytes", 31),
+                ("payload", 0, "object", 1), ("payload", 1, "object", 1), ("payload", 0, "bytes", 31),
                 ("payload", 0, "read", 9), ("i2_raw", 2, "cursor", START+31),
                 ("i2_raw", 1, "actual", 11), ("i2_raw", 2, "actual", 12)):
             cap = capture(fragments=(32,))
             [x for _, _, k, x in cap.links["relay", 0] if k == kind][occurrence][field] = value
             with self.subTest(field=field, occurrence=occurrence), self.assertRaises(ValueError):
                 witnesses.barriers(cap)
+
+        cap = capture(fragments=(32,))
+        # The same end cursor can hide a repeated byte at the join.
+        [x for _, _, k, x in cap.links["relay", 0] if k == "i2_raw"][2].update(cursor=START+31, length=2)
+        with self.assertRaises(ValueError):
+            witnesses.barriers(cap)
 
     def test_read_after_release(self):
         cap = capture(read=12, late_sequence=True)
