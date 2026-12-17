@@ -58,6 +58,11 @@ LEAD_ORIGINS = {
     "w8py_series_commit_189": "bf9a4d2",
 }
 
+# RECORD 22 moves the media validation target from the literal to MEDIA.
+# Keep the mutation, test and failure site, including the old measurement.
+MEDIA_BASE = "783149956eef558b22effa7747137065a6821895ba11f32571714d59b942cb77"
+MEDIA_ORIGINS = {"intfix_cap": "bf9a4d2"}
+
 # Old and new row fingerprints include occurrence, test and exact failure
 # sites. The first generation's measurements are from cb7e7a7.
 MIGRATIONS = {
@@ -165,6 +170,9 @@ MIGRATIONS = {
     "w8py_series_commit_189": (
         "9162baea9f477c3d54a00ad1de1f162ac016a924a2797bd2a79a22ef094586e1",
         "c46bfdc964182babc12b0463c66dc2668185f8918613b8708d9a1e36dcba650e", "KILLED_NEWPIN"),
+    "intfix_cap": (
+        "5b4a368a923f7ca9276ca2aa40a24ab0e5112469c282e2a06d2aaf684b72db70",
+        "88cad0764403c432a5221bff4c358798c3c5cc1985d7def2ff95e971e7e4fe47", "KILLED_PINNED"),
 }
 
 RETIREMENTS = {
@@ -208,16 +216,21 @@ def migrate(data, old, prior):
     history = data.setdefault("i2_migration_history", {})
     q11 = data.get("inventory_sha256") == Q11_BASE
     lead = q11 or data.get("inventory_sha256") == LEAD_BASE
+    media = lead or data.get("inventory_sha256") == MEDIA_BASE
+    pre_media = MIGRATIONS.keys() - MEDIA_ORIGINS.keys()
     if q11:
-        require(history.keys() == MIGRATIONS.keys() - Q11_ORIGINS.keys() - LEAD_ORIGINS.keys(),
+        require(history.keys() == pre_media - Q11_ORIGINS.keys() - LEAD_ORIGINS.keys(),
                 "Q11 migration history drift")
     elif lead:
-        require(history.keys() == MIGRATIONS.keys() - LEAD_ORIGINS.keys(), "lead migration history drift")
+        require(history.keys() == pre_media - LEAD_ORIGINS.keys(), "lead migration history drift")
+    elif media:
+        require(history.keys() == pre_media, "media migration history drift")
     elif not first:
         require(history.keys() == MIGRATIONS.keys(), "migration history drift")
     for key, (before, after, measured) in MIGRATIONS.items():
-        entering = lead if key in LEAD_ORIGINS else q11 if key in Q11_ORIGINS else first
-        field = "measured_at_" + LEAD_ORIGINS.get(key, Q11_ORIGINS.get(key, "cb7e7a7"))
+        entering = (media if key in MEDIA_ORIGINS else lead if key in LEAD_ORIGINS
+                    else q11 if key in Q11_ORIGINS else first)
+        field = "measured_at_" + MEDIA_ORIGINS.get(key, LEAD_ORIGINS.get(key, Q11_ORIGINS.get(key, "cb7e7a7")))
         if entering:
             require(key in current, "missing migration input "+key)
             history[key] = {"original": current[key].copy(), field: measured}
@@ -233,7 +246,7 @@ def migrate(data, old, prior):
             require(key in current and fingerprint([current[key]], []) == after, "migration drift "+key)
     require(fingerprint(old, data.get("deferred", [])) == MIGRATED_HISTORICAL,
             "historical migration drift")
-    return first or lead
+    return first or media
 
 
 def test_method(root, assertion):

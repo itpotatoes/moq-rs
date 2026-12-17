@@ -133,7 +133,7 @@
     {
       "id": "intfix_cap",
       "path": "i2/capture/storage.py",
-      "before": "self.media, self.setup, 1536*MIB",
+      "before": "self.media, self.setup, MEDIA",
       "after": "self.media, self.setup, ATTEMPT",
       "assertion": "i2.tests.capture.test_capture.Capture.test_quota",
       "control_keys": "py",
