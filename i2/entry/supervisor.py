@@ -737,15 +737,16 @@ def guard(directory, deadlines, work, *, ports=inherited.PORTS, clock=now, gauge
     if sampler is not None:
         try:
             spawned, reaped = exits(directory, worker, leftovers, sampler.observed, start=start, usage=usage)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            fault = fault or f"exit inventory {exc}"[:240]
             sampler.end = end           # stop the series; the exit inventory stays unproved
             sampler.thread.join(2)
         else:
             try:
                 sampler.reap(end, 2, spawned=spawned, reaped=reaped)
                 sampled = fault is None
-            except (OSError, ValueError, KeyError, TypeError):
-                pass
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                fault = fault or f"sampler reap {exc}"[:240]
     log.close()
     orphans = tuple((pid, code) for pid, code, _ in leftovers if pid != worker)
     clean = (fault is None and reason == "exit" and status in (0, 1) and not orphans and sampled
@@ -805,7 +806,25 @@ def exits(directory, worker, leftovers, observed, *, start=None, usage=None):
     reaped = {}
     for name, (pid, born) in spawned.items():
         if name in journaled:
-            reaped[name] = journaled[name]
+            row = journaled[name]
+            prior = observed.get(name)
+            require((row["pid"], row["start"]) == (pid, born), f"{name} exit generation")
+            if prior is None:
+                reaped[name] = row
+                continue
+            require((prior["pid"], prior["start"]) == (pid, born), f"{name} sample generation")
+            # VmHWM and wait4 can disagree in either direction. Keep both
+            # originals and pass the upper envelope to the unchanged W4 check.
+            try:
+                wait = integer(row["peak_B"], 0, 4*safety.GIB)
+                sample = integer(prior["peak_B"], 0, 4*safety.GIB)
+            except ValueError as exc:
+                raise ValueError(f"{name} peak_B {exc}") from exc
+            try:
+                integer(row["cpu_us"], prior["cpu_us"])
+            except ValueError as exc:
+                raise ValueError(f"{name} cpu_us {exc}") from exc
+            reaped[name] = dict(row, wait4_B=wait, sample_B=sample, peak_B=max(wait, sample))
         elif name in waited or subtree is not None:
             # The guard's own wait4 and its own samples bound the same process:
             # wait4 maxrss can read below a sampled VmHWM, so keep the larger.
