@@ -65,7 +65,7 @@ class Shutdown(unittest.TestCase):
                 tick = [0]
                 obj.clock = lambda: tick[0]
                 obj.sleep = lambda _: None
-                events = []
+                events, snapshots = [], {}
                 obj.put = lambda event, **kw: events.append((event, tick[0], kw))
                 marker = obj.dir/"proxy.sender_failed"
 
@@ -74,16 +74,13 @@ class Shutdown(unittest.TestCase):
                     t = tick[0]
                     if t == 1:
                         obj.children["shared"].status = 1
+                    snapshots[t] = (json.loads(marker.read_bytes()) if marker.exists() else None,
+                                    (obj.dir/"drain").exists())
                     if t == 2:
-                        self.assertFalse(marker.exists(), "non-sender stopped proxy")
                         obj.children[failed].status = 1
                     if t == 3:
-                        self.assertTrue(marker.exists(), "proxy left waiting for impossible quiet")
-                        record = json.loads(marker.read_bytes())
-                        self.assertEqual((record["role"], record["status"], record["at"]), (failed, 1, 2))
                         obj.children["proxy"].status = 1
                     if t == 4:
-                        self.assertFalse((obj.dir/"drain").exists(), "live peer still sending")
                         (obj.dir/("relay.quiet" if failed=="v0" else "v0.quiet")).touch()
                     if t == 5:
                         for child in obj.children.values():
@@ -92,6 +89,11 @@ class Shutdown(unittest.TestCase):
 
                 obj.poll = poll
                 obj.finish("released")
+                self.assertIsNone(snapshots[2][0], "non-sender stopped proxy")
+                record = snapshots[3][0]
+                self.assertIsNotNone(record, "proxy left waiting for impossible quiet")
+                self.assertEqual((record["role"], record["status"], record["at"]), (failed, 1, 2))
+                self.assertFalse(snapshots[4][1], "live peer still sending")
                 self.assertEqual([t for event,t,_ in events if event=="drain"], [4], "quiescent drain")
                 self.assertEqual(obj.children[failed].status, 1)
 
