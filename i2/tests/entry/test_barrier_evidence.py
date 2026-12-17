@@ -207,6 +207,14 @@ class Partial(TestCase):
             with self.subTest(missing=missing), self.assertRaises(ValueError):
                 witnesses.barriers(cap)
 
+    def test_premature_signal(self):
+        # The signalled span must itself cross the application header,
+        # even if a subsequent read would complete the visual.
+        for fragments in ((), (16,)):
+            cap = capture(count=32, fragments=fragments, finish=True)
+            with self.subTest(fragments=fragments), self.assertRaisesRegex(ValueError, "barrier partial bytes"):
+                witnesses.barriers(cap)
+
 
 class Endpoints(TestCase):
     def make(self, *, document=True, owners=None, spawn=None, kind="spawn", scope="launcher"):

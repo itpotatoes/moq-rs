@@ -225,6 +225,10 @@ def partial_read(cap, visible, partial):
     later = iter(row for row in rows["i2_raw"] if row[0] > seq)
     fragments = iter(rows["payload"][1:])
     while read["cursor"]+read["length"] <= start+32:
+        # The first callback after the signal belongs to the signalled
+        # span. Check its size below, even for a premature signal.
+        if pseq > signal:
+            break
         end = read["cursor"]+read["length"]
         require(at >= payload["read"] == read["actual"] and at <= pat
                 and payload["bytes"] == end-start and payload["object"] == header["object"]
