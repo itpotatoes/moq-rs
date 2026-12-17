@@ -113,7 +113,8 @@ class Case:
         for n in self.rows:
             s = slot(n)
             if udp(n):
-                detail = dict(stages=readiness.STAGES, wall_us=readiness.ROWS[n-1].wall_us)
+                wall = readiness.ROWS[n-1].wall_us
+                detail = dict(stages=readiness.STAGES, wall_us=wall, work_us=wall-guard.REAP_US)
             else:
                 d = timeline.deadlines(s, 1)
                 detail = dict(roles=sorted(plan.topology(s)), duration_us=d.duration,
@@ -123,6 +124,9 @@ class Case:
                     release=str(pins.REPO/"target/release"), root=str(self.root), w1=str(W1),
                     preflight_sha256=INDEX, offline=self.seeded, adoption=self.number == 14,
                     live=rows, actions=list(self.actions()), attempt=1, issuer="rehearsal",
+                    entry="i2_run.py", grant_window_us=WINDOW, retries=0,
+                    checks="exclusive lock, veto, inventory, W1, disk, ports before and after",
+                    continuation="review only after eligible settlement, B only after Q11 PASS",
                     q11="chain + checker" if self.number == 4 else "checker" if self.number == 3 else None,
                     launch_lead_us=LAUNCH_LEAD if self.number == 14 else None,
                     ports=list(guard.PORTS), bound_B=self.bound, required_free_B=FLOOR+self.bound,
@@ -143,7 +147,7 @@ def single_case():
     fd = os.open(RUNS, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
+        yield fd
     finally:
         os.close(fd)
 
@@ -166,6 +170,9 @@ class Scratch:
 
     def check(self):
         check_base(self.case.base)
+        self.check_identity()
+
+    def check_identity(self):
         require(self.home == self.case.home and self.root == self.case.root
                 and canonical(self.home) == self.home and os.path.samestat(self.home.stat(), self._stat)
                 and load(self.home/"REHEARSAL.json") == self._mark, "scratch identity")
