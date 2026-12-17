@@ -1360,3 +1360,44 @@ fn settled(rig:&Rig,v:u8,i:usize)->(Vec<Value>,Vec<Value>){
     }).collect();
     (joins,intents)
 }
+
+#[test]
+fn delayed_consecutive_anchors() {
+    let mut rig = Rig::new(Arm::Full);
+    rig.clock.at(T + 1);
+    rig.schedule(0);
+    rig.clock.at(due(1) + 1);
+    rig.schedule(1);
+    let input = rig.hub.tick_input();
+    let mut delayed = Vec::new();
+    let mut forwards = Vec::new();
+    for j in 0..=3 {
+        rig.clock.at(due(1) + 2 + j as u64);
+        let media = wire::Media{tier:0, index:j, t0:T, length:wire::tick_len(j)};
+        let (work,status) = input.lock().unwrap().submit(j, media.encode(media.scheduled()).unwrap(),
+            j as u64, j as u64, rig.read(), |v,k,_| { forwards.push((k,v)); Ok(()) }).unwrap();
+        status.unwrap();
+        delayed.extend(work);
+    }
+    assert_eq!(forwards.len(), 12);
+    assert_eq!(delayed.len(), 6);
+    // A visual may acquire each owner before either queued continuation.
+    rig.visual(0, 1);
+    for work in delayed { assert!(work.register().unwrap().is_none()); }
+    rig.visual(1, 1);
+    rig.clock.at(due(1) + 150_001);
+    for v in 0..3 {
+        rig.viewer(v).lock().unwrap().advance().unwrap();
+        for i in 0..2 {
+            let intents = rig.clock.rows("Intent");
+            let joins = rig.clock.rows("Join");
+            let intent:Vec<_> = intents.iter().filter(|x| x["version"]["viewer"]==v && x["version"]["picture"]==i).collect();
+            let join:Vec<_> = joins.iter().filter(|x| x["viewer"]==v && x["picture"]==i).collect();
+            assert_eq!((intent.len(),join.len()), (1,1), "exactly one settlement");
+            assert_eq!(intent[0]["executed"], true);
+            assert_eq!(join[0]["state"], "activated");
+            assert_eq!(rig.clock.rows("GateInput").iter().filter(|x| x["key"]["viewer"]==v && x["key"]["index"]==i).count(), 1);
+            if i==0 { assert_eq!(join[0]["order"]["at_us"], due(1)+2, "original anchor time"); }
+        }
+    }
+}

@@ -64,8 +64,9 @@ impl Relay {
     fn settle(&mut self,i:usize,at:u64,activated:bool)->Result<()>{
         let activated=activated && !self.out.closed;
         let p=&mut self.pictures[i];
-        let decision=p.catalogue.clone().or_else(||p.intent.as_ref().map(|s|s.emit(&self.line,activated)));
+        // Reject stale settlement before emitting either half of the pair.
         let order=self.line.at(at)?;
+        let decision=p.catalogue.clone().or_else(||p.intent.as_ref().map(|s|s.emit(&self.line,activated)));
         let record=self.line.emit(at,json!({"kind":"Join","viewer":self.v,"picture":i,
             "anchor":p.anchor,"decision_or_catalogue":decision,"order":order,
             "state":if activated{"activated"}else if self.out.closed{"cancelled"}else{"missed_J"},"bound_us":self.plan.due(i)+150_000}));
@@ -161,6 +162,9 @@ impl Relay {
         self.register(i,read,validated,order)
     }
     pub(super) fn try_anchor(&mut self,i:usize,read:&Ref,validated:&Ref)->Result<Option<bool>>{
+        // stamp commits time. The queued continuation still owns an
+        // earlier Join, so let Registration::register drain it first.
+        if self.ready.is_some(){return Ok(None)}
         let order=self.line.stamp()?;
         if self.needs_drain(order.at_us){return Ok(None)}
         self.register(i,read,validated,order).map(Some)
