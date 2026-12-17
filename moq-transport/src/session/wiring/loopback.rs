@@ -12,7 +12,7 @@ type Rows=Arc<Mutex<Vec<Value>>>;
 pub(super) async fn endpoints()->(quinn::Session,quinn::Session){
     routed(|addr|addr).await
 }
-pub(super) async fn routed(route:impl FnOnce(SocketAddr)->SocketAddr)->(quinn::Session,quinn::Session){
+pub(super) async fn wrapped(route:impl FnOnce(SocketAddr)->SocketAddr, wrap:impl Fn(Udp)->Udp+Send+Sync+'static)->(quinn::Session,quinn::Session){
     raw::ConnectionStats::i1_clock(clock);
     let fixture=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../moq-relay-ietf/tests/fixtures");
     let server_tls=tls::Args{cert:vec![fixture.join("localhost-test-only.crt")],
@@ -21,7 +21,7 @@ pub(super) async fn routed(route:impl FnOnce(SocketAddr)->SocketAddr)->(quinn::S
     let socket=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let addr=route(socket.local_addr().unwrap());
     let mut server=quic::Endpoint::new(quic::Config::with_socket(socket,None,server_tls)
-        .with_congestion(quic::CongestionChoice::Cubic)).unwrap().server.unwrap();
+        .with_socket_wrapper(wrap).with_congestion(quic::CongestionChoice::Cubic)).unwrap().server.unwrap();
     let endpoint=quic::Endpoint::new(quic::Config::new("127.0.0.1:0".parse().unwrap(),None,client_tls).unwrap()).unwrap();
     let url=url::Url::parse(&format!("https://{addr}/")).unwrap();
     let (client,peer)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
@@ -430,4 +430,9 @@ pub(super) async fn meter_endpoints()->(quinn::Session,quinn::Session,[Arc<moq_n
     let url=url::Url::parse(&format!("https://{addr}/")).unwrap();
     let (client,peer)=tokio::join!(endpoint.client.connect_native(&url,Some(addr)),server.accept_native());
     (client.unwrap().0,peer.unwrap().0,[tx,rx])
+}
+
+type Udp=Arc<dyn raw::AsyncUdpSocket>;
+pub(super) async fn routed(route:impl FnOnce(SocketAddr)->SocketAddr)->(quinn::Session,quinn::Session){
+    wrapped(route, |socket|socket).await
 }
