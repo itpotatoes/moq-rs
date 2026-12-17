@@ -234,7 +234,7 @@ impl Link {
                 |first,count|link.event(json!({"kind":"skipped_samples","first":first,"count":count}))).await?;
             link.event(json!({"kind":"i2_monitor_end","terminal":stop}));
             Ok(())
-        });
+        })?;
         Ok((tx,join))
     }
     /// One t0-aligned slot, or an additional inventory fence explicitly labelled by the caller.
@@ -318,16 +318,23 @@ impl Link {
     }
 }
 fn spawn_monitor(work:impl std::future::Future<Output=Result<()>>+Send+'static)
-    ->tokio::task::JoinHandle<Result<()>>{
-    // The virtual driver advances a thread-local clock by yielding. Real
-    // timers must keep running even when both role workers are occupied.
-    #[cfg(all(debug_assertions,feature="i2-offline"))]
-    if super::offline::active() { return tokio::spawn(work); }
-    tokio::task::spawn_blocking(move || {
-        let timer=tokio::runtime::Builder::new_current_thread().enable_time().build()
-            .map_err(|_|SessionError::Internal)?;
-        timer.block_on(work)
-    })
+    ->Result<tokio::task::JoinHandle<Result<()>>>{
+    // The current-thread fixture executors advance a thread-local clock.
+    // Production roles have two workers and need an independent timer.
+    if tokio::runtime::Handle::current().runtime_flavor()==tokio::runtime::RuntimeFlavor::CurrentThread {
+        return Ok(tokio::spawn(work));
+    }
+    let timer=tokio::runtime::Builder::new_current_thread().enable_time().build()
+        .map_err(|_|SessionError::Internal)?;
+    let (lifetime,done)=tokio::sync::oneshot::channel::<()>();
+    // Return the actual abortable task. The blocking pool only drives its
+    // timer until completion, panic or cancellation drops the sender.
+    let monitor=timer.spawn(async move{
+        let _lifetime=lifetime;
+        work.await
+    });
+    tokio::task::spawn_blocking(move || { let _=timer.block_on(done); });
+    Ok(monitor)
 }
 
 async fn monitor_grid(start:u64,epoch:u64,mut stop:tokio::sync::oneshot::Receiver<u64>,
@@ -620,7 +627,7 @@ mod w4 {
                 Ok(())
             },|_,_|panic!("skipped grid")).await?;
             Ok(())
-        });
+        }).unwrap();
         for slot in (D-20_000..=D+20_000).step_by(10_000) {
             now.store(slot,SeqCst);
             assert_eq!(seen.recv_timeout(Duration::from_secs(2)).ok(),Some((slot,false,slot)),
@@ -631,6 +638,21 @@ mod w4 {
         drop(release);
         for task in workers { task.await.unwrap(); }
         monitor.await.unwrap().unwrap();
+    }
+    #[tokio::test(flavor="multi_thread",worker_threads=2)]
+    async fn abort_started_monitor(){
+        let (ready,started)=tokio::sync::oneshot::channel();
+        let (stop,rx)=tokio::sync::oneshot::channel::<()>();
+        let mut monitor=spawn_monitor(async move{
+            ready.send(()).unwrap();
+            let _=rx.await;
+            Ok(())
+        }).unwrap();
+        started.await.unwrap();
+        monitor.abort();
+        let joined=tokio::time::timeout(std::time::Duration::from_secs(1),&mut monitor).await;
+        drop(stop);
+        assert!(matches!(joined,Ok(Err(e)) if e.is_cancelled()),"started monitor must be abortable");
     }
     #[tokio::test]
     async fn shutdown(){
