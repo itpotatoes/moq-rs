@@ -11963,7 +11963,7 @@
     {
       "id": "int2a_closed",
       "path": "i2/capture/integrate.py",
-      "line": 1382,
+      "line": 1383,
       "matches": 1,
       "occurrence": 0,
       "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
@@ -12029,7 +12029,7 @@
     {
       "id": "int2a_cut",
       "path": "i2/capture/integrate.py",
-      "line": 1100,
+      "line": 1101,
       "matches": 1,
       "occurrence": 0,
       "before": "for name in (\"deadline\", \"O\", \"D\"):",
@@ -12161,7 +12161,7 @@
     {
       "id": "int2a_handoff",
       "path": "i2/capture/integrate.py",
-      "line": 1317,
+      "line": 1318,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"priority\"] == priorities[sid][\"installed\"] and",
@@ -12220,7 +12220,7 @@
     {
       "id": "int2a_io_join",
       "path": "i2/capture/integrate.py",
-      "line": 1379,
+      "line": 1380,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
@@ -12279,7 +12279,7 @@
     {
       "id": "int2a_lookup",
       "path": "i2/capture/integrate.py",
-      "line": 1408,
+      "line": 1409,
       "matches": 1,
       "occurrence": 0,
       "before": "and b.incarnation == x[\"inc\"]",
@@ -12371,7 +12371,7 @@
     {
       "id": "int2a_owner",
       "path": "i2/capture/integrate.py",
-      "line": 1199,
+      "line": 1200,
       "matches": 1,
       "occurrence": 0,
       "before": "starts == ends and all(v == 1",
@@ -12614,7 +12614,7 @@
     {
       "id": "int2a_removal",
       "path": "i2/capture/integrate.py",
-      "line": 1331,
+      "line": 1332,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"opens\"] == values(\"open\", \"alias\")[x[\"id\"]]",
@@ -12805,7 +12805,7 @@
     {
       "id": "int2a_setup",
       "path": "i2/capture/integrate.py",
-      "line": 1373,
+      "line": 1374,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
@@ -12871,7 +12871,7 @@
     {
       "id": "int2a_span",
       "path": "i2/capture/integrate.py",
-      "line": 1405,
+      "line": 1406,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(observed) == Counter(actual)",
@@ -12904,7 +12904,7 @@
     {
       "id": "int2a_sub_job",
       "path": "i2/capture/integrate.py",
-      "line": 1326,
+      "line": 1327,
       "matches": 1,
       "occurrence": 0,
       "before": "require((w.attempt_seq, w.logical.tier) ==",
@@ -12937,7 +12937,7 @@
     {
       "id": "int2a_terminal",
       "path": "i2/capture/integrate.py",
-      "line": 1398,
+      "line": 1399,
       "matches": 1,
       "occurrence": 0,
       "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
@@ -12996,7 +12996,7 @@
     {
       "id": "int2a_validator",
       "path": "i2/capture/integrate.py",
-      "line": 1386,
+      "line": 1387,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
@@ -13029,7 +13029,7 @@
     {
       "id": "int2a_visible",
       "path": "i2/capture/integrate.py",
-      "line": 1413,
+      "line": 1414,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
@@ -13468,7 +13468,7 @@
       "occurrence": 0,
       "reason": "accept a missing monitor with balanced counts",
       "matches": 1,
-      "line": 1248,
+      "line": 1249,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
@@ -13783,7 +13783,7 @@
       "occurrence": 0,
       "reason": "omit the visual child inventory",
       "matches": 1,
-      "line": 1292,
+      "line": 1293,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14108,7 +14108,7 @@
       "occurrence": 0,
       "reason": "ignore absent subscription leases",
       "matches": 1,
-      "line": 1289,
+      "line": 1290,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14235,7 +14235,7 @@
       "occurrence": 0,
       "reason": "ignore permission timestamp changes",
       "matches": 1,
-      "line": 1274,
+      "line": 1275,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14461,7 +14461,7 @@
       "occurrence": 0,
       "reason": "drop all observer stops",
       "matches": 1,
-      "line": 1302,
+      "line": 1303,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14720,7 +14720,7 @@
       "occurrence": 0,
       "reason": "discard independent joins at the first lost owner",
       "matches": 1,
-      "line": 1189,
+      "line": 1190,
       "failure_sites": [
         [
           "i2.tests.integration.test_selective.Selective.test_broken_inventory",
@@ -14879,7 +14879,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1262,
+      "line": 1263,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15077,7 +15077,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1242,
+      "line": 1243,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -15209,7 +15209,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1144,
+      "line": 1145,
       "failure_sites": [
         [
           "i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter",
@@ -15623,7 +15623,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1311,
+      "line": 1312,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15689,7 +15689,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1276,
+      "line": 1277,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15811,7 +15811,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1271,
+      "line": 1272,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -16070,7 +16070,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1259,
+      "line": 1260,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16192,7 +16192,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1269,
+      "line": 1270,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16352,7 +16352,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1279,
+      "line": 1280,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16451,7 +16451,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1261,
+      "line": 1262,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -89113,6 +89113,39 @@
           "i2.tests.entry.test_live_cancel.Cancellation.test_after_cancel",
           "i2/tests/entry/test_live_cancel.py:127",
           "'first_ready' unexpectedly found in set"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8live_v1_route",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.entry.test_live_cancel.Cancellation.test_receiver_routing",
+        "input_or_action": "Discard reconciled B evidence at the endpoint",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/integrate.py",
+      "before": "v1_resets=self.v1_resets if (role, n) == (\"v1\", 2) else ()",
+      "after": "v1_resets=()",
+      "assertion": "i2.tests.entry.test_live_cancel.Cancellation.test_receiver_routing",
+      "reason": "Discard reconciled B evidence at the endpoint",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 1065,
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_live_cancel.Cancellation.test_receiver_routing",
+          "i2/tests/entry/test_live_cancel.py:200",
+          "{'child interrupted'} is not false"
         ]
       ],
       "owner": "W8"
@@ -175905,7 +175938,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "d12bfec23a6430c78c31885a0af89e2182302df288640e8aba68c637bb8bfc5e",
+  "inventory_sha256": "010349e561a957224f306076d0a0004a5410b6deb3cd954c4ee1d8496d96d325",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -175918,7 +175951,7 @@
     "i2/analysis/report.py": "84444de3d3d5724788ab6fb3ec5d801ea2e7a1897137284440c1a4f59f00b55e",
     "i2/analysis/score.py": "8c4afb71df7f07704163754631f3003e4209c44010dc83cba2bb202a7f9cd4e2",
     "i2/capture/burst.py": "8de8237299980bb41c02927e66ca79c3e19e73b06f98399934b8502d6201fcb4",
-    "i2/capture/integrate.py": "accf49a867d10c34cb6243c426e85b99932dc1512360fc8fc28783c7ed94d11e",
+    "i2/capture/integrate.py": "bb47ec84f9f3a882bdcfaef728c63b5c22e32a31b23653b4f53b8fa87c2f9ed2",
     "i2/capture/loss.py": "009c15e7bfdccf177d6858ea168be008c944e61becb61367525eaa71f0ed9d98",
     "i2/capture/native.py": "2389bc502a307c7dff6637916516fbfcdebe3e2f6205fa2b802d37278a9c57bc",
     "i2/capture/prefixes.py": "a3a20918d3a66bb7d33ede6c7bb16b4039f8573d48bda7803ae9c1fd3dee23f1",
@@ -176019,7 +176052,7 @@
     "i2/tests/entry/test_immutable.py": "390a8ef4eaff964d1e4193eb5858a7a032048923dbdf17a56add2f40cdea9a6e",
     "i2/tests/entry/test_joined_review.py": "2fa0958368bff8862ecd73ca1412c4fb5a2ff3e9c195e77f30eb9a1b3cef1b33",
     "i2/tests/entry/test_launcher_vectors.py": "29395b2c7e603c3d95fe0ec20c2aa3dfaf3005c9733fdfa244ad274de81b00af",
-    "i2/tests/entry/test_live_cancel.py": "f8291d23dea1b03fc9986f8f316297eaea7954bd528c1bd0a12c8e611734f211",
+    "i2/tests/entry/test_live_cancel.py": "22d3c7c271540f2646b9edb97552ccfa78d50a046450b23f6985d5a81a7bcdc7",
     "i2/tests/entry/test_persistence_vectors.py": "8a34c08ad20ea24acb67f6e8ec3b7eab31db3429c6969775108a42212cb75f51",
     "i2/tests/entry/test_progression.py": "d0b123c5f6a511b2bfff95f944d0b3f8222481cfbbd53fc97a7959ed6610b21e",
     "i2/tests/entry/test_protocol_vectors.py": "da09de4f6d869b468b5e809d0b17904c4de52995ec4f40cca34181f70e4385ca",
@@ -176229,7 +176262,7 @@
     "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs": "fc968c4342292116dbd7d8733f271bcc38ab9183807221a1946ee9c9b5933797",
     "skew-moq-spike/src/bin/i1_role/integrated/prefix_checks.rs": "a360d6279f53e91251abf74f42ae290ed99fde5aabbbd0fe96830549ece93de8",
     "skew-moq-spike/src/bin/i1_role/integrated/tests/joined.rs": "4e1c18f9087c9a0472e526334ed742f81a59705a6d5318992494d0f897f3aedd",
-    "skew-moq-spike/src/bin/i1_role/integrated/tests.rs": "702743258ecb3adec9624547a92b0e94b34fd7ab8bb01e9903b355edca9175ed",
+    "skew-moq-spike/src/bin/i1_role/integrated/tests.rs": "e5cb3cf6dd8a74687cbe201c5eb967e05f5291d68fad892af408b4eb18d44275",
     "skew-moq-spike/src/bin/i1_role/late_prepare.rs": "12b1e8361b7e2698bf0d1cfe31bdc3ecba4fb6e380c852aa39abcd4505b991ae",
     "skew-moq-spike/src/bin/i1_role/main.rs": "3a9347e5a30bd4521475139d40b3256c94170e3c5cf4de21925edd05214d844b",
     "skew-moq-spike/src/bin/i1_role/media.rs": "f645e7ff4ef545bfd224ebc643cb2926dbde1d96c39d585f63f18dc0c213591b",

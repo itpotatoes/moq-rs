@@ -898,7 +898,7 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 ## I2 readiness hooks
 
-Retained 756 historical I1 sites. The 5198 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
+Retained 756 historical I1 sites. The 5199 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
 
 Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. Run named Python IDs with `python -I -B i1/hooks.py NEW_DIRECTORY ID ...`. The JSON register carries the complete dependency table.
 
@@ -908,20 +908,20 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `int2a_burst` | INT2A | i2/integration.py:145 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst` |
 | `int2a_caps` | INT2A | i2/capture/storage.py:38 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_caps` |
 | `int2a_carrier` | INT2A | i2/integration.py:127 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_carrier` |
-| `int2a_closed` | INT2A | i2/capture/integrate.py:1382 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_closed` | INT2A | i2/capture/integrate.py:1383 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_cost` | INT2A | i2/integration.py:296 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_cost` |
-| `int2a_cut` | INT2A | i2/capture/integrate.py:1100 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_coverage` |
+| `int2a_cut` | INT2A | i2/capture/integrate.py:1101 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_coverage` |
 | `int2a_denial` | INT2A | i2/integration.py:173 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
 | `int2a_fifo` | INT2A | i2/capture/integrate.py:969 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
 | `int2a_first` | INT2A | i2/integration.py:390 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_first` |
-| `int2a_handoff` | INT2A | i2/capture/integrate.py:1317 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
+| `int2a_handoff` | INT2A | i2/capture/integrate.py:1318 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
 | `int2a_ingress` | INT2A | moq-transport/src/session/wiring.rs:777 | engineering_acceptance | `integrated::tests::all_arms` |
-| `int2a_io_join` | INT2A | i2/capture/integrate.py:1379 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_io_join` | INT2A | i2/capture/integrate.py:1380 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_leases` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:282 | engineering_acceptance | `integrated::tests::all_arms` |
-| `int2a_lookup` | INT2A | i2/capture/integrate.py:1408 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_lookup` | INT2A | i2/capture/integrate.py:1409 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_meter` | INT2A | i2/integration.py:181 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
 | `int2a_monitor` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:526 | engineering_acceptance | `integrated::tests::all_arms` |
-| `int2a_owner` | INT2A | i2/capture/integrate.py:1199 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
+| `int2a_owner` | INT2A | i2/capture/integrate.py:1200 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
 | `int2a_panel` | INT2A | i2/integration.py:274 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_panel` |
 | `int2a_physical` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:344 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_prebind` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:306 | engineering_acceptance | `integrated::tests::all_arms` |
@@ -929,19 +929,19 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `int2a_proxy` | INT2A | i2/integration.py:74 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_virtual_proxy` |
 | `int2a_publication` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:343 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_reader` | INT2A | i2/capture/integrate.py:834 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
-| `int2a_removal` | INT2A | i2/capture/integrate.py:1331 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
+| `int2a_removal` | INT2A | i2/capture/integrate.py:1332 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
 | `int2a_replay` | INT2A | i2/replay/work.py:401 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_owners` |
 | `int2a_report_fifo` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:142 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_report_id` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:128 | engineering_acceptance | `integrated::tests::all_arms` |
 | `int2a_report_join` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/data.rs:51 | engineering_acceptance | `integrated::tests::all_arms` |
-| `int2a_setup` | INT2A | i2/capture/integrate.py:1373 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_setup` | INT2A | i2/capture/integrate.py:1374 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_socket` | INT2A | i2/integration.py:110 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_socket` |
-| `int2a_span` | INT2A | i2/capture/integrate.py:1405 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
-| `int2a_sub_job` | INT2A | i2/capture/integrate.py:1326 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
-| `int2a_terminal` | INT2A | i2/capture/integrate.py:1398 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_span` | INT2A | i2/capture/integrate.py:1406 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_sub_job` | INT2A | i2/capture/integrate.py:1327 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_raw_joins` |
+| `int2a_terminal` | INT2A | i2/capture/integrate.py:1399 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `int2a_tick` | INT2A | skew-moq-spike/src/bin/i1_role/integrated/data.rs:84 | engineering_acceptance | `integrated::tests::all_arms` |
-| `int2a_validator` | INT2A | i2/capture/integrate.py:1386 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
-| `int2a_visible` | INT2A | i2/capture/integrate.py:1413 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_validator` | INT2A | i2/capture/integrate.py:1387 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
+| `int2a_visible` | INT2A | i2/capture/integrate.py:1414 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reader_links` |
 | `intfix2_anchor` | INT_FIX2 | moq-transport/src/i1/dispatch/relay.rs:202 | engineering_acceptance | `integrated::tests::all_arms` |
 | `intfix2_append` | INT_FIX2 | i2/replay/meter.py:198 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_append_race` |
 | `intfix2_aux` | INT_FIX2 | i2/capture/loss.py:68 | engineering_acceptance | `i2.tests.integration.test_recorder.Recorder.test_auxiliary` |
@@ -955,7 +955,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix2_loss_clock` | INT_FIX2 | moq-transport/src/i1/record.rs:195 | engineering_acceptance | `w4_stalled` |
 | `intfix2_lower` | INT_FIX2 | moq-transport/src/session/wiring/sub/relay.rs:214 | engineering_acceptance | `metered_reentry` |
 | `intfix2_monitor` | INT_FIX2 | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:246 | engineering_acceptance | `integrated::tests::all_arms` |
-| `intfix2_owner` | INT_FIX2 | i2/capture/integrate.py:1248 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_retiring_monitor` |
+| `intfix2_owner` | INT_FIX2 | i2/capture/integrate.py:1249 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_retiring_monitor` |
 | `intfix2_poll_ref` | INT_FIX2 | i2/replay/meter.py:207 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_append_race` |
 | `intfix2_poll_totals` | INT_FIX2 | i2/capture/burst.py:85 | engineering_acceptance | `i2.tests.integration.test_recorder.Recorder.test_bounds` |
 | `intfix2_proxy` | INT_FIX2 | skew-moq-spike/src/bin/i2_proxy/link.rs:110 | engineering_acceptance | `sticky_proxy_loss` |
@@ -965,7 +965,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix2_suffix_count` | INT_FIX2 | i2/capture/storage.py:194 | engineering_acceptance | `i2.tests.integration.test_recorder.Recorder.test_local` |
 | `intfix2_terminal` | INT_FIX2 | i2/replay/timing.py:148 | engineering_acceptance | `i2.tests.replay.test_join.Joined.test_terminal_without_index` |
 | `intfix2_tick` | INT_FIX2 | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:286 | engineering_acceptance | `integrated::tests::all_arms` |
-| `intfix3_child` | INT_FIX3 | i2/capture/integrate.py:1292 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
+| `intfix3_child` | INT_FIX3 | i2/capture/integrate.py:1293 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_closed` | INT_FIX3 | i2/capture/integrate.py:980 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_native_ingress` |
 | `intfix3_cohort` | INT_FIX3 | i2/replay/work.py:356 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_reverse` |
 | `intfix3_cut` | INT_FIX3 | i2/validity/__init__.py:229 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_tail` |
@@ -975,18 +975,18 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix3_generator` | INT_FIX3 | skew-moq-spike/src/bin/i1_role/media.rs:31 | engineering_acceptance | `cancelled_generator_is_collected` |
 | `intfix3_history` | INT_FIX3 | i2/validity/__init__.py:350 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_history` |
 | `intfix3_join_reason` | INT_FIX3 | i2/replay/sub.py:431 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_join_reason` |
-| `intfix3_leases` | INT_FIX3 | i2/capture/integrate.py:1289 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
+| `intfix3_leases` | INT_FIX3 | i2/capture/integrate.py:1290 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_loss_replay` | INT_FIX3 | i2/integration.py:234 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_production_prefix` |
 | `intfix3_offer` | INT_FIX3 | i2/capture/integrate.py:590 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_ordinal` | INT_FIX3 | moq-transport/src/session/wiring/sub/relay.rs:174 | engineering_acceptance | `queued_fence_ordinals` |
-| `intfix3_permission` | INT_FIX3 | i2/capture/integrate.py:1274 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
+| `intfix3_permission` | INT_FIX3 | i2/capture/integrate.py:1275 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_progress` | INT_FIX3 | i2/analysis/cost.py:382 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_control_bins` |
 | `intfix3_publication` | INT_FIX3 | i2/capture/integrate.py:568 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_reset` | INT_FIX3 | i2/replay/work.py:116 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_reset` |
 | `intfix3_span` | INT_FIX3 | moq-transport/src/i1/queue.rs:177 | engineering_acceptance | `combined_shutdown` |
 | `intfix3_span_price` | INT_FIX3 | i2/capture/burst.py:94 | engineering_acceptance | `i2.tests.integration.test_recorder.Recorder.test_bounds` |
 | `intfix3_span_roster` | INT_FIX3 | i2/capture/storage.py:119 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_burst` |
-| `intfix3_stops` | INT_FIX3 | i2/capture/integrate.py:1302 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
+| `intfix3_stops` | INT_FIX3 | i2/capture/integrate.py:1303 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_sub_integrity` |
 | `intfix3_terminal` | INT_FIX3 | i2/capture/integrate.py:461 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_control_bins` |
 | `intfix3_treatment` | INT_FIX3 | i2/integration.py:216 | engineering_acceptance | `i2.tests.integration.test_recorder.Recorder.test_local` |
 | `intfix3_typed` | INT_FIX3 | moq-transport/src/session/wiring/sub/relay.rs:418 | engineering_acceptance | `queued_fence_ordinals` |
@@ -994,22 +994,22 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix3_writer_role` | INT_FIX3 | i2/replay/meter.py:41 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_closing` |
 | `intfix3_writers` | INT_FIX3 | i2/replay/meter.py:41 | engineering_acceptance | `i2.tests.integration.test_final.Final.test_closing` |
 | `intfix4_credit` | INT_FIX4 | i2/capture/native.py:52 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_prefixes` |
-| `intfix4_owner` | INT_FIX4 | i2/capture/integrate.py:1189 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_broken_inventory` |
+| `intfix4_owner` | INT_FIX4 | i2/capture/integrate.py:1190 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_broken_inventory` |
 | `intfix4_pair` | INT_FIX4 | i2/capture/survivors.py:27 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_failed_pair` |
 | `intfix4_pending` | INT_FIX4 | i2/capture/prefixes.py:63 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_prefixes` |
 | `intfix4_rewind` | INT_FIX4 | i2/capture/prefixes.py:24 | engineering_acceptance | `i2.tests.integration.test_selective.Selective.test_prefixes` |
 | `intfix4_shadow` | INT_FIX4 | skew-moq-spike/src/bin/i1_role/controller/mod.rs:249 | engineering_acceptance | `late_shadow_recheck` |
-| `intfix_answers` | INT_FIX1 | i2/capture/integrate.py:1262 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_answers` | INT_FIX1 | i2/capture/integrate.py:1263 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_attestation` | INT_FIX1 | i2/replay/__init__.py:240 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_cut_inventory` |
 | `intfix_batch` | INT_FIX1 | i2/capture/storage.py:71 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_simultaneous` |
 | `intfix_bin` | INT_FIX1 | i2/analysis/cost.py:250 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_cost` |
 | `intfix_cap` | INT_FIX1 | i2/capture/storage.py:39 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_quota` |
 | `intfix_checks` | INT_FIX1 | i2/integration.py:263 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_first` |
-| `intfix_count` | INT_FIX1 | i2/capture/integrate.py:1242 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_native_corruption` |
+| `intfix_count` | INT_FIX1 | i2/capture/integrate.py:1243 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_native_corruption` |
 | `intfix_dequeued` | INT_FIX1 | i2/replay/work.py:254 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_queued_withdrawal` |
 | `intfix_derive` | INT_FIX1 | i2/integration.py:357 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_analysis` |
 | `intfix_direction` | INT_FIX1 | i2/integration.py:295 | engineering_acceptance | `i2.tests.integration.test_accounting.Accounting.test_cost` |
-| `intfix_disposal` | INT_FIX1 | i2/capture/integrate.py:1144 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
+| `intfix_disposal` | INT_FIX1 | i2/capture/integrate.py:1145 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_meter` |
 | `intfix_dispose` | INT_FIX1 | i2/replay/work.py:392 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_queued_withdrawal` |
 | `intfix_duration` | INT_FIX1 | i2/cursor.py:163 | engineering_acceptance | `i2.tests.plan.test_cursor.CursorTests.test_release_bounds` |
 | `intfix_eligible` | INT_FIX1 | moq-transport/src/session/wiring/sub/relay.rs:147 | engineering_acceptance | `integrated::tests::all_arms` |
@@ -1022,13 +1022,13 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix_fifo_order` | INT_FIX1 | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:141 | engineering_acceptance | `integrated::tests::all_arms` |
 | `intfix_generation` | INT_FIX1 | i2/replay/__init__.py:234 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_cut_inventory` |
 | `intfix_grade` | INT_FIX1 | i2/integration.py:68 | engineering_acceptance | `i2.tests.integration.test_link.Bridge.test_virtual_proxy` |
-| `intfix_handed` | INT_FIX1 | i2/capture/integrate.py:1311 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_handed` | INT_FIX1 | i2/capture/integrate.py:1312 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_history` | INT_FIX1 | i2/validity/__init__.py:348 | engineering_acceptance | `i2.tests.replay.test_validity.Validity.test_setup` |
-| `intfix_inventory` | INT_FIX1 | i2/capture/integrate.py:1276 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_inventory` | INT_FIX1 | i2/capture/integrate.py:1277 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_isolate` | INT_FIX1 | i2/validity/__init__.py:283 | engineering_acceptance | `i2.tests.replay.test_validity.Validity.test_proved_isolation` |
 | `intfix_join_order` | INT_FIX1 | moq-transport/src/i1/dispatch/relay.rs:68 | engineering_acceptance | `integrated::tests::inclusive_catalogue_latch` |
 | `intfix_latch` | INT_FIX1 | moq-transport/src/session/wiring/sub/relay.rs:305 | engineering_acceptance | `integrated::tests::inclusive_catalogue_latch` |
-| `intfix_latch_count` | INT_FIX1 | i2/capture/integrate.py:1271 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_native_corruption` |
+| `intfix_latch_count` | INT_FIX1 | i2/capture/integrate.py:1272 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_native_corruption` |
 | `intfix_lease` | INT_FIX1 | i2/replay/work.py:252 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_queued_withdrawal` |
 | `intfix_lock` | INT_FIX1 | moq-transport/src/session/wiring/output.rs:202 | engineering_acceptance | `tick_waits_for_meter_inside_admission` |
 | `intfix_m6` | INT_FIX1 | i2/replay/meter.py:93 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_m6` |
@@ -1036,19 +1036,19 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `intfix_observed` | INT_FIX1 | i2/link/suite.py:326 | engineering_acceptance | `i2.tests.link.test_fixes.History.test_post_write_wall` |
 | `intfix_overrun` | INT_FIX1 | i2/cursor.py:164 | engineering_acceptance | `i2.tests.plan.test_cursor.CursorTests.test_release_bounds` |
 | `intfix_partial` | INT_FIX1 | i2/analysis/cost.py:386 | engineering_acceptance | `i2.tests.analysis.test_accounting.AccountingTest.test_control_targets` |
-| `intfix_persistent` | INT_FIX1 | i2/capture/integrate.py:1259 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_persistent` | INT_FIX1 | i2/capture/integrate.py:1260 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_physical_limit` | INT_FIX1 | moq-transport/src/session/wiring/output.rs:113 | engineering_acceptance | `persistent_visual_permission_after_meter_wait` |
 | `intfix_physical_time` | INT_FIX1 | moq-transport/src/session/wiring/output.rs:175 | engineering_acceptance | `persistent_visual_permission_after_meter_wait` |
 | `intfix_post_fence` | INT_FIX1 | i2/replay/work.py:392 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_queued_withdrawal` |
-| `intfix_prerequisite` | INT_FIX1 | i2/capture/integrate.py:1269 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_prerequisite` | INT_FIX1 | i2/capture/integrate.py:1270 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_queued` | INT_FIX1 | i2/replay/work.py:255 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_queued_withdrawal` |
 | `intfix_raw_poll` | INT_FIX1 | moq-transport/src/session/wiring/output.rs:113 | engineering_acceptance | `revoked_writer_never_invokes_raw` |
 | `intfix_registration` | INT_FIX1 | i2/validity/__init__.py:104 | engineering_acceptance | `i2.tests.replay.test_validity.Validity.test_proved_isolation` |
 | `intfix_requested` | INT_FIX1 | i2/capture/integrate.py:631 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_native_corruption` |
-| `intfix_reservation` | INT_FIX1 | i2/capture/integrate.py:1279 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_reservation` | INT_FIX1 | i2/capture/integrate.py:1280 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_reserve` | INT_FIX1 | i2/capture/storage.py:255 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_quota` |
 | `intfix_response` | INT_FIX1 | i2/capture/integrate.py:523 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_reentry` |
-| `intfix_retire` | INT_FIX1 | i2/capture/integrate.py:1261 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
+| `intfix_retire` | INT_FIX1 | i2/capture/integrate.py:1262 | engineering_acceptance | `i2.tests.integration.test_join.Integrated.test_omissions` |
 | `intfix_revoke` | INT_FIX1 | i2/capture/integrate.py:180 | engineering_acceptance | `i2.tests.integration.test_capture_bridge.CaptureBridge.test_writer_end` |
 | `intfix_sticky` | INT_FIX1 | i2/capture/storage.py:267 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_reservations` |
 | `intfix_stream` | INT_FIX1 | i2/replay/work.py:294 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_terminal_stream` |
@@ -3320,6 +3320,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w8live_v1_proof` | W8 | i2/capture/receiver.py:184 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_provisional_receiver` |
 | `w8live_v1_read` | W8 | i2/capture/integrate.py:69 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_reset_join` |
 | `w8live_v1_ready` | W8 | i2/replay/work.py:176 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_after_cancel` |
+| `w8live_v1_route` | W8 | i2/capture/integrate.py:1065 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_receiver_routing` |
 | `w8live_v1_siblings` | W8 | i2/replay/work.py:162 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_after_cancel` |
 | `w8live_v1_slot` | W8 | i2/replay/work.py:162 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_after_cancel` |
 | `w8live_v1_time` | W8 | i2/capture/integrate.py:67 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_reset_join` |
