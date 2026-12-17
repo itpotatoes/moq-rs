@@ -228,9 +228,9 @@ impl Link {
         m.monitor_started=true;
         let link=self.clone();
         let (tx,rx)=tokio::sync::oneshot::channel();
-        let join=tokio::spawn(async move{
+        let join=spawn_monitor(async move{
             link.event(json!({"kind":"i2_monitor_start","established":established}));
-            let stop=monitor_grid(established,link.drain,rx,||link.now(),|slot,fence|link.sample(slot,fence),
+            let stop=monitor_grid(established,link.drain,rx,||link.now(),|slot,fence,wake|link.sample_at(slot,fence,wake),
                 |first,count|link.event(json!({"kind":"skipped_samples","first":first,"count":count}))).await?;
             link.event(json!({"kind":"i2_monitor_end","terminal":stop}));
             Ok(())
@@ -239,15 +239,19 @@ impl Link {
     }
     /// One t0-aligned slot, or an additional inventory fence explicitly labelled by the caller.
     pub fn sample(&self,scheduled:u64,fence:bool)->Result<()>{
+        self.sample_at(scheduled,fence,self.now())
+    }
+    fn sample_at(&self,scheduled:u64,fence:bool,wake:u64)->Result<()>{
         let connection=self.native()?;
         let mut meter=self.meter.lock().unwrap();
+        let locked=self.now();
         let (stats,spans,rows,lost,observed,stamp)=raw::ConnectionStats::i1_sample_at(self.observer.clock,meter.ranges(),||raw::Connection::stats(connection));
         let actual=stamp.ok_or(SessionError::Internal)?;
-        self.emit_sample(&mut meter,scheduled,fence,actual,stats,spans,rows,lost,observed)
+        self.emit_sample(&mut meter,scheduled,fence,actual,stats,spans,rows,lost,observed,[wake,locked])
     }
 
     fn emit_sample(&self,meter:&mut Meter,scheduled:u64,fence:bool,actual:u64,
-        stats:raw::ConnectionStats,spans:Vec<[u64;5]>,rows:Vec<[u64;8]>,lost:u64,observed:[u64;8])->Result<()>{
+        stats:raw::ConnectionStats,spans:Vec<[u64;5]>,rows:Vec<[u64;8]>,lost:u64,observed:[u64;8],timing:[u64;2])->Result<()>{
         let pending=meter.pending(&spans)?;
         let duplicate=!fence && meter.sample.is_some_and(|prev|scheduled<=prev);
         let missed=if fence{0}else{meter.sample.map_or(0,|prev|scheduled.saturating_sub(prev)/10000).saturating_sub(1)};
@@ -302,13 +306,32 @@ impl Link {
             "lost":lost,"duplicate":duplicate,"missed":missed,
             "in_bin":actual>=scheduled && actual-scheduled<10000}));
         }
-        self.event(json!({"kind":"writer_interval","scheduled":scheduled,"actual":actual,
-            "classes":std::mem::take(&mut meter.traffic)}));
+        let mut interval=json!({"kind":"writer_interval","scheduled":scheduled,"actual":actual,
+            "classes":std::mem::take(&mut meter.traffic)});
+        if meter.i2 {
+            // Offsets from the original due time. Keep Quinn's under-lock
+            // timestamp as the sole sample instant for bin membership.
+            interval["elapsed_us"]=json!([timing[0]-scheduled,timing[1]-scheduled,self.now()-scheduled]);
+        }
+        self.event(interval);
         check_sample(&stats.a6,lost)
     }
 }
+fn spawn_monitor(work:impl std::future::Future<Output=Result<()>>+Send+'static)
+    ->tokio::task::JoinHandle<Result<()>>{
+    // The virtual driver advances a thread-local clock by yielding. Real
+    // timers must keep running even when both role workers are occupied.
+    #[cfg(all(debug_assertions,feature="i2-offline"))]
+    if super::offline::active() { return tokio::spawn(work); }
+    tokio::task::spawn_blocking(move || {
+        let timer=tokio::runtime::Builder::new_current_thread().enable_time().build()
+            .map_err(|_|SessionError::Internal)?;
+        timer.block_on(work)
+    })
+}
+
 async fn monitor_grid(start:u64,epoch:u64,mut stop:tokio::sync::oneshot::Receiver<u64>,
-    clock:impl Fn()->u64,mut sample:impl FnMut(u64,bool)->Result<()>,
+    clock:impl Fn()->u64,mut sample:impl FnMut(u64,bool,u64)->Result<()>,
     mut skip:impl FnMut(u64,u64))->Result<u64>{
     const GRID:u64=10000;
     let mut slot=start+(epoch%GRID+GRID-start%GRID)%GRID;
@@ -326,6 +349,7 @@ async fn monitor_grid(start:u64,epoch:u64,mut stop:tokio::sync::oneshot::Receive
             _=std::future::ready(()),if delay==0=>None,
         };
         let now=clock();
+        let mut sample=|slot,fence|sample(slot,fence,now);
         let edge=terminal.unwrap_or(now);
         if edge<start || edge>now{return Err(SessionError::Internal);}
         if slot<=edge {
@@ -552,7 +576,7 @@ mod w4 {
         let mut spans=m.ranges();
         for s in &mut spans{s[3]=4;}
         m.traffic[0]=[11,1,55];
-        l.emit_sample(&mut m,100,true,100,stats,spans,vec![[4;8];7],0,[0;8]).unwrap();
+        l.emit_sample(&mut m,90,true,100,stats,spans,vec![[4;8];7],0,[0;8],[93,98]).unwrap();
         let r=log.lock().unwrap();
         assert_eq!(r.len(),8);
         assert_eq!(r[1]["data"].as_str().unwrap().len(),768);
@@ -564,7 +588,49 @@ mod w4 {
         assert_eq!(r[6]["a6"][5],42);
         assert_eq!(r[6]["pending"][0][1],44);
         assert_eq!(r[7]["classes"][0][2],55);
+        assert_eq!(r[7]["elapsed_us"],json!([3,8,10]),"missing wake, lock, completion");
         assert_eq!(m.traffic,[[0;3];3]);
+    }
+    #[tokio::test(flavor="multi_thread",worker_threads=2)]
+    async fn blocked_executor_grid(){
+        use std::{sync::{atomic::{AtomicU64,Ordering::SeqCst},mpsc},time::Duration};
+        const D:u64=100_000;
+        let (ready,blocked)=mpsc::channel();
+        let mut release:Vec<mpsc::Sender<()>>=Vec::new();
+        let mut workers=Vec::new();
+        for _ in 0..2 {
+            let (tx,rx)=mpsc::channel();
+            release.push(tx);
+            let ready=ready.clone();
+            workers.push(tokio::spawn(async move{
+                ready.send(()).unwrap();
+                let _=rx.recv_timeout(Duration::from_secs(10));
+            }));
+        }
+        for _ in 0..2 { blocked.recv_timeout(Duration::from_secs(2)).unwrap(); }
+        // Advance the virtual clock one slot at a time. A timeout is only
+        // a deadlock guard, never a wider acceptance interval.
+        let now=Arc::new(AtomicU64::new(D-20_000));
+        let at=now.clone();
+        let (sent,seen)=mpsc::channel();
+        let (stop,rx)=tokio::sync::oneshot::channel();
+        let monitor=spawn_monitor(async move{
+            monitor_grid(D-20_000,D,rx,||at.load(SeqCst),|slot,fence,wake|{
+                sent.send((slot,fence,wake)).unwrap();
+                Ok(())
+            },|_,_|panic!("skipped grid")).await?;
+            Ok(())
+        });
+        for slot in (D-20_000..=D+20_000).step_by(10_000) {
+            now.store(slot,SeqCst);
+            assert_eq!(seen.recv_timeout(Duration::from_secs(2)).ok(),Some((slot,false,slot)),
+                "monitor stalled behind synchronous work");
+        }
+        stop.send(D+20_000).unwrap();
+        assert_eq!(seen.recv_timeout(Duration::from_secs(2)).unwrap(),(D+20_000,true,D+20_000));
+        drop(release);
+        for task in workers { task.await.unwrap(); }
+        monitor.await.unwrap().unwrap();
     }
     #[tokio::test]
     async fn shutdown(){
@@ -574,7 +640,7 @@ mod w4 {
             let clock=std::cell::Cell::new(10050);
             let mut rows=Vec::new();
             let mut missed=Vec::new();
-            let result=monitor_grid(9999,20050,rx,||clock.get(),|slot,fence|{
+            let result=monitor_grid(9999,20050,rx,||clock.get(),|slot,fence,_|{
                 rows.push((slot,fence));
                 if let Some(sender)=signal.take(){clock.set(end);sender.send(end).unwrap();}
                 Ok(())
