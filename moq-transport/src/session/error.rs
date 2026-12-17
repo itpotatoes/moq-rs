@@ -153,6 +153,29 @@ impl SessionError {
     }
 }
 
+#[cfg(feature = "i1")]
+impl SessionError {
+    /// In WebTransport a CONNECT EOF can be reported as LocallyClosed even
+    /// when this process did not close. Consult Quinn before accepting it.
+    pub(super) fn orderly_receive(&self, raw:Option<web_transport::quinn::quinn::ConnectionError>,
+                                  intentional:bool)->bool {
+        use web_transport::{Error,quinn::{ReadError,SessionError as Wt,quinn::ConnectionError as Quic}};
+        let Self::WebTransport(Error::Session(session) |
+            Error::Read(ReadError::SessionError(session)))=self else{return false};
+        if !self.is_graceful_close() || raw.as_ref().is_some_and(|e|!is_connection_error_graceful(e)){
+            return false;
+        }
+        match session {
+            Wt::ConnectionError(Quic::LocallyClosed)=>match raw {
+                Some(Quic::ApplicationClosed(_))=>true,
+                Some(Quic::LocallyClosed)=>intentional,
+                _=>false,
+            },
+            _=>true,
+        }
+    }
+}
+
 impl From<SessionError> for serve::ServeError {
     fn from(err: SessionError) -> Self {
         match err {

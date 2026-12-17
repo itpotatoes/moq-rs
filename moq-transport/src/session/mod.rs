@@ -933,9 +933,14 @@ impl Session {
             #[cfg(not(feature = "i1"))]
             sender.encode(&msg).await?;
             #[cfg(feature = "i1")]
+            if let Some(l)=ids.link(){l.control_write.store(true,std::sync::atomic::Ordering::Release);}
+            #[cfg(feature = "i1")]
             let encoded=sender.encode(&msg).await;
             #[cfg(feature = "i1")]
-            if let Some(l)=ids.link(){l.encoded(&msg,encoded.is_ok());}
+            if let Some(l)=ids.link(){
+                l.control_write.store(false,std::sync::atomic::Ordering::Release);
+                l.encoded(&msg,encoded.is_ok());
+            }
             #[cfg(feature = "i1")]
             encoded?;
             crate::object_trace::control(

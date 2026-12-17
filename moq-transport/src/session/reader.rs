@@ -171,7 +171,9 @@ impl Reader {
         }
         #[cfg(all(debug_assertions,feature="i2-offline"))]
         super::wiring::offline::ready(link).await;
+        link.control_read.store(true,std::sync::atomic::Ordering::Release);
         let decoded=self.decode().await;
+        if decoded.is_ok(){link.control_read.store(!self.buffer.is_empty(),std::sync::atomic::Ordering::Release);}
         if decoded.is_err() && link.request_limit()==8192{
             // Decode leaves an incomplete message untouched. Only the
             // bounded control prefix is evidence, never a media body.

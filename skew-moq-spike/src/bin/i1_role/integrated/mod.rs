@@ -521,7 +521,7 @@ impl Role {
         close_after.await;
         for (l,monitor) in closing{
             if let Ok(s)=l.native(){
-                if s.close_reason().is_none(){raw::Connection::close(s,0u32.into(),b"end");}
+                retain(&mut status,l.finish_i2_connection().map_err(Into::into));
                 let at=l.now();
                 l.event(json!({"kind":"connection_end","closed":s.close_reason().is_some(),"terminal":at}));
                 retain(&mut status,monitor.0.send(at).map_err(|_|anyhow!("monitor stopped")));

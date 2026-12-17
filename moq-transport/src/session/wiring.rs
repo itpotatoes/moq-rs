@@ -43,6 +43,7 @@ impl Observer {
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
+            local_end:AtomicBool::new(false),control_read:AtomicBool::new(false),control_write:AtomicBool::new(false),
             tick_fin:OnceLock::new(),finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
             drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
@@ -109,6 +110,9 @@ pub struct Link{
     pub(super) acks:Mutex<tokio::task::JoinSet<()>>,
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
+    local_end:AtomicBool,
+    pub(super) control_read:AtomicBool,
+    pub(super) control_write:AtomicBool,
     pub(super) tick_fin:OnceLock<u64>,
     draining:tokio::sync::watch::Sender<bool>,
     drain_ids:Mutex<BTreeSet<u64>>,
@@ -480,6 +484,20 @@ impl Link{
     pub fn tick_finished(&self,stream:u64)->bool{
         self.tick_fin.get()==Some(&stream)
     }
+    pub fn finish_i2_connection(&self)->Result<()>{
+        let s=self.native()?;
+        if s.close_reason().is_none(){
+            self.local_end.store(true,Ordering::Release);
+            raw::Connection::close(s,0u32.into(),b"end");
+        }
+        Ok(())
+    }
+    fn orderly_idle(&self,kind:&str,error:&SessionError)->bool{
+        let idle=kind=="datagrams" || (kind=="control_in" && !self.control_read.load(Ordering::Acquire));
+        idle && self.i2.get().is_some() && *self.draining.borrow() && self.now()>self.drain &&
+            error.orderly_receive(self.native.get().and_then(|s|raw::Connection::close_reason(s)),
+                                  self.local_end.load(Ordering::Acquire))
+    }
     pub fn close_i2_inputs(&self)->Result<()>{
         if !self.i2_meter() || self.now()<=self.drain{return Err(SessionError::RoleViolation);}
         self.signal_drain();
@@ -618,6 +636,20 @@ impl IoSet {
             self.children.push(Box::pin(work));
         }else{self.spawned.spawn(work);}
     }
+    fn start(&mut self,kind:&'static str,work:impl std::future::Future<Output=Result<()>>+Send+'static){
+        let link=self.link.clone();
+        link.event(json!({"kind":"io_start","work":kind}));
+        let guard=IoGuard(link.clone(),kind,false);
+        self.spawn(kind,async move{
+            let mut guard=guard;
+            let res=work.await;
+            guard.2=true;drop(guard);
+            let orderly=res.as_ref().is_err_and(|e|link.orderly_idle(kind,e));
+            link.event(json!({"kind":"io_end","work":kind,"class":res.as_ref().err().map(error_class),
+                "error":res.as_ref().err().map(|e|e.to_string()),"orderly":orderly}));
+            (kind,if orderly{Ok(())}else{res})
+        });
+    }
     async fn join_next(&mut self)->Option<std::result::Result<IoResult,tokio::task::JoinError>>{
         if self.link.i2.get().is_some(){self.children.next().await.map(Ok)}
         else{self.spawned.join_next().await}
@@ -641,35 +673,20 @@ impl Session {
     // revokes readiness immediately, but cannot discard already readable data.
     pub(super) async fn run_i1(self,l:Arc<Link>)->Result<()>{
         let mut set=IoSet::reserve(l.clone())?;
-        macro_rules! branch {
-            ($kind:literal,$future:expr) => {{
-                let link=l.clone();
-                let work=$future;
-                link.event(json!({"kind":"io_start","work":$kind}));
-                let guard=IoGuard(link.clone(),$kind,false);
-                set.spawn($kind,async move{
-                    let mut guard=guard;
-                    let res=work.await;
-                    guard.2=true;drop(guard);
-                    link.event(json!({"kind":"io_end","work":$kind,"class":res.as_ref().err().map(error_class),"error":res.as_ref().err().map(|e|e.to_string())}));
-                    ($kind,res)
-                });
-            }}
-        }
-        branch!("control_in",Self::run_recv(self.recver,self.publisher.clone(),self.subscriber.clone(),self.mlog.clone(),
+        set.start("control_in",Self::run_recv(self.recver,self.publisher.clone(),self.subscriber.clone(),self.mlog.clone(),
             self.request_id.clone(),self.pending_requests.clone(),self.trace_session));
-        branch!("control_out",Self::run_send(self.sender,self.outgoing,self.mlog.clone(),self.trace_session,self.request_id.clone()));
+        set.start("control_out",Self::run_send(self.sender,self.outgoing,self.mlog.clone(),self.trace_session,self.request_id.clone()));
         if l.dynamic().is_some() && l.relay {
             let output=l.clone();
-            branch!("sub_output",async move{output.run_sub_output().await});
+            set.start("sub_output",async move{output.run_sub_output().await});
         }
         if !l.i2_meter(){
             let meter=l.clone();
-            branch!("meter",async move{meter.monitor().await});
+            set.start("meter",async move{meter.monitor().await});
         }
-        branch!("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
-        branch!("datagrams",Self::run_datagrams(self.webtransport,self.subscriber.clone()));
-        branch!("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
+        set.start("uni",Self::run_streams(self.webtransport.clone(),self.subscriber.clone(),None));
+        set.start("datagrams",Self::run_datagrams(self.webtransport,self.subscriber.clone()));
+        set.start("timeouts",Self::run_pending_timeouts(self.publisher,self.subscriber,self.pending_requests));
         let mut error=None;
         let end=tokio::time::sleep(std::time::Duration::from_micros(l.drain.saturating_sub(l.now())+1));
         #[cfg(all(debug_assertions,feature="i2-offline"))]
@@ -686,14 +703,14 @@ impl Session {
                 _=Link::wait(&l.draining)=>break,
                 event=set.join_next()=>match event{
                     Some(Ok((kind,res)))=>{
+                        keep_error(&mut error,res);
                         if l.dynamic().is_some() && l.relay {
                             keep_error(&mut error,l.sub_stop("disconnect"));
                         }
                         l.revoke(kind);
-                        keep_error(&mut error,res);
                         if kind=="uni" && l.native()?.close_reason().is_some(){break;}
                     }
-                    Some(Err(_))=>{l.revoke("panic");error=Some(SessionError::Internal);}
+                    Some(Err(_))=>{l.revoke("panic");error.get_or_insert(SessionError::Internal);}
                     None=>break
                 }
             }
@@ -704,6 +721,16 @@ impl Session {
         if l.dynamic().is_some() && l.relay {
             keep_error(&mut error,l.sub_stop("terminal"));
         }
+        set.settle(error,#[cfg(test)] None).await
+    }
+}
+
+#[cfg(test)] mod settle_tests;
+
+impl IoSet {
+    async fn settle(self,mut error:Option<SessionError>,#[cfg(test)] timer_first:Option<bool>)->Result<()>{
+        let mut set=self;
+        let l=set.link.clone();
         l.signal_drain();
         let budget=std::time::Duration::from_micros((l.drain+1_800_000).saturating_sub(l.now()));
         let settle=tokio::time::timeout(budget,async{
@@ -712,10 +739,30 @@ impl Session {
         });
         tokio::pin!(settle);
         loop {
+            // Exercise both tie orders without depending on Tokio's random start.
+            #[cfg(test)]
+            if let Some(first)=timer_first {
+                let event=if first {
+                    tokio::select!{biased;
+                        _=&mut settle=>break,
+                        Some(event)=set.children.next()=>event,
+                    }
+                }else{
+                    tokio::select!{biased;
+                        Some(event)=set.children.next()=>event,
+                        _=&mut settle=>break,
+                    }
+                };
+                keep_error(&mut error,event.1);
+                continue;
+            }
             tokio::select!{
                 _=&mut settle=>break,
                 Some((_,result))=set.children.next(),if !set.children.is_empty()=>keep_error(&mut error,result),
             }
+        }
+        if l.i2.get().is_some() && !*l.owners_done.borrow(){
+            error.get_or_insert(SessionError::Internal);
         }
         set.abort_all();
         while let Some(r)=set.join_next().await{
@@ -723,6 +770,9 @@ impl Session {
             if let Err(e)=r{l.event(json!({"kind":"io_join","cancelled":e.is_cancelled(),"id":e.id().to_string()}));}
         }
         drop(set);
+        if l.i2.get().is_some() && (l.control_read.load(Ordering::Acquire) || l.control_write.load(Ordering::Acquire)){
+            error.get_or_insert(SessionError::WrongSize);
+        }
         if l.i2_meter(){keep_error(&mut error,l.i2_ingress_end());}
         l.cancel_queued(None);
         if let Err(e)=l.join_observers().await{error.get_or_insert(e);}
