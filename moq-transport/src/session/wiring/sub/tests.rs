@@ -680,7 +680,7 @@ async fn lifecycle_barriers(){
     let (tx,mut rx)=Queue::default().split();
     let mut receiver=Subscriber::new(tx,None,ids,PendingRequests::default());
     let (writer,_reader)=Track::new(l.namespace(false),wire::media_name(BASE)).produce();
-    l.install_catalogue(Arc::new([((3,BASE),33)].into())).unwrap();
+    l.install_catalogue(Arc::new([((3,BASE),34)].into())).unwrap();
     let mut sub=receiver.clone();
     let mut opening=Box::pin(sub.subscribe_open(writer));
     // Use the real odd ID for tier 13 in this isolated receiver.
@@ -692,12 +692,19 @@ async fn lifecycle_barriers(){
     let _handle=opening.await.unwrap();
     let (tx,reader)=Reader::script(6);
     let mut receive=Box::pin(receiver.recv_stream(reader));
-    let mut bytes=output::framing(27,3,1,33,true).unwrap();
-    bytes.push(1);
+    let mut bytes=output::framing(27,3,1,34,true).unwrap();
+    bytes.extend_from_slice(&[1;32]);
     tx.send(bytes.into()).await.unwrap();
     assert!(futures::poll!(&mut receive).is_pending());
+    l.barrier_read_partial(27,4,33);
+    l.barrier_read_partial(29,3,33);
+    assert_eq!(*signals.lock().unwrap(),vec![((3,BASE),Signal::Visible)]);
+    assert_eq!(l.partial_bytes(),None);
+    tx.send(vec![2].into()).await.unwrap();
+    assert!(futures::poll!(&mut receive).is_pending());
     assert_eq!(*signals.lock().unwrap(),vec![((3,BASE),Signal::Visible),((3,BASE),Signal::Partial)]);
-    tx.send(vec![2;32].into()).await.unwrap();
+    assert_eq!(l.partial_bytes(),Some(33));
+    tx.send(vec![3].into()).await.unwrap();
     drop(tx);
     receive.await.unwrap();
 

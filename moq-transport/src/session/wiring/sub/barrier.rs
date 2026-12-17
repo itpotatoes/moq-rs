@@ -29,7 +29,7 @@ impl Link {
     }
     pub(in crate::session) fn barrier_read_partial(&self,id:u64,group:u64,n:usize){
         if let Some(b)=self.barrier.get(){
-            if group==3 && id==2*b.tier as u64+1 && n>0 {
+            if group==3 && id==2*b.tier as u64+1 && n>32 {
                 let _=b.partial_bytes.compare_exchange(0,n,Ordering::AcqRel,Ordering::Acquire);
                 self.barrier_read(id,group,true);
             }

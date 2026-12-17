@@ -41,7 +41,7 @@ def native(path, role, rows):
 
 
 def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=False, finish=False,
-            missing=None, shown=10, payload_at=14, size=SIZE, opportunity=KEY):
+            missing=None, shown=10, payload_at=14, size=SIZE, opportunity=KEY, fragments=()):
     """Normalize just the barrier and reader inputs to W8, with one known W4 writer."""
     def barrier(i, name, key=KEY):
         return ("Barrier", dict(dispatch_seq=i, signal=name, opportunity=key.as_dict()))
@@ -64,6 +64,16 @@ def capture(*, count=33, raw_count=None, read=11, buffered=False, late_sequence=
         relay[0] = raw
     else:
         relay.insert(5 if late_sequence else 4, raw)
+    if fragments:
+        prefix = []
+        before = 0
+        for end in fragments:
+            prefix.extend([(10, *link("i2_raw", cursor=START+before, action="read",
+                                      length=end-before, actual=10, result="ok")),
+                           (10, *link("payload", object=0, bytes=end, remaining=SIZE-end, read=10))])
+            before = end
+        raw[2].update(cursor=START+before, length=first-before)
+        relay[4:4] = prefix
     if finish:
         relay[-2:-2] = [(15, *link("i2_raw", cursor=START+count, action="read",
                                    length=SIZE-count, actual=15, result="ok")),
@@ -116,6 +126,25 @@ class Partial(TestCase):
                 self.assertIn(c.Ref("relay", 2), refs)
         except (KeyError, ValueError, IndexError) as exc:
             self.fail("valid sealed B read refused: "+str(exc))
+
+    def test_first_crossing(self):
+        for fragments in ((), (32,), (1, 15, 32)):
+            with self.subTest(fragments=fragments):
+                self.assertEqual(len(witnesses.barriers(capture(fragments=fragments, finish=True))), 5)
+        for kwargs in (dict(count=32), dict(count=SIZE), dict(count=34, fragments=(33,)),
+                       dict(opportunity=CANCEL), dict(count=SIZE, fragments=(32,))):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                witnesses.barriers(capture(**kwargs))
+
+    def test_split_provenance(self):
+        for kind, occurrence, field, value in (
+                ("payload", 0, "object", 1), ("payload", 0, "bytes", 31),
+                ("payload", 0, "read", 9), ("i2_raw", 2, "cursor", START+31),
+                ("i2_raw", 1, "actual", 11), ("i2_raw", 2, "actual", 12)):
+            cap = capture(fragments=(32,))
+            [x for _, _, k, x in cap.links["relay", 0] if k == kind][occurrence][field] = value
+            with self.subTest(field=field, occurrence=occurrence), self.assertRaises(ValueError):
+                witnesses.barriers(cap)
 
     def test_read_after_release(self):
         cap = capture(read=12, late_sequence=True)

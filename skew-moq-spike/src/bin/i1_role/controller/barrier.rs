@@ -29,9 +29,10 @@ impl Barrier {
     /// partial payload read. Do not signal on a header or a complete read.
     pub fn signal(&self,key:Key,partial:Option<usize>)->Result<()>{
         ensure!(key==self.key,"wrong object");
-        let bit=match partial{
+        // The subscriber counts application header bytes in the body.
+        let bit=match partial.map(|bytes|bytes.saturating_sub(32)){
             None=>1,
-            Some(n) if n>0 && n<self.plan.table()[&key]=>2,
+            Some(n) if n>0 && n<self.plan.table()[&key]-32=>2,
             _=>anyhow::bail!("not partial")
         };
         self.record(if bit==1{"visible"}else{"partial"});

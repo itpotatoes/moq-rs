@@ -152,13 +152,14 @@ def barriers(cap):
 
 
 def partial_read(cap, visible, partial):
-    """Bind the W2 callbacks to the first body read of the same W4 upload.
+    """Bind the W2 callbacks to the first payload byte of the same W4 upload.
 
     subscriber.rs calls each barrier before recording visible or payload.
     The raw span can already be buffered when the header is parsed. Compare
     native ordinals within relay, and use read return time across roles.
     """
     key = partial.record.opportunity
+    require(visible.record.opportunity == key, "barrier visibility identity")
     job, = [j for j in cap.jobs["shared", 0] if j.work.logical == key]
     stream, = [sid for (_, sid, _, _), work in cap.physical.items() if work == job.work]
     rows = defaultdict(list)
@@ -173,11 +174,29 @@ def partial_read(cap, visible, partial):
             and header["length"] == job.size, "barrier object")
     first = cap.native_ref[ref(visible)].seq
     signal = cap.native_ref[ref(partial)].seq
-    require(hseq < first < vseq < signal < pseq
-            and hat <= visible.at_us <= vat <= partial.at_us <= pat, "barrier callback order")
     start = integer(header["body_start"], 1)
     (seq, at, read), = [(i, t, r) for i, t, r in rows["i2_raw"]
                          if r["action"] == "read" and r["cursor"] <= start < r["cursor"]+r["length"]]
+    # An acquisition may end inside the application header. Every such
+    # fragment has its own payload callback before the next acquisition.
+    later = iter(row for row in rows["i2_raw"] if row[0] > seq)
+    fragments = iter(rows["payload"][1:])
+    while read["cursor"]+read["length"] <= start+32:
+        end = read["cursor"]+read["length"]
+        require(at >= payload["read"] == read["actual"] and at <= pat
+                and payload["bytes"] == end-start and payload["object"] == header["object"]
+                and payload["remaining"] == job.size-(end-start)
+                and max(seq, vseq) < pseq < signal and vat <= pat <= partial.at_us,
+                "barrier header fragment")
+        raw, part = next(later, None), next(fragments, None)
+        require(raw and part, "missing barrier crossing")
+        seq, at, read = raw
+        require(pseq < seq and pat <= read["actual"] and read["action"] == "read"
+                and read["cursor"] == end and read["length"] > 0, "barrier read continuity")
+        pseq, pat, payload = part
+        require(payload["object"] == header["object"], "barrier fragment object")
+    require(hseq < first < vseq < signal < pseq
+            and hat <= visible.at_us <= vat <= partial.at_us <= pat, "barrier callback order")
     require(seq < signal and read["actual"] == payload["read"] <= at <= partial.at_us, "barrier read order")
     # The visual's 32-byte application header alone does not prove payload.
     count = read["cursor"]+read["length"]-start

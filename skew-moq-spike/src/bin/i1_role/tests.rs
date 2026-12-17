@@ -598,6 +598,9 @@ async fn w2_source_split_and_independent_ticks(){
     let mut object=group.next().await.unwrap().unwrap();
     assert!(relay.signal((3,8),None).is_err());
     assert!(relay.signal((3,7),Some(0)).is_err());
+    assert!(relay.signal((3,7),Some(32)).is_err());
+    assert!(relay.signal((3,7),Some(p.table()[&(3,7)])).is_err());
+    assert!(relay.signal((3,8),Some(33)).is_err());
     relay.signal((3,7),None).unwrap();
     let chunk=object.read().await.unwrap().unwrap();
     assert_eq!(chunk.len(),object.size-1);
