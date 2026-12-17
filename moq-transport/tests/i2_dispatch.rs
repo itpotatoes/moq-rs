@@ -1382,7 +1382,9 @@ fn delayed_consecutive_anchors() {
     assert_eq!(forwards.len(), 12);
     assert_eq!(delayed.len(), 6);
     // A visual may acquire each owner before either queued continuation.
-    rig.visual(0, 1);
+    let first = wire::Media{tier:1,index:0,t0:T,length:rig.p.table()[&(0,1)]};
+    let result = rig.hub.visual((0,1), first.encode(T).unwrap(), 0, 0, rig.read());
+    assert_eq!(result, Ok(()), "visual fanout crossed a pending anchor");
     for work in delayed { assert!(work.register().unwrap().is_none()); }
     rig.visual(1, 1);
     rig.clock.at(due(1) + 150_001);
