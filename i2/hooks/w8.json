@@ -812,7 +812,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "spawn participants before B",
-   "line": 317,
+   "line": 329,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1036,7 +1036,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop setup without a recorded withholding",
-   "line": 281,
+   "line": 293,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1068,7 +1068,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "wait for readiness past B+18 s",
-   "line": 323,
+   "line": 335,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -1100,7 +1100,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "miss the first safety interval from B",
-   "line": 703,
+   "line": 715,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1132,7 +1132,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "close the safety series before its first bin",
-   "line": 733,
+   "line": 745,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1164,7 +1164,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "call a reap of orphan descendants clean",
-   "line": 751,
+   "line": 764,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1196,7 +1196,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the launcher running after a safety stop",
-   "line": 695,
+   "line": 707,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1228,7 +1228,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep released participants running after a safety stop",
-   "line": 343,
+   "line": 355,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1260,7 +1260,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the safety stop record that blocks publication",
-   "line": 691,
+   "line": 703,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -1324,7 +1324,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the never-started participant record",
-   "line": 347,
+   "line": 359,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -2774,7 +2774,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a role or proxy journal loss marker",
-   "line": 421,
+   "line": 433,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2806,7 +2806,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a W4 queue peak over the native queue bound",
-   "line": 432,
+   "line": 444,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2838,7 +2838,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat an unreadable role gauge as safe",
-   "line": 435,
+   "line": 447,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2870,7 +2870,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop role journal loss from the sampled loss flag",
-   "line": 596,
+   "line": 608,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -2902,7 +2902,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "give the proxy a document other than its qualified handoff",
-   "line": 315,
+   "line": 327,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -3931,7 +3931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fork the worker before the sample log exists",
-   "line": 652,
+   "line": 664,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3963,7 +3963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave no sealed guard end after a guard fault",
-   "line": 717,
+   "line": 729,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -3995,7 +3995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker running after a guard fault",
-   "line": 719,
+   "line": 731,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4027,7 +4027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unsampled launcher child from the exit inventory",
-   "line": 787,
+   "line": 800,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4059,7 +4059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop a helper reaped inside the worker's subtree from the exit inventory",
-   "line": 809,
+   "line": 840,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4091,7 +4091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the worker's own wait4 out of the exit inventory",
-   "line": 800,
+   "line": 813,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4155,7 +4155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a failed spawn also as never started",
-   "line": 346,
+   "line": 358,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -4187,7 +4187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a stale gauge as fresh",
-   "line": 438,
+   "line": 450,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4219,7 +4219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "require no gauge for a ready media role",
-   "line": 439,
+   "line": 451,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4251,7 +4251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep an absent or stale gauge out of the safety row",
-   "line": 596,
+   "line": 608,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4283,7 +4283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep a Q13 cap breach out of the safety row",
-   "line": 596,
+   "line": 608,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4315,7 +4315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge a setup attempt against the media cap",
-   "line": 589,
+   "line": 601,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4347,7 +4347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge sparse output by allocated blocks only",
-   "line": 465,
+   "line": 477,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -4379,7 +4379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a veto recorded during the attempt",
-   "line": 714,
+   "line": 726,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -9010,7 +9010,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "never create drain after the released roles went quiet (W8-FIXRS 6)",
-   "line": 261,
+   "line": 273,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -9042,7 +9042,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drain during a hurried safety stop",
-   "line": 261,
+   "line": 273,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11409,7 +11409,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "commit without the release-barrier extension",
-   "line": 327,
+   "line": 339,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -11441,7 +11441,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record a withheld extension under an anonymous error",
-   "line": 335,
+   "line": 347,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12566,7 +12566,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fault the guard's sample on a temporary file renamed between its listing and its lstat",
-   "line": 463,
+   "line": 475,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -12662,7 +12662,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count logical size alone for the setup observation",
-   "line": 507,
+   "line": 519,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12694,7 +12694,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "keep the last scan instead of the peak",
-   "line": 511,
+   "line": 523,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -12726,7 +12726,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count a scan at the first possible extension",
-   "line": 508,
+   "line": 520,
    "result": "pending_merge",
    "dependency": {
     "check_class": "engineering_acceptance",
@@ -53999,7 +53999,7 @@
    "reason": "reverse branch comparison \"proxy\" in self.spawned",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 290,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_unstarted",
@@ -54031,7 +54031,7 @@
    "reason": "reverse branch comparison \"v0\" not in self.spawned",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 290,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_unstarted",
@@ -54063,7 +54063,7 @@
    "reason": "alter return 0",
    "occurrence": 1,
    "matches": 2,
-   "line": 464,
+   "line": 476,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.GaugeRace.test_vanished_file",
@@ -54095,7 +54095,7 @@
    "reason": "alter max(st.st_size, st.st_blocks*512)",
    "occurrence": 0,
    "matches": 1,
-   "line": 465,
+   "line": 477,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54127,7 +54127,7 @@
    "reason": "alter if stat.S_ISREG(st.st_mode)",
    "occurrence": 0,
    "matches": 1,
-   "line": 465,
+   "line": 477,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54159,7 +54159,7 @@
    "reason": "alter os.listdir(tasks)",
    "occurrence": 0,
    "matches": 1,
-   "line": 362,
+   "line": 374,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54191,7 +54191,7 @@
    "reason": "alter while block",
    "occurrence": 0,
    "matches": 1,
-   "line": 370,
+   "line": 382,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54223,7 +54223,7 @@
    "reason": "omit raw.extend(block)",
    "occurrence": 0,
    "matches": 1,
-   "line": 371,
+   "line": 383,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54255,7 +54255,7 @@
    "reason": "alter kids.update",
    "occurrence": 0,
    "matches": 1,
-   "line": 372,
+   "line": 384,
    "failure_sites": [
     [
      "i2.tests.entry.test_boundaries.Evidence.test_task_children",
@@ -54287,7 +54287,7 @@
    "reason": "alter os.close(fd)",
    "occurrence": 1,
    "matches": 2,
-   "line": 377,
+   "line": 389,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54511,7 +54511,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 0,
    "matches": 4,
-   "line": 659,
+   "line": 671,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54543,7 +54543,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 1,
    "matches": 4,
-   "line": 666,
+   "line": 678,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54575,7 +54575,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 2,
    "matches": 4,
-   "line": 708,
+   "line": 720,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54607,7 +54607,7 @@
    "reason": "alter failure.read(",
    "occurrence": 0,
    "matches": 2,
-   "line": 709,
+   "line": 721,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54639,7 +54639,7 @@
    "reason": "invert branch predicate failure",
    "occurrence": 3,
    "matches": 4,
-   "line": 721,
+   "line": 733,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54671,7 +54671,7 @@
    "reason": "alter failure.read(",
    "occurrence": 1,
    "matches": 2,
-   "line": 723,
+   "line": 735,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -54703,7 +54703,7 @@
    "reason": "alter while pending",
    "occurrence": 0,
    "matches": 1,
-   "line": 491,
+   "line": 503,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54735,7 +54735,7 @@
    "reason": "alter follow_symlinks=False",
    "occurrence": 0,
    "matches": 1,
-   "line": 499,
+   "line": 511,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54767,7 +54767,7 @@
    "reason": "alter else role",
    "occurrence": 0,
    "matches": 1,
-   "line": 500,
+   "line": 512,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54799,7 +54799,7 @@
    "reason": "alter allocated(Path(entry.path))",
    "occurrence": 0,
    "matches": 1,
-   "line": 504,
+   "line": 516,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54831,7 +54831,7 @@
    "reason": "omit total += size",
    "occurrence": 0,
    "matches": 1,
-   "line": 505,
+   "line": 517,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54863,7 +54863,7 @@
    "reason": "alter if role in native",
    "occurrence": 0,
    "matches": 1,
-   "line": 506,
+   "line": 518,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54895,7 +54895,7 @@
    "reason": "alter if role in native",
    "occurrence": 0,
    "matches": 1,
-   "line": 506,
+   "line": 518,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_tree",
@@ -54927,7 +54927,7 @@
    "reason": "alter += size",
    "occurrence": 0,
    "matches": 1,
-   "line": 507,
+   "line": 519,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54959,7 +54959,7 @@
    "reason": "invert branch predicate native",
    "occurrence": 0,
    "matches": 1,
-   "line": 508,
+   "line": 520,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -54991,7 +54991,7 @@
    "reason": "reverse branch comparison self.clock() < self.setup_until",
    "occurrence": 0,
    "matches": 1,
-   "line": 508,
+   "line": 520,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55023,7 +55023,7 @@
    "reason": "omit self.setup_samples += 1",
    "occurrence": 0,
    "matches": 1,
-   "line": 509,
+   "line": 521,
    "failure_sites": [
     [
      "i2.tests.entry.test_budget.SetupObservation.test_scans",
@@ -55055,7 +55055,7 @@
    "reason": "alter signal.signal(",
    "occurrence": 0,
    "matches": 1,
-   "line": 307,
+   "line": 319,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55087,7 +55087,7 @@
    "reason": "alter self.put(",
    "occurrence": 0,
    "matches": 1,
-   "line": 309,
+   "line": 321,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55119,7 +55119,7 @@
    "reason": "alter os.fsync(",
    "occurrence": 1,
    "matches": 2,
-   "line": 316,
+   "line": 328,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55151,7 +55151,7 @@
    "reason": "alter order(self.ctx.slot)",
    "occurrence": 0,
    "matches": 1,
-   "line": 319,
+   "line": 331,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55183,7 +55183,7 @@
    "reason": "alter self.spawn(role)",
    "occurrence": 0,
    "matches": 1,
-   "line": 320,
+   "line": 332,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55215,7 +55215,7 @@
    "reason": "invert branch predicate marker",
    "occurrence": 0,
    "matches": 1,
-   "line": 321,
+   "line": 333,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55247,7 +55247,7 @@
    "reason": "alter if marker",
    "occurrence": 0,
    "matches": 1,
-   "line": 321,
+   "line": 333,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_spawn_loop",
@@ -55279,7 +55279,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 0,
    "matches": 2,
-   "line": 830,
+   "line": 861,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -55311,7 +55311,7 @@
    "reason": "reverse branch comparison owner is not None",
    "occurrence": 1,
    "matches": 2,
-   "line": 837,
+   "line": 868,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_owner",
@@ -55343,7 +55343,7 @@
    "reason": "invert branch predicate not self.stopping",
    "occurrence": 0,
    "matches": 1,
-   "line": 304,
+   "line": 316,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55375,7 +55375,7 @@
    "reason": "alter True",
    "occurrence": 0,
    "matches": 1,
-   "line": 305,
+   "line": 317,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55407,7 +55407,7 @@
    "reason": "alter self.log.interrupt(",
    "occurrence": 0,
    "matches": 1,
-   "line": 306,
+   "line": 318,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_signal_at_begin",
@@ -55919,7 +55919,7 @@
    "reason": "alter decision.inhibit(",
    "occurrence": 0,
    "matches": 1,
-   "line": 686,
+   "line": 698,
    "failure_sites": [
     [
      "i2.tests.entry.test_launcher_vectors.Launch.test_guard_pipe",
@@ -63887,7 +63887,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "stop forwarding before both senders end",
-   "line": 105,
+   "line": 106,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63914,7 +63914,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip the proxy zero-production seal",
-   "line": 342,
+   "line": 345,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63968,7 +63968,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "derive a qualified generation the launcher does not",
-   "line": 172,
+   "line": 173,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63995,7 +63995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward under a handoff with other service settings (F11)",
-   "line": 207,
+   "line": 208,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64022,7 +64022,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward under another profile's handoff event (F11)",
-   "line": 191,
+   "line": 192,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64049,7 +64049,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward under a handoff event of another outcome (F11)",
-   "line": 192,
+   "line": 193,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64076,7 +64076,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward under an incomplete handoff binding (F11)",
-   "line": 187,
+   "line": 188,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64103,7 +64103,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record forwarded datagrams the proxy did not forward",
-   "line": 341,
+   "line": 344,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64184,7 +64184,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward after a recorded revocation (F4)",
-   "line": 100,
+   "line": 101,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64211,7 +64211,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "end forwarding before a sender is quiescent (F13)",
-   "line": 139,
+   "line": 140,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64238,7 +64238,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a placeholder sender terminal (F13)",
-   "line": 138,
+   "line": 139,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64265,7 +64265,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore an unreleased sender seal after the release (F13)",
-   "line": 128,
+   "line": 129,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64292,7 +64292,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "exit unsealed on an ordinary proxy bind refusal (F12)",
-   "line": 247,
+   "line": 248,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64319,7 +64319,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a proxy socket defect as an ordinary bind (F12)",
-   "line": 219,
+   "line": 220,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64373,7 +64373,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward on beside a withholding after the release (F4)",
-   "line": 70,
+   "line": 71,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64400,7 +64400,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forward on after a revocation of another generation (F4)",
-   "line": 101,
+   "line": 102,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64427,7 +64427,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "end a faulted proxy as a success",
-   "line": 326,
+   "line": 329,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -64454,7 +64454,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "expect service settings other than the W1 record of the profile (F11)",
-   "line": 159,
+   "line": 160,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -69871,7 +69871,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 228,
+   "line": 229,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -69900,7 +69900,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 230,
+   "line": 231,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -69929,7 +69929,7 @@
    "control_keys": "i2_proxy",
    "matches": 3,
    "occurrence": 0,
-   "line": 233,
+   "line": 234,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -69958,7 +69958,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 236,
+   "line": 237,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -69987,7 +69987,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 237,
+   "line": 238,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70016,7 +70016,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 238,
+   "line": 239,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:385:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70103,7 +70103,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 254,
+   "line": 255,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70132,7 +70132,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 256,
+   "line": 257,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70161,7 +70161,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 257,
+   "line": 258,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70190,7 +70190,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 258,
+   "line": 259,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:46:9",
    "failure_reason": "assertion failed: !open"
   },
@@ -70219,7 +70219,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 259,
+   "line": 260,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70770,7 +70770,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 1,
-   "line": 75,
+   "line": 76,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:321:13",
    "failure_reason": "assertion failed: f.check().is_err()"
   },
@@ -70799,7 +70799,7 @@
    "control_keys": "i2_proxy",
    "matches": 3,
    "occurrence": 0,
-   "line": 79,
+   "line": 80,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
    "failure_reason": "assertion failed: f.check().is_err()"
   },
@@ -70828,7 +70828,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 80,
+   "line": 81,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70857,7 +70857,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 83,
+   "line": 84,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70886,7 +70886,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 86,
+   "line": 87,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:339:17",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -70915,7 +70915,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 91,
+   "line": 92,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
    "failure_reason": "assertion failed: f.check().is_err()"
   },
@@ -70944,7 +70944,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 93,
+   "line": 94,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
    "failure_reason": "assertion failed: f.check().is_err()"
   },
@@ -70973,7 +70973,7 @@
    "control_keys": "i2_proxy",
    "matches": 5,
    "occurrence": 3,
-   "line": 102,
+   "line": 103,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:344:9",
    "failure_reason": "assertion failed: f.check().is_err()"
   },
@@ -71002,7 +71002,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 104,
+   "line": 105,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:536:9",
    "failure_reason": "assertion failed: f.fenced(T0 + 15_004_000).unwrap()"
   },
@@ -71031,7 +71031,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 107,
+   "line": 108,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:519:9",
    "failure_reason": "assertion failed: !f.fenced(T0 - 900_000).unwrap()"
   },
@@ -71060,7 +71060,7 @@
    "control_keys": "i2_proxy",
    "matches": 5,
    "occurrence": 4,
-   "line": 108,
+   "line": 109,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:524:9",
    "failure_reason": "placeholder terminal accepted"
   },
@@ -71089,7 +71089,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 111,
+   "line": 112,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:536:9",
    "failure_reason": "assertion failed: f.fenced(T0 + 15_004_000).unwrap()"
   },
@@ -71118,7 +71118,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 126,
+   "line": 127,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:162:5",
    "failure_reason": "assertion failed: matches!(sender(&dir,RUN,\"v0\",T0,clock),Ok(false))"
   },
@@ -71147,7 +71147,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 132,
+   "line": 133,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71176,7 +71176,7 @@
    "control_keys": "i2_proxy",
    "matches": 3,
    "occurrence": 0,
-   "line": 132,
+   "line": 133,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71205,7 +71205,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 132,
+   "line": 133,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71234,7 +71234,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 133,
+   "line": 134,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71263,7 +71263,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 135,
+   "line": 136,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71292,7 +71292,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 135,
+   "line": 136,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71321,7 +71321,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 135,
+   "line": 136,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71350,7 +71350,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 135,
+   "line": 136,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71379,7 +71379,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 136,
+   "line": 137,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71408,7 +71408,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 138,
+   "line": 139,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71437,7 +71437,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 138,
+   "line": 139,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:160:5",
    "failure_reason": "assertion failed: sender(&dir, RUN, \"v0\", T0, clock).is_err()"
   },
@@ -71466,7 +71466,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 138,
+   "line": 139,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71495,7 +71495,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 138,
+   "line": 139,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:154:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -71524,7 +71524,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 197,
+   "line": 198,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
    "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
   },
@@ -71553,7 +71553,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 198,
+   "line": 199,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:255:13",
    "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_err()"
   },
@@ -71582,7 +71582,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 198,
+   "line": 199,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71611,7 +71611,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 199,
+   "line": 200,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71640,7 +71640,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 1,
-   "line": 199,
+   "line": 200,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71669,7 +71669,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 200,
+   "line": 201,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71698,7 +71698,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 200,
+   "line": 201,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71727,7 +71727,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 201,
+   "line": 202,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71756,7 +71756,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 201,
+   "line": 202,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71785,7 +71785,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 201,
+   "line": 202,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71814,7 +71814,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 201,
+   "line": 202,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71843,7 +71843,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 202,
+   "line": 203,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71872,7 +71872,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 202,
+   "line": 203,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -71901,7 +71901,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 203,
+   "line": 204,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
    "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
   },
@@ -71930,7 +71930,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 203,
+   "line": 204,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
    "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
   },
@@ -71959,7 +71959,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 204,
+   "line": 205,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:232:13",
    "failure_reason": "assertion failed: qualified(&encode(&h).unwrap(), &plan).is_ok()"
   },
@@ -71988,7 +71988,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 204,
+   "line": 205,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -72017,7 +72017,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 205,
+   "line": 206,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -72046,7 +72046,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 206,
+   "line": 207,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -72075,7 +72075,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 206,
+   "line": 207,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:252:17",
    "failure_reason": "assertion failed: qualified(&encode(&bad).unwrap(), &plan).is_err()"
   },
@@ -73003,7 +73003,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 330,
+   "line": 333,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:125:13",
    "failure_reason": "assertion failed: !d.join(\"proxy.closed\").exists() && !d.join(\"proxy.facts\").exists()"
   },
@@ -73032,7 +73032,7 @@
    "control_keys": "i2_proxy",
    "matches": 5,
    "occurrence": 4,
-   "line": 331,
+   "line": 334,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73061,7 +73061,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 332,
+   "line": 335,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73090,7 +73090,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 332,
+   "line": 335,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73119,7 +73119,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 332,
+   "line": 335,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73148,7 +73148,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 332,
+   "line": 335,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73177,7 +73177,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 332,
+   "line": 335,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73206,7 +73206,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73235,7 +73235,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73264,7 +73264,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73293,7 +73293,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73322,7 +73322,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73351,7 +73351,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 333,
+   "line": 336,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73380,7 +73380,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 334,
+   "line": 337,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:133:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73751,7 +73751,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 335,
+   "line": 338,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73780,7 +73780,7 @@
    "control_keys": "i2_proxy",
    "matches": 5,
    "occurrence": 4,
-   "line": 335,
+   "line": 338,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73809,7 +73809,7 @@
    "control_keys": "i2_proxy",
    "matches": 3,
    "occurrence": 2,
-   "line": 335,
+   "line": 338,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73838,7 +73838,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 1,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73867,7 +73867,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 1,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73896,7 +73896,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73925,7 +73925,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73954,7 +73954,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -73983,7 +73983,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 336,
+   "line": 339,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74012,7 +74012,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 337,
+   "line": 340,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74041,7 +74041,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 337,
+   "line": 340,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74070,7 +74070,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 337,
+   "line": 340,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74099,7 +74099,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 337,
+   "line": 340,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74128,7 +74128,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 337,
+   "line": 340,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74157,7 +74157,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 338,
+   "line": 341,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74186,7 +74186,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 338,
+   "line": 341,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74215,7 +74215,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 338,
+   "line": 341,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74244,7 +74244,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 338,
+   "line": 341,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74273,7 +74273,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 339,
+   "line": 342,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74302,7 +74302,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 339,
+   "line": 342,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:90:5",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74766,7 +74766,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 335,
+   "line": 338,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:63:5",
    "failure_reason": "assertion failed: dir.join(\"proxy/settings\").exists() && dir.join(\"proxy.facts\").exists() &&"
   },
@@ -74824,7 +74824,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 325,
+   "line": 328,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:881:9",
    "failure_reason": "released terminal after the fault"
   },
@@ -74911,7 +74911,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 246,
+   "line": 247,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:31:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -74969,7 +74969,7 @@
    "control_keys": "i2_proxy",
    "matches": 2,
    "occurrence": 0,
-   "line": 105,
+   "line": 106,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:409:5",
    "failure_reason": "assertion failed: !f.fenced(clock()).unwrap()"
   },
@@ -84990,7 +84990,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 225,
+   "line": 226,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:7:9",
    "failure_reason": "valid stage refused"
   },
@@ -85017,7 +85017,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 226,
+   "line": 227,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/udp_output_checks.rs:9:71",
    "failure_reason": "called `Option::unwrap()` on a `None` value"
   },
@@ -91664,7 +91664,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 100,
+   "line": 101,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release/tests/control_checks.rs:78:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -91693,7 +91693,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 101,
+   "line": 102,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release/tests/control_checks.rs:78:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -91722,7 +91722,7 @@
    "control_keys": "i2_proxy",
    "matches": 5,
    "occurrence": 3,
-   "line": 102,
+   "line": 103,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release/tests/control_checks.rs:78:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -97132,7 +97132,7 @@
    "control_keys": "i2_proxy",
    "matches": 4,
    "occurrence": 3,
-   "line": 342,
+   "line": 345,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:516:13",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -97277,7 +97277,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 341,
+   "line": 344,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:532:5",
    "failure_reason": "assertion failed: result.is_ok()"
   },
@@ -97451,7 +97451,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 328,
+   "line": 331,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:565:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -97480,7 +97480,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 339,
+   "line": 342,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:566:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -97509,7 +97509,7 @@
    "control_keys": "i2_proxy",
    "matches": 1,
    "occurrence": 0,
-   "line": 342,
+   "line": 345,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/capture_checks.rs:566:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -97587,7 +97587,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge guard.end outside the guard category",
-   "line": 767,
+   "line": 780,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97619,7 +97619,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the guard.end reservation at S minus one byte",
-   "line": 767,
+   "line": 780,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97651,7 +97651,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge guard.end only after linking the final record",
-   "line": 767,
+   "line": 780,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -97683,7 +97683,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "undercharge the multiblock guard.end reap inventory",
-   "line": 767,
+   "line": 780,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98291,7 +98291,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "pin a different process before the guard fork",
-   "line": 826,
+   "line": 857,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98323,7 +98323,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "move owner identity lookup after the fork",
-   "line": 826,
+   "line": 857,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98355,7 +98355,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the pin at the guard boundary",
-   "line": 832,
+   "line": 863,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98387,7 +98387,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "leave the guard gauge without an owner",
-   "line": 650,
+   "line": 662,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98419,7 +98419,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the launcher identity before starting the sampler",
-   "line": 701,
+   "line": 713,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98451,7 +98451,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the independent owner pin in guard.end",
-   "line": 766,
+   "line": 779,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98483,7 +98483,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute a child wait4 for the serving parent",
-   "line": 794,
+   "line": 807,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98515,7 +98515,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a scan with no leader task",
-   "line": 364,
+   "line": 376,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98547,7 +98547,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forget discovered children when another thread fails",
-   "line": 375,
+   "line": 387,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98579,7 +98579,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "demand live resources from a zombie",
-   "line": 385,
+   "line": 397,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98611,7 +98611,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "replace a known generation with a reused PID",
-   "line": 388,
+   "line": 400,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98643,7 +98643,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "record an incorrect process birth in the task census",
-   "line": 389,
+   "line": 401,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98675,7 +98675,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reject a confirmed child exit during a scan",
-   "line": 399,
+   "line": 411,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98707,7 +98707,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "invert zombie evidence on a missing child",
-   "line": 401,
+   "line": 413,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98739,7 +98739,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "misclassify the descriptor-free TLS helper as a role",
-   "line": 447,
+   "line": 459,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98771,7 +98771,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept an ambiguous descriptor with two role flags",
-   "line": 449,
+   "line": 461,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98803,7 +98803,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "accept a fabricated participant name",
-   "line": 451,
+   "line": 463,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98835,7 +98835,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute a fixed participant for the observed descriptor",
-   "line": 450,
+   "line": 462,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98867,7 +98867,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore guard reparenting",
-   "line": 517,
+   "line": 529,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98899,7 +98899,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "treat omission from the new scan as proof of exit",
-   "line": 527,
+   "line": 539,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98931,7 +98931,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the serving parent from the resource roster",
-   "line": 518,
+   "line": 530,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98963,7 +98963,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "allow an unresolved role to escape gauge freshness",
-   "line": 540,
+   "line": 552,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -98995,7 +98995,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the prior role of a live generation",
-   "line": 541,
+   "line": 553,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99027,7 +99027,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the live role inventory between bins",
-   "line": 546,
+   "line": 558,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99059,7 +99059,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit a descendant generation from the resource roster",
-   "line": 544,
+   "line": 556,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99091,7 +99091,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the owner reading from a complete roster",
-   "line": 519,
+   "line": 531,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99123,7 +99123,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a generation change between the census and RSS",
-   "line": 542,
+   "line": 554,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99155,7 +99155,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ignore a generation change on the owner read",
-   "line": 523,
+   "line": 535,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99187,7 +99187,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge a proven exit during stat to the whole census retry",
-   "line": 382,
+   "line": 394,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99219,7 +99219,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose verified owner measurements while enumerating children",
-   "line": 524,
+   "line": 536,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99251,7 +99251,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard supervisor readings on a failed child scan",
-   "line": 579,
+   "line": 591,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99283,7 +99283,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the supervisor roster on a failed child scan",
-   "line": 578,
+   "line": 590,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99315,7 +99315,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the bounded final read when two task files disappear",
-   "line": 577,
+   "line": 589,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99347,7 +99347,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard ready roles on a recovered read",
-   "line": 547,
+   "line": 559,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99379,7 +99379,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard prior census before checking missing children",
-   "line": 566,
+   "line": 578,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99411,7 +99411,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "forget the launcher before the first census",
-   "line": 568,
+   "line": 580,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99443,7 +99443,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the bounded retry on a task list error",
-   "line": 577,
+   "line": 589,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99475,7 +99475,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "suppress the failed-read loss marker",
-   "line": 579,
+   "line": 591,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99507,7 +99507,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose the failed read classification",
-   "line": 580,
+   "line": 592,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99539,7 +99539,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge the owner as an additional live child",
-   "line": 582,
+   "line": 594,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99571,7 +99571,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the owner identity from the sample",
-   "line": 593,
+   "line": 605,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99891,7 +99891,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "charge confirmed exits against the whole-tree retry",
-   "line": 537,
+   "line": 549,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99923,7 +99923,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop an unreadable live PID without independent exit evidence",
-   "line": 537,
+   "line": 549,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99955,7 +99955,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop child RSS after its generation has been verified",
-   "line": 545,
+   "line": 557,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99987,7 +99987,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute guard measurements for live child resource reads",
-   "line": 533,
+   "line": 545,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -100019,7 +100019,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "retry inside a still unresolved teardown interval",
-   "line": 581,
+   "line": 593,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103763,7 +103763,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "fork without checking the declared controller",
-   "line": 824,
+   "line": 855,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103795,7 +103795,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the controller when passing the guard pins",
-   "line": 832,
+   "line": 863,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103827,7 +103827,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the pre-fork dispatcher at gauge installation",
-   "line": 651,
+   "line": 663,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103859,7 +103859,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "drop the waiting parent from every aggregate RSS bin",
-   "line": 551,
+   "line": 563,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103891,7 +103891,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the independent controller identity in a safety bin",
-   "line": 554,
+   "line": 566,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103923,7 +103923,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "reuse ledger owner counters for the dispatching controller",
-   "line": 556,
+   "line": 568,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103955,7 +103955,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the controller read loss marker",
-   "line": 558,
+   "line": 570,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -103987,7 +103987,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "lose controller read failure classification",
-   "line": 559,
+   "line": 571,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104019,7 +104019,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "exclude controller from independent roster",
-   "line": 561,
+   "line": 573,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104051,7 +104051,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit controller resources",
-   "line": 562,
+   "line": 574,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104083,7 +104083,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attach a waiting controller to child wait4 usage",
-   "line": 792,
+   "line": 805,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104115,7 +104115,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip guard controller evidence",
-   "line": 758,
+   "line": 771,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104147,7 +104147,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "seal a different controller generation",
-   "line": 759,
+   "line": 772,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104179,7 +104179,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit final controller usage from guard end",
-   "line": 760,
+   "line": 773,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104211,7 +104211,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "skip controller checks after guard wait",
-   "line": 846,
+   "line": 877,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104243,7 +104243,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit owner reparenting at guard reap",
-   "line": 847,
+   "line": 878,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104275,7 +104275,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "admit mismatched guard seal after wait",
-   "line": 848,
+   "line": 879,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -107077,7 +107077,7 @@
    "reason": "Classify an unsignalled terminal as orderly",
    "occurrence": 0,
    "matches": 1,
-   "line": 497,
+   "line": 533,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:242:5",
    "failure_reason": "no drain"
   },
@@ -107104,7 +107104,7 @@
    "reason": "Treat the D instant as post-drain",
    "occurrence": 0,
    "matches": 1,
-   "line": 497,
+   "line": 533,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:162:5",
    "failure_reason": "inclusive D"
   },
@@ -107131,7 +107131,7 @@
    "reason": "Accept a partial control read",
    "occurrence": 0,
    "matches": 1,
-   "line": 496,
+   "line": 532,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:214:20",
    "failure_reason": "assertion failed: matches!(error,SessionError::WebTransport(_))"
   },
@@ -107158,7 +107158,7 @@
    "reason": "Ignore an interrupted control send",
    "occurrence": 0,
    "matches": 1,
-   "line": 496,
+   "line": 532,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:164:9",
    "failure_reason": "must retain control_out"
   },
@@ -107185,7 +107185,7 @@
    "reason": "Erase the first real error on a subsequent success",
    "occurrence": 0,
    "matches": 1,
-   "line": 734,
+   "line": 806,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:167:5",
    "failure_reason": "assertion failed: matches!(prior,Err(SessionError::WrongSize))"
   },
@@ -107212,7 +107212,7 @@
    "reason": "Lose the terminal classification in the evidence",
    "occurrence": 0,
    "matches": 1,
-   "line": 650,
+   "line": 708,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:119:13",
    "failure_reason": "assertion `left == right` failed: typed terminal retained"
   },
@@ -107239,7 +107239,7 @@
    "reason": "Retain an orderly zero as the session error",
    "occurrence": 0,
    "matches": 1,
-   "line": 651,
+   "line": 710,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:170:9",
    "failure_reason": "application zero"
   },
@@ -107266,7 +107266,7 @@
    "reason": "Permit missing owners at the settlement bound",
    "occurrence": 0,
    "matches": 1,
-   "line": 765,
+   "line": 837,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:231:5",
    "failure_reason": "owners never signalled"
   },
@@ -107293,7 +107293,7 @@
    "reason": "Ignore an interrupted pending control write",
    "occurrence": 0,
    "matches": 1,
-   "line": 774,
+   "line": 847,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:213:27",
    "failure_reason": "called `Result::unwrap_err()` on an `Ok` value: ()"
   },
@@ -107566,6 +107566,817 @@
    "line": 288,
    "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1010:9",
    "failure_reason": "assertion `left == right` failed: pre-prefix cancellation scope"
+  },
+  {
+   "id": "w8live2_rss_max",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_peaks",
+    "input_or_action": "Ignore the higher sampled high water",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "peak_B=max(wait, sample)",
+   "after": "peak_B=wait",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_peaks",
+   "reason": "Ignore the higher sampled high water",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 839,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_peaks",
+     "i2/tests/entry/test_live2.py:36",
+     "valid peak pair rejected integer outside 85393408..4294967296"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_wait",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_peaks",
+    "input_or_action": "Overwrite the raw wait4 peak",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "wait4_B=wait",
+   "after": "wait4_B=sample",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_peaks",
+   "reason": "Overwrite the raw wait4 peak",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 839,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_peaks",
+     "i2/tests/entry/test_live2.py:38",
+     "Tuples differ: (85393408, 85393408) != (85393408, 84062208)"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_sample",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_peaks",
+    "input_or_action": "Overwrite the raw sample",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "sample_B=sample",
+   "after": "sample_B=wait",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_peaks",
+   "reason": "Overwrite the raw sample",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 839,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_peaks",
+     "i2/tests/entry/test_live2.py:38",
+     "Tuples differ: (84062208, 84062208) != (85393408, 84062208)"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_start",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_generation",
+    "input_or_action": "Merge a sample from a different generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "(prior[\"pid\"], prior[\"start\"]) == (pid, born)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_generation",
+   "reason": "Merge a sample from a different generation",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 827,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_generation",
+     "i2/tests/entry/test_live2.py:42",
+     "\"p23 .*generation\" does not match \"sample generation\""
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_exit",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_generation",
+    "input_or_action": "Merge a reap from a different generation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "(row[\"pid\"], row[\"start\"]) == (pid, born)",
+   "after": "True",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_generation",
+   "reason": "Merge a reap from a different generation",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 823,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_generation",
+     "i2/tests/entry/test_live2.py:42",
+     "\"p23 .*generation\" does not match \"exit generation\""
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_cpu",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_fields",
+    "input_or_action": "Lose participant CPU error attribution",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "integer(row[\"cpu_us\"], prior[\"cpu_us\"])",
+   "after": "integer(row[\"cpu_us\"])",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_fields",
+   "reason": "Lose participant CPU error attribution",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 836,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_fields",
+     "i2/tests/entry/test_live2.py:49",
+     "\"p23 cpu_us\" does not match \"integer outside 19..18446744073709551615\""
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_bound",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_fields",
+    "input_or_action": "Fail to flag an excessive wait4 peak in inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "integer(row[\"peak_B\"], 0, 4*safety.GIB)",
+   "after": "integer(row[\"peak_B\"], 0, 4*safety.GIB+1)",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_fields",
+   "reason": "Fail to flag an excessive wait4 peak in inventory",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 831,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_fields",
+     "i2/tests/entry/test_live2.py:47",
+     "\"p23 peak_B\" does not match \"integer outside 1..4294967296\""
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_rss_hwm",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live2.Peaks.test_fields",
+    "input_or_action": "Fail to flag an excessive sample in inventory",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "integer(prior[\"peak_B\"], 0, 4*safety.GIB)",
+   "after": "integer(prior[\"peak_B\"], 0, 4*safety.GIB+1)",
+   "assertion": "i2.tests.entry.test_live2.Peaks.test_fields",
+   "reason": "Fail to flag an excessive sample in inventory",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 832,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Peaks.test_fields",
+     "i2/tests/entry/test_live2.py:47",
+     "\"p23 peak_B\" does not match \"integer outside 4294967297..4294967296\""
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_sender_signal",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+    "input_or_action": "Leave the proxy waiting after sender reap",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "self.dir/\"proxy.sender_failed\"",
+   "after": "self.dir/\"lost.sender_failed\"",
+   "assertion": "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+   "reason": "Leave the proxy waiting after sender reap",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 269,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+     "i2/tests/entry/test_live2.py:94",
+     "unexpectedly None : proxy left waiting for impossible quiet"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_sender_quiet",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_live2.Shutdown.test_quiet_sender",
+    "input_or_action": "Stop the proxy despite a quiet sender",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "and not (self.dir/(role+\".quiet\")).exists():\n                        # wait4",
+   "after": ":\n                        # wait4",
+   "assertion": "i2.tests.entry.test_live2.Shutdown.test_quiet_sender",
+   "reason": "Stop the proxy despite a quiet sender",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 265,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Shutdown.test_quiet_sender",
+     "i2/tests/entry/test_live2.py:122",
+     "True is not false : positive quiet ignored"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_sender_status",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+    "input_or_action": "Erase failed sender status",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/supervisor.py",
+   "before": "status=sender.status, at=self.clock()",
+   "after": "status=0, at=self.clock()",
+   "assertion": "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+   "reason": "Erase failed sender status",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 270,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live2.Shutdown.test_failed_sender",
+     "i2/tests/entry/test_live2.py:95",
+     "Tuples differ: ('relay', 0, 2) != ('relay', 1, 2)"
+    ]
+   ]
+  },
+  {
+   "id": "w8live2_anchor",
+   "control_keys": "w2_dispatch",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "delayed_consecutive_anchors",
+    "input_or_action": "Advance time across a pending anchor",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/i1/dispatch/relay.rs",
+   "before": "if self.ready.is_some(){return Ok(None)}",
+   "after": "if false{return Ok(None)}",
+   "assertion": "delayed_consecutive_anchors",
+   "reason": "Advance time across a pending anchor",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 167,
+   "failure_at": "moq-transport/tests/i2_dispatch.rs:1387:5",
+   "failure_reason": "assertion `left == right` failed: visual fanout crossed a pending anchor"
+  },
+  {
+   "id": "w8live2_settle",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i1::dispatch::relay::stale_settlement_writes_nothing",
+    "input_or_action": "Publish an Intent before validating order",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/i1/dispatch/relay.rs",
+   "before": "let order=self.line.at(at)?;\n        let decision=",
+   "after": "let order=self.line.last;\n        let decision=",
+   "assertion": "i1::dispatch::relay::stale_settlement_writes_nothing",
+   "reason": "Publish an Intent before validating order",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 68,
+   "failure_at": "moq-transport/src/i1/dispatch/relay.rs:366:5",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8live2_defer",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::late_quinn_proof",
+    "input_or_action": "Reject a late proved peer zero",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "deferred=eligible && !ok",
+   "after": "deferred=false && !ok",
+   "assertion": "session::wiring::settle_tests::late_quinn_proof",
+   "reason": "Reject a late proved peer zero",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 700,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:273:9",
+   "failure_reason": "assertion `left == right` failed: late peer close proof"
+  },
+  {
+   "id": "w8live2_unproved",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::typed_terminals",
+    "input_or_action": "Discard unresolved EOF",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "if !accepted { error.get_or_insert(original); }",
+   "after": "if false { error.get_or_insert(original); }",
+   "assertion": "session::wiring::settle_tests::typed_terminals",
+   "reason": "Discard unresolved EOF",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 727,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:160:9",
+   "failure_reason": "assertion failed: outcome(\"datagrams\", error, None, true).await.is_err()"
+  },
+  {
+   "id": "w8live2_late_code",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::conflicting_late_causes",
+    "input_or_action": "Disregard conflicting typed causes",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "Some(reason)=>SessionError::from(web_transport::Error::Session(reason.clone())).orderly_receive(raw,intent)",
+   "after": "Some(_)=>true",
+   "assertion": "session::wiring::settle_tests::conflicting_late_causes",
+   "reason": "Disregard conflicting typed causes",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 496,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:295:5",
+   "failure_reason": "assertion failed: !confirmed_close(&eof, Some(&zero), Some(application(1)), false)"
+  },
+  {
+   "id": "w8live2_late_local",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::conflicting_late_causes",
+    "input_or_action": "Supply intent after the observation",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "original.orderly_receive(raw,intent)",
+   "after": "original.orderly_receive(raw,true)",
+   "assertion": "session::wiring::settle_tests::conflicting_late_causes",
+   "reason": "Supply intent after the observation",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 495,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:297:5",
+   "failure_reason": "assertion failed: !confirmed_close(&eof, None, Some(local.clone()), false)"
+  },
+  {
+   "id": "w8live2_typed",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::late_quinn_proof",
+    "input_or_action": "Lose the typed receive cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "\"wt\":wt_cause(wt)",
+   "after": "\"wt\":null",
+   "assertion": "session::wiring::settle_tests::late_quinn_proof",
+   "reason": "Lose the typed receive cause",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 703,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:274:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8live2_recheck",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::late_quinn_proof",
+    "input_or_action": "Misreport the final decision",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "\"accepted\":accepted",
+   "after": "\"accepted\":false",
+   "assertion": "session::wiring::settle_tests::late_quinn_proof",
+   "reason": "Misreport the final decision",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 726,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:282:9",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8live2_local_time",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::intentional_local",
+    "input_or_action": "Replace the explicit close time with zero",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "self.local_end.get_or_init(||self.now());",
+   "after": "self.local_end.get_or_init(||0);",
+   "assertion": "session::wiring::settle_tests::intentional_local",
+   "reason": "Replace the explicit close time with zero",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 525,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:246:5",
+   "failure_reason": "assertion failed: l.local_close_us().is_some_and(|at| D < at && at <= clock())"
+  },
+  {
+   "id": "w8live2_isolate",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::meter::w4::blocked_executor_grid",
+    "input_or_action": "Queue the monitor behind synchronous tasks",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/meter.rs",
+   "before": "tokio::task::spawn_blocking(move || {",
+   "after": "if true { return tokio::spawn(work); } tokio::task::spawn_blocking(move || {",
+   "assertion": "session::wiring::meter::w4::blocked_executor_grid",
+   "reason": "Queue the monitor behind synchronous tasks",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 326,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:626:13",
+   "failure_reason": "assertion `left == right` failed: monitor stalled behind synchronous work"
+  },
+  {
+   "id": "w8live2_meter_wake",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::meter::w4::batches",
+    "input_or_action": "Erase the wake offset",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/meter.rs",
+   "before": "timing[0]-scheduled",
+   "after": "0u64",
+   "assertion": "session::wiring::meter::w4::batches",
+   "reason": "Erase the wake offset",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 314,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
+  },
+  {
+   "id": "w8live2_meter_lock",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::meter::w4::batches",
+    "input_or_action": "Erase the lock offset",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/meter.rs",
+   "before": "timing[1]-scheduled",
+   "after": "0u64",
+   "assertion": "session::wiring::meter::w4::batches",
+   "reason": "Erase the lock offset",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 314,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
+  },
+  {
+   "id": "w8live2_meter_completion",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::meter::w4::batches",
+    "input_or_action": "Erase the completion offset",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/meter.rs",
+   "before": "self.now()-scheduled",
+   "after": "0u64",
+   "assertion": "session::wiring::meter::w4::batches",
+   "reason": "Erase the completion offset",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 314,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
+  },
+  {
+   "id": "w8live2_proxy_signal",
+   "control_keys": "i2_proxy",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::failed_sender_stops_io",
+    "input_or_action": "Ignore failed shutdown",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/release.rs",
+   "before": "join(\"proxy.sender_failed\").try_exists()",
+   "after": "join(\"lost.sender_failed\").try_exists()",
+   "assertion": "release::tests::failed_sender_stops_io",
+   "reason": "Ignore failed shutdown",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 70,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:696:9",
+   "failure_reason": "proxy waited for impossible quiet"
+  },
+  {
+   "id": "w8live2_proxy_seal",
+   "control_keys": "i2_proxy",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::failed_sender_stops_io",
+    "input_or_action": "Record normal success after sender failure",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "\"status\":status",
+   "after": "\"status\":if status==\"sender_failed\"{\"done\"}else{status}",
+   "assertion": "release::tests::failed_sender_stops_io",
+   "reason": "Record normal success after sender failure",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 342,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:700:9",
+   "failure_reason": "assertion `left == right` failed: preserve failure"
+  },
+  {
+   "id": "w8live2_proxy_exit",
+   "control_keys": "i2_proxy",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::failed_sender_stops_io",
+    "input_or_action": "Return success after failed capture",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "ensure!(status!=\"sender_failed\", \"proxy stopped after sender failure\");",
+   "after": "",
+   "assertion": "release::tests::failed_sender_stops_io",
+   "reason": "Return success after failed capture",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 347,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:695:9",
+   "failure_reason": "failed sender became success"
+  },
+  {
+   "id": "w8live2_proxy_trip",
+   "control_keys": "i2_proxy",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "release::tests::failed_sender_stops_io",
+    "input_or_action": "Inhibit the whole attempt on a known sender failure",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i2_proxy/capture.rs",
+   "before": "Stop::Revoked | Stop::SenderFailed",
+   "after": "Stop::Revoked",
+   "assertion": "release::tests::failed_sender_stops_io",
+   "reason": "Inhibit the whole attempt on a known sender failure",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 301,
+   "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:702:9",
+   "failure_reason": "assertion `left == right` failed: spurious inhibit"
   }
  ]
 }
