@@ -298,7 +298,7 @@ pub(super) fn forward<P:Port,R>(mut p:Participant,plan:&Plan,watchdog:u64,mut io
     if journal.attempted!=journal.persisted {trip.trigger();}
     let through=io.now();
     let fence=control.finish();
-    if driven.is_err() && !matches!(&fence, Ok(f) if matches!(&f.stop, Some(Stop::Withheld | Stop::Revoked))){trip.trigger();}
+    if driven.is_err() && !matches!(&fence, Ok(f) if matches!(&f.stop, Some(Stop::Withheld | Stop::Revoked | Stop::SenderFailed))){trip.trigger();}
     let sealed=writer.seal(&journal,run,through);
     let (p,grant,closed,stop)=fence?.into_parts();
     let (rows,bytes,shards)=sealed?;
@@ -321,6 +321,9 @@ pub(super) fn forward<P:Port,R>(mut p:Participant,plan:&Plan,watchdog:u64,mut io
             discard(&mut io,watchdog,&mut discarded)?;
             "revoked"
         }
+        // The sender's exit is already journaled. Seal the prefix and
+        // socket cutoff, without a discard loop or a synthetic quiet proof.
+        (Some(Stop::SenderFailed),Some(_))=>"sender_failed",
         (Some(Stop::Fault(reason)),_)=>{
             if let Some(g)=grant{let _=p.end(&g,sends,None);}
             bail!("proxy fault: {reason}");
@@ -341,6 +344,7 @@ pub(super) fn forward<P:Port,R>(mut p:Participant,plan:&Plan,watchdog:u64,mut io
         Some(g)=>p.end(&g,sends,None)?,
         None=>p.close_generator("withheld")?,
     }
+    ensure!(status!="sender_failed", "proxy stopped after sender failure");
     Ok(result)
 }
 

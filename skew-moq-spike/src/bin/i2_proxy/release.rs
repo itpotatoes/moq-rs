@@ -17,7 +17,7 @@ const STOPPED: &str = "proxy forwarding stopped by the release fence";
 
 /// Why forwarding stopped before both senders ended.
 #[derive(Debug)]
-pub enum Stop { Withheld, Revoked, Fault(String) }
+pub enum Stop { Withheld, Revoked, SenderFailed, Fault(String) }
 
 enum Check { Clear, Busy, Revoking }
 
@@ -67,6 +67,7 @@ impl Fence {
 
     fn health(&mut self) -> Result<()> {
         if let Err(e)=self.p.decision.healthy(true){return self.halt(Stop::Fault(format!("{e:#}")));}
+        if self.dir.join("proxy.sender_failed").try_exists()? { return self.halt(Stop::SenderFailed); }
         if self.dir.join("withheld").try_exists()? { return self.halt(Stop::Fault("release and withholding".into())); }
         Ok(())
     }
@@ -576,14 +577,14 @@ mod tests {
     /// clock passes `ends`.
     struct Memory {
         dir: PathBuf, ends: u64, publish: bool, inputs: Vec<(u64, usize)>, sends: Sends,
-        revoke_at: Option<u64>, withhold_on_input: bool,
+        revoke_at: Option<u64>, withhold_on_input: bool, failed_sender: bool,
     }
     /// Recorded sends: (clock, proxy.closed present, proxy.revoked present). Shared,
     /// so a test asserts on them even when `forward` fails.
     type Sends = std::rc::Rc<std::cell::RefCell<Vec<(u64, bool, bool)>>>;
     impl Memory {
         fn new(dir: &Path, ends: u64) -> Self {
-            Self { dir: dir.into(), ends, publish: true, inputs: vec![], sends: Sends::default(), revoke_at: None, withhold_on_input: false }
+            Self { dir: dir.into(), ends, publish: true, inputs: vec![], sends: Sends::default(), revoke_at: None, withhold_on_input: false, failed_sender: false }
         }
     }
     impl Port for Memory {
@@ -599,8 +600,9 @@ mod tests {
                 std::fs::write(d.join("proxy.revoked"), encode(&doc).unwrap()).unwrap();
             }
             if clock() >= self.ends && !d.join("relay.end").exists() {
-                ended(&d, "relay", true);
+                ended(&d, "relay", !self.failed_sender);
                 ended(&d, "v0", true);
+                if self.failed_sender { std::fs::File::create_new(d.join("proxy.sender_failed"))?; }
             }
             if let Some(&(at, side)) = self.inputs.first() {
                 if clock() >= at {
@@ -677,6 +679,27 @@ mod tests {
         let mut doc: serde_json::Value = serde_json::from_slice(&handoff("Step")).unwrap();
         doc["binding"].as_object_mut().unwrap().remove("permission");
         assert!(qualified(&encode(&doc).unwrap(), &plan).is_err(), "incomplete binding");
+    }
+
+    #[test]
+    fn failed_sender_stops_io() {
+        let d = fresh();
+        proxy_only(&d);
+        let plan = Plan::new(Profile::Step, Stage::Media, T0);
+        set(T0 - 2_500_000);
+        let mut io = Memory::new(&d, T0 + 1_000_000);
+        io.failed_sender = true;
+        io.inputs = vec![(T0 + 800_000,0), (T0 + 1_100_000,0)];
+        let sends = io.sends.clone();
+        let result = forward(participant(&d, "proxy"), &plan, T0+21_000_000, io, &handoff("Step"), (5,7), 0xb2);
+        assert!(result.is_err(), "failed sender became success");
+        assert!(clock() < T0 + 1_100_000, "proxy waited for impossible quiet");
+        assert_eq!(sends.borrow().len(), 1, "forwarding past failed shutdown");
+        assert!(d.join("proxy.end").exists() && !d.join("relay.quiet").exists(), "missing failed terminal");
+        let facts:serde_json::Value = serde_json::from_slice(&std::fs::read(d.join("proxy.facts")).unwrap()).unwrap();
+        assert_eq!(facts["status"], "sender_failed", "preserve failure");
+        assert_eq!(facts["attempted"], facts["persisted"]);
+        assert_eq!(std::fs::read_to_string(d.join("decision.lock")).unwrap().lines().count(), 1, "spurious inhibit");
     }
 
     #[test]

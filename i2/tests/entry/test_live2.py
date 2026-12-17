@@ -45,3 +45,49 @@ class Peaks(unittest.TestCase):
                 self.reconcile(sample, wait)
         with self.assertRaisesRegex(ValueError, "p23 cpu_us"):
             self.reconcile(30, 40, cpu=18)
+
+
+class Shutdown(unittest.TestCase):
+    def test_failed_sender(self):
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        import json
+        for failed in ("relay", "v0"):
+            with TemporaryDirectory() as tmp:
+                obj = sup.Launcher.__new__(sup.Launcher)
+                obj.dir = Path(tmp)
+                obj.d = SimpleNamespace(join=10, watchdog=12, stop=14, reap=16)
+                obj.ctx = SimpleNamespace(run="offline")
+                obj.children = {r: sup.Child(r, None, 1) for r in ("proxy", "relay", "v0", "shared")}
+                tick = [0]
+                obj.clock = lambda: tick[0]
+                obj.sleep = lambda _: None
+                events = []
+                obj.put = lambda event, **kw: events.append((event, tick[0], kw))
+                marker = obj.dir/"proxy.sender_failed"
+
+                def poll():
+                    tick[0] += 1
+                    t = tick[0]
+                    if t == 1:
+                        obj.children["shared"].status = 1
+                    if t == 2:
+                        self.assertFalse(marker.exists(), "non-sender stopped proxy")
+                        obj.children[failed].status = 1
+                    if t == 3:
+                        self.assertTrue(marker.exists(), "proxy left waiting for impossible quiet")
+                        record = json.loads(marker.read_bytes())
+                        self.assertEqual((record["role"], record["status"], record["at"]), (failed, 1, 2))
+                        obj.children["proxy"].status = 1
+                    if t == 4:
+                        self.assertFalse((obj.dir/"drain").exists(), "live peer still sending")
+                        (obj.dir/("relay.quiet" if failed=="v0" else "v0.quiet")).touch()
+                    if t == 5:
+                        for child in obj.children.values():
+                            if child.status is None:
+                                child.status = 0
+
+                obj.poll = poll
+                obj.finish("released")
+                self.assertEqual([t for event,t,_ in events if event=="drain"], [4], "quiescent drain")
+                self.assertEqual(obj.children[failed].status, 1)

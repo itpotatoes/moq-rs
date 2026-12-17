@@ -258,6 +258,18 @@ class Launcher:
         sent = set()
         while any(c.status is None for c in self.children.values()) and self.clock() < self.d.reap:
             self.poll()
+            proxy = self.children.get("proxy")
+            if not hurry and proxy is not None and proxy.status is None and "sender_failed" not in sent:
+                for role in ("relay", "v0"):
+                    sender = self.children.get(role)
+                    if sender is not None and sender.status is not None and not (self.dir/(role+".quiet")).exists():
+                        # wait4 proves this marker can never arrive. Stop only
+                        # proxy forwarding. drain still requires actual reaps
+                        # or positive quiet evidence from every live role.
+                        atomic(self.dir/"proxy.sender_failed", encode(dict(
+                            run=self.ctx.run, role=role, status=sender.status, at=self.clock())))
+                        sent.add("sender_failed")
+                        break
             if not hurry and DRAIN not in sent and self.quiescent():
                 sent.add(DRAIN)
                 self.drain()
