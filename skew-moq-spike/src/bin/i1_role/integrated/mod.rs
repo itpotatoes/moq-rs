@@ -520,16 +520,19 @@ impl Role {
         }
         close_after.await;
         for (l,monitor) in closing{
-            if let Ok(s)=l.finish_i2_connection(){
-                let at=l.now();
-                l.event(json!({"kind":"connection_end","closed":s.close_reason().is_some(),"terminal":at,"local_us":l.local_close_us()}));
-                retain(&mut status,monitor.0.send(at).map_err(|_|anyhow!("monitor stopped")));
-            }else{drop(monitor.0);retain(&mut status,Err(anyhow!("no native")));}
-            retain(&mut status,monitor.1.await.context("monitor join").and_then(|r|r.context("monitor")));
+            retain(&mut status,finish_leg(&l,monitor).await);
         }
         self.permits.clear();
         status
     }
+}
+
+async fn finish_leg(l:&Link,monitor:Monitor)->Result<()>{
+    let (at,closed)=l.finish_i2_connection().await;
+    let status=closed.context("session close proof");
+    let signal=monitor.0.send(at).map_err(|_|anyhow!("monitor stopped"));
+    let joined=monitor.1.await.context("monitor join").and_then(|r|r.context("monitor"));
+    status.and(signal).and(joined)
 }
 
 /// Socket ownership outlives the runtime, including unsuccessful attempts.

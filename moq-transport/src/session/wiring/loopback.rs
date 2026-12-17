@@ -10,13 +10,16 @@ fn clock()->u64{35_000_000}
 type Rows=Arc<Mutex<Vec<Value>>>;
 
 pub(super) async fn endpoints()->(quinn::Session,quinn::Session){
+    routed(|addr|addr).await
+}
+pub(super) async fn routed(route:impl FnOnce(SocketAddr)->SocketAddr)->(quinn::Session,quinn::Session){
     raw::ConnectionStats::i1_clock(clock);
     let fixture=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../moq-relay-ietf/tests/fixtures");
     let server_tls=tls::Args{cert:vec![fixture.join("localhost-test-only.crt")],
         key:vec![fixture.join("localhost-test-only.key")],disable_verify:true,..Default::default()}.load().unwrap();
     let client_tls=tls::Args{disable_verify:true,..Default::default()}.load().unwrap();
     let socket=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-    let addr=socket.local_addr().unwrap();
+    let addr=route(socket.local_addr().unwrap());
     let mut server=quic::Endpoint::new(quic::Config::with_socket(socket,None,server_tls)
         .with_congestion(quic::CongestionChoice::Cubic)).unwrap().server.unwrap();
     let endpoint=quic::Endpoint::new(quic::Config::new("127.0.0.1:0".parse().unwrap(),None,client_tls).unwrap()).unwrap();

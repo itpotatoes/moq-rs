@@ -234,14 +234,14 @@ async fn owner_timeout(){
 
 #[tokio::test]
 async fn intentional_local(){
-    let (_peer,session)=super::loopback::endpoints().await;
+    let (session,_peer)=super::loopback::endpoints().await;
     BASE.set(Some(Instant::now()-Duration::from_millis(1)));
-    let (l,_rows)=link(true,None);
+    let (l,_rows)=link(false,None);
     l.native.set(session).unwrap();
     let local=super::settle_tests::session(raw::ConnectionError::LocallyClosed.into());
     assert!(!l.orderly_idle("datagrams",&close(0)),"no drain");
     l.signal_drain();
-    l.finish_i2_connection().unwrap();
+    l.finish_i2_connection().await.1.unwrap();
     assert!(l.orderly_idle("datagrams",&local),"intentional local close");
     assert!(l.local_close_us().is_some_and(|at| D < at && at <= clock()));
     assert!(!l.orderly_idle("control_out",&local));
@@ -297,3 +297,5 @@ fn conflicting_late_causes(){
     assert!(!confirmed_close(&eof,None,Some(local.clone()),false));
     assert!(confirmed_close(&eof,None,Some(local),true));
 }
+
+mod live3;

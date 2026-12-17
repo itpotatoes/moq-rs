@@ -7,6 +7,7 @@ mod output;
 pub mod offline;
 pub mod sub;
 mod meter;
+mod close;
 mod interlock;
 pub use output::lengths;
 use crate::{i1::wire,serve::{Track,TrackReader,TrackReaderMode},coding::Encode};
@@ -43,7 +44,7 @@ impl Observer {
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
-            local_end:OnceLock::new(),control_read:AtomicBool::new(false),control_write:AtomicBool::new(false),
+            local_end:OnceLock::new(),proof:Default::default(),control_read:AtomicBool::new(false),control_write:AtomicBool::new(false),
             tick_fin:OnceLock::new(),finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
             drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
@@ -111,6 +112,7 @@ pub struct Link{
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
     local_end:OnceLock<u64>,
+    proof:close::Proof,
     pub(super) control_read:AtomicBool,
     pub(super) control_write:AtomicBool,
     pub(super) tick_fin:OnceLock<u64>,
@@ -519,13 +521,13 @@ impl Link{
     pub fn tick_finished(&self,stream:u64)->bool{
         self.tick_fin.get()==Some(&stream)
     }
-    pub fn finish_i2_connection(&self)->Result<&quinn::Session>{
-        let s=self.native()?;
-        if s.close_reason().is_none(){
+    // Each shared/viewer client owns exactly one CONNECT send. The relay's
+    // WT reader owns the reply, even when the relay joins its IO first.
+    fn begin_i2_end(&self,s:&quinn::Session){
+        if !self.relay && s.close_reason().is_none(){
             self.local_end.get_or_init(||self.now());
-            raw::Connection::close(s,0u32.into(),b"end");
+            s.close(0,b"end");
         }
-        Ok(s)
     }
     pub fn local_close_us(&self)->Option<u64>{self.local_end.get().copied()}
     fn idle_receive(&self,kind:&str)->bool{
@@ -610,6 +612,7 @@ impl Link{
                     let Ok(stream)=res else {
                         accepting=false;
                         let closed=native.close_reason().is_some();
+                        if closed && self.i2_meter() && self.now()<=self.drain {self.proof.fail();}
                         if self.i2_meter(){self.i2_accept_stop(self.now(),if closed{"closed"}else{"error"})?;}
                         self.revoke("accept failed");
                         // A witnessed connection close is a terminal input.
@@ -696,6 +699,10 @@ impl IoSet {
                 let raw=link.native.get().and_then(|s|raw::Connection::close_reason(s));
                 let local=link.local_close_us();
                 let eligible=link.idle_receive(kind);
+                if link.i2.get().is_some(){
+                    link.proof.observe(wt,raw.as_ref());
+                    if !eligible {link.proof.fail();}
+                }
                 let ok=eligible && e.orderly_receive(raw.clone(),local.is_some());
                 deferred=eligible && !ok && matches!(wt,quinn::SessionError::ConnectionError(raw::ConnectionError::LocallyClosed))
                     && matches!(raw,None|Some(raw::ConnectionError::LocallyClosed));
@@ -720,7 +727,8 @@ impl IoSet {
             let native=self.link.native.get();
             let wt=native.and_then(|s|s.close_reason());
             let raw=native.and_then(|s|raw::Connection::close_reason(s));
-            let accepted=confirmed_close(&original,wt.as_ref(),raw.clone(),intent);
+            if let Some(e)=wt.as_ref(){self.link.proof.observe(e,raw.as_ref());}
+            let accepted=self.link.proof.confirm(&original,wt.as_ref(),raw.clone(),intent);
             self.rechecked.insert(work,json!({"quinn":raw.as_ref().map(quinn_cause),
                 "wt":wt.as_ref().map(wt_cause),"local_us":self.link.local_close_us(),
                 "at":self.link.now(),"accepted":accepted}));

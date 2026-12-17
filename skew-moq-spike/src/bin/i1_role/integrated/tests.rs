@@ -759,3 +759,25 @@ async fn readback_unlive()->Result<()>{
 
 include!("owner_checks.rs");
 include!("prefix_checks.rs");
+
+#[tokio::test]
+async fn missing_native_close_fails()->Result<()>{
+    TIME.set(T+1);
+    for relay in [true,false]{
+        let l=Observer::new(RUN,clock,Arc::new(|_|{}))
+            .link(relay,None,"127.0.0.1:1".parse()?,T)?;
+        l.enable_i2_meter()?;
+        l.close_i2_inputs()?;
+        let (tx,rx)=tokio::sync::oneshot::channel();
+        let joined=Arc::new(AtomicU64::new(0));
+        let end=joined.clone();
+        let task=tokio::spawn(async move{
+            end.store(rx.await.unwrap(),Ordering::Release);
+            Ok(())
+        });
+        let outcome=finish_leg(&l,(tx,task)).await;
+        assert!(outcome.is_err(),"missing close proof must fail the role");
+        assert_eq!(joined.load(Ordering::Acquire),T+1,"monitor joined on failure");
+    }
+    Ok(())
+}
