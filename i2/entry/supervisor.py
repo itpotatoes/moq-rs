@@ -6,7 +6,7 @@ descendant. The launcher spawns roles in listener -> proxy -> namespace ->
 viewer order, publishes at most once and never restarts anything.
 """
 import ctypes
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -22,7 +22,7 @@ import traceback
 from i1.common import digest, encode, integer, now, require
 from i1 import guard as inherited
 from i1.launch import immutable, load
-from . import channels, decision, retention
+from . import channels, decision, diagnostics, retention
 from i2 import plan, schema as c
 from i2.capture import safety
 from i2.capture.storage import SLOTS, WIDTH, Caps
@@ -99,6 +99,7 @@ class Child:
     process: subprocess.Popen
     start: int
     status: int | None = None
+    output: dict = field(default_factory=dict)
 
 
 class Launcher:
@@ -149,7 +150,7 @@ class Launcher:
                 extra["process"] = self.failure.process
             try:
                 p = subprocess.Popen(argv, cwd=self.dir, pass_fds=fds, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      env=env)
             except OSError as exc:
                 self.failed.add(role)
@@ -180,6 +181,7 @@ class Launcher:
                     child.status = child.process.returncode = os.waitstatus_to_exitcode(status)
                     self.put("exit", role=role, pid=pid, start=child.start, status=child.status,
                              cpu_us=int(1e6*(usage.ru_utime+usage.ru_stime)), rss_B=usage.ru_maxrss*1024)
+                diagnostics.collect(child, self.dir)
 
     def alive(self, role):
         child = self.children.get(role)
