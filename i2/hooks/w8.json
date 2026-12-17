@@ -63725,7 +63725,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "read back a revoked session without reporting it unlive",
-   "line": 604,
+   "line": 607,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63752,7 +63752,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit the SUB viewer's policy generation",
-   "line": 638,
+   "line": 641,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63779,7 +63779,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "ready without the read-back session grants",
-   "line": 634,
+   "line": 637,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63806,7 +63806,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "read back without the binding's clock, recorder and resource generations",
-   "line": 641,
+   "line": 644,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63833,7 +63833,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "count no generation records",
-   "line": 574,
+   "line": 577,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -63860,7 +63860,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "end with a last generation time that was not read back",
-   "line": 580,
+   "line": 583,
    "result": "pending_merge",
    "dependency": {
     "check_class": "treatment_validity",
@@ -78020,7 +78020,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 574,
+   "line": 577,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:69:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78047,7 +78047,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 577,
+   "line": 580,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78074,7 +78074,7 @@
    "control_keys": "i2_role",
    "matches": 2,
    "occurrence": 1,
-   "line": 577,
+   "line": 580,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78101,7 +78101,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 578,
+   "line": 581,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78128,7 +78128,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 578,
+   "line": 581,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:80:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78155,7 +78155,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 579,
+   "line": 582,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:78:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78182,7 +78182,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 580,
+   "line": 583,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:78:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -78209,7 +78209,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 589,
+   "line": 592,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:69:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -80805,7 +80805,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 548,
+   "line": 551,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:142:13",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -80832,7 +80832,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 548,
+   "line": 551,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: count false"
   },
@@ -80859,7 +80859,7 @@
    "control_keys": "i2_role",
    "matches": 2,
    "occurrence": 0,
-   "line": 549,
+   "line": 552,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: reference false"
   },
@@ -80886,7 +80886,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 550,
+   "line": 553,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -80913,7 +80913,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 551,
+   "line": 554,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:150:13",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -80940,7 +80940,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 552,
+   "line": 555,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -80967,7 +80967,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 552,
+   "line": 555,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -80994,7 +80994,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 552,
+   "line": 555,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -81021,7 +81021,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 552,
+   "line": 555,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -81048,7 +81048,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 553,
+   "line": 556,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: none false"
   },
@@ -81075,7 +81075,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 558,
+   "line": 561,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:142:13",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -81102,7 +81102,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 558,
+   "line": 561,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: count true"
   },
@@ -81129,7 +81129,7 @@
    "control_keys": "i2_role",
    "matches": 2,
    "occurrence": 1,
-   "line": 559,
+   "line": 562,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: reference true"
   },
@@ -81156,7 +81156,7 @@
    "control_keys": "i2_role",
    "matches": 1,
    "occurrence": 0,
-   "line": 561,
+   "line": 564,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:147:13",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -81183,7 +81183,7 @@
    "control_keys": "i2_role",
    "matches": 28,
    "occurrence": 27,
-   "line": 562,
+   "line": 565,
    "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs:140:13",
    "failure_reason": "assertion `left == right` failed: stopped true"
   },
@@ -107077,7 +107077,7 @@
    "reason": "Classify an unsignalled terminal as orderly",
    "occurrence": 0,
    "matches": 1,
-   "line": 533,
+   "line": 535,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:242:5",
    "failure_reason": "no drain"
   },
@@ -107104,7 +107104,7 @@
    "reason": "Treat the D instant as post-drain",
    "occurrence": 0,
    "matches": 1,
-   "line": 533,
+   "line": 535,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:162:5",
    "failure_reason": "inclusive D"
   },
@@ -107131,7 +107131,7 @@
    "reason": "Accept a partial control read",
    "occurrence": 0,
    "matches": 1,
-   "line": 532,
+   "line": 534,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:214:20",
    "failure_reason": "assertion failed: matches!(error,SessionError::WebTransport(_))"
   },
@@ -107158,7 +107158,7 @@
    "reason": "Ignore an interrupted control send",
    "occurrence": 0,
    "matches": 1,
-   "line": 532,
+   "line": 534,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:164:9",
    "failure_reason": "must retain control_out"
   },
@@ -107185,7 +107185,7 @@
    "reason": "Erase the first real error on a subsequent success",
    "occurrence": 0,
    "matches": 1,
-   "line": 806,
+   "line": 814,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:167:5",
    "failure_reason": "assertion failed: matches!(prior,Err(SessionError::WrongSize))"
   },
@@ -107212,7 +107212,7 @@
    "reason": "Lose the terminal classification in the evidence",
    "occurrence": 0,
    "matches": 1,
-   "line": 708,
+   "line": 715,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:119:13",
    "failure_reason": "assertion `left == right` failed: typed terminal retained"
   },
@@ -107239,7 +107239,7 @@
    "reason": "Retain an orderly zero as the session error",
    "occurrence": 0,
    "matches": 1,
-   "line": 710,
+   "line": 717,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:170:9",
    "failure_reason": "application zero"
   },
@@ -107266,7 +107266,7 @@
    "reason": "Permit missing owners at the settlement bound",
    "occurrence": 0,
    "matches": 1,
-   "line": 837,
+   "line": 845,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:231:5",
    "failure_reason": "owners never signalled"
   },
@@ -107293,7 +107293,7 @@
    "reason": "Ignore an interrupted pending control write",
    "occurrence": 0,
    "matches": 1,
-   "line": 847,
+   "line": 855,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:213:27",
    "failure_reason": "called `Result::unwrap_err()` on an `Ok` value: ()"
   },
@@ -107996,7 +107996,7 @@
    "reason": "Reject a late proved peer zero",
    "occurrence": 0,
    "matches": 1,
-   "line": 700,
+   "line": 707,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:273:9",
    "failure_reason": "assertion `left == right` failed: late peer close proof"
   },
@@ -108023,7 +108023,7 @@
    "reason": "Discard unresolved EOF",
    "occurrence": 0,
    "matches": 1,
-   "line": 727,
+   "line": 735,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:160:9",
    "failure_reason": "assertion failed: outcome(\"datagrams\", error, None, true).await.is_err()"
   },
@@ -108050,7 +108050,7 @@
    "reason": "Disregard conflicting typed causes",
    "occurrence": 0,
    "matches": 1,
-   "line": 496,
+   "line": 498,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:295:5",
    "failure_reason": "assertion failed: !confirmed_close(&eof, Some(&zero), Some(application(1)), false)"
   },
@@ -108077,7 +108077,7 @@
    "reason": "Supply intent after the observation",
    "occurrence": 0,
    "matches": 1,
-   "line": 495,
+   "line": 497,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:297:5",
    "failure_reason": "assertion failed: !confirmed_close(&eof, None, Some(local.clone()), false)"
   },
@@ -108104,7 +108104,7 @@
    "reason": "Lose the typed receive cause",
    "occurrence": 0,
    "matches": 1,
-   "line": 703,
+   "line": 710,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:274:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -108131,7 +108131,7 @@
    "reason": "Misreport the final decision",
    "occurrence": 0,
    "matches": 1,
-   "line": 726,
+   "line": 734,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:282:9",
    "failure_reason": "assertion `left == right` failed"
   },
@@ -108158,7 +108158,7 @@
    "reason": "Replace the explicit close time with zero",
    "occurrence": 0,
    "matches": 1,
-   "line": 525,
+   "line": 528,
    "failure_at": "moq-transport/src/session/wiring/settle_tests.rs:246:5",
    "failure_reason": "assertion failed: l.local_close_us().is_some_and(|at| D < at && at <= clock())"
   },
@@ -108404,6 +108404,475 @@
    "line": 329,
    "failure_at": "moq-transport/src/session/wiring/meter.rs:655:9",
    "failure_reason": "started monitor must be abortable"
+  },
+  {
+   "id": "w8live3_media_default",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live3.Media.test_default",
+    "input_or_action": "Revert the media default to the pre-RECORD 22 ceiling",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/capture/storage.py",
+   "before": "media: int = MEDIA",
+   "after": "media: int = 1536*MIB",
+   "assertion": "i2.tests.entry.test_live3.Media.test_default",
+   "reason": "Revert the media default to the pre-RECORD 22 ceiling",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 33,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live3.Media.test_default",
+     "i2/tests/entry/test_live3.py:27",
+     "1610612736 != 2243952640 : RECORD 22 media default"
+    ]
+   ]
+  },
+  {
+   "id": "w8live3_media_limit",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "safety_stop",
+    "witness": "i2.tests.entry.test_live3.Media.test_upper",
+    "input_or_action": "Allow an extra MiB beyond the adopted ceiling",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "stop"
+   },
+   "path": "i2/capture/storage.py",
+   "before": "MEDIA = 2140*MIB",
+   "after": "MEDIA = 2141*MIB",
+   "assertion": "i2.tests.entry.test_live3.Media.test_upper",
+   "reason": "Allow an extra MiB beyond the adopted ceiling",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 26,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_live3.Media.test_upper",
+     "i2/tests/entry/test_live3.py:33",
+     "ValueError not raised"
+    ]
+   ]
+  },
+  {
+   "id": "w8live3_capsule",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Skip the CONNECT close capsule",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "s.close(0,b\"end\");",
+   "after": "raw::Connection::close(s,0u32.into(),b\"end\");",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Skip the CONNECT close capsule",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 529,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:202:9",
+   "failure_reason": "asynchronous delivery"
+  },
+  {
+   "id": "w8live3_initiator",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Allow two competing initiators",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "!self.relay && s.close_reason().is_none()",
+   "after": "s.close_reason().is_none()",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Allow two competing initiators",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 527,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:200:9",
+   "failure_reason": "single initiator"
+  },
+  {
+   "id": "w8live3_reason",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Change the close payload",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "s.close(0,b\"end\");",
+   "after": "s.close(0,b\"bad\");",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Change the close payload",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 529,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:209:13",
+   "failure_reason": "assertion `left == right` failed: CONNECT payload"
+  },
+  {
+   "id": "w8live3_capture",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Forget the receive reason before the recheck",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring.rs",
+   "before": "link.proof.observe(wt,raw.as_ref());",
+   "after": "",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Forget the receive reason before the recheck",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 703,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:157:17",
+   "failure_reason": "assertion `left == right` failed: capture on receive"
+  },
+  {
+   "id": "w8live3_first",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Ignore the first cause after teardown",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "self.first.get().or(wt)",
+   "after": "wt",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Ignore the first cause after teardown",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 39,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:159:17",
+   "failure_reason": "same-link retained proof"
+  },
+  {
+   "id": "w8live3_conflict",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Erase a nonzero or conflicting cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "self.failed.store(true, Ordering::Release);",
+   "after": "self.failed.store(false, Ordering::Release);",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Erase a nonzero or conflicting cause",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 16,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:167:17",
+   "failure_reason": "sticky later conflict"
+  },
+  {
+   "id": "w8live3_reply",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Accept an empty CONNECT fallback reply",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "!c.reason.is_empty()",
+   "after": "true",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Accept an empty CONNECT fallback reply",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 57,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:180:5",
+   "failure_reason": "empty CONNECT fallback"
+  },
+  {
+   "id": "w8live3_http3",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Accept an unmapped QUIC response",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "quinn::proto::error_from_http3(c.error_code.into_inner()) == Some(0)",
+   "after": "true",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Accept an unmapped QUIC response",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 56,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:177:5",
+   "failure_reason": "unmapped raw zero"
+  },
+  {
+   "id": "w8live3_typed",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::first_cause_survives",
+    "input_or_action": "Treat a local close as a received capsule",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "!matches!(self.first.get(), Some(Wt::WebTransportError(Closed(0, _))))",
+   "after": "false",
+   "assertion": "session::wiring::settle_tests::live3::first_cause_survives",
+   "reason": "Treat a local close as a received capsule",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 47,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:173:5",
+   "failure_reason": "intent without capsule"
+  },
+  {
+   "id": "w8live3_drain",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Initiate before the drain signal",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "&& *self.draining.borrow()",
+   "after": "",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Initiate before the drain signal",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 80,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:194:9",
+   "failure_reason": "no drain"
+  },
+  {
+   "id": "w8live3_verdict",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Misreport terminal acceptance",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "\"accepted\":accepted",
+   "after": "\"accepted\":false",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Misreport terminal acceptance",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 102,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:210:13",
+   "failure_reason": "assertion `left == right` failed: connection_end verdict"
+  },
+  {
+   "id": "w8live3_saved",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Omit the saved close cause",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "\"first\":self.proof.evidence()",
+   "after": "\"first\":null",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Omit the saved close cause",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 101,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:209:13",
+   "failure_reason": "assertion `left == right` failed: CONNECT payload"
+  },
+  {
+   "id": "w8live3_session",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Omit WebTransport readback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "\"wt\":wt.as_ref().map(wt_cause)",
+   "after": "\"wt\":null",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Omit WebTransport readback",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 101,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:211:13",
+   "failure_reason": "assertion `left == right` failed: session close readback"
+  },
+  {
+   "id": "w8live3_raw",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::settle_tests::live3::end_transaction",
+    "input_or_action": "Omit Quinn readback",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/close.rs",
+   "before": "\"quinn\":raw.as_ref().map(quinn_cause)",
+   "after": "\"quinn\":null",
+   "assertion": "session::wiring::settle_tests::live3::end_transaction",
+   "reason": "Omit Quinn readback",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 102,
+   "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:212:13",
+   "failure_reason": "Quinn close readback"
+  },
+  {
+   "id": "w8live3_role",
+   "control_keys": "w2_role",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "integrated::tests::missing_native_close_fails",
+    "input_or_action": "Let a missing close proof pass role shutdown",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "skew-moq-spike/src/bin/i1_role/integrated/mod.rs",
+   "before": "closed.context(\"session close proof\")",
+   "after": "Ok::<(),anyhow::Error>(())",
+   "assertion": "integrated::tests::missing_native_close_fails",
+   "reason": "Let a missing close proof pass role shutdown",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 532,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/integrated/tests.rs:779:9",
+   "failure_reason": "missing close proof must fail the role"
   }
  ]
 }
