@@ -23,20 +23,20 @@ LIMITS = dict(journal=JOURNAL, seal=RESERVE, launcher=32*MIB, guard=32*MIB,
               proxy=64*MIB, failed_stage=128*MIB, private_archive=256*MIB,
               export=1536*MIB, input=256*MIB, score=1024*MIB, other=256*MIB)
 COMMON = 256*MIB
-
+MEDIA = 2140*MIB  # RECORD 22 changes only Q13 M, including its upper bound.
 
 # Q13 append, 2026-12-15. Existing category ceilings and 12 GiB hard
 # limit remain in force even when a smaller aggregate reservation is used.
 @dataclass(frozen=True)
 class Caps:
     setup: int = 320*MIB
-    media: int = 1536*MIB
+    media: int = MEDIA
     suite: int = 512*MIB
     common: int = COMMON
 
     def __post_init__(self):
         integer(self.setup, RESERVE, 320*MIB)
-        integer(self.media, self.setup, 1536*MIB)
+        integer(self.media, self.setup, MEDIA)
         integer(self.suite, RESERVE, 512*MIB)
         integer(self.common, 0, COMMON)
 

@@ -73,9 +73,9 @@ class Shares(unittest.TestCase):
             self.assertLessEqual(sum(x["media_B"] for x in b["native"].values())+sum(b["other"].values()),
                                  Caps().media)
         for x in live.budget(s.FULL)["native"].values():
-            # About 1,168 B accounted per planned row for rows 9-12 (RECORD 6 decision 2).
+            # RECORD 22 uses the 0% model. MiB rounding and framing still apply per role.
             per = (x["media_B"]-MIB-2*live.WIDTH*ceil(x["rows"]/live.SHARD))/x["rows"]
-            self.assertTrue(1150 <= per <= 1180, per)
+            self.assertTrue(1782 <= per <= 1795, per)
 
     def test_setup_share(self):
         b = live.budget(s.LIFE)

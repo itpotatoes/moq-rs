@@ -587,7 +587,7 @@ fn i2_concurrent_envelope() {
     // No drain credit. Feed the real byte packer a simultaneous terminal
     // snapshot from four sessions, then terminal, gate and churn traffic.
     let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
-    let mut state=State::<1792>{budget:1536<<20,..Default::default()};
+    let mut state=State::<1792>{budget:935<<20,..Default::default()}; // RECORD 22 concurrent relay share
     let m=u64::MAX;
     let branches=packed(&[[m;8];6]);
     let pending=packed(&[[m;5];10]);

@@ -584,15 +584,15 @@ class Capture(unittest.TestCase):
         self.assertLessEqual(bounds["queue_B"], 64*M)
         self.assertTrue(bounds["combined_burst_proved"])
         self.assertEqual(bounds["encoded_B"]+bounds["margin_B"], 12*1024*M)
-        self.assertEqual(bounds["series_B"], 374064807936)
+        self.assertEqual(bounds["series_B"], 477299212288)
         store = st.Storage()
         with self.assertRaisesRegex(ValueError, "inactive storage"):
             store.append("journal", "unreserved", b"x")
         remaining = st.Remaining()
         free = bounds["required_free_B"]
-        self.assertEqual(free, 388032888832)
+        self.assertEqual(free, 491267293184)
         with self.assertRaises(ValueError):
-            st.Caps(media=2048*M)
+            st.Caps(media=2140*M+1)
         store.quota(remaining, free, 4096*M, 1)
         a = store.append("failed_stage", "try1", b"abc")
         b = store.append("failed_stage", "try1", b"def")

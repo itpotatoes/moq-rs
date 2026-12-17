@@ -120,10 +120,10 @@ activates only on the explicit endpoint call in an I2 process.
    loss. Call `reap(end, timeout, spawned=generations, reaped=usage)` after
    cleanup including independently obtained exit CPU and peak RSS.
 6. W8 owns exclusive on-disk admission. `Caps(setup, media, suite, common)`
-   defaults are 320, 1536, 512 and 256 MiB respectively (Q13 amended by
-   RECORD 8). The separate `failed_stage` category stays at 128 MiB. The full
-   series needs 374,064,807,936 bytes plus 13 GiB and the 9 MiB seal reserve,
-   or 388,032,888,832 bytes in total. For each attempt construct Storage
+   defaults are 320, 2140, 512 and 256 MiB respectively (Q13 amended by
+   RECORDs 8 and 22). The separate `failed_stage` category stays at 128 MiB. The full
+   series needs 477,299,212,288 bytes plus 13 GiB and the 9 MiB seal reserve,
+   or 491,267,293,184 bytes in total. For each attempt construct Storage
    with the carried common charge and actual allocation unit. Rebuild Remaining
    from the locked attempt ledger. Invoke quota before any write and again with
    release=True immediately before any possible media publication. Include

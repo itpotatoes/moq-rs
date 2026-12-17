@@ -169,7 +169,7 @@ mod tests {
         // All release waves are simultaneous. Include both media and
         // terminal batches, with no consumer progress and full-width slack.
         let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
-        let mut state=State::<1792>{budget:1536<<20,..Default::default()};
+        let mut state=State::<1792>{budget:935<<20,..Default::default()}; // RECORD 22 concurrent relay share
         for (id,n) in [(0,4*5462),(1,4*1350),(2,4*5462),(3,11816),(4,3360),
                 (5,4*(16384+256)),(7,3*11816),(8,3*11817),(10,3*13076),
                 (14,3*11817),(16,3*11817),(17,11816),(15,3*13076),

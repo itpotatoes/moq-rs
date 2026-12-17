@@ -41,9 +41,9 @@ fn published(lead: u64) -> (PathBuf, Participant) {
         ("recorder".into(),6), ("resource".into(),7), ("qualified".into(),qualified)]);
     refs.insert("proxy", p.ready(&gens, &[]).unwrap().unwrap());
     let quota = json!({
-        "inventory_sha256":"8dbcb218cf723ed9103991bd4c6f370a8c34273494d29ecd8cb8e34d0ce0820e",
+        "inventory_sha256":"4bc5bb4e71ce778904cdce8725d2566c62d8a63081bd1ef386a59f8e073d9a7e",
         "attempt_used_B":0, "common_used_B":0, "common_limit_B":268435456,
-        "remaining_series_B":374064807936u64, "reserve_B":9437184, "free_B":1000000000000000u64,
+        "remaining_series_B":477299212288u64, "reserve_B":9437184, "free_B":1000000000000000u64,
         "available_memory_B":8589934592u64, "rss_B":1073741824, "attempt_limit_B":12884901888u64,
         "launch_free_min_B":13958643712u64, "memory_min_B":4294967296u64, "rss_limit_B":4294967296u64,
         "kind":"Quota"
