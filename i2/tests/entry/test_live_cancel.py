@@ -76,7 +76,7 @@ class Cancellation(TestCase):
         for change in ("foreign","no_open","prefix","other_slot"):
             with self.subTest(change=change):
                 cert,_,_ = captured(change)
-                self.assertFalse(cert["join_cancel"] | cert["cancel_before_open"])
+                self.assertFalse(bool(cert["join_cancel"] | cert["cancel_before_open"]))
         for change in ("early","late","work"):
             with self.subTest(change=change):
                 cert,join,pending = captured(change)

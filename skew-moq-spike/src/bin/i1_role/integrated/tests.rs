@@ -547,7 +547,10 @@ async fn all_arms()->Result<()>{
         clients[0].source.as_ref().unwrap().lock().unwrap().finish();
         // Only the upstream producer closes. The relay must propagate tick
         // FIN before drain even though its visual clocks still own Tracks.
-        wait(&logs[0],"fin",if reentry{108}else{6}).await;
+        let expected=if reentry{108}else{6};
+        assert!(tokio::time::timeout(Duration::from_secs(2),async{
+            while count(&logs[0],"fin")<expected{tokio::task::yield_now().await;}
+        }).await.is_ok(),"missing relay FIN before D");
         for connection in 1..=3 {
             let rows=logs[0].lock().unwrap();
             let tick=rows.iter().find(|r|r["kind"]=="open" && r["connection"]==connection && r["alias"]==0).unwrap();
