@@ -108179,14 +108179,14 @@
     "next_action": "hold_readiness"
    },
    "path": "moq-transport/src/session/wiring/meter.rs",
-   "before": "tokio::task::spawn_blocking(move || {",
-   "after": "if true { return tokio::spawn(work); } tokio::task::spawn_blocking(move || {",
+   "before": "tokio::runtime::Handle::current().runtime_flavor()==tokio::runtime::RuntimeFlavor::CurrentThread",
+   "after": "true",
    "assertion": "session::wiring::meter::w4::blocked_executor_grid",
    "reason": "Queue the monitor behind synchronous tasks",
    "occurrence": 0,
    "matches": 1,
-   "line": 326,
-   "failure_at": "moq-transport/src/session/wiring/meter.rs:626:13",
+   "line": 324,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:633:13",
    "failure_reason": "assertion `left == right` failed: monitor stalled behind synchronous work"
   },
   {
@@ -108213,7 +108213,7 @@
    "occurrence": 0,
    "matches": 1,
    "line": 314,
-   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
    "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
   },
   {
@@ -108240,7 +108240,7 @@
    "occurrence": 0,
    "matches": 1,
    "line": 314,
-   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
    "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
   },
   {
@@ -108267,7 +108267,7 @@
    "occurrence": 0,
    "matches": 1,
    "line": 314,
-   "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
    "failure_reason": "assertion `left == right` failed: missing wake, lock, completion"
   },
   {
@@ -108377,6 +108377,33 @@
    "line": 301,
    "failure_at": "skew-moq-spike/src/bin/i2_proxy/release.rs:702:9",
    "failure_reason": "assertion `left == right` failed: spurious inhibit"
+  },
+  {
+   "id": "w8live2_abort",
+   "control_keys": "rs",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "session::wiring::meter::w4::abort_started_monitor",
+    "input_or_action": "Lose cancellation of a running timer",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "moq-transport/src/session/wiring/meter.rs",
+   "before": "let (lifetime,done)=tokio::sync::oneshot::channel::<()>();",
+   "after": "if true { return Ok(tokio::task::spawn_blocking(move || timer.block_on(work))); } let (lifetime,done)=tokio::sync::oneshot::channel::<()>();",
+   "assertion": "session::wiring::meter::w4::abort_started_monitor",
+   "reason": "Lose cancellation of a running timer",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 329,
+   "failure_at": "moq-transport/src/session/wiring/meter.rs:655:9",
+   "failure_reason": "started monitor must be abortable"
   }
  ]
 }

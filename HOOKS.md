@@ -898,7 +898,7 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 ## I2 readiness hooks
 
-Retained 756 historical I1 sites. The 5228 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
+Retained 756 historical I1 sites. The 5229 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
 
 Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. Run named Python IDs with `python -I -B i1/hooks.py NEW_DIRECTORY ID ...`. The JSON register carries the complete dependency table.
 
@@ -1598,12 +1598,12 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w3_wake` | W3 | moq-transport/src/session/wiring/sub/relay.rs:176 | engineering_acceptance | `session::wiring::output::sub_cancel_poll_orders` |
 | `w3_water` | W3 | moq-transport/src/serve/subgroup.rs:464 | engineering_acceptance | `session::wiring::sub::tests::frozen_watermark` |
 | `w3_writer_cause` | W3 | moq-transport/src/session/wiring/sub/relay.rs:387 | engineering_acceptance | `session::wiring::sub::tests::accounting_race` |
-| `w4_accept_quiescence` | W4 | moq-transport/src/session/wiring/meter.rs:490 | engineering_acceptance | `session::wiring::meter::w4::raw` |
-| `w4_accept_required` | W4 | moq-transport/src/session/wiring/meter.rs:512 | engineering_acceptance | `session::wiring::meter::w4::raw` |
-| `w4_accept_result` | W4 | moq-transport/src/session/wiring/meter.rs:487 | engineering_acceptance | `session::wiring::meter::w4::raw` |
-| `w4_accept_stop` | W4 | moq-transport/src/session/wiring/meter.rs:474 | engineering_acceptance | `session::wiring::meter::w4::raw` |
+| `w4_accept_quiescence` | W4 | moq-transport/src/session/wiring/meter.rs:497 | engineering_acceptance | `session::wiring::meter::w4::raw` |
+| `w4_accept_required` | W4 | moq-transport/src/session/wiring/meter.rs:519 | engineering_acceptance | `session::wiring::meter::w4::raw` |
+| `w4_accept_result` | W4 | moq-transport/src/session/wiring/meter.rs:494 | engineering_acceptance | `session::wiring::meter::w4::raw` |
+| `w4_accept_stop` | W4 | moq-transport/src/session/wiring/meter.rs:481 | engineering_acceptance | `session::wiring::meter::w4::raw` |
 | `w4_activate` | W4 | skew-moq-spike/src/bin/i1_role/network.rs:25 | engineering_acceptance | `network::w4_activation` |
-| `w4_activate_meter` | W4 | moq-transport/src/session/wiring/meter.rs:448 | engineering_acceptance | `session::wiring::meter::w4::batches` |
+| `w4_activate_meter` | W4 | moq-transport/src/session/wiring/meter.rs:455 | engineering_acceptance | `session::wiring::meter::w4::batches` |
 | `w4_aggregate` | W4 | moq-transport/src/i1/record.rs:84 | safety_stop | `i1::record::w4_aggregate_and_burst` |
 | `w4_all_inventories` | W4 | i2/capture/native.py:249 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_meter` |
 | `w4_burst_all` | W4 | i2/capture/storage.py:122 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_burst` |
@@ -1631,11 +1631,11 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w4_meter_sequence` | W4 | moq-transport/src/session/wiring/meter.rs:273 | engineering_acceptance | `session::wiring::meter::w4::batches` |
 | `w4_meter_stats` | W4 | moq-transport/src/session/wiring/meter.rs:299 | engineering_acceptance | `session::wiring::meter::w4::batches` |
 | `w4_meter_writer` | W4 | moq-transport/src/session/wiring/meter.rs:310 | engineering_acceptance | `session::wiring::meter::w4::batches` |
-| `w4_monitor_epoch` | W4 | moq-transport/src/session/wiring/meter.rs:337 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
-| `w4_monitor_final` | W4 | moq-transport/src/session/wiring/meter.rs:362 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
-| `w4_monitor_lifetime` | W4 | moq-transport/src/session/wiring/meter.rs:355 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
+| `w4_monitor_epoch` | W4 | moq-transport/src/session/wiring/meter.rs:344 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
+| `w4_monitor_final` | W4 | moq-transport/src/session/wiring/meter.rs:369 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
+| `w4_monitor_lifetime` | W4 | moq-transport/src/session/wiring/meter.rs:362 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
 | `w4_monitor_proof` | W4 | i2/capture/native.py:279 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_shutdown_grid` |
-| `w4_monitor_skip` | W4 | moq-transport/src/session/wiring/meter.rs:357 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
+| `w4_monitor_skip` | W4 | moq-transport/src/session/wiring/meter.rs:364 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
 | `w4_monitor_unique` | W4 | moq-transport/src/session/wiring/meter.rs:228 | engineering_acceptance | `session::wiring::meter::w4::shutdown` |
 | `w4_native_batch` | W4 | i2/capture/native.py:175 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_meter` |
 | `w4_native_budget` | W4 | i2/capture/storage.py:202 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_native` |
@@ -1667,8 +1667,8 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w4_quinn_tag` | W4 | i2/capture/quinn.py:131 | engineering_acceptance | `i2/tests/capture/probe.rs` |
 | `w4_quinn_tx_tail` | W4 | i2/capture/quinn.py:138 | engineering_acceptance | `i2/tests/capture/probe.rs` |
 | `w4_quinn_wire_length` | W4 | i2/capture/quinn.py:146 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_raw_cursor` | W4 | moq-transport/src/session/wiring/meter.rs:497 | endpoint_availability | `session::wiring::meter::w4::raw` |
-| `w4_raw_end` | W4 | moq-transport/src/session/wiring/meter.rs:512 | endpoint_availability | `session::wiring::meter::w4::raw` |
+| `w4_raw_cursor` | W4 | moq-transport/src/session/wiring/meter.rs:504 | endpoint_availability | `session::wiring::meter::w4::raw` |
+| `w4_raw_end` | W4 | moq-transport/src/session/wiring/meter.rs:519 | endpoint_availability | `session::wiring::meter::w4::raw` |
 | `w4_read_return` | W4 | moq-transport/src/session/reader.rs:118 | endpoint_availability | `session::reader::w4_read_return` |
 | `w4_receiver_absence` | W4 | i2/capture/receiver.py:311 | endpoint_availability | `i2.tests.capture.test_capture.Capture.test_absence` |
 | `w4_receiver_alias` | W4 | i2/capture/receiver.py:194 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_receiver_integrity` |
@@ -1685,7 +1685,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w4_receiver_terminal` | W4 | i2/capture/receiver.py:292 | endpoint_availability | `i2.tests.capture.test_capture.Capture.test_absence` |
 | `w4_receiver_validation` | W4 | i2/capture/receiver.py:288 | engineering_acceptance | `i2.tests.capture.test_capture.Capture.test_receiver_integrity` |
 | `w4_report_alias` | W4 | moq-transport/src/session/wiring/meter.rs:139 | treatment_validity | `session::wiring::meter::w4::reporter` |
-| `w4_report_request` | W4 | moq-transport/src/session/wiring/meter.rs:458 | treatment_validity | `session::wiring::meter::w4::reporter` |
+| `w4_report_request` | W4 | moq-transport/src/session/wiring/meter.rs:465 | treatment_validity | `session::wiring::meter::w4::reporter` |
 | `w4_reservation` | W4 | moq-transport/src/i1/record.rs:81 | engineering_acceptance | `i1::record::w4_reservation` |
 | `w4_reservation_min` | W4 | moq-transport/src/i1/record.rs:168 | engineering_acceptance | `i1::record::w4_reservation` |
 | `w4_reservation_required` | W4 | moq-transport/src/i1/record.rs:162 | engineering_acceptance | `i1::record::w4_reservation` |
@@ -3263,9 +3263,10 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w8lead_commit_short` | W8 | i2/entry/series.py:189 | safety_stop | `i2.tests.entry.test_action_vectors.SpendLead.test_lost_lead` |
 | `w8lead_inspect_equal` | W8 | i2/entry/deployment.py:101 | engineering_acceptance | `i2.tests.entry.test_action_vectors.SpendLead.test_inspection` |
 | `w8lead_inspect_short` | W8 | i2/entry/deployment.py:101 | engineering_acceptance | `i2.tests.entry.test_action_vectors.SpendLead.test_inspection` |
+| `w8live2_abort` | W8 | moq-transport/src/session/wiring/meter.rs:329 | engineering_acceptance | `session::wiring::meter::w4::abort_started_monitor` |
 | `w8live2_anchor` | W8 | moq-transport/src/i1/dispatch/relay.rs:167 | engineering_acceptance | `delayed_consecutive_anchors` |
 | `w8live2_defer` | W8 | moq-transport/src/session/wiring.rs:700 | engineering_acceptance | `session::wiring::settle_tests::late_quinn_proof` |
-| `w8live2_isolate` | W8 | moq-transport/src/session/wiring/meter.rs:326 | engineering_acceptance | `session::wiring::meter::w4::blocked_executor_grid` |
+| `w8live2_isolate` | W8 | moq-transport/src/session/wiring/meter.rs:324 | engineering_acceptance | `session::wiring::meter::w4::blocked_executor_grid` |
 | `w8live2_late_code` | W8 | moq-transport/src/session/wiring.rs:496 | engineering_acceptance | `session::wiring::settle_tests::conflicting_late_causes` |
 | `w8live2_late_local` | W8 | moq-transport/src/session/wiring.rs:495 | engineering_acceptance | `session::wiring::settle_tests::conflicting_late_causes` |
 | `w8live2_local_time` | W8 | moq-transport/src/session/wiring.rs:525 | engineering_acceptance | `session::wiring::settle_tests::intentional_local` |

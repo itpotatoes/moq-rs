@@ -1809,7 +1809,7 @@
     {
       "id": "check_grants",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 369,
+      "line": 376,
       "before": "grants[..4]!=[16384;4]",
       "after": "false",
       "matches": 1,
@@ -1825,7 +1825,7 @@
     {
       "id": "check_overflow",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 369,
+      "line": 376,
       "before": " || lost>0",
       "after": "",
       "matches": 1,
@@ -32584,7 +32584,7 @@
     {
       "id": "w4_accept_quiescence",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 490,
+      "line": 497,
       "matches": 1,
       "occurrence": 0,
       "before": "if m.accept_stop.is_some(){",
@@ -32610,7 +32610,7 @@
     {
       "id": "w4_accept_required",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 512,
+      "line": 519,
       "matches": 1,
       "occurrence": 0,
       "before": "open!=0 || m.accept_stop.is_none()",
@@ -32636,7 +32636,7 @@
     {
       "id": "w4_accept_result",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 487,
+      "line": 494,
       "matches": 1,
       "occurrence": 0,
       "before": "(\"accept\"|\"read\",\"ok\")",
@@ -32662,7 +32662,7 @@
     {
       "id": "w4_accept_stop",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 474,
+      "line": 481,
       "matches": 1,
       "occurrence": 0,
       "before": "m.accept_stop=Some(at);",
@@ -32714,7 +32714,7 @@
     {
       "id": "w4_activate_meter",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 448,
+      "line": 455,
       "matches": 1,
       "occurrence": 0,
       "before": "m.i2=true;",
@@ -33528,7 +33528,7 @@
     {
       "id": "w4_monitor_epoch",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 337,
+      "line": 344,
       "matches": 1,
       "occurrence": 0,
       "before": "(epoch%GRID+GRID-start%GRID)%GRID",
@@ -33554,7 +33554,7 @@
     {
       "id": "w4_monitor_final",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 362,
+      "line": 369,
       "matches": 1,
       "occurrence": 0,
       "before": "sample(end,true)?;",
@@ -33580,7 +33580,7 @@
     {
       "id": "w4_monitor_lifetime",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 355,
+      "line": 362,
       "matches": 1,
       "occurrence": 0,
       "before": "if slot<=edge {",
@@ -33639,7 +33639,7 @@
     {
       "id": "w4_monitor_skip",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 357,
+      "line": 364,
       "matches": 1,
       "occurrence": 0,
       "before": "skip(slot,missed);",
@@ -34541,7 +34541,7 @@
     {
       "id": "w4_raw_cursor",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 497,
+      "line": 504,
       "matches": 1,
       "occurrence": 0,
       "before": "r.0!=cursor",
@@ -34567,7 +34567,7 @@
     {
       "id": "w4_raw_end",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 512,
+      "line": 519,
       "matches": 1,
       "occurrence": 0,
       "before": "!m.i2 || open!=0",
@@ -35107,7 +35107,7 @@
     {
       "id": "w4_report_request",
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "line": 458,
+      "line": 465,
       "matches": 1,
       "occurrence": 0,
       "before": "self.viewer==Some(0) && request==18",
@@ -87327,6 +87327,34 @@
       "owner": "W8"
     },
     {
+      "id": "w8live2_abort",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::meter::w4::abort_started_monitor",
+        "input_or_action": "Lose cancellation of a running timer",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "moq-transport/src/session/wiring/meter.rs",
+      "before": "let (lifetime,done)=tokio::sync::oneshot::channel::<()>();",
+      "after": "if true { return Ok(tokio::task::spawn_blocking(move || timer.block_on(work))); } let (lifetime,done)=tokio::sync::oneshot::channel::<()>();",
+      "assertion": "session::wiring::meter::w4::abort_started_monitor",
+      "reason": "Lose cancellation of a running timer",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 329,
+      "failure_at": "moq-transport/src/session/wiring/meter.rs:655:9",
+      "failure_reason": "started monitor must be abortable",
+      "owner": "W8"
+    },
+    {
       "id": "w8live2_anchor",
       "control_keys": "w2_dispatch",
       "result": "pending_merge",
@@ -87399,14 +87427,14 @@
         "next_action": "hold_readiness"
       },
       "path": "moq-transport/src/session/wiring/meter.rs",
-      "before": "tokio::task::spawn_blocking(move || {",
-      "after": "if true { return tokio::spawn(work); } tokio::task::spawn_blocking(move || {",
+      "before": "tokio::runtime::Handle::current().runtime_flavor()==tokio::runtime::RuntimeFlavor::CurrentThread",
+      "after": "true",
       "assertion": "session::wiring::meter::w4::blocked_executor_grid",
       "reason": "Queue the monitor behind synchronous tasks",
       "occurrence": 0,
       "matches": 1,
-      "line": 326,
-      "failure_at": "moq-transport/src/session/wiring/meter.rs:626:13",
+      "line": 324,
+      "failure_at": "moq-transport/src/session/wiring/meter.rs:633:13",
       "failure_reason": "assertion `left == right` failed: monitor stalled behind synchronous work",
       "owner": "W8"
     },
@@ -87518,7 +87546,7 @@
       "occurrence": 0,
       "matches": 1,
       "line": 314,
-      "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+      "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
       "failure_reason": "assertion `left == right` failed: missing wake, lock, completion",
       "owner": "W8"
     },
@@ -87546,7 +87574,7 @@
       "occurrence": 0,
       "matches": 1,
       "line": 314,
-      "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+      "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
       "failure_reason": "assertion `left == right` failed: missing wake, lock, completion",
       "owner": "W8"
     },
@@ -87574,7 +87602,7 @@
       "occurrence": 0,
       "matches": 1,
       "line": 314,
-      "failure_at": "moq-transport/src/session/wiring/meter.rs:591:9",
+      "failure_at": "moq-transport/src/session/wiring/meter.rs:598:9",
       "failure_reason": "assertion `left == right` failed: missing wake, lock, completion",
       "owner": "W8"
     },
@@ -176815,7 +176843,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "e733545d36771ed6b7a2bb8b9485754303f4c809c65c3504a13a0b4276c20b8b",
+  "inventory_sha256": "783149956eef558b22effa7747137065a6821895ba11f32571714d59b942cb77",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -177091,7 +177119,7 @@
     "moq-transport/src/session/track_status_requested.rs": "54d164624fc662a47ffe4e02e7e7b3f98074c2a3f178cdf0d2e037da482ef39c",
     "moq-transport/src/session/wiring/interlock.rs": "723124d65e1d0f50629811f3e0b7966c61d95a46cc6c46921191d5798168821c",
     "moq-transport/src/session/wiring/loopback.rs": "fbd9afc565edc600b6d423d1101521b98d4aa40b59a257da6265beabb3fd5512",
-    "moq-transport/src/session/wiring/meter.rs": "5f85555d305116edc316af62d2fd4b2e7533f23ceb31836137cba1cfd344461e",
+    "moq-transport/src/session/wiring/meter.rs": "9e36d14e808bf306140016274233a10726e0f09775b7c0f13bc8414e5a11380b",
     "moq-transport/src/session/wiring/offline.rs": "7dc7c6dacd22acf0af87eb35fa7c7e30c800d0b0850d0250b23d08a158dcf563",
     "moq-transport/src/session/wiring/output.rs": "9ccf1c9e19ad72c286993dbd6086bd5007b731b8f9be1d84c3d80131f805020d",
     "moq-transport/src/session/wiring/settle_tests.rs": "71299169605210a42792c64f6201fe28ba851da9aeb63fa6ce9f2731605fcf8a",
