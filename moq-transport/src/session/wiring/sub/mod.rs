@@ -53,6 +53,7 @@ impl Start {
 }
 
 pub(super) struct Port {
+    life_b:AtomicBool,
     decision:Mutex<()>,
     start: Option<Start>,
     count:usize,
@@ -115,7 +116,7 @@ impl Link {
             (Profile::Sub(s),Some(0))=>Some(s),
             _=>None,
         };
-        self.i2.set(Port{decision:Default::default(),start,count:420,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
+        self.i2.set(Port{life_b:false.into(),decision:Default::default(),start,count:420,clock:Default::default(),setup:Default::default(),state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)
     }
 
     // Queue, FIFO and gate operations take this short endpoint order at
@@ -174,7 +175,7 @@ impl Link {
         if plan.count()==420{
             self.configure_i2(start.map_or(Profile::Persistent,Profile::Sub))?;
         }else{
-            self.i2.set(Port{decision:Default::default(),start:None,count:plan.count(),clock:Default::default(),setup:Default::default(),
+            self.i2.set(Port{life_b:(plan.fixture()==crate::i1::dispatch::Fixture::LifeB).into(),decision:Default::default(),start:None,count:plan.count(),clock:Default::default(),setup:Default::default(),
                 state:Default::default(),ready:Default::default()}).map_err(|_|SessionError::Duplicate)?;
         }
         self.install_catalogue(Arc::new(plan.table().clone()))?;
@@ -278,6 +279,14 @@ impl Drop for TaskPermit {
 // Distinct from drain, generic output failure and delivery timeout.
 pub(super) const SUB_RESET:u32=0x10e;
 impl Link {
+    // Only provisional. W4 must reconcile the native read_error and stream
+    // with the sealed relay's cancellation, exact object and incarnation.
+    pub(super) fn pending_v1_reset(&self,raw:u64,error:&SessionError)->bool{
+        matches!(error,SessionError::Serve(serve::ServeError::Closed(0x10c))) &&
+            self.i2.get().is_some_and(|p|p.life_b.load(Ordering::Acquire)) &&
+            !self.relay && self.viewer==Some(1) &&
+            self.cursors.lock().unwrap().get(&raw).copied().unwrap_or_default()==0
+    }
     pub(super) fn sub_reset(&self,raw:u64,error:&SessionError)->bool{
         self.dynamic().is_some() && !self.relay &&
             matches!(error,SessionError::Serve(serve::ServeError::Closed(c)) if *c==SUB_RESET as u64) &&

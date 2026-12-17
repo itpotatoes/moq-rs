@@ -988,3 +988,25 @@ include!("fix.rs");
 include!("transport_tests.rs");
 
 #[path="meters.rs"] pub(in crate::session::wiring) mod meters;
+
+#[test]
+fn preprefix_candidate(){
+    for (life_b,relay,v,code,cursor,expected) in [
+        (true,false,1,0x10c,0,true),
+        (false,false,1,0x10c,0,false),
+        (true,true,1,0x10c,0,false),
+        (true,false,0,0x10c,0,false),
+        (true,false,2,0x10c,0,false),
+        (true,false,1,0x10c,1,false),
+        (true,false,1,0x10d,0,false),
+        (true,false,1,0x10e,0,false),
+    ] {
+        let l=Observer::new(5,||NOW.get(),Arc::new(|_|{}))
+            .link(relay,Some(v),"127.0.0.1:1".parse().unwrap(),D).unwrap();
+        l.configure_i2(Profile::Persistent).unwrap();
+        l.i2.get().unwrap().life_b.store(life_b,Ordering::Release);
+        l.raw_progress(7,cursor);
+        let err=SessionError::Serve(serve::ServeError::Closed(code));
+        assert_eq!(l.pending_v1_reset(7,&err),expected,"pre-prefix cancellation scope");
+    }
+}

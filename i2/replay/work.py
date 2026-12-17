@@ -159,6 +159,7 @@ class Work:
             if gated and not dynamic and choice and (choice.shadow_only or k.tier not in choice.layers):
                 t.check("permission", not (rows or polls or charges or rx.positive.get(k)),
                         "suppression_leak")
+            cancellable = t.spec.fixture == c.Fixture.LIFE_B and k.viewer == 1
             permissions = {}
             upstream = rx.positive.get(replace(k, viewer=None), ()) if gated else ()
             if upstream and join and (dynamic or choice and k.tier in choice.layers):
@@ -171,7 +172,8 @@ class Work:
                         if interval.reaches(k.index, due, drain) and when[0] <= drain and (
                                 not interval.end or when < interval.end):
                             permissions[interval.install] = when
-                elif choice and actual and k.tier in choice.layers and start[0] <= drain:
+                elif (choice and actual and k.tier in choice.layers and start[0] <= drain
+                      and not (cancellable and ref(gate) in self.certified.get("closed_gate", ()))):
                     permissions[None] = start
             if dynamic:
                 for interval in wire.by_layer[k.tier]:
@@ -189,6 +191,8 @@ class Work:
                 if gated:
                     ok = (r.install in permissions and r.join == ref(join) and r.validation == gate.record.validation
                           and r.order.domain == "relay" and stamp(r.order) > permissions[r.install] and e.at_us <= drain)
+                    if cancellable and ref(e) in self.certified.get("closed_admission", ()):
+                        ok = False
                     if dynamic:
                         interval = wire.intervals.get(r.work.binding)
                         ok = (ok and interval and interval.install == r.install and

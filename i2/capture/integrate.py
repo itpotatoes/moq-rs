@@ -11,6 +11,67 @@ from i2.replay.sub import binding_digest, TIERS
 from . import native, receiver, storage, telemetry, transport
 
 
+def cancellation(cap, opened, cancelled):
+    """Only a proved first raw v1 acquisition can fence lifecycle B."""
+    from i2.replay.evidence import ref
+    key = opened.record.opportunity
+    if (cap.attempt.slot.fixture != c.Fixture.LIFE_B or key != cancelled.record.opportunity
+            or key.viewer != 1 or key.media != "visual" or key.index < 4):
+        return
+    rows = cap.rows["relay"]
+
+    def seq(event):
+        return cap.native_ref[ref(event)].seq
+
+    polls = [e for e in rows if isinstance(e.record, c.Poll)]
+    acquired = [e for e in polls if e.record.stage == "Open" and e.record.result == "acquired"
+                and e.record.work.logical.viewer == 1 and e.record.work.logical.media == "visual"
+                and e.record.work.logical.index >= 4]
+    if not acquired:
+        return
+    first = min(acquired, key=seq)
+    target = first.record.work
+    admissions = [e for e in rows if isinstance(e.record, c.Admission)]
+    proof = [e for e in admissions if e.record.work == target]
+    if not (target.logical == key and len(proof) == 1
+            and seq(proof[0]) < seq(first) < seq(opened) < seq(cancelled)
+            and proof[0].at_us <= first.record.start.at_us <= first.at_us <= opened.at_us <= cancelled.at_us
+            and not any(e.record.work == target and e.record.stage == "Prefix" for e in polls)):
+        return
+    return first, admissions, polls
+
+
+def prove_v1_reset(cap, sid, end, spans):
+    """Reconcile a provisional v1 read error with the sealed sender reset."""
+    from i2.replay.evidence import ref
+    rows = cap.rows["relay"]
+    signals = indexed(((e.record.signal, e) for e in rows if isinstance(e.record, c.Barrier)), "duplicate B signal")
+    fence = signals.get("cancel_v1")
+    opened = signals.get("open_before_prefix")
+    result = opened and fence and cancellation(cap, opened, fence)
+    require(result, "missing B cancellation")
+    first, _, polls = result
+    work = first.record.work
+    require(sid == first.record.stream and work.binding.session.connection == 2
+            and cap.physical.get((2, sid, 0, "relay_to_viewer")) == work
+            and cap.bindings.get((2, work.binding.alias)) == work.binding, "B stream binding")
+    resets = [e for e in polls if e.record.stage == "Reset" and e.record.stream == sid]
+    sent = [(seq, x) for seq, _, kind, x in cap.links["relay", 2]
+            if kind == "reset" and x["stream"] == sid]
+    require(len(resets) == len(sent) == 1, "missing B reset")
+    event, (seq, x) = resets[0], sent[0]
+    r = event.record
+    require(r.work == work and r.result == "reset" and r.cursor_B == x["cursor"] == x["object"] == 0
+            and x["reset"] and x["code"] == 0x10c
+            and cap.native_ref[ref(fence)].seq < cap.native_ref[ref(event)].seq < seq
+            and fence.at_us <= r.start.at_us == x["issued"] <= end["actual"], "B reset sender")
+    reads = [s for s in spans if s["stream"] == sid]
+    require(len(reads) == 1 and reads[0]["reset_code"] == 0x10c and reads[0]["error"]
+            and reads[0]["cursor"] == end["cursor"] == 0 and reads[0]["read_at"] == end["actual"]
+            and end["action"] == "abort" and end["result"] == "read_error", "B reset receiver")
+    return sid, 0, end["actual"]
+
+
 def seal(header, events, through, status="closed"):
     counts = Counter(e.record.kind for e in events)
     h = sha256(header.dumps())
@@ -217,6 +278,7 @@ class Capture:
         self.installs, self.gates, self.joins = {}, {}, {}
         self.issues = []
         self.withdrawals = defaultdict(set)
+        self.v1_resets = set()
         self.projected = set()
         for role, source in sources.items():
             require(source.seal["id"] == ["mv.i2.native.1", attempt.run, role], "source identity")
@@ -999,7 +1061,7 @@ class Capture:
         journal = seal(header, events, fence.through, src.seal["status"])
         bindings = [b for b in self.bindings.values() if b.session == session and b.data_direction == way]
         return receiver.Receiver(session, way, header, events, journal.seal, fence, frames, bindings, endpoint, pin,
-                                 withdrawals=self.withdrawals[role, n])
+                                 withdrawals=self.withdrawals[role, n], v1_resets=self.v1_resets)
 
     def coverage(self, role, n, rx, schedules):
         """Export path-wide coverage only after the complete C2 opportunity join."""
@@ -1351,6 +1413,10 @@ class Capture:
         shown = Counter((x["stream"], x["object"]) for x in records("visible"))
         require(all(k in declared and count == 1 for k, count in shown.items()) and
                 all((x["stream"], x["object"]) in shown for x in records("receipt")), "object visibility")
+        if self.attempt.slot.fixture == c.Fixture.LIFE_B and role == "v1" and n == 2:
+            for sid, x in done.items():
+                if x["peer_reset"] and ends[sid]["result"] == "read_error":
+                    self.v1_resets.add(prove_v1_reset(self, sid, ends[sid], spans))
         resets = streams("sub_reset")
         require(resets.keys() == {sid for sid, x in ends.items() if x["result"] == "withdrawal"},
                 "SUB reset inventory")

@@ -46,6 +46,22 @@ def captured(change=""):
         put(11,c.Poll(pending,"Open",None,at(11),10,0,0,0,"pending",False,0),"W3")
     if change=="other_slot":
         cap.attempt = replace(B,slot=replace(B.slot,fixture=c.Fixture.LIFE_A))
+    for i,v in enumerate((1,1,0,2)):
+        put((6,8,9,10)[i],c.GateInput(replace(pending.logical,viewer=v),c.Ref("relay",1),at(12+i),True))
+    if change=="admitted":
+        put(14,c.Admission(job(replace(CANCEL,tier=13)),None,None,None,at(14)))
+    if change.startswith("reset"):
+        work = pending if change == "reset_object" else target
+        put(16,c.Poll(work,"Reset",7,at(16),10,0,0,0,"reset",False,0),"W3")
+        cap.physical[2,7,0,"relay_to_viewer"] = target
+        cap.bindings = {(2,target.binding.alias):target.binding}
+        if change == "reset_inc":
+            cap.bindings[2,target.binding.alias] = replace(target.binding, incarnation=99)
+        sent = dict(stream=7,object=0,cursor=0,code=0x10c,issued=10,reset=True)
+        if change == "reset_code":
+            sent["code"] = 0x10e
+        cap.links = {("relay",2):[(17,10,"reset",sent)]}
+        return cap
     witnesses.barriers(cap)
     return cap.cert,join,unopened
 
@@ -66,3 +82,91 @@ class Cancellation(TestCase):
                 cert,join,pending = captured(change)
                 self.assertEqual(cert["join_cancel"],set() if change=="early" else {join})
                 self.assertEqual(cert["cancel_before_open"],{pending} if change=="early" else set())
+
+    def test_gate_fence(self):
+        cert,_,_ = captured()
+        self.assertEqual(cert["closed_gate"],{c.Ref("relay",11)})
+        self.assertEqual(captured("admitted")[0]["closed_admission"],{c.Ref("relay",14)})
+        for change in ("foreign","no_open","prefix","other_slot"):
+            self.assertFalse(captured(change)[0]["closed_gate"])
+
+    def test_after_cancel(self):
+        from i2.replay.work import Work
+        from i2.tests.replay.support import Events, T, RUN, binding
+        from i2.replay.choice import g
+
+        def replay(v=1, after=True, admit=False, fixture="barrier"):
+            f = Events(fixture)
+            i = 4
+            k = replace(CANCEL,slot_id=f.slot,viewer=v)
+            at = T+g(i)
+            def order(n):
+                return c.Order(at,n,"relay")
+            anchor = f.emit(c.Anchor(v,i,c.Ref("source",1),c.Ref("source",2),order(1)))
+            version = c.IntentVersion(RUN,v,i,1,"actual")
+            tr = f.emit(c.DecisionTrigger(version,"scheduled",order(2),at,0,c.Use.IGNORE,at,None,None))
+            intent = c.Intent(version,tr,None,None,None,16,(9,10),"FULL",order(3),True,False,None)
+            dec = f.emit(intent,at)
+            join = f.emit(c.Join(v,i,anchor,dec,"activated",order(4),at+150000))
+            up = replace(k,viewer=None)
+            b = binding(18,"pc.t4.base",18,c.Session(RUN,v+1,1,3))
+            work = c.PhysicalKey(k,b,1,c.Location(i,0))
+            gate = f.emit(c.GateInput(k,tr,order(5),True))
+            cert = {"closed_gate":{gate}} if after else {}
+            if admit:
+                a = f.emit(c.Admission(work,None,join,tr,order(6)))
+                cert["closed_admission"] = {a}
+            t = f.trace()
+            ns = SimpleNamespace
+            decisions = ns(choices={(v,i):(ns(layers=(9,10),shadow_only=False),intent)},
+                           records={(v,i):t.by_ref[dec]},anchors={(v,i):t.by_ref[anchor]})
+            wire = ns(sub=False,complete=True,bindings={b},installs={},fences={})
+            Work(t,{k:64},wire,decisions,ns(positive={up:[(None,tr)]}),cert)
+            return {x.witness for x in t.checks}
+
+        self.assertNotIn("first_ready",replay())
+        self.assertIn("first_ready",replay(after=False))
+        self.assertIn("first_ready",replay(fixture="life"))
+        for v in (0,2):
+            self.assertIn("first_ready",replay(v))
+        self.assertIn("authorized_admission",replay(admit=True))
+        self.assertIn("authorized_admission",replay(after=False,admit=True))
+
+    def test_reset_join(self):
+        from i2.capture import integrate
+        def prove(variant):
+            cap = captured(variant)
+            if variant=="reset_absent":
+                cap.rows["relay"].pop(6)
+            if variant=="reset_other":
+                cap.attempt = replace(B,slot=replace(B.slot,fixture=c.Fixture.LIFE_A))
+            sid = 11 if variant=="reset_stream" else 7
+            end = dict(action="abort",cursor=0,result="read_error",actual=9 if variant=="reset_before" else 10)
+            span = dict(stream=sid,cursor=0,read_at=end["actual"],reset_code=0x10c,error=True)
+            return integrate.prove_v1_reset(cap,sid,end,[span])
+        self.assertEqual(prove("reset"),(7,0,10))
+        for variant in ("absent","other","stream","object","inc","code","before"):
+            with self.subTest(variant=variant), self.assertRaises(ValueError):
+                prove("reset_"+variant)
+
+    def test_provisional_receiver(self):
+        from i2.capture import integrate, receiver
+        from i2.tests.replay.support import attempt
+        session = c.Session(B.run,2,1,3)
+        way = "relay_to_viewer"
+        raw = c.RawStream(session,way,7)
+
+        def errors(which, evidence):
+            h = c.Header.for_attempt(attempt(which),"v1")
+            events = [c.Event(h,i,10,"W4",c.RawIO(raw,i,a,0,0,None,r))
+                      for i,(a,r) in enumerate((("accept","ok"),("abort","read_error")),1)]
+            native = tuple((c.Ref("v1",e.seq),e.seq,7,10,e.record.action,0,0,e.record.result) for e in events)
+            fence = receiver.Fence(1,20,2,((7,0),),0,0,True,ingress_through=19,
+                                   stop_cause="drain",native=native,children_ok=True)
+            endpoint = receiver.Endpoint(session,way,20,(),())
+            return receiver.Receiver(session,way,h,events,integrate.seal(h,events,20).seal,
+                                     fence,(),(),endpoint,endpoint.digest(),v1_resets=evidence).errors
+
+        self.assertFalse(errors("barrier",{(7,0,10)}))
+        for which,evidence in (("life",{(7,0,10)}),("barrier",set()),("barrier",{(11,0,10)})):
+            self.assertIn("child interrupted",errors(which,evidence))

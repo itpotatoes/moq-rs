@@ -6,7 +6,7 @@ from i1.common import decode, digest, encode, integer, require
 from i1.launch import load
 from i2 import integration, plan, schema as c
 from i2.capture import receiver
-from i2.capture.integrate import Capture
+from i2.capture.integrate import Capture, cancellation
 from i2.link import media
 from i2.link.verify import verify_stage
 from i2.replay.evidence import path, ref
@@ -156,35 +156,26 @@ def certify_v1(cap, opened, cancelled):
     """W2 closes v1 and releases its visual jobs between these two signals
     under the dispatch owner. Compare native ordinals even on equal clocks.
     """
-    key = opened.record.opportunity
-    if (cap.attempt.slot.fixture != c.Fixture.LIFE_B or key != cancelled.record.opportunity
-            or key.viewer != 1 or key.media != "visual" or key.index < 4):
+    result = cancellation(cap, opened, cancelled)
+    if not result:
         return
+    first, admissions, polls = result
+    target = first.record.work
     rows = cap.rows["relay"]
 
     def seq(event):
         return cap.native_ref[ref(event)].seq
 
-    polls = [e for e in rows if isinstance(e.record, c.Poll)]
-    acquired = [e for e in polls if e.record.stage == "Open" and e.record.result == "acquired"
-                and e.record.work.logical.viewer == 1 and e.record.work.logical.media == "visual"
-                and e.record.work.logical.index >= 4]
-    if not acquired:
-        return
-    first = min(acquired, key=seq)
-    target = first.record.work
-    admissions = [e for e in rows if isinstance(e.record, c.Admission)]
-    proof = [e for e in admissions if e.record.work == target]
-    if not (target.logical == key and len(proof) == 1
-            and seq(proof[0]) < seq(first) < seq(opened) < seq(cancelled)
-            and proof[0].at_us <= first.record.start.at_us <= first.at_us <= opened.at_us <= cancelled.at_us
-            and not any(e.record.work == target and e.record.stage == "Prefix" for e in polls)):
-        return
     for event in rows:
         r = event.record
         if (isinstance(r, c.Join) and r.viewer == 1 and r.state == "cancelled"
                 and seq(event) > seq(cancelled) and event.at_us >= cancelled.at_us):
             cap.cert["join_cancel"].add(ref(event))
+        if seq(event) > seq(cancelled) and event.at_us >= cancelled.at_us:
+            if isinstance(r, c.GateInput) and r.key.viewer == 1:
+                cap.cert["closed_gate"].add(ref(event))
+            if isinstance(r, c.Admission) and r.work.logical.viewer == 1:
+                cap.cert["closed_admission"].add(ref(event))
     attempted = {e.record.work for e in polls}
     charges = defaultdict(list)
     for e in rows:

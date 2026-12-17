@@ -93,7 +93,7 @@ def raw(session, direction, x, binding=None):
 
 class Receiver:
     """One endpoint data direction. Incomplete proof never creates a negative."""
-    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings, endpoint=None, endpoint_sha256=None, *, withdrawals=()):
+    def __init__(self, session, direction, expected_header, rows, seal, fence, frames, bindings, endpoint=None, endpoint_sha256=None, *, withdrawals=(), v1_resets=()):
         self.session, self.direction, self.header = session, direction, expected_header
         self.fence = f = fence
         self.errors = set()
@@ -179,7 +179,10 @@ class Receiver:
                     self.header.role == "v0" and (sid, r.cursor_B, at) in withdrawals):
                 self.errors.add("unproved withdrawal")
                 ambiguous.add(sid)
-            if r.action == "abort" and r.result != "drain":
+            proved = (r.result == "read_error" and self.header.fixture == c.Fixture.LIFE_B
+                      and self.header.role == "v1" and session.connection == 2 and direction == "relay_to_viewer"
+                      and r.cursor_B == 0 and (sid, 0, at) in v1_resets)
+            if r.action == "abort" and r.result != "drain" and not proved:
                 self.errors.add("child interrupted")
             if (i != r.io_seq or at < last.get(sid, 0) or sid in ended or
                     sid % 4 != (3 if direction == "relay_to_viewer" else 2)):
