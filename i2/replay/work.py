@@ -334,7 +334,7 @@ class Work:
                     pos = bisect_right(seq, ready)
                     # Distinct clocks require W2/W3 proof that the lock was not
                     # released between readiness and dispatch. No elapsed-time tolerance.
-                    span = spans.get(ref(e))
+                    span = spans.get(c.Ref("dispatch."+e.header.role, e.seq))
                     locked = (span and span.connection == k.viewer+1 and span.scheduled_us == ready[0]
                               and span.inventory_sha256 == digest(c.Order(*ready, "relay").dumps()))
                     same_transition = (e.at_us == ready[0] or locked or

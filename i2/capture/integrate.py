@@ -888,7 +888,8 @@ class Capture:
                         # W2 recorded both ends while holding the viewer. The
                         # independent replay verifies the actual last prerequisite.
                         ready = c.Order(**x.pop("ready"))
-                        evidence = c.Ref(role, i)
+                        # Dispatch ordinals are independent of native meter ordinals.
+                        evidence = c.Ref("dispatch."+role, i)
                         self.put(role, seq, at, c.Sample("writer", ready.at_us, n, True,
                                  digest(ready.dumps()), evidence), producer="W4")
                 if k == "ReportCommit":
