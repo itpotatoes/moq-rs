@@ -545,8 +545,17 @@ async fn all_arms()->Result<()>{
         for client in &mut clients[1..]{client.state.take();}
         if reentry{wait(&logs[0],"report_suffix",3).await;}
         clients[0].source.as_ref().unwrap().lock().unwrap().finish();
-        for out in head.outputs.lock().unwrap().values(){out.lock().unwrap().finish();}
+        // Only the upstream producer closes. The relay must propagate tick
+        // FIN before drain even though its visual clocks still own Tracks.
         wait(&logs[0],"fin",if reentry{108}else{6}).await;
+        for connection in 1..=3 {
+            let rows=logs[0].lock().unwrap();
+            let tick=rows.iter().find(|r|r["kind"]=="open" && r["connection"]==connection && r["alias"]==0).unwrap();
+            let terminals:Vec<_>=rows.iter().filter(|r|r["connection"]==connection && r["stream"]==tick["stream"]
+                && (r["kind"]=="fin" || r["kind"]=="reset")).collect();
+            assert_eq!(terminals.len(),1,"one tick terminal");
+            assert_eq!(terminals[0]["ok"],true,"relay tick FIN before D");
+        }
         for log in &logs[2..]{wait(log,"fin",1).await;}
         wait(&logs[1],"fin",if reentry{42}else{2}).await;
         TIME.set(head.plan.drain()+1);

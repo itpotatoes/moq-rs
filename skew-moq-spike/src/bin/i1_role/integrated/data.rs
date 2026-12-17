@@ -72,9 +72,11 @@ pub(super) async fn upload(link:Arc<Link>,rx:TrackReader,hub:Arc<Mutex<d::Fanout
         };
         while let Some(mut group)=groups.next().await?{
             if let Some(driver)=driver.as_mut(){
+                let mut upstream=None;
                 while let Some(mut obj)=group.next().await?{
                     let bytes=obj.read().await?.context("tick")?;
                     let (stream,wire,at)=link.read_stamp(&obj)?;
+                    upstream=Some(stream);
                     let complete=completion(&link,&sink,stream,wire,at);
                     let read=d::Read{work:json!({"session":link.session,"job":[1,0,wire]}),stream,complete,complete_us:at};
                     let tick=driver.tick(wire as usize,bytes,wire,obj.object_id,read,|v,j,b|{
@@ -84,6 +86,11 @@ pub(super) async fn upload(link:Arc<Link>,rx:TrackReader,hub:Arc<Mutex<d::Fanout
                     });
                     link.attested();
                     tick?;
+                }
+                // Propagate the source FIN only after forwarding the entire
+                // received FIFO. Pending writes still run to the normal D fence.
+                if upstream.is_some_and(|stream|link.tick_finished(stream)){
+                    for out in outputs.lock().unwrap().values(){out.lock().unwrap().finish_tick();}
                 }
             }else{
                 let (l,h,sink)=(link.clone(),hub.clone(),sink.clone());

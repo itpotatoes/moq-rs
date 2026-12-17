@@ -82,7 +82,9 @@ impl Tracks {
             for &(i,tier) in table.keys(){link.skipped((tier as u64*2+side,i as u64,0));}
         }
     }
-    pub fn finish(&mut self){self.tick.take();self.writers.clear();}
+    /// Finish the single FIFO subgroup independently of the visual producers.
+    pub fn finish_tick(&mut self){self.tick.take();}
+    pub fn finish(&mut self){self.finish_tick();self.writers.clear();}
 }
 struct Clone {
     owner:Arc<Viewer>,tracks:Tracks,live:bool

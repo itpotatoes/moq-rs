@@ -1525,6 +1525,14 @@ impl Subscriber {
             if object_count==419 && link.is_some(){tokio::task::yield_now().await;}
         }
 
+        // Publish EOF before dropping the subgroup writer wakes the relay.
+        #[cfg(feature = "i1")]
+        if let Some(l)=link.as_ref().filter(|l|l.relay && l.viewer.is_none() && l.i2_meter()){
+            if subgroup_header.track_alias==1 && subgroup_header.group_id==0 && object_count>0{
+                l.tick_fin.set(reader.stream_id().ok_or(SessionError::Internal)?)
+                    .map_err(|_|SessionError::Duplicate)?;
+            }
+        }
         tracing::trace!(
             "[SUBSCRIBER] recv_subgroup_objects: completed (group_id={}, subgroup_id={}, {} objects)",
             subgroup_header.group_id,

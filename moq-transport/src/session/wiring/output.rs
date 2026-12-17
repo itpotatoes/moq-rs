@@ -559,6 +559,30 @@ async fn lite_blocked_writer(){
 }
 
 #[tokio::test]
+async fn unfinished_tick_at_drain(){
+    use super::sub::tests::{rows,time,D};
+    let (_client,server)=super::loopback::endpoints().await;
+    let (tx,log)=super::sub::tests::fixture(sub::Start::LargestObject);
+    time(D);
+    let stream=raw::Connection::open_uni(&server).await.unwrap();
+    let out=Output{totals:Default::default(),link:tx.clone(),alias:0,key:None,stream:Some(stream),
+        offset:208,ordinal:1,waiting:None,class:"tick",group:0};
+    let write=tx.until_drain(async move{
+        std::future::pending::<()>().await;
+        drop(out);
+        Ok(())
+    });
+    tokio::pin!(write);
+    assert!(futures::poll!(&mut write).is_pending());
+    assert!(rows(&log,"reset").is_empty());
+    time(D+1);
+    tx.signal_drain();
+    assert!(write.await.is_err());
+    assert_eq!(rows(&log,"reset")[0]["code"],0x10d);
+    assert!(rows(&log,"fin").is_empty());
+}
+
+#[tokio::test]
 async fn staggered_report_drain(){
     use std::sync::atomic::AtomicU64;
     static STAMP:AtomicU64=AtomicU64::new(16_000_000);

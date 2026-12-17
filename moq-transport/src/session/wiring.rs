@@ -43,7 +43,7 @@ impl Observer {
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
-            finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
+            tick_fin:OnceLock::new(),finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
             drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
 }
@@ -109,6 +109,7 @@ pub struct Link{
     pub(super) acks:Mutex<tokio::task::JoinSet<()>>,
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
+    pub(super) tick_fin:OnceLock<u64>,
     draining:tokio::sync::watch::Sender<bool>,
     drain_ids:Mutex<BTreeSet<u64>>,
     drained_io:tokio::sync::watch::Sender<bool>,
@@ -474,6 +475,10 @@ impl Link{
     }
     pub(super) fn raw_progress(&self,id:u64,cursor:usize){
         self.cursors.lock().unwrap().insert(id,cursor);
+    }
+    /// A dropped subgroup writer alone cannot distinguish FIN from drain.
+    pub fn tick_finished(&self,stream:u64)->bool{
+        self.tick_fin.get()==Some(&stream)
     }
     pub fn close_i2_inputs(&self)->Result<()>{
         if !self.i2_meter() || self.now()<=self.drain{return Err(SessionError::RoleViolation);}
