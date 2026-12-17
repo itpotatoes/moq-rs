@@ -94,6 +94,18 @@ impl Link {
             self.proof.observe(reason, raw.as_ref());
         }
         let local = self.local_close_us();
+        // The WT receive task can close Quinn before the driver has sent
+        // its reply. Retain the owner and runtime until the pinned driver
+        // has handed it to UDP. Never use this as evidence at the client.
+        if self.relay && completed && self.proof.delivered(true, local.is_some(), raw.as_ref()) {
+            let s = native.expect("completed native close");
+            let remaining = Duration::from_micros(deadline.saturating_sub(self.now()));
+            completed = tokio::time::timeout(remaining, async {
+                while raw::Connection::stats(s).frame_tx.connection_close == 0 {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            }).await.is_ok();
+        }
         let at = self.now();
         let accepted = completed && at <= deadline
             && self.proof.delivered(self.relay, local.is_some(), raw.as_ref());
