@@ -30,13 +30,16 @@ class Peaks(unittest.TestCase):
 
     def test_peaks(self):
         for peak, wait in (*INVERTED, (LIMIT, 1), (1, LIMIT)):
-            row = self.reconcile(peak, wait)
+            try:
+                row = self.reconcile(peak, wait)
+            except ValueError as exc:
+                self.fail(f"valid peak pair rejected {exc}")
             self.assertEqual(row["peak_B"], max(peak, wait), "settled participant peak")
             self.assertEqual((row.get("sample_B"), row.get("wait4_B")), (peak, wait), "raw peaks")
 
     def test_generation(self):
         for args in (dict(start=8), dict(born=8)):
-            with self.assertRaisesRegex(ValueError, "generation"):
+            with self.assertRaisesRegex(ValueError, "p23 .*generation"):
                 self.reconcile(30, 10, **args)
 
     def test_fields(self):
@@ -91,3 +94,28 @@ class Shutdown(unittest.TestCase):
                 obj.finish("released")
                 self.assertEqual([t for event,t,_ in events if event=="drain"], [4], "quiescent drain")
                 self.assertEqual(obj.children[failed].status, 1)
+
+    def test_quiet_sender(self):
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        with TemporaryDirectory() as tmp:
+            obj = sup.Launcher.__new__(sup.Launcher)
+            obj.dir = Path(tmp)
+            obj.d = SimpleNamespace(join=10, watchdog=12, stop=14, reap=16)
+            obj.ctx = SimpleNamespace(run="offline")
+            obj.children = {r: sup.Child(r, None, 1) for r in ("proxy", "relay", "v0")}
+            (obj.dir/"relay.quiet").touch()
+            (obj.dir/"v0.quiet").touch()
+            obj.children["relay"].status = 0
+            obj.clock = lambda: 1
+            obj.sleep = lambda _: None
+            obj.put = lambda *args, **kw: None
+            def poll():
+                if obj.children["v0"].status is None:
+                    obj.children["v0"].status = 0
+                else:
+                    obj.children["proxy"].status = 0
+            obj.poll = poll
+            obj.finish("released")
+            self.assertFalse((obj.dir/"proxy.sender_failed").exists(), "positive quiet ignored")
+            self.assertTrue((obj.dir/"drain").exists(), "missing successful drain")

@@ -342,3 +342,27 @@ impl Relay {
         Ok(false)
     }
 }
+
+#[test]
+fn stale_settlement_writes_nothing(){
+    use std::sync::atomic::{AtomicUsize,Ordering::SeqCst};
+    #[derive(Default)]
+    struct Log(AtomicUsize);
+    impl Capture for Log {
+        fn now(&self)->u64{20_000_001}
+        fn record(&self,_:u64,_:Value)->Ref{
+            Ref{role:"relay".into(),seq:self.0.fetch_add(1,SeqCst) as u64}
+        }
+        fn sha256(&self,_:&[u8])->String{"a".repeat(64)}
+    }
+    let log=Arc::new(Log::default());
+    let mut frame=[[0;2];16];
+    frame[..12].fill([201,1]);
+    let plan=Plan::new(1,20_000_000,"a".repeat(64),Fixture::Comparison,Some(Arm::Full),
+        &[frame;15],0).unwrap();
+    let mut relay=Relay::new(plan,1,log.clone()).unwrap();
+    relay.scheduled(0).unwrap();
+    let before=log.0.load(SeqCst);
+    assert_eq!(relay.settle(0,20_000_000,true),Err("clock regression"));
+    assert_eq!(log.0.load(SeqCst),before,"irreversible record before order validation");
+}
