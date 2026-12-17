@@ -97,7 +97,8 @@ impl Link {
         // The WT receive task can close Quinn before the driver has sent
         // its reply. Retain the owner and runtime until the pinned driver
         // has handed it to UDP. Never use this as evidence at the client.
-        if self.relay && completed && self.proof.delivered(true, local.is_some(), raw.as_ref()) {
+        if self.relay && completed && raw::ConnectionStats::i2_reply_handoff()
+            && self.proof.delivered(true, local.is_some(), raw.as_ref()) {
             let s = native.expect("completed native close");
             let remaining = Duration::from_micros(deadline.saturating_sub(self.now()));
             completed = tokio::time::timeout(remaining, async {
@@ -115,3 +116,9 @@ impl Link {
         (at, if accepted { Ok(()) } else { Err(SessionError::ProtocolViolation("unproved I2 close".into())) })
     }
 }
+
+// The pinned I1 dependency never counts a sent close. The inherent method of
+// the prepared I2 delta takes precedence; an I1 build keeps the LIVE3 order.
+#[allow(dead_code)]
+trait NoHandoff {fn i2_reply_handoff()->bool {false}}
+impl NoHandoff for raw::ConnectionStats {}

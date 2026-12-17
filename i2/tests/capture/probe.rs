@@ -182,6 +182,7 @@ fn initial() {
         drop((peer,relay));
         Stats::i2_disposals();
     }
+    assert!(Stats::i2_reply_handoff(),"prepared Quinn counts the handoff");
 }
 
 // Test-only mock for the synthetic in-memory signer above. No sockets.

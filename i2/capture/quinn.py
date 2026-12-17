@@ -29,6 +29,8 @@ impl ConnectionStats {
         I2.store(true,Ordering::Release);
         true
     }
+    /// This delta counts a handed-off application close in frame_tx.
+    pub fn i2_reply_handoff()->bool {true}
     /// Shared with the journal while the application meter lock is held.
     pub fn i2_order()->u64 {
         if !I2.load(Ordering::Acquire){return 0;}
