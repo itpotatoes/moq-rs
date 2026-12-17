@@ -484,13 +484,13 @@ impl Link{
     pub fn tick_finished(&self,stream:u64)->bool{
         self.tick_fin.get()==Some(&stream)
     }
-    pub fn finish_i2_connection(&self)->Result<()>{
+    pub fn finish_i2_connection(&self)->Result<&quinn::Session>{
         let s=self.native()?;
         if s.close_reason().is_none(){
             self.local_end.store(true,Ordering::Release);
             raw::Connection::close(s,0u32.into(),b"end");
         }
-        Ok(())
+        Ok(s)
     }
     fn orderly_idle(&self,kind:&str,error:&SessionError)->bool{
         let idle=kind=="datagrams" || (kind=="control_in" && !self.control_read.load(Ordering::Acquire));
