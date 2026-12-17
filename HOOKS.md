@@ -898,7 +898,7 @@ S denotes `skew-moq-spike/src/bin/i1_role`. The same purpose statement for each 
 
 ## I2 readiness hooks
 
-Retained 756 historical I1 sites. The 5246 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
+Retained 756 historical I1 sites. The 5257 I2 edits below require fresh controls at integration. No historical kill establishes a current pass.
 
 Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. Run named Python IDs with `python -I -B i1/hooks.py NEW_DIRECTORY ID ...`. The JSON register carries the complete dependency table.
 
@@ -1649,24 +1649,24 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w4_pack` | W4 | moq-transport/src/i1/record.rs:457 | engineering_acceptance | `i1::record::w4_aggregate_and_burst` |
 | `w4_poll_cursor` | W4 | i2/capture/transport.py:277 | treatment_validity | `i2.tests.capture.test_capture.Capture.test_identity_and_cursor` |
 | `w4_polls` | W4 | i2/capture/transport.py:278 | treatment_validity | `i2.tests.capture.test_capture.Capture.test_identity_and_cursor` |
-| `w4_quinn_ack` | W4 | i2/capture/quinn.py:116 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_append` | W4 | i2/capture/quinn.py:123 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_disposal` | W4 | i2/capture/quinn.py:49 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_double` | W4 | i2/capture/quinn.py:131 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_ack` | W4 | i2/capture/quinn.py:118 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_append` | W4 | i2/capture/quinn.py:125 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_disposal` | W4 | i2/capture/quinn.py:51 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_double` | W4 | i2/capture/quinn.py:156 | engineering_acceptance | `i2/tests/capture/probe.rs` |
 | `w4_quinn_enable` | W4 | i2/capture/quinn.py:29 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_fin` | W4 | i2/capture/quinn.py:111 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_initial_rx` | W4 | i2/capture/quinn.py:147 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_length` | W4 | i2/capture/quinn.py:131 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_observer` | W4 | i2/capture/quinn.py:61 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_order` | W4 | i2/capture/quinn.py:99 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_overflow` | W4 | i2/capture/quinn.py:52 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_reset` | W4 | i2/capture/quinn.py:126 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_retry` | W4 | i2/capture/quinn.py:114 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_rx_tail` | W4 | i2/capture/quinn.py:137 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_send` | W4 | i2/capture/quinn.py:111 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_tag` | W4 | i2/capture/quinn.py:131 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_tx_tail` | W4 | i2/capture/quinn.py:138 | engineering_acceptance | `i2/tests/capture/probe.rs` |
-| `w4_quinn_wire_length` | W4 | i2/capture/quinn.py:146 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_fin` | W4 | i2/capture/quinn.py:113 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_initial_rx` | W4 | i2/capture/quinn.py:172 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_length` | W4 | i2/capture/quinn.py:156 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_observer` | W4 | i2/capture/quinn.py:63 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_order` | W4 | i2/capture/quinn.py:101 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_overflow` | W4 | i2/capture/quinn.py:54 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_reset` | W4 | i2/capture/quinn.py:128 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_retry` | W4 | i2/capture/quinn.py:116 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_rx_tail` | W4 | i2/capture/quinn.py:162 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_send` | W4 | i2/capture/quinn.py:113 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_tag` | W4 | i2/capture/quinn.py:156 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_tx_tail` | W4 | i2/capture/quinn.py:163 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w4_quinn_wire_length` | W4 | i2/capture/quinn.py:171 | engineering_acceptance | `i2/tests/capture/probe.rs` |
 | `w4_raw_cursor` | W4 | moq-transport/src/session/wiring/meter.rs:504 | endpoint_availability | `session::wiring::meter::w4::raw` |
 | `w4_raw_end` | W4 | moq-transport/src/session/wiring/meter.rs:519 | endpoint_availability | `session::wiring::meter::w4::raw` |
 | `w4_read_return` | W4 | moq-transport/src/session/reader.rs:118 | endpoint_availability | `session::reader::w4_read_return` |
@@ -3301,14 +3301,25 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w8live3_initiator` | W8 | moq-transport/src/session/wiring.rs:527 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
 | `w8live3_media_default` | W8 | i2/capture/storage.py:33 | safety_stop | `i2.tests.entry.test_live3.Media.test_default` |
 | `w8live3_media_limit` | W8 | i2/capture/storage.py:26 | safety_stop | `i2.tests.entry.test_live3.Media.test_upper` |
-| `w8live3_raw` | W8 | moq-transport/src/session/wiring/close.rs:102 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
+| `w8live3_raw` | W8 | moq-transport/src/session/wiring/close.rs:115 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
 | `w8live3_reason` | W8 | moq-transport/src/session/wiring.rs:529 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
 | `w8live3_reply` | W8 | moq-transport/src/session/wiring/close.rs:57 | engineering_acceptance | `session::wiring::settle_tests::live3::first_cause_survives` |
 | `w8live3_role` | W8 | skew-moq-spike/src/bin/i1_role/integrated/mod.rs:532 | engineering_acceptance | `integrated::tests::missing_native_close_fails` |
-| `w8live3_saved` | W8 | moq-transport/src/session/wiring/close.rs:101 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
-| `w8live3_session` | W8 | moq-transport/src/session/wiring/close.rs:101 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
+| `w8live3_saved` | W8 | moq-transport/src/session/wiring/close.rs:114 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
+| `w8live3_session` | W8 | moq-transport/src/session/wiring/close.rs:114 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
 | `w8live3_typed` | W8 | moq-transport/src/session/wiring/close.rs:47 | engineering_acceptance | `session::wiring::settle_tests::live3::first_cause_survives` |
-| `w8live3_verdict` | W8 | moq-transport/src/session/wiring/close.rs:102 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
+| `w8live3_verdict` | W8 | moq-transport/src/session/wiring/close.rs:115 | engineering_acceptance | `session::wiring::settle_tests::live3::end_transaction` |
+| `w8live4_quinn_capability` | W8 | i2/capture/quinn.py:33 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_encoded` | W8 | i2/capture/quinn.py:151 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_handoff` | W8 | i2/capture/quinn.py:135 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_padding` | W8 | i2/capture/quinn.py:143 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_repeat` | W8 | i2/capture/quinn.py:144 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_state` | W8 | i2/capture/quinn.py:145 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_quinn_terminal` | W8 | i2/capture/quinn.py:147 | engineering_acceptance | `i2/tests/capture/probe.rs` |
+| `w8live4_relay_budget` | W8 | moq-transport/src/session/wiring/close.rs:103 | engineering_acceptance | `session::wiring::settle_tests::live4::never_writable` |
+| `w8live4_relay_counter` | W8 | moq-transport/src/session/wiring/close.rs:105 | engineering_acceptance | `session::wiring::settle_tests::live4::never_writable` |
+| `w8live4_relay_handoff` | W8 | moq-transport/src/session/wiring/close.rs:108 | engineering_acceptance | `session::wiring::settle_tests::live4::teardown_fence` |
+| `w8live4_relay_wait` | W8 | moq-transport/src/session/wiring/close.rs:100 | engineering_acceptance | `session::wiring::settle_tests::live4::teardown_fence` |
 | `w8live_admission` | W8 | i2/replay/work.py:341 | engineering_acceptance | `i2.tests.integration.test_live_admission.Admission.test_locked_admission` |
 | `w8live_closed_admission` | W8 | i2/entry/witnesses.py:178 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_gate_fence` |
 | `w8live_closed_gate` | W8 | i2/entry/witnesses.py:176 | engineering_acceptance | `i2.tests.entry.test_live_cancel.Cancellation.test_gate_fence` |

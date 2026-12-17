@@ -277,7 +277,7 @@
     {
       "id": "sample_clock",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 287,
+      "line": 289,
       "before": "SAMPLE_CLOCK.with(|c| c.get().map(|clock|clock()))",
       "after": "None",
       "matches": 1,
@@ -1517,7 +1517,7 @@
     {
       "id": "mask_conn",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 342,
+      "line": 344,
       "before": "conn as u64 |",
       "after": "0 |",
       "matches": 1,
@@ -1533,7 +1533,7 @@
     {
       "id": "mask_stream",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 342,
+      "line": 344,
       "before": "(stream as u64)<<1",
       "after": "0",
       "matches": 1,
@@ -1549,7 +1549,7 @@
     {
       "id": "mask_local",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 342,
+      "line": 344,
       "before": "(local as u64)<<2",
       "after": "0",
       "matches": 1,
@@ -1565,7 +1565,7 @@
     {
       "id": "mask_dead",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 341,
+      "line": 343,
       "before": "if !live {return 0;}",
       "after": "",
       "matches": 1,
@@ -1581,7 +1581,7 @@
     {
       "id": "mask_congestion",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 274,
+      "line": 276,
       "before": "(mask >> i) & 1",
       "after": "if i==3 {0}else{(mask >> i) & 1}",
       "matches": 1,
@@ -1597,7 +1597,7 @@
     {
       "id": "mask_pacing",
       "path": "target/quinn-proto-0.11.13/src/connection/stats.rs",
-      "line": 274,
+      "line": 276,
       "before": "(mask >> i) & 1",
       "after": "if i==4 {0}else{(mask >> i) & 1}",
       "matches": 1,
@@ -34073,7 +34073,7 @@
     {
       "id": "w4_quinn_ack",
       "path": "i2/capture/quinn.py",
-      "line": 116,
+      "line": 118,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(9,id.into()",
@@ -34099,7 +34099,7 @@
     {
       "id": "w4_quinn_append",
       "path": "i2/capture/quinn.py",
-      "line": 123,
+      "line": 125,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(6,self.id",
@@ -34125,7 +34125,7 @@
     {
       "id": "w4_quinn_disposal",
       "path": "i2/capture/quinn.py",
-      "line": 49,
+      "line": 51,
       "matches": 1,
       "occurrence": 0,
       "before": "if self.id == 0 {return;}",
@@ -34151,7 +34151,7 @@
     {
       "id": "w4_quinn_double",
       "path": "i2/capture/quinn.py",
-      "line": 131,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "self.streams.i1.i2(11,0,0,len as u64,1);",
@@ -34203,7 +34203,7 @@
     {
       "id": "w4_quinn_fin",
       "path": "i2/capture/quinn.py",
-      "line": 111,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "offsets.end,fin as u64",
@@ -34229,7 +34229,7 @@
     {
       "id": "w4_quinn_initial_rx",
       "path": "i2/capture/quinn.py",
-      "line": 147,
+      "line": 172,
       "matches": 1,
       "occurrence": 0,
       "before": "conn.i2_initial(incoming.i2_datagram_len);",
@@ -34255,7 +34255,7 @@
     {
       "id": "w4_quinn_length",
       "path": "i2/capture/quinn.py",
-      "line": 131,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "len as u64,1);",
@@ -34281,7 +34281,7 @@
     {
       "id": "w4_quinn_observer",
       "path": "i2/capture/quinn.py",
-      "line": 61,
+      "line": 63,
       "matches": 1,
       "occurrence": 0,
       "before": "s.record(12,s.id",
@@ -34307,7 +34307,7 @@
     {
       "id": "w4_quinn_order",
       "path": "i2/capture/quinn.py",
-      "line": 99,
+      "line": 101,
       "matches": 1,
       "occurrence": 0,
       "before": "ConnectionStats::i2_order()<<16",
@@ -34333,7 +34333,7 @@
     {
       "id": "w4_quinn_overflow",
       "path": "i2/capture/quinn.py",
-      "line": 52,
+      "line": 54,
       "matches": 1,
       "occurrence": 0,
       "before": "end.0.len() >= 4",
@@ -34359,7 +34359,7 @@
     {
       "id": "w4_quinn_reset",
       "path": "i2/capture/quinn.py",
-      "line": 126,
+      "line": 128,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(10,self.id",
@@ -34385,7 +34385,7 @@
     {
       "id": "w4_quinn_retry",
       "path": "i2/capture/quinn.py",
-      "line": 114,
+      "line": 116,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(8,frame.id",
@@ -34411,7 +34411,7 @@
     {
       "id": "w4_quinn_rx_tail",
       "path": "i2/capture/quinn.py",
-      "line": 137,
+      "line": 162,
       "matches": 1,
       "occurrence": 0,
       "before": "                    self.streams.i1.i2_udp(&self.stats);\"\"\"),",
@@ -34437,7 +34437,7 @@
     {
       "id": "w4_quinn_send",
       "path": "i2/capture/quinn.py",
-      "line": 111,
+      "line": 113,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(7,id.into()",
@@ -34463,7 +34463,7 @@
     {
       "id": "w4_quinn_tag",
       "path": "i2/capture/quinn.py",
-      "line": 131,
+      "line": 156,
       "matches": 1,
       "occurrence": 0,
       "before": "i2(11,0,0,len",
@@ -34489,7 +34489,7 @@
     {
       "id": "w4_quinn_tx_tail",
       "path": "i2/capture/quinn.py",
-      "line": 138,
+      "line": 163,
       "matches": 1,
       "occurrence": 0,
       "before": "indent+\"self.streams.i1.i2_udp(&self.stats);\"",
@@ -34515,7 +34515,7 @@
     {
       "id": "w4_quinn_wire_length",
       "path": "i2/capture/quinn.py",
-      "line": 146,
+      "line": 171,
       "matches": 1,
       "occurrence": 0,
       "before": "i2_datagram_len:datagram_len",
@@ -88478,7 +88478,7 @@
       "reason": "Omit Quinn readback",
       "occurrence": 0,
       "matches": 1,
-      "line": 102,
+      "line": 115,
       "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:212:13",
       "failure_reason": "Quinn close readback",
       "owner": "W8"
@@ -88590,7 +88590,7 @@
       "reason": "Omit the saved close cause",
       "occurrence": 0,
       "matches": 1,
-      "line": 101,
+      "line": 114,
       "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:209:13",
       "failure_reason": "assertion `left == right` failed: CONNECT payload",
       "owner": "W8"
@@ -88618,7 +88618,7 @@
       "reason": "Omit WebTransport readback",
       "occurrence": 0,
       "matches": 1,
-      "line": 101,
+      "line": 114,
       "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:211:13",
       "failure_reason": "assertion `left == right` failed: session close readback",
       "owner": "W8"
@@ -88674,9 +88674,317 @@
       "reason": "Misreport terminal acceptance",
       "occurrence": 0,
       "matches": 1,
-      "line": 102,
+      "line": 115,
       "failure_at": "moq-transport/src/session/wiring/settle_tests/live3.rs:210:13",
       "failure_reason": "assertion `left == right` failed: connection_end verdict",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_capability",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Hide the handoff count so the relay keeps the LIVE3 order",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "pub fn i2_reply_handoff()->bool {true}",
+      "after": "pub fn i2_reply_handoff()->bool {false}",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Hide the handoff count so the relay keeps the LIVE3 order",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 33,
+      "failure_at": "i2/tests/capture/probe.rs:185:5",
+      "failure_reason": "prepared Quinn counts the handoff",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_encoded",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Report the reply when encoded instead of when handed to the socket",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "                                    self.streams.i1.i2_reply_pending = true;",
+      "after": "                                    self.stats.frame_tx.connection_close += 1;",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Report the reply when encoded instead of when handed to the socket",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 151,
+      "failure_at": "i2/tests/capture/probe.rs:158:13",
+      "failure_reason": "assertion `left == right` failed: encoding is not handoff",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_handoff",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Never report the handed-off reply",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "                    self.stats.frame_tx.connection_close += 1;",
+      "after": "                    self.stats.frame_tx.connection_close += 0;",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Never report the handed-off reply",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 135,
+      "failure_at": "i2/tests/capture/probe.rs:175:17",
+      "failure_reason": "repeat close keeps every limit",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_padding",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Exempt a padded, in-flight close from congestion control",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "&& !self.config.pad_to_mtu && num_datagrams == 0",
+      "after": "&& num_datagrams == 0",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Exempt a padded, in-flight close from congestion control",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 143,
+      "failure_at": "i2/tests/capture/probe.rs:157:13",
+      "failure_reason": "assertion `left == right` failed: first eligible terminal poll",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_repeat",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Exempt every repeated close, not only the first",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "                && self.stats.frame_tx.connection_close == 0\n",
+      "after": "",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Exempt every repeated close, not only the first",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 144,
+      "failure_at": "i2/tests/capture/probe.rs:175:17",
+      "failure_reason": "repeat close keeps every limit",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_state",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Exempt the optional draining reply as well",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "                && matches!(self.state, State::Closed(state::Closed { reason: Close::Application(_) }))\n",
+      "after": "",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Exempt the optional draining reply as well",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 145,
+      "failure_at": "i2/tests/capture/probe.rs:152:13",
+      "failure_reason": "draining reply keeps the window",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_quinn_terminal",
+      "control_keys": "quinn",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2/tests/capture/probe.rs",
+        "input_or_action": "Gate the first application close behind stream congestion and pacing again",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "i2/capture/quinn.py",
+      "before": "                ack_eliciting = false;",
+      "after": "                ack_eliciting |= false;",
+      "assertion": "i2/tests/capture/probe.rs",
+      "reason": "Gate the first application close behind stream congestion and pacing again",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 147,
+      "failure_at": "i2/tests/capture/probe.rs:157:13",
+      "failure_reason": "assertion `left == right` failed: first eligible terminal poll",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_relay_budget",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::settle_tests::live4::never_writable",
+        "input_or_action": "Wait beyond the existing join deadline",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "moq-transport/src/session/wiring/close.rs",
+      "before": "let remaining = Duration::from_micros(deadline.saturating_sub(self.now()));",
+      "after": "let remaining = Duration::from_micros(deadline.saturating_sub(self.now()) + 1_000_000);",
+      "assertion": "session::wiring::settle_tests::live4::never_writable",
+      "reason": "Wait beyond the existing join deadline",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 103,
+      "failure_at": "moq-transport/src/session/wiring/settle_tests/live4.rs:272:74",
+      "failure_reason": "relay wait exceeds the join budget",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_relay_counter",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::settle_tests::live4::never_writable",
+        "input_or_action": "End the relay wait without a handoff",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "moq-transport/src/session/wiring/close.rs",
+      "before": "frame_tx.connection_close == 0 {",
+      "after": "frame_tx.connection_close > 0 {",
+      "assertion": "session::wiring::settle_tests::live4::never_writable",
+      "reason": "End the relay wait without a handoff",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 105,
+      "failure_at": "moq-transport/src/session/wiring/settle_tests/live4.rs:270:9",
+      "failure_reason": "assertion failed: futures::poll!(&mut b).is_pending()",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_relay_handoff",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::settle_tests::live4::teardown_fence",
+        "input_or_action": "Fail the relay after a completed handoff",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "moq-transport/src/session/wiring/close.rs",
+      "before": "}).await.is_ok();",
+      "after": "}).await.is_err();",
+      "assertion": "session::wiring::settle_tests::live4::teardown_fence",
+      "reason": "Fail the relay after a completed handoff",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 108,
+      "failure_at": "moq-transport/src/session/wiring/settle_tests/live4.rs:228:13",
+      "failure_reason": "flush after readiness",
+      "owner": "W8"
+    },
+    {
+      "id": "w8live4_relay_wait",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::settle_tests::live4::teardown_fence",
+        "input_or_action": "Release the relay owner before its reply leaves",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "path": "moq-transport/src/session/wiring/close.rs",
+      "before": "if self.relay && completed && raw::ConnectionStats::i2_reply_handoff()",
+      "after": "if false",
+      "assertion": "session::wiring::settle_tests::live4::teardown_fence",
+      "reason": "Release the relay owner before its reply leaves",
+      "occurrence": 0,
+      "matches": 1,
+      "line": 100,
+      "failure_at": "moq-transport/src/session/wiring/settle_tests/live4.rs:221:13",
+      "failure_reason": "relay cannot release a blocked reply",
       "owner": "W8"
     },
     {
@@ -177329,7 +177637,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "48d94120ee84b7309cea62b25c9d14bad440b403135e34cd3603159ed1dbde9d",
+  "inventory_sha256": "d1fe80db9a1fae0cf2a74752c0da2b38aa44050352c13791980ee0293fdc73a2",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -177346,7 +177654,7 @@
     "i2/capture/loss.py": "009c15e7bfdccf177d6858ea168be008c944e61becb61367525eaa71f0ed9d98",
     "i2/capture/native.py": "2389bc502a307c7dff6637916516fbfcdebe3e2f6205fa2b802d37278a9c57bc",
     "i2/capture/prefixes.py": "a3a20918d3a66bb7d33ede6c7bb16b4039f8573d48bda7803ae9c1fd3dee23f1",
-    "i2/capture/quinn.py": "c5fd595594e389ea4a6b2410dfde2fac34aecad676d728cee1a75f1c32b18a01",
+    "i2/capture/quinn.py": "55dd2cf5372951aab48f58965fd183613c359a44c9ed55a0c89c5059ec589e4b",
     "i2/capture/receiver.py": "4fd1fefc04b114a1c2de6ba9c1d069f3879cffad47e98c23759d3a8cb32d1baa",
     "i2/capture/safety.py": "51ea1f143435e8f4ac496b957d1c290e3a9d0a70a0182c6dc2c8332cb0bb4565",
     "i2/capture/storage.py": "e46be7490b2038ef32bc54a2c9e0554fef92da3f7a8e77735d04008aaf787475",
@@ -177416,7 +177724,7 @@
     "i2/tests/analysis/test_report.py": "d726507fca3e1d814d118cdf6736824b1b1d475656068e311ac8a64b623c914a",
     "i2/tests/analysis/test_score.py": "30bc1cce5da9169fbdd2e6db2ec01eabce46c91d158cdde05b1e25034ebd3d66",
     "i2/tests/capture/mutate.py": "a43570ebf4387d06053cdd1e6c489505ae8497c659d9a239f3b8487b0bd2c2ce",
-    "i2/tests/capture/probe.rs": "a4102df991b57fa19fa0b9a905e1d5e76ed2b4460987715631b8df72954af204",
+    "i2/tests/capture/probe.rs": "2a936f3047b254860f860266f00af99fe141322b1641ebf773bc3175324af9e4",
     "i2/tests/capture/test_capture.py": "5719579dd2783c7c93ab7bdbb9d15929470af9cae5e7d29b4ad89c3d135d3385",
     "i2/tests/contract/test_contract.py": "e19994e2be7331bc4f69c91638d507b093056be920dde65eb64ccf55a334fddf",
     "i2/tests/entry/participant.py": "6330e2882bc91a1554420e26f700ac47da8f0175b2db83d5adb699c05bfd5abb",
@@ -177604,14 +177912,15 @@
     "moq-transport/src/session/subscribed.rs": "210b4c5f4013b2e9423e4245fabd7460b86c878e5d02f174bd82880476d97d49",
     "moq-transport/src/session/subscriber.rs": "b84cc7b1357de3ce6bc4060c317d80936fc9523923e8b1d1e7895527ea25d5ff",
     "moq-transport/src/session/track_status_requested.rs": "54d164624fc662a47ffe4e02e7e7b3f98074c2a3f178cdf0d2e037da482ef39c",
-    "moq-transport/src/session/wiring/close.rs": "08686ad1232f3e2719c539d597ad1c0f2dc72efc71d3a4bb518d2e0003835d13",
+    "moq-transport/src/session/wiring/close.rs": "5e714221d599664e7f2630e8f85b2c26b2209d6cdb5bce671ce07f7fcbfd2c55",
     "moq-transport/src/session/wiring/interlock.rs": "723124d65e1d0f50629811f3e0b7966c61d95a46cc6c46921191d5798168821c",
-    "moq-transport/src/session/wiring/loopback.rs": "55f7dd94dee013e100c7a8d91635d5d72b2b62ab94b289f804bef30491dd376b",
+    "moq-transport/src/session/wiring/loopback.rs": "8a29a22371d3af72ed2ffcb8035d1684f61b90766cf15c86aad698ee998219bd",
     "moq-transport/src/session/wiring/meter.rs": "9e36d14e808bf306140016274233a10726e0f09775b7c0f13bc8414e5a11380b",
     "moq-transport/src/session/wiring/offline.rs": "7dc7c6dacd22acf0af87eb35fa7c7e30c800d0b0850d0250b23d08a158dcf563",
     "moq-transport/src/session/wiring/output.rs": "9ccf1c9e19ad72c286993dbd6086bd5007b731b8f9be1d84c3d80131f805020d",
     "moq-transport/src/session/wiring/settle_tests/live3.rs": "fa78ea1d4661b66c13b442a71253ba15e69dd81dc7fe29119de37eee107e4f46",
-    "moq-transport/src/session/wiring/settle_tests.rs": "d0e7a773f0df9bc4c149678abf381ec14200fd5eefd9c919830cda6c59669c22",
+    "moq-transport/src/session/wiring/settle_tests/live4.rs": "ffca5d2296ffe4d85a6414f6d102ac96625deed2bb0340742cf8e7c9aa322db8",
+    "moq-transport/src/session/wiring/settle_tests.rs": "ee89551d2f8b2c422fecbd25ae49b53857eac640b82c990f6579d5ebcae9a2aa",
     "moq-transport/src/session/wiring/sub/barrier.rs": "ffe9e1d1bf8513c1e59b9255f50f07a58c66726ec86e3a99050caf7e25d96423",
     "moq-transport/src/session/wiring/sub/fix.rs": "4aea3782674b0e1b152b8c65cb16336e3afd2a2605162a37b3a6d19961aad3aa",
     "moq-transport/src/session/wiring/sub/input.rs": "b42b156534f5d5176fc5b904d8cede1955e3603b5e9e9f7e19a76ddc997b89cd",
