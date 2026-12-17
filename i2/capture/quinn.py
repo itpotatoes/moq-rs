@@ -94,7 +94,7 @@ PROBE = """
 
 EDITS = {
     "connection/stats.rs": [
-        ("pub(crate) struct Observation {", "pub(crate) struct Observation {\n    id:u64,udp:[u64;4],"),
+        ("pub(crate) struct Observation {", "pub(crate) struct Observation {\n    id:u64,udp:[u64;4],pub(super) i2_reply_pending:bool,"),
         ("value, rows.len() as u64]);",
          "value, (ConnectionStats::i2_order()<<16) | rows.len() as u64]);"),
         ("type Branch = [u64; 8];", "type Branch = [u64; 8];\n"+OBSERVER),
@@ -126,6 +126,29 @@ EDITS = {
         self.state.i1.i2(10,self.id.into(),0,stream.pending.offset(),error_code.into_inner());"""),
     ],
     "connection/mod.rs": [
+        ("                if !self.close {", """                // Quinn 0.11.9 drive_transmit polls us again only after try_send
+                // succeeds. Pending and WouldBlock retain the original transmit,
+                // and a hard error exits the driver. Count only a handed-off reply.
+                if mem::take(&mut self.streams.i1.i2_reply_pending) {
+                    self.stats.frame_tx.connection_close += 1;
+                }
+                if !self.close {"""),
+        ("            pad_datagram_to_mtu |=", """            // RFC 9000 §10.2.1, RFC 9002 §§2, 7, 7.7. The first unpadded
+            // 1-RTT application close carries only CONNECTION_CLOSE and
+            // possibly ACKs. Queued STREAM data cannot enter this packet.
+            // Leave anti-amplification, handshake and repeat limits in place.
+            if close && space_id == SpaceId::Data && self.spaces[space_id].crypto.is_some()
+                && !self.config.pad_to_mtu && num_datagrams == 0
+                && self.stats.frame_tx.connection_close == 0
+                && matches!(self.state, State::Closed(state::Closed { reason: Close::Application(_) }))
+            {
+                ack_eliciting = false;
+            }
+            pad_datagram_to_mtu |="""),
+        ("                                reason.encode(buf, max_frame_size)", """                                if space_id == SpaceId::Data && matches!(reason, Close::Application(_)) {
+                                    self.streams.i1.i2_reply_pending = true;
+                                }
+                                reason.encode(buf, max_frame_size)"""),
         ("impl Connection {", """impl Connection {
     pub(crate) fn i2_initial(&mut self,len:usize) {
         self.streams.i1.i2(11,0,0,len as u64,1);
