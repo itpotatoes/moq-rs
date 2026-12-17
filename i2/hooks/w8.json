@@ -58095,7 +58095,7 @@
    "reason": "Reverse header and visibility callback order",
    "occurrence": 0,
    "matches": 1,
-   "line": 241,
+   "line": 245,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58127,7 +58127,7 @@
    "reason": "Reverse visibility callback and native event",
    "occurrence": 0,
    "matches": 1,
-   "line": 241,
+   "line": 245,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58159,7 +58159,7 @@
    "reason": "Allow the partial callback before reader visibility",
    "occurrence": 0,
    "matches": 1,
-   "line": 241,
+   "line": 245,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58191,7 +58191,7 @@
    "reason": "Expect payload emission before the callback",
    "occurrence": 0,
    "matches": 1,
-   "line": 241,
+   "line": 245,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58223,7 +58223,7 @@
    "reason": "Reverse header and visibility times",
    "occurrence": 0,
    "matches": 1,
-   "line": 242,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58255,7 +58255,7 @@
    "reason": "Reject equal visibility timestamps",
    "occurrence": 0,
    "matches": 1,
-   "line": 242,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58287,7 +58287,7 @@
    "reason": "Reverse visibility and partial times",
    "occurrence": 0,
    "matches": 1,
-   "line": 242,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58319,7 +58319,7 @@
    "reason": "Misdate payload emission before the callback",
    "occurrence": 0,
    "matches": 1,
-   "line": 242,
+   "line": 246,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58479,7 +58479,7 @@
    "reason": "Allow a later read on a clock tie",
    "occurrence": 0,
    "matches": 1,
-   "line": 243,
+   "line": 247,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_same_time_wrong_order",
@@ -58511,7 +58511,7 @@
    "reason": "Disconnect the raw read-return clock",
    "occurrence": 0,
    "matches": 1,
-   "line": 243,
+   "line": 247,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58543,7 +58543,7 @@
    "reason": "Reject a read recorded at return",
    "occurrence": 0,
    "matches": 1,
-   "line": 243,
+   "line": 247,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58575,7 +58575,7 @@
    "reason": "Allow a read stamp after release",
    "occurrence": 0,
    "matches": 1,
-   "line": 243,
+   "line": 247,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_read_clock",
@@ -58607,7 +58607,7 @@
    "reason": "Drop the cursor on a split header",
    "occurrence": 0,
    "matches": 1,
-   "line": 245,
+   "line": 249,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_actual_read",
@@ -58639,7 +58639,7 @@
    "reason": "Accept only the 32-byte application header",
    "occurrence": 0,
    "matches": 1,
-   "line": 246,
+   "line": 250,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_header_only",
@@ -58671,7 +58671,7 @@
    "reason": "Accept a full payload as partial",
    "occurrence": 0,
    "matches": 1,
-   "line": 246,
+   "line": 250,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_full",
@@ -58703,7 +58703,7 @@
    "reason": "Ignore unaccounted bytes on the first span",
    "occurrence": 0,
    "matches": 1,
-   "line": 246,
+   "line": 250,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_byte_disagreement",
@@ -59375,7 +59375,7 @@
    "reason": "reverse host sample comparison event.record == sample",
    "occurrence": 0,
    "matches": 1,
-   "line": 311,
+   "line": 315,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59407,7 +59407,7 @@
    "reason": "reverse host sample comparison event.at_us == row[\"actual_us\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 311,
+   "line": 315,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59439,7 +59439,7 @@
    "reason": "invert host sample predicate sample.valid",
    "occurrence": 0,
    "matches": 1,
-   "line": 311,
+   "line": 315,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59471,7 +59471,7 @@
    "reason": "reverse branch comparison event.at_us <= cap.sources[\"relay\"].seal[\"through\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 323,
+   "line": 327,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59503,7 +59503,7 @@
    "reason": "reverse host address comparison addr == cap.put(\"relay\", event.seq, event.at_us, row, producer=\"W4\")",
    "occurrence": 0,
    "matches": 1,
-   "line": 327,
+   "line": 331,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59535,7 +59535,7 @@
    "reason": "alter cap.native_ref[addr] = ref(event)",
    "occurrence": 0,
    "matches": 1,
-   "line": 328,
+   "line": 332,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59567,7 +59567,7 @@
    "reason": "alter result.extend(readings)",
    "occurrence": 0,
    "matches": 1,
-   "line": 329,
+   "line": 333,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_host",
@@ -59887,7 +59887,7 @@
    "reason": "reverse meter roster comparison cap.links.keys() == peers.keys()",
    "occurrence": 0,
    "matches": 1,
-   "line": 253,
+   "line": 257,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59919,7 +59919,7 @@
    "reason": "reverse meter roster comparison peers.keys() == cap.lifecycle.keys()",
    "occurrence": 0,
    "matches": 1,
-   "line": 253,
+   "line": 257,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59951,7 +59951,7 @@
    "reason": "alter == \"final\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 259,
+   "line": 263,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -59983,7 +59983,7 @@
    "reason": "alter == \"socket_counts\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 259,
+   "line": 263,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60015,7 +60015,7 @@
    "reason": "reverse terminal clock comparison closed[\"closed\"] is True",
    "occurrence": 0,
    "matches": 1,
-   "line": 263,
+   "line": 267,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60047,7 +60047,7 @@
    "reason": "reverse terminal clock comparison inventory[\"clock\"] == \"CLOCK_MONOTONIC\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 263,
+   "line": 267,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60079,7 +60079,7 @@
    "reason": "invert acceptance predicate items",
    "occurrence": 0,
    "matches": 1,
-   "line": 270,
+   "line": 274,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60111,7 +60111,7 @@
    "reason": "invert acceptance predicate by[keys[-1] if name in (\"child_joins\", \"producer_close\") else keys[0]]",
    "occurrence": 0,
    "matches": 1,
-   "line": 270,
+   "line": 274,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60143,7 +60143,7 @@
    "reason": "alter and n == 1",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 282,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60175,7 +60175,7 @@
    "reason": "alter is not None",
    "occurrence": 0,
    "matches": 1,
-   "line": 278,
+   "line": 282,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60207,7 +60207,7 @@
    "reason": "invert branch predicate proxied",
    "occurrence": 0,
    "matches": 1,
-   "line": 279,
+   "line": 283,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60239,7 +60239,7 @@
    "reason": "invert proxy closure predicate isinstance(event.record, c.Sample)",
    "occurrence": 0,
    "matches": 1,
-   "line": 281,
+   "line": 285,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60271,7 +60271,7 @@
    "reason": "reverse proxy closure comparison event.record.series == \"resource\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 281,
+   "line": 285,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60303,7 +60303,7 @@
    "reason": "invert proxy closure predicate event.record.valid",
    "occurrence": 0,
    "matches": 1,
-   "line": 282,
+   "line": 286,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60335,7 +60335,7 @@
    "reason": "invert proxy closure predicate not link.trace.pending",
    "occurrence": 0,
    "matches": 1,
-   "line": 282,
+   "line": 286,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60367,7 +60367,7 @@
    "reason": "alter == \"birth\"",
    "occurrence": 0,
    "matches": 1,
-   "line": 289,
+   "line": 293,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60399,7 +60399,7 @@
    "reason": "alter if x[\"add\"]",
    "occurrence": 0,
    "matches": 1,
-   "line": 290,
+   "line": 294,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60431,7 +60431,7 @@
    "reason": "alter not any",
    "occurrence": 0,
    "matches": 1,
-   "line": 291,
+   "line": 295,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60463,7 +60463,7 @@
    "reason": "require a reset for an otherwise normal close",
    "occurrence": 0,
    "matches": 1,
-   "line": 291,
+   "line": 295,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60495,7 +60495,7 @@
    "reason": "require an aborted receiver for an otherwise normal close",
    "occurrence": 0,
    "matches": 1,
-   "line": 291,
+   "line": 295,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60527,7 +60527,7 @@
    "reason": "alter if role ==",
    "occurrence": 0,
    "matches": 1,
-   "line": 293,
+   "line": 297,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60559,7 +60559,7 @@
    "reason": "invert branch predicate normal",
    "occurrence": 0,
    "matches": 1,
-   "line": 295,
+   "line": 299,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60591,7 +60591,7 @@
    "reason": "invert branch predicate not cap.issues",
    "occurrence": 0,
    "matches": 1,
-   "line": 295,
+   "line": 299,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -60623,7 +60623,7 @@
    "reason": "alter cap.cert[\"normal_close\"].update(cap.cert[\"terminal_fence\"])",
    "occurrence": 0,
    "matches": 1,
-   "line": 296,
+   "line": 300,
    "failure_sites": [
     [
      "i2.tests.entry.test_attestations.Attestations.test_meters",
@@ -99699,7 +99699,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "export host values from an unverified owner series",
-   "line": 308,
+   "line": 312,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99731,7 +99731,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "subtract the parent from exported aggregate RSS",
-   "line": 313,
+   "line": 317,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99763,7 +99763,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "attribute guard measurements to the owner",
-   "line": 314,
+   "line": 318,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99795,7 +99795,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit owner resident bytes from the host witness",
-   "line": 316,
+   "line": 320,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99827,7 +99827,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit owner high water from the host witness",
-   "line": 316,
+   "line": 320,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -99859,7 +99859,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit owner CPU microseconds from the host witness",
-   "line": 316,
+   "line": 320,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104499,7 +104499,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "omit controller host readings",
-   "line": 317,
+   "line": 321,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104531,7 +104531,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "substitute owner host usage for dispatcher",
-   "line": 318,
+   "line": 322,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104563,7 +104563,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "mislabel dispatcher readings",
-   "line": 319,
+   "line": 323,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104595,7 +104595,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the controller rss_B value",
-   "line": 319,
+   "line": 323,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104627,7 +104627,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the controller peak_B value",
-   "line": 319,
+   "line": 323,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104659,7 +104659,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the controller cpu_us value",
-   "line": 319,
+   "line": 323,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104691,7 +104691,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "discard the controller threads value",
-   "line": 319,
+   "line": 323,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -104723,7 +104723,7 @@
    "occurrence": 0,
    "matches": 1,
    "reason": "corrupt dispatcher thread units",
-   "line": 320,
+   "line": 324,
    "result": "pending_merge",
    "dependency": {
     "check_class": "safety_stop",
@@ -105775,7 +105775,7 @@
    "reason": "Discard the cumulative byte count of a header fragment",
    "occurrence": 0,
    "matches": 1,
-   "line": 230,
+   "line": 234,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_split_provenance",
@@ -105807,7 +105807,7 @@
    "reason": "Lose read-return provenance on an earlier fragment",
    "occurrence": 0,
    "matches": 1,
-   "line": 229,
+   "line": 233,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_split_provenance",
@@ -105844,7 +105844,7 @@
    "reason": "Permit a crossing with a gap or overlap",
    "occurrence": 0,
    "matches": 1,
-   "line": 238,
+   "line": 242,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_split_provenance",
@@ -105876,7 +105876,7 @@
    "reason": "Accept a later payload callback for another object",
    "occurrence": 0,
    "matches": 1,
-   "line": 240,
+   "line": 244,
    "failure_sites": [
     [
      "i2.tests.entry.test_barrier_evidence.Partial.test_split_provenance",
@@ -106906,6 +106906,43 @@
      "i2.tests.entry.test_live_cancel.Cancellation.test_receiver_routing",
      "i2/tests/entry/test_live_cancel.py:200",
      "{'child interrupted'} is not false"
+    ]
+   ]
+  },
+  {
+   "id": "w8live_signal_order",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_barrier_evidence.Partial.test_first_crossing",
+    "input_or_action": "Treat a preceding header fragment as the signalled span",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "path": "i2/entry/witnesses.py",
+   "before": "if pseq > signal:",
+   "after": "if True:",
+   "assertion": "i2.tests.entry.test_barrier_evidence.Partial.test_first_crossing",
+   "reason": "Treat a preceding header fragment as the signalled span",
+   "occurrence": 0,
+   "matches": 1,
+   "line": 230,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_first_crossing",
+     "i2/tests/entry/test_barrier_evidence.py:136",
+     "first payload byte refused barrier callback order"
+    ],
+    [
+     "i2.tests.entry.test_barrier_evidence.Partial.test_first_crossing",
+     "i2/tests/entry/test_barrier_evidence.py:136",
+     "first payload byte refused barrier callback order"
     ]
    ]
   },
