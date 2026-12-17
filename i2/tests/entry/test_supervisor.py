@@ -971,10 +971,10 @@ class Bootstrap(unittest.TestCase):
         self.assertTrue(seen[0]["vetoed"]())
 
     def test_w4_storage_accepts_setup_budgets(self):
-        from i2.capture.storage import GIB, Remaining, Storage
+        from i2.capture.storage import GIB, Remaining, Storage, worksheet
         series, directory = self.series()
         storage = Storage()
-        storage.quota(Remaining(), 400*GIB, 16*GIB, 0)
+        storage.quota(Remaining(), worksheet()["required_free_B"], 16*GIB, 0)
         seen, error = self.call(directory, series, **s.bound(series, storage=storage))
         self.assertEqual((len(seen), error, storage.stage, storage.pending), (1, None, "setup", {r: x["budget_B"] for r, x in live.admit(s.LIFE)["native"].items()}))
 

@@ -177461,7 +177461,7 @@
     "i2/tests/entry/test_rss.py": "015240c3891c012f5b6afb111b6596bf10319d7565e5f9535400d1d70ad28369",
     "i2/tests/entry/test_series.py": "c6643d4d8ff2c3f87d3fb27afa29aa8c9709804b4f2d59d81f99f1f395e77d75",
     "i2/tests/entry/test_suite_recovery.py": "6e02b9c3aad47c7475d80c38a2c696118c5ee2cb0178d26920153d3f263c6174",
-    "i2/tests/entry/test_supervisor.py": "c23919b243b5927dddc10475862b559b0d25c3ab1220dcf902db4224a4fbe9f6",
+    "i2/tests/entry/test_supervisor.py": "401720332da4d34079780f0e59eba1194e735c7c2b1f4df268a425b4bdccecaf",
     "i2/tests/entry/test_timers.py": "2628120c5d2ae4c0a55c75f8307613666252045dd6e0683a8791ace57c75d206",
     "i2/tests/entry/test_wire.py": "9b338a420cd7aa4ff372f6f009ff090719087a6a3faccb8f68fcdea47240fb35",
     "i2/tests/integration/joined.py": "625102415f0fe7cb7ed7f4d6859504f4352f02a8333727cb5469da7df77a8b53",
