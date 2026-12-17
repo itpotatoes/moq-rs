@@ -5,7 +5,7 @@ use tokio::{sync::oneshot, time::{Instant, advance}};
 
 const D:u64=20_000_000;
 thread_local! {static BASE:Cell<Option<Instant>>=const {Cell::new(None)};}
-fn clock()->u64{D+BASE.get().unwrap().elapsed().as_micros() as u64}
+fn clock()->u64{D+BASE.get().map_or(0,|base|base.elapsed().as_micros() as u64)} // Quinn's process-wide test clock also runs on other threads
 type Rows=Arc<Mutex<Vec<Value>>>;
 fn log(rows:&Rows,kind:&str)->Vec<Value>{
     rows.lock().unwrap().iter().filter(|x|x["kind"]==kind).cloned().collect()
@@ -243,5 +243,57 @@ async fn intentional_local(){
     l.signal_drain();
     l.finish_i2_connection().unwrap();
     assert!(l.orderly_idle("datagrams",&local),"intentional local close");
+    assert!(l.local_close_us().is_some_and(|at| D < at && at <= clock()));
     assert!(!l.orderly_idle("control_out",&local));
+}
+
+#[tokio::test]
+async fn late_quinn_proof(){
+    for code in [0u32, 7] {
+        let (peer,native)=super::loopback::endpoints().await;
+        BASE.set(Some(Instant::now()-Duration::from_millis(1)));
+        let (l,rows)=link(true,Some(0));
+        l.native.set(native).unwrap();
+        l.i2_accept_stop(clock(),"drain").unwrap();
+        let mut set=IoSet::reserve(l.clone()).unwrap();
+        set.start("datagrams",async { Err(session(raw::ConnectionError::LocallyClosed.into())) });
+        let mut f=Box::pin(set.settle(None,None));
+        assert!(futures::poll!(&mut f).is_pending());
+        let first=log(&rows,"io_end");
+        assert_eq!(first.len(),1);
+        assert!(raw::Connection::close_reason(l.native().unwrap()).is_none());
+        peer.close(code,b"end");
+        let reason=tokio::time::timeout(Duration::from_secs(1),
+            raw::Connection::closed(l.native().unwrap())).await.unwrap();
+        assert!(matches!(reason,raw::ConnectionError::LocallyClosed),"{reason:?}");
+        assert!(matches!(l.native().unwrap().close_reason(),
+            Some(quinn::SessionError::WebTransportError(quinn::WebTransportError::Closed(n,_))) if code==n));
+        l.owners_done();
+        let result=f.await;
+        assert_eq!(result.is_ok(),code==0,"late peer close proof");
+        assert_eq!(first[0]["close"]["wt"],"LocallyClosed");
+        assert_eq!(first[0]["close"]["draining"],true);
+        assert_eq!(first[0]["close"]["quinn"],Value::Null);
+        assert_eq!(first[0]["close"]["local_us"],Value::Null);
+        assert_eq!(first[0]["close"]["pending"],true);
+        let join=&log(&rows,"io_join")[0];
+        assert_eq!(join["recheck"]["quinn"],"LocallyClosed");
+        assert_eq!(join["recheck"]["wt"]["capsule"],code);
+        assert_eq!(join["recheck"]["accepted"],code==0);
+        check(&l,&rows);
+    }
+}
+
+#[test]
+fn conflicting_late_causes(){
+    let eof=session(raw::ConnectionError::LocallyClosed.into());
+    let local=raw::ConnectionError::LocallyClosed;
+    let zero=quinn::SessionError::from(quinn::WebTransportError::Closed(0,"end".into()));
+    let nonzero=quinn::SessionError::from(quinn::WebTransportError::Closed(1,"error".into()));
+    assert!(confirmed_close(&eof,None,Some(application(0)),false));
+    assert!(!confirmed_close(&eof,None,None,true));
+    assert!(!confirmed_close(&eof,Some(&zero),Some(application(1)),false));
+    assert!(!confirmed_close(&eof,Some(&nonzero),Some(application(0)),true));
+    assert!(!confirmed_close(&eof,None,Some(local.clone()),false));
+    assert!(confirmed_close(&eof,None,Some(local),true));
 }

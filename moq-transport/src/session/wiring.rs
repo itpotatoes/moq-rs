@@ -43,7 +43,7 @@ impl Observer {
             session:crate::object_trace::next_session_ordinal(),catalogue:Default::default(),declared:Default::default(),meter:Default::default(),native:OnceLock::new(),
             revoked:AtomicBool::new(false),queue:Default::default(),rx:Default::default(),
             opened:Default::default(),acks:Default::default(), gate:OnceLock::new(),drain_ids:Default::default(),
-            local_end:AtomicBool::new(false),control_read:AtomicBool::new(false),control_write:AtomicBool::new(false),
+            local_end:OnceLock::new(),control_read:AtomicBool::new(false),control_write:AtomicBool::new(false),
             tick_fin:OnceLock::new(),finished:Default::default(), completion:Default::default(),active:Default::default(),cursors:Default::default(),draining:tokio::sync::watch::Sender::new(false),
             drained_io:tokio::sync::watch::Sender::new(false),owners_done:tokio::sync::watch::Sender::new(false)}))
     }
@@ -110,7 +110,7 @@ pub struct Link{
     pub(super) acks:Mutex<tokio::task::JoinSet<()>>,
     pub(super) gate:OnceLock<Arc<crate::i1::Viewer>>,
     pub(super) completion:Mutex<BTreeMap<(u64,u64),u64>>,
-    local_end:AtomicBool,
+    local_end:OnceLock<u64>,
     pub(super) control_read:AtomicBool,
     pub(super) control_write:AtomicBool,
     pub(super) tick_fin:OnceLock<u64>,
@@ -461,6 +461,41 @@ fn error_class(e:&SessionError)->&'static str{
         _=>"unresolved",
     }
 }
+fn receive_cause(error:&SessionError)->Option<&quinn::SessionError>{
+    use web_transport::Error;
+    match error {
+        SessionError::WebTransport(Error::Session(e) | Error::Read(quinn::ReadError::SessionError(e)))=>Some(e),
+        _=>None,
+    }
+}
+fn quinn_cause(e:&raw::ConnectionError)->Value{
+    use raw::ConnectionError::*;
+    match e {
+        ApplicationClosed(c)=>json!({"application":c.error_code.into_inner()}),
+        LocallyClosed=>json!("LocallyClosed"), TimedOut=>json!("TimedOut"), Reset=>json!("Reset"),
+        ConnectionClosed(_)=>json!("ConnectionClosed"), TransportError(_)=>json!("TransportError"),
+        VersionMismatch=>json!("VersionMismatch"), CidsExhausted=>json!("CidsExhausted"),
+    }
+}
+fn wt_cause(e:&quinn::SessionError)->Value{
+    use quinn::{SessionError::*,WebTransportError as Wt};
+    match e {
+        ConnectionError(c)=>quinn_cause(c),
+        WebTransportError(Wt::Closed(code,_))=>json!({"capsule":code}),
+        WebTransportError(Wt::UnknownSession)=>json!("UnknownSession"),
+        WebTransportError(Wt::ReadError(_))=>json!("ReadError"),
+        WebTransportError(Wt::WriteError(_))=>json!("WriteError"),
+        SendDatagramError(_)=>json!("SendDatagramError"),
+    }
+}
+fn confirmed_close(original:&SessionError,wt:Option<&quinn::SessionError>,
+                   raw:Option<raw::ConnectionError>,intent:bool)->bool{
+    match wt {
+        None | Some(quinn::SessionError::ConnectionError(raw::ConnectionError::LocallyClosed))=>
+            original.orderly_receive(raw,intent),
+        Some(reason)=>SessionError::from(web_transport::Error::Session(reason.clone())).orderly_receive(raw,intent),
+    }
+}
 struct RawGuard(Arc<Link>,u64,bool);
 impl Drop for RawGuard{
     fn drop(&mut self){
@@ -487,16 +522,20 @@ impl Link{
     pub fn finish_i2_connection(&self)->Result<&quinn::Session>{
         let s=self.native()?;
         if s.close_reason().is_none(){
-            self.local_end.store(true,Ordering::Release);
+            self.local_end.get_or_init(||self.now());
             raw::Connection::close(s,0u32.into(),b"end");
         }
         Ok(s)
     }
-    fn orderly_idle(&self,kind:&str,error:&SessionError)->bool{
+    pub fn local_close_us(&self)->Option<u64>{self.local_end.get().copied()}
+    fn idle_receive(&self,kind:&str)->bool{
         let idle=kind=="datagrams" || (kind=="control_in" && !self.control_read.load(Ordering::Acquire));
-        idle && self.i2.get().is_some() && *self.draining.borrow() && self.now()>self.drain &&
-            error.orderly_receive(self.native.get().and_then(|s|raw::Connection::close_reason(s)),
-                                  self.local_end.load(Ordering::Acquire))
+        idle && self.i2.get().is_some() && *self.draining.borrow() && self.now()>self.drain
+    }
+    #[cfg(test)]
+    fn orderly_idle(&self,kind:&str,error:&SessionError)->bool{
+        self.idle_receive(kind) && error.orderly_receive(
+            self.native.get().and_then(|s|raw::Connection::close_reason(s)), self.local_close_us().is_some())
     }
     pub fn close_i2_inputs(&self)->Result<()>{
         if !self.i2_meter() || self.now()<=self.drain{return Err(SessionError::RoleViolation);}
@@ -618,6 +657,9 @@ type IoResult=(&'static str,Result<()>);
 // destroys even never-polled children before releasing any of their permits.
 // The inherited sessions keep the original independently spawned workers.
 struct IoSet {
+    // Only the idle datagram and control readers can leave a pending EOF.
+    pending: Arc<Mutex<Vec<(&'static str,SessionError,bool)>>>,
+    rechecked: BTreeMap<&'static str,Value>,
     link:Arc<Link>,
     spawned:tokio::task::JoinSet<IoResult>,
     children:FuturesUnordered<futures::future::BoxFuture<'static,IoResult>>,
@@ -629,7 +671,8 @@ impl IoSet {
         let mut names=vec!["control_in","control_out","meter","uni","datagrams","timeouts"];
         if l.dynamic().is_some() && l.relay {names.push("sub_output");}
         let permits=names.into_iter().map(|name|l.task_permit(name)).collect::<Result<Vec<_>>>()?;
-        Ok(Self{link:l,spawned:Default::default(),children:Default::default(),permits,started:vec![]})
+        Ok(Self{link:l,spawned:Default::default(),children:Default::default(),permits,started:vec![],
+            pending:Default::default(),rechecked:Default::default()})
     }
     fn spawn(&mut self,name:&'static str,work:impl std::future::Future<Output=IoResult>+Send+'static){
         if self.link.i2.get().is_some(){
@@ -641,13 +684,29 @@ impl IoSet {
         let link=self.link.clone();
         link.event(json!({"kind":"io_start","work":kind}));
         let guard=IoGuard(link.clone(),kind,false);
+        let pending=self.pending.clone();
         self.spawn(kind,async move{
             let mut guard=guard;
             let res=work.await;
             guard.2=true;drop(guard);
-            let orderly=res.as_ref().is_err_and(|e|link.orderly_idle(kind,e));
+            let mut close=Value::Null;
+            let mut deferred=false;
+            let orderly=res.as_ref().is_err_and(|e|{
+                let Some(wt)=receive_cause(e) else{return false};
+                let raw=link.native.get().and_then(|s|raw::Connection::close_reason(s));
+                let local=link.local_close_us();
+                let eligible=link.idle_receive(kind);
+                let ok=eligible && e.orderly_receive(raw.clone(),local.is_some());
+                deferred=eligible && !ok && matches!(wt,quinn::SessionError::ConnectionError(raw::ConnectionError::LocallyClosed))
+                    && matches!(raw,None|Some(raw::ConnectionError::LocallyClosed));
+                if deferred { pending.lock().unwrap().push((kind,e.clone(),local.is_some())); }
+                close=json!({"wt":wt_cause(wt),"quinn":raw.as_ref().map(quinn_cause),
+                    "local_us":local,"draining":*link.draining.borrow(),"drain_us":link.drain,"pending":deferred});
+                ok
+            });
             link.event(json!({"kind":"io_end","work":kind,"class":res.as_ref().err().map(error_class),
-                "error":res.as_ref().err().map(|e|e.to_string()),"orderly":orderly}));
+                "error":res.as_ref().err().map(|e|e.to_string()),"orderly":orderly,"close":close}));
+            if deferred { return (kind,Ok(())); }
             (kind,if orderly{Ok(())}else{res})
         });
     }
@@ -655,11 +714,24 @@ impl IoSet {
         if self.link.i2.get().is_some(){self.children.next().await.map(Ok)}
         else{self.spawned.join_next().await}
     }
+    fn recheck(&mut self,error:&mut Option<SessionError>){
+        // A teardown initiated after the observation cannot prove that EOF.
+        for (work,original,intent) in self.pending.lock().unwrap().drain(..){
+            let native=self.link.native.get();
+            let wt=native.and_then(|s|s.close_reason());
+            let raw=native.and_then(|s|raw::Connection::close_reason(s));
+            let accepted=confirmed_close(&original,wt.as_ref(),raw.clone(),intent);
+            self.rechecked.insert(work,json!({"quinn":raw.as_ref().map(quinn_cause),
+                "wt":wt.as_ref().map(wt_cause),"local_us":self.link.local_close_us(),
+                "at":self.link.now(),"accepted":accepted}));
+            if !accepted { error.get_or_insert(original); }
+        }
+    }
     fn abort_all(&mut self){
         self.spawned.abort_all();
         self.children.clear();
         for work in self.started.drain(..){
-            self.link.event(json!({"kind":"io_join","work":work,"inline":true}));
+            self.link.event(json!({"kind":"io_join","work":work,"inline":true,"recheck":self.rechecked.remove(work)}));
         }
     }
 }
@@ -765,6 +837,7 @@ impl IoSet {
         if l.i2.get().is_some() && !*l.owners_done.borrow(){
             error.get_or_insert(SessionError::Internal);
         }
+        set.recheck(&mut error);
         set.abort_all();
         while let Some(r)=set.join_next().await{
             if let Ok((_,Err(e)))=r{error.get_or_insert(e);continue;}

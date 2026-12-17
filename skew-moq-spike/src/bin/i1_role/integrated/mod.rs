@@ -522,7 +522,7 @@ impl Role {
         for (l,monitor) in closing{
             if let Ok(s)=l.finish_i2_connection(){
                 let at=l.now();
-                l.event(json!({"kind":"connection_end","closed":s.close_reason().is_some(),"terminal":at}));
+                l.event(json!({"kind":"connection_end","closed":s.close_reason().is_some(),"terminal":at,"local_us":l.local_close_us()}));
                 retain(&mut status,monitor.0.send(at).map_err(|_|anyhow!("monitor stopped")));
             }else{drop(monitor.0);retain(&mut status,Err(anyhow!("no native")));}
             retain(&mut status,monitor.1.await.context("monitor join").and_then(|r|r.context("monitor")));
