@@ -549,7 +549,17 @@ async fn all_arms()->Result<()>{
         // FIN before drain even though its visual clocks still own Tracks.
         let expected=if reentry{108}else{6};
         assert!(tokio::time::timeout(Duration::from_secs(2),async{
-            while count(&logs[0],"fin")<expected{tokio::task::yield_now().await;}
+            // Reentry can finish more visual streams than the minimum.
+            // Wait for the three particular tick streams before inspecting
+            // their terminals, even if those visuals already meet the count.
+            let complete=||{
+                let rows=logs[0].lock().unwrap();
+                rows.iter().filter(|r|r["kind"]=="fin").count()>=expected && (1..=3).all(|connection|{
+                    rows.iter().any(|open|open["kind"]=="open" && open["connection"]==connection && open["alias"]==0
+                        && rows.iter().any(|end|end["kind"]=="fin" && end["connection"]==connection && end["stream"]==open["stream"]))
+                })
+            };
+            while !complete(){tokio::task::yield_now().await;}
         }).await.is_ok(),"missing relay FIN before D");
         for connection in 1..=3 {
             let rows=logs[0].lock().unwrap();

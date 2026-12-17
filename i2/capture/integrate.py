@@ -1061,7 +1061,8 @@ class Capture:
         journal = seal(header, events, fence.through, src.seal["status"])
         bindings = [b for b in self.bindings.values() if b.session == session and b.data_direction == way]
         return receiver.Receiver(session, way, header, events, journal.seal, fence, frames, bindings, endpoint, pin,
-                                 withdrawals=self.withdrawals[role, n], v1_resets=self.v1_resets)
+                                 withdrawals=self.withdrawals[role, n],
+                                 v1_resets=self.v1_resets if (role, n) == ("v1", 2) else ())
 
     def coverage(self, role, n, rx, schedules):
         """Export path-wide coverage only after the complete C2 opportunity join."""

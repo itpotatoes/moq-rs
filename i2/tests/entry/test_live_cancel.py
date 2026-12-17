@@ -172,3 +172,29 @@ class Cancellation(TestCase):
         self.assertFalse(errors("barrier",{(7,0,10)}))
         for which,evidence in (("life",{(7,0,10)}),("barrier",set()),("barrier",{(11,0,10)})):
             self.assertIn("child interrupted",errors(which,evidence))
+
+    def test_receiver_routing(self):
+        from i2.capture import integrate, receiver
+        cap = object.__new__(integrate.Capture)
+        session = c.Session(B.run,2,1,3)
+        native = []
+        spans = []
+        for i,(action,result) in enumerate((("accept","ok"),("abort","read_error")),1):
+            native.append((c.Ref("v1",i),i,7,10,action,0,0,result))
+            spans.append((i,10,"i2_raw",dict(io_seq=i,stream=7,actual=10,action=action,
+                                               result=result,cursor=0,length=0)))
+        fence = receiver.Fence(1,20,2,((7,0),),0,0,True,ingress_through=19,
+                               stop_cause="drain",native=tuple(native),children_ok=True)
+        cap.links = {("v1",2):spans}
+        cap.sources = {"v1":SimpleNamespace(seal={"status":"closed"})}
+        cap.receiver_fence = lambda role,n: fence
+        cap.sessions, cap.headers = {2:session}, {"v1":c.Header.for_attempt(B,"v1")}
+        cap.rows, cap.withdrawals, cap.bindings = {"v1":[]}, {("v1",2):set()}, {}
+        cap.v1_resets = set()
+        endpoint = receiver.Endpoint(session,"relay_to_viewer",20,(),())
+        self.assertIn("child interrupted",cap.receiver("v1",2,endpoint,endpoint.digest()).errors)
+        sent = captured("reset")
+        end = spans[1][3]
+        read = dict(stream=7,cursor=0,read_at=10,reset_code=0x10c,error=True)
+        cap.v1_resets.add(integrate.prove_v1_reset(sent,7,end,[read]))
+        self.assertFalse(cap.receiver("v1",2,endpoint,endpoint.digest()).errors)
