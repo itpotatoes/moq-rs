@@ -15,7 +15,7 @@ from i2.tests.entry import support as s
 MEDIA = 2_243_952_640
 FULL = dict(relay=935, shared=216, v0=230, v1=181, v2=181)
 KINDS = (
-    (s.LIFE, 1_897_910_272, dict(relay=888, shared=215, v0=285, v1=209, v2=209)),
+    (s.LIFE, 1_897_910_272, dict(relay=889, shared=216, v0=284, v1=209, v2=209)),
     (s.PRESSURE, 1_830_842_368, dict(relay=837, v0=908)),
     (s.FULL, 1_830_518_784, FULL),
     (order.comparison()[0].slot, 1_830_518_784, FULL),

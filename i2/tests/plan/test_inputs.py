@@ -164,6 +164,7 @@ class Inputs(unittest.TestCase):
                 raw = plan.projection(ctx, role, self.rows, phase, own)
                 cfg, reporter = plan.parse_role(raw, ctx, role, digest(raw))
                 self.assertTrue(len(raw) <= 65536)
+                self.assertEqual(cfg["limits"]["control_tasks"], 1024)
                 self.assertFalse(set(cfg) & {"masks","report_masks","root","seeds","config_id"})
                 self.assertEqual(cfg["t0_us"], 20001000)
                 if role == "proxy":
@@ -207,6 +208,8 @@ class Inputs(unittest.TestCase):
         master = plan.verify(p, *args)
         self.assertEqual(digest(p.documents["master.json"]), p.attempt.manifest_sha256)
         self.assertEqual(master["slot_id"], self.slot.stable_id)
+        self.assertEqual(master["limits"]["control_tasks"], 1024)
+        self.assertEqual(master["limits"]["identities"], 16384)
         self.assertEqual(master["preflight_sha256"], "a"*64)
         self.assertEqual(master["build_sha256"], "b"*64)
         self.assertEqual(master["root_decimal"], str(order.root(3)))
@@ -216,6 +219,7 @@ class Inputs(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.role_fd("truth")
         for role in plan.topology(self.slot):
+            self.assertEqual(decode(p.documents[role+".json"])["limits"], master["limits"])
             fd = p.role_fd(role)
             self.assertFalse(os.get_inheritable(fd))
             self.assertEqual(fcntl.fcntl(fd, fcntl.F_GET_SEALS), 15)
@@ -245,7 +249,12 @@ class Pins(unittest.TestCase):
         for path, expected in pins.FIXED.items():
             if path.name in ("schema.json", "CONTRACT.md"):
                 self.assertEqual(digest(path.read_bytes()), expected)
-        self.assertEqual(len(pins.inputs()), 8)
+        self.assertEqual(len(pins.inputs()), 9)
+        for path in pins.FIXED:
+            if path.name in ("definitions.json", "I2_S3_CONTROL_LIMIT_20261219.md"):
+                self.assertEqual(digest(path.read_bytes()), pins.FIXED[path])
+                with patch.dict(pins.FIXED, {path: "0"*64}), self.assertRaises(ValueError):
+                    pins.inputs()
         with patch.dict(pins.FIXED, {next(iter(pins.FIXED)): "a"*64}):
             with self.assertRaises(ValueError):
                 pins.inputs()

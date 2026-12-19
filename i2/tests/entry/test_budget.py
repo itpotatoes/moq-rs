@@ -72,10 +72,10 @@ class Shares(unittest.TestCase):
                 self.assertEqual(x["media_B"], avail*x["rows"]//n//MIB*MIB, "media share of "+role)
             self.assertLessEqual(sum(x["media_B"] for x in b["native"].values())+sum(b["other"].values()),
                                  Caps().media)
-        for x in live.budget(s.FULL)["native"].values():
+        for role, x in live.budget(s.FULL)["native"].items():
             # RECORD 22 uses the 0% model. MiB rounding and framing still apply per role.
             per = (x["media_B"]-MIB-2*live.WIDTH*ceil(x["rows"]/live.SHARD))/x["rows"]
-            self.assertTrue(1782 <= per <= 1795, per)
+            self.assertEqual(round(per, 3), NET[role])
 
     def test_setup_share(self):
         b = live.budget(s.LIFE)
@@ -1108,3 +1108,32 @@ class SetupObservation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+NET = dict(relay=1784.257, shared=1775.931, v0=1774.830, v1=1769.316, v2=1769.316)
+
+
+class ControlBudget(unittest.TestCase):
+    def test_census(self):
+        regular = [160845, 39424, 56228, 39428, 39428]
+        full = [548877, 126940, 135288, 106672, 106672]
+        for slot, planned, setup, shares in (
+                (s.LIFE, [209401, 50885, 67085, 49441, 49441], regular, [117, 28, 41, 28, 28]),
+                (s.PRESSURE, [64760, 70196], [43112, 56228], [78, 102]),
+                (s.FULL, full, regular, [83, 20, 29, 20, 20]),
+                (COMPARISON, full, regular, [83, 20, 29, 20, 20])):
+            b = live.admit(slot)["native"]
+            roles = [r for r in NET if r in b]
+            self.assertEqual([b[r]["rows"] for r in roles], planned)
+            self.assertEqual([b[r]["setup_rows"] for r in roles], setup)
+            self.assertEqual([b[r]["budget_B"]//MIB for r in roles], shares)
+
+    def test_free_price(self):
+        for role, x in live.budget(s.FULL)["native"].items():
+            # Only the modeled frees get a discount. queue::tests::control_frames
+            # checks the canonical LF-inclusive charge at maximum field widths.
+            frees = release.sessions(s.FULL, role)*(16384+1024)
+            priced = x["bound_B"]-frees*(live.WIDTH-256)
+            self.assertEqual(priced, dict(relay=877713664, shared=201793536, v0=216756736,
+                                          v1=165473280, v2=165473280)[role])
+            self.assertLess(priced, x["media_B"])

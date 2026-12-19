@@ -531,3 +531,9 @@ class Contract(unittest.TestCase):
         raw = EVENT.as_dict()
         raw["header"]["record_version"] = "mv.i1.records.1"
         self.assertFalse(validator.is_valid(raw))
+
+    def test_s3_limit(self):
+        self.assertEqual(c.Definitions().tasks_per_session, 1024)
+        for bad in (256, 1023, 1025, True, "1024"):
+            with self.assertRaises(ValueError):
+                replace(c.Definitions(), tasks_per_session=bad)

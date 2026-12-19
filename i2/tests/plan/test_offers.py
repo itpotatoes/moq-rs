@@ -181,6 +181,8 @@ class Preflight(unittest.TestCase):
             index = o.verify(path, pin)
             self.assertEqual(len(index["slots"]), 163)
             self.assertEqual(len(index["files"]), 188)
+            self.assertEqual(len(index["inputs"]), 9)
+            self.assertIn("I2_S3_CONTROL_LIMIT_20261219.md", index["inputs"])
             self.assertEqual(index["files"]["order.json"], digest(encode(order.document())))
             by_speed, by_phase = {}, {}
             churn = Counter()

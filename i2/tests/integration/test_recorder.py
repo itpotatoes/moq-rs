@@ -21,16 +21,16 @@ class Recorder(TestCase):
     def test_bounds(self):
         waves = bounded()
         self.assertEqual(set(waves), set(storage.CAP))
-        self.assertEqual(waves["relay"]["queued_B"], 57761771)
-        self.assertEqual(waves["relay"]["rows"], 455777)
-        self.assertEqual(min(r["margin_slots"] for r in waves.values()), 534)
-        self.assertEqual(waves["relay"]["producers"]["sub_task"], (66560, 38))
+        self.assertEqual(waves["relay"]["queued_B"], 57878507)
+        self.assertEqual(waves["relay"]["rows"], 458849)
+        self.assertEqual(min(r["margin_slots"] for r in waves.values()), 469)
+        self.assertEqual(waves["relay"]["producers"]["sub_task"], (69632, 38))
         with self.assertRaisesRegex(ValueError, "simultaneous"):
             bounded(slots=31790)
         self.assertEqual(waves["relay"]["producers"]["input_span"], (13080, 60))
-        self.assertEqual(bounded(occupied_slots=534)["relay"]["margin_slots"], 0)
+        self.assertEqual(bounded(occupied_slots=469)["relay"]["margin_slots"], 0)
         with self.assertRaisesRegex(ValueError, "simultaneous"):
-            bounded(occupied_slots=535)
+            bounded(occupied_slots=470)
 
     def run_capture(self, role, path):
         event = Events()
@@ -141,7 +141,7 @@ class Recorder(TestCase):
             wave = waves[name]
             self.assertEqual(wave["producers"]["i2_branches"], (5462*n,429))
             self.assertEqual(wave["producers"]["i2_tail"], (5462*n,410))
-            self.assertEqual(wave["producers"]["sub_task"], (16640*n,38))
+            self.assertEqual(wave["producers"]["sub_task"], (17408*n,38))
             self.assertGreater(wave["margin_B"], 0)
 
     def test_terminal_pack(self):
@@ -163,6 +163,20 @@ class Recorder(TestCase):
 # The registered recorder-loss predicate: W5 integration family, recorder_loss
 # witness (i2/replay/loss.py, i2/validity WITNESSES["integration"]).
 RECORDER_LOSS = ("w5_integration", "integration", "recorder_loss")
+
+
+class Census(TestCase):
+    def test_wave_margins(self):
+        waves = bounded()
+        self.assertEqual(storage.worksheet()["bursts"], waves)
+        self.assertEqual(storage.worksheet()["queue_B"], 62918144)
+        with self.assertRaisesRegex(ValueError, "simultaneous"):
+            bounded(slots=32298)
+        self.assertEqual(bounded(slots=32299)["relay"]["margin_B"], 1301)
+        self.assertEqual(waves["relay"]["margin_B"], 841749)
+        self.assertEqual({k:(v["rows"], v["queued_B"]) for k,v in waves.items()}, dict(
+            relay=(458849,57878507), shared=(104433,13637667), v0=(112781,11967038),
+            v1=(84165,10874534), v2=(84165,10874534), launcher=(4122,7386624), proxy=(163872,41951232)))
 
 
 def engineering_hold(replay, rows, role):
