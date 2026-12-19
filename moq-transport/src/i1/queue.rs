@@ -165,28 +165,6 @@ mod tests {
     }
 
     #[test]
-    fn control_frames(){
-        for uni in [false,true] {
-            for count in [256,257,1023,1024,16383,16384] {
-                let mut row=json!([2097152,u64::MAX,"sub_task","shared",{
-                    "action":"free","connection":3,"count":count,"id":u64::MAX,
-                    "peer":65535,"session":u64::MAX,"uni":uni}]);
-                let free=frame(&row).unwrap();
-                assert_eq!(free.len(),38);
-                assert_eq!(restore(&free,"shared").unwrap(),encode(&row));
-                assert!(encode(&row).len()<=180);
-                row[4]["action"]=json!("birth");
-                row[4]["work"]=json!("x".repeat(20));
-                let birth=frame(&row).unwrap();
-                assert_eq!(birth.len(),59);
-                assert_eq!(restore(&birth,"shared").unwrap(),encode(&row));
-                row[4]["extra"]=json!(1);
-                assert!(frame(&row).is_none());
-            }
-        }
-    }
-
-    #[test]
     fn combined_shutdown(){
         // All release waves are simultaneous. Include both media and
         // terminal batches, with no consumer progress and full-width slack.
@@ -223,5 +201,27 @@ mod tests {
         assert_eq!(state.high,QUEUE);
         state.put(&tx,"relay",2097152,large);
         assert!(state.loss.is_some(),"unbounded carry-in is not certified");
+    }
+
+    #[test]
+    fn control_frames(){
+        for uni in [false,true] {
+            for count in [256,257,1023,1024,16383,16384] {
+                let mut row=json!([2097152,u64::MAX,"sub_task","shared",{
+                    "action":"free","connection":3,"count":count,"id":u64::MAX,
+                    "peer":65535,"session":u64::MAX,"uni":uni}]);
+                let free=frame(&row).unwrap();
+                assert_eq!(free.len(),38);
+                assert_eq!(restore(&free,"shared").unwrap(),encode(&row));
+                assert!(encode(&row).len()<=180);
+                row[4]["action"]=json!("birth");
+                row[4]["work"]=json!("x".repeat(20));
+                let birth=frame(&row).unwrap();
+                assert_eq!(birth.len(),59);
+                assert_eq!(restore(&birth,"shared").unwrap(),encode(&row));
+                row[4]["extra"]=json!(1);
+                assert!(frame(&row).is_none());
+            }
+        }
     }
 }

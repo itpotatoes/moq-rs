@@ -491,14 +491,12 @@ mod i2_glue {
         ensure!(seen==expected,"peer roster");
         Ok(plan.peers)
     }
-
     impl Wired<Role>{
         /// Every refusal here precedes the journal, the gauge and any socket.
         pub fn bind(d:&Descriptor,mut config:Value,dir:&Path)->Result<Self>{
             let name=["shared","relay","v0","v1","v2"].into_iter().find(|r|*r==d.role).context("role")?;
             ensure!(config["kind"]==d.fixture && config["run"]==d.run && config["t0_us"]==d.t0,"projection context");
-            ensure!(config["limits"]["control_tasks"].as_u64()==Some(
-                moq_transport::session::wiring::sub::I2_CONTROL_TASKS as u64),"I2 control task limit");
+            ensure!(config["limits"]["control_tasks"].as_u64()==Some(moq_transport::session::wiring::sub::I2_CONTROL_TASKS as u64),"I2 control task limit");
             d.validate_barrier()?;
             // SAFETY: Python passes one owned connected endpoint to this role only.
             // The detached prepare gets a duplicate dropped before any writer starts.
@@ -794,19 +792,6 @@ mod i2_glue {
                     "127.0.0.1:47803":"v1","127.0.0.1:47804":"v2"});}
                 let mut w=Wired::bind(&descriptor,p,&d).unwrap();
                 w.finish(false).unwrap();
-            }
-        }
-        #[test]
-        fn projected_control_limit(){
-            for value in [None,Some(json!(256)),Some(json!(1023)),Some(json!(1025)),
-                          Some(json!(true)),Some(json!("1024")),Some(json!(1024.0))] {
-                let dir=fresh();
-                reserve(&dir);
-                let mut doc=config(json!({"127.0.0.1:47802":"v0"}));
-                doc["limits"]=value.map_or(json!({}),|v|json!({"control_tasks":v}));
-                let err=Wired::bind(&desc("relay","pressure.v1"),doc,&dir).err();
-                assert_eq!(err.map(|e|e.to_string()).as_deref(),Some("I2 control task limit"));
-                assert!(untouched(&dir));
             }
         }
         fn config(peers:Value)->Value{json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":"relay","kind":"pressure.v1",
@@ -1271,6 +1256,19 @@ mod i2_glue {
             assert_eq!(c["seal_sha256"],sha256(&fs::read(d.join("v0/seal")).unwrap()));
             assert_eq!(c["reserved_B"],MEDIA);
             assert_eq!(c["encoded_B"],sealed(&d)["encoded_B"]);
+        }
+        #[test]
+        fn projected_control_limit(){
+            for value in [None,Some(json!(256)),Some(json!(1023)),Some(json!(1025)),
+                          Some(json!(true)),Some(json!("1024")),Some(json!(1024.0))] {
+                let dir=fresh();
+                reserve(&dir);
+                let mut doc=config(json!({"127.0.0.1:47802":"v0"}));
+                doc["limits"]=value.map_or(json!({}),|v|json!({"control_tasks":v}));
+                let err=Wired::bind(&desc("relay","pressure.v1"),doc,&dir).err();
+                assert_eq!(err.map(|e|e.to_string()).as_deref(),Some("I2 control task limit"));
+                assert!(untouched(&dir));
+            }
         }
         fn load(p:&Path)->Value{serde_json::from_slice(&fs::read(p).unwrap()).unwrap()}
         include!("glue_checks.rs");

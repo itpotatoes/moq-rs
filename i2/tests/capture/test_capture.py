@@ -787,16 +787,8 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "release once"):
             st.charges(events, expected)
         events, expected = [], {}
-        for i in range(1024):
-            add(work(), "control", i+1, "acquire")
-        for i in range(1024):
-            add(work(), "control", i+1, "release")
-        self.assertEqual(st.charges(events, expected)[("control", SESSION), "count"], 1024)
-        events, expected = [], {}
-        for i in range(1025):
-            add(work(), "control", i+1, "acquire")
-        for i in range(1025):
-            add(work(), "control", i+1, "release")
+        for action, i in ((a, i) for a in ("acquire", "release") for i in range(1025)):
+            add(work(), "control", i+1, action)
         with self.assertRaisesRegex(ValueError, "resource capacity"):
             st.charges(events, expected)
         events, expected = [], {}

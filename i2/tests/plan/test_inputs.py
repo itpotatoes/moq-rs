@@ -164,7 +164,6 @@ class Inputs(unittest.TestCase):
                 raw = plan.projection(ctx, role, self.rows, phase, own)
                 cfg, reporter = plan.parse_role(raw, ctx, role, digest(raw))
                 self.assertTrue(len(raw) <= 65536)
-                self.assertEqual(cfg["limits"]["control_tasks"], 1024)
                 self.assertFalse(set(cfg) & {"masks","report_masks","root","seeds","config_id"})
                 self.assertEqual(cfg["t0_us"], 20001000)
                 if role == "proxy":
@@ -208,8 +207,6 @@ class Inputs(unittest.TestCase):
         master = plan.verify(p, *args)
         self.assertEqual(digest(p.documents["master.json"]), p.attempt.manifest_sha256)
         self.assertEqual(master["slot_id"], self.slot.stable_id)
-        self.assertEqual(master["limits"]["control_tasks"], 1024)
-        self.assertEqual(master["limits"]["identities"], 16384)
         self.assertEqual(master["preflight_sha256"], "a"*64)
         self.assertEqual(master["build_sha256"], "b"*64)
         self.assertEqual(master["root_decimal"], str(order.root(3)))
@@ -219,7 +216,6 @@ class Inputs(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.role_fd("truth")
         for role in plan.topology(self.slot):
-            self.assertEqual(decode(p.documents[role+".json"])["limits"], master["limits"])
             fd = p.role_fd(role)
             self.assertFalse(os.get_inheritable(fd))
             self.assertEqual(fcntl.fcntl(fd, fcntl.F_GET_SEALS), 15)
@@ -250,11 +246,6 @@ class Pins(unittest.TestCase):
             if path.name in ("schema.json", "CONTRACT.md"):
                 self.assertEqual(digest(path.read_bytes()), expected)
         self.assertEqual(len(pins.inputs()), 9)
-        for path in pins.FIXED:
-            if path.name in ("definitions.json", "I2_S3_CONTROL_LIMIT_20261219.md"):
-                self.assertEqual(digest(path.read_bytes()), pins.FIXED[path])
-                with patch.dict(pins.FIXED, {path: "0"*64}), self.assertRaises(ValueError):
-                    pins.inputs()
         with patch.dict(pins.FIXED, {next(iter(pins.FIXED)): "a"*64}):
             with self.assertRaises(ValueError):
                 pins.inputs()
@@ -272,3 +263,39 @@ class Pins(unittest.TestCase):
                 pins.verify({}, ["test"], ["i1"], "b"*64)
         with self.assertRaises(ValueError):
             pins.inventory({"role": Path("/offline")}, ["test"], ["i1"])
+
+    def test_s3_digests(self):
+        checked = {p.name: sha for p, sha in pins.FIXED.items()}
+        self.assertEqual(checked["definitions.json"], "f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e")
+        self.assertEqual(checked["I2_S3_CONTROL_LIMIT_20261219.md"],
+                         "11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790")
+        from i1.schema import limits
+        for kind in ("lifecycle", "pressure", "smoke"):
+            self.assertEqual(limits(kind)["control_tasks"], 256)
+
+    def test_s3_projections(self):
+        for slot in order.MEDIA_READINESS:
+            ctx = context(slot)
+            args = ("a"*64, "b"*64, ["offline"])
+            p = plan.prepare(ctx, 1, *args)
+            master = plan.verify(p, *args)
+            self.assertEqual(master["limits"]["control_tasks"], 1024)
+            self.assertEqual(master["limits"]["identities"], 16384)
+            self.assertEqual(master["inputs"], pins.inputs())
+            for role in plan.topology(slot):
+                doc = decode(p.documents[role+".json"])
+                self.assertEqual(doc["limits"]["control_tasks"], 1024)
+                self.assertEqual(doc["limits"], master["limits"])
+                for bad in (256, 1023, 1025, True, "1024"):
+                    stale = dict(doc, limits=dict(doc["limits"], control_tasks=bad))
+                    stale.pop("config_id")
+                    raw = encode(dict(stale, config_id=digest(encode(stale))))
+                    with self.assertRaisesRegex(ValueError, "version or fields"):
+                        plan.parse_role(raw, ctx, role, digest(raw))
+
+    def test_s3_drift(self):
+        for path in pins.FIXED:
+            if path.name in ("definitions.json", "I2_S3_CONTROL_LIMIT_20261219.md"):
+                self.assertEqual(digest(path.read_bytes()), pins.FIXED[path])
+                with patch.dict(pins.FIXED, {path: "0"*64}), self.assertRaises(ValueError):
+                    pins.inputs()

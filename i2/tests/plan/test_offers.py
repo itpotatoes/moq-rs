@@ -181,8 +181,6 @@ class Preflight(unittest.TestCase):
             index = o.verify(path, pin)
             self.assertEqual(len(index["slots"]), 163)
             self.assertEqual(len(index["files"]), 188)
-            self.assertEqual(len(index["inputs"]), 9)
-            self.assertIn("I2_S3_CONTROL_LIMIT_20261219.md", index["inputs"])
             self.assertEqual(index["files"]["order.json"], digest(encode(order.document())))
             by_speed, by_phase = {}, {}
             churn = Counter()
@@ -259,3 +257,8 @@ class Preflight(unittest.TestCase):
             (path/"table.json").write_bytes(b"[]")
             with self.assertRaises(ValueError):
                 o.verify(path,pin)
+            self.assertEqual(len(index["inputs"]), 9)
+            self.assertIn("I2_S3_CONTROL_LIMIT_20261219.md", index["inputs"])
+            self.assertEqual(pin, "d8e6c7d56a5b9adb2ff94c742de9b655e2de45fc315a42d940bf087a3d7b3960")
+            self.assertEqual(index["files"]["order.json"],
+                             "444c83c0a10d2166571d246c5eb2939394cabdf3a31359b677754e631d3e4bd9")

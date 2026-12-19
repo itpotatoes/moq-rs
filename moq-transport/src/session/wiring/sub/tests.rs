@@ -540,12 +540,10 @@ fn identity_and_task_limits(){
 fn admission_edges(){
     for start in [Start::LargestObject,Start::AbsoluteStart] {
         for (latch,install,validate) in [
-            (G+149_999,G+1,G+2),
-            (G+150_000,G+1,G+2),
+            (G+149_999,G+1,G+2), (G+150_000,G+1,G+2),
             (G+150_001,G+1,G+2),
             (G+1,G+150_001,D),
-            (G+1,D-1,D-1),
-            (G+1,D,D),
+            (G+1,D-1,D-1), (G+1,D,D),
             (G+1,D+1,D+1),
             (G+1,G+1,D+1),
         ] {
@@ -1020,7 +1018,8 @@ fn endpoint_control_pools(){
     let plain=make(false);
     let held=(0..256usize).map(|_|plain.task_permit("owner").unwrap()).collect::<Vec<_>>();
     assert!(matches!(plain.task_permit("over"),Err(SessionError::TooManyRequests)));
-    assert_eq!(plain.tasks.lock().unwrap().serial,256);
+    let serial=plain.tasks.lock().unwrap().serial;
+    assert_eq!(serial,256);
     drop(held);
 
     let a=make(true);
@@ -1039,11 +1038,13 @@ fn endpoint_control_pools(){
         });
         assert_eq!(winners.iter().filter(|r|matches!(r,Err(SessionError::TooManyRequests))).count(),1);
         all.extend(winners.into_iter().flatten());
-        assert_eq!(link.tasks.lock().unwrap().serial,1024);
+        let serial=link.tasks.lock().unwrap().serial;
+        assert_eq!(serial,1024);
     }
     for link in [&a,&b,&other]{
         assert!(matches!(link.task_permit("competing"),Err(SessionError::TooManyRequests)));
-        assert_eq!(link.tasks.lock().unwrap().control,1024);
+        let control=link.tasks.lock().unwrap().control;
+        assert_eq!(control,1024);
     }
     drop(all);
     assert_eq!(a.tasks.lock().unwrap().control,0);
