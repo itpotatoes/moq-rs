@@ -126,6 +126,11 @@ async fn wave(limit:usize,deny:bool,at:u64,sub:bool)->Result<()>{
     drop(tracks);
     for owner in owners {owner.await??;}
     assert_eq!(held(&log),BASE+1);
+    // Count raw completions at the inclusive fence independently of
+    // collections and the later receiver_inventory. One body was reset.
+    let through_d=log.lock().unwrap().iter().filter(|x|x["kind"]=="receipt"
+        && x["read"].as_u64().unwrap()<=D).count();
+    assert_eq!(through_d,2+usize::from(at<=D)*(d_inventory-1));
     assert_eq!(count(&log,"IngressReset"),1);
     assert_eq!(count(&log,"GateInput"),3*(limit-BASE));
     assert_eq!(count(&log,"Validation"),limit-BASE);
@@ -168,4 +173,79 @@ async fn upload_live5()->Result<()>{
         wave(limit,false,at,limit==523).await?;
     }
     wave(1024,true,D,false).await
+}
+
+#[tokio::test]
+async fn failed_owner_live5()->Result<()>{
+    for case in ["timeout","abort","child error","child panic"] {
+        TIME.set(T);
+        let log=Rows::default();
+        let rows=log.clone();
+        let sink:Sink=Arc::new(move|v|{
+            if case=="child panic" && v["kind"]=="Ingress" {panic!("injected child panic");}
+            rows.lock().unwrap().push(v);
+        });
+        let mut frames=[[[0usize;2];16];15];
+        for row in &mut frames { row[..4].fill([8,2]); }
+        let config=json!({"schema":"mv.i2.1","kind":"comparison.v1","role":"relay",
+            "run":format!("{RUN:016x}"),"pictures":420,"clock":"CLOCK_MONOTONIC","t0_us":T,
+            "phase":0,"rows":frames,"transport":{"max_request_id":8192},"policy":"FULL"});
+        let role=Role::prepare(&config,"d".repeat(64),"relay",None,sink,clock,None)?;
+        let up=role.observer.link(true,None,"127.0.0.1:9001".parse()?,D)?;
+        up.prepare_i2(&role.plan,None)?;
+        let hub=role.hub.as_ref().unwrap().clone();
+        let (w,r)=Track::new(up.namespace(false),wire::media_name(1)).produce();
+        let mut groups=w.subgroups()?;
+        up.offline_track(3,&groups.info);
+        let mut owner=role.owner;
+        let permit=up.task_permit("upload")?;
+        let child=checked(owner.spawn("upload",data::upload(up.clone(),r,hub.clone(),None,
+            role.outputs.clone(),role.sink.clone(),1)))?;
+        let mut bodies=Vec::new();
+        TIME.set(D-1);
+        let n=if case.starts_with("child"){1}else{257};
+        for i in 0..n {bodies.push(up.offline_visual(&mut groups,1,4*i+2,36));}
+        wait(&log,"sub_task",n as usize+1).await;
+        assert_eq!(held(&log),n as usize+1);
+        TIME.set(D);
+        if case.starts_with("child") {
+            up.offline_settle(1,2,true);
+            bodies.pop().unwrap().write(Bytes::from(vec![0;36]))?;
+            up.offline_close(1);
+            drop(groups);
+        }else if case=="abort"{child.abort();}
+        TIME.set(D+1);
+        let deadline=if case=="timeout"{clock()}else{D+1_700_000};
+        assert!(owner.shutdown(deadline).await.is_err(),"failure must survive the last free");
+        drop(permit);
+        // Dropping the owner's permit map does not prove child destruction.
+        // Only the children and their parent took additional Fanout references.
+        tokio::time::timeout(Duration::from_secs(2),async{
+            while Arc::strong_count(&hub)!=2 {tokio::task::yield_now().await;}
+        }).await?;
+        assert_eq!(held(&log),0);
+        assert_eq!(count(&log,"sub_task"),2*(n as usize+1));
+        let rows=log.lock().unwrap();
+        let terminal=rows.iter().find(|x|x["kind"]=="owner_join").unwrap();
+        assert_eq!(terminal["active"],0);
+        let field=match case{"timeout"=>"timeout","abort"=>"cancelled",_=>"failed"};
+        assert_eq!(terminal[field],true,"{case}");
+    }
+    Ok(())
+}
+
+#[test]
+fn short_fixture_live5()->Result<()>{
+    for (fixture,arm,frames,phase) in [
+        (d::Fixture::Pressure,None,vec![],0),
+        (d::Fixture::LifeA,Some(d::Arm::L1),vec![[[8,2];16];15],10)
+    ]{
+        let plan=checked(d::Plan::new(RUN,T,"d".repeat(64),fixture,arm,&frames,phase))?;
+        let l=Observer::new(RUN,clock,Arc::new(|_|{})).link(true,Some(0),"127.0.0.1:9002".parse()?,plan.drain())?;
+        l.prepare_i2(&plan,None)?;
+        let held=(0..1024).map(|_|l.task_permit("owner")).collect::<Result<Vec<_>,_>>()?;
+        assert!(matches!(l.task_permit("over"),Err(SessionError::TooManyRequests)));
+        drop(held);
+    }
+    Ok(())
 }

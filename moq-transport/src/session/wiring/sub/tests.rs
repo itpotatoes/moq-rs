@@ -540,9 +540,11 @@ fn identity_and_task_limits(){
 fn admission_edges(){
     for start in [Start::LargestObject,Start::AbsoluteStart] {
         for (latch,install,validate) in [
+            (G+149_999,G+1,G+2),
             (G+150_000,G+1,G+2),
             (G+150_001,G+1,G+2),
             (G+1,G+150_001,D),
+            (G+1,D-1,D-1),
             (G+1,D,D),
             (G+1,D+1,D+1),
             (G+1,G+1,D+1),
