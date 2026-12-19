@@ -741,7 +741,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_s3_limit",
-        "input_or_action": "Use the pre-amendment definition",
+        "input_or_action": "w1_s3_definition",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",

@@ -17644,7 +17644,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.contract.test_contract.Contract.test_s3_limit",
-        "input_or_action": "Use the pre-amendment definition",
+        "input_or_action": "w1_s3_definition",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -24180,12 +24180,12 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
-        "input_or_action": "Replace the reviewed amendment digest",
+        "input_or_action": "w1b_s3_amendment",
         "direction": "all",
         "viewer": "all",
-        "interval": "attempt",
+        "interval": "preflight",
         "dependents": [
-          "slot"
+          "series"
         ],
         "next_action": "hold_readiness"
       },
@@ -24213,12 +24213,12 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
-        "input_or_action": "Replace the reviewed definitions digest",
+        "input_or_action": "w1b_s3_definitions",
         "direction": "all",
         "viewer": "all",
-        "interval": "attempt",
+        "interval": "preflight",
         "dependents": [
-          "slot"
+          "series"
         ],
         "next_action": "hold_readiness"
       },
@@ -24246,7 +24246,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
-        "input_or_action": "Propagate the inherited master limit",
+        "input_or_action": "w1b_s3_master",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -24279,7 +24279,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
-        "input_or_action": "Propagate the inherited projection limit",
+        "input_or_action": "w1b_s3_projection",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -178345,7 +178345,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "a6f3795389dd5158233d68ff43fdc177c732f17d39afeef5253c97b9400edcf8",
+  "inventory_sha256": "0933a8e0cfca7e4e132fe976a37d6a5d9b6a294e75467d0da1a42dac290f02b7",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -178403,7 +178403,7 @@
     "i2/entry/supervisor.py": "a83cd003f68b7b6fa476ed76057d5bc3bfae6d6aca9bd680190e3029986a5ef3",
     "i2/entry/timeline.py": "d4ac35d4f26e445d4cd1baef363a18793ac50d263a1eb9ceed28680096204179",
     "i2/entry/witnesses.py": "006f16358aab8a838a5261c352fb3436ea2c601b3a08fffa44351a7452f00b21",
-    "i2/hook_merge.py": "f3bd38d72fe3be3c29f7cbfb5b10c5ffef36e43b1b7f7e47fa472607f51c2e4c",
+    "i2/hook_merge.py": "daf6d443159dfce04842008d6d71b974b7e856240074ba9676fb1069620c7a5e",
     "i2/integration.py": "cb8f9835b4260884f9ba3104577c30fe051df04cc04825beaf21cf2a7ded34ae",
     "i2/link/capture.py": "832ef012261b1a50de9516dcd4849b1512360ec92cb77850eed7231d72e5b975",
     "i2/link/media.py": "8ed17c097573cde3df6f07e116e8b8a39a79bc05fdc283dedbe86f98191f21ac",

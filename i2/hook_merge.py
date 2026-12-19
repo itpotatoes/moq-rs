@@ -22,7 +22,7 @@ DEPENDENCY = {"check_class", "witness", "input_or_action", "direction", "viewer"
 HISTORICAL = "cc09a4c64b935305a8cfd6f62709649f51aae12911963c6d0e8876eda6ecc592"
 
 
-OWNED = "4f34466ff51eb274e7f9808f50a1d38bc20ecfa5ac3ea4eb26f46e30e7d97d61"
+OWNED = "edb4f58cf620427022c0d97851d20bb785dc26e83bd2c5208a8759f6108e896f"
 
 
 # Only the complete pre-W8 inventory may make this one-way transition.

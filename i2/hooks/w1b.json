@@ -5341,12 +5341,12 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
-        "input_or_action": "Replace the reviewed amendment digest",
+        "input_or_action": "w1b_s3_amendment",
         "direction": "all",
         "viewer": "all",
-        "interval": "attempt",
+        "interval": "preflight",
         "dependents": [
-          "slot"
+          "series"
         ],
         "next_action": "hold_readiness"
       },
@@ -5366,12 +5366,12 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
-        "input_or_action": "Replace the reviewed definitions digest",
+        "input_or_action": "w1b_s3_definitions",
         "direction": "all",
         "viewer": "all",
-        "interval": "attempt",
+        "interval": "preflight",
         "dependents": [
-          "slot"
+          "series"
         ],
         "next_action": "hold_readiness"
       },
@@ -5391,7 +5391,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
-        "input_or_action": "Propagate the inherited master limit",
+        "input_or_action": "w1b_s3_master",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
@@ -5416,7 +5416,7 @@
       "dependency": {
         "check_class": "engineering_acceptance",
         "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
-        "input_or_action": "Propagate the inherited projection limit",
+        "input_or_action": "w1b_s3_projection",
         "direction": "all",
         "viewer": "all",
         "interval": "attempt",
