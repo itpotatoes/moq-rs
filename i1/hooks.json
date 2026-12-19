@@ -42562,7 +42562,7 @@
     {
       "id": "w5_deferred",
       "path": "i2/hook_merge.py",
-      "line": 390,
+      "line": 402,
       "matches": 1,
       "occurrence": 0,
       "before": "ids = {h[\"id\"] for h in deferred}",
@@ -42896,7 +42896,7 @@
     {
       "id": "w5_duplicate_edit",
       "path": "i2/hook_merge.py",
-      "line": 360,
+      "line": 372,
       "matches": 1,
       "occurrence": 0,
       "before": "edit not in edits",
@@ -43791,7 +43791,7 @@
     {
       "id": "w5_historical",
       "path": "i2/hook_merge.py",
-      "line": 394,
+      "line": 406,
       "matches": 1,
       "occurrence": 0,
       "before": "data[\"inventory_sha256\"] == fingerprint(data[\"kept\"], deferred)",
@@ -44554,7 +44554,7 @@
     {
       "id": "w5_locate",
       "path": "i2/hook_merge.py",
-      "line": 381,
+      "line": 393,
       "matches": 1,
       "occurrence": 0,
       "before": "source.count(\"\\n\", 0, hits[n].start())+1",
@@ -44756,7 +44756,7 @@
     {
       "id": "w5_named_test",
       "path": "i2/hook_merge.py",
-      "line": 376,
+      "line": 388,
       "matches": 1,
       "occurrence": 0,
       "before": "test_method(root, h[\"assertion\"])",
@@ -45255,7 +45255,7 @@
     {
       "id": "w5_prior",
       "path": "i2/hook_merge.py",
-      "line": 427,
+      "line": 439,
       "matches": 1,
       "occurrence": 0,
       "before": "fingerprint([row], []) == fingerprint([prior[key]], [])",
@@ -45626,7 +45626,7 @@
     {
       "id": "w5_register",
       "path": "i2/hook_merge.py",
-      "line": 413,
+      "line": 425,
       "matches": 1,
       "occurrence": 0,
       "before": "key not in ids, \"duplicate ID \"",
@@ -46587,7 +46587,7 @@
     {
       "id": "w5_syntax",
       "path": "i2/hook_merge.py",
-      "line": 365,
+      "line": 377,
       "matches": 1,
       "occurrence": 0,
       "before": "ast.dump(ast.parse(source)) != ast.dump(ast.parse(mutant))",
@@ -77634,7 +77634,7 @@
         [
           "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
           "i2/tests/entry/test_budget.py:359",
-          "{'fro[23 chars]r': '61481ddaa15bfe58c3642071d3dbfe3e5e06dc65a[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+          "{'fro[23 chars]r': '2d5e9cab0621c79ce333d60ee1e4db695552b021f[83 chars]4064} != {'fro[23 chars]r': '643fd126cfd89d23754c64d9adaa0a5a1aa956202[83 chars]4064}"
         ]
       ],
       "owner": "W8"
@@ -77733,7 +77733,7 @@
         [
           "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
           "i2/tests/entry/test_budget.py:359",
-          "{'fro[23 chars]r': '00000000000000000000000000000000000000000[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+          "{'fro[23 chars]r': '00000000000000000000000000000000000000000[83 chars]4064} != {'fro[23 chars]r': '643fd126cfd89d23754c64d9adaa0a5a1aa956202[83 chars]4064}"
         ]
       ],
       "owner": "W8"
@@ -78926,7 +78926,7 @@
         [
           "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
           "i2/tests/entry/test_budget.py:929",
-          "{'relay': {'media_B': 1281359872, 'native_B': 4096, 'over': Fal[255 chars]lse}} != {'relay': {'media_B': 640679936, 'native_B': 4096, 'over': Fals[254 chars]lse}}"
+          "{'relay': {'media_B': 1960837120, 'native_B': 4096, 'over': Fal[255 chars]lse}} != {'relay': {'media_B': 980418560, 'native_B': 4096, 'over': Fals[254 chars]lse}}"
         ]
       ],
       "owner": "W8"
@@ -178345,7 +178345,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "0933a8e0cfca7e4e132fe976a37d6a5d9b6a294e75467d0da1a42dac290f02b7",
+  "inventory_sha256": "c9ddaa1e90ebdab4b6e009b23a344d82be5a24486cecf8d7d1dbe35e5c91a247",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -178403,7 +178403,7 @@
     "i2/entry/supervisor.py": "a83cd003f68b7b6fa476ed76057d5bc3bfae6d6aca9bd680190e3029986a5ef3",
     "i2/entry/timeline.py": "d4ac35d4f26e445d4cd1baef363a18793ac50d263a1eb9ceed28680096204179",
     "i2/entry/witnesses.py": "006f16358aab8a838a5261c352fb3436ea2c601b3a08fffa44351a7452f00b21",
-    "i2/hook_merge.py": "daf6d443159dfce04842008d6d71b974b7e856240074ba9676fb1069620c7a5e",
+    "i2/hook_merge.py": "24920738bedee2f43f107b33e2f1246e7a89ba01d7686ae69932a78b5e9a10b4",
     "i2/integration.py": "cb8f9835b4260884f9ba3104577c30fe051df04cc04825beaf21cf2a7ded34ae",
     "i2/link/capture.py": "832ef012261b1a50de9516dcd4849b1512360ec92cb77850eed7231d72e5b975",
     "i2/link/media.py": "8ed17c097573cde3df6f07e116e8b8a39a79bc05fdc283dedbe86f98191f21ac",
@@ -180298,6 +180298,114 @@
         "owner": "W8"
       },
       "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8bp_extend_charge": {
+      "original": {
+        "id": "w8bp_extend_charge",
+        "path": "i2/entry/release.py",
+        "before": "                storage.extend_native(role, x[\"media_B\"])\n",
+        "after": "",
+        "assertion": "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "write .extend without the W4 charge",
+        "line": 303,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+          "input_or_action": "write .extend without the W4 charge",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+            "i2/tests/entry/test_budget.py:359",
+            "{'fro[23 chars]r': '61481ddaa15bfe58c3642071d3dbfe3e5e06dc65a[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
+    },
+    "w8bp_extend_ledger": {
+      "original": {
+        "id": "w8bp_extend_ledger",
+        "path": "i2/entry/release.py",
+        "before": "ledger=storage.inventory.hexdigest(), role=role,",
+        "after": "ledger=\"0\"*64, role=role,",
+        "assertion": "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "name no W4 ledger state after the charge",
+        "line": 304,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+          "input_or_action": "name no W4 ledger state after the charge",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
+            "i2/tests/entry/test_budget.py:359",
+            "{'fro[23 chars]r': '00000000000000000000000000000000000000000[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
+    },
+    "w8bp_runner_usage": {
+      "original": {
+        "id": "w8bp_runner_usage",
+        "path": "i2/entry/runner.py",
+        "before": "usage = readiness.native_usage(directory)",
+        "after": "usage = dict(roles={r: dict(x, media_B=2*x[\"media_B\"]) for r, x in readiness.native_usage(directory)[\"roles\"].items()}, over=False)",
+        "assertion": "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "record a storage check not read from the attempt",
+        "line": 170,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
+          "input_or_action": "record a storage check not read from the attempt",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "series",
+          "dependents": [
+            "series"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
+            "i2/tests/entry/test_budget.py:929",
+            "{'relay': {'media_B': 1281359872, 'native_B': 4096, 'over': Fal[255 chars]lse}} != {'relay': {'media_B': 640679936, 'native_B': 4096, 'over': Fals[254 chars]lse}}"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
     },
     "w8bp_media_avail": {
       "original": {

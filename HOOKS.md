@@ -1914,7 +1914,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_cyclic` | W5 | i2/replay/choice.py:27 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_arms` |
 | `w5_deadline` | W5 | i2/replay/evidence.py:371 | endpoint_availability | `i2.tests.replay.test_evidence.Evidence.test_receiver` |
 | `w5_decision` | W5 | i2/replay/timing.py:185 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_trigger` |
-| `w5_deferred` | W5 | i2/hook_merge.py:390 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_deferred` | W5 | i2/hook_merge.py:402 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_delays` | W5 | i2/replay/timing.py:328 | endpoint_availability | `i2.tests.replay.test_join.Joined.test_dispatch` |
 | `w5_delivery` | W5 | i2/replay/timing.py:113 | treatment_validity | `i2.tests.replay.test_join.Joined.test_history` |
 | `w5_dependencies` | W5 | i2/validity/__init__.py:176 | engineering_acceptance | `i2.tests.replay.test_validity.Validity.test_dependencies` |
@@ -1924,7 +1924,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_dispatch` | W5 | i2/replay/work.py:10 | treatment_validity | `i2.tests.replay.test_evidence.Evidence.test_reentry` |
 | `w5_disposal` | W5 | i2/replay/meter.py:357 | treatment_validity | `i2.tests.replay.test_meter.Meter.test_cut` |
 | `w5_duplicate` | W5 | i2/replay/work.py:10 | treatment_validity | `i2.tests.replay.test_evidence.Evidence.test_reentry` |
-| `w5_duplicate_edit` | W5 | i2/hook_merge.py:360 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_duplicate_edit` | W5 | i2/hook_merge.py:372 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_early` | W5 | i2/replay/link.py:75 | treatment_validity | `i2.tests.replay.test_meter.Meter.test_link` |
 | `w5_edge` | W5 | i2/replay/link.py:36 | treatment_validity | `i2.tests.replay.test_meter.Meter.test_link` |
 | `w5_effective` | W5 | i2/replay/sub.py:274 | endpoint_availability | `i2.tests.replay.test_join.Joined.test_add` |
@@ -1951,7 +1951,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_gate_input` | W5 | i2/replay/work.py:166 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_gates` |
 | `w5_grid` | W5 | i2/replay/meter.py:116 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_m6` |
 | `w5_halo` | W5 | i2/replay/choice.py:65 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_arms` |
-| `w5_historical` | W5 | i2/hook_merge.py:394 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_historical` | W5 | i2/hook_merge.py:406 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_history` | W5 | i2/replay/choice.py:106 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_ties` |
 | `w5_history_chain` | W5 | i2/replay/timing.py:125 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_commit` |
 | `w5_hold` | W5 | i2/replay/choice.py:128 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_hold` |
@@ -1974,13 +1974,13 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_leak` | W5 | i2/replay/work.py:43 | safety_stop | `i2.tests.replay.test_evidence.Evidence.test_charge` |
 | `w5_link` | W5 | i2/replay/__init__.py:245 | treatment_validity | `i2.tests.replay.test_evidence.Evidence.test_pressure_absent` |
 | `w5_local` | W5 | i2/replay/choice.py:126 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_endpoints` |
-| `w5_locate` | W5 | i2/hook_merge.py:381 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_registry` |
+| `w5_locate` | W5 | i2/hook_merge.py:393 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_registry` |
 | `w5_lock` | W5 | i2/replay/work.py:347 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_gates` |
 | `w5_lost_object` | W5 | i2/replay/evidence.py:239 | endpoint_availability | `i2.tests.replay.test_evidence.Evidence.test_lost_object` |
 | `w5_m6_bitmap` | W5 | i2/replay/__init__.py:199 | engineering_acceptance | `i2.tests.replay.test_findings.Findings.test_cut_inventory` |
 | `w5_manifest` | W5 | i2/replay/evidence.py:46 | treatment_validity | `i2.tests.replay.test_evidence.Evidence.test_journal` |
 | `w5_missing` | W5 | i2/replay/__init__.py:188 | endpoint_availability | `i2.tests.replay.test_evidence.Evidence.test_empty` |
-| `w5_named_test` | W5 | i2/hook_merge.py:376 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_named_test` | W5 | i2/hook_merge.py:388 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_observation` | W5 | i2/replay/evidence.py:145 | endpoint_availability | `i2.tests.replay.test_validity.Validity.test_observation_scope` |
 | `w5_obstruction` | W5 | i2/replay/work.py:19 | endpoint_availability | `i2.tests.replay.test_choices.Choices.test_shadow` |
 | `w5_open` | W5 | i2/replay/work.py:266 | treatment_validity | `i2.tests.replay.test_join.Joined.test_physical` |
@@ -1995,7 +1995,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_permission` | W5 | i2/replay/work.py:373 | treatment_validity | `i2.tests.replay.test_join.Joined.test_physical` |
 | `w5_prefix` | W5 | i2/replay/work.py:275 | treatment_validity | `i2.tests.replay.test_join.Joined.test_physical` |
 | `w5_pressure` | W5 | i2/replay/meter.py:123 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_m6` |
-| `w5_prior` | W5 | i2/hook_merge.py:427 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_prior` | W5 | i2/hook_merge.py:439 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_proof` | W5 | i2/replay/__init__.py:74 | endpoint_availability | `i2.tests.replay.test_evidence.Evidence.test_empty` |
 | `w5_propagation` | W5 | i2/replay/timing.py:301 | treatment_validity | `i2.tests.replay.test_join.Joined.test_dispatch` |
 | `w5_proxy` | W5 | i2/replay/meter.py:122 | engineering_acceptance | `i2.tests.replay.test_meter.Meter.test_m6` |
@@ -2006,7 +2006,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_recommend` | W5 | i2/replay/__init__.py:59 | treatment_validity | `i2.tests.replay.test_evidence.Evidence.test_empty` |
 | `w5_recovery` | W5 | i2/replay/choice.py:186 | endpoint_availability | `i2.tests.replay.test_choices.Choices.test_ties` |
 | `w5_refresh_age` | W5 | i2/replay/choice.py:156 | treatment_validity | `i2.tests.replay.test_choices.Choices.test_hold` |
-| `w5_register` | W5 | i2/hook_merge.py:413 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_registry` |
+| `w5_register` | W5 | i2/hook_merge.py:425 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_registry` |
 | `w5_registration` | W5 | i2/replay/timing.py:235 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_anchor_registration` |
 | `w5_relay_suffix` | W5 | i2/replay/timing.py:165 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_commit` |
 | `w5_repeat` | W5 | i2/validity/__init__.py:355 | engineering_acceptance | `i2.tests.replay.test_validity.Validity.test_setup` |
@@ -2035,7 +2035,7 @@ Run `python -B -m i2.hook_merge --check` after preparing the pinned dependency. 
 | `w5_suppressed` | W5 | i2/replay/__init__.py:113 | treatment_validity | `i2.tests.replay.test_join.Joined.test_exercises` |
 | `w5_switch_chain` | W5 | i2/replay/sub.py:173 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_switch` |
 | `w5_switch_taint` | W5 | i2/replay/sub.py:323 | treatment_validity | `i2.tests.replay.test_findings.Findings.test_versions` |
-| `w5_syntax` | W5 | i2/hook_merge.py:365 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
+| `w5_syntax` | W5 | i2/hook_merge.py:377 | engineering_acceptance | `i2.tests.replay.test_merge.Merge.test_integrity` |
 | `w5_tail` | W5 | i2/replay/work.py:281 | treatment_validity | `i2.tests.replay.test_join.Joined.test_physical` |
 | `w5_tail_span` | W5 | i2/replay/meter.py:273 | treatment_validity | `i2.tests.replay.test_meter.Meter.test_cut` |
 | `w5_terminal` | W5 | i2/replay/evidence.py:324 | endpoint_availability | `i2.tests.replay.test_evidence.Evidence.test_receiver` |

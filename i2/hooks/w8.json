@@ -10804,7 +10804,7 @@
     [
      "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
      "i2/tests/entry/test_budget.py:359",
-     "{'fro[23 chars]r': '61481ddaa15bfe58c3642071d3dbfe3e5e06dc65a[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+     "{'fro[23 chars]r': '2d5e9cab0621c79ce333d60ee1e4db695552b021f[83 chars]4064} != {'fro[23 chars]r': '643fd126cfd89d23754c64d9adaa0a5a1aa956202[83 chars]4064}"
     ]
    ]
   },
@@ -10836,7 +10836,7 @@
     [
      "i2.tests.entry.test_budget.Extension.test_charged_written_acknowledged",
      "i2/tests/entry/test_budget.py:359",
-     "{'fro[23 chars]r': '00000000000000000000000000000000000000000[83 chars]6992} != {'fro[23 chars]r': 'f295e581f397ac3ba91d7423f60ae4d688badd24c[83 chars]6992}"
+     "{'fro[23 chars]r': '00000000000000000000000000000000000000000[83 chars]4064} != {'fro[23 chars]r': '643fd126cfd89d23754c64d9adaa0a5a1aa956202[83 chars]4064}"
     ]
    ]
   },
@@ -12259,7 +12259,7 @@
     [
      "i2.tests.entry.test_budget.RowStorage.test_row_nine_records_usage",
      "i2/tests/entry/test_budget.py:929",
-     "{'relay': {'media_B': 1281359872, 'native_B': 4096, 'over': Fal[255 chars]lse}} != {'relay': {'media_B': 640679936, 'native_B': 4096, 'over': Fals[254 chars]lse}}"
+     "{'relay': {'media_B': 1960837120, 'native_B': 4096, 'over': Fal[255 chars]lse}} != {'relay': {'media_B': 980418560, 'native_B': 4096, 'over': Fals[254 chars]lse}}"
     ]
    ]
   },

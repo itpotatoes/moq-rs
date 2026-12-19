@@ -77,6 +77,9 @@ S3_ORIGINS = {
     "w8_bound_framing": "0b97785",
     "w8_planned_census": "0b97785",
     "w8_planned_monitor": "0b97785",
+    "w8bp_extend_charge": "0b97785",
+    "w8bp_extend_ledger": "0b97785",
+    "w8bp_runner_usage": "0b97785",
     "w8bp_media_avail": "0b97785",
     "w8bp_media_share": "0b97785",
     "w8bp_reserved_media": "0b97785",
@@ -119,6 +122,15 @@ MIGRATIONS = {
     "w8_planned_monitor": (
         "578f08204adc71445f06a2d89afaec06c2d545560e09b123e59814d483782e81",
         "8bf06db1404aa18fe6b141870ca0f36e1781c7acefdf1da58630afc0817b86cb", "KILLED_NEWPIN"),
+    "w8bp_extend_charge": (
+        "980b0e7d71c02bb81c7ac59bec6450de19f0c5a9613fda3913d834d0591d240d",
+        "702559a53010359d93e91ca2c27dec9569ffdead3cd7484ae3ed3dded50ef552", "FAILED_ELSEWHERE"),
+    "w8bp_extend_ledger": (
+        "9a0103735666ef4d9e8c6c0c916aa02d06d499528349b5e0929b321a173be297",
+        "1eb1fa43a66521ecbb3e711027a445595d35007d4b56bad1f4e2910753072fdd", "FAILED_ELSEWHERE"),
+    "w8bp_runner_usage": (
+        "c11bd9d45be9eb27120c38c1acaf05803ddf459a8ea2561c0886e60ee51a4882",
+        "1912ad871ae4e55058720a0a6cd4b0201aa6f85d60d30942ce0dff82c8832ffe", "FAILED_ELSEWHERE"),
     "w8bp_media_avail": (
         "358a9aa22dd53a92f465165eab6c5b81ac7c437b6f5d34814e081cc5b4ed0efa",
         "5f62d5122cec1f6fe58511ab28554eeb09dbe2b53d401d171a0122f8f82aea0f", "FAILED_ELSEWHERE"),
