@@ -785,7 +785,7 @@ mod i2_glue {
                 if name=="relay"{descriptor.tls=301;}
                 descriptor.barrier_fd=Some(socket.into_raw_fd());
                 let mut p=json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":name,
-                    "kind":"lifecycle-B.v1","t0_us":T0,"pictures":30,"policy":"FILTER-L1","phase":10,
+                    "limits":{"control_tasks":1024},"kind":"lifecycle-B.v1","t0_us":T0,"pictures":30,"policy":"FILTER-L1","phase":10,
                     "ports":{"relay":47800,"shared":47801,"v0":47802,"v1":47803,"v2":47804},
                     "rows":vec![[[101,7];16];15],"transport":{"max_request_id":100}});
                 if name=="relay"{p["peers"]=json!({"127.0.0.1:47801":"shared","127.0.0.1:47802":"v0",
@@ -794,8 +794,21 @@ mod i2_glue {
                 w.finish(false).unwrap();
             }
         }
+        #[test]
+        fn projected_control_limit(){
+            for value in [None,Some(json!(256)),Some(json!(1023)),Some(json!(1025)),
+                          Some(json!(true)),Some(json!("1024")),Some(json!(1024.0))] {
+                let dir=fresh();
+                reserve(&dir);
+                let mut doc=config(json!({"127.0.0.1:47802":"v0"}));
+                doc["limits"]=value.map_or(json!({}),|v|json!({"control_tasks":v}));
+                let err=Wired::bind(&desc("relay","pressure.v1"),doc,&dir).err();
+                assert_eq!(err.map(|e|e.to_string()).as_deref(),Some("I2 control task limit"));
+                assert!(untouched(&dir));
+            }
+        }
         fn config(peers:Value)->Value{json!({"schema":"mv.i2.1","clock":"CLOCK_MONOTONIC","run":RUN,"role":"relay","kind":"pressure.v1",
-            "t0_us":T0,"pictures":120,"ports":{"relay":0},"transport":{"max_request_id":100},"profile":"I1-pressure","peers":peers})}
+            "limits":{"control_tasks":1024},"t0_us":T0,"pictures":120,"ports":{"relay":0},"transport":{"max_request_id":100},"profile":"I1-pressure","peers":peers})}
         fn reserve(d:&Path){fs::write(d.join("relay.reserved"),br#"{"role":"relay","run":"00000000000000c1","budget_B":2097152}"#).unwrap();}
         fn untouched(d:&Path)->bool{
             std::thread::sleep(Duration::from_millis(150));

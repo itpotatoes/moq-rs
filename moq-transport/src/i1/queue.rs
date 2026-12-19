@@ -165,13 +165,35 @@ mod tests {
     }
 
     #[test]
+    fn control_frames(){
+        for uni in [false,true] {
+            for count in [256,257,1023,1024,16383,16384] {
+                let mut row=json!([2097152,u64::MAX,"sub_task","shared",{
+                    "action":"free","connection":3,"count":count,"id":u64::MAX,
+                    "peer":65535,"session":u64::MAX,"uni":uni}]);
+                let free=frame(&row).unwrap();
+                assert_eq!(free.len(),38);
+                assert_eq!(restore(&free,"shared").unwrap(),encode(&row));
+                assert!(encode(&row).len()<=180);
+                row[4]["action"]=json!("birth");
+                row[4]["work"]=json!("x".repeat(20));
+                let birth=frame(&row).unwrap();
+                assert_eq!(birth.len(),59);
+                assert_eq!(restore(&birth,"shared").unwrap(),encode(&row));
+                row[4]["extra"]=json!(1);
+                assert!(frame(&row).is_none());
+            }
+        }
+    }
+
+    #[test]
     fn combined_shutdown(){
         // All release waves are simultaneous. Include both media and
         // terminal batches, with no consumer progress and full-width slack.
         let (tx,_rx)=mpsc::sync_channel(QUEUE+1);
         let mut state=State::<1792>{budget:935<<20,..Default::default()}; // RECORD 22 concurrent relay share
         for (id,n) in [(0,4*5462),(1,4*1350),(2,4*5462),(3,11816),(4,3360),
-                (5,4*(16384+256)),(7,3*11816),(8,3*11817),(10,3*13076),
+                (5,4*(16384+1024)),(7,3*11816),(8,3*11817),(10,3*13076),
                 (14,3*11817),(16,3*11817),(17,11816),(15,3*13076),
                 (18,13080),(19,13080),(20,13080),(21,136),(22,136),(23,136),(24,136),
                 (27,3*(11816+160)),(29,13080),(32,160)]{
@@ -190,13 +212,13 @@ mod tests {
             state.put(&tx,"relay",2097152,large.clone());
         }
         println!("relay rows={} canonical={} queue={} slots={}",state.n,state.encoded,state.bytes,state.high);
-        assert_eq!(state.n,455777);
+        assert_eq!(state.n,458849);
         assert!(state.loss.is_none(),"bounded wave lost");
-        assert_eq!(state.bytes,57761771,"bounded byte census");
-        assert_eq!(QUEUE-state.high,534,"bounded margin");
+        assert_eq!(state.bytes,57878507,"bounded byte census");
+        assert_eq!(QUEUE-state.high,469,"bounded margin");
         // No drain credit. A full carry-in slot costs the same whether
         // placed before or after this byte-packed wave.
-        for _ in 0..534 {state.put(&tx,"relay",2097152,large.clone());}
+        for _ in 0..469 {state.put(&tx,"relay",2097152,large.clone());}
         assert!(state.loss.is_none(),"bounded carry-in");
         assert_eq!(state.high,QUEUE);
         state.put(&tx,"relay",2097152,large);

@@ -170,7 +170,7 @@ async fn supervisor_lifetime(){
         let (a,b)=tokio::join!(remote.establish(c),server.establish(s));
         let _client=a.unwrap();
         let (session,_p,_r)=b.unwrap();
-        let owners=(0..if partial{255}else{249}).map(|_|server.task_permit("owner").unwrap()).collect::<Vec<_>>();
+        let owners=(0..if partial{1023}else{1017}).map(|_|server.task_permit("owner").unwrap()).collect::<Vec<_>>();
         if partial {
             assert!(matches!(session.run().await,Err(SessionError::TooManyRequests)));
             assert!(rows(&log,"io_start").is_empty(),"no child on failed reservation");

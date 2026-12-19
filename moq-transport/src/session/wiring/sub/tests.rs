@@ -293,7 +293,7 @@ async fn maximum_churn(){
     let retiring=join.spawn(std::future::pending::<()>());
     retiring.abort();
     while !done.is_finished() || !retiring.is_finished(){tokio::task::yield_now().await;}
-    let mut control=(0..256).map(|_|l.task_permit("joining").unwrap()).collect::<Vec<_>>();
+    let mut control=(0..1024).map(|_|l.task_permit("joining").unwrap()).collect::<Vec<_>>();
     let outgoing=(0..16384).map(|_|l.permit("writer",true).unwrap()).collect::<Vec<_>>();
     let incoming=(0..16384).map(|i|{
         let id=i as u64*4+3;
@@ -347,7 +347,7 @@ async fn maximum_churn(){
         assert!(l.task_permit("after_join").is_ok());
     }
     drop((control,outgoing,incoming));
-    assert_eq!(rows(&log,"sub_task").len(),2*(16384+256+2));
+    assert_eq!(rows(&log,"sub_task").len(),2*(16384+1024+2));
     assert_eq!(rows(&log,"rx_end").len(),16384);
     assert_eq!(rows(&peer_log,"sub_install").len(),3360);
     assert_eq!(rows(&peer_log,"sub_fence").len(),3360);
@@ -521,7 +521,7 @@ async fn wire_session(){
 fn identity_and_task_limits(){
     time(T);
     let (l,_,_,_)=client();
-    let mut leases=(0..256).map(|_|l.task_permit("joining").unwrap()).collect::<Vec<_>>();
+    let mut leases=(0..1024).map(|_|l.task_permit("joining").unwrap()).collect::<Vec<_>>();
     assert!(l.task_permit("overflow").is_err());
     leases.pop();
     assert!(l.task_permit("after_join").is_ok());
@@ -1009,4 +1009,41 @@ fn preprefix_candidate(){
         let err=SessionError::Serve(serve::ServeError::Closed(code));
         assert_eq!(l.pending_v1_reset(7,&err),expected,"pre-prefix cancellation scope");
     }
+}
+
+#[test]
+fn endpoint_control_pools(){
+    let make=|relay|Observer::new(5,||T,Arc::new(|_|{}))
+        .link(relay,None,"127.0.0.1:9000".parse().unwrap(),D).unwrap();
+    let plain=make(false);
+    let held=(0..256usize).map(|_|plain.task_permit("owner").unwrap()).collect::<Vec<_>>();
+    assert!(matches!(plain.task_permit("over"),Err(SessionError::TooManyRequests)));
+    assert_eq!(plain.tasks.lock().unwrap().serial,256);
+    drop(held);
+
+    let a=make(true);
+    let b=make(false);
+    let other=a.observer.link(true,Some(1),"127.0.0.1:9001".parse().unwrap(),D).unwrap();
+    let mut all=Vec::new();
+    for link in [&a,&b,&other]{
+        link.configure_i2(Profile::Persistent).unwrap();
+        all.extend((1..1024).map(|_|link.task_permit("owner").unwrap()));
+        let start=std::sync::Barrier::new(2);
+        let winners=std::thread::scope(|scope|{
+            let race=|work|{start.wait();link.task_permit(work)};
+            let visual=scope.spawn(move ||race("visual"));
+            let monitor=race("monitor");
+            [visual.join().unwrap(),monitor]
+        });
+        assert_eq!(winners.iter().filter(|r|matches!(r,Err(SessionError::TooManyRequests))).count(),1);
+        all.extend(winners.into_iter().flatten());
+        assert_eq!(link.tasks.lock().unwrap().serial,1024);
+    }
+    for link in [&a,&b,&other]{
+        assert!(matches!(link.task_permit("competing"),Err(SessionError::TooManyRequests)));
+        assert_eq!(link.tasks.lock().unwrap().control,1024);
+    }
+    drop(all);
+    assert_eq!(a.tasks.lock().unwrap().control,0);
+    assert_eq!(a.task_permit("reuse").unwrap().id,1025);
 }

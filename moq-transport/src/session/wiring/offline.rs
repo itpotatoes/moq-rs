@@ -38,3 +38,35 @@ pub(super) async fn read<T>(link:&Link,id:u64,read:impl std::future::Future<Outp
         read.as_mut().poll(cx)
     }).await
 }
+
+// Synthetic transport boundary for the role upload test. Feed the same
+// stamped object and completion map used after a native stream read.
+use crate::serve::{ObjectStamp, SubgroupObjectWriter, SubgroupsWriter, Track};
+use std::sync::Arc;
+
+impl Link {
+    pub fn offline_track(&self, alias:u64, track:&Arc<Track>) {
+        self.bind(alias,track,true,false).unwrap();
+    }
+    pub fn offline_visual(&self, groups:&mut SubgroupsWriter, tier:u8, raw:u64, size:usize)
+        -> SubgroupObjectWriter {
+        let mut group=groups.append(1).unwrap();
+        self.lookup(2*tier as u64+1,raw,&groups.info,group.group_id).unwrap();
+        self.reserve_visual((group.group_id as usize,tier),size).unwrap();
+        let stamp=ObjectStamp{origin_us:self.now(),wire:Some((raw,0))};
+        group.create_stamped(size,None,tokio::time::Instant::now(),Some(stamp)).unwrap()
+    }
+    pub fn offline_settle(&self, tier:u8, raw:u64, complete:bool) {
+        if complete { self.complete(raw,0,self.now()); }
+        let mut rx=self.rx.lock().unwrap();
+        rx.get_mut(&(2*tier as u64+1)).unwrap().life.settle(raw).unwrap();
+    }
+    pub fn offline_close(&self, tier:u8) {
+        let mut rx=self.rx.lock().unwrap();
+        let life=&mut rx.get_mut(&(2*tier as u64+1)).unwrap().life;
+        life.end(life.ids.len() as u64,0).unwrap();
+        life.close(false).unwrap();
+        life.join().unwrap();
+        life.retire().unwrap();
+    }
+}

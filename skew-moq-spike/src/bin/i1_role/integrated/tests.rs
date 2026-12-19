@@ -781,3 +781,6 @@ async fn missing_native_close_fails()->Result<()>{
     }
     Ok(())
 }
+
+#[cfg(all(debug_assertions,feature="i2-offline"))]
+mod live5;
