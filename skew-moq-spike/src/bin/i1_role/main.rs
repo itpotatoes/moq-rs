@@ -497,6 +497,8 @@ mod i2_glue {
         pub fn bind(d:&Descriptor,mut config:Value,dir:&Path)->Result<Self>{
             let name=["shared","relay","v0","v1","v2"].into_iter().find(|r|*r==d.role).context("role")?;
             ensure!(config["kind"]==d.fixture && config["run"]==d.run && config["t0_us"]==d.t0,"projection context");
+            ensure!(config["limits"]["control_tasks"].as_u64()==Some(
+                moq_transport::session::wiring::sub::I2_CONTROL_TASKS as u64),"I2 control task limit");
             d.validate_barrier()?;
             // SAFETY: Python passes one owned connected endpoint to this role only.
             // The detached prepare gets a duplicate dropped before any writer starts.

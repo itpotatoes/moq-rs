@@ -232,6 +232,9 @@ impl Link {
     }
 }
 
+/// S3 control/track permits per local I2 session, held through join.
+pub const I2_CONTROL_TASKS: usize = 1024;
+
 #[derive(Default)]
 pub(super) struct Tasks {
     serial:u64,
@@ -253,7 +256,9 @@ impl Link {
     }
     pub(super) fn permit(self:&Arc<Self>,kind:&'static str,outgoing:bool)->Result<TaskPermit>{
         let mut t=self.tasks.lock().unwrap();
-        let (live,limit)=if outgoing{(&mut t.outgoing,16384)}else{(&mut t.control,256)};
+        let (live,limit)=if outgoing{(&mut t.outgoing,16384)}
+            else if self.i2.get().is_some(){(&mut t.control,I2_CONTROL_TASKS)}
+            else{(&mut t.control,256)};
         if *live>=limit{return Err(SessionError::TooManyRequests);}
         *live+=1;
         let count=*live;

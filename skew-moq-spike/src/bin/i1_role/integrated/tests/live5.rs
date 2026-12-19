@@ -149,7 +149,13 @@ async fn wave(limit:usize,deny:bool,at:u64,sub:bool)->Result<()>{
     assert_eq!(Arc::strong_count(&up),1,"unsettled upload child");
     drop(up);
     let high=j.watermark();
-    let seal=j.seal(clock(),json!({}),if deny{"failed"}else{"closed"})?;
+    let mut saved=Value::Null;
+    let result=j.seal_with(clock(),json!({}),if deny{"failed"}else{"closed"},|s|saved=s.clone());
+    let seal=if deny {
+        assert_eq!(result.unwrap_err().to_string(),"failed I2 seal");
+        assert_eq!(saved["status"],"failed");
+        saved
+    }else{result?};
     assert_eq!(seal["lost"],0);
     assert_eq!(seal["queued_B"],seal["drained_B"]);
     println!("peak={limit} denied={deny} at={at} held_before_release={d_inventory} watermark={high:?}");
