@@ -757,11 +757,11 @@
     {
       "id": "w3_tasks",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 199,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
-      "before": "(&mut t.control,256)",
-      "after": "(&mut t.control,257)",
+      "before": "I2_CONTROL_TASKS: usize = 1024",
+      "after": "I2_CONTROL_TASKS: usize = 1025",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::identity_and_task_limits",
       "reason": "hold control permit through join",
@@ -777,7 +777,9 @@
           "slot"
         ],
         "next_action": "hold_readiness"
-      }
+      },
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:525:5",
+      "failure_reason": "assertion failed: l.task_permit(\"overflow\").is_err()"
     },
     {
       "id": "w3_uni",
@@ -3380,6 +3382,87 @@
         ],
         "next_action": "hold_readiness"
       }
+    },
+    {
+      "id": "w3_s3_i1",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "(&mut t.control,256)",
+      "after": "(&mut t.control,I2_CONTROL_TASKS)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Raise the I1 limit as well",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Raise the I1 limit as well",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 261,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1020:5",
+      "failure_reason": "assertion failed: matches!(plain.task_permit(\"over\"),Err(SessionError::TooManyRequests))"
+    },
+    {
+      "id": "w3_s3_port",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "else if self.i2.get().is_some(){(&mut t.control",
+      "after": "else if self.dynamic().is_some(){(&mut t.control",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Apply the new limit only on dynamic SUB",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Apply the new limit only on dynamic SUB",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 260,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1031:63",
+      "failure_reason": "called `Result::unwrap()` on an `Err` value: TooManyRequests"
+    },
+    {
+      "id": "w3_s3_serial",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "if *live>=limit{return Err(SessionError::TooManyRequests);}",
+      "after": "if *live>=limit{if self.i2.get().is_some(){t.serial+=1;}return Err(SessionError::TooManyRequests);}",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Allocate a serial for an unsuccessful permit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Allocate a serial for an unsuccessful permit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 262,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1042:9",
+      "failure_reason": "assertion `left == right` failed"
     }
   ]
 }

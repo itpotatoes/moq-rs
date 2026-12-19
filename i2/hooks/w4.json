@@ -2155,7 +2155,7 @@
     {
       "id": "w4_storage_task",
       "path": "i2/capture/storage.py",
-      "line": 427,
+      "line": 450,
       "matches": 1,
       "occurrence": 0,
       "before": "occupancy[k] <= cap",
@@ -6503,6 +6503,281 @@
         ],
         "next_action": "hold_readiness"
       }
+    },
+    {
+      "id": "w4_s3_audit",
+      "path": "i2/capture/integrate.py",
+      "before": "16384 if category else control_limit",
+      "after": "16384 if category else control_limit+1",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Accept one extra control even on a balanced native trace",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+        "input_or_action": "Accept one extra control even on a balanced native trace",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 1244
+    },
+    {
+      "id": "w4_s3_carry",
+      "path": "i2/capture/control_peak.py",
+      "before": "carry=self.controls",
+      "after": "carry=0",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Discard cross-window live tasks",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Discard cross-window live tasks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 61
+    },
+    {
+      "id": "w4_s3_count",
+      "path": "i2/capture/control_peak.py",
+      "before": "integer(x[\"count\"]) == self.controls <= LIMIT",
+      "after": "self.controls <= LIMIT",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore reported post-count",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+        "input_or_action": "Ignore reported post-count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 92
+    },
+    {
+      "id": "w4_s3_dwell",
+      "path": "i2/capture/control_peak.py",
+      "before": "stop-self.last",
+      "after": "stop-stop",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Drop time spent over a threshold",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Drop time spent over a threshold",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 56
+    },
+    {
+      "id": "w4_s3_frees",
+      "path": "i2/capture/burst.py",
+      "before": "sessions*(16384+c.Definitions().tasks_per_session)",
+      "after": "sessions*(16384+256)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Omit the additional I2 release wave",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "input_or_action": "Omit the additional I2 release wave",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 84
+    },
+    {
+      "id": "w4_s3_owner",
+      "path": "i2/capture/control_peak.py",
+      "before": "(\"cancelled\", \"timeout\", \"failed\", \"panic\", \"active\", \"leases\")",
+      "after": "(\"cancelled\", \"failed\", \"panic\", \"active\", \"leases\")",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore a timed-out owner",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+        "input_or_action": "Ignore a timed-out owner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 186
+    },
+    {
+      "id": "w4_s3_peak",
+      "path": "i2/capture/control_peak.py",
+      "before": "self.controls > self.peak",
+      "after": "self.controls < self.peak",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Understate a later peak",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Understate a later peak",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 95
+    },
+    {
+      "id": "w4_s3_pool",
+      "path": "i2/capture/storage.py",
+      "before": "control=(c.Definitions().tasks_per_session, None)",
+      "after": "control=(1025, None)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_capture.Capture.test_churn",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Relax only the typed charge audit by one permit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_churn",
+        "input_or_action": "Relax only the typed charge audit by one permit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 413
+    },
+    {
+      "id": "w4_s3_seal",
+      "path": "i2/capture/control_peak.py",
+      "before": "seal[\"status\"] == \"closed\" and joined",
+      "after": "joined",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Accept an abnormal seal as a complete run",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+        "input_or_action": "Accept an abnormal seal as a complete run",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 192
+    },
+    {
+      "id": "w4_s3_serial",
+      "path": "i2/capture/control_peak.py",
+      "before": "ident == self.serial+1",
+      "after": "True",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore a swapped serial",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+        "input_or_action": "Ignore a swapped serial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 69
+    },
+    {
+      "id": "w4_s3_threshold",
+      "path": "i2/capture/control_peak.py",
+      "before": "self.peak[\"count\"] > 768",
+      "after": "self.peak[\"count\"] >= 768",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Count equality as over the engineering threshold",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Count equality as over the engineering threshold",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 151
     }
   ]
 }

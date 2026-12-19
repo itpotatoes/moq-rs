@@ -1282,7 +1282,7 @@
     [
       "i2.tests.plan.test_inputs.Pins.test_fixed",
       "i2/tests/plan/test_inputs.py:247",
-      "'7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1' != '0000000000000000000000000000000000000000000000000000000000000000'"
+      "'a1b48ffe06f5760c8b5245fc8e2e093438d07dbd1f6ff6e951c3985c95fd2bc4' != '0000000000000000000000000000000000000000000000000000000000000000'"
     ]
   ],
   "w1b_pins_exposure": [
@@ -1310,7 +1310,7 @@
     [
       "i2.tests.plan.test_inputs.Pins.test_fixed",
       "i2/tests/plan/test_inputs.py:247",
-      "'d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d' != '0000000000000000000000000000000000000000000000000000000000000000'"
+      "'97e6a141929732d8993d4ecf45f5686d7411b8dd0428c75dbcf91920ec5df5e3' != '0000000000000000000000000000000000000000000000000000000000000000'"
     ]
   ],
   "w1b_pins_verification": [
@@ -2493,7 +2493,7 @@
     [
       "i2.tests.capture.test_capture.Capture.test_churn",
       "i2/tests/capture/test_capture.py:792",
-      "\"resource capacity\" does not match \"charge inventory\""
+      "ValueError not raised"
     ]
   ],
   "w4_storage_trailer": [
@@ -7570,6 +7570,118 @@
       "i2.tests.analysis.test_cost.Costs.test_burst",
       "i2/tests/analysis/test_cost.py:35",
       "{'vis[26 chars]bases': 1, 'enhancements': 3, 'p95_B': 101, 'changed_tiles': 3} != {'vis[26 chars]bases': 1, 'enhancements': 3, 'changed_tiles': 3, 'p95_B': 13}"
+    ]
+  ],
+  "w1_s3_definition": [
+    [
+      "i2.tests.contract.test_contract.Contract.test_s3_limit",
+      "i2/tests/contract/test_contract.py:536",
+      "256 != 1024"
+    ]
+  ],
+  "w1b_s3_amendment": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "i2/tests/plan/test_inputs.py:270",
+      "'0000000000000000000000000000000000000000000000000000000000000000' != '11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790'"
+    ]
+  ],
+  "w1b_s3_definitions": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "i2/tests/plan/test_inputs.py:269",
+      "'0000000000000000000000000000000000000000000000000000000000000000' != 'f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e'"
+    ]
+  ],
+  "w1b_s3_master": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "i2/tests/plan/test_inputs.py:282",
+      "256 != 1024"
+    ]
+  ],
+  "w1b_s3_projection": [
+    [
+      "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "i2/tests/plan/test_inputs.py:287",
+      "256 != 1024"
+    ]
+  ],
+  "w4_s3_audit": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+      "i2/tests/capture/test_control_peak.py:178",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_s3_carry": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "i2/tests/capture/test_control_peak.py:130",
+      "Lists differ: [0, 0, 0, 0, 0, 0, 0] != [0, 44, 257, 257, 257, 257, 44]"
+    ]
+  ],
+  "w4_s3_count": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+      "i2/tests/capture/test_control_peak.py:146",
+      "'complete' != 'unknown'"
+    ]
+  ],
+  "w4_s3_dwell": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "i2/tests/capture/test_control_peak.py:129",
+      "{'256': 0, '512': 0, '768': 0} != {'256': 14000001, '512': 0, '768': 0}"
+    ]
+  ],
+  "w4_s3_frees": [
+    [
+      "i2.tests.integration.test_recorder.Recorder.test_bounds",
+      "i2/tests/integration/test_recorder.py:24",
+      "57761771 != 57878507"
+    ]
+  ],
+  "w4_s3_owner": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "i2/tests/capture/test_control_peak.py:238",
+      "'complete' != 'unknown'"
+    ]
+  ],
+  "w4_s3_peak": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "i2/tests/capture/test_control_peak.py:125",
+      "Tuples differ: (0, 0, 0) != (257, 0, 0)"
+    ]
+  ],
+  "w4_s3_pool": [
+    [
+      "i2.tests.capture.test_capture.Capture.test_churn",
+      "i2/tests/capture/test_capture.py:792",
+      "ValueError not raised"
+    ]
+  ],
+  "w4_s3_seal": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "i2/tests/capture/test_control_peak.py:239",
+      "'complete' != 'unknown'"
+    ]
+  ],
+  "w4_s3_serial": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+      "i2/tests/capture/test_control_peak.py:229",
+      "'complete' != 'unknown'"
+    ]
+  ],
+  "w4_s3_threshold": [
+    [
+      "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "i2/tests/capture/test_control_peak.py:126",
+      "True != False"
     ]
   ]
 }

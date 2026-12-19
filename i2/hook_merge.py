@@ -22,7 +22,7 @@ DEPENDENCY = {"check_class", "witness", "input_or_action", "direction", "viewer"
 HISTORICAL = "cc09a4c64b935305a8cfd6f62709649f51aae12911963c6d0e8876eda6ecc592"
 
 
-OWNED = "a366ef6018f935611cde228c4afe8e57348aeae0502548244d836addbdd36466"
+OWNED = "4f34466ff51eb274e7f9808f50a1d38bc20ecfa5ac3ea4eb26f46e30e7d97d61"
 
 
 # Only the complete pre-W8 inventory may make this one-way transition.
@@ -63,9 +63,83 @@ LEAD_ORIGINS = {
 MEDIA_BASE = "783149956eef558b22effa7747137065a6821895ba11f32571714d59b942cb77"
 MEDIA_ORIGINS = {"intfix_cap": "bf9a4d2"}
 
+# RECORD 63, control pool limit for I2. The last measurements of the
+# replaced rows precede this amendment and are preserved as history.
+S3_BASE = "d1fe80db9a1fae0cf2a74752c0da2b38aa44050352c13791980ee0293fdc73a2"
+S3_ORIGINS = {
+    "intfix2_fan_in": "bf9a4d2",
+    "intfix2_poll_totals": "bf9a4d2",
+    "intfix3_span_price": "bf9a4d2",
+    "w1b_pins_contract_digest": "bf9a4d2",
+    "w1b_pins_schema_digest": "bf9a4d2",
+    "w3_tasks": "feecb78",
+    "w4_storage_task": "0b97785",
+    "w8_bound_framing": "0b97785",
+    "w8_planned_census": "0b97785",
+    "w8_planned_monitor": "0b97785",
+    "w8bp_media_avail": "0b97785",
+    "w8bp_media_share": "0b97785",
+    "w8bp_reserved_media": "0b97785",
+    "w8bp_setup_census": "0b97785",
+    "w8bp_setup_horizon": "0b97785",
+    "w8bp_setup_samples": "0b97785",
+    "w8bp_work_reserved": "3592970"
+}
+
 # Old and new row fingerprints include occurrence, test and exact failure
 # sites. The first generation's measurements are from cb7e7a7.
 MIGRATIONS = {
+    "intfix2_fan_in": (
+        "cf7117c6716ad43a375ae977b76a107453f4fd99685d9ec369f8844c43614d1d",
+        "3e32b2884d8c0396c8de1fdbcf4632327a43bff07f34321fc283423a58b851f5", "KILLED_PINNED"),
+    "intfix2_poll_totals": (
+        "68b5a42192724cad9018fdc752375ef3bbcf6ac0141183096a8a5a2add097d57",
+        "f91af51fb41803d29ec5f1a92dd981df22ffb8ecde34e658550da8479e835fe6", "KILLED_PINNED"),
+    "intfix3_span_price": (
+        "ec02ad1f0f0b7a94008960c9df71dfda38182b997651776dfba2c92d7823f311",
+        "43450e567faab13ec9cea193d34fc7b106ccd205fc98359efb3777c300848c82", "KILLED_PINNED"),
+    "w1b_pins_contract_digest": (
+        "b87722a5a3dee1f3ecf979398cb681e53a74913bc732ff1071abc29c07a3e812",
+        "8d115248192c81a9b08edf135acfea473450b92e12f184732877a3d20b2fefd9", "KILLED_PINNED"),
+    "w1b_pins_schema_digest": (
+        "cc275ea58492c7954d4340e6fad07cf19c56c37264b160fa9a5f0024710211c3",
+        "7d0ef148d77d761fc5d0c810cc2dbd93bb7a2b844354a816156c2f6fbafec6c3", "KILLED_PINNED"),
+    "w3_tasks": (
+        "7f5fe43f251c51d8d65f332027ab3ae039a0a67e8f53a1ce29ad74b4b43817a8",
+        "ef049c21aba3698119d7a30ae5b28d324ea8ef375749ebe43471a642e0b1ddcd", "KILLED_NEWPIN"),
+    "w4_storage_task": (
+        "977ff4d750f43c55029748d5e45c97e5bdc6c4eb82c00b41a962e131d35384a3",
+        "2b7271dd583a1aa820c8705562fa32d7e4127f9b0ee855acfb10ca683004ab6a", "KILLED_PINNED"),
+    "w8_bound_framing": (
+        "66acda8cda8dc59b41bd49a475cb0cae382077ff54a51aa3360f66c2f7931800",
+        "5e20919770f4314a71b451df8cccab6d21ec9f0efae43195080ac4a8f229783c", "KILLED_NEWPIN"),
+    "w8_planned_census": (
+        "caef18fd862e847a320a41dfc6238956192b4d8857623c03a0b38bf73ba810ed",
+        "0953f6b217fdb403d2f76d45a389f6dae3308e3e4fdd44d30e0ab6a66c90c176", "KILLED_NEWPIN"),
+    "w8_planned_monitor": (
+        "578f08204adc71445f06a2d89afaec06c2d545560e09b123e59814d483782e81",
+        "8bf06db1404aa18fe6b141870ca0f36e1781c7acefdf1da58630afc0817b86cb", "KILLED_NEWPIN"),
+    "w8bp_media_avail": (
+        "358a9aa22dd53a92f465165eab6c5b81ac7c437b6f5d34814e081cc5b4ed0efa",
+        "5f62d5122cec1f6fe58511ab28554eeb09dbe2b53d401d171a0122f8f82aea0f", "FAILED_ELSEWHERE"),
+    "w8bp_media_share": (
+        "93ca86440e264417629d6e414d46e013793ff987dcd0e88af5910218f30b1f05",
+        "d851f7a78353cab0a7739a913a419f0d36f50deda735215ef648f549344f2913", "FAILED_ELSEWHERE"),
+    "w8bp_reserved_media": (
+        "63c626966fd033f93d424adc4fde529e52016a2280d36c3be681a13a3cfcfffa",
+        "bf7fa125711c0bc02a6d94ed43b4a1d22c8434a0176e39cd08b01b06f7a269c1", "FAILED_ELSEWHERE"),
+    "w8bp_setup_census": (
+        "68501d486e0884a433332a8b1b768d1d09d0c0ad7dae7d4360c7dcfd865bafcc",
+        "e4b26230397e2c2fda98c84ea23d2af95e532cdc19880840d12997f6865fa323", "KILLED_NEWPIN"),
+    "w8bp_setup_horizon": (
+        "caa99df78c595af597ef67d8480d1c8216a3ff6a814a9d632f723c83d645c047",
+        "fe8d92189499b4c8b183b6b11757f8c98ddeb7d516b254754ffc3eb3bca7acb7", "KILLED_NEWPIN"),
+    "w8bp_setup_samples": (
+        "70516284582a471177d37857c4198e7d36347f60f8923cea374d93bfb3c2a009",
+        "058623851f885ec119bc22a0b0bda2e3c1b8cd41489c6e612ee6f679718332d0", "KILLED_NEWPIN"),
+    "w8bp_work_reserved": (
+        "212ae972e1c560be785e3afdf34cf11ca993f5bdc4ad64aa294b0c3cec9d2883",
+        "d18508dafbf4890dc010743fdc80b62b5e719c6b274b91372f59f748b947698d", "KILLED_NEWPIN"),
     "int2a_caps": (
         "e724485597642536e2aba78c6fe9c075987640d23ff27684d6485dc56a170348",
         "710a47c9e5d9b215b99b4b09f3d920d24caade7722c042020d4875c0375fdf0b", "BUILD_FAIL"),
@@ -217,7 +291,9 @@ def migrate(data, old, prior):
     q11 = data.get("inventory_sha256") == Q11_BASE
     lead = q11 or data.get("inventory_sha256") == LEAD_BASE
     media = lead or data.get("inventory_sha256") == MEDIA_BASE
-    pre_media = MIGRATIONS.keys() - MEDIA_ORIGINS.keys()
+    s3 = data.get("inventory_sha256") == S3_BASE
+    pre_s3 = MIGRATIONS.keys() - S3_ORIGINS.keys()
+    pre_media = pre_s3 - MEDIA_ORIGINS.keys()
     if q11:
         require(history.keys() == pre_media - Q11_ORIGINS.keys() - LEAD_ORIGINS.keys(),
                 "Q11 migration history drift")
@@ -225,12 +301,17 @@ def migrate(data, old, prior):
         require(history.keys() == pre_media - LEAD_ORIGINS.keys(), "lead migration history drift")
     elif media:
         require(history.keys() == pre_media, "media migration history drift")
+    elif s3:
+        require(history.keys() == pre_s3, "S3 migration history drift")
+        require(fingerprint(old + list(prior.values()), data.get("deferred", [])) == S3_BASE,
+                "unreviewed S3 migration base")
     elif not first:
         require(history.keys() == MIGRATIONS.keys(), "migration history drift")
     for key, (before, after, measured) in MIGRATIONS.items():
-        entering = (media if key in MEDIA_ORIGINS else lead if key in LEAD_ORIGINS
+        entering = (s3 if key in S3_ORIGINS else media if key in MEDIA_ORIGINS else lead if key in LEAD_ORIGINS
                     else q11 if key in Q11_ORIGINS else first)
-        field = "measured_at_" + MEDIA_ORIGINS.get(key, LEAD_ORIGINS.get(key, Q11_ORIGINS.get(key, "cb7e7a7")))
+        origin = MEDIA_ORIGINS.get(key, LEAD_ORIGINS.get(key, Q11_ORIGINS.get(key, "cb7e7a7")))
+        field = "measured_at_" + S3_ORIGINS.get(key, origin)
         if entering:
             require(key in current, "missing migration input "+key)
             history[key] = {"original": current[key].copy(), field: measured}
@@ -246,7 +327,7 @@ def migrate(data, old, prior):
             require(key in current and fingerprint([current[key]], []) == after, "migration drift "+key)
     require(fingerprint(old, data.get("deferred", [])) == MIGRATED_HISTORICAL,
             "historical migration drift")
-    return first or media
+    return first or media or s3
 
 
 def test_method(root, assertion):

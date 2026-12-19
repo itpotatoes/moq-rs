@@ -11963,7 +11963,7 @@
     {
       "id": "int2a_closed",
       "path": "i2/capture/integrate.py",
-      "line": 1383,
+      "line": 1384,
       "matches": 1,
       "occurrence": 0,
       "before": "and closed[\"terminal\"] == monitor[\"terminal\"]",
@@ -12161,7 +12161,7 @@
     {
       "id": "int2a_handoff",
       "path": "i2/capture/integrate.py",
-      "line": 1318,
+      "line": 1319,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"priority\"] == priorities[sid][\"installed\"] and",
@@ -12220,7 +12220,7 @@
     {
       "id": "int2a_io_join",
       "path": "i2/capture/integrate.py",
-      "line": 1380,
+      "line": 1381,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(x[\"work\"] for x in records(\"io_join\"))",
@@ -12279,7 +12279,7 @@
     {
       "id": "int2a_lookup",
       "path": "i2/capture/integrate.py",
-      "line": 1409,
+      "line": 1410,
       "matches": 1,
       "occurrence": 0,
       "before": "and b.incarnation == x[\"inc\"]",
@@ -12614,7 +12614,7 @@
     {
       "id": "int2a_removal",
       "path": "i2/capture/integrate.py",
-      "line": 1332,
+      "line": 1333,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"opens\"] == values(\"open\", \"alias\")[x[\"id\"]]",
@@ -12805,7 +12805,7 @@
     {
       "id": "int2a_setup",
       "path": "i2/capture/integrate.py",
-      "line": 1374,
+      "line": 1375,
       "matches": 1,
       "occurrence": 0,
       "before": "x[\"stage\"], x[\"limit\"], x[\"priority\"]",
@@ -12871,7 +12871,7 @@
     {
       "id": "int2a_span",
       "path": "i2/capture/integrate.py",
-      "line": 1406,
+      "line": 1407,
       "matches": 1,
       "occurrence": 0,
       "before": "Counter(observed) == Counter(actual)",
@@ -12904,7 +12904,7 @@
     {
       "id": "int2a_sub_job",
       "path": "i2/capture/integrate.py",
-      "line": 1327,
+      "line": 1328,
       "matches": 1,
       "occurrence": 0,
       "before": "require((w.attempt_seq, w.logical.tier) ==",
@@ -12937,7 +12937,7 @@
     {
       "id": "int2a_terminal",
       "path": "i2/capture/integrate.py",
-      "line": 1399,
+      "line": 1400,
       "matches": 1,
       "occurrence": 0,
       "before": "ends[sid][\"cursor\"] == x[\"cursor\"]",
@@ -12996,7 +12996,7 @@
     {
       "id": "int2a_validator",
       "path": "i2/capture/integrate.py",
-      "line": 1387,
+      "line": 1388,
       "matches": 1,
       "occurrence": 0,
       "before": "expected == Counter(x[\"id\"] for x in records(\"drained\"))",
@@ -13029,7 +13029,7 @@
     {
       "id": "int2a_visible",
       "path": "i2/capture/integrate.py",
-      "line": 1414,
+      "line": 1415,
       "matches": 1,
       "occurrence": 0,
       "before": "(x[\"stream\"], x[\"object\"]) for x in records(\"visible\")",
@@ -13252,12 +13252,12 @@
       "occurrence": 0,
       "reason": "omit one simultaneous relay session",
       "matches": 1,
-      "line": 67,
+      "line": 68,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "50325769 != 57761771"
+          "50413321 != 57878507"
         ]
       ],
       "result": "pending_merge",
@@ -13318,7 +13318,7 @@
       "occurrence": 0,
       "reason": "drop one full propagation direction from the bounded burst",
       "matches": 1,
-      "line": 64,
+      "line": 65,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_role_envelopes",
@@ -13468,7 +13468,7 @@
       "occurrence": 0,
       "reason": "accept a missing monitor with balanced counts",
       "matches": 1,
-      "line": 1249,
+      "line": 1250,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_retiring_monitor",
@@ -13534,12 +13534,12 @@
       "occurrence": 0,
       "reason": "omit the poll terminal summaries",
       "matches": 1,
-      "line": 85,
+      "line": 86,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "51916799 != 57761771"
+          "52033535 != 57878507"
         ]
       ],
       "result": "pending_merge",
@@ -13630,7 +13630,7 @@
       "reason": "allow replacement before retiring controls join",
       "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:341:5",
       "failure_reason": "retiring controls still owned",
-      "line": 257,
+      "line": 262,
       "result": "pending_merge",
       "dependency": {
         "check_class": "engineering_acceptance",
@@ -13783,7 +13783,7 @@
       "occurrence": 0,
       "reason": "omit the visual child inventory",
       "matches": 1,
-      "line": 1293,
+      "line": 1294,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -13981,7 +13981,7 @@
       "occurrence": 0,
       "reason": "price an ordinary EOF as JSON instead of the native boolean frame",
       "matches": 1,
-      "line": 28,
+      "line": 29,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_terminal_pack",
@@ -14108,7 +14108,7 @@
       "occurrence": 0,
       "reason": "ignore absent subscription leases",
       "matches": 1,
-      "line": 1290,
+      "line": 1291,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14235,7 +14235,7 @@
       "occurrence": 0,
       "reason": "ignore permission timestamp changes",
       "matches": 1,
-      "line": 1275,
+      "line": 1276,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14395,12 +14395,12 @@
       "occurrence": 0,
       "reason": "leave input spans out of the worksheet",
       "matches": 1,
-      "line": 94,
+      "line": 95,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "56976971 != 57761771"
+          "57093707 != 57878507"
         ]
       ],
       "result": "pending_merge",
@@ -14461,7 +14461,7 @@
       "occurrence": 0,
       "reason": "drop all observer stops",
       "matches": 1,
-      "line": 1303,
+      "line": 1304,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_sub_integrity",
@@ -14879,7 +14879,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1263,
+      "line": 1264,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15077,7 +15077,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1243,
+      "line": 1244,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -15623,7 +15623,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1312,
+      "line": 1313,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15689,7 +15689,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1277,
+      "line": 1278,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -15811,7 +15811,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1272,
+      "line": 1273,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_native_corruption",
@@ -16070,7 +16070,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1260,
+      "line": 1261,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16192,7 +16192,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1270,
+      "line": 1271,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16352,7 +16352,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1280,
+      "line": 1281,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -16451,7 +16451,7 @@
       "control_keys": "py",
       "occurrence": 0,
       "matches": 1,
-      "line": 1262,
+      "line": 1263,
       "failure_sites": [
         [
           "i2.tests.integration.test_join.Integrated.test_omissions",
@@ -17627,6 +17627,39 @@
           "i2.tests.contract.test_contract.Contract.test_versions_and_fields",
           "i2/tests/contract/test_contract.py:164",
           "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "w1_s3_definition",
+      "path": "i2/contracts/inputs.py",
+      "before": "tasks_per_session: Literal[1024] = 1024",
+      "after": "tasks_per_session: Literal[256] = 256",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.contract.test_contract.Contract.test_s3_limit",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Use the pre-amendment definition",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_s3_limit",
+        "input_or_action": "Use the pre-amendment definition",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 265,
+      "owner": "W1",
+      "failure_sites": [
+        [
+          "i2.tests.contract.test_contract.Contract.test_s3_limit",
+          "i2/tests/contract/test_contract.py:536",
+          "256 != 1024"
         ]
       ]
     },
@@ -22783,10 +22816,10 @@
     {
       "id": "w1b_pins_contract_digest",
       "path": "i2/pins.py",
-      "line": 19,
+      "line": 20,
       "matches": 1,
       "occurrence": 0,
-      "before": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
+      "before": "a1b48ffe06f5760c8b5245fc8e2e093438d07dbd1f6ff6e951c3985c95fd2bc4",
       "after": "0000000000000000000000000000000000000000000000000000000000000000",
       "control_keys": "py",
       "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
@@ -22809,14 +22842,14 @@
         [
           "i2.tests.plan.test_inputs.Pins.test_fixed",
           "i2/tests/plan/test_inputs.py:247",
-          "'7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1' != '0000000000000000000000000000000000000000000000000000000000000000'"
+          "'a1b48ffe06f5760c8b5245fc8e2e093438d07dbd1f6ff6e951c3985c95fd2bc4' != '0000000000000000000000000000000000000000000000000000000000000000'"
         ]
       ]
     },
     {
       "id": "w1b_pins_exposure",
       "path": "i2/pins.py",
-      "line": 61,
+      "line": 62,
       "matches": 1,
       "occurrence": 0,
       "before": "actor, \"no\", \"unknown\"",
@@ -22849,7 +22882,7 @@
     {
       "id": "w1b_pins_fixed",
       "path": "i2/pins.py",
-      "line": 27,
+      "line": 28,
       "matches": 1,
       "occurrence": 0,
       "before": "hashes == {p.name: h for p, h in FIXED.items()}",
@@ -22882,7 +22915,7 @@
     {
       "id": "w1b_pins_inventory",
       "path": "i2/pins.py",
-      "line": 44,
+      "line": 45,
       "matches": 1,
       "occurrence": 0,
       "before": "(\"i2\", \"skew-moq-spike\")",
@@ -22915,10 +22948,10 @@
     {
       "id": "w1b_pins_schema_digest",
       "path": "i2/pins.py",
-      "line": 17,
+      "line": 18,
       "matches": 1,
       "occurrence": 0,
-      "before": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
+      "before": "97e6a141929732d8993d4ecf45f5686d7411b8dd0428c75dbcf91920ec5df5e3",
       "after": "0000000000000000000000000000000000000000000000000000000000000000",
       "control_keys": "py",
       "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
@@ -22941,14 +22974,14 @@
         [
           "i2.tests.plan.test_inputs.Pins.test_fixed",
           "i2/tests/plan/test_inputs.py:247",
-          "'d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d' != '0000000000000000000000000000000000000000000000000000000000000000'"
+          "'97e6a141929732d8993d4ecf45f5686d7411b8dd0428c75dbcf91920ec5df5e3' != '0000000000000000000000000000000000000000000000000000000000000000'"
         ]
       ]
     },
     {
       "id": "w1b_pins_verification",
       "path": "i2/pins.py",
-      "line": 55,
+      "line": 56,
       "matches": 1,
       "occurrence": 0,
       "before": "digest(encode(current)) == reviewed_sha256",
@@ -24130,6 +24163,138 @@
           "i2.tests.plan.test_inputs.Inputs.test_walks",
           "i2/tests/plan/test_inputs.py:97",
           "[[896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 896, 448, 224, 112, 112, 112, 112, 112, 112, 112, 112, 112 ... sha256=9ff1bc7a8ce74d99df81ade178386195c8ff273305fdfa93f7f0b54e5f261f1b"
+        ]
+      ]
+    },
+    {
+      "id": "w1b_s3_amendment",
+      "path": "i2/pins.py",
+      "before": "11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Replace the reviewed amendment digest",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+        "input_or_action": "Replace the reviewed amendment digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 15,
+      "owner": "W1B",
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+          "i2/tests/plan/test_inputs.py:270",
+          "'0000000000000000000000000000000000000000000000000000000000000000' != '11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790'"
+        ]
+      ]
+    },
+    {
+      "id": "w1b_s3_definitions",
+      "path": "i2/pins.py",
+      "before": "f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Replace the reviewed definitions digest",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+        "input_or_action": "Replace the reviewed definitions digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 19,
+      "owner": "W1B",
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+          "i2/tests/plan/test_inputs.py:269",
+          "'0000000000000000000000000000000000000000000000000000000000000000' != 'f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e'"
+        ]
+      ]
+    },
+    {
+      "id": "w1b_s3_master",
+      "path": "i2/plan.py",
+      "before": "control_tasks=c.Definitions().tasks_per_session",
+      "after": "control_tasks=256",
+      "matches": 2,
+      "occurrence": 1,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Propagate the inherited master limit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+        "input_or_action": "Propagate the inherited master limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 260,
+      "owner": "W1B",
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+          "i2/tests/plan/test_inputs.py:282",
+          "256 != 1024"
+        ]
+      ]
+    },
+    {
+      "id": "w1b_s3_projection",
+      "path": "i2/plan.py",
+      "before": "control_tasks=c.Definitions().tasks_per_session",
+      "after": "control_tasks=256",
+      "matches": 2,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Propagate the inherited projection limit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+        "input_or_action": "Propagate the inherited projection limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 154,
+      "owner": "W1B",
+      "failure_sites": [
+        [
+          "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+          "i2/tests/plan/test_inputs.py:287",
+          "256 != 1024"
         ]
       ]
     },
@@ -31466,7 +31631,7 @@
     {
       "id": "w3_reset_scope",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 292,
+      "line": 297,
       "matches": 1,
       "occurrence": 0,
       "before": "*c==SUB_RESET as u64",
@@ -31721,6 +31886,90 @@
         ],
         "next_action": "hold_readiness"
       },
+      "owner": "W3"
+    },
+    {
+      "id": "w3_s3_i1",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "(&mut t.control,256)",
+      "after": "(&mut t.control,I2_CONTROL_TASKS)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Raise the I1 limit as well",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Raise the I1 limit as well",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 261,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1020:5",
+      "failure_reason": "assertion failed: matches!(plain.task_permit(\"over\"),Err(SessionError::TooManyRequests))",
+      "owner": "W3"
+    },
+    {
+      "id": "w3_s3_port",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "else if self.i2.get().is_some(){(&mut t.control",
+      "after": "else if self.dynamic().is_some(){(&mut t.control",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Apply the new limit only on dynamic SUB",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Apply the new limit only on dynamic SUB",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 260,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1031:63",
+      "failure_reason": "called `Result::unwrap()` on an `Err` value: TooManyRequests",
+      "owner": "W3"
+    },
+    {
+      "id": "w3_s3_serial",
+      "path": "moq-transport/src/session/wiring/sub/mod.rs",
+      "before": "if *live>=limit{return Err(SessionError::TooManyRequests);}",
+      "after": "if *live>=limit{if self.i2.get().is_some(){t.serial+=1;}return Err(SessionError::TooManyRequests);}",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "session::wiring::sub::tests::endpoint_control_pools",
+      "control_keys": "rs",
+      "result": "pending_merge",
+      "reason": "Allocate a serial for an unsuccessful permit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "session::wiring::sub::tests::endpoint_control_pools",
+        "input_or_action": "Allocate a serial for an unsuccessful permit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 262,
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1042:9",
+      "failure_reason": "assertion `left == right` failed",
       "owner": "W3"
     },
     {
@@ -32090,11 +32339,11 @@
     {
       "id": "w3_tasks",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 256,
+      "line": 236,
       "matches": 1,
       "occurrence": 0,
-      "before": "(&mut t.control,256)",
-      "after": "(&mut t.control,257)",
+      "before": "I2_CONTROL_TASKS: usize = 1024",
+      "after": "I2_CONTROL_TASKS: usize = 1025",
       "control_keys": "rs",
       "assertion": "session::wiring::sub::tests::identity_and_task_limits",
       "reason": "hold control permit through join",
@@ -32111,6 +32360,8 @@
         ],
         "next_action": "hold_readiness"
       },
+      "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:525:5",
+      "failure_reason": "assertion failed: l.task_permit(\"overflow\").is_err()",
       "owner": "W3"
     },
     {
@@ -32194,7 +32445,7 @@
     {
       "id": "w3_tick_reset",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 293,
+      "line": 298,
       "matches": 1,
       "occurrence": 0,
       "before": "!self.rx.lock().unwrap().get(&0).is_some_and(|tick|tick.life.ids.contains(&raw))",
@@ -32246,7 +32497,7 @@
     {
       "id": "w3_uni",
       "path": "moq-transport/src/session/wiring/sub/mod.rs",
-      "line": 256,
+      "line": 259,
       "matches": 1,
       "occurrence": 0,
       "before": "(&mut t.outgoing,16384)",
@@ -36034,6 +36285,369 @@
       ]
     },
     {
+      "id": "w4_s3_audit",
+      "path": "i2/capture/integrate.py",
+      "before": "16384 if category else control_limit",
+      "after": "16384 if category else control_limit+1",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Accept one extra control even on a balanced native trace",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+        "input_or_action": "Accept one extra control even on a balanced native trace",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 1244,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_native_limit",
+          "i2/tests/capture/test_control_peak.py:178",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_carry",
+      "path": "i2/capture/control_peak.py",
+      "before": "carry=self.controls",
+      "after": "carry=0",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Discard cross-window live tasks",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Discard cross-window live tasks",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 61,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+          "i2/tests/capture/test_control_peak.py:130",
+          "Lists differ: [0, 0, 0, 0, 0, 0, 0] != [0, 44, 257, 257, 257, 257, 44]"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_count",
+      "path": "i2/capture/control_peak.py",
+      "before": "integer(x[\"count\"]) == self.controls <= LIMIT",
+      "after": "self.controls <= LIMIT",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore reported post-count",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+        "input_or_action": "Ignore reported post-count",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 92,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_unknown",
+          "i2/tests/capture/test_control_peak.py:146",
+          "'complete' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_dwell",
+      "path": "i2/capture/control_peak.py",
+      "before": "stop-self.last",
+      "after": "stop-stop",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Drop time spent over a threshold",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Drop time spent over a threshold",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 56,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+          "i2/tests/capture/test_control_peak.py:129",
+          "{'256': 0, '512': 0, '768': 0} != {'256': 14000001, '512': 0, '768': 0}"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_frees",
+      "path": "i2/capture/burst.py",
+      "before": "sessions*(16384+c.Definitions().tasks_per_session)",
+      "after": "sessions*(16384+256)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Omit the additional I2 release wave",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "input_or_action": "Omit the additional I2 release wave",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 84,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "i2/tests/integration/test_recorder.py:24",
+          "57761771 != 57878507"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_owner",
+      "path": "i2/capture/control_peak.py",
+      "before": "(\"cancelled\", \"timeout\", \"failed\", \"panic\", \"active\", \"leases\")",
+      "after": "(\"cancelled\", \"failed\", \"panic\", \"active\", \"leases\")",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore a timed-out owner",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+        "input_or_action": "Ignore a timed-out owner",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 186,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+          "i2/tests/capture/test_control_peak.py:238",
+          "'complete' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_peak",
+      "path": "i2/capture/control_peak.py",
+      "before": "self.controls > self.peak",
+      "after": "self.controls < self.peak",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Understate a later peak",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Understate a later peak",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 95,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+          "i2/tests/capture/test_control_peak.py:125",
+          "Tuples differ: (0, 0, 0) != (257, 0, 0)"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_pool",
+      "path": "i2/capture/storage.py",
+      "before": "control=(c.Definitions().tasks_per_session, None)",
+      "after": "control=(1025, None)",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_capture.Capture.test_churn",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Relax only the typed charge audit by one permit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_capture.Capture.test_churn",
+        "input_or_action": "Relax only the typed charge audit by one permit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 413,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_capture.Capture.test_churn",
+          "i2/tests/capture/test_capture.py:792",
+          "ValueError not raised"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_seal",
+      "path": "i2/capture/control_peak.py",
+      "before": "seal[\"status\"] == \"closed\" and joined",
+      "after": "joined",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Accept an abnormal seal as a complete run",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+        "input_or_action": "Accept an abnormal seal as a complete run",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 192,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_failure_evidence",
+          "i2/tests/capture/test_control_peak.py:239",
+          "'complete' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_serial",
+      "path": "i2/capture/control_peak.py",
+      "before": "ident == self.serial+1",
+      "after": "True",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Ignore a swapped serial",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+        "input_or_action": "Ignore a swapped serial",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 69,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_bad_order",
+          "i2/tests/capture/test_control_peak.py:229",
+          "'complete' != 'unknown'"
+        ]
+      ]
+    },
+    {
+      "id": "w4_s3_threshold",
+      "path": "i2/capture/control_peak.py",
+      "before": "self.peak[\"count\"] > 768",
+      "after": "self.peak[\"count\"] >= 768",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Count equality as over the engineering threshold",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+        "input_or_action": "Count equality as over the engineering threshold",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 151,
+      "owner": "W4",
+      "failure_sites": [
+        [
+          "i2.tests.capture.test_control_peak.ControlPeak.test_threshold",
+          "i2/tests/capture/test_control_peak.py:126",
+          "True != False"
+        ]
+      ]
+    },
+    {
       "id": "w4_safety_end",
       "path": "i2/capture/safety.py",
       "line": 109,
@@ -37788,7 +38402,7 @@
         [
           "i2.tests.capture.test_capture.Capture.test_churn",
           "i2/tests/capture/test_capture.py:792",
-          "\"resource capacity\" does not match \"charge inventory\""
+          "ValueError not raised"
         ]
       ]
     },
@@ -41948,7 +42562,7 @@
     {
       "id": "w5_deferred",
       "path": "i2/hook_merge.py",
-      "line": 309,
+      "line": 390,
       "matches": 1,
       "occurrence": 0,
       "before": "ids = {h[\"id\"] for h in deferred}",
@@ -42282,7 +42896,7 @@
     {
       "id": "w5_duplicate_edit",
       "path": "i2/hook_merge.py",
-      "line": 279,
+      "line": 360,
       "matches": 1,
       "occurrence": 0,
       "before": "edit not in edits",
@@ -43177,7 +43791,7 @@
     {
       "id": "w5_historical",
       "path": "i2/hook_merge.py",
-      "line": 313,
+      "line": 394,
       "matches": 1,
       "occurrence": 0,
       "before": "data[\"inventory_sha256\"] == fingerprint(data[\"kept\"], deferred)",
@@ -43940,7 +44554,7 @@
     {
       "id": "w5_locate",
       "path": "i2/hook_merge.py",
-      "line": 300,
+      "line": 381,
       "matches": 1,
       "occurrence": 0,
       "before": "source.count(\"\\n\", 0, hits[n].start())+1",
@@ -44142,7 +44756,7 @@
     {
       "id": "w5_named_test",
       "path": "i2/hook_merge.py",
-      "line": 295,
+      "line": 376,
       "matches": 1,
       "occurrence": 0,
       "before": "test_method(root, h[\"assertion\"])",
@@ -44641,7 +45255,7 @@
     {
       "id": "w5_prior",
       "path": "i2/hook_merge.py",
-      "line": 346,
+      "line": 427,
       "matches": 1,
       "occurrence": 0,
       "before": "fingerprint([row], []) == fingerprint([prior[key]], [])",
@@ -45012,7 +45626,7 @@
     {
       "id": "w5_register",
       "path": "i2/hook_merge.py",
-      "line": 332,
+      "line": 413,
       "matches": 1,
       "occurrence": 0,
       "before": "key not in ids, \"duplicate ID \"",
@@ -45973,7 +46587,7 @@
     {
       "id": "w5_syntax",
       "path": "i2/hook_merge.py",
-      "line": 284,
+      "line": 365,
       "matches": 1,
       "occurrence": 0,
       "before": "ast.dump(ast.parse(source)) != ast.dump(ast.parse(mutant))",
@@ -66268,7 +66882,7 @@
         [
           "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
           "i2/tests/entry/test_supervisor.py:914",
-          "370790144 not greater than or equal to 370804480"
+          "376295168 not greater than or equal to 376309504"
         ]
       ],
       "owner": "W8"
@@ -68060,7 +68674,7 @@
         [
           "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
           "i2/tests/entry/test_supervisor.py:901",
-          "419849 != 455777"
+          "422921 != 458849"
         ]
       ],
       "owner": "W8"
@@ -68093,7 +68707,7 @@
         [
           "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
           "i2/tests/entry/test_supervisor.py:908",
-          "142301 not greater than or equal to 180713 : the monitor's per-sample rows are not planned over the outer time"
+          "145373 not greater than or equal to 183785 : the monitor's per-sample rows are not planned over the outer time"
         ]
       ],
       "owner": "W8"
@@ -73611,6 +74225,100 @@
       "owner": "W8"
     },
     {
+      "id": "w8_s3_bind",
+      "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+      "before": "config[\"limits\"][\"control_tasks\"].as_u64()==Some(",
+      "after": "true || config[\"limits\"][\"control_tasks\"].as_u64()==Some(",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2_glue::tests::projected_control_limit",
+      "control_keys": "w2_role",
+      "result": "pending_merge",
+      "reason": "Skip the compiled I2 control limit guard",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2_glue::tests::projected_control_limit",
+        "input_or_action": "Skip the compiled I2 control limit guard",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 499,
+      "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1269:17",
+      "failure_reason": "assertion `left == right` failed",
+      "owner": "W8"
+    },
+    {
+      "id": "w8_s3_media",
+      "path": "i2/entry/live.py",
+      "before": "s*(16384+c.Definitions().tasks_per_session)",
+      "after": "s*(16384+(c.Definitions().tasks_per_session if setup else 256))",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.entry.test_budget.ControlBudget.test_census",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Keep stale media rows",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.entry.test_budget.ControlBudget.test_census",
+        "input_or_action": "Keep stale media rows",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 104,
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_budget.ControlBudget.test_census",
+          "i2/tests/entry/test_budget.py:1127",
+          "Lists differ: [206329, 50117, 66317, 48673, 48673] != [209401, 50885, 67085, 49441, 49441]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
+      "id": "w8_s3_setup",
+      "path": "i2/entry/live.py",
+      "before": "s*(16384+c.Definitions().tasks_per_session)",
+      "after": "s*(16384+(256 if setup else c.Definitions().tasks_per_session))",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.entry.test_budget.ControlBudget.test_census",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Keep stale setup rows",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.entry.test_budget.ControlBudget.test_census",
+        "input_or_action": "Keep stale setup rows",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 104,
+      "failure_sites": [
+        [
+          "i2.tests.entry.test_budget.ControlBudget.test_census",
+          "i2/tests/entry/test_budget.py:1128",
+          "Lists differ: [157773, 38656, 55460, 38660, 38660] != [160845, 39424, 56228, 39428, 39428]"
+        ]
+      ],
+      "owner": "W8"
+    },
+    {
       "id": "w8_sampler_from_b",
       "path": "i2/entry/supervisor.py",
       "before": "safety.Sampler(deadlines.B, gauge.read, emit, stop, clock=clock)",
@@ -77256,7 +77964,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_media_share",
           "i2/tests/entry/test_budget.py:68",
-          "1610612736 != 1264570368"
+          "2243952640 != 1897910272"
         ]
       ],
       "owner": "W8"
@@ -77322,7 +78030,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_media_share",
           "i2/tests/entry/test_budget.py:72",
-          "252706816 != 620756992 : media share of relay"
+          "378535936 != 932184064 : media share of relay"
         ]
       ],
       "owner": "W8"
@@ -77822,7 +78530,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_reserved_documents",
           "i2/tests/entry/test_budget.py:162",
-          "{'rol[59 chars]92, 'bound_B': 370804480, 'rows': 206329} != {'rol[59 chars]92, 'media_B': 620756992, 'bound_B': 370804480, 'rows': 206329}"
+          "{'rol[59 chars]92, 'bound_B': 376309504, 'rows': 209401} != {'rol[59 chars]92, 'media_B': 932184064, 'bound_B': 376309504, 'rows': 209401}"
         ]
       ],
       "owner": "W8"
@@ -78350,7 +79058,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_setup_rows",
           "i2/tests/entry/test_budget.py:110",
-          "141821 != 117745"
+          "144893 != 120817"
         ]
       ],
       "owner": "W8"
@@ -78383,7 +79091,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_setup_rows",
           "i2/tests/entry/test_budget.py:104",
-          "181773 != 157773 : relay"
+          "184845 != 160845 : relay"
         ]
       ],
       "owner": "W8"
@@ -78416,7 +79124,7 @@
         [
           "i2.tests.entry.test_budget.Shares.test_setup_rows",
           "i2/tests/entry/test_budget.py:110",
-          "118225 != 117745"
+          "121297 != 120817"
         ]
       ],
       "owner": "W8"
@@ -78647,7 +79355,7 @@
         [
           "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
           "i2/tests/entry/test_boundaries.py:132",
-          "None != {'shared': {'bound_B': 90861824, 'budget_[617 chars]a1'}}"
+          "None != {'shared': {'bound_B': 92238080, 'budget_[617 chars]a1'}}"
         ]
       ],
       "owner": "W8"
@@ -90125,7 +90833,7 @@
       "reason": "Consider other reset codes for B cancellation",
       "occurrence": 0,
       "matches": 1,
-      "line": 285,
+      "line": 290,
       "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1010:9",
       "failure_reason": "assertion `left == right` failed: pre-prefix cancellation scope",
       "owner": "W8"
@@ -90153,7 +90861,7 @@
       "reason": "Allow a cancellation after prefix bytes",
       "occurrence": 0,
       "matches": 1,
-      "line": 288,
+      "line": 293,
       "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1010:9",
       "failure_reason": "assertion `left == right` failed: pre-prefix cancellation scope",
       "owner": "W8"
@@ -90181,7 +90889,7 @@
       "reason": "Apply a B exception outside lifecycle B",
       "occurrence": 0,
       "matches": 1,
-      "line": 286,
+      "line": 291,
       "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1010:9",
       "failure_reason": "assertion `left == right` failed: pre-prefix cancellation scope",
       "owner": "W8"
@@ -90209,7 +90917,7 @@
       "reason": "Apply the v1 reset exception to siblings",
       "occurrence": 0,
       "matches": 1,
-      "line": 287,
+      "line": 292,
       "failure_at": "moq-transport/src/session/wiring/sub/tests.rs:1010:9",
       "failure_reason": "assertion `left == right` failed: pre-prefix cancellation scope",
       "owner": "W8"
@@ -177637,7 +178345,7 @@
   "lite_qband_base": "a09b37bbedca2d07017a3c1cd52370f52c8d131a",
   "lite_tsfix_base": "9803c2faf7332db8d8b5b00d9260891a2b5ff1f8",
   "i2_version": "mv.i2.hooks.1",
-  "inventory_sha256": "d1fe80db9a1fae0cf2a74752c0da2b38aa44050352c13791980ee0293fdc73a2",
+  "inventory_sha256": "a6f3795389dd5158233d68ff43fdc177c732f17d39afeef5253c97b9400edcf8",
   "i2_source_sha256": {
     "i1/hooks.py": "6d7b596368bd86c58284ae35e52c8edd70a8af119fcbb0dd91ba352bb07a9a4c",
     "i1/launch.py": "6be3f41929a6aee9cf866679a6de6eac01ea8caf15c643b0f1b2d251c13c4fc8",
@@ -177649,22 +178357,23 @@
     "i2/analysis/pairs.py": "cfd88c0d06db50363836f0983db54feb76a2c35637b64d0ab5d236cde85618c1",
     "i2/analysis/report.py": "84444de3d3d5724788ab6fb3ec5d801ea2e7a1897137284440c1a4f59f00b55e",
     "i2/analysis/score.py": "8c4afb71df7f07704163754631f3003e4209c44010dc83cba2bb202a7f9cd4e2",
-    "i2/capture/burst.py": "8de8237299980bb41c02927e66ca79c3e19e73b06f98399934b8502d6201fcb4",
-    "i2/capture/integrate.py": "bb47ec84f9f3a882bdcfaef728c63b5c22e32a31b23653b4f53b8fa87c2f9ed2",
+    "i2/capture/burst.py": "d598e49bf2d0a6789f9c524a2fea3dda00eaab6f8f26d5ae15f8ce27852b6dd6",
+    "i2/capture/control_peak.py": "023c5cd8581fed032d43a13bccd5cd49cfd538385c341613e54372c1a35f129c",
+    "i2/capture/integrate.py": "45f463e0aa97d260d15893e6300010e78041d9053064f0737a1c4d2a87c75fd5",
     "i2/capture/loss.py": "009c15e7bfdccf177d6858ea168be008c944e61becb61367525eaa71f0ed9d98",
     "i2/capture/native.py": "2389bc502a307c7dff6637916516fbfcdebe3e2f6205fa2b802d37278a9c57bc",
     "i2/capture/prefixes.py": "a3a20918d3a66bb7d33ede6c7bb16b4039f8573d48bda7803ae9c1fd3dee23f1",
     "i2/capture/quinn.py": "55dd2cf5372951aab48f58965fd183613c359a44c9ed55a0c89c5059ec589e4b",
     "i2/capture/receiver.py": "4fd1fefc04b114a1c2de6ba9c1d069f3879cffad47e98c23759d3a8cb32d1baa",
     "i2/capture/safety.py": "51ea1f143435e8f4ac496b957d1c290e3a9d0a70a0182c6dc2c8332cb0bb4565",
-    "i2/capture/storage.py": "e46be7490b2038ef32bc54a2c9e0554fef92da3f7a8e77735d04008aaf787475",
+    "i2/capture/storage.py": "f8a7f8da0c823323d85172d256ff01dc40086959c1cfa9c1c53fb6d09e257881",
     "i2/capture/survivors.py": "fc1cf1086c42a6e3efb1de62840a9c1491af8970f3e8b19eb0ddc40429f301a4",
     "i2/capture/telemetry.py": "744fd24d2cc4c9cebe9550797f30efb6aac8aead433aaf4ac52e2965c6e5593e",
     "i2/capture/transport.py": "44a2c231114578ef1f83527dc901bd94c43970d08dda7c3021b324331e5b8ff5",
     "i2/contracts/codec.py": "52621a9499e22a52061170627a71172be28b624b8dd2c5e2a5c48134e6dca3f5",
     "i2/contracts/dispatch.py": "e9d2be6608dc3ab47e84d6f29856dbc521025f8f3189e4851d401bb20c84b0f1",
     "i2/contracts/evidence.py": "aae387a5a305eb0ac13f0873b5a6b6bb3326c7a5d94dccc8f20d21ba2208170c",
-    "i2/contracts/inputs.py": "c09b6df256e1a77b87caf5f3d2ea09ee7c1d97fede00f4084011de2ddf134c9b",
+    "i2/contracts/inputs.py": "0892680536f58d2ae6f2c1b0f4a277a1507112e765681be4321d8fc584f991ca",
     "i2/contracts/wire.py": "dbc73c8c3afa32a84724de8a7aab2af3e4994c91a053a7da01c9e8ede9b29810",
     "i2/cursor.py": "703f43e1149de5e28b9ba6446c15b8e5129edd36ee104f609a3fcfdd71c4353a",
     "i2/entry/authority.py": "5895cabb0d2bdb5a426d4b91d4128ff7cdebcbd4904e90b8653cd1e066d58d7e",
@@ -177677,7 +178386,7 @@
     "i2/entry/freeze.py": "593ffe613eb4cea6fdf930cae461817c17e94a486dd987fa800934a79e74ad84",
     "i2/entry/history.py": "1ff2a2c4943b559559729ad44c12f2224345fef96251b7aefc7e577ce88048ed",
     "i2/entry/ledger.py": "fa8c1de5624dc02fd33c1eb2d8cd4b909bf41585cf63a22b5cb33eb8d1e43b99",
-    "i2/entry/live.py": "3fccacf673019b7cc58f51a83f916b091634ed1dfc3a0228f7b4ef141771a70e",
+    "i2/entry/live.py": "9fa2cf4a3d5eec3f536b5197b1cc641666c9412d48de254fe25998e71b46ab4b",
     "i2/entry/progression.py": "298a65aa3b52225af3fad43b41328c84ffb73520941062700944acc57d872ffc",
     "i2/entry/q11.py": "d4f4ba53253460e84b17551cb473d16a1d6ae6a5071b20bc0d41c776be5449ad",
     "i2/entry/q11_dry.py": "5faa109440a61874f47b87cc1812cbf0ab636b4908b9a88a3014879736569a51",
@@ -177694,7 +178403,7 @@
     "i2/entry/supervisor.py": "a83cd003f68b7b6fa476ed76057d5bc3bfae6d6aca9bd680190e3029986a5ef3",
     "i2/entry/timeline.py": "d4ac35d4f26e445d4cd1baef363a18793ac50d263a1eb9ceed28680096204179",
     "i2/entry/witnesses.py": "006f16358aab8a838a5261c352fb3436ea2c601b3a08fffa44351a7452f00b21",
-    "i2/hook_merge.py": "400071c2b76bcea01f213699e9a9ee718645b066a6fca9302a2b4e898900e40e",
+    "i2/hook_merge.py": "f3bd38d72fe3be3c29f7cbfb5b10c5ffef36e43b1b7f7e47fa472607f51c2e4c",
     "i2/integration.py": "cb8f9835b4260884f9ba3104577c30fe051df04cc04825beaf21cf2a7ded34ae",
     "i2/link/capture.py": "832ef012261b1a50de9516dcd4849b1512360ec92cb77850eed7231d72e5b975",
     "i2/link/media.py": "8ed17c097573cde3df6f07e116e8b8a39a79bc05fdc283dedbe86f98191f21ac",
@@ -177704,8 +178413,8 @@
     "i2/link/verify.py": "4fe7e40073574898bf21044b6640de5b07f47d4562363e7f18bac0ebc0ac8e02",
     "i2/offers.py": "822f38c4ad73801faf3db28001c0238a8548e48958ec9c5ee63ddc24741f8d96",
     "i2/order.py": "2f8bf703cfa6e134981fc8852a4a7d474c50fa223c160d52751a0380dc2f2d86",
-    "i2/pins.py": "de9b3f40d4aed4f6accc8871b320efc0e53af66f3479ca77fc6e801260897025",
-    "i2/plan.py": "31a66b3119d75ef8f975c6719599cff6822379e0b443aac11e6d7a29d6ce0a44",
+    "i2/pins.py": "5b54720cb1bf23989995b5f44b46d224ea4c6691c40203865d0500e5dd424e01",
+    "i2/plan.py": "37de57560fec0ece80225615be176df105ec0d1a91c6fa09f0ad0a8bab0a0c65",
     "i2/replay/__init__.py": "d22fd3d3e823b9dfe7357f2b6ea212d504744ad60f8ea825918df460d45063a4",
     "i2/replay/choice.py": "cec232ee7f0b7f3af349bfccf1e50b35f8ad723598877a1b9be98dfbf3db01d4",
     "i2/replay/evidence.py": "fddb74aeb99712904cfe31b529a00101a83311e1ca81439b312e7666e09da9ab",
@@ -177725,8 +178434,9 @@
     "i2/tests/analysis/test_score.py": "30bc1cce5da9169fbdd2e6db2ec01eabce46c91d158cdde05b1e25034ebd3d66",
     "i2/tests/capture/mutate.py": "a43570ebf4387d06053cdd1e6c489505ae8497c659d9a239f3b8487b0bd2c2ce",
     "i2/tests/capture/probe.rs": "2a936f3047b254860f860266f00af99fe141322b1641ebf773bc3175324af9e4",
-    "i2/tests/capture/test_capture.py": "5719579dd2783c7c93ab7bdbb9d15929470af9cae5e7d29b4ad89c3d135d3385",
-    "i2/tests/contract/test_contract.py": "e19994e2be7331bc4f69c91638d507b093056be920dde65eb64ccf55a334fddf",
+    "i2/tests/capture/test_capture.py": "a62c0889c435156861cd29be27bb3cce6566c90b103615f1e929b8b0fcd05f85",
+    "i2/tests/capture/test_control_peak.py": "c5c42bbfa0f59ca56d48159e1b09a2db91524fda1c30cfef1659a46c6c1c91c9",
+    "i2/tests/contract/test_contract.py": "aea4864224fcc043892ad921bfacf2acbbcb40a49b81e8554e245904e5280d4d",
     "i2/tests/entry/participant.py": "6330e2882bc91a1554420e26f700ac47da8f0175b2db83d5adb699c05bfd5abb",
     "i2/tests/entry/q11_media.py": "6a64524eeb9a7524fc799a38db8bc49b211b3079f7cfc3e8580946b1e11a5361",
     "i2/tests/entry/support.py": "b0b0029ea497d308e7508ef18d63c3747a908abd3f9ca6c560ee79738dca1bba",
@@ -177735,7 +178445,7 @@
     "i2/tests/entry/test_authority.py": "3c0daeb19ad44f7492d16144d8d4fdcd86a895401f3170d301b2630d71f43768",
     "i2/tests/entry/test_barrier_evidence.py": "d55e7bb09e4bed6aaa9d2b239ae6c0a14d0825799c4fbf650383d55a64a996ab",
     "i2/tests/entry/test_boundaries.py": "e64b0ddc4819fe66e42eacf798e37c35066cc9b969c4c26569212465880a5fc5",
-    "i2/tests/entry/test_budget.py": "7378ed78774a7b07dbd915519ca24542caec6507e6c27701dc2c2e966688600e",
+    "i2/tests/entry/test_budget.py": "1b29321fedfd5fe2551a1b8078d981d2fe3410568985d67b0e024114ddf36f45",
     "i2/tests/entry/test_controller.py": "a863e84e171da8957332a7d24550f9262522e62468222002dd2ef2af94f02bff",
     "i2/tests/entry/test_coverage.py": "51347a1d7c00a72ddf91ad0815f0ba595f83a5091c8e42c832f8a4f2fe8936b4",
     "i2/tests/entry/test_dependencies_vectors.py": "62d43f9dc935a6b26aacb78dd1b4e45246994384996508d6f09d53bc4fd2dfaf",
@@ -177752,7 +178462,7 @@
     "i2/tests/entry/test_joined_review.py": "2fa0958368bff8862ecd73ca1412c4fb5a2ff3e9c195e77f30eb9a1b3cef1b33",
     "i2/tests/entry/test_launcher_vectors.py": "29395b2c7e603c3d95fe0ec20c2aa3dfaf3005c9733fdfa244ad274de81b00af",
     "i2/tests/entry/test_live2.py": "335907d4cc449874ad16c543fffaeabd3c443d42f3412cdec01a182180b27762",
-    "i2/tests/entry/test_live3.py": "d81aad0fdefd5f193d5c6fadd21ea1659d4d5bfed3b202d9844e11dff8f96b26",
+    "i2/tests/entry/test_live3.py": "c15b4f39ed0886d75b102356e701c159c7cba2c05949c40dd86546186a8deb96",
     "i2/tests/entry/test_live_cancel.py": "22d3c7c271540f2646b9edb97552ccfa78d50a046450b23f6985d5a81a7bcdc7",
     "i2/tests/entry/test_persistence_vectors.py": "8a34c08ad20ea24acb67f6e8ec3b7eab31db3429c6969775108a42212cb75f51",
     "i2/tests/entry/test_progression.py": "d0b123c5f6a511b2bfff95f944d0b3f8222481cfbbd53fc97a7959ed6610b21e",
@@ -177781,7 +178491,7 @@
     "i2/tests/integration/test_join.py": "085fd001137e171ee4c9687a15246c3df909e08148137b10e543680b1ff974e6",
     "i2/tests/integration/test_link.py": "8eba4ebfdf416956606fac4745ee4b9aedc655d4a955cbcc1a8e5703b5349d56",
     "i2/tests/integration/test_live_admission.py": "495be3f1cb749386261cfaae537b3d1a9ffbcbb1ed017c288aa8fcd14d1585de",
-    "i2/tests/integration/test_recorder.py": "2f78635cf3c0f2b8cc0ec45d290be3390e0aefb051999c072d5db1f38f35fef4",
+    "i2/tests/integration/test_recorder.py": "1ccf89a74ab9721c9dcb39c0400293957f5fc2939494c833a37f068d6a1225b1",
     "i2/tests/integration/test_selective.py": "0e64cf32786f7e69419f62209e2fd871fddcbef6c38443f9f1f3dfda0e8adf93",
     "i2/tests/integration/witness.py": "112a936e862d32c42cbd199bdbbe0561a833d2778ca34c52e46322c6a0143e7d",
     "i2/tests/joined/__init__.py": "3db99e54b9f9f4da568cc8bb21e9892a7ee94fa23cf4ac4d5a1caa4e9e04fc90",
@@ -177798,8 +178508,8 @@
     "i2/tests/link/test_saved.py": "1761b865588b1be850bb56ebb0ca5b370f5c1db73005ca099093ce2eaf453521",
     "i2/tests/plan/mutations.py": "4c4245f7bfe2e350a4fe0a3c4f8ebc6d625191ef7318c97af30459266e36345a",
     "i2/tests/plan/test_cursor.py": "0891408ce9350ccb331e31eb036736ed6c86769de29471bb81ddd5b10c2f0316",
-    "i2/tests/plan/test_inputs.py": "34add23520a5a060e4bf85e79131fadfa41b26be07f4f9f4764be1a847c13694",
-    "i2/tests/plan/test_offers.py": "ac997d006f3ecf9c1182dfd6d8dd28dc650c9a09a8c579fc40b28001caa0e965",
+    "i2/tests/plan/test_inputs.py": "fb58f477724b49f98d1317077d4ba579d1b2885e6a8f72df4962484c7a8ca7dd",
+    "i2/tests/plan/test_offers.py": "b630905528dcb262d8e9c3c034cee856a4bbf93100b6cd4201f2bd5138ae4e1b",
     "i2/tests/replay/compat.py": "9f703f3f7cd27a87fd3ae2322760b27f327deee8d982e1211ec547c796b7ccfb",
     "i2/tests/replay/scenarios.py": "6728c7a2e88a78a9fa27f4cb257e3d739046874fcd5235c13fd90b22448f4f89",
     "i2/tests/replay/support.py": "2446a8a4621b419b7101cbc941339df926cbc70d5006d50110e589c0dae08d40",
@@ -177807,7 +178517,7 @@
     "i2/tests/replay/test_evidence.py": "e939cb6ffd6c56b458a51794d814c395e76dd6a9ee48d4e0f12b7173bdeb3a50",
     "i2/tests/replay/test_findings.py": "846005d19098c9d30bf2568a4401a8f7542f938319f9ae2555869d6315c1b76a",
     "i2/tests/replay/test_join.py": "47e3c9c8dba401ca304d7b5eca7eef332e8b8621bdb95a8dcd1676a679a3f8c8",
-    "i2/tests/replay/test_merge.py": "663f55ead974c4aba65bf6c9714568ba1be4ced8b9adc9a5375da9021e2f1315",
+    "i2/tests/replay/test_merge.py": "9c0a5bbbb273678d70e8ea73dfd7e49e75ff80ef6fed984ad3890b3b2073e085",
     "i2/tests/replay/test_meter.py": "4f14ea4e3a73cc826924aa99ae591047fe58b166a25513ca6997af14ff52b5bb",
     "i2/tests/replay/test_paths.py": "a853006a5c78aa45d9dff47f3caa2b0411227c95fb2ff55a140410e57c87a28b",
     "i2/tests/replay/test_validity.py": "23dbf596c9a0132d9f599eadf35883f4c3ce00df948d8a3b3214d921e546a46f",
@@ -177849,7 +178559,7 @@
     "moq-transport/src/i1/gate.rs": "cffe1eb7c68d796d6dc53a5c0dfb040e9e68b3805d59b51168758cde55bc1bdd",
     "moq-transport/src/i1/policy.rs": "b6bc249fde388cbccd63d7e737f7cea647a2866d5de7929260bd49413a9d94e6",
     "moq-transport/src/i1/queue.json": "8bd410e87da1cc115d4a08a5786de3bc830d8ddf34a22c1a6f74705726280b53",
-    "moq-transport/src/i1/queue.rs": "c731a47149127393c86aa7752c463a47500e30c8c0887f5c135ffa5ff863a293",
+    "moq-transport/src/i1/queue.rs": "fa23bee1df1a33f819c7f454e5f43a0027fb2c5e4810979d512f8f219b1d4164",
     "moq-transport/src/i1/record.rs": "90a2f57c5dedcf50ab0b8c7dd59b6727d5b65d7fccc6d3b51c0fdb54c0657913",
     "moq-transport/src/i1/record_loss_checks.rs": "d6f6c434b6dd7d54037b28cc137ca11084a9d033300a419294c770b46af52ee8",
     "moq-transport/src/i1/wire.rs": "ab888d40affd1ec04d36b9cea5710d3046a530714feb257a3e13a8e547847ee3",
@@ -177916,19 +178626,19 @@
     "moq-transport/src/session/wiring/interlock.rs": "723124d65e1d0f50629811f3e0b7966c61d95a46cc6c46921191d5798168821c",
     "moq-transport/src/session/wiring/loopback.rs": "8a29a22371d3af72ed2ffcb8035d1684f61b90766cf15c86aad698ee998219bd",
     "moq-transport/src/session/wiring/meter.rs": "9e36d14e808bf306140016274233a10726e0f09775b7c0f13bc8414e5a11380b",
-    "moq-transport/src/session/wiring/offline.rs": "7dc7c6dacd22acf0af87eb35fa7c7e30c800d0b0850d0250b23d08a158dcf563",
+    "moq-transport/src/session/wiring/offline.rs": "d5015c52bc5aba1109a6a7c6649f3913617c1e37798e397653e65ea5288a5c44",
     "moq-transport/src/session/wiring/output.rs": "9ccf1c9e19ad72c286993dbd6086bd5007b731b8f9be1d84c3d80131f805020d",
     "moq-transport/src/session/wiring/settle_tests/live3.rs": "fa78ea1d4661b66c13b442a71253ba15e69dd81dc7fe29119de37eee107e4f46",
     "moq-transport/src/session/wiring/settle_tests/live4.rs": "ffca5d2296ffe4d85a6414f6d102ac96625deed2bb0340742cf8e7c9aa322db8",
     "moq-transport/src/session/wiring/settle_tests.rs": "ee89551d2f8b2c422fecbd25ae49b53857eac640b82c990f6579d5ebcae9a2aa",
     "moq-transport/src/session/wiring/sub/barrier.rs": "ffe9e1d1bf8513c1e59b9255f50f07a58c66726ec86e3a99050caf7e25d96423",
-    "moq-transport/src/session/wiring/sub/fix.rs": "4aea3782674b0e1b152b8c65cb16336e3afd2a2605162a37b3a6d19961aad3aa",
+    "moq-transport/src/session/wiring/sub/fix.rs": "0cb51672e0290ff3e95f13241635a45ee347e953d80a19a968de475753780049",
     "moq-transport/src/session/wiring/sub/input.rs": "b42b156534f5d5176fc5b904d8cede1955e3603b5e9e9f7e19a76ddc997b89cd",
     "moq-transport/src/session/wiring/sub/meters.rs": "fcd87d13ac3fe5aea4963c7d13276950b2c45280d3eaadab3ad3add5d8ba356d",
-    "moq-transport/src/session/wiring/sub/mod.rs": "2fba5b799072767f644180a2f02500804a307345d18c7316d6fe019fcebe550e",
+    "moq-transport/src/session/wiring/sub/mod.rs": "c46422facd910067eb87ec02cfc01cc371c0636ff8dab1301953b1be11758e31",
     "moq-transport/src/session/wiring/sub/relay.rs": "9ab376ce54d48f907e151fa904059ff98b8cd2060d1045de41c6ba77eae725a9",
     "moq-transport/src/session/wiring/sub/setup.rs": "76c920bdcffbf4c6b9a5bd7b155f7fd7c3c2410738a9f7f4e1ea160e42c96a58",
-    "moq-transport/src/session/wiring/sub/tests.rs": "4f091f8466e53b88e1862afebd275ac0e1a20337b27919d3f614760949fc2094",
+    "moq-transport/src/session/wiring/sub/tests.rs": "146202057a804f84b0a8365d97058db3a367f3e8ae1ffa6b33933c51a2233025",
     "moq-transport/src/session/wiring/sub/transport_tests.rs": "06cbc47eedd55dc8cfb87d602c44426ba61076a6c69a1bb3033d2b2d2cbca0bf",
     "moq-transport/src/session/wiring/sub/viewer.rs": "87766d753532aaa22dca218b4340b5b84905834a4f0c814fa30042f44cbe1362",
     "moq-transport/src/session/wiring/tests.rs": "8d4267fb711d2900829215da0f6e8a3994b83619643d40c264641c8cbedb1fa4",
@@ -177966,9 +178676,10 @@
     "skew-moq-spike/src/bin/i1_role/integrated/owner_checks.rs": "fc968c4342292116dbd7d8733f271bcc38ab9183807221a1946ee9c9b5933797",
     "skew-moq-spike/src/bin/i1_role/integrated/prefix_checks.rs": "a360d6279f53e91251abf74f42ae290ed99fde5aabbbd0fe96830549ece93de8",
     "skew-moq-spike/src/bin/i1_role/integrated/tests/joined.rs": "4e1c18f9087c9a0472e526334ed742f81a59705a6d5318992494d0f897f3aedd",
-    "skew-moq-spike/src/bin/i1_role/integrated/tests.rs": "3ff5a98e0729a7520298b7827bb9d47ca1615cdb63b39d404616df3db18d3560",
+    "skew-moq-spike/src/bin/i1_role/integrated/tests/live5.rs": "f269c715a91b0306aa22dbc61fce7017bd97c2dcd804f18bd25b9cf36e33ca65",
+    "skew-moq-spike/src/bin/i1_role/integrated/tests.rs": "4af6f8ccc272d254e289facf386b2b4df5f78ebb0a1edc7e62dbebe044f03033",
     "skew-moq-spike/src/bin/i1_role/late_prepare.rs": "12b1e8361b7e2698bf0d1cfe31bdc3ecba4fb6e380c852aa39abcd4505b991ae",
-    "skew-moq-spike/src/bin/i1_role/main.rs": "3a9347e5a30bd4521475139d40b3256c94170e3c5cf4de21925edd05214d844b",
+    "skew-moq-spike/src/bin/i1_role/main.rs": "0c4183d52b188b164dbf01c0729fce8d486f393a09066134c7befee855e97677",
     "skew-moq-spike/src/bin/i1_role/media.rs": "f645e7ff4ef545bfd224ebc643cb2926dbde1d96c39d585f63f18dc0c213591b",
     "skew-moq-spike/src/bin/i1_role/network.rs": "e8f093f03deaadb6cc80d776c22cf20885cc1247f494c4fe245bdf2626bdf0d0",
     "skew-moq-spike/src/bin/i1_role/release.rs": "24f735a2e1ff0bb088b2790882a6130d67124b59ec4f04a52bba462dee0a864a",
@@ -179234,6 +179945,611 @@
         "owner": "INT_FIX1"
       },
       "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "intfix2_fan_in": {
+      "original": {
+        "id": "intfix2_fan_in",
+        "path": "i2/capture/burst.py",
+        "before": "4 if relay else 1",
+        "after": "3 if relay else 1",
+        "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "control_keys": "py",
+        "occurrence": 0,
+        "reason": "omit one simultaneous relay session",
+        "matches": 1,
+        "line": 67,
+        "failure_sites": [
+          [
+            "i2.tests.integration.test_recorder.Recorder.test_bounds",
+            "i2/tests/integration/test_recorder.py:24",
+            "50325769 != 57761771"
+          ]
+        ],
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "input_or_action": "omit one simultaneous relay session",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "INT_FIX2"
+      },
+      "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "intfix2_poll_totals": {
+      "original": {
+        "id": "intfix2_poll_totals",
+        "path": "i2/capture/burst.py",
+        "before": "\"poll_totals\": (jobs, 149)",
+        "after": "\"poll_totals\": (0, 149)",
+        "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "control_keys": "py",
+        "occurrence": 0,
+        "reason": "omit the poll terminal summaries",
+        "matches": 1,
+        "line": 85,
+        "failure_sites": [
+          [
+            "i2.tests.integration.test_recorder.Recorder.test_bounds",
+            "i2/tests/integration/test_recorder.py:24",
+            "51916799 != 57761771"
+          ]
+        ],
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "input_or_action": "omit the poll terminal summaries",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "INT_FIX2"
+      },
+      "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "intfix3_span_price": {
+      "original": {
+        "id": "intfix3_span_price",
+        "path": "i2/capture/burst.py",
+        "before": "\"input_span\": (incoming, 60)",
+        "after": "\"input_span\": (0, 60)",
+        "assertion": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+        "control_keys": "py",
+        "occurrence": 0,
+        "reason": "leave input spans out of the worksheet",
+        "matches": 1,
+        "line": 94,
+        "failure_sites": [
+          [
+            "i2.tests.integration.test_recorder.Recorder.test_bounds",
+            "i2/tests/integration/test_recorder.py:24",
+            "56976971 != 57761771"
+          ]
+        ],
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.integration.test_recorder.Recorder.test_bounds",
+          "input_or_action": "leave input spans out of the worksheet",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "INT_FIX3"
+      },
+      "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "w1b_pins_contract_digest": {
+      "original": {
+        "id": "w1b_pins_contract_digest",
+        "path": "i2/pins.py",
+        "line": 19,
+        "matches": 1,
+        "occurrence": 0,
+        "before": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
+        "after": "0000000000000000000000000000000000000000000000000000000000000000",
+        "control_keys": "py",
+        "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
+        "reason": "Pin revised evidence semantics",
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
+          "input_or_action": "w1b_pins_contract_digest",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "preflight",
+          "dependents": [
+            "series"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "W1B",
+        "failure_sites": [
+          [
+            "i2.tests.plan.test_inputs.Pins.test_fixed",
+            "i2/tests/plan/test_inputs.py:247",
+            "'7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1' != '0000000000000000000000000000000000000000000000000000000000000000'"
+          ]
+        ]
+      },
+      "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "w1b_pins_schema_digest": {
+      "original": {
+        "id": "w1b_pins_schema_digest",
+        "path": "i2/pins.py",
+        "line": 17,
+        "matches": 1,
+        "occurrence": 0,
+        "before": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
+        "after": "0000000000000000000000000000000000000000000000000000000000000000",
+        "control_keys": "py",
+        "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
+        "reason": "Pin revision 2 structural schema",
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.plan.test_inputs.Pins.test_fixed",
+          "input_or_action": "w1b_pins_schema_digest",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "preflight",
+          "dependents": [
+            "series"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "W1B",
+        "failure_sites": [
+          [
+            "i2.tests.plan.test_inputs.Pins.test_fixed",
+            "i2/tests/plan/test_inputs.py:247",
+            "'d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d' != '0000000000000000000000000000000000000000000000000000000000000000'"
+          ]
+        ]
+      },
+      "measured_at_bf9a4d2": "KILLED_PINNED"
+    },
+    "w3_tasks": {
+      "original": {
+        "id": "w3_tasks",
+        "path": "moq-transport/src/session/wiring/sub/mod.rs",
+        "line": 256,
+        "matches": 1,
+        "occurrence": 0,
+        "before": "(&mut t.control,256)",
+        "after": "(&mut t.control,257)",
+        "control_keys": "rs",
+        "assertion": "session::wiring::sub::tests::identity_and_task_limits",
+        "reason": "hold control permit through join",
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "session::wiring::sub::tests::identity_and_task_limits",
+          "input_or_action": "hold control permit through join",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "hold_readiness"
+        },
+        "owner": "W3"
+      },
+      "measured_at_feecb78": "KILLED_NEWPIN"
+    },
+    "w4_storage_task": {
+      "original": {
+        "id": "w4_storage_task",
+        "path": "i2/capture/storage.py",
+        "line": 450,
+        "matches": 1,
+        "occurrence": 0,
+        "before": "occupancy[k] <= cap",
+        "after": "True",
+        "control_keys": "py",
+        "assertion": "i2.tests.capture.test_capture.Capture.test_churn",
+        "reason": "live tasks including joins",
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.capture.test_capture.Capture.test_churn",
+          "input_or_action": "live tasks including joins",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "series"
+          ],
+          "next_action": "stop_safely"
+        },
+        "owner": "W4",
+        "failure_sites": [
+          [
+            "i2.tests.capture.test_capture.Capture.test_churn",
+            "i2/tests/capture/test_capture.py:792",
+            "\"resource capacity\" does not match \"charge inventory\""
+          ]
+        ]
+      },
+      "measured_at_0b97785": "KILLED_PINNED"
+    },
+    "w8_bound_framing": {
+      "original": {
+        "id": "w8_bound_framing",
+        "path": "i2/entry/live.py",
+        "before": "bound = MIB + rows[r]*WIDTH + 2*WIDTH*ceil(rows[r]/SHARD)",
+        "after": "bound = MIB + rows[r]*WIDTH",
+        "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "bound a journal without its shard framing",
+        "line": 199,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+          "input_or_action": "bound a journal without its shard framing",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+            "i2/tests/entry/test_supervisor.py:914",
+            "370790144 not greater than or equal to 370804480"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8_planned_census": {
+      "original": {
+        "id": "w8_planned_census",
+        "path": "i2/entry/live.py",
+        "before": "Charge=relay*n[\"viewers\"]*(n[\"visual\"]+160)",
+        "after": "Charge=0",
+        "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "plan rows without the gate charge rows",
+        "line": 108,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+          "input_or_action": "plan rows without the gate charge rows",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+            "i2/tests/entry/test_supervisor.py:901",
+            "419849 != 455777"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8_planned_monitor": {
+      "original": {
+        "id": "w8_planned_monitor",
+        "path": "i2/entry/live.py",
+        "before": "return census_rows(slot, role) + sessions(slot, role)*(5*grid+2)",
+        "after": "return census_rows(slot, role)",
+        "assertion": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "plan a journal without the monitor's per-sample rows over the outer time",
+        "line": 125,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+          "input_or_action": "plan a journal without the monitor's per-sample rows over the outer time",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
+            "i2/tests/entry/test_supervisor.py:908",
+            "142301 not greater than or equal to 180713 : the monitor's per-sample rows are not planned over the outer time"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8bp_media_avail": {
+      "original": {
+        "id": "w8bp_media_avail",
+        "path": "i2/entry/live.py",
+        "before": "media_avail = caps.media-sum(other.values())",
+        "after": "media_avail = caps.media",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_media_share",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "share all of M without the other Q13 items",
+        "line": 195,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_budget.Shares.test_media_share",
+          "input_or_action": "share all of M without the other Q13 items",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_media_share",
+            "i2/tests/entry/test_budget.py:68",
+            "1610612736 != 1264570368"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
+    },
+    "w8bp_media_share": {
+      "original": {
+        "id": "w8bp_media_share",
+        "path": "i2/entry/live.py",
+        "before": "media_B=_floor_mib(Fraction(max(media_avail, 0)*rows[r], sum(rows.values())))",
+        "after": "media_B=_floor_mib(Fraction(max(media_avail, 0), len(roles)))",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_media_share",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "split M_avail equally instead of by planned rows (RECORD 6 decision 2)",
+        "line": 201,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.entry.test_budget.Shares.test_media_share",
+          "input_or_action": "split M_avail equally instead of by planned rows (RECORD 6 decision 2)",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_media_share",
+            "i2/tests/entry/test_budget.py:72",
+            "252706816 != 620756992 : media share of relay"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
+    },
+    "w8bp_reserved_media": {
+      "original": {
+        "id": "w8bp_reserved_media",
+        "path": "i2/entry/live.py",
+        "before": "return dict(role=role, run=run, budget_B=x[\"budget_B\"], media_B=x[\"media_B\"], ",
+        "after": "return dict(role=role, run=run, budget_B=x[\"budget_B\"], ",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_reserved_documents",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "omit the media share from <role>.reserved",
+        "line": 236,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_budget.Shares.test_reserved_documents",
+          "input_or_action": "omit the media share from <role>.reserved",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_reserved_documents",
+            "i2/tests/entry/test_budget.py:162",
+            "{'rol[59 chars]92, 'bound_B': 370804480, 'rows': 206329} != {'rol[59 chars]92, 'media_B': 620756992, 'bound_B': 370804480, 'rows': 206329}"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "FAILED_ELSEWHERE"
+    },
+    "w8bp_setup_census": {
+      "original": {
+        "id": "w8bp_setup_census",
+        "path": "i2/entry/live.py",
+        "before": "n = dict(_counts(slot), **(dict(visual=0, ticks=0, reports=0) if setup else {}))",
+        "after": "n = dict(_counts(slot))",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "count planned media objects in the setup rows",
+        "line": 90,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+          "input_or_action": "count planned media objects in the setup rows",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_setup_rows",
+            "i2/tests/entry/test_budget.py:110",
+            "141821 != 117745"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8bp_setup_horizon": {
+      "original": {
+        "id": "w8bp_setup_horizon",
+        "path": "i2/entry/live.py",
+        "before": "grid = ceil((d.t0-d.B)/TRANSPORT_US)+1",
+        "after": "grid = ceil((d.reap-d.B)/TRANSPORT_US)+1",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "plan the setup monitor rows past t0",
+        "line": 136,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+          "input_or_action": "plan the setup monitor rows past t0",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_setup_rows",
+            "i2/tests/entry/test_budget.py:104",
+            "181773 != 157773 : relay"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8bp_setup_samples": {
+      "original": {
+        "id": "w8bp_setup_samples",
+        "path": "i2/entry/live.py",
+        "before": "samples = ceil(((d.t0 if setup else d.reap)-d.B)/SAMPLE_US)",
+        "after": "samples = ceil((d.reap-d.B)/SAMPLE_US)",
+        "assertion": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "plan the setup socket samples past t0",
+        "line": 92,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "engineering_acceptance",
+          "witness": "i2.tests.entry.test_budget.Shares.test_setup_rows",
+          "input_or_action": "plan the setup socket samples past t0",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_budget.Shares.test_setup_rows",
+            "i2/tests/entry/test_budget.py:110",
+            "118225 != 117745"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_0b97785": "KILLED_NEWPIN"
+    },
+    "w8bp_work_reserved": {
+      "original": {
+        "id": "w8bp_work_reserved",
+        "path": "i2/entry/live.py",
+        "before": "storage=owner.client, reserved=docs,",
+        "after": "storage=owner.client, reserved=None,",
+        "assertion": "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
+        "control_keys": "py",
+        "occurrence": 0,
+        "matches": 1,
+        "reason": "release without extending the setup budgets",
+        "line": 390,
+        "result": "pending_merge",
+        "dependency": {
+          "check_class": "safety_stop",
+          "witness": "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
+          "input_or_action": "release without extending the setup budgets",
+          "direction": "all",
+          "viewer": "all",
+          "interval": "attempt",
+          "dependents": [
+            "slot"
+          ],
+          "next_action": "stop"
+        },
+        "failure_sites": [
+          [
+            "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
+            "i2/tests/entry/test_boundaries.py:132",
+            "None != {'shared': {'bound_B': 90861824, 'budget_[617 chars]a1'}}"
+          ]
+        ],
+        "owner": "W8"
+      },
+      "measured_at_3592970": "KILLED_NEWPIN"
     }
   }
 }

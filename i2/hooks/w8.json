@@ -5229,7 +5229,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
      "i2/tests/entry/test_supervisor.py:914",
-     "370790144 not greater than or equal to 370804480"
+     "376295168 not greater than or equal to 376309504"
     ]
    ]
   },
@@ -5261,7 +5261,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
      "i2/tests/entry/test_supervisor.py:901",
-     "419849 != 455777"
+     "422921 != 458849"
     ]
    ]
   },
@@ -6061,7 +6061,7 @@
     [
      "i2.tests.entry.test_supervisor.Bootstrap.test_budget_refusal",
      "i2/tests/entry/test_supervisor.py:908",
-     "142301 not greater than or equal to 180713 : the monitor's per-sample rows are not planned over the outer time"
+     "145373 not greater than or equal to 183785 : the monitor's per-sample rows are not planned over the outer time"
     ]
    ]
   },
@@ -9940,7 +9940,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_media_share",
      "i2/tests/entry/test_budget.py:72",
-     "252706816 != 620756992 : media share of relay"
+     "378535936 != 932184064 : media share of relay"
     ]
    ]
   },
@@ -9972,7 +9972,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_media_share",
      "i2/tests/entry/test_budget.py:68",
-     "1610612736 != 1264570368"
+     "2243952640 != 1897910272"
     ]
    ]
   },
@@ -10164,7 +10164,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_setup_rows",
      "i2/tests/entry/test_budget.py:104",
-     "181773 != 157773 : relay"
+     "184845 != 160845 : relay"
     ]
    ]
   },
@@ -10196,7 +10196,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_setup_rows",
      "i2/tests/entry/test_budget.py:110",
-     "141821 != 117745"
+     "144893 != 120817"
     ]
    ]
   },
@@ -10228,7 +10228,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_setup_rows",
      "i2/tests/entry/test_budget.py:110",
-     "118225 != 117745"
+     "121297 != 120817"
     ]
    ]
   },
@@ -10388,7 +10388,7 @@
     [
      "i2.tests.entry.test_budget.Shares.test_reserved_documents",
      "i2/tests/entry/test_budget.py:162",
-     "{'rol[59 chars]92, 'bound_B': 370804480, 'rows': 206329} != {'rol[59 chars]92, 'media_B': 620756992, 'bound_B': 370804480, 'rows': 206329}"
+     "{'rol[59 chars]92, 'bound_B': 376309504, 'rows': 209401} != {'rol[59 chars]92, 'media_B': 932184064, 'bound_B': 376309504, 'rows': 209401}"
     ]
    ]
   },
@@ -10516,7 +10516,7 @@
     [
      "i2.tests.entry.test_boundaries.Evidence.test_reserved_work",
      "i2/tests/entry/test_boundaries.py:132",
-     "None != {'shared': {'bound_B': 90861824, 'budget_[617 chars]a1'}}"
+     "None != {'shared': {'bound_B': 92238080, 'budget_[617 chars]a1'}}"
     ]
    ]
   },
@@ -109170,6 +109170,97 @@
    "line": 103,
    "failure_at": "moq-transport/src/session/wiring/settle_tests/live4.rs:272:74",
    "failure_reason": "relay wait exceeds the join budget"
+  },
+  {
+   "id": "w8_s3_bind",
+   "path": "skew-moq-spike/src/bin/i1_role/main.rs",
+   "before": "config[\"limits\"][\"control_tasks\"].as_u64()==Some(",
+   "after": "true || config[\"limits\"][\"control_tasks\"].as_u64()==Some(",
+   "matches": 1,
+   "occurrence": 0,
+   "assertion": "i2_glue::tests::projected_control_limit",
+   "control_keys": "w2_role",
+   "result": "pending_merge",
+   "reason": "Skip the compiled I2 control limit guard",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2_glue::tests::projected_control_limit",
+    "input_or_action": "Skip the compiled I2 control limit guard",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "line": 499,
+   "failure_at": "skew-moq-spike/src/bin/i1_role/main.rs:1269:17",
+   "failure_reason": "assertion `left == right` failed"
+  },
+  {
+   "id": "w8_s3_media",
+   "path": "i2/entry/live.py",
+   "before": "s*(16384+c.Definitions().tasks_per_session)",
+   "after": "s*(16384+(c.Definitions().tasks_per_session if setup else 256))",
+   "matches": 1,
+   "occurrence": 0,
+   "assertion": "i2.tests.entry.test_budget.ControlBudget.test_census",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "reason": "Keep stale media rows",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_budget.ControlBudget.test_census",
+    "input_or_action": "Keep stale media rows",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "line": 104,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.ControlBudget.test_census",
+     "i2/tests/entry/test_budget.py:1127",
+     "Lists differ: [206329, 50117, 66317, 48673, 48673] != [209401, 50885, 67085, 49441, 49441]"
+    ]
+   ]
+  },
+  {
+   "id": "w8_s3_setup",
+   "path": "i2/entry/live.py",
+   "before": "s*(16384+c.Definitions().tasks_per_session)",
+   "after": "s*(16384+(256 if setup else c.Definitions().tasks_per_session))",
+   "matches": 1,
+   "occurrence": 0,
+   "assertion": "i2.tests.entry.test_budget.ControlBudget.test_census",
+   "control_keys": "py",
+   "result": "pending_merge",
+   "reason": "Keep stale setup rows",
+   "dependency": {
+    "check_class": "engineering_acceptance",
+    "witness": "i2.tests.entry.test_budget.ControlBudget.test_census",
+    "input_or_action": "Keep stale setup rows",
+    "direction": "all",
+    "viewer": "all",
+    "interval": "attempt",
+    "dependents": [
+     "slot"
+    ],
+    "next_action": "hold_readiness"
+   },
+   "line": 104,
+   "failure_sites": [
+    [
+     "i2.tests.entry.test_budget.ControlBudget.test_census",
+     "i2/tests/entry/test_budget.py:1128",
+     "Lists differ: [157773, 38656, 55460, 38660, 38660] != [160845, 39424, 56228, 39428, 39428]"
+    ]
+   ]
   }
  ]
 }

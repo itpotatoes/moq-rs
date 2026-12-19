@@ -189,12 +189,12 @@
       "occurrence": 0,
       "reason": "omit one simultaneous relay session",
       "matches": 1,
-      "line": 67,
+      "line": 68,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "50325769 != 57761771"
+          "50413321 != 57878507"
         ]
       ],
       "result": "pending_merge",
@@ -462,12 +462,12 @@
       "occurrence": 0,
       "reason": "omit the poll terminal summaries",
       "matches": 1,
-      "line": 85,
+      "line": 86,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "51916799 != 57761771"
+          "52033535 != 57878507"
         ]
       ],
       "result": "pending_merge",

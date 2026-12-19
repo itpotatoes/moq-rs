@@ -605,12 +605,12 @@
       "occurrence": 0,
       "reason": "leave input spans out of the worksheet",
       "matches": 1,
-      "line": 94,
+      "line": 95,
       "failure_sites": [
         [
           "i2.tests.integration.test_recorder.Recorder.test_bounds",
           "i2/tests/integration/test_recorder.py:24",
-          "56976971 != 57761771"
+          "57093707 != 57878507"
         ]
       ],
       "result": "pending_merge",

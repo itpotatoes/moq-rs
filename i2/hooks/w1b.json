@@ -5105,10 +5105,10 @@
     {
       "id": "w1b_pins_schema_digest",
       "path": "i2/pins.py",
-      "line": 17,
+      "line": 18,
       "matches": 1,
       "occurrence": 0,
-      "before": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
+      "before": "97e6a141929732d8993d4ecf45f5686d7411b8dd0428c75dbcf91920ec5df5e3",
       "after": "0000000000000000000000000000000000000000000000000000000000000000",
       "control_keys": "py",
       "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
@@ -5130,10 +5130,10 @@
     {
       "id": "w1b_pins_contract_digest",
       "path": "i2/pins.py",
-      "line": 19,
+      "line": 20,
       "matches": 1,
       "occurrence": 0,
-      "before": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
+      "before": "a1b48ffe06f5760c8b5245fc8e2e093438d07dbd1f6ff6e951c3985c95fd2bc4",
       "after": "0000000000000000000000000000000000000000000000000000000000000000",
       "control_keys": "py",
       "assertion": "i2.tests.plan.test_inputs.Pins.test_fixed",
@@ -5326,6 +5326,106 @@
         ],
         "next_action": "hold_treatment"
       }
+    },
+    {
+      "id": "w1b_s3_amendment",
+      "path": "i2/pins.py",
+      "before": "11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Replace the reviewed amendment digest",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+        "input_or_action": "Replace the reviewed amendment digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 15
+    },
+    {
+      "id": "w1b_s3_definitions",
+      "path": "i2/pins.py",
+      "before": "f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e",
+      "after": "0000000000000000000000000000000000000000000000000000000000000000",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Replace the reviewed definitions digest",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_digests",
+        "input_or_action": "Replace the reviewed definitions digest",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 19
+    },
+    {
+      "id": "w1b_s3_master",
+      "path": "i2/plan.py",
+      "before": "control_tasks=c.Definitions().tasks_per_session",
+      "after": "control_tasks=256",
+      "matches": 2,
+      "occurrence": 1,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Propagate the inherited master limit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+        "input_or_action": "Propagate the inherited master limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 260
+    },
+    {
+      "id": "w1b_s3_projection",
+      "path": "i2/plan.py",
+      "before": "control_tasks=c.Definitions().tasks_per_session",
+      "after": "control_tasks=256",
+      "matches": 2,
+      "occurrence": 0,
+      "assertion": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Propagate the inherited projection limit",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.plan.test_inputs.Pins.test_s3_projections",
+        "input_or_action": "Propagate the inherited projection limit",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 154
     }
   ]
 }

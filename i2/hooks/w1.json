@@ -726,6 +726,31 @@
         ],
         "next_action": "hold_readiness"
       }
+    },
+    {
+      "id": "w1_s3_definition",
+      "path": "i2/contracts/inputs.py",
+      "before": "tasks_per_session: Literal[1024] = 1024",
+      "after": "tasks_per_session: Literal[256] = 256",
+      "matches": 1,
+      "occurrence": 0,
+      "assertion": "i2.tests.contract.test_contract.Contract.test_s3_limit",
+      "control_keys": "py",
+      "result": "pending_merge",
+      "reason": "Use the pre-amendment definition",
+      "dependency": {
+        "check_class": "engineering_acceptance",
+        "witness": "i2.tests.contract.test_contract.Contract.test_s3_limit",
+        "input_or_action": "Use the pre-amendment definition",
+        "direction": "all",
+        "viewer": "all",
+        "interval": "attempt",
+        "dependents": [
+          "slot"
+        ],
+        "next_action": "hold_readiness"
+      },
+      "line": 265
     }
   ]
 }

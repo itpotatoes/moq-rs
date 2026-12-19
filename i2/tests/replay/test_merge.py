@@ -133,3 +133,29 @@ class Merge(unittest.TestCase):
         self.assertFalse(migrate(data, old, prior))
         prior["int2a_caps"]["failure_sites"][0][1] = "unreviewed:1"
         self.assertRaises(ValueError, migrate, data, old, prior)
+
+    def test_s3_transition(self):
+        from i2.hook_merge import S3_BASE, S3_ORIGINS, fingerprint, migrate
+        data = json.loads((ROOT/"i1/hooks.json").read_text())
+        old = [h for h in data["kept"] if "owner" not in h]
+        current = {h["id"]: h for h in data["kept"] if "owner" in h}
+        history = data["i2_migration_history"]
+        original = {key: history[key]["original"] for key in S3_ORIGINS}
+        prior = {k: original.get(k, h) for k, h in current.items() if "_s3_" not in k}
+        self.assertEqual(fingerprint(old + list(prior.values()), data["deferred"]), S3_BASE)
+        entering = dict(data, inventory_sha256=S3_BASE, i2_migration_history={
+            k: h for k, h in history.items() if k not in S3_ORIGINS})
+        stale = dict(prior, w3_tasks=current["w3_tasks"])
+        self.assertRaises(ValueError, migrate, entering, old, stale)
+        self.assertTrue(migrate(entering, old, prior))
+        self.assertEqual(entering["i2_migration_history"], history)
+        self.assertRaises(ValueError, migrate, entering, old, prior)
+        self.assertFalse(migrate(data, old, current))
+        self.assertRaises(ValueError, migrate, data, old, dict(current, **original))
+        for key, origin in S3_ORIGINS.items():
+            field = "measured_at_"+origin
+            measured = history[key].pop(field)
+            self.assertRaises(ValueError, migrate, data, old, current)
+            history[key][field] = measured
+        history["w3_tasks"]["original"]["before"] = "unreviewed"
+        self.assertRaises(ValueError, migrate, data, old, current)
