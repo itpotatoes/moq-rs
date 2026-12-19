@@ -4904,7 +4904,7 @@
           "const": 16384
         },
         "tasks_per_session": {
-          "const": 256
+          "const": 1024
         },
         "version": {
           "const": "mv.i2.1"

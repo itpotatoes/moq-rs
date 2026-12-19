@@ -12,11 +12,12 @@ FIXED = {
     PLAN/"I2/I2_SPEC_v3.md": "33954a95d2500e51e0ef4b0e95891a9daa7471319d22b7437cbe97f374060560",
     PLAN/"I2/readiness/DECISIONS.md": "d60e5cfae86554c1e797d5e9996ec98ffb970d916f4fbee9f59cfec4420c3a39",
     PLAN/"I2/readiness/GAP.md": "e5b3b4f9fe82ecb2c9bcb921f678c083feaa5f7bf8ebe7c5be5bdf8abd28b9cb",
+    PLAN/"I2/readiness/I2_S3_CONTROL_LIMIT_20261219.md": "11c52dde047cb2d89d3976b4c5f02ce471e2a355aa4c7ff332fc13a93dd79790",
     DATA/"objects.csv": "9457dc406af5092a8113a45c346206136711a3c45c101619b2cde6725b7c4a7b",
     DATA/"key_numbers.json": "ddcad044f3b053eb1076a9df58002307276aa8d9cb8978821d7a9941bd83cfdd",
-    REPO/"i2/contracts/schema.json": "d00eb7535ad031bcf7a824975b3030d3e3db441182497062a0e773ab694bf89d",
-    REPO/"i2/contracts/definitions.json": "ef3a6bd6f8c4d6582219846ba3a851d99b783dfcb85e399a1ade48ddfc47140c",
-    REPO/"i2/contracts/CONTRACT.md": "7a0d62541be5f74d457a157154c496352cba793d643dc2b195fd7414f3e6dac1",
+    REPO/"i2/contracts/schema.json": "97e6a141929732d8993d4ecf45f5686d7411b8dd0428c75dbcf91920ec5df5e3",
+    REPO/"i2/contracts/definitions.json": "f4a95c7fb686c120e6da9d1be99a2417d6f5cac625be903c361e643e2171527e",
+    REPO/"i2/contracts/CONTRACT.md": "a1b48ffe06f5760c8b5245fc8e2e093438d07dbd1f6ff6e951c3985c95fd2bc4",
 }
 
 

@@ -262,7 +262,7 @@ class Definitions(Model):
     halo: Literal[1] = 1
     max_age_pictures: Literal[6] = 6
     identities_per_role: Literal[16384] = 16384
-    tasks_per_session: Literal[256] = 256
+    tasks_per_session: Literal[1024] = 1024
     version: Literal["mv.i2.1"] = "mv.i2.1"
 
     def check(self):

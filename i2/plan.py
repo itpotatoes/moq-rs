@@ -151,7 +151,7 @@ def projection(ctx, role, rows=None, phase=None, masks=None):
     pressure = slot.fixture == c.Fixture.PRESSURE
     doc = dict(schema=c.VERSION, kind=slot.fixture, run=run, role=role, clock=CLOCK,
                t0_us=ctx.timeline.t0_us, profile=slot.profile, ports=addresses,
-               limits=dict(limits(_kind(slot)), identities=16384),
+               limits=dict(limits(_kind(slot)), identities=16384, control_tasks=c.Definitions().tasks_per_session),
                release_path=str(ctx.directory/"release.json"), log_dir=str(ctx.directory/role))
     if role == "proxy":
         service = next(s for s in c.SERVICES if s.profile == slot.profile)
@@ -257,7 +257,7 @@ def prepare(ctx, number, preflight_sha256, build_sha256, argv):
     master = dict(schema=c.VERSION, series=order.TASK, slot=slot.as_dict(), slot_id=slot.stable_id,
                   number=number, run=ctx.run, timeline=ctx.timeline.as_dict(), clock=CLOCK,
                   phase=phase, root_decimal=truth["root_decimal"], seeds=truth["seeds"],
-                  ports=topology(slot), limits=dict(limits(_kind(slot)), identities=16384),
+                  ports=topology(slot), limits=dict(limits(_kind(slot)), identities=16384, control_tasks=c.Definitions().tasks_per_session),
                   expectations=setup(slot).as_dict(), argv=argv, inputs=fixed,
                   preflight_sha256=preflight_sha256, build_sha256=build_sha256,
                   hashes={name: digest(raw) for name, raw in docs.items()})

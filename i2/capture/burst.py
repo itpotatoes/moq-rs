@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 from i1.common import require
 from i1.records import CAP
+from i2 import schema as c
 
 
 @lru_cache(maxsize=1)
@@ -80,7 +81,7 @@ def census(role, width):
         "i2_counters": (sessions, width), "i2_stats": (sessions, width),
         "writer_interval": (sessions, width), "i2_disposal": (sessions, width),
         "sub_charge": (11816*relay, 73), "sub_fence": (3360*relay, 66),
-        "sub_task": (sessions*(16384+256), 38),
+        "sub_task": (sessions*(16384+c.Definitions().tasks_per_session), 38),
         "writer_charge": (sending*11816, 47),
         "poll_totals": (jobs, 149),
         "sub_poll_span": (streams, 99),

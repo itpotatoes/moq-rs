@@ -101,7 +101,7 @@ def census_rows(slot, role, setup=False):
     census = dict(
         i2_branches=s*ceil(32768/6), i2_pending=s*ceil((store+n["reports"])/10), i2_tail=s*ceil(32768/6),
         i2_counters=s, i2_stats=s, writer_interval=s, i2_disposal=s, sub_charge=n["visual"]*relay,
-        sub_fence=3360*relay, sub_task=s*(16384+256), writer_charge=sending*n["visual"], poll_totals=jobs,
+        sub_fence=3360*relay, sub_task=s*(16384+c.Definitions().tasks_per_session), writer_charge=sending*n["visual"], poll_totals=jobs,
         sub_poll_span=streams, terminal=2*streams, sub_permission=n["visual"]*relay, abandon=jobs,
         read_terminal=3*incoming, input_span=incoming, sub_reset=n["visual"]*(role == "v0"),
         sub_wait=160*relay, retire=4*names, sub_tombstone=3360*(role == "v0"),

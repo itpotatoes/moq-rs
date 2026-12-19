@@ -2,6 +2,7 @@
 
 This is the interface for I2_SPEC_v3 §§1–7 and readiness DECISIONS Q1–Q13.
 The design SHA-256 is `33954a95d2500e51e0ef4b0e95891a9daa7471319d22b7437cbe97f374060560`.
+For I2 under the dated S3 amendment to line 133, each endpoint permits up to 1,024 live control/track tasks per session through join. Original I1 retains 256.
 The contract supplies no run permission, SUB branch choice, slot order or readiness verdict.
 
 ## Start here

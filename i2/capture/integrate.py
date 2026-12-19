@@ -1228,6 +1228,7 @@ class Capture:
                 require(not live, "outstanding owner")
                 return len(seen)
 
+            control_limit = c.Definitions().tasks_per_session
             tasks = balance("sub_task", "action", "birth")
             work, live, peak, owners = Counter(), Counter(), Counter(), {}
             for _, _, x in kinds["sub_task"]:
@@ -1240,7 +1241,7 @@ class Capture:
                     require(x["action"] == "free" and owners.pop(x["id"]) == category, "task category")
                 live[category] += 1 if born else -1
                 peak[category] = max(peak[category], live[category])
-                require(x["count"] == live[category] <= (16384 if category else 256), "task count")
+                require(x["count"] == live[category] <= (16384 if category else control_limit), "task count")
             require(work["session"] == work["meter"] == 1 and
                     all(work[name] == count for name, count in values("io_start", "work").items()) and
                     work["writer"] >= len(kinds["open"]), "task roster")

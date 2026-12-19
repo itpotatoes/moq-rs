@@ -410,7 +410,7 @@ def charges(rows, expected):
     expected maps (physical key, resource, charge_id) to independently declared B.
     End and cancellation keep ownership through actual join/release.
     """
-    limits = dict(identity=(16384, None), control=(256, None), incoming=(16384, None),
+    limits = dict(identity=(16384, None), control=(c.Definitions().tasks_per_session, None), incoming=(16384, None),
                   outgoing=(16384, None), visual=(11816, 96*MIB), store=(13076, 96*MIB),
                   preanchor=(160, 2*MIB), tick=(1260, 512*1024), report=(420, 32*1024))
     live, seen, prior, peaks, occupancy = {}, set(), {}, Counter(), Counter()
